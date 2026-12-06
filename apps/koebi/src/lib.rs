@@ -37,6 +37,7 @@ mod messages;
 mod options;
 mod overlay;
 mod preferences;
+mod preview;
 mod saved;
 mod settings;
 mod status;
