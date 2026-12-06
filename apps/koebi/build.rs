@@ -1,9 +1,14 @@
-//! Embeds the application's icon in the Windows executable: Explorer, shortcuts and pinned task
-//! bar buttons read it from there (running windows get theirs from `src/app_icon.rs`).
+//! Embeds the application's icons in the Windows executable: Explorer, shortcuts and pinned task
+//! bar buttons read them from there (running windows get theirs from `src/app_icon.rs`).
 //!
-//! `platform/windows/koebi.ico` (drawn from `crates/koebi-icons/icons/app/icon.svg` and kept up
-//! to date by a test of `src/app_icon.rs`) becomes a compiled resource file, the format `rc.exe`
-//! writes, which the MSVC linker takes as an input. Other targets need nothing here.
+//! - Group 1, `platform/windows/koebi.ico`: the application's icon, the first, which Explorer
+//!   shows for the executable.
+//! - Group 2, `platform/windows/koebi-document.ico`: the icon of Koebi's documents, which their
+//!   registered type names (`DefaultIcon`, `src/association.rs`).
+//!
+//! Both are drawn from `crates/koebi-icons/icons/app/` and kept up to date by a test of
+//! `src/app_icon.rs`. They become a compiled resource file, the format `rc.exe` writes, which the
+//! MSVC linker takes as an input. Other targets need nothing here.
 
 #![allow(
     clippy::print_stdout,
@@ -22,10 +27,14 @@ const ICON_FLAGS: u16 = 0x1010;
 const GROUP_FLAGS: u16 = 0x1030;
 /// English (United States), `rc.exe`'s default.
 const LANGUAGE: u16 = 0x0409;
+/// The icon files of `platform/windows`, in the order of their groups' numbers (from 1).
+const ICONS: [&str; 2] = ["koebi.ico", "koebi-document.ico"];
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
-    println!("cargo::rerun-if-changed=../../platform/windows/koebi.ico");
+    for ico in ICONS {
+        println!("cargo::rerun-if-changed=../../platform/windows/{ico}");
+    }
     let windows = env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
     let msvc = env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|target_env| target_env == "msvc");
     if !windows || !msvc {
@@ -33,10 +42,16 @@ fn main() {
     }
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("set by Cargo"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("set by Cargo"));
-    let ico = manifest.join("../../platform/windows/koebi.ico");
-    let resources = fs::read(&ico)
-        .map_err(|error| format!("{}: {error}", ico.display()))
-        .and_then(|bytes| compile(&bytes));
+    let icons: Result<Vec<_>, String> = ICONS
+        .iter()
+        .map(|name| {
+            let path = manifest.join("../../platform/windows").join(name);
+            fs::read(&path)
+                .map(|bytes| (*name, bytes))
+                .map_err(|error| format!("{}: {error}", path.display()))
+        })
+        .collect();
+    let resources = icons.and_then(|icons| compile(&icons));
     match resources {
         Ok(res) => {
             let path = out.join("koebi.res");
@@ -53,18 +68,18 @@ fn main() {
     }
 }
 
-fn u16_at(bytes: &[u8], at: usize) -> Result<u16, String> {
+fn u16_at(bytes: &[u8], at: usize, name: &str) -> Result<u16, String> {
     bytes
         .get(at..at + 2)
         .map(|b| u16::from_le_bytes([b[0], b[1]]))
-        .ok_or_else(|| "koebi.ico is truncated".to_owned())
+        .ok_or_else(|| format!("{name} is truncated"))
 }
 
-fn u32_at(bytes: &[u8], at: usize) -> Result<u32, String> {
+fn u32_at(bytes: &[u8], at: usize, name: &str) -> Result<u32, String> {
     bytes
         .get(at..at + 4)
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .ok_or_else(|| "koebi.ico is truncated".to_owned())
+        .ok_or_else(|| format!("{name} is truncated"))
 }
 
 /// One resource: its header (numeric type and name) and its data, padded to four bytes.
@@ -92,38 +107,43 @@ fn resource(
     Ok(())
 }
 
-/// The resource file of the icons of an ICO file: one icon resource per image, and the group
-/// that lists them, the executable's icon.
-fn compile(ico: &[u8]) -> Result<Vec<u8>, String> {
-    if u16_at(ico, 0)? != 0 || u16_at(ico, 2)? != 1 {
-        return Err("koebi.ico is not an icon file".to_owned());
-    }
-    let count = u16_at(ico, 4)?;
+/// The resource file of the icons of ICO files: one icon resource per image, numbered on across
+/// files, and for each file the group that lists its images, numbered from 1.
+fn compile(icos: &[(&str, Vec<u8>)]) -> Result<Vec<u8>, String> {
     // A resource file starts with an empty resource.
     let mut res = vec![0_u8; 32];
     res[4] = 32;
     res[8..10].copy_from_slice(&[0xFF, 0xFF]);
     res[12..14].copy_from_slice(&[0xFF, 0xFF]);
-    let mut group = Vec::new();
-    group.extend_from_slice(&[0, 0, 1, 0]);
-    group.extend_from_slice(&count.to_le_bytes());
-    for index in 0..count {
-        let entry = 6 + 16 * usize::from(index);
-        let header = ico
-            .get(entry..entry + 8)
-            .ok_or_else(|| "koebi.ico is truncated".to_owned())?;
-        let size = u32_at(ico, entry + 8)?;
-        let offset = u32_at(ico, entry + 12)? as usize;
-        let image = ico
-            .get(offset..offset + size as usize)
-            .ok_or_else(|| "koebi.ico is truncated".to_owned())?;
-        let id = index + 1;
-        resource(&mut res, RT_ICON, id, ICON_FLAGS, image)?;
-        // The group's entry: the ICO entry with the resource's number for its offset.
-        group.extend_from_slice(header);
-        group.extend_from_slice(&size.to_le_bytes());
-        group.extend_from_slice(&id.to_le_bytes());
+    let mut id = 0_u16;
+    for (number, (name, ico)) in (1_u16..).zip(icos) {
+        if u16_at(ico, 0, name)? != 0 || u16_at(ico, 2, name)? != 1 {
+            return Err(format!("{name} is not an icon file"));
+        }
+        let count = u16_at(ico, 4, name)?;
+        let mut group = Vec::new();
+        group.extend_from_slice(&[0, 0, 1, 0]);
+        group.extend_from_slice(&count.to_le_bytes());
+        for index in 0..count {
+            let entry = 6 + 16 * usize::from(index);
+            let header = ico
+                .get(entry..entry + 8)
+                .ok_or_else(|| format!("{name} is truncated"))?;
+            let size = u32_at(ico, entry + 8, name)?;
+            let offset = u32_at(ico, entry + 12, name)? as usize;
+            let image = ico
+                .get(offset..offset + size as usize)
+                .ok_or_else(|| format!("{name} is truncated"))?;
+            id = id
+                .checked_add(1)
+                .ok_or_else(|| "too many icon images".to_owned())?;
+            resource(&mut res, RT_ICON, id, ICON_FLAGS, image)?;
+            // The group's entry: the ICO entry with the resource's number for its offset.
+            group.extend_from_slice(header);
+            group.extend_from_slice(&size.to_le_bytes());
+            group.extend_from_slice(&id.to_le_bytes());
+        }
+        resource(&mut res, RT_GROUP_ICON, number, GROUP_FLAGS, &group)?;
     }
-    resource(&mut res, RT_GROUP_ICON, 1, GROUP_FLAGS, &group)?;
     Ok(res)
 }

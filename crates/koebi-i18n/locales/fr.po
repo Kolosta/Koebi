@@ -217,6 +217,10 @@ msgstr "le fichier est endommagé."
 msgid "it holds no document."
 msgstr "il ne contient aucun document."
 
+#: apps/koebi/src/association.rs
+msgid "Koebi Document"
+msgstr "Document Koebi"
+
 #: apps/koebi/src/chrome.rs
 msgid "File"
 msgstr "Fichier"
@@ -1737,6 +1741,24 @@ msgstr ""
 msgid "Clear Recent Documents"
 msgstr "Effacer les documents récents"
 
+#: apps/koebi/src/settings/general.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+msgid "System"
+msgstr "Système"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Open .koebi documents with Koebi"
+msgstr "Ouvrir les documents .koebi avec Koebi"
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"The file explorer shows them with Koebi's document icon and "
+"opens them here. Turned off, the system forgets them."
+msgstr ""
+"L'explorateur de fichiers les montre avec l'icône de document "
+"de Koebi et les ouvre ici. Une fois l'option désactivée, le "
+"système les oublie."
+
 #: apps/koebi/src/settings/icons.rs
 msgid "Cursors"
 msgstr "Curseurs"
@@ -2375,10 +2397,6 @@ msgstr "Pavé num. point"
 msgctxt "key"
 msgid "Num lock"
 msgstr "Verr. num."
-
-#: apps/koebi/src/settings/keymaps/rules.rs
-msgid "System"
-msgstr "Système"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgctxt "key"

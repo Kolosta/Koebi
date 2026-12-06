@@ -1,4 +1,5 @@
-//! Settings > General: how documents are saved, and the documents opened last.
+//! Settings > General: how documents are saved, the documents opened last, and whether Koebi
+//! opens `.koebi` documents for the system.
 
 use koebi_core::{Rect, Vec2};
 use koebi_ui::{Button, Checkbox, Ui, WidgetId};
@@ -40,4 +41,18 @@ pub(super) fn show(ui: &mut Ui<'_>, stack: &mut Stack, files: &mut FileOptions) 
         files.clear_recent();
     }
     stack.y += row + gap;
+    if files.offers_association() {
+        ui.section_title(line(stack, row), tr("System"));
+        stack.y += row + gap;
+        let mut associate = files.associate;
+        let checkbox = Checkbox::new(ID.with(3), &mut associate)
+            .label(tr("Open .koebi documents with Koebi"))
+            .description(tr(
+                "The file explorer shows them with Koebi's document icon and opens them here. Turned off, the system forgets them.",
+            ));
+        let height = checkbox.size(ui).y;
+        checkbox.show(ui, line(stack, height));
+        files.set_associate(associate);
+        stack.y += height + gap;
+    }
 }

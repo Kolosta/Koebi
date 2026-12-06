@@ -17,6 +17,8 @@
 //! Vulkan types (`ash::vk`) do, because surfaces are created here.
 
 mod app;
+#[cfg(windows)]
+mod association;
 mod chrome;
 mod cursor;
 mod dialog;
@@ -33,6 +35,8 @@ pub use app::{
     App, AppContext, AppControl, AppError, IterationRate, exit_code, preferences_dir, run,
     run_sdl_main,
 };
+#[cfg(windows)]
+pub use association::{DocumentType, register_document_type, unregister_document_type};
 pub use chrome::{ChromeInsets, MaximizeButtonState, WindowRegions};
 pub use cursor::{Cursor, CursorId, CursorImage, SystemCursor};
 pub use dialog::{DialogId, FileDialogAnswer, FileDialogKind, FileFilter};

@@ -18,6 +18,7 @@ static ALLOCATOR: koebi_testkit::CountingAllocator = koebi_testkit::CountingAllo
 mod actions;
 mod app;
 mod app_icon;
+mod association;
 #[cfg(test)]
 mod bench;
 mod canvas;

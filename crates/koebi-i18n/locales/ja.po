@@ -204,6 +204,10 @@ msgstr "ファイルが破損しています。"
 msgid "it holds no document."
 msgstr "ドキュメントが含まれていません。"
 
+#: apps/koebi/src/association.rs
+msgid "Koebi Document"
+msgstr "Koebi ドキュメント"
+
 #: apps/koebi/src/chrome.rs
 msgid "File"
 msgstr "ファイル"
@@ -1638,6 +1642,21 @@ msgstr "保存すると、以前のバージョンは名前の後ろに .bak を
 msgid "Clear Recent Documents"
 msgstr "最近使ったドキュメントを消去"
 
+#: apps/koebi/src/settings/general.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+msgid "System"
+msgstr "システム"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Open .koebi documents with Koebi"
+msgstr ".koebi ドキュメントを Koebi で開く"
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"The file explorer shows them with Koebi's document icon and "
+"opens them here. Turned off, the system forgets them."
+msgstr "ファイルエクスプローラーは Koebi のドキュメントアイコンで表示し、ここで開きます。オフにすると、システムはこの関連付けを忘れます。"
+
 #: apps/koebi/src/settings/icons.rs
 msgid "Cursors"
 msgstr "カーソル"
@@ -2260,10 +2279,6 @@ msgstr "テンキー."
 msgctxt "key"
 msgid "Num lock"
 msgstr "Num Lock"
-
-#: apps/koebi/src/settings/keymaps/rules.rs
-msgid "System"
-msgstr "システム"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgctxt "key"

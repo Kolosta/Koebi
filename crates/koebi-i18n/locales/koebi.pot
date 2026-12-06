@@ -205,6 +205,10 @@ msgstr ""
 msgid "it holds no document."
 msgstr ""
 
+#: apps/koebi/src/association.rs
+msgid "Koebi Document"
+msgstr ""
+
 #: apps/koebi/src/chrome.rs
 msgid "File"
 msgstr ""
@@ -1628,6 +1632,21 @@ msgstr ""
 msgid "Clear Recent Documents"
 msgstr ""
 
+#: apps/koebi/src/settings/general.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+msgid "System"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid "Open .koebi documents with Koebi"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"The file explorer shows them with Koebi's document icon and "
+"opens them here. Turned off, the system forgets them."
+msgstr ""
+
 #: apps/koebi/src/settings/icons.rs
 msgid "Cursors"
 msgstr ""
@@ -2249,10 +2268,6 @@ msgstr ""
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgctxt "key"
 msgid "Num lock"
-msgstr ""
-
-#: apps/koebi/src/settings/keymaps/rules.rs
-msgid "System"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs

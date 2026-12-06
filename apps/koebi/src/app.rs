@@ -1117,6 +1117,9 @@ impl App for KoebiApp {
         reason = "the cursor follows the window under the pointer, read in window units"
     )]
     fn iterate(&mut self, context: &mut AppContext) -> AppControl {
+        if let Some(associate) = self.interface.files.take_association() {
+            crate::association::apply(associate);
+        }
         let now = self.interface.now();
         let revision = self.interface.revision();
         let continuous = self.options.frames.is_some();

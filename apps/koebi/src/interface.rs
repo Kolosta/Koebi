@@ -85,6 +85,12 @@ impl Interface {
         fonts: Fonts,
     ) -> Result<(Self, Workspace, Editors), AppError> {
         let directory = data_directory(|| context.preferences_dir(), options);
+        let mut files = FileOptions::load(directory.as_deref());
+        // The user's own profile tells the system that Koebi opens its documents; a scratch
+        // data directory or an automated run leaves the system alone.
+        files.offer_association(
+            cfg!(windows) && options.data_dir.is_none() && options.frames.is_none(),
+        );
         let (design, mut store) = restored_design(directory.as_deref(), options)?;
         // Changes asked on the command line, an imported theme above all, are kept at once.
         if let Some(store) = &mut store {
@@ -126,7 +132,7 @@ impl Interface {
             chain: Vec::new(),
             started: Instant::now(),
             language,
-            files: FileOptions::load(directory.as_deref()),
+            files,
             flow: Flow::default(),
             question: None,
             title: String::new(),
