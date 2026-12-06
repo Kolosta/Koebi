@@ -13,6 +13,7 @@ mod checkbox;
 mod collapsible;
 mod color;
 mod curve_editor;
+mod dialog;
 mod dropdown;
 mod field_group;
 mod key_caps;
@@ -49,6 +50,9 @@ pub use color::{
     PickerSection, PickerShape, RING_INNER, StripFill, StripResponse, Transparency,
 };
 pub use curve_editor::{CurveEditor, CurveEditorState, CurveEditorStyle};
+pub use dialog::{
+    DIALOG, DIALOG_ACTIONS, DIALOG_CANCEL, DIALOG_CONFIRM, Dialog, DialogStyle, MAX_BUTTONS,
+};
 pub use dropdown::{Dropdown, DropdownStyle};
 pub use field_group::FieldGroup;
 pub use key_caps::{Cap, CapLabel, KEY_SIGNS, KeyCapStyle, Keyboard, ShortcutCaps, key_cap};

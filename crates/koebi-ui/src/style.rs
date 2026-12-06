@@ -23,9 +23,10 @@ use crate::text::TextStyles;
 use crate::ui::WidgetState;
 use crate::widgets::{
     AppBarStyle, ButtonStyle, CaptureFieldStyle, CheckboxStyle, CollapsiblePanelStyle,
-    ColorFieldStyle, ColorPickerStyle, CurveEditorStyle, DropdownStyle, KeyCapStyle, ListStyle,
-    MenuStyle, NumberFieldStyle, PanelStyle, PropertyGroupStyle, ResetDotStyle, ScrollStyle,
-    SeparatorStyle, StatusBarStyle, SwatchStyle, TextFieldStyle, ThemeCardStyle, TooltipStyle,
+    ColorFieldStyle, ColorPickerStyle, CurveEditorStyle, DialogStyle, DropdownStyle, KeyCapStyle,
+    ListStyle, MenuStyle, NumberFieldStyle, PanelStyle, PropertyGroupStyle, ResetDotStyle,
+    ScrollStyle, SeparatorStyle, StatusBarStyle, SwatchStyle, TextFieldStyle, ThemeCardStyle,
+    TooltipStyle,
 };
 use crate::workspace::WorkspaceStyle;
 
@@ -363,6 +364,8 @@ pub struct Styles {
     pub list: ListStyle,
     /// [`Ui::tooltip`](crate::Ui::tooltip).
     pub tooltip: TooltipStyle,
+    /// [`Dialog`](crate::Dialog).
+    pub dialog: DialogStyle,
     /// [`Ui::status_bar`](crate::Ui::status_bar).
     pub status_bar: StatusBarStyle,
     /// [`ColorField`](crate::ColorField).
@@ -561,6 +564,7 @@ impl Styles {
             scroll: ScrollStyle::resolve(tokens),
             list: ListStyle::resolve(tokens),
             tooltip: TooltipStyle::resolve(tokens),
+            dialog: DialogStyle::resolve(tokens),
             status_bar: StatusBarStyle::resolve(tokens),
             color_field: ColorFieldStyle::resolve(tokens),
             color_picker: ColorPickerStyle::resolve(tokens),

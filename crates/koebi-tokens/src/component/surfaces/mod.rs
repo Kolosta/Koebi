@@ -7,6 +7,7 @@
 mod child;
 mod cursor;
 mod data_viz;
+mod dialog;
 mod image;
 mod menu;
 mod panel;
@@ -28,6 +29,7 @@ mod zoom;
 pub use child::*;
 pub use cursor::*;
 pub use data_viz::*;
+pub use dialog::*;
 pub use image::*;
 pub use menu::*;
 pub use panel::*;

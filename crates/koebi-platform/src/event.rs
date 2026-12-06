@@ -145,6 +145,12 @@ pub enum Event {
         /// Where it is, in logical pixels.
         position: Vec2,
     },
+    /// A file dialog was answered: [`crate::AppContext::take_file_dialog_answer`] gives the
+    /// answer.
+    FileDialog {
+        /// The dialog.
+        dialog: crate::DialogId,
+    },
     /// A two-finger pinch on a touchpad or touch screen.
     Pinch {
         /// Window under the fingers.

@@ -5,7 +5,7 @@ use crate::semantic;
 use koebi_design::define::*;
 
 koebi_design::tokens! {
-    group STATUS_BAR: Component, start = TOOLTIP::END;
+    group STATUS_BAR: Component, start = DIALOG::END;
 
     /// Status bar: background color.
     STATUS_BAR_BACKGROUND_COLOR_DEFAULT = "status-bar.background.color.default": Color ->

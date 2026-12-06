@@ -93,6 +93,11 @@ msgid "Open menus"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Dialogs"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 msgid "Editing text"
 msgstr ""
 
@@ -2446,6 +2451,7 @@ msgid "High contrast"
 msgstr ""
 
 #: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Cancel"
 msgstr ""
@@ -2457,6 +2463,7 @@ msgid ""
 msgstr ""
 
 #: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Confirm"
 msgstr ""
@@ -2573,6 +2580,14 @@ msgstr ""
 
 #: crates/koebi-ui/src/widgets/curve_editor.rs
 msgid "The selected key's value"
+msgstr ""
+
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Chooses the dialog's default answer."
+msgstr ""
+
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Closes the dialog with its cancelling answer."
 msgstr ""
 
 #: crates/koebi-ui/src/widgets/key_caps.rs
