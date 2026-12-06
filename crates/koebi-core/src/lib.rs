@@ -6,6 +6,7 @@
 //!   (logical pixels for layout, physical pixels for framebuffers).
 //! - [`color`]: color science for the design system: gamma-encoded sRGB (what designers
 //!   pick), linear light, perceptual OKLab/OKLCH, gamut mapping and WCAG contrast.
+//! - [`checksum`]: CRC-32, for PNG chunks, the design state and `.koebi` sections.
 //! - [`color_vision`]: simulation and correction matrices for color vision deficiencies.
 //! - [`expr`]: arithmetic expressions with units, for number fields.
 //! - [`hash`]: a fast hasher for the ids, indices and addresses the program makes itself.
@@ -15,6 +16,7 @@
 //! Because nothing here touches the GPU or the windowing system, the whole crate is
 //! unit-testable on every target, including the Android emulator and the iOS simulator.
 
+pub mod checksum;
 pub mod color;
 pub mod color_model;
 pub mod color_vision;

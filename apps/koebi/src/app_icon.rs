@@ -78,7 +78,7 @@ mod tests {
     fn png(side: u32, cache: &mut std::collections::HashMap<u32, Vec<u8>>) -> Vec<u8> {
         cache
             .entry(side)
-            .or_insert_with(|| koebi_testkit::encode_png(side, side, &pixels(side)))
+            .or_insert_with(|| koebi_testkit::encode_png(side, side, &pixels(side)).unwrap())
             .clone()
     }
 
@@ -114,7 +114,7 @@ mod tests {
                 out.push(255);
             }
         }
-        koebi_testkit::encode_png(side, side, &out)
+        koebi_testkit::encode_png(side, side, &out).unwrap()
     }
 
     /// An ICO file of PNG images (Windows Vista and later read them at every size).

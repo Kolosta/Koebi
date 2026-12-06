@@ -1,5 +1,7 @@
 //! Binary encoding primitives of the persistence format: little-endian numbers,
-//! length-prefixed UTF-8 strings and the CRC-32 checksum.
+//! length-prefixed UTF-8 strings, and the CRC-32 checksum of `koebi-core`.
+
+pub(crate) use koebi_core::checksum::crc32;
 
 use crate::error::{Error, Result};
 
@@ -127,34 +129,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// CRC-32 (IEEE 802.3, the checksum of PNG and zip files).
-pub(crate) fn crc32(bytes: &[u8]) -> u32 {
-    const TABLE: [u32; 256] = {
-        let mut table = [0_u32; 256];
-        let mut n: u32 = 0;
-        while n < 256 {
-            let mut c = n;
-            let mut k = 0;
-            while k < 8 {
-                c = if c & 1 == 1 {
-                    0xEDB8_8320 ^ (c >> 1)
-                } else {
-                    c >> 1
-                };
-                k += 1;
-            }
-            table[n as usize] = c;
-            n += 1;
-        }
-        table
-    };
-    let mut crc = u32::MAX;
-    for &byte in bytes {
-        crc = TABLE[usize::from(crc.to_le_bytes()[0] ^ byte)] ^ (crc >> 8);
-    }
-    !crc
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,12 +167,5 @@ mod tests {
             Reader::new(&[0xFF, 0, 0, 0, 0xC3]).str().is_err(),
             "truncated"
         );
-    }
-
-    #[test]
-    fn crc32_matches_the_reference_value() {
-        // The standard check value of CRC-32/ISO-HDLC.
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-        assert_eq!(crc32(b""), 0);
     }
 }

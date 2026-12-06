@@ -5,7 +5,7 @@ use std::fmt;
 use koebi_core::Extent;
 use koebi_gpu::TextureFormat;
 
-use crate::png::{PngError, decode_png, encode_png};
+use koebi_image::{PngError, decode_png, encode_png};
 
 /// An 8-bit RGBA image (straight bytes as stored in the render target).
 #[derive(Clone, PartialEq, Eq)]
@@ -85,9 +85,13 @@ impl Image {
         })
     }
 
-    /// Encodes as an uncompressed PNG.
+    /// Encodes as a compressed PNG.
+    ///
+    /// # Panics
+    ///
+    /// For an empty image, or one larger than 16 384 pixels on a side: no render target is.
     pub fn to_png(&self) -> Vec<u8> {
-        encode_png(self.width, self.height, &self.rgba)
+        encode_png(self.width, self.height, &self.rgba).expect("an image of a render target's size")
     }
 
     /// Width in pixels.

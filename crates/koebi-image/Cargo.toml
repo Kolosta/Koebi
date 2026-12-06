@@ -1,0 +1,16 @@
+[package]
+name = "koebi-image"
+description = "Koebi's image codec: PNG (RGBA8) with deflate, for document previews and images. Built on koebi-core alone."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+koebi-core.workspace = true
+
+[lints]
+workspace = true
