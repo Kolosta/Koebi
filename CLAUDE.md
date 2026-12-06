@@ -20,9 +20,10 @@ Vulkan surface. Performance, precise color control and a clean architecture are 
 3. **Done means verified**: run `/check` (or `cargo xtask ci`) before saying a task is finished.
    New behaviour ships with tests at the right level (see Testing); a bug fix starts with a
    failing regression test.
-4. **Unsafe**: allowed only in `koebi-gpu`, `koebi-platform`, FFI glue and the test-only counting
-   allocator of `koebi-testkit` (ADR 0026). Every `unsafe` block has a `// SAFETY:` comment
-   stating why its invariants hold. Safe public APIs must make undefined behaviour impossible.
+4. **Unsafe**: allowed only in `koebi-gpu`, `koebi-platform`, FFI glue (such as the COM server of
+   `koebi-thumbnails`) and the test-only counting allocator of `koebi-testkit` (ADR 0026). Every
+   `unsafe` block has a `// SAFETY:` comment stating why its invariants hold. Safe public APIs
+   must make undefined behaviour impossible.
 5. **Errors, not panics**: library code returns `Result` with its crate's `Error` type.
    `unwrap()` only in tests; `expect("why this cannot fail")` only for real invariants.
 6. **Hot paths**: no allocation per frame (reuse buffers, `Scene::clear`), no hidden GPU waits
@@ -58,7 +59,9 @@ crates/koebi-gpu/      Vulkan RHI: loader, instance, device, memory, resources, 
 crates/koebi-render/   2D renderer: Scene -> instanced draws; GLSL in shaders/, SPIR-V committed
 crates/koebi-canvas/   canvas renderer: evaluated programs drawn from their curves into views'
                        Rgba16Float targets, exact at any zoom (ADR 0029); gpu, geom and doc
-crates/koebi-platform/ SDL3 layer: App trait (main callbacks), windows, events, Vulkan surface
+crates/koebi-platform/ SDL3 layer: App trait (main callbacks), windows, events, Vulkan surface;
+                       Windows registration of document types
+crates/koebi-thumbnails/ Explorer's thumbnails of .koebi files: a COM in-process DLL (raw FFI)
 crates/koebi-testkit/  dev-only: headless GPU, offscreen readback, golden PNG images
 xtask/                 automation, std-only (`cargo xtask help`)
 platform/              Android Gradle project, iOS/macOS Info.plist templates
@@ -68,8 +71,8 @@ docs/                  architecture, ADRs, development guides, AI workflow
 Layering (enforced by Cargo): `app -> ui -> render -> gpu -> core`, `render -> text -> core`,
 `app -> platform -> core`, `ui -> tokens -> design -> core` and `ui -> icons -> svg`,
 `render -> svg` (`svg` depends on nothing), `geom -> core`, `doc -> geom`,
-`canvas -> gpu, geom, doc`, `image -> core`, `app, ui, tokens -> i18n` (`i18n` depends on
-nothing).
+`canvas -> gpu, geom, doc`, `image -> core`, `thumbnails -> doc, image` (the app reads its class
+id on Windows), `app, ui, tokens -> i18n` (`i18n` depends on nothing).
 `render`, `gpu` and `ui` never see SDL; `platform` never sees the renderer; `core` depends on
 nothing.
 

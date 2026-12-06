@@ -204,6 +204,10 @@ msgstr "ファイルが破損しています。"
 msgid "it holds no document."
 msgstr "ドキュメントが含まれていません。"
 
+#: apps/koebi/src/app.rs
+msgid "the file cannot be read."
+msgstr "ファイルを読み込めません。"
+
 #: apps/koebi/src/association.rs
 msgid "Koebi Document"
 msgstr "Koebi ドキュメント"

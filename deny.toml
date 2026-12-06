@@ -62,6 +62,7 @@ allow = [
     "koebi-svg",
     "koebi-testkit",
     "koebi-text",
+    "koebi-thumbnails",
     "koebi-tokens",
     "koebi-ui",
     "koebi-workspace",

@@ -217,6 +217,10 @@ msgstr "le fichier est endommagé."
 msgid "it holds no document."
 msgstr "il ne contient aucun document."
 
+#: apps/koebi/src/app.rs
+msgid "the file cannot be read."
+msgstr "le fichier ne peut pas être lu."
+
 #: apps/koebi/src/association.rs
 msgid "Koebi Document"
 msgstr "Document Koebi"
