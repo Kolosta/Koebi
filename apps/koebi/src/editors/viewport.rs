@@ -36,8 +36,12 @@ use koebi_workspace::EditorId;
 use crate::canvas::CanvasViews;
 
 mod rulers;
+mod zone;
 
+use koebi_doc::file::PreviewZone;
 use rulers::{RulerStyle, Units};
+pub(crate) use zone::{ACTIONS as ZONE_ACTIONS, PREVIEW_ZONE};
+use zone::{ZoneStyle, ZoneTool};
 
 /// The viewport's canvas: its keys apply where the pointer is over one.
 pub(crate) const VIEWPORT: Context = Context::new("viewport");
@@ -270,6 +274,7 @@ struct Style {
     pan_step: f64,
     frame_duration: Duration,
     frame_easing: CubicBezier,
+    zone: ZoneStyle,
 }
 
 impl Style {
@@ -308,6 +313,11 @@ impl Style {
             pan_step: f64::from(design.get(component::VIEWPORT_PAN_STEP).max(1.0)),
             frame_duration: design.get(component::VIEWPORT_FRAME_DURATION),
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
+            zone: ZoneStyle {
+                shade: design.get(component::VIEWPORT_ZONE_SHADE),
+                edge: design.get(component::VIEWPORT_ZONE_EDGE),
+                handle: design.get(component::VIEWPORT_ZONE_HANDLE),
+            },
         }
     }
 }
@@ -366,6 +376,8 @@ pub(crate) struct View {
     overlays: MenuState,
     /// The canvas area of the last frame: the area without its rulers.
     area: Rect,
+    /// The canvas's context menu and the preview zone tool.
+    zone: ZoneTool,
 }
 
 impl Default for View {
@@ -384,6 +396,7 @@ impl Default for View {
             motion: None,
             overlays: MenuState::new(),
             area: Rect::ZERO,
+            zone: ZoneTool::default(),
         }
     }
 }
@@ -564,11 +577,16 @@ pub(crate) struct Shown<'a> {
     pub(crate) page: Option<koebi_geom::Rect>,
     /// The document's generation: another document is framed anew.
     pub(crate) generation: u64,
+    /// What the document's preview shows.
+    pub(crate) zone: PreviewZone,
+    /// The window, where the canvas's context menu may open.
+    pub(crate) window: Rect,
     /// The window's views of the document.
     pub(crate) views: &'a mut CanvasViews,
 }
 
-/// Draws a viewport in `rect` and applies its input.
+/// Draws a viewport in `rect` and applies its input. Returns the preview zone chosen from the
+/// canvas's context menu, once chosen.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -576,7 +594,7 @@ pub(crate) fn show(
     design: &DesignSystem,
     view: &mut View,
     mut shown: Shown<'_>,
-) {
+) -> Option<PreviewZone> {
     let style = Style::resolve(design);
     // Side rulers are as wide as four digits and a sign.
     let digits = ui.text_width("-8888", &ui.styles().text.detail);
@@ -598,10 +616,23 @@ pub(crate) fn show(
         ui.request_redraw_at(ui.input().time());
     }
     ui.zone(rect, VIEWPORT, |ui| {
-        handle_input(ui, rect, area, view, &style, shown.page);
+        // The zone tool, while it runs, takes the canvas's gestures.
+        let mut tool = core::mem::take(&mut view.zone);
+        let mut chosen = None;
+        if tool.is_editing() {
+            chosen = tool.edit(ui, area, view, &style.zone);
+        } else {
+            handle_input(ui, rect, area, view, &style, shown.page);
+        }
         draw_canvas(ui, area, view, &style, &mut shown);
+        tool.draw(ui, area, view, &style.zone);
         rulers::draw(ui, id, rect, area, view, &style.rulers);
-    });
+        if chosen.is_none() {
+            chosen = tool.menu(ui, id, area, shown.window, shown.page, shown.zone);
+        }
+        view.zone = tool;
+        chosen
+    })
 }
 
 /// The zoom factor of one trigger of Zoom In (`inward`) or Zoom Out.

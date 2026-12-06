@@ -60,6 +60,12 @@ koebi_design::tokens! {
     VIEWPORT_RULER_CURSOR = "viewport.ruler.cursor": Color -> semantic::BACKGROUND_ACCENT_DEFAULT;
     /// Viewport: length of the rulers' minor ticks, a share of a ruler's thickness.
     VIEWPORT_RULER_MINOR = "viewport.ruler.minor": Number = 0.3, range(0.0, 1.0);
+    /// Viewport: the shade over what lies outside the preview zone while it is edited.
+    VIEWPORT_ZONE_SHADE = "viewport.zone.shade": Color = hex("#00000066");
+    /// Viewport: the edge and the handles of the preview zone while it is edited.
+    VIEWPORT_ZONE_EDGE = "viewport.zone.edge": Color -> semantic::BACKGROUND_ACCENT_DEFAULT;
+    /// Viewport: the side of the preview zone's handles.
+    VIEWPORT_ZONE_HANDLE = "viewport.zone.handle": Dimension = px(8.0), range(4.0, 24.0);
     /// Viewport: zoom factor of one wheel notch or zoom step.
     VIEWPORT_ZOOM_STEP = "viewport.zoom-step": Number = 1.15, range(1.01, 4.0);
     /// Viewport: how far one wheel notch pans the canvas, in logical pixels.
