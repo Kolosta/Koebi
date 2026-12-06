@@ -358,6 +358,7 @@ impl EditorHost for Host<'_> {
                 let shown = viewport::Shown {
                     editor,
                     page: content.document.page(),
+                    generation: content.document.generation(),
                     views: self.views,
                 };
                 viewport::show(ui, id, rect, self.design, &mut entry.viewport, shown);

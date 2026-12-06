@@ -186,6 +186,8 @@ struct Harness {
     modifiers: Modifiers,
     /// Where the pointer is.
     pointer: Vec2,
+    /// The document's generation.
+    generation: u64,
 }
 
 impl Harness {
@@ -210,6 +212,7 @@ impl Harness {
             rect: Rect::from_origin_size(Vec2::ZERO, size),
             modifiers: Modifiers::NONE,
             pointer: Vec2::ZERO,
+            generation: 0,
         };
         // The first frame frames the page and lays out the zones the keymap reads.
         harness.frame();
@@ -241,6 +244,7 @@ impl Harness {
             let shown = Shown {
                 editor: EditorId::from_saved(1),
                 page: Some(page()),
+                generation: self.generation,
                 views: &mut self.views,
             };
             show(
@@ -828,4 +832,21 @@ fn two_fingers_drag_and_spread_the_canvas() {
     harness.input.lifted(2);
     harness.frame();
     assert_eq!(harness.input.touch_count(), 0);
+}
+
+#[test]
+fn another_document_is_framed_anew() {
+    let mut harness = Harness::new();
+    let fitted = harness.view.camera;
+    harness.move_to(Vec2::new(300.0, 200.0));
+    harness.wheel(Vec2::new(0.0, 5.0));
+    harness.frame();
+    assert_ne!(harness.view.camera, fitted);
+    // The same document: the camera stays.
+    harness.frame();
+    assert_ne!(harness.view.camera, fitted);
+    // Another one: framed again.
+    harness.generation += 1;
+    harness.frame();
+    assert_eq!(harness.view.camera, fitted);
 }

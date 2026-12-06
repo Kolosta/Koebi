@@ -53,6 +53,8 @@ pub struct Options {
     /// Work on a document of its own: the default workspace, neither restored nor saved; the
     /// design state and the shortcuts are still shared. What a new instance starts with.
     pub untitled: bool,
+    /// A `.koebi` document to open at startup, as the system's "Open with" gives it.
+    pub document: Option<PathBuf>,
     /// Show (`Some(true)`) or hide the frame-time overlay; `None` shows it in debug builds.
     pub frame_times: Option<bool>,
     /// Print usage and exit.
@@ -105,7 +107,9 @@ impl Options {
 
     /// Usage text printed by `--help`.
     pub const USAGE: &'static str = "\
-Usage: koebi [OPTIONS]
+Usage: koebi [OPTIONS] [DOCUMENT]
+
+  DOCUMENT                 A .koebi document to open
 
 Options:
   --frames <N>             Render N frames continuously, then exit (0 on success)
@@ -274,6 +278,9 @@ Environment:
                 }
                 // Platform launchers add arguments of their own (macOS `-psn_*`, IDE helpers).
                 other if other.starts_with("-psn_") => {}
+                other if !other.starts_with('-') && options.document.is_none() => {
+                    options.document = Some(PathBuf::from(other));
+                }
                 other => return Err(ParseError::UnknownArgument(other.into())),
             }
         }
@@ -313,6 +320,16 @@ mod tests {
         assert_eq!(parsed.open_window, Some(StartWindow::Main));
         assert!(Options::parse(["--open-window"]).is_err());
         assert!(Options::parse(["--open-window", "nothing"]).is_err());
+    }
+
+    #[test]
+    fn a_document_to_open_is_the_argument_without_a_dash() {
+        let options = Options::parse(["--fps", "plans/Plan.koebi"]).unwrap();
+        assert_eq!(options.document, Some(PathBuf::from("plans/Plan.koebi")));
+        assert_eq!(Options::parse(["--fps"]).unwrap().document, None);
+        // One document at a time.
+        assert!(Options::parse(["a.koebi", "b.koebi"]).is_err());
+        assert!(Options::USAGE.contains("DOCUMENT"));
     }
 
     #[test]

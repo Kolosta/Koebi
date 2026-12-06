@@ -9,11 +9,14 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use koebi_core::log::Level;
 use koebi_core::{Rect, Vec2};
+use koebi_doc::file::FileError;
 use koebi_gpu::RenderOutcome;
+use koebi_i18n::{fill, tr, trn};
 use koebi_platform::{
-    App, AppContext, AppControl, AppError, Event, IterationRate, Window, WindowChrome, WindowDesc,
-    WindowEvent, WindowId, WindowState, exit_code,
+    App, AppContext, AppControl, AppError, Event, FileDialogAnswer, FileDialogKind, FileFilter,
+    IterationRate, Window, WindowChrome, WindowDesc, WindowEvent, WindowId, WindowState, exit_code,
 };
 use koebi_text::Fonts;
 use koebi_ui::WindowCommand;
@@ -22,10 +25,13 @@ use koebi_workspace::{EditorId, Workspace};
 use crate::app_icon::AppIcon;
 use crate::chrome::AppCommand;
 use crate::cursors::AppCursors;
+use crate::document::OpenError;
 use crate::editors::{Editors, Entry, default_floating};
+use crate::files::{Intent, Step};
 use crate::frame_times::FrameTimes;
 use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
+use crate::interface::Question;
 use crate::options::{Options, StartWindow};
 use crate::settings::SettingsView;
 use crate::window::{AppWindow, Role, WindowContent, closed_with};
@@ -92,8 +98,49 @@ impl KoebiApp {
             let window = &self.windows[index].window;
             match command {
                 AppCommand::Quit => {
-                    self.save();
-                    return self.finish();
+                    if let Some(control) = self.request(context, index, Intent::Quit) {
+                        return control;
+                    }
+                }
+                AppCommand::New => {
+                    if let Some(control) = self.request(context, index, Intent::New) {
+                        return control;
+                    }
+                }
+                AppCommand::Open => {
+                    if let Some(control) = self.request(context, index, Intent::Open) {
+                        return control;
+                    }
+                }
+                AppCommand::OpenRecent(at) => {
+                    let recent = self.interface.files.recent().get(at).cloned();
+                    if let Some(path) = recent
+                        && let Some(control) = self.request(context, index, Intent::OpenPath(path))
+                    {
+                        return control;
+                    }
+                }
+                AppCommand::ClearRecent => self.interface.files.clear_recent(),
+                AppCommand::Save => {
+                    let document = &self.interface.content.document;
+                    let step = self.interface.flow.save(document.path());
+                    if let Some(control) = self.run(context, index, step) {
+                        return control;
+                    }
+                }
+                AppCommand::SaveAs => {
+                    let step = self.interface.flow.save_as();
+                    if let Some(control) = self.run(context, index, step) {
+                        return control;
+                    }
+                }
+                AppCommand::Answer(button) => {
+                    self.interface.question = None;
+                    let document = &self.interface.content.document;
+                    let step = self.interface.flow.answer(button, document.path());
+                    if let Some(control) = self.run(context, index, step) {
+                        return control;
+                    }
                 }
                 AppCommand::Window(WindowCommand::Close) => {
                     let roles: Vec<(WindowId, Role)> = self
@@ -102,8 +149,11 @@ impl KoebiApp {
                         .map(|window| (window.id(), window.role))
                         .collect();
                     let Some(closed) = closed_with(&roles, index) else {
-                        self.save();
-                        return self.finish();
+                        // The last main window: the application quits, the document with it.
+                        if let Some(control) = self.request(context, index, Intent::Quit) {
+                            return control;
+                        }
+                        continue;
                     };
                     // The workspace saved may be the next main window's: save this one first.
                     if self.windows[index].is_main() {
@@ -154,6 +204,211 @@ impl KoebiApp {
             }
         }
         AppControl::Continue
+    }
+
+    /// `intent` asked from the window at `index`: at once when the document has no changes, else
+    /// after the question about them. Returns what the application does next when it quits.
+    fn request(
+        &mut self,
+        context: &mut AppContext,
+        index: usize,
+        intent: Intent,
+    ) -> Option<AppControl> {
+        let changed = self.interface.content.document.is_changed();
+        let step = self.interface.flow.request(intent, changed);
+        self.run(context, index, step)
+    }
+
+    /// The main window the window at `index` belongs to, by its place, or the first main one.
+    fn main_index(&self, index: usize) -> Option<usize> {
+        let owner = self.owner_of(index);
+        self.windows
+            .iter()
+            .position(|window| Some(window.id()) == owner)
+            .or_else(|| self.windows.iter().position(AppWindow::is_main))
+    }
+
+    /// Does `step` of a file command asked from the window at `index`. Returns what the
+    /// application does next when it quits.
+    fn run(&mut self, context: &mut AppContext, index: usize, step: Step) -> Option<AppControl> {
+        let host = self.main_index(index).unwrap_or(index);
+        match step {
+            Step::Nothing => None,
+            Step::Ask => {
+                let name = self
+                    .interface
+                    .content
+                    .document
+                    .name()
+                    .unwrap_or_else(|| tr("Untitled").to_owned());
+                self.interface.question = self.windows.get(host).map(|window| Question {
+                    window: window.id(),
+                    title: fill(
+                        tr("Save the changes to \u{201c}{document}\u{201d}?"),
+                        &[("document", &name)],
+                    ),
+                    message: tr("Your changes are lost if you do not save them.").to_owned(),
+                });
+                if let Some(window) = self.windows.get_mut(host) {
+                    window.needs_redraw = true;
+                    window.window.raise();
+                }
+                None
+            }
+            Step::ChooseOpen | Step::ChooseSave => {
+                self.show_file_dialog(context, host, step == Step::ChooseOpen);
+                None
+            }
+            Step::Write(path, then) => {
+                let backup = self.interface.files.backup;
+                match self.interface.content.document.save(&path, backup) {
+                    Ok(()) => {
+                        self.interface.files.used(&path);
+                        koebi_core::info!("saved {}", path.display());
+                        let then = then?;
+                        let step = self.interface.flow.request(then, false);
+                        self.run(context, index, step)
+                    }
+                    Err(error) => {
+                        koebi_core::warn!("cannot save {}: {error}", path.display());
+                        self.interface.flow.write_failed();
+                        self.report(&fill(
+                            tr("\u{201c}{file}\u{201d} could not be saved: {reason}"),
+                            &[("file", &path.display()), ("reason", &error)],
+                        ));
+                        None
+                    }
+                }
+            }
+            Step::Proceed(intent) => self.proceed(intent),
+        }
+    }
+
+    /// Does what was asked, the document free to go.
+    fn proceed(&mut self, intent: Intent) -> Option<AppControl> {
+        match intent {
+            Intent::New => {
+                self.interface.content.document.renew();
+                self.redraw_all();
+                None
+            }
+            Intent::OpenPath(path) => {
+                self.open_document(&path);
+                None
+            }
+            // Open always chooses its file first ([`crate::files::Flow`]).
+            Intent::Open => None,
+            Intent::Quit => {
+                self.save();
+                Some(self.finish())
+            }
+        }
+    }
+
+    /// Opens the document of the file `path` in place of the open one, reporting what went
+    /// wrong.
+    fn open_document(&mut self, path: &Path) {
+        match self.interface.content.document.open(path) {
+            Ok(issues) => {
+                self.interface.files.used(path);
+                koebi_core::info!("opened {}", path.display());
+                for issue in &issues {
+                    koebi_core::debug!("{}: {issue}", path.display());
+                }
+                if !issues.is_empty() {
+                    let count = issues.len() as u64;
+                    self.report_with(
+                        Level::Warn,
+                        &fill(
+                            trn(
+                                "\u{201c}{file}\u{201d} opened, but {count} part from a newer or damaged file could not be read.",
+                                "\u{201c}{file}\u{201d} opened, but {count} parts from a newer or damaged file could not be read.",
+                                count,
+                            ),
+                            &[("file", &path.display()), ("count", &count)],
+                        ),
+                    );
+                }
+                self.redraw_all();
+            }
+            Err(error) => {
+                koebi_core::warn!("cannot open {}: {error}", path.display());
+                if let OpenError::Io(io) = &error
+                    && io.kind() == std::io::ErrorKind::NotFound
+                {
+                    self.interface.files.forget(path);
+                }
+                let reason = match &error {
+                    OpenError::Io(io) => io.to_string(),
+                    OpenError::File(file) => file_reason(file).to_owned(),
+                };
+                self.report(&fill(
+                    tr("\u{201c}{file}\u{201d} could not be opened: {reason}"),
+                    &[("file", &path.display()), ("reason", &reason)],
+                ));
+            }
+        }
+    }
+
+    /// Shows the system's dialog to choose a document to open (`open`) or where to save, over
+    /// the window at `host`.
+    fn show_file_dialog(&mut self, context: &mut AppContext, host: usize, open: bool) {
+        let Some(window) = self.windows.get(host) else {
+            self.interface.flow.not_shown();
+            return;
+        };
+        let document = &self.interface.content.document;
+        // From the document's file, or the folder of the last one used.
+        let start = match (open, document.path()) {
+            (false, Some(path)) => Some(path.to_owned()),
+            (_, Some(path)) => path.parent().map(Path::to_owned),
+            (_, None) => self
+                .interface
+                .files
+                .recent()
+                .first()
+                .and_then(|path| path.parent())
+                .map(|folder| {
+                    if open {
+                        folder.to_owned()
+                    } else {
+                        folder.join(format!("{}.koebi", tr("Untitled")))
+                    }
+                }),
+        };
+        let filter = FileFilter {
+            name: tr("Koebi documents"),
+            extension: koebi_doc::file::EXTENSION,
+        };
+        let kind = if open {
+            FileDialogKind::Open
+        } else {
+            FileDialogKind::Save
+        };
+        match context.show_file_dialog(&window.window, kind, filter, start.as_deref()) {
+            Ok(dialog) => self.interface.flow.shown(dialog),
+            Err(error) => {
+                self.interface.flow.not_shown();
+                koebi_core::warn!("cannot show a file dialog: {error}");
+            }
+        }
+    }
+
+    /// Shows `text` in the Info editors as an error.
+    fn report(&mut self, text: &str) {
+        self.report_with(Level::Error, text);
+    }
+
+    fn report_with(&mut self, level: Level, text: &str) {
+        self.interface.content.messages.push(level, text.to_owned());
+        self.redraw_all();
+    }
+
+    /// Every window draws again: what they show changed.
+    fn redraw_all(&mut self) {
+        for window in &mut self.windows {
+            window.needs_redraw = true;
+        }
     }
 
     /// Opens the settings window, brings it to the front if it is open; on platforms with one
@@ -376,6 +631,16 @@ impl KoebiApp {
             gpu,
             ..
         } = self;
+        // The document's name or its changes: the main windows' names follow.
+        if interface.refresh_title() {
+            for window in windows.iter_mut().filter(|window| window.is_main()) {
+                let title = fill(
+                    tr("{document} \u{2014} Koebi"),
+                    &[("document", &interface.title)],
+                );
+                window.window.set_title(&title);
+            }
+        }
         let shown = &mut windows[index];
         // Fonts added since its last frame: a system font, the system's fallbacks.
         if shown.fonts_revision != interface.fonts_revision() {
@@ -709,6 +974,10 @@ impl App for KoebiApp {
             Some(StartWindow::Settings) => app.open_settings(context)?,
             None => {}
         }
+        // A document given on the command line, as the system's "Open with" gives it.
+        if let Some(path) = app.options.document.clone() {
+            app.open_document(&path);
+        }
         Ok(app)
     }
 
@@ -764,11 +1033,40 @@ impl App for KoebiApp {
         }
     }
 
-    fn event(&mut self, _context: &mut AppContext, event: &Event) -> AppControl {
+    fn event(&mut self, context: &mut AppContext, event: &Event) -> AppControl {
         match *event {
-            Event::Quit | Event::Terminating => {
+            // The system asks to quit: the changes are asked about first.
+            Event::Quit => {
+                let main = self
+                    .windows
+                    .iter()
+                    .position(AppWindow::is_main)
+                    .unwrap_or(0);
+                return self
+                    .request(context, main, Intent::Quit)
+                    .unwrap_or(AppControl::Continue);
+            }
+            // The system ends the application: no time to ask.
+            Event::Terminating => {
                 self.save();
                 return self.finish();
+            }
+            Event::FileDialog { dialog } => {
+                let Some(answer) = context.take_file_dialog_answer(dialog) else {
+                    return AppControl::Continue;
+                };
+                if let FileDialogAnswer::Failed(error) = &answer {
+                    koebi_core::warn!("the file dialog failed: {error}");
+                }
+                let main = self
+                    .windows
+                    .iter()
+                    .position(AppWindow::is_main)
+                    .unwrap_or(0);
+                let step = self.interface.flow.chosen(dialog, answer);
+                return self
+                    .run(context, main, step)
+                    .unwrap_or(AppControl::Continue);
             }
             // The OS may kill a background application without notice: save first. Android
             // also destroys the native window: release the surface.
@@ -898,6 +1196,19 @@ fn main_window(context: &mut AppContext, options: &Options) -> Result<Window, Ap
         WindowState::Minimized | WindowState::Normal => {}
     }
     Ok(window)
+}
+
+/// Why a file is not a document this version can open, as the person reads it.
+fn file_reason(error: &FileError) -> &'static str {
+    match error {
+        FileError::NotKoebi => tr("it is not a Koebi document."),
+        FileError::Truncated => tr("the file is incomplete."),
+        FileError::NewerContainer(_) | FileError::NewerSection(_) => {
+            tr("a newer version of Koebi wrote it.")
+        }
+        FileError::Damaged(_) => tr("the file is damaged."),
+        FileError::MissingGraph => tr("it holds no document."),
+    }
 }
 
 #[cfg(test)]

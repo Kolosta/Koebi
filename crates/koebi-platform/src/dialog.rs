@@ -19,6 +19,13 @@ use crate::window::Window;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DialogId(pub(crate) u32);
 
+impl DialogId {
+    /// The dialog numbered `id`: what tests stand in for a dialog shown with.
+    pub const fn from_raw(id: u32) -> Self {
+        Self(id)
+    }
+}
+
 /// What a file dialog asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileDialogKind {

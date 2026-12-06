@@ -1,40 +1,199 @@
-//! The document every editor shows and edits, and its evaluation: one [`Evaluator`] turns the
-//! graph into the programs the viewports draw, again only where the graph changed.
+//! The document every editor shows and edits, its file, and its evaluation: one [`Evaluator`]
+//! turns the graph into the programs the viewports draw, again only where the graph changed.
+//!
+//! A document comes new (one A4 landscape page) or from a `.koebi` file
+//! ([`koebi_doc::file`]), and is saved to its file atomically, the previous version kept as a
+//! backup when the person wants one.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use koebi_doc::Document;
 use koebi_doc::eval::{Evaluator, Program};
+use koebi_doc::file::{self, DocumentFile, FileError, Issue, Meta, PreviewZone, Section};
 use koebi_doc::ops;
 use koebi_geom::{Point, Rect};
 
-/// The document open in the application, and what draws it.
+use crate::saved::{with_suffix, write_atomically};
+
+/// Why a document could not be opened.
+#[derive(Debug)]
+pub(crate) enum OpenError {
+    /// The file could not be read.
+    Io(std::io::Error),
+    /// What it holds is not a document this version can read.
+    File(FileError),
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "{error}"),
+            Self::File(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+/// The document open in the application, its file, and what draws it.
 pub(crate) struct DocumentState {
     document: Document,
     evaluator: Evaluator,
+    /// Where it is saved; `None` until its first save.
+    path: Option<PathBuf>,
+    /// What its file says about it.
+    meta: Meta,
+    /// What its preview shows.
+    zone: PreviewZone,
+    /// Its preview, as its file held it.
+    preview: Option<Vec<u8>>,
+    /// The sections of its file this version does not read, written back unchanged.
+    kept: Vec<Section>,
+    /// Advanced whenever another document takes its place: what shows it frames it anew.
+    generation: u64,
 }
 
 impl std::fmt::Debug for DocumentState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DocumentState").finish_non_exhaustive()
+        f.debug_struct("DocumentState")
+            .field("path", &self.path)
+            .field("generation", &self.generation)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Seconds since the Unix epoch, now.
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// A new document: one A4 landscape page at the origin, nothing to undo.
+fn new_document() -> Document {
+    match ops::new_document() {
+        Ok((document, _)) => document,
+        Err(error) => {
+            // An empty document always takes a page: this is a defect, shown as one.
+            koebi_core::error!("a new document has no page: {error:?}");
+            Document::new()
+        }
     }
 }
 
 impl DocumentState {
-    /// A new document: one A4 landscape page at the origin, nothing to undo.
+    /// A new document, never saved.
     pub(crate) fn new() -> Self {
-        let document = match ops::new_document() {
-            Ok((document, _)) => document,
-            Err(error) => {
-                // An empty document always takes a page: this is a defect, shown as one.
-                koebi_core::error!("a new document has no page: {error:?}");
-                Document::new()
-            }
-        };
         Self {
+            document: new_document(),
+            evaluator: Evaluator::new(),
+            path: None,
+            meta: Meta::default(),
+            zone: PreviewZone::FirstPage,
+            preview: None,
+            kept: Vec::new(),
+            generation: 0,
+        }
+    }
+
+    /// Replaces the document with a new one, never saved.
+    pub(crate) fn renew(&mut self) {
+        let generation = self.generation + 1;
+        *self = Self {
+            generation,
+            ..Self::new()
+        };
+    }
+
+    /// Opens the document of the file `path` in place of this one; returns what reading could
+    /// not use. On an error, this document stays.
+    pub(crate) fn open(&mut self, path: &Path) -> Result<Vec<Issue>, OpenError> {
+        let bytes = std::fs::read(path).map_err(OpenError::Io)?;
+        let (opened, issues) = file::read(&bytes).map_err(OpenError::File)?;
+        let DocumentFile {
+            document,
+            meta,
+            zone,
+            preview,
+            kept,
+        } = opened;
+        *self = Self {
             document,
             evaluator: Evaluator::new(),
+            path: Some(path.to_owned()),
+            meta,
+            zone,
+            preview,
+            kept,
+            generation: self.generation + 1,
+        };
+        Ok(issues)
+    }
+
+    /// Saves the document to `path`, which becomes its file: atomically, the previous version
+    /// kept as `<file>.bak` when `backup` is on.
+    pub(crate) fn save(&mut self, path: &Path, backup: bool) -> std::io::Result<()> {
+        let now = now();
+        let mut meta = self.meta.clone();
+        if meta.created == 0 {
+            meta.created = now;
         }
+        meta.modified = now;
+        env!("CARGO_PKG_VERSION").clone_into(&mut meta.application);
+        meta.name = Self::stem(path);
+        let saved = DocumentFile {
+            document: std::mem::take(&mut self.document),
+            meta,
+            zone: self.zone,
+            preview: self.preview.take(),
+            kept: std::mem::take(&mut self.kept),
+        };
+        let bytes = file::write(&saved);
+        let backup = backup.then(|| with_suffix(path, ".bak"));
+        let written = write_atomically(path, &bytes, backup.as_deref());
+        // The document stays whatever happened to the file.
+        let DocumentFile {
+            document,
+            meta,
+            preview,
+            kept,
+            ..
+        } = saved;
+        self.document = document;
+        self.preview = preview;
+        self.kept = kept;
+        written?;
+        self.meta = meta;
+        self.path = Some(path.to_owned());
+        self.document.mark_saved();
+        Ok(())
+    }
+
+    /// The name of a file: its name without the extension.
+    fn stem(path: &Path) -> String {
+        path.file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    }
+
+    /// Where the document is saved, once it was.
+    pub(crate) fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    /// Its name: its file's, `None` until its first save.
+    pub(crate) fn name(&self) -> Option<String> {
+        self.path.as_deref().map(Self::stem)
+    }
+
+    /// Whether it changed since it was made, opened or saved.
+    pub(crate) fn is_changed(&self) -> bool {
+        self.document.is_changed()
+    }
+
+    /// Advanced whenever another document takes this one's place.
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
     }
 
     /// The program of the first page, which the viewports show: evaluated again when the
@@ -53,7 +212,17 @@ impl DocumentState {
 
 #[cfg(test)]
 mod tests {
+    use koebi_doc::Edit;
+
     use super::*;
+
+    fn directory(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("koebi-document-{name}-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
 
     #[test]
     fn a_new_document_shows_its_a4_page_and_keeps_its_program() {
@@ -66,5 +235,63 @@ mod tests {
         let again = state.program().expect("a program");
         // Unchanged, the document's program is not made again.
         assert!(Arc::ptr_eq(&first, &again));
+        assert_eq!(state.name(), None);
+        assert!(!state.is_changed());
+    }
+
+    #[test]
+    fn a_document_saved_opens_again_unchanged() {
+        let dir = directory("save");
+        let path = dir.join("Plan.koebi");
+        let mut state = DocumentState::new();
+        // A change: the page goes.
+        let page = state
+            .document
+            .graph()
+            .nodes()
+            .next()
+            .map(koebi_doc::Node::id);
+        state.document.begin("Change");
+        state
+            .document
+            .apply(Edit::Rename {
+                node: page.unwrap(),
+                name: "Sheet".into(),
+            })
+            .unwrap();
+        state.document.commit();
+        assert!(state.is_changed());
+        state.save(&path, true).unwrap();
+        assert!(!state.is_changed());
+        assert_eq!(state.name().as_deref(), Some("Plan"));
+        assert_eq!(state.meta.name, "Plan");
+        assert!(state.meta.created > 0);
+        // Saved again: the first version is the backup.
+        state.save(&path, true).unwrap();
+        assert!(with_suffix(&path, ".bak").exists());
+        let mut opened = DocumentState::new();
+        let generation = opened.generation();
+        let issues = opened.open(&path).unwrap();
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(opened.generation(), generation + 1);
+        assert_eq!(opened.document.content(), state.document.content());
+        assert!(!opened.is_changed());
+        assert_eq!(opened.path(), Some(path.as_path()));
+        // A file that is not a document leaves the open one as it was.
+        let other = dir.join("notes.koebi");
+        std::fs::write(&other, b"not a document").unwrap();
+        assert!(matches!(
+            opened.open(&other),
+            Err(OpenError::File(FileError::NotKoebi))
+        ));
+        assert_eq!(opened.path(), Some(path.as_path()));
+        assert!(matches!(
+            opened.open(&dir.join("missing.koebi")),
+            Err(OpenError::Io(_))
+        ));
+        opened.renew();
+        assert_eq!(opened.path(), None);
+        assert_eq!(opened.generation(), generation + 2);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

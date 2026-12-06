@@ -13,6 +13,7 @@ use koebi_ui::{
 };
 
 use crate::actions;
+use crate::files::RECENT;
 
 /// Mobile platforms show one window.
 const MULTIPLE_WINDOWS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
@@ -33,6 +34,8 @@ pub(crate) struct WindowView<'a> {
     pub(crate) insets: ChromeInsets,
     /// What the system reports of the pointer on the maximize button.
     pub(crate) maximize: MaximizeButtonState,
+    /// The names of the recent documents, the latest first, for the File menu.
+    pub(crate) recent: &'a [String],
 }
 
 /// What the bar asks of the application, applied after the frame.
@@ -54,6 +57,20 @@ pub(crate) enum AppCommand {
     NewInstance,
     /// Opens the settings window, or brings it to the front.
     OpenSettings,
+    /// Replaces the document with a new one.
+    New,
+    /// Opens a document chosen in the system's dialog.
+    Open,
+    /// Opens the recent document at this place in the list.
+    OpenRecent(usize),
+    /// Saves the document.
+    Save,
+    /// Saves the document to a file chosen in the system's dialog.
+    SaveAs,
+    /// Forgets the recent documents.
+    ClearRecent,
+    /// The question about the document's changes was answered with this button.
+    Answer(usize),
 }
 
 /// The text of the shortcuts the menus show, read when the keymap changes rather than at every
@@ -63,6 +80,10 @@ pub(crate) struct ShortcutLabels {
     quit: String,
     fullscreen: String,
     settings: String,
+    new: String,
+    open: String,
+    save: String,
+    save_as: String,
 }
 
 impl ShortcutLabels {
@@ -78,6 +99,10 @@ impl ShortcutLabels {
             quit: first(actions::QUIT.id),
             fullscreen: first(actions::FULLSCREEN.id),
             settings: first(actions::SETTINGS.id),
+            new: first(actions::NEW.id),
+            open: first(actions::OPEN.id),
+            save: first(actions::SAVE.id),
+            save_as: first(actions::SAVE_AS.id),
         }
     }
 }
@@ -148,7 +173,7 @@ impl AppChrome {
             .maximize_state(view.maximize.hovered, view.maximize.pressed)
             .show(ui, bar, |ui, layout| {
                 if view.has_menus {
-                    self.menus_of(ui, layout, area, view.state, labels)
+                    self.menus_of(ui, layout, area, view, labels)
                 } else {
                     None
                 }
@@ -171,29 +196,13 @@ impl AppChrome {
         ui: &mut Ui<'_>,
         layout: &mut BarLayout,
         area: Rect,
-        state: WindowState,
+        view: WindowView<'_>,
         labels: &ShortcutLabels,
     ) -> Option<AppCommand> {
-        // The document model comes later: its commands show what the menu will hold.
-        let file = [
-            MenuItem::action(tr("New"))
-                .icon(koebi_icons::actions::NEW)
-                .enabled(false),
-            MenuItem::action(tr("Open"))
-                .icon(koebi_icons::actions::OPEN)
-                .enabled(false),
-            MenuItem::action(tr("Save"))
-                .icon(koebi_icons::actions::SAVE)
-                .enabled(false),
-            MenuItem::action(tr("Save As"))
-                .icon(koebi_icons::actions::SAVE_AS)
-                .enabled(false),
-            MenuItem::Separator,
-            with_shortcut(
-                MenuItem::action(tr("Quit")).icon(koebi_icons::actions::QUIT),
-                &labels.quit,
-            ),
-        ];
+        let recent = recent_items(view.recent);
+        let recent_count = view.recent.len().min(RECENT);
+        let file = file_items(&recent[..recent_count + 2], labels);
+        let state = view.state;
         let edit = [with_shortcut(
             MenuItem::action(tr("Settings")).icon(koebi_icons::actions::SETTINGS),
             &labels.settings,
@@ -214,7 +223,7 @@ impl AppChrome {
             },
         ];
         let (menu, choice) = ui.menu_bar(MENUS, &mut self.menus, &entries, layout, area)?;
-        command_of(menu, choice.index())
+        command_of(menu, choice.path(), recent_count)
     }
 
     /// Tells `window` where the bar was drawn and what lies on it, according to the frame `state`
@@ -259,15 +268,63 @@ fn window_items(state: WindowState, labels: &ShortcutLabels) -> [MenuItem<'_>; 5
     ]
 }
 
-/// What the item at `index` of the menu at `menu` on the bar asks for.
-fn command_of(menu: usize, index: usize) -> Option<AppCommand> {
-    match (menu, index) {
-        (0, 5) => Some(AppCommand::Quit),
-        (1, 0) => Some(AppCommand::OpenSettings),
-        (2, 0) => Some(AppCommand::NewWindow),
-        (2, 1) => Some(AppCommand::NewMainWindow),
-        (2, 2) => Some(AppCommand::NewInstance),
-        (2, 4) => Some(AppCommand::ToggleFullscreen),
+/// The Open Recent submenu: the recent documents by name, a line, Clear Recent. Only the
+/// first `recent.len() + 2` items are shown.
+fn recent_items(recent: &[String]) -> [MenuItem<'_>; RECENT + 2] {
+    let mut items = [MenuItem::Separator; RECENT + 2];
+    let count = recent.len().min(RECENT);
+    for (item, name) in items.iter_mut().zip(recent) {
+        *item = MenuItem::action(name);
+    }
+    items[count + 1] = MenuItem::action(tr("Clear Recent")).enabled(count > 0);
+    items
+}
+
+/// The File menu: the document's commands, the recent documents in a submenu, Quit.
+fn file_items<'a>(recent: &'a [MenuItem<'a>], labels: &'a ShortcutLabels) -> [MenuItem<'a>; 8] {
+    [
+        with_shortcut(
+            MenuItem::action(tr("New")).icon(koebi_icons::actions::NEW),
+            &labels.new,
+        ),
+        with_shortcut(
+            MenuItem::action(tr("Open\u{2026}")).icon(koebi_icons::actions::OPEN),
+            &labels.open,
+        ),
+        MenuItem::submenu(tr("Open Recent"), recent),
+        MenuItem::Separator,
+        with_shortcut(
+            MenuItem::action(tr("Save")).icon(koebi_icons::actions::SAVE),
+            &labels.save,
+        ),
+        with_shortcut(
+            MenuItem::action(tr("Save As\u{2026}")).icon(koebi_icons::actions::SAVE_AS),
+            &labels.save_as,
+        ),
+        MenuItem::Separator,
+        with_shortcut(
+            MenuItem::action(tr("Quit")).icon(koebi_icons::actions::QUIT),
+            &labels.quit,
+        ),
+    ]
+}
+
+/// What the item at `path` (its index in each menu, from the bar's) of the menu at `menu`
+/// on the bar asks for; the File menu lists `recent` recent documents.
+fn command_of(menu: usize, path: &[usize], recent: usize) -> Option<AppCommand> {
+    match (menu, path) {
+        (0, [0]) => Some(AppCommand::New),
+        (0, [1]) => Some(AppCommand::Open),
+        (0, [2, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
+        (0, [2, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
+        (0, [4]) => Some(AppCommand::Save),
+        (0, [5]) => Some(AppCommand::SaveAs),
+        (0, [7]) => Some(AppCommand::Quit),
+        (1, [0]) => Some(AppCommand::OpenSettings),
+        (2, [0]) => Some(AppCommand::NewWindow),
+        (2, [1]) => Some(AppCommand::NewMainWindow),
+        (2, [2]) => Some(AppCommand::NewInstance),
+        (2, [4]) => Some(AppCommand::ToggleFullscreen),
         _ => None,
     }
 }
@@ -312,10 +369,39 @@ mod tests {
                 .iter()
                 .position(|label| *label == Some(name))
                 .unwrap_or_else(|| panic!("no {name}"));
-            assert_eq!(command_of(2, index), Some(command), "{name}");
+            assert_eq!(command_of(2, &[index], 0), Some(command), "{name}");
         }
         // The separator asks for nothing.
-        assert_eq!(command_of(2, 3), None);
+        assert_eq!(command_of(2, &[3], 0), None);
+    }
+
+    #[test]
+    fn the_file_menu_asks_for_the_document_commands_and_its_recent_files() {
+        let labels = ShortcutLabels::default();
+        let names = ["Plan".to_owned(), "Map".to_owned()];
+        let recent = recent_items(&names);
+        let items = file_items(&recent[..names.len() + 2], &labels);
+        let label = |index: usize| match items[index] {
+            MenuItem::Action(action) => action.label,
+            MenuItem::Submenu(submenu) => submenu.label,
+            _ => "",
+        };
+        assert_eq!(label(0), "New");
+        assert_eq!(command_of(0, &[0], 2), Some(AppCommand::New));
+        assert_eq!(command_of(0, &[1], 2), Some(AppCommand::Open));
+        assert_eq!(label(2), "Open Recent");
+        assert_eq!(command_of(0, &[2, 1], 2), Some(AppCommand::OpenRecent(1)));
+        // The line between the documents and Clear Recent asks for nothing.
+        assert_eq!(command_of(0, &[2, 2], 2), None);
+        assert_eq!(command_of(0, &[2, 3], 2), Some(AppCommand::ClearRecent));
+        assert_eq!(label(4), "Save");
+        assert_eq!(command_of(0, &[4], 2), Some(AppCommand::Save));
+        assert_eq!(command_of(0, &[5], 2), Some(AppCommand::SaveAs));
+        assert_eq!(label(7), "Quit");
+        assert_eq!(command_of(0, &[7], 2), Some(AppCommand::Quit));
+        // Without recent documents, Clear Recent is disabled.
+        let none = recent_items(&[]);
+        assert!(matches!(none[1], MenuItem::Action(action) if !action.enabled));
     }
 
     #[test]

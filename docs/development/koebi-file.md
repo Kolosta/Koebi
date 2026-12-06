@@ -155,6 +155,23 @@ A document just opened has nothing to undo and is unchanged.
 Nodes, links and groups are written sorted by id, fields by name, floats by their bits: the same
 content always gives the same bytes.
 
+## In the application
+
+- **Commands:** File › New (Ctrl+N), Open… (Ctrl+O), Open Recent, Save (Ctrl+S) and Save As…
+  (Ctrl+Shift+S); Command takes Ctrl's place on Apple systems. Open and Save As show the
+  system's file dialogs; a name chosen without the extension gets `.koebi`.
+- **Changes:** before New, Open, a recent document or quitting replaces a document with changes,
+  a dialog asks to save them: Save (Enter), Don't Save, or Cancel (Escape). Saving a document
+  that has no file yet asks where first, then goes on.
+- **Writing:** into `<file>.tmp` beside the document, flushed to the disk, then renamed into
+  place. The previous version becomes `<file>.bak` while Settings › General › *Keep the
+  previous version when saving* is on (the default).
+- **Recent documents:** the last ten opened or saved, kept in the data directory (`files.txt`);
+  one that cannot be found any more leaves the list. Settings › General clears it.
+- **Command line:** `koebi file.koebi` opens the document, as the systems' "Open with" do.
+- **Reports:** what could not be read, or why a file could not be opened or saved, shows in the
+  Info editor.
+
 ## Tests
 
 - **Round trips:** byte for byte, and to the same evaluated programs.

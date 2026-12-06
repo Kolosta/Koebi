@@ -1,7 +1,7 @@
 //! The application's own actions, and the translation of platform events for the keymap.
 
 use koebi_core::Vec2;
-use koebi_core::input::Key;
+use koebi_core::input::{Key, ModifierKey};
 use koebi_i18n::n_;
 use koebi_input::{
     ActionDef, ActionGroup, ActionKind, Context, ContextInfo, GestureKind, Hint, InputEvent,
@@ -61,10 +61,67 @@ pub(crate) static SETTINGS: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Window, 3)),
 };
 
+/// Replaces the document with a new one.
+pub(crate) static NEW: ActionDef = ActionDef {
+    id: "file.new",
+    label: n_!("New"),
+    description: n_!("Replaces the document with a new one, asking first to save its changes."),
+    context: APP,
+    defaults: &[Shortcut::key(Key::N).primary()],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Window, 3)),
+};
+
+/// Opens a document.
+pub(crate) static OPEN: ActionDef = ActionDef {
+    id: "file.open",
+    label: n_!("Open"),
+    description: n_!("Opens a document in place of this one, asking first to save its changes."),
+    context: APP,
+    defaults: &[Shortcut::key(Key::O).primary()],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Window, 3)),
+};
+
+/// Saves the document.
+pub(crate) static SAVE: ActionDef = ActionDef {
+    id: "file.save",
+    label: n_!("Save"),
+    description: n_!("Saves the document to its file, or asks where the first time."),
+    context: APP,
+    defaults: &[Shortcut::key(Key::S).primary()],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Window, 4)),
+};
+
+/// Saves the document to another file.
+pub(crate) static SAVE_AS: ActionDef = ActionDef {
+    id: "file.save-as",
+    label: n_!("Save As"),
+    description: n_!("Saves the document to a file you choose, which becomes its file."),
+    context: APP,
+    defaults: &[Shortcut::key(Key::S).primary().with(ModifierKey::Shift)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Window, 3)),
+};
+
 /// The application's actions.
 pub(crate) static GROUP: ActionGroup = ActionGroup {
     name: n_!("Application"),
-    actions: &[&FRAME_TIMES, &QUIT, &FULLSCREEN, &SETTINGS],
+    actions: &[
+        &NEW,
+        &OPEN,
+        &SAVE,
+        &SAVE_AS,
+        &FRAME_TIMES,
+        &QUIT,
+        &FULLSCREEN,
+        &SETTINGS,
+    ],
 };
 
 /// Every action group of the application, for the keymap.

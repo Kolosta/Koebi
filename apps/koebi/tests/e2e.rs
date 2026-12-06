@@ -532,3 +532,47 @@ fn an_untitled_instance_shares_the_design_state_but_keeps_its_own_workspace() {
         third.stderr
     );
 }
+
+/// A document given on the command line opens, joins the recent documents, and a file that is
+/// not a document is refused without stopping the application.
+#[test]
+fn a_document_on_the_command_line_opens() {
+    let dir = data_dir("document-argument");
+    std::fs::create_dir_all(&dir).expect("the test directory");
+    let (document, _) = koebi_doc::ops::new_document().expect("a document");
+    let path = dir.join("Plan.koebi");
+    let file = koebi_doc::file::DocumentFile {
+        document,
+        ..koebi_doc::file::DocumentFile::default()
+    };
+    std::fs::write(&path, koebi_doc::file::write(&file)).expect("the document written");
+    let data = dir.join("data");
+    let (data_arg, path_arg) = (data.to_str().unwrap(), path.to_str().unwrap());
+    let run = run_koebi(
+        &["--frames", "3", "--data-dir", data_arg, path_arg],
+        Duration::from_secs(120),
+    );
+    if run.code == Some(exit_code::UNSUPPORTED) && !koebi_testkit::require_gpu() {
+        eprintln!("SKIPPED: no display or Vulkan driver\n{}", run.stderr);
+        return;
+    }
+    assert_eq!(run.code, Some(exit_code::SUCCESS), "{}", run.stderr);
+    assert!(run.stderr.contains("opened"), "{}", run.stderr);
+    let recent = std::fs::read_to_string(data.join("files.txt")).expect("the recent documents");
+    assert!(recent.contains("Plan.koebi"), "{recent}");
+    // Not a document: reported, and the application goes on with a new one.
+    let other = dir.join("notes.koebi");
+    std::fs::write(&other, b"plain text").expect("a file");
+    let run = run_koebi(
+        &[
+            "--frames",
+            "3",
+            "--data-dir",
+            data_arg,
+            other.to_str().unwrap(),
+        ],
+        Duration::from_secs(120),
+    );
+    assert_eq!(run.code, Some(exit_code::SUCCESS), "{}", run.stderr);
+    assert!(run.stderr.contains("cannot open"), "{}", run.stderr);
+}

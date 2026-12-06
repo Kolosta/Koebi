@@ -26,6 +26,7 @@ mod cursors;
 mod design_options;
 mod document;
 mod editors;
+mod files;
 mod frame_times;
 mod gallery;
 mod gpu;

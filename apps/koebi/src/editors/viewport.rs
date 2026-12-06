@@ -356,6 +356,8 @@ pub(crate) struct View {
     grid: bool,
     /// Fits the document on the first frame it is drawn.
     framed: bool,
+    /// The document it framed: another one is framed anew.
+    generation: u64,
     /// The drag in progress.
     grip: Option<Grip>,
     /// An eased move of the camera in progress.
@@ -377,6 +379,7 @@ impl Default for View {
             units: Units::default(),
             grid: true,
             framed: false,
+            generation: 0,
             grip: None,
             motion: None,
             overlays: MenuState::new(),
@@ -559,6 +562,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) editor: EditorId,
     /// The document's first page, in document units, if it has one.
     pub(crate) page: Option<koebi_geom::Rect>,
+    /// The document's generation: another document is framed anew.
+    pub(crate) generation: u64,
     /// The window's views of the document.
     pub(crate) views: &'a mut CanvasViews,
 }
@@ -578,6 +583,11 @@ pub(crate) fn show(
     let ruler = style.rulers.size;
     let area = view.canvas_area(rect, ruler, ruler.max(digits + 6.0));
     view.area = area;
+    if view.generation != shown.generation {
+        view.generation = shown.generation;
+        view.framed = false;
+        view.motion = None;
+    }
     if !view.framed
         && let Some(camera) = shown.page.and_then(|page| View::fitted(area, page))
     {

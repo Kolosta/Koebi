@@ -49,6 +49,42 @@ msgid "Opens the settings window, or brings it to the front."
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/chrome.rs
+msgid "New"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Replaces the document with a new one, asking first to save its changes."
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Open"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Opens a document in place of this one, asking first to save its changes."
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/settings/customisation/components.rs
+#: apps/koebi/src/window.rs
+msgid "Save"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Saves the document to its file, or asks where the first time."
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Save As"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Saves the document to a file you choose, which becomes its file."
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/options.rs
 msgid "Application"
@@ -105,21 +141,64 @@ msgstr ""
 msgid "Operations in progress (drags, resizes, picks)"
 msgstr ""
 
-#: apps/koebi/src/chrome.rs
-msgid "New"
-msgstr ""
-
-#: apps/koebi/src/chrome.rs
-msgid "Open"
-msgstr ""
-
-#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/app.rs
+#: apps/koebi/src/interface.rs
 #: apps/koebi/src/settings/customisation/components.rs
-msgid "Save"
+msgid "Untitled"
 msgstr ""
 
-#: apps/koebi/src/chrome.rs
-msgid "Save As"
+#: apps/koebi/src/app.rs
+msgid "Save the changes to “{document}”?"
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "Your changes are lost if you do not save them."
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "“{file}” could not be saved: {reason}"
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid ""
+"“{file}” opened, but {count} part from a newer or damaged file "
+"could not be read."
+msgid_plural ""
+"“{file}” opened, but {count} parts from a newer or damaged file "
+"could not be read."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/app.rs
+msgid "“{file}” could not be opened: {reason}"
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "Koebi documents"
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "{document} — Koebi"
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "it is not a Koebi document."
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "the file is incomplete."
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "a newer version of Koebi wrote it."
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "the file is damaged."
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "it holds no document."
 msgstr ""
 
 #: apps/koebi/src/chrome.rs
@@ -146,6 +225,22 @@ msgstr ""
 
 #: apps/koebi/src/chrome.rs
 msgid "New Instance"
+msgstr ""
+
+#: apps/koebi/src/chrome.rs
+msgid "Clear Recent"
+msgstr ""
+
+#: apps/koebi/src/chrome.rs
+msgid "Open…"
+msgstr ""
+
+#: apps/koebi/src/chrome.rs
+msgid "Open Recent"
+msgstr ""
+
+#: apps/koebi/src/chrome.rs
+msgid "Save As…"
 msgstr ""
 
 #: apps/koebi/src/editors/info.rs
@@ -1070,6 +1165,10 @@ msgstr ""
 msgid "Drawn from the glyphs' curves: any size, any turn."
 msgstr ""
 
+#: apps/koebi/src/interface.rs
+msgid "{document} (changed)"
+msgstr ""
+
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
 msgstr ""
@@ -1398,10 +1497,6 @@ msgid "Stepped"
 msgstr ""
 
 #: apps/koebi/src/settings/customisation/components.rs
-msgid "Untitled"
-msgstr ""
-
-#: apps/koebi/src/settings/customisation/components.rs
 msgid "States"
 msgstr ""
 
@@ -1477,6 +1572,24 @@ msgstr ""
 
 #: apps/koebi/src/settings/dev.rs
 msgid "Diagnostics"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid "Documents"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid "Keep the previous version when saving"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"Saving renames the previous version of a document to its name "
+"followed by .bak, beside it."
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid "Clear Recent Documents"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
@@ -2310,6 +2423,17 @@ msgstr ""
 msgid "Themes"
 msgstr ""
 
+#: apps/koebi/src/window.rs
+msgid "Don't Save"
+msgstr ""
+
+#: apps/koebi/src/window.rs
+#: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Cancel"
+msgstr ""
+
 #: crates/koebi-tokens/src/lib.rs
 msgid "Controls"
 msgstr ""
@@ -2448,12 +2572,6 @@ msgstr ""
 
 #: crates/koebi-tokens/src/themes/mod.rs
 msgid "High contrast"
-msgstr ""
-
-#: crates/koebi-ui/src/operation.rs
-#: crates/koebi-ui/src/widgets/dialog.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Cancel"
 msgstr ""
 
 #: crates/koebi-ui/src/operation.rs

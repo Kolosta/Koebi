@@ -17,6 +17,7 @@ use crate::actions;
 use crate::chrome::ShortcutLabels;
 use crate::design_options;
 use crate::editors::{self, Content, Editors};
+use crate::files::{FileOptions, Flow};
 use crate::language::LanguageSetting;
 use crate::options::Options;
 use crate::overlay::OverlaySwitch;
@@ -52,6 +53,27 @@ pub(crate) struct Interface {
     pub(crate) started: Instant,
     /// The language of the interface, and where it comes from.
     pub(crate) language: LanguageSetting,
+    /// The backup option and the recent documents.
+    pub(crate) files: FileOptions,
+    /// What a file command waits for.
+    pub(crate) flow: Flow,
+    /// The question about the document's changes, while it shows.
+    pub(crate) question: Option<Question>,
+    /// The document's title, as the bars and the system show it ([`Interface::refresh_title`]).
+    pub(crate) title: String,
+    /// What the title was made from: the document's generation, file and changes.
+    title_of: Option<(u64, Option<PathBuf>, bool)>,
+}
+
+/// The question asked before a document with changes goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Question {
+    /// The main window showing it: the one whose command asked.
+    pub(crate) window: koebi_platform::WindowId,
+    /// Its title.
+    pub(crate) title: String,
+    /// Its message.
+    pub(crate) message: String,
 }
 
 impl Interface {
@@ -104,8 +126,39 @@ impl Interface {
             chain: Vec::new(),
             started: Instant::now(),
             language,
+            files: FileOptions::load(directory.as_deref()),
+            flow: Flow::default(),
+            question: None,
+            title: String::new(),
+            title_of: None,
         };
         Ok((interface, workspace, editors))
+    }
+
+    /// Makes the document's title again when what it shows changed: its name, or "Untitled"
+    /// before its first save, marked while it has changes not saved. Returns whether it
+    /// changed.
+    pub(crate) fn refresh_title(&mut self) -> bool {
+        let document = &self.content.document;
+        let (generation, changed) = (document.generation(), document.is_changed());
+        let same = self.title_of.as_ref().is_some_and(|(made, path, was)| {
+            *made == generation && path.as_deref() == document.path() && *was == changed
+        });
+        if !same {
+            let name = document
+                .name()
+                .unwrap_or_else(|| koebi_i18n::tr("Untitled").to_owned());
+            self.title = if changed {
+                koebi_i18n::fill(
+                    koebi_i18n::tr("{document} (changed)"),
+                    &[("document", &name)],
+                )
+            } else {
+                name
+            };
+            self.title_of = Some((generation, document.path().map(Path::to_owned), changed));
+        }
+        !same
     }
 
     /// Reads the input settings from their tokens: a theme or the user may change them.
