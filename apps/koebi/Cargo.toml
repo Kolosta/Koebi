@@ -30,6 +30,7 @@ koebi-geom.workspace = true
 koebi-gpu.workspace = true
 koebi-i18n.workspace = true
 koebi-icons.workspace = true
+koebi-image.workspace = true
 koebi-input.workspace = true
 koebi-platform.workspace = true
 koebi-render.workspace = true

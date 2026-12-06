@@ -576,3 +576,52 @@ fn a_document_on_the_command_line_opens() {
     assert_eq!(run.code, Some(exit_code::SUCCESS), "{}", run.stderr);
     assert!(run.stderr.contains("cannot open"), "{}", run.stderr);
 }
+
+/// `--thumbnail` writes the preview of a document, shrunk, without a window or a display; a
+/// document without a preview fails.
+#[test]
+fn thumbnails_are_written_without_a_window() {
+    let dir = data_dir("thumbnail");
+    std::fs::create_dir_all(&dir).expect("the test directory");
+    let (document, _) = koebi_doc::ops::new_document().expect("a document");
+    let red = [255_u8, 0, 0, 255];
+    let file = koebi_doc::file::DocumentFile {
+        document,
+        preview: Some(koebi_image::encode_png(8, 4, &red.repeat(32)).expect("a PNG")),
+        ..koebi_doc::file::DocumentFile::default()
+    };
+    let input = dir.join("Plan.koebi");
+    std::fs::write(&input, koebi_doc::file::write(&file)).expect("the document written");
+    let output = dir.join("plan.png");
+    let run = run_koebi(
+        &[
+            "--thumbnail",
+            input.to_str().unwrap(),
+            output.to_str().unwrap(),
+            "4",
+        ],
+        Duration::from_secs(60),
+    );
+    assert_eq!(run.code, Some(exit_code::SUCCESS), "{}", run.stderr);
+    let png = std::fs::read(&output).expect("the thumbnail");
+    let (width, height, rgba) = koebi_image::decode_png(&png).expect("a PNG");
+    assert_eq!((width, height), (4, 2));
+    assert_eq!(&rgba[..4], &red);
+    // Without a preview.
+    let bare = koebi_doc::file::DocumentFile {
+        preview: None,
+        ..file
+    };
+    std::fs::write(&input, koebi_doc::file::write(&bare)).expect("the document written");
+    let run = run_koebi(
+        &[
+            "--thumbnail",
+            input.to_str().unwrap(),
+            output.to_str().unwrap(),
+            "4",
+        ],
+        Duration::from_secs(60),
+    );
+    assert_eq!(run.code, Some(exit_code::FAILURE), "{}", run.stderr);
+    assert!(run.stderr.contains("no preview"), "{}", run.stderr);
+}

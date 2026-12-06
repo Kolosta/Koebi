@@ -131,8 +131,17 @@ impl DocumentState {
     }
 
     /// Saves the document to `path`, which becomes its file: atomically, the previous version
-    /// kept as `<file>.bak` when `backup` is on.
-    pub(crate) fn save(&mut self, path: &Path, backup: bool) -> std::io::Result<()> {
+    /// kept as `<file>.bak` when `backup` is on, with `preview` as its preview when there is a
+    /// new one (the previous one stays otherwise).
+    pub(crate) fn save(
+        &mut self,
+        path: &Path,
+        backup: bool,
+        preview: Option<Vec<u8>>,
+    ) -> std::io::Result<()> {
+        if preview.is_some() {
+            self.preview = preview;
+        }
         let now = now();
         let mut meta = self.meta.clone();
         if meta.created == 0 {
@@ -174,6 +183,36 @@ impl DocumentState {
         path.file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or_default()
+    }
+
+    /// What the preview shows, in document units, and the program of the page it shows; `None`
+    /// when the zone names no page of the document.
+    pub(crate) fn preview_zone(&mut self) -> Option<(Rect, Arc<Program>)> {
+        let programs = self.evaluator.programs(&self.document);
+        let page_of = |program: &Arc<Program>| {
+            let size = program.size();
+            Rect::new(Point::ORIGIN, Point::new(size.x, size.y))
+        };
+        match self.zone {
+            PreviewZone::FirstPage => {
+                let program = programs.first()?;
+                Some((page_of(program), Arc::clone(program)))
+            }
+            PreviewZone::Page(page) => {
+                let program = programs.iter().find(|program| program.page() == page)?;
+                Some((page_of(program), Arc::clone(program)))
+            }
+            PreviewZone::Rect(rect) => Some((rect, Arc::clone(programs.first()?))),
+        }
+    }
+
+    /// The preview its file held, or its last save made.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "shown by the systems' file browsers")
+    )]
+    pub(crate) fn preview(&self) -> Option<&[u8]> {
+        self.preview.as_deref()
     }
 
     /// Where the document is saved, once it was.
@@ -261,13 +300,13 @@ mod tests {
             .unwrap();
         state.document.commit();
         assert!(state.is_changed());
-        state.save(&path, true).unwrap();
+        state.save(&path, true, None).unwrap();
         assert!(!state.is_changed());
         assert_eq!(state.name().as_deref(), Some("Plan"));
         assert_eq!(state.meta.name, "Plan");
         assert!(state.meta.created > 0);
-        // Saved again: the first version is the backup.
-        state.save(&path, true).unwrap();
+        // Saved again, with a preview: the first version is the backup.
+        state.save(&path, true, Some(vec![1, 2, 3])).unwrap();
         assert!(with_suffix(&path, ".bak").exists());
         let mut opened = DocumentState::new();
         let generation = opened.generation();
@@ -277,6 +316,9 @@ mod tests {
         assert_eq!(opened.document.content(), state.document.content());
         assert!(!opened.is_changed());
         assert_eq!(opened.path(), Some(path.as_path()));
+        assert_eq!(opened.preview(), Some(&[1_u8, 2, 3][..]));
+        let (zone, _) = opened.preview_zone().expect("the first page");
+        assert_eq!(zone, Rect::new(Point::ORIGIN, Point::new(297.0, 210.0)));
         // A file that is not a document leaves the open one as it was.
         let other = dir.join("notes.koebi");
         std::fs::write(&other, b"not a document").unwrap();

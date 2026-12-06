@@ -55,6 +55,9 @@ pub struct Options {
     pub untitled: bool,
     /// A `.koebi` document to open at startup, as the system's "Open with" gives it.
     pub document: Option<PathBuf>,
+    /// The preview of a document to write to a PNG at most this many pixels across, then exit
+    /// without a window: what the systems' file browsers ask for.
+    pub thumbnail: Option<(PathBuf, PathBuf, u32)>,
     /// Show (`Some(true)`) or hide the frame-time overlay; `None` shows it in debug builds.
     pub frame_times: Option<bool>,
     /// Print usage and exit.
@@ -132,6 +135,9 @@ Options:
                            then exit
   --export-schema <FILE>   Write every token, with its base definition, to FILE, then
                            exit
+  --thumbnail <DOCUMENT> <PNG> <SIZE>
+                           Write the preview of a .koebi DOCUMENT to PNG, at most SIZE
+                           pixels across, then exit
   --maximized              Open the window maximized
   --fullscreen             Open the window in fullscreen
   --open-window <WINDOW>   Open another window as well: floating, main or settings
@@ -257,6 +263,23 @@ Environment:
                     let value = args.next().ok_or(ParseError::MissingValue("--export"))?;
                     options.export = Some(PathBuf::from(value.as_ref()));
                 }
+                "--thumbnail" => {
+                    let mut next = || {
+                        args.next()
+                            .map(|value| value.as_ref().to_owned())
+                            .ok_or(ParseError::MissingValue("--thumbnail"))
+                    };
+                    let (input, output, size) = (next()?, next()?, next()?);
+                    let size = size
+                        .parse()
+                        .ok()
+                        .filter(|size: &u32| (1..=4096).contains(size))
+                        .ok_or(ParseError::InvalidValue {
+                            option: "--thumbnail",
+                            value: size,
+                        })?;
+                    options.thumbnail = Some((PathBuf::from(input), PathBuf::from(output), size));
+                }
                 "--export-schema" => {
                     let value = args
                         .next()
@@ -330,6 +353,18 @@ mod tests {
         // One document at a time.
         assert!(Options::parse(["a.koebi", "b.koebi"]).is_err());
         assert!(Options::USAGE.contains("DOCUMENT"));
+    }
+
+    #[test]
+    fn a_thumbnail_takes_a_document_an_image_and_a_size() {
+        let options = Options::parse(["--thumbnail", "Plan.koebi", "plan.png", "256"]).unwrap();
+        assert_eq!(
+            options.thumbnail,
+            Some((PathBuf::from("Plan.koebi"), PathBuf::from("plan.png"), 256))
+        );
+        assert!(Options::parse(["--thumbnail", "Plan.koebi", "plan.png"]).is_err());
+        assert!(Options::parse(["--thumbnail", "Plan.koebi", "plan.png", "0"]).is_err());
+        assert!(Options::USAGE.contains("--thumbnail"));
     }
 
     #[test]
