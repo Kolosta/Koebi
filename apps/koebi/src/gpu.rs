@@ -17,6 +17,7 @@ use koebi_render::{Renderer2D, Scene};
 use koebi_text::Fonts;
 
 use crate::canvas::{CanvasTargets, CanvasViews};
+use crate::preview::{PreviewRequest, Readback};
 
 /// What every window shares. Declared after the windows in
 /// [`KoebiApp`](crate::app::KoebiApp), so that it drops last.
@@ -168,8 +169,8 @@ impl WindowGpu {
         }
     }
 
-    /// Draws the document's `program` into the views `views` asks for, then renders `scene`,
-    /// which shows them.
+    /// Draws the document's `program` into the views `views` asks for, and `preview` when a
+    /// save waits for one, then renders `scene`, which shows the views.
     pub(crate) fn render(
         &mut self,
         gpu: &mut Gpu,
@@ -177,6 +178,7 @@ impl WindowGpu {
         scale_factor: f32,
         views: &mut CanvasViews,
         program: Option<&Program>,
+        preview: Option<&mut PreviewRequest>,
     ) -> koebi_gpu::Result<Rendered> {
         let Self {
             renderer,
@@ -198,7 +200,7 @@ impl WindowGpu {
             ..
         } = gpu;
         // The canvas, the first time a viewport shows the document.
-        if canvas.is_none() && program.is_some() && views.any_wanted() {
+        if canvas.is_none() && (program.is_some() && views.any_wanted() || preview.is_some()) {
             *canvas = Some(Canvas::new(device)?);
         }
         let mut recorded = Ok(());
@@ -229,6 +231,19 @@ impl WindowGpu {
                 }
             }
             if let Some(renderer) = renderer.as_mut() {
+                if let Some(canvas) = canvas.as_mut()
+                    && let Some(request) = preview
+                    && request.readback.is_none()
+                {
+                    match Readback::record(device, encoder, canvas, &request.program, &request.view)
+                    {
+                        Ok(readback) => request.readback = Some(readback),
+                        Err(error) => {
+                            koebi_core::warn!("cannot draw the preview: {error}");
+                            request.failed = true;
+                        }
+                    }
+                }
                 if let Some(canvas) = canvas.as_mut() {
                     koebi_core::profile_scope!("render.canvas");
                     match targets.render(device, encoder, canvas, renderer, views, program) {
