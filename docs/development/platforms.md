@@ -22,6 +22,41 @@ fifo|mailbox|immediate` selects pacing, `--help`, `--version`.
 
 macOS packaging needs `VULKAN_SDK` (MoltenVK is copied into `Koebi.app/Contents/Frameworks`).
 
+## Documents in the system
+
+Each system learns that `.koebi` files are Koebi's documents ([ADR 0031](../adr/0031-koebi-document-file.md)):
+file managers show them with Koebi's document icon (a page bearing the logo) and open them in
+Koebi.
+
+- **Linux** (`platform/linux/`):
+  - `koebi.desktop`, the launcher, with `MimeType=application/x-koebi;`;
+  - `koebi.xml`, the type for shared-mime-info: the `*.koebi` glob, and the `KOEBI` signature
+    every file starts with;
+  - `koebi.thumbnailer`, which file managers run for previews: `koebi --thumbnail %i %o %s`;
+  - the icons of the application and of its documents in the `hicolor` theme.
+
+  The archive of `cargo xtask package` holds them under `share/`, for a package to install.
+  `cargo xtask install-desktop [--release]` builds Koebi and installs them for the current user
+  (`$XDG_DATA_HOME`, `~/.local/share` by default), their commands pointing at the binary just
+  built, then rebuilds the caches of the types, launchers and icons when their tools are there.
+  GNOME runs thumbnailers in a sandbox that may not see a binary under the home directory; a
+  system install draws the previews there.
+- **macOS:** `Info.plist` exports the type `com.kolosta.koebi.document` (extension `koebi`,
+  conforming to `public.data` and `public.content`) and declares Koebi its owner and editor,
+  with `KoebiDocument.icns`. The Finder sends the files it opens with Koebi as drop events.
+- **iOS:** the same declarations; the system draws the document icon from the app's.
+- **Android:** two intent filters of `KoebiActivity` take `VIEW` intents, by the
+  `application/x-koebi` type and by the `.koebi` extension. SDL gives the intent's path; a
+  `content://` URI, which most file managers send, has no path that the file system can read
+  yet, so such a file fails to open with a message.
+- **Windows:** the registration in the user's registry and the Explorer thumbnail provider come
+  with #264's next parts.
+
+Wherever it comes from (dropped on a window, or sent by the system), the first `.koebi` file of a
+drop opens in the main window, after the question about the current document's changes.
+`apps/koebi/src/app_icon.rs` draws every icon file from the SVG sources of `koebi-icons`
+(`KOEBI_BLESS=1 cargo test -p koebi app_icon` writes them again).
+
 ## Android
 
 Requirements: Android SDK and NDK (Android Studio or command-line tools), JDK 17, the Rust

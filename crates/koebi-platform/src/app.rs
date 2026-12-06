@@ -33,7 +33,8 @@ use crate::cursor::{Cursor, CursorId, CursorImage, Cursors};
 use crate::dialog::{DialogId, Dialogs, FileDialogAnswer, FileDialogKind, FileFilter};
 use crate::error::{PlatformError, sdl_error};
 use crate::event::{
-    Event, finger_in_window, modifiers_from_sdl, text_chunks, text_input, to_logical, translate,
+    Event, drop_completed, dropped_file, finger_in_window, modifiers_from_sdl, text_chunks,
+    text_input, to_logical, translate,
 };
 use crate::vulkan::VulkanSupport;
 use crate::window::{Window, WindowDesc, logical_per_window_coordinate, window_coordinate_size};
@@ -149,6 +150,8 @@ pub trait App: Sized + 'static {
 pub struct AppContext {
     cursors: Cursors,
     dialogs: Dialogs,
+    /// Files the system asked to open, not taken yet.
+    opened: Vec<PathBuf>,
     _main_thread_only: PhantomData<*mut ()>,
 }
 
@@ -161,6 +164,7 @@ impl AppContext {
         Self {
             cursors: Cursors::default(),
             dialogs: Dialogs::default(),
+            opened: Vec::new(),
             _main_thread_only: PhantomData,
         }
     }
@@ -181,6 +185,11 @@ impl AppContext {
         start: Option<&std::path::Path>,
     ) -> Result<DialogId, PlatformError> {
         self.dialogs.show(window, kind, filter, start)
+    }
+
+    /// The files the system asked to open since the last call ([`Event::FilesOpened`]).
+    pub fn take_opened_files(&mut self) -> Vec<PathBuf> {
+        core::mem::take(&mut self.opened)
     }
 
     /// The answer to the file dialog `dialog`, once it came; taken once.
@@ -650,6 +659,21 @@ unsafe extern "C" fn app_event<A: App>(
     let Some(sdl_event) = (unsafe { event.as_ref() }) else {
         return SDL_APP_CONTINUE;
     };
+    // Files to open, kept until their drop completes; the application then learns of them all
+    // by one event.
+    if let Some(name) = dropped_file(sdl_event) {
+        state
+            .context
+            .opened
+            .push(PathBuf::from(name.to_string_lossy().into_owned()));
+        return SDL_APP_CONTINUE;
+    }
+    if drop_completed(sdl_event) && !state.context.opened.is_empty() {
+        return guarded(|| match state.app.as_mut() {
+            Some(app) => to_sdl_result(app.event(&mut state.context, &Event::FilesOpened)),
+            None => SDL_APP_FAILURE,
+        });
+    }
     // The answer of a file dialog, filed by its callback.
     if let Some(dialog) = state.context.dialogs.dialog_of(sdl_event) {
         return guarded(|| match state.app.as_mut() {

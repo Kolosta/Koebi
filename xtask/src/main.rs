@@ -14,6 +14,7 @@ mod android;
 mod bench;
 mod ci;
 mod commits;
+mod desktop;
 mod gitflow;
 mod i18n;
 mod ios;
@@ -57,6 +58,8 @@ Git workflow
 Packaging
   package [--target <triple>] [--universal]
                                   Build a release archive for desktop (target/dist/)
+  install-desktop [--release]     Linux: build Koebi and make it open .koebi files, with their
+                                  icon and previews, for the current user (~/.local/share)
   android [--release] [--abi <abi,...>] [--no-gradle]
                                   Build libkoebi.so with cargo-ndk and the APK with Gradle
   ios [--release] [--device] [--run]
@@ -113,6 +116,7 @@ fn dispatch(args: &[String]) -> Result<()> {
         },
         "release-check" => release::check(value("--head").ok_or("--head <branch> is required")?),
         "package" => package::run(value("--target"), has("--universal")),
+        "install-desktop" => desktop::install(has("--release")),
         "android" => android::run(&android::Options {
             release: has("--release"),
             abis: value("--abi").map_or_else(android::default_abis, |list| {

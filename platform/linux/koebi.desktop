@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Koebi
+GenericName=Vector Drawing
+Comment=Draw and lay out vector documents
+Exec=koebi %f
+TryExec=koebi
+Icon=koebi
+Terminal=false
+Categories=Graphics;VectorGraphics;
+MimeType=application/x-koebi;

@@ -1185,6 +1185,30 @@ impl App for KoebiApp {
                 self.save();
                 return self.finish();
             }
+            // Files dropped on a window, or opened with Koebi from the file manager: the first
+            // document opens, through the question about changes.
+            Event::FilesOpened => {
+                let files = context.take_opened_files();
+                let mut documents = files.into_iter().filter(|path| {
+                    path.extension().is_some_and(|extension| {
+                        extension.eq_ignore_ascii_case(koebi_doc::file::EXTENSION)
+                    })
+                });
+                let Some(path) = documents.next() else {
+                    return AppControl::Continue;
+                };
+                if documents.next().is_some() {
+                    koebi_core::info!("one document at a time: {} opens", path.display());
+                }
+                let main = self
+                    .windows
+                    .iter()
+                    .position(AppWindow::is_main)
+                    .unwrap_or(0);
+                return self
+                    .request(context, main, Intent::OpenPath(path))
+                    .unwrap_or(AppControl::Continue);
+            }
             Event::FileDialog { dialog } => {
                 let Some(answer) = context.take_file_dialog_answer(dialog) else {
                     return AppControl::Continue;

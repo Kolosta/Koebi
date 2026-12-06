@@ -1,6 +1,7 @@
 //! The application's icon, `koebi_icons::app::ICON`: drawn once at start-up for the windows (task
 //! bars, window switchers, title bars, the dock on macOS), and at every size the platforms' icon
-//! files need (`platform/`, kept up to date by a test).
+//! files need (`platform/`, kept up to date by a test). The icon of Koebi's documents,
+//! `koebi_icons::app::DOCUMENT`, gives the documents' icon files the same way.
 
 use koebi_icons::app;
 use koebi_platform::{IconImage, Window};
@@ -82,6 +83,12 @@ mod tests {
             .clone()
     }
 
+    /// The documents' icon as a PNG of `side`.
+    fn document_png(side: u32) -> Vec<u8> {
+        let pixels = render(&app::DOCUMENT.compile(), side, Colors::Original);
+        koebi_testkit::encode_png(side, side, &pixels).unwrap()
+    }
+
     /// The icon at 80 % on an opaque square of `side` in the window's background (dark theme), as
     /// a PNG: iOS shows transparent pixels of app icons black.
     fn opaque_png(side: u32) -> Vec<u8> {
@@ -158,6 +165,8 @@ mod tests {
         let mut files = Vec::new();
         let windows = [256, 128, 64, 48, 32, 24, 16].map(|side| (side, png(side, &mut cache)));
         files.push(("platform/windows/koebi.ico", ico(&windows)));
+        let documents = [256, 128, 64, 48, 32, 24, 16].map(|side| (side, document_png(side)));
+        files.push(("platform/windows/koebi-document.ico", ico(&documents)));
         let macos = [
             (*b"icp4", 16),
             (*b"icp5", 32),
@@ -173,6 +182,27 @@ mod tests {
         ]
         .map(|(kind, side)| (kind, png(side, &mut cache)));
         files.push(("platform/macos/Koebi.icns", icns(&macos)));
+        let documents = [
+            (*b"icp4", 16),
+            (*b"icp5", 32),
+            (*b"icp6", 64),
+            (*b"ic07", 128),
+            (*b"ic08", 256),
+            (*b"ic09", 512),
+        ]
+        .map(|(kind, side)| (kind, document_png(side)));
+        files.push(("platform/macos/KoebiDocument.icns", icns(&documents)));
+        // Linux: the application in the icon theme, and its documents' MIME type.
+        for side in [16, 32, 48, 64, 128, 256] {
+            files.push((
+                LINUX_APPS[LINUX_SIZES.iter().position(|known| *known == side).unwrap()],
+                png(side, &mut cache),
+            ));
+            files.push((
+                LINUX_DOCUMENTS[LINUX_SIZES.iter().position(|known| *known == side).unwrap()],
+                document_png(side),
+            ));
+        }
         for (path, side) in [
             ("platform/ios/AppIcon60x60@2x.png", 120),
             ("platform/ios/AppIcon60x60@3x.png", 180),
@@ -207,6 +237,29 @@ mod tests {
         }
         files
     }
+
+    /// The sizes of the icon theme's icons on Linux.
+    const LINUX_SIZES: [u32; 6] = [16, 32, 48, 64, 128, 256];
+
+    /// The application's icon in the icon theme, at each of [`LINUX_SIZES`].
+    const LINUX_APPS: [&str; 6] = [
+        "platform/linux/icons/hicolor/16x16/apps/koebi.png",
+        "platform/linux/icons/hicolor/32x32/apps/koebi.png",
+        "platform/linux/icons/hicolor/48x48/apps/koebi.png",
+        "platform/linux/icons/hicolor/64x64/apps/koebi.png",
+        "platform/linux/icons/hicolor/128x128/apps/koebi.png",
+        "platform/linux/icons/hicolor/256x256/apps/koebi.png",
+    ];
+
+    /// The documents' icon in the icon theme, named after their MIME type.
+    const LINUX_DOCUMENTS: [&str; 6] = [
+        "platform/linux/icons/hicolor/16x16/mimetypes/application-x-koebi.png",
+        "platform/linux/icons/hicolor/32x32/mimetypes/application-x-koebi.png",
+        "platform/linux/icons/hicolor/48x48/mimetypes/application-x-koebi.png",
+        "platform/linux/icons/hicolor/64x64/mimetypes/application-x-koebi.png",
+        "platform/linux/icons/hicolor/128x128/mimetypes/application-x-koebi.png",
+        "platform/linux/icons/hicolor/256x256/mimetypes/application-x-koebi.png",
+    ];
 
     /// The images of a PNG, ICO or ICNS file, decoded: `(width, height, rgba)` each.
     fn images_of(bytes: &[u8]) -> Vec<(u32, u32, Vec<u8>)> {

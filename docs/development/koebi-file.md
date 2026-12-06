@@ -183,6 +183,8 @@ content always gives the same bytes.
   `koebi --thumbnail file.koebi out.png 256` writes the preview shrunk to fit 256 pixels
   (averaged, weighted by alpha), without a window or a display, and fails for a file without
   a preview.
+- **The systems:** a `.koebi` file dropped on a window, or opened with Koebi from a file manager,
+  opens the same way; each system knows the type ([platforms](platforms.md#documents-in-the-system)).
 - **Reports:** what could not be read, or why a file could not be opened or saved, shows in the
   Info editor.
 
