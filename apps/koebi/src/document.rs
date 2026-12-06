@@ -45,6 +45,8 @@ pub(crate) struct DocumentState {
     meta: Meta,
     /// What its preview shows.
     zone: PreviewZone,
+    /// The preview zone changed since the document was made, opened or saved.
+    zone_changed: bool,
     /// Its preview, as its file held it.
     preview: Option<Vec<u8>>,
     /// The sections of its file this version does not read, written back unchanged.
@@ -90,6 +92,7 @@ impl DocumentState {
             path: None,
             meta: Meta::default(),
             zone: PreviewZone::FirstPage,
+            zone_changed: false,
             preview: None,
             kept: Vec::new(),
             generation: 0,
@@ -123,6 +126,7 @@ impl DocumentState {
             path: Some(path.to_owned()),
             meta,
             zone,
+            zone_changed: false,
             preview,
             kept,
             generation: self.generation + 1,
@@ -175,6 +179,7 @@ impl DocumentState {
         self.meta = meta;
         self.path = Some(path.to_owned());
         self.document.mark_saved();
+        self.zone_changed = false;
         Ok(())
     }
 
@@ -225,9 +230,22 @@ impl DocumentState {
         self.path.as_deref().map(Self::stem)
     }
 
-    /// Whether it changed since it was made, opened or saved.
+    /// Whether it changed since it was made, opened or saved: its content, or its preview zone.
     pub(crate) fn is_changed(&self) -> bool {
-        self.document.is_changed()
+        self.document.is_changed() || self.zone_changed
+    }
+
+    /// What the preview shows.
+    pub(crate) fn zone(&self) -> PreviewZone {
+        self.zone
+    }
+
+    /// Shows `zone` in the preview from the next save on: a change of the document.
+    pub(crate) fn set_zone(&mut self, zone: PreviewZone) {
+        if self.zone != zone {
+            self.zone = zone;
+            self.zone_changed = true;
+        }
     }
 
     /// Advanced whenever another document takes this one's place.
@@ -331,6 +349,19 @@ mod tests {
             opened.open(&dir.join("missing.koebi")),
             Err(OpenError::Io(_))
         ));
+        // A new preview zone is a change, which a save keeps.
+        let zone = PreviewZone::Rect(Rect::new(Point::new(10.0, 10.0), Point::new(50.0, 40.0)));
+        opened.set_zone(zone);
+        assert!(opened.is_changed());
+        assert_eq!(
+            opened.preview_zone().map(|(rect, _)| rect),
+            Some(Rect::new(Point::new(10.0, 10.0), Point::new(50.0, 40.0)))
+        );
+        opened.save(&path, false, None).unwrap();
+        assert!(!opened.is_changed());
+        let mut again = DocumentState::new();
+        again.open(&path).unwrap();
+        assert_eq!(again.zone(), zone);
         opened.renew();
         assert_eq!(opened.path(), None);
         assert_eq!(opened.generation(), generation + 2);

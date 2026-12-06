@@ -129,6 +129,10 @@ msgid "Open menus"
 msgstr "開いているメニュー"
 
 #: apps/koebi/src/actions.rs
+msgid "Preview zone tool"
+msgstr "プレビュー範囲ツール"
+
+#: apps/koebi/src/actions.rs
 #: crates/koebi-ui/src/widgets/dialog.rs
 msgid "Dialogs"
 msgstr "ダイアログ"
@@ -530,6 +534,38 @@ msgstr "ポイントのルーラー"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "ピクセルのルーラー"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Keep the preview zone"
+msgstr "プレビュー範囲を確定"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Ends the zone tool: the preview shows the zone edited."
+msgstr "範囲ツールを終了し、編集した範囲をプレビューに使います。"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Cancel the preview zone"
+msgstr "プレビュー範囲を取り消す"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Ends the zone tool, leaving the preview's zone as it was."
+msgstr "範囲ツールを終了し、プレビューの範囲を元のままにします。"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Preview zone"
+msgstr "プレビュー範囲"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Whole Page"
+msgstr "ページ全体"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Zone…"
+msgstr "範囲…"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Define Preview"
+msgstr "プレビューを設定"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"
