@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 koebi-core.workspace = true
 koebi-gpu.workspace = true
+koebi-image.workspace = true
 
 [lints]
 workspace = true

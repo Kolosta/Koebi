@@ -116,6 +116,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "koebi-image"
+version = "0.1.0"
+dependencies = [
+ "koebi-core",
+]
+
+[[package]]
 name = "koebi-input"
 version = "0.1.0"
 dependencies = [
@@ -152,6 +159,7 @@ version = "0.1.0"
 dependencies = [
  "koebi-core",
  "koebi-gpu",
+ "koebi-image",
 ]
 
 [[package]]

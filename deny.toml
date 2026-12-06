@@ -55,6 +55,7 @@ allow = [
     "koebi-gpu",
     "koebi-i18n",
     "koebi-icons",
+    "koebi-image",
     "koebi-input",
     "koebi-platform",
     "koebi-render",

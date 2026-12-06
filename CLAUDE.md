@@ -36,7 +36,7 @@ Vulkan surface. Performance, precise color control and a clean architecture are 
 ```text
 apps/koebi/            the application (composition root); e2e tests in tests/
 crates/koebi-core/     geometry, color science (sRGB, linear, OKLab/OKLCH, WCAG, color vision), input
-                       vocabulary (keys, modifiers, buttons), logging, id hashing; no deps
+                       vocabulary (keys, modifiers, buttons), logging, id hashing, CRC-32; no deps
 crates/koebi-design/   design token engine: typed tiers, token tables, themes, overrides, views
 crates/koebi-geom/     document geometry in f64: points, affines, Bézier/NURBS/poly paths, contours,
                        measures, hit tests, strokes, booleans, curves for the GPU (ADR 0029); core only
@@ -51,6 +51,7 @@ crates/koebi-text/     fonts: TrueType reading, shaping (kerning, ligatures), li
                        Noto Sans, Noto Sans JP, system fonts
 crates/koebi-svg/      icon compiler: checked SVG subset -> quadratic curves per color zone; no deps
 crates/koebi-icons/    the SVG icons (icons/<category>/), compiled and checked by build.rs
+crates/koebi-image/    image codec: PNG in RGBA8 with every deflate block type; core only
 crates/koebi-workspace/ workspace model: tiled areas, linked lines, joins, editor stacks
 crates/koebi-gpu/      Vulkan RHI: loader, instance, device, memory, resources, pipelines, presenter
 crates/koebi-render/   2D renderer: Scene -> instanced draws; GLSL in shaders/, SPIR-V committed
@@ -66,7 +67,8 @@ docs/                  architecture, ADRs, development guides, AI workflow
 Layering (enforced by Cargo): `app -> ui -> render -> gpu -> core`, `render -> text -> core`,
 `app -> platform -> core`, `ui -> tokens -> design -> core` and `ui -> icons -> svg`,
 `render -> svg` (`svg` depends on nothing), `geom -> core`, `doc -> geom`,
-`canvas -> gpu, geom, doc`, `app, ui, tokens -> i18n` (`i18n` depends on nothing).
+`canvas -> gpu, geom, doc`, `image -> core`, `app, ui, tokens -> i18n` (`i18n` depends on
+nothing).
 `render`, `gpu` and `ui` never see SDL; `platform` never sees the renderer; `core` depends on
 nothing.
 

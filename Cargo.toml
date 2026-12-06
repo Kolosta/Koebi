@@ -23,6 +23,7 @@ koebi-geom = { path = "crates/koebi-geom" }
 koebi-gpu = { path = "crates/koebi-gpu" }
 koebi-i18n = { path = "crates/koebi-i18n" }
 koebi-icons = { path = "crates/koebi-icons" }
+koebi-image = { path = "crates/koebi-image" }
 koebi-input = { path = "crates/koebi-input" }
 koebi-platform = { path = "crates/koebi-platform" }
 koebi-render = { path = "crates/koebi-render" }

@@ -21,17 +21,15 @@
 )]
 
 mod alloc;
-mod deflate;
 mod golden;
 mod gpu;
 mod image;
-mod png;
 
 pub use alloc::{CountingAllocator, allocations};
 pub use golden::{Tolerance, assert_golden_at};
 pub use gpu::{HeadlessGpu, gpu_or_skip, require_gpu};
 pub use image::{Image, ImageDiff};
-pub use png::{PngError, decode_png, encode_png};
+pub use koebi_image::{PngError, decode_png, encode_png};
 
 /// Compares an image with `tests/golden/<name>.png` of the calling crate.
 ///
