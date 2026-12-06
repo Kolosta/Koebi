@@ -15,13 +15,14 @@ use std::time::{Duration, Instant};
 use koebi_core::{Rect, Vec2};
 use koebi_platform::{AppContext, Event, GesturePhase, Window, WindowEvent, WindowId};
 use koebi_render::Scene;
-use koebi_ui::{Input, Ui, UiState, WorkspaceView};
+use koebi_ui::{Dialog, Input, Ui, UiState, WidgetId, WorkspaceView};
 use koebi_workspace::Workspace;
 
 use crate::actions;
 use crate::canvas::CanvasViews;
 use crate::chrome::{AppChrome, AppCommand, WindowView};
 use crate::editors::{EditorKind, Editors, Host};
+use crate::files;
 use crate::frame_times::FrameTimes;
 use crate::gpu::WindowGpu;
 use crate::interface::Interface;
@@ -54,6 +55,9 @@ impl WindowContent {
         }
     }
 }
+
+/// The question about the document's changes.
+const DIALOG_ID: WidgetId = WidgetId::new("document-changes");
 
 /// What a window is to the application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,6 +197,17 @@ impl AppWindow {
         if self.input.triggered(&actions::SETTINGS) {
             self.command = Some(AppCommand::OpenSettings);
         }
+        let file_commands = [
+            (&actions::NEW, AppCommand::New),
+            (&actions::OPEN, AppCommand::Open),
+            (&actions::SAVE, AppCommand::Save),
+            (&actions::SAVE_AS, AppCommand::SaveAs),
+        ];
+        for (action, command) in file_commands {
+            if self.input.triggered(action) {
+                self.command = Some(command);
+            }
+        }
         let revision = interface.design.revision();
         let input = self.input;
         koebi_core::profile_scope!("frame.build");
@@ -205,14 +220,14 @@ impl AppWindow {
     }
 
     fn draw(&mut self, interface: &mut Interface, area: Rect, input: &Input, times: &FrameTimes) {
-        let view = WindowView {
-            title: self.title(),
-            state: self.window.state(),
-            has_menus: !matches!(self.content, WindowContent::Settings(_)),
-            insets: self.window.chrome_insets(),
-            maximize: self.window.maximize_button(),
-        };
         let is_main = self.is_main();
+        let id = self.id();
+        let (state_of_window, insets, maximize) = (
+            self.window.state(),
+            self.window.chrome_insets(),
+            self.window.maximize_button(),
+        );
+        let settings_window = matches!(self.content, WindowContent::Settings(_));
         let Self {
             state,
             scene,
@@ -233,6 +248,9 @@ impl AppWindow {
             labels,
             keymap,
             language,
+            files,
+            question,
+            title: document_title,
             ..
         } = interface;
         scene.clear();
@@ -254,6 +272,18 @@ impl AppWindow {
         let mut above_bar = area;
         let mut frame_times = overlay.is_shown();
         ui.zone(area, actions::APP, |ui| {
+            let view = WindowView {
+                title: if settings_window {
+                    tr("Settings")
+                } else {
+                    document_title
+                },
+                state: state_of_window,
+                has_menus: !settings_window,
+                insets,
+                maximize,
+                recent: files.names(),
+            };
             let (rest, asked) = {
                 koebi_core::profile_scope!("ui.chrome");
                 chrome.show(ui, area, view, labels)
@@ -264,7 +294,13 @@ impl AppWindow {
             match (settings_in_place.as_mut(), content) {
                 (Some(settings), _) | (None, WindowContent::Settings(settings)) => {
                     koebi_core::profile_scope!("ui.settings");
-                    settings.show(ui, rest, design, keymap, &mut frame_times, language);
+                    let mut shared = crate::settings::Shared {
+                        keymap,
+                        frame_times: &mut frame_times,
+                        language,
+                        files,
+                    };
+                    settings.show(ui, rest, design, &mut shared);
                 }
                 (
                     None,
@@ -297,6 +333,18 @@ impl AppWindow {
                         ui.status_bar(bar, entries, VERSION);
                     }
                     above_bar = Rect::from_min_max(area.min, Vec2::new(area.max.x, split));
+                }
+            }
+            // The question about the document's changes, in the window whose command asked.
+            if let Some(question) = question.as_ref().filter(|question| question.window == id) {
+                let buttons = [tr("Don't Save"), tr("Cancel"), tr("Save")];
+                let answer = Dialog::new(DIALOG_ID, &question.title, &question.message)
+                    .buttons(&buttons)
+                    .default_button(files::SAVE)
+                    .cancel_button(files::CANCEL)
+                    .show(ui, area);
+                if let Some(answer) = answer {
+                    *command = Some(AppCommand::Answer(answer));
                 }
             }
         });
@@ -482,14 +530,6 @@ impl AppWindow {
             WindowContent::Settings(_) => None,
         }
     }
-
-    /// The title of the window.
-    fn title(&self) -> &'static str {
-        match self.content {
-            WindowContent::Settings(_) => tr("Settings"),
-            WindowContent::Workspace { .. } => "Koebi",
-        }
-    }
 }
 
 /// Whether a window must draw now: asked to, drawn at another revision of what every window
@@ -578,6 +618,7 @@ mod tests {
                     has_menus: true,
                     insets: ChromeInsets::default(),
                     maximize: MaximizeButtonState::default(),
+                    recent: &[],
                 };
                 let (rest, _) = chrome.show(ui, area, window, &labels);
                 let mut host = Host {

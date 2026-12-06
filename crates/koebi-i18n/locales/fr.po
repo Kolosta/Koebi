@@ -51,6 +51,48 @@ msgid "Opens the settings window, or brings it to the front."
 msgstr "Ouvre la fenêtre des paramètres, ou la passe au premier plan."
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/chrome.rs
+msgid "New"
+msgstr "Nouveau"
+
+#: apps/koebi/src/actions.rs
+msgid "Replaces the document with a new one, asking first to save its changes."
+msgstr ""
+"Remplace le document par un nouveau, en proposant d'abord d'enregistrer "
+"ses modifications."
+
+#: apps/koebi/src/actions.rs
+msgid "Open"
+msgstr "Ouvrir"
+
+#: apps/koebi/src/actions.rs
+msgid "Opens a document in place of this one, asking first to save its changes."
+msgstr ""
+"Ouvre un document à la place de celui-ci, en proposant d'abord "
+"d'enregistrer ses modifications."
+
+#: apps/koebi/src/actions.rs
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/settings/customisation/components.rs
+#: apps/koebi/src/window.rs
+msgid "Save"
+msgstr "Enregistrer"
+
+#: apps/koebi/src/actions.rs
+msgid "Saves the document to its file, or asks where the first time."
+msgstr ""
+"Enregistre le document dans son fichier, ou demande où la première "
+"fois."
+
+#: apps/koebi/src/actions.rs
+msgid "Save As"
+msgstr "Enregistrer sous"
+
+#: apps/koebi/src/actions.rs
+msgid "Saves the document to a file you choose, which becomes its file."
+msgstr "Enregistre le document dans le fichier choisi, qui devient son fichier."
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/options.rs
 msgid "Application"
@@ -107,22 +149,69 @@ msgstr "Édition de texte"
 msgid "Operations in progress (drags, resizes, picks)"
 msgstr "Opérations en cours (glissements, redimensionnements, pipettes)"
 
-#: apps/koebi/src/chrome.rs
-msgid "New"
-msgstr "Nouveau"
-
-#: apps/koebi/src/chrome.rs
-msgid "Open"
-msgstr "Ouvrir"
-
-#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/app.rs
+#: apps/koebi/src/interface.rs
 #: apps/koebi/src/settings/customisation/components.rs
-msgid "Save"
-msgstr "Enregistrer"
+msgid "Untitled"
+msgstr "Sans titre"
 
-#: apps/koebi/src/chrome.rs
-msgid "Save As"
-msgstr "Enregistrer sous"
+#: apps/koebi/src/app.rs
+msgid "Save the changes to “{document}”?"
+msgstr "Enregistrer les modifications de “{document}” ?"
+
+#: apps/koebi/src/app.rs
+msgid "Your changes are lost if you do not save them."
+msgstr "Vos modifications seront perdues si vous ne les enregistrez pas."
+
+#: apps/koebi/src/app.rs
+msgid "“{file}” could not be saved: {reason}"
+msgstr "“{file}” n'a pas pu être enregistré : {reason}"
+
+#: apps/koebi/src/app.rs
+msgid ""
+"“{file}” opened, but {count} part from a newer or damaged file "
+"could not be read."
+msgid_plural ""
+"“{file}” opened, but {count} parts from a newer or damaged file "
+"could not be read."
+msgstr[0] ""
+"“{file}” s'est ouvert, mais {count} partie d'un fichier plus "
+"récent ou endommagé n'a pas pu être lue."
+msgstr[1] ""
+"“{file}” s'est ouvert, mais {count} parties d'un fichier plus "
+"récent ou endommagé n'ont pas pu être lues."
+
+#: apps/koebi/src/app.rs
+msgid "“{file}” could not be opened: {reason}"
+msgstr "“{file}” n'a pas pu être ouvert : {reason}"
+
+#: apps/koebi/src/app.rs
+msgid "Koebi documents"
+msgstr "Documents Koebi"
+
+#: apps/koebi/src/app.rs
+msgid "{document} — Koebi"
+msgstr "{document} — Koebi"
+
+#: apps/koebi/src/app.rs
+msgid "it is not a Koebi document."
+msgstr "ce n'est pas un document Koebi."
+
+#: apps/koebi/src/app.rs
+msgid "the file is incomplete."
+msgstr "le fichier est incomplet."
+
+#: apps/koebi/src/app.rs
+msgid "a newer version of Koebi wrote it."
+msgstr "une version plus récente de Koebi l'a écrit."
+
+#: apps/koebi/src/app.rs
+msgid "the file is damaged."
+msgstr "le fichier est endommagé."
+
+#: apps/koebi/src/app.rs
+msgid "it holds no document."
+msgstr "il ne contient aucun document."
 
 #: apps/koebi/src/chrome.rs
 msgid "File"
@@ -149,6 +238,22 @@ msgstr "Nouvelle fenêtre principale"
 #: apps/koebi/src/chrome.rs
 msgid "New Instance"
 msgstr "Nouvelle instance"
+
+#: apps/koebi/src/chrome.rs
+msgid "Clear Recent"
+msgstr "Effacer la liste"
+
+#: apps/koebi/src/chrome.rs
+msgid "Open…"
+msgstr "Ouvrir…"
+
+#: apps/koebi/src/chrome.rs
+msgid "Open Recent"
+msgstr "Ouvrir un document récent"
+
+#: apps/koebi/src/chrome.rs
+msgid "Save As…"
+msgstr "Enregistrer sous…"
 
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
@@ -1089,6 +1194,10 @@ msgstr ""
 "Dessiné à partir des courbes des glyphes : toutes tailles, toutes "
 "rotations."
 
+#: apps/koebi/src/interface.rs
+msgid "{document} (changed)"
+msgstr "{document} (modifié)"
+
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
 msgstr "Les couleurs telles que le thème les définit"
@@ -1487,10 +1596,6 @@ msgid "Stepped"
 msgstr "Par paliers"
 
 #: apps/koebi/src/settings/customisation/components.rs
-msgid "Untitled"
-msgstr "Sans titre"
-
-#: apps/koebi/src/settings/customisation/components.rs
 msgid "States"
 msgstr "États"
 
@@ -1573,6 +1678,26 @@ msgstr ""
 #: apps/koebi/src/settings/dev.rs
 msgid "Diagnostics"
 msgstr "Diagnostic"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Documents"
+msgstr "Documents"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Keep the previous version when saving"
+msgstr "Garder la version précédente à l'enregistrement"
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"Saving renames the previous version of a document to its name "
+"followed by .bak, beside it."
+msgstr ""
+"L'enregistrement renomme la version précédente d'un document "
+"en son nom suivi de .bak, à côté de lui."
+
+#: apps/koebi/src/settings/general.rs
+msgid "Clear Recent Documents"
+msgstr "Effacer les documents récents"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Cursors"
@@ -2425,6 +2550,17 @@ msgstr "Thème actuel"
 msgid "Themes"
 msgstr "Thèmes"
 
+#: apps/koebi/src/window.rs
+msgid "Don't Save"
+msgstr "Ne pas enregistrer"
+
+#: apps/koebi/src/window.rs
+#: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Cancel"
+msgstr "Annuler"
+
 #: crates/koebi-tokens/src/lib.rs
 msgid "Controls"
 msgstr "Contrôles"
@@ -2576,12 +2712,6 @@ msgstr "Arctique"
 #: crates/koebi-tokens/src/themes/mod.rs
 msgid "High contrast"
 msgstr "Contraste élevé"
-
-#: crates/koebi-ui/src/operation.rs
-#: crates/koebi-ui/src/widgets/dialog.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Cancel"
-msgstr "Annuler"
 
 #: crates/koebi-ui/src/operation.rs
 msgid ""

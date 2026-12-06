@@ -1,5 +1,5 @@
-//! Text files in the data directory, written atomically with a backup: the workspace and the
-//! shortcut overrides.
+//! Files written atomically with a backup: the workspace, the shortcut overrides and the other
+//! texts of the data directory, and documents ([`write_atomically`]).
 //!
 //! A save writes a temporary file, flushes it to the disk, keeps the previous file as a backup
 //! and renames the new file into place, so that a crash never leaves a half-written file. A
@@ -8,7 +8,7 @@
 
 use std::fs;
 use std::io::{self, Write as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// One saved text file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,17 +52,32 @@ impl SavedFile {
     /// Writes `text`, keeping the previous file as the backup.
     pub(crate) fn write(&self, text: &str) -> io::Result<()> {
         fs::create_dir_all(&self.dir)?;
-        let temporary = self.dir.join(format!("{}.tmp", self.name));
-        let mut file = fs::File::create(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        let main = self.path();
-        if main.exists() {
-            fs::rename(&main, self.backup())?;
-        }
-        fs::rename(&temporary, &main)
+        write_atomically(&self.path(), text.as_bytes(), Some(&self.backup()))
     }
+}
+
+/// `path` with `suffix` added to its file name: `plan.koebi` with `.tmp` is `plan.koebi.tmp`.
+pub(crate) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
+/// Writes `bytes` to `path` so that a crash never leaves a half-written file: into a temporary
+/// file beside it, flushed to the disk, then renamed into place. The previous file, if any,
+/// becomes `backup` when one is given.
+pub(crate) fn write_atomically(path: &Path, bytes: &[u8], backup: Option<&Path>) -> io::Result<()> {
+    let temporary = with_suffix(path, ".tmp");
+    let mut file = fs::File::create(&temporary)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    if let Some(backup) = backup
+        && path.exists()
+    {
+        fs::rename(path, backup)?;
+    }
+    fs::rename(&temporary, path)
 }
 
 #[cfg(test)]
@@ -73,6 +88,25 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("koebi-saved-{name}-{}", std::process::id()));
         fs::remove_dir_all(&dir).ok();
         dir
+    }
+
+    #[test]
+    fn atomic_writes_replace_the_file_with_or_without_a_backup() {
+        let dir = directory("atomic");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("plan.koebi");
+        let backup = with_suffix(&path, ".bak");
+        assert_eq!(backup, dir.join("plan.koebi.bak"));
+        write_atomically(&path, b"one", None).unwrap();
+        write_atomically(&path, b"two", None).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"two");
+        assert!(!backup.exists());
+        write_atomically(&path, b"three", Some(&backup)).unwrap();
+        write_atomically(&path, b"four", Some(&backup)).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"four");
+        assert_eq!(fs::read(&backup).unwrap(), b"three");
+        assert!(!with_suffix(&path, ".tmp").exists());
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

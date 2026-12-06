@@ -20,9 +20,10 @@ use sdl3_sys::video::{
     SDL_GetWindowFromID, SDL_GetWindowID, SDL_GetWindowPixelDensity, SDL_GetWindowPosition,
     SDL_GetWindowSize, SDL_GetWindowSizeInPixels, SDL_MaximizeWindow, SDL_MinimizeWindow,
     SDL_RaiseWindow, SDL_RestoreWindow, SDL_SetWindowFullscreen, SDL_SetWindowHitTest,
-    SDL_SetWindowIcon, SDL_SetWindowMinimumSize, SDL_SetWindowPosition, SDL_WINDOW_FULLSCREEN,
-    SDL_WINDOW_HIGH_PIXEL_DENSITY, SDL_WINDOW_MAXIMIZED, SDL_WINDOW_MINIMIZED,
-    SDL_WINDOW_RESIZABLE, SDL_WINDOW_VULKAN, SDL_Window, SDL_WindowFlags, SDL_WindowID,
+    SDL_SetWindowIcon, SDL_SetWindowMinimumSize, SDL_SetWindowPosition, SDL_SetWindowTitle,
+    SDL_WINDOW_FULLSCREEN, SDL_WINDOW_HIGH_PIXEL_DENSITY, SDL_WINDOW_MAXIMIZED,
+    SDL_WINDOW_MINIMIZED, SDL_WINDOW_RESIZABLE, SDL_WINDOW_VULKAN, SDL_Window, SDL_WindowFlags,
+    SDL_WindowID,
 };
 use sdl3_sys::vulkan::SDL_Vulkan_CreateSurface;
 
@@ -543,6 +544,16 @@ impl Window {
         // SAFETY: live window, on the main thread.
         if !unsafe { SDL_SetWindowPosition(self.raw(), x, y) } {
             koebi_core::debug!("cannot move the window: {}", crate::error::sdl_error());
+        }
+    }
+
+    /// Names the window for the system: its task bar, its window switcher, its title bar when it
+    /// draws one.
+    pub fn set_title(&mut self, title: &str) {
+        let title = CString::new(title.replace('\0', " ")).unwrap_or_default();
+        // SAFETY: live window, on the main thread; SDL copies the NUL-terminated title.
+        if !unsafe { SDL_SetWindowTitle(self.raw(), title.as_ptr()) } {
+            koebi_core::debug!("cannot name the window: {}", crate::error::sdl_error());
         }
     }
 

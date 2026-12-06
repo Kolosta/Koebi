@@ -16,6 +16,7 @@ mod cards;
 mod colors;
 mod customisation;
 mod dev;
+mod general;
 mod icons;
 mod inputs;
 mod keymaps;
@@ -29,7 +30,17 @@ use koebi_design::DesignSystem;
 use koebi_i18n::tr;
 use koebi_icons::IconId;
 
+use crate::files::FileOptions;
 use crate::language::LanguageSetting;
+
+/// What the settings change beside the design system: the shortcuts, whether the frame times
+/// show, the language, and the file options.
+pub(crate) struct Shared<'a> {
+    pub(crate) keymap: &'a mut Keymap,
+    pub(crate) frame_times: &'a mut bool,
+    pub(crate) language: &'a mut LanguageSetting,
+    pub(crate) files: &'a mut FileOptions,
+}
 use koebi_input::Keymap;
 use koebi_tokens::{component, semantic};
 use koebi_ui::{
@@ -217,16 +228,14 @@ impl SettingsView {
         self.page
     }
 
-    /// Draws the settings in `rect`, applying the changes to `design`, to `keymap`, and to
-    /// whether the frame times show.
+    /// Draws the settings in `rect`, applying the changes to `design` and to what `shared`
+    /// holds.
     pub(crate) fn show(
         &mut self,
         ui: &mut Ui<'_>,
         rect: Rect,
         design: &mut DesignSystem,
-        keymap: &mut Keymap,
-        frame_times: &mut bool,
-        language: &mut LanguageSetting,
+        shared: &mut Shared<'_>,
     ) {
         if self.language != koebi_i18n::revision() {
             self.language = koebi_i18n::revision();
@@ -259,7 +268,7 @@ impl SettingsView {
         self.column(ui, column, design, margin);
         let content = Rect::from_min_max(Vec2::new(column.max.x, rect.min.y), rect.max);
         if !content.is_empty() {
-            self.content(ui, content, design, keymap, frame_times, language, margin);
+            self.content(ui, content, design, shared, margin);
         }
     }
 
@@ -306,9 +315,7 @@ impl SettingsView {
         ui: &mut Ui<'_>,
         rect: Rect,
         design: &mut DesignSystem,
-        keymap: &mut Keymap,
-        frame_times: &mut bool,
-        language: &mut LanguageSetting,
+        shared: &mut Shared<'_>,
         margin: f32,
     ) {
         let index = self.page as usize;
@@ -332,15 +339,17 @@ impl SettingsView {
                 match self.page {
                     Page::Theme => self.theme.show(ui, &mut stack, design),
                     Page::Customisation => {
-                        self.customisation.show(ui, &mut stack, design, keymap);
+                        self.customisation
+                            .show(ui, &mut stack, design, shared.keymap);
                     }
                     Page::Accessibility => self.accessibility.show(ui, &mut stack, design),
                     Page::Inputs => self.inputs.show(ui, &mut stack, design),
-                    Page::Keymaps => self.keymaps.show(ui, &mut stack, design, keymap),
-                    Page::Dev => dev::show(ui, &mut stack, design, frame_times),
-                    Page::Language => self.language_page.show(ui, &mut stack, language),
+                    Page::Keymaps => self.keymaps.show(ui, &mut stack, design, shared.keymap),
+                    Page::Dev => dev::show(ui, &mut stack, design, shared.frame_times),
+                    Page::Language => self.language_page.show(ui, &mut stack, shared.language),
                     Page::Icons => self.icons.show(ui, &mut stack, design),
-                    _ => empty_page(ui, area.viewport, design),
+                    Page::General => general::show(ui, &mut stack, shared.files),
+                    Page::Navigation => empty_page(ui, area.viewport, design),
                 }
                 stack.y - top + margin
             },
@@ -381,6 +390,7 @@ pub(crate) mod tests {
         pub(crate) settings: SettingsView,
         pub(super) frame_times: bool,
         pub(super) language: LanguageSetting,
+        pub(super) files: FileOptions,
         pub(super) state: UiState,
         pub(super) input: Input,
         pub(super) styles: StyleCache,
@@ -399,6 +409,7 @@ pub(crate) mod tests {
                 settings: SettingsView::new(),
                 frame_times: false,
                 language: LanguageSetting::new(None, Vec::new(), None),
+                files: FileOptions::load(None),
                 state,
                 input: Input::new(),
                 time: 0,
@@ -430,14 +441,14 @@ pub(crate) mod tests {
             {
                 let styles = self.styles.update(&self.design, self.state.scale_factor());
                 let mut ui = Ui::new(scene, styles, &self.input, &mut self.state);
-                self.settings.show(
-                    &mut ui,
-                    Self::window(),
-                    &mut self.design,
-                    &mut self.keymap,
-                    &mut self.frame_times,
-                    &mut self.language,
-                );
+                let mut shared = Shared {
+                    keymap: &mut self.keymap,
+                    frame_times: &mut self.frame_times,
+                    language: &mut self.language,
+                    files: &mut self.files,
+                };
+                self.settings
+                    .show(&mut ui, Self::window(), &mut self.design, &mut shared);
             }
             self.input.end_frame();
         }
@@ -538,6 +549,19 @@ pub(crate) mod tests {
         let mut harness = Harness::new();
         let image = page_image(&gpu, &mut harness);
         assert_page(&image, "settings_theme");
+        gpu.assert_no_validation_errors();
+    }
+
+    #[test]
+    fn the_general_page_matches_golden() {
+        let Some(gpu) = koebi_testkit::gpu_or_skip("the_general_page_matches_golden") else {
+            return;
+        };
+        let mut harness = Harness::new();
+        harness.settings.page = Page::General;
+        harness.files.used(std::path::Path::new("Plan.koebi"));
+        let image = page_image(&gpu, &mut harness);
+        assert_page(&image, "settings_general");
         gpu.assert_no_validation_errors();
     }
 

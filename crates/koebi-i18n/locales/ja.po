@@ -49,6 +49,42 @@ msgid "Opens the settings window, or brings it to the front."
 msgstr "設定ウィンドウを開くか、最前面に表示します。"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/chrome.rs
+msgid "New"
+msgstr "新規"
+
+#: apps/koebi/src/actions.rs
+msgid "Replaces the document with a new one, asking first to save its changes."
+msgstr "ドキュメントを新しいものに置き換えます。変更があれば先に保存するか確認します。"
+
+#: apps/koebi/src/actions.rs
+msgid "Open"
+msgstr "開く"
+
+#: apps/koebi/src/actions.rs
+msgid "Opens a document in place of this one, asking first to save its changes."
+msgstr "このドキュメントの代わりに別のドキュメントを開きます。変更があれば先に保存するか確認します。"
+
+#: apps/koebi/src/actions.rs
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/settings/customisation/components.rs
+#: apps/koebi/src/window.rs
+msgid "Save"
+msgstr "保存"
+
+#: apps/koebi/src/actions.rs
+msgid "Saves the document to its file, or asks where the first time."
+msgstr "ドキュメントをそのファイルに保存します。初回は保存先を尋ねます。"
+
+#: apps/koebi/src/actions.rs
+msgid "Save As"
+msgstr "名前を付けて保存"
+
+#: apps/koebi/src/actions.rs
+msgid "Saves the document to a file you choose, which becomes its file."
+msgstr "選んだファイルにドキュメントを保存し、そのファイルを以後の保存先にします。"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/options.rs
 msgid "Application"
@@ -105,22 +141,64 @@ msgstr "テキスト編集"
 msgid "Operations in progress (drags, resizes, picks)"
 msgstr "実行中の操作（ドラッグ、サイズ変更、色の取得）"
 
-#: apps/koebi/src/chrome.rs
-msgid "New"
-msgstr "新規"
-
-#: apps/koebi/src/chrome.rs
-msgid "Open"
-msgstr "開く"
-
-#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/app.rs
+#: apps/koebi/src/interface.rs
 #: apps/koebi/src/settings/customisation/components.rs
-msgid "Save"
-msgstr "保存"
+msgid "Untitled"
+msgstr "無題"
 
-#: apps/koebi/src/chrome.rs
-msgid "Save As"
-msgstr "名前を付けて保存"
+#: apps/koebi/src/app.rs
+msgid "Save the changes to “{document}”?"
+msgstr "“{document}” の変更を保存しますか？"
+
+#: apps/koebi/src/app.rs
+msgid "Your changes are lost if you do not save them."
+msgstr "保存しないと変更は失われます。"
+
+#: apps/koebi/src/app.rs
+msgid "“{file}” could not be saved: {reason}"
+msgstr "“{file}” を保存できませんでした: {reason}"
+
+#: apps/koebi/src/app.rs
+msgid ""
+"“{file}” opened, but {count} part from a newer or damaged file "
+"could not be read."
+msgid_plural ""
+"“{file}” opened, but {count} parts from a newer or damaged file "
+"could not be read."
+msgstr[0] "“{file}” を開きましたが、新しいまたは破損したファイルの {count} 個の部分を読めませんでした。"
+
+#: apps/koebi/src/app.rs
+msgid "“{file}” could not be opened: {reason}"
+msgstr "“{file}” を開けませんでした: {reason}"
+
+#: apps/koebi/src/app.rs
+msgid "Koebi documents"
+msgstr "Koebi ドキュメント"
+
+#: apps/koebi/src/app.rs
+msgid "{document} — Koebi"
+msgstr "{document} — Koebi"
+
+#: apps/koebi/src/app.rs
+msgid "it is not a Koebi document."
+msgstr "Koebi のドキュメントではありません。"
+
+#: apps/koebi/src/app.rs
+msgid "the file is incomplete."
+msgstr "ファイルが不完全です。"
+
+#: apps/koebi/src/app.rs
+msgid "a newer version of Koebi wrote it."
+msgstr "より新しいバージョンの Koebi で作られています。"
+
+#: apps/koebi/src/app.rs
+msgid "the file is damaged."
+msgstr "ファイルが破損しています。"
+
+#: apps/koebi/src/app.rs
+msgid "it holds no document."
+msgstr "ドキュメントが含まれていません。"
 
 #: apps/koebi/src/chrome.rs
 msgid "File"
@@ -147,6 +225,22 @@ msgstr "新しいメインウィンドウ"
 #: apps/koebi/src/chrome.rs
 msgid "New Instance"
 msgstr "新しいインスタンス"
+
+#: apps/koebi/src/chrome.rs
+msgid "Clear Recent"
+msgstr "履歴を消去"
+
+#: apps/koebi/src/chrome.rs
+msgid "Open…"
+msgstr "開く…"
+
+#: apps/koebi/src/chrome.rs
+msgid "Open Recent"
+msgstr "最近使ったドキュメントを開く"
+
+#: apps/koebi/src/chrome.rs
+msgid "Save As…"
+msgstr "名前を付けて保存…"
 
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
@@ -1070,6 +1164,10 @@ msgstr "合字"
 msgid "Drawn from the glyphs' curves: any size, any turn."
 msgstr "グリフのカーブから描画します。どのサイズでも、どの角度でも。"
 
+#: apps/koebi/src/interface.rs
+msgid "{document} (changed)"
+msgstr "{document}（変更あり）"
+
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
 msgstr "テーマで定義されたとおりの色"
@@ -1409,10 +1507,6 @@ msgid "Stepped"
 msgstr "段階"
 
 #: apps/koebi/src/settings/customisation/components.rs
-msgid "Untitled"
-msgstr "無題"
-
-#: apps/koebi/src/settings/customisation/components.rs
 msgid "States"
 msgstr "状態"
 
@@ -1489,6 +1583,24 @@ msgstr "毎秒のフレーム数と、1フレームのCPU時間・GPU時間を�
 #: apps/koebi/src/settings/dev.rs
 msgid "Diagnostics"
 msgstr "診断"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Documents"
+msgstr "ドキュメント"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Keep the previous version when saving"
+msgstr "保存時に以前のバージョンを残す"
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"Saving renames the previous version of a document to its name "
+"followed by .bak, beside it."
+msgstr "保存すると、以前のバージョンは名前の後ろに .bak を付けて同じ場所に残ります。"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Clear Recent Documents"
+msgstr "最近使ったドキュメントを消去"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Cursors"
@@ -2321,6 +2433,17 @@ msgstr "現在のテーマ"
 msgid "Themes"
 msgstr "テーマ"
 
+#: apps/koebi/src/window.rs
+msgid "Don't Save"
+msgstr "保存しない"
+
+#: apps/koebi/src/window.rs
+#: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Cancel"
+msgstr "キャンセル"
+
 #: crates/koebi-tokens/src/lib.rs
 msgid "Controls"
 msgstr "コントロール"
@@ -2460,12 +2583,6 @@ msgstr "アークティック"
 #: crates/koebi-tokens/src/themes/mod.rs
 msgid "High contrast"
 msgstr "ハイコントラスト"
-
-#: crates/koebi-ui/src/operation.rs
-#: crates/koebi-ui/src/widgets/dialog.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Cancel"
-msgstr "キャンセル"
 
 #: crates/koebi-ui/src/operation.rs
 msgid ""
