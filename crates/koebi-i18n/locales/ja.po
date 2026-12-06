@@ -93,6 +93,11 @@ msgid "Open menus"
 msgstr "開いているメニュー"
 
 #: apps/koebi/src/actions.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Dialogs"
+msgstr "ダイアログ"
+
+#: apps/koebi/src/actions.rs
 msgid "Editing text"
 msgstr "テキスト編集"
 
@@ -2457,6 +2462,7 @@ msgid "High contrast"
 msgstr "ハイコントラスト"
 
 #: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Cancel"
 msgstr "キャンセル"
@@ -2468,6 +2474,7 @@ msgid ""
 msgstr "実行中の操作（ドラッグ、サイズ変更、色の取得）を取り消し、変更を元に戻します。"
 
 #: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Confirm"
 msgstr "確定"
@@ -2585,6 +2592,14 @@ msgstr "選択したキーの時間"
 #: crates/koebi-ui/src/widgets/curve_editor.rs
 msgid "The selected key's value"
 msgstr "選択したキーの値"
+
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Chooses the dialog's default answer."
+msgstr "ダイアログの既定の答えを選びます。"
+
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Closes the dialog with its cancelling answer."
+msgstr "ダイアログをキャンセルの答えで閉じます。"
 
 #: crates/koebi-ui/src/widgets/key_caps.rs
 msgctxt "key"

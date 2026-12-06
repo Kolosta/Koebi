@@ -30,6 +30,7 @@ use sdl3_sys::rect::SDL_Rect;
 use sdl3_sys::stdinc::SDL_free;
 
 use crate::cursor::{Cursor, CursorId, CursorImage, Cursors};
+use crate::dialog::{DialogId, Dialogs, FileDialogAnswer, FileDialogKind, FileFilter};
 use crate::error::{PlatformError, sdl_error};
 use crate::event::{
     Event, finger_in_window, modifiers_from_sdl, text_chunks, text_input, to_logical, translate,
@@ -147,6 +148,7 @@ pub trait App: Sized + 'static {
 #[derive(Debug)]
 pub struct AppContext {
     cursors: Cursors,
+    dialogs: Dialogs,
     _main_thread_only: PhantomData<*mut ()>,
 }
 
@@ -158,8 +160,32 @@ impl AppContext {
     fn new() -> Self {
         Self {
             cursors: Cursors::default(),
+            dialogs: Dialogs::default(),
             _main_thread_only: PhantomData,
         }
+    }
+
+    /// Shows the system's dialog `kind` over `window`, listing the files of `filter`, starting
+    /// at `start` (a folder, or a file to suggest). It returns at once: an
+    /// [`Event::FileDialog`] tells when the answer came, which
+    /// [`AppContext::take_file_dialog_answer`] gives.
+    ///
+    /// # Errors
+    ///
+    /// When SDL has no event type left for answers, or the filter holds a NUL byte.
+    pub fn show_file_dialog(
+        &mut self,
+        window: &Window,
+        kind: FileDialogKind,
+        filter: FileFilter<'_>,
+        start: Option<&std::path::Path>,
+    ) -> Result<DialogId, PlatformError> {
+        self.dialogs.show(window, kind, filter, start)
+    }
+
+    /// The answer to the file dialog `dialog`, once it came; taken once.
+    pub fn take_file_dialog_answer(&mut self, dialog: DialogId) -> Option<FileDialogAnswer> {
+        self.dialogs.take(dialog)
     }
 
     /// Creates a window able to host a Vulkan surface.
@@ -624,6 +650,15 @@ unsafe extern "C" fn app_event<A: App>(
     let Some(sdl_event) = (unsafe { event.as_ref() }) else {
         return SDL_APP_CONTINUE;
     };
+    // The answer of a file dialog, filed by its callback.
+    if let Some(dialog) = state.context.dialogs.dialog_of(sdl_event) {
+        return guarded(|| match state.app.as_mut() {
+            Some(app) => {
+                to_sdl_result(app.event(&mut state.context, &Event::FileDialog { dialog }))
+            }
+            None => SDL_APP_FAILURE,
+        });
+    }
     // Fingers on a touchpad move the pointer and scroll, as SDL reports them too: only a
     // touch screen's fingers are touches.
     if is_finger_off_screen(sdl_event) {

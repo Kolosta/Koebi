@@ -60,6 +60,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Popup | `Ui::popup(id, &mut state, size, bounds, add)` draws custom content | `component.menu.*` |
 | Dropdown | `Dropdown::new(id, &mut state, &items)` + options, then `.show(ui, rect, bounds)` | `component.dropdown.*`, then the menu's |
 | Tooltip | `Ui::tooltip(id, text, anchor)` after the widget, `anchor` its rectangle; the window comes from `UiState::set_window` | `component.tooltip.*` |
+| Dialog | `Dialog::new(id, title, message)` + `.buttons(&labels)`, `.default_button(i)`, `.cancel_button(i)`, then `.show(ui, window)` every frame until it returns the button chosen | `component.dialog.*`, then the buttons' |
 | Status bar | `Ui::status_bar(rect, &entries, end)`: items one interface unit high, the bar's inset above and below; `StatusEntry`s (key caps and a label) from the left, thin lines between them, as many as fit, the highest priorities kept and the order given kept; `end` on the right | `component.status-bar.*` |
 | Label | `Ui::label(text, rect, &font, color, align)`, `Ui::text_width(text, &font)` | `semantic.font.*`, `semantic.text.*` |
 | Paragraph | `Ui::paragraph(text, rect, &font, color)` wraps between words and returns the height used, `Ui::paragraph_height(text, width, &font)` measures it; a line break starts a paragraph | `semantic.font.*`, `semantic.text.*` |
@@ -486,6 +487,21 @@ Blender's rules:
   `semantic.border.color.subtle` so that its edge shows over the window's background too. In a
   dark theme it stays dark, darker than the panels, controls and menus. Its text wraps past
   `tooltip.max-width` (360 px), never wider than the window. Tooltips never take the pointer.
+
+## Dialogs
+
+A `Dialog` asks a question before the application goes on, such as saving changes before
+closing a document:
+
+- **Over a scrim** (`dialog.scrim.color`) on `Layer::MODAL`, above every panel and menu: the
+  scrim takes every press, so that nothing behind reacts while it shows.
+- **Its content:** a title, a message wrapped to `dialog.width` (440 px, never wider than the
+  window less its padding), and up to four buttons in a row at its end, in the order given.
+- **Its answers:** a click on a button; Enter for the default button, in the accent tone
+  (`DIALOG_CONFIRM`); Escape for the cancelling one (`DIALOG_CANCEL`), wherever the pointer
+  is: the dialog takes the keyboard (`DIALOG`).
+- **Its look:** a floating surface (`dialog.background.color`), outlined and rounded as menus
+  are, `dialog.padding` inside and `dialog.gap` between its parts.
 
 [`crates/koebi-ui/tests/golden/`](../../crates/koebi-ui/tests/golden/) shows every component
 in every built-in theme, and the application shows them all in its

@@ -33,6 +33,8 @@ impl Layer {
     pub const BASE: Self = Self(0);
     /// Floating panels above the workspace: menus, popovers.
     pub const FLOATING: Self = Self(10);
+    /// Modal dialogs, above every panel: nothing below reacts while they show.
+    pub const MODAL: Self = Self(15);
     /// Transient overlays above everything: tooltips, drag previews.
     pub const OVERLAY: Self = Self(20);
 }

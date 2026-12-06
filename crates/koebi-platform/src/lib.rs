@@ -19,6 +19,7 @@
 mod app;
 mod chrome;
 mod cursor;
+mod dialog;
 mod error;
 mod event;
 #[cfg(target_os = "macos")]
@@ -34,6 +35,7 @@ pub use app::{
 };
 pub use chrome::{ChromeInsets, MaximizeButtonState, WindowRegions};
 pub use cursor::{Cursor, CursorId, CursorImage, SystemCursor};
+pub use dialog::{DialogId, FileDialogAnswer, FileDialogKind, FileFilter};
 pub use error::PlatformError;
 pub use event::{Event, GesturePhase, TextChunk, WindowEvent};
 pub use koebi_core::input::{Key, Modifiers, MouseButton};

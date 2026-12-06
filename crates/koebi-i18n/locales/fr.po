@@ -95,6 +95,11 @@ msgid "Open menus"
 msgstr "Menus ouverts"
 
 #: apps/koebi/src/actions.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Dialogs"
+msgstr "Dialogues"
+
+#: apps/koebi/src/actions.rs
 msgid "Editing text"
 msgstr "Édition de texte"
 
@@ -2573,6 +2578,7 @@ msgid "High contrast"
 msgstr "Contraste élevé"
 
 #: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Cancel"
 msgstr "Annuler"
@@ -2586,6 +2592,7 @@ msgstr ""
 "une pipette) et rétablit ce qu'elle a changé."
 
 #: crates/koebi-ui/src/operation.rs
+#: crates/koebi-ui/src/widgets/dialog.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Confirm"
 msgstr "Valider"
@@ -2706,6 +2713,14 @@ msgstr "Le temps de la clé sélectionnée"
 #: crates/koebi-ui/src/widgets/curve_editor.rs
 msgid "The selected key's value"
 msgstr "La valeur de la clé sélectionnée"
+
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Chooses the dialog's default answer."
+msgstr "Choisit la réponse par défaut du dialogue."
+
+#: crates/koebi-ui/src/widgets/dialog.rs
+msgid "Closes the dialog with its cancelling answer."
+msgstr "Ferme le dialogue avec sa réponse d'annulation."
 
 #: crates/koebi-ui/src/widgets/key_caps.rs
 msgctxt "key"
