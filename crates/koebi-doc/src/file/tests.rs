@@ -1,0 +1,517 @@
+//! Round trips, damage and files from newer versions, against the file's parts.
+
+use std::sync::Arc;
+
+use koebi_core::LinearRgba;
+use koebi_geom::{Point, Rect, Vector};
+
+use super::*;
+use crate::graph::{GroupSocket, Interface, KindRef};
+use crate::instanced::{InstancedElement, InstancedSettings, InstancedShape, StampMode};
+use crate::kinds::{fill, merge, path_object, stroke};
+use crate::marks::{MarkObject, MarkShape, StrokeMark, StrokeRepeat, StrokeSettings};
+use crate::ops::{self, Shape};
+use crate::value::{BlendMode, Quantity, SocketType, Value};
+use crate::{ColorTag, Edit, Settings, SocketRef};
+
+fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
+    doc.apply(Edit::SetInput { node, index, value })
+        .expect("a value of its type");
+}
+
+/// A document using every part of the format: shapes, strokes with marks, instanced and
+/// pattern fills, a group of objects, blended entries, collections, and a node group with its
+/// own graph.
+pub(super) fn rich() -> Document {
+    let (mut doc, page) = ops::new_document().expect("a document");
+    let stack = page.stack;
+    let square = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(40.0, 20.0)))
+        .expect("a shape");
+    let circle =
+        ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(8.0, 5.0))).expect("a shape");
+    let triangle = ops::add_shape(&mut doc, stack, Shape::Triangle(6.0)).expect("a shape");
+    set(
+        &mut doc,
+        square,
+        path_object::LOCATION.index(),
+        Value::Vector(Vector::new(32.0, 24.5)),
+    );
+    set(
+        &mut doc,
+        circle,
+        path_object::ROTATION.index(),
+        Value::Float(0.1 + 0.2),
+    );
+    let paint = {
+        let link = doc
+            .graph()
+            .links_into(SocketRef::new(square, path_object::PAINTS.index()))[0];
+        doc.graph().link_of(link).expect("a link").from.node
+    };
+    set(
+        &mut doc,
+        paint,
+        fill::COLOR.index(),
+        Value::Color(LinearRgba::new(0.25, 0.5, 0.75, 0.875)),
+    );
+    let stroked = ops::add_stroke(&mut doc, square).expect("a stroke");
+    set(&mut doc, stroked, stroke::WIDTH.index(), Value::Float(2.5));
+    doc.apply(Edit::SetSettings {
+        node: stroked,
+        settings: Box::new(Settings::Stroke(Arc::new(StrokeSettings {
+            repeats: vec![StrokeRepeat::default()],
+            marks: vec![StrokeMark {
+                at: 0.25,
+                objects: vec![MarkObject {
+                    shape: MarkShape::Diamond,
+                    ..MarkObject::default()
+                }],
+                ..StrokeMark::default()
+            }],
+            ..StrokeSettings::default()
+        }))),
+    })
+    .expect("settings");
+    let instanced = ops::add_instanced_fill(&mut doc, circle).expect("a fill");
+    doc.apply(Edit::SetSettings {
+        node: instanced,
+        settings: Box::new(Settings::Instanced(Arc::new(InstancedSettings {
+            elements: vec![InstancedElement {
+                shape: InstancedShape::Diamond,
+                mode: StampMode::Blend,
+                ..InstancedElement::default()
+            }],
+            lines: Vec::new(),
+        }))),
+    })
+    .expect("settings");
+    ops::add_pattern_fill(&mut doc, triangle, circle).expect("a pattern");
+    ops::set_blend(&mut doc, circle, BlendMode::Multiply).expect("a blend");
+    ops::set_opacity(&mut doc, circle, 0.5).expect("an opacity");
+    let group = ops::group(&mut doc, &[circle, triangle]).expect("a group");
+    let parts = ops::add_collection(&mut doc, "Parts", None).expect("a collection");
+    let inner = ops::add_collection(&mut doc, "Inner", Some(parts)).expect("a collection");
+    ops::set_collection_color(&mut doc, inner, ColorTag::Violet).expect("a color");
+    ops::link_to_collection(&mut doc, parts, square).expect("linked");
+    ops::link_to_collection(&mut doc, inner, group).expect("linked");
+    // A node group, used once, with a node of its own linked inside.
+    let (graph, collections) = doc.content();
+    let (mut graph, collections) = (graph.clone(), collections.clone());
+    let interface = Interface {
+        inputs: vec![GroupSocket {
+            name: "Size".into(),
+            ty: SocketType::Float,
+            quantity: Quantity::Length,
+        }],
+        outputs: vec![GroupSocket {
+            name: "Layer".into(),
+            ty: SocketType::Layer,
+            quantity: Quantity::Scalar,
+        }],
+    };
+    let id = graph.add_group("Badge", interface);
+    let inside = graph.group_mut(id).expect("the group");
+    let merged = inside.graph.add_kind(merge::KIND);
+    let output = inside
+        .graph
+        .nodes()
+        .find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))
+        .map(crate::Node::id)
+        .expect("the group's output");
+    inside
+        .graph
+        .link(SocketRef::new(merged, 0), SocketRef::new(output, 0))
+        .expect("a link");
+    let user = graph.use_group(id).expect("a use");
+    graph.set_input(user, 0, Value::Float(12.0));
+    Document::restored(graph, collections)
+}
+
+pub(super) fn file_of(document: Document) -> DocumentFile {
+    DocumentFile {
+        document,
+        meta: Meta {
+            application: "0.1.0".into(),
+            created: 1_764_000_000,
+            modified: 1_765_000_000,
+            name: "Rich".into(),
+            module: "koebi.design".into(),
+            ..Meta::default()
+        },
+        zone: PreviewZone::Rect(Rect::new(Point::new(-1.0, 2.0), Point::new(30.0, 40.0))),
+        preview: Some(vec![0x89, b'P', b'N', b'G', 1, 2, 3]),
+        kept: Vec::new(),
+    }
+}
+
+#[test]
+fn a_document_round_trips_byte_for_byte() {
+    let file = file_of(rich());
+    let bytes = write(&file);
+    let (back, issues) = read(&bytes).expect("a document");
+    assert_eq!(issues, [], "{issues:?}");
+    assert_eq!(back.document.content(), file.document.content());
+    assert_eq!(back.meta, file.meta);
+    assert_eq!(back.zone, file.zone);
+    assert_eq!(back.preview, file.preview);
+    assert_eq!(write(&back), bytes);
+    // Nothing to undo in a document just opened, nothing changed, and ids never reused.
+    let mut opened = back.document;
+    assert!(!opened.is_changed());
+    assert!(!opened.undo());
+    let last = file.document.content().0.last_id();
+    assert!(opened.new_collection_id().0 > last);
+    // The same document evaluates to the same programs.
+    let programs = |document: &Document| {
+        crate::eval::Evaluator::new()
+            .programs(document)
+            .iter()
+            .map(|program| (program.size(), program.steps().len()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(programs(&opened), programs(&file.document));
+    assert_eq!(read_preview(&bytes).unwrap(), file.preview.as_deref());
+}
+
+/// The end of the last section's data in `bytes`: what follows is padding.
+fn data_end(bytes: &[u8]) -> usize {
+    let mut issues = Vec::new();
+    let sections = container::read(bytes, &mut issues).unwrap();
+    sections
+        .iter()
+        .map(|section| section.data.as_ptr() as usize + section.data.len())
+        .max()
+        .unwrap()
+        - bytes.as_ptr() as usize
+}
+
+#[test]
+fn truncated_files_are_refused_and_never_crash() {
+    let bytes = write(&file_of(rich()));
+    let end = data_end(&bytes);
+    for cut in 0..bytes.len() {
+        let result = read(&bytes[..cut]);
+        if cut < end {
+            assert!(
+                result.is_err(),
+                "a file cut at {cut} of {} opened",
+                bytes.len()
+            );
+        }
+    }
+}
+
+#[test]
+fn damaged_files_are_refused_or_partly_read_and_never_crash() {
+    let bytes = write(&file_of(rich()));
+    let mut refused = 0;
+    for at in 0..bytes.len() {
+        for flip in [0x01, 0x80] {
+            let mut damaged = bytes.clone();
+            damaged[at] ^= flip;
+            match read(&damaged) {
+                Err(_) => refused += 1,
+                // Bytes no checksum covers (flags, reserved words, padding), or an optional
+                // section left out with a report.
+                Ok((_, issues)) => assert!(
+                    issues
+                        .iter()
+                        .all(|issue| matches!(issue, Issue::DamagedSection(_))),
+                    "{issues:?}"
+                ),
+            }
+        }
+    }
+    assert!(refused > bytes.len());
+}
+
+/// The file `bytes`, its `GRPH` record changed by `change`.
+fn with_graph(bytes: &[u8], change: impl Fn(&Record<'_>) -> RecordWriter) -> Vec<u8> {
+    let mut issues = Vec::new();
+    let sections = container::read(bytes, &mut issues).unwrap();
+    let graph = sections
+        .iter()
+        .find(|section| section.tag == GRPH)
+        .map(|section| change(&Record::parse(section.data).unwrap()).finish())
+        .unwrap();
+    let rebuilt: Vec<RawSection<'_>> = sections
+        .iter()
+        .map(|section| {
+            if section.tag == GRPH {
+                RawSection {
+                    data: &graph,
+                    ..*section
+                }
+            } else {
+                *section
+            }
+        })
+        .collect();
+    container::write(&rebuilt)
+}
+
+/// A copy of `record`, each field through `field`, which writes it, changes it or drops it.
+fn copy(record: &Record<'_>, field: &dyn Fn(&mut RecordWriter, record::Field<'_>)) -> RecordWriter {
+    let mut writer = RecordWriter::new();
+    for each in record.fields() {
+        field(&mut writer, each);
+    }
+    writer
+}
+
+fn keep(writer: &mut RecordWriter, field: record::Field<'_>) {
+    writer.raw(field.name, field.tag, field.payload);
+}
+
+/// The records of the list field `field`.
+fn items<'a>(field: record::Field<'a>, bytes: &'a mut Vec<u8>) -> Vec<Record<'a>> {
+    let mut writer = RecordWriter::new();
+    writer.raw("items", field.tag, field.payload);
+    *bytes = writer.finish();
+    Record::parse(bytes).unwrap().list("items").unwrap()
+}
+
+/// The GRPH record with each record of its graph's list `list` changed by `change`.
+fn each_of(
+    record: &Record<'_>,
+    list: &'static str,
+    change: &dyn Fn(usize, &Record<'_>) -> RecordWriter,
+) -> RecordWriter {
+    copy(record, &|writer, field| {
+        if field.name != "graph" {
+            return keep(writer, field);
+        }
+        let graph = Record::parse(field.payload).unwrap();
+        let changed = copy(&graph, &|writer, field| {
+            if field.name != list {
+                return keep(writer, field);
+            }
+            let mut bytes = Vec::new();
+            let records = items(field, &mut bytes);
+            writer.list(
+                list,
+                records
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| change(index, item)),
+            );
+        });
+        writer.record("graph", changed);
+    })
+}
+
+#[test]
+fn fields_of_newer_versions_are_skipped_and_reported() {
+    let bytes = write(&file_of(rich()));
+    let newer = with_graph(&bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            let mut writer = copy(node, &keep);
+            writer.text("sparkle", "from a newer version");
+            writer
+        })
+    });
+    let (file, issues) = read(&newer).expect("a document");
+    assert_eq!(file.document.content(), rich().content());
+    assert_ne!(issues, []);
+    assert!(issues.iter().all(|issue| matches!(
+        issue,
+        Issue::SkippedField { field, .. } if field == "sparkle"
+    )));
+}
+
+#[test]
+fn fields_missing_from_older_versions_take_their_defaults() {
+    let bytes = write(&file_of(rich()));
+    // Without any input value or setting: every node at its kind's initial values.
+    let older = with_graph(&bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            copy(node, &|writer, field| {
+                if field.name != "inputs" && field.name != "settings" {
+                    keep(writer, field);
+                }
+            })
+        })
+    });
+    let (file, issues) = read(&older).expect("a document");
+    assert_eq!(issues, [], "{issues:?}");
+    let rich = rich();
+    let ids: Vec<NodeId> = rich.content().0.nodes().map(crate::Node::id).collect();
+    let (graph, _) = file.document.content();
+    assert_eq!(graph.nodes().count(), ids.len());
+    for node in graph.nodes() {
+        assert!(ids.contains(&node.id()));
+        if let KindRef::Static(kind) = node.kind() {
+            for (index, input) in kind.inputs.iter().enumerate() {
+                assert_eq!(node.input(index), Some(&input.initial.value()));
+            }
+        }
+    }
+}
+
+#[test]
+fn nodes_of_unknown_kinds_are_kept_with_their_links_and_written_back() {
+    let bytes = write(&file_of(rich()));
+    // Every fill becomes a kind from the future, with a field of its own.
+    let future = with_graph(&bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            let fill = node.text("kind").unwrap() == Some(fill::KIND.id);
+            let mut writer = copy(node, &|writer, field| {
+                if fill && field.name == "kind" {
+                    writer.text("kind", "koebi.future.glow");
+                } else {
+                    keep(writer, field);
+                }
+            });
+            if fill {
+                writer.floats("glow", &[1.0, 2.0]);
+            }
+            writer
+        })
+    });
+    let (file, issues) = read(&future).expect("a document");
+    assert!(issues.contains(&Issue::UnknownKind("koebi.future.glow".into())));
+    let (graph, _) = file.document.content();
+    let opaque: Vec<_> = graph
+        .nodes()
+        .filter(|node| node.kind().id() == "koebi.future.glow")
+        .collect();
+    assert_ne!(opaque.len(), 0);
+    for node in &opaque {
+        assert!(graph.links_of(node.id()).next().is_some());
+    }
+    // Written back, byte for byte.
+    assert_eq!(write(&file), future);
+}
+
+#[test]
+fn sections_of_newer_versions_are_kept_or_refuse_the_file() {
+    let mut file = file_of(rich());
+    file.kept.push(Section {
+        tag: *b"FUTR",
+        required: false,
+        data: b"something new".to_vec(),
+    });
+    let bytes = write(&file);
+    let (back, issues) = read(&bytes).expect("a document");
+    assert_eq!(issues, []);
+    assert_eq!(back.kept, file.kept);
+    assert_eq!(write(&back), bytes);
+    file.kept[0].required = true;
+    assert_eq!(
+        read(&write(&file)).map(|_| ()),
+        Err(FileError::NewerSection("FUTR".into()))
+    );
+}
+
+#[test]
+fn links_whose_ends_are_gone_are_dropped_and_reported() {
+    let bytes = write(&file_of(rich()));
+    let broken = with_graph(&bytes, |record| {
+        each_of(record, "links", &|index, link| {
+            copy(link, &|writer, field| {
+                if index == 0 && field.name == "input" {
+                    writer.text("input", "No such input");
+                } else {
+                    keep(writer, field);
+                }
+            })
+        })
+    });
+    let (file, issues) = read(&broken).expect("a document");
+    let dropped = issues
+        .iter()
+        .filter(|issue| matches!(issue, Issue::DroppedLink(_)))
+        .count();
+    assert_eq!(dropped, 1, "{issues:?}");
+    let links = file.document.content().0.links().count();
+    assert_eq!(links + 1, rich().content().0.links().count());
+}
+
+#[test]
+fn ids_given_twice_refuse_the_file() {
+    let bytes = write(&file_of(rich()));
+    let twice = with_graph(&bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            copy(node, &|writer, field| {
+                if field.name == "id" {
+                    writer.uint("id", 1);
+                } else {
+                    keep(writer, field);
+                }
+            })
+        })
+    });
+    assert!(matches!(read(&twice), Err(FileError::Damaged(_))));
+}
+
+/// `record` with its inputs' field `from` named `to`.
+fn input_renamed(record: &Record<'_>, from: &str, to: &str) -> RecordWriter {
+    copy(record, &|writer, field| {
+        if field.name != "inputs" {
+            return keep(writer, field);
+        }
+        let inputs = Record::parse(field.payload).unwrap();
+        writer.record(
+            "inputs",
+            copy(&inputs, &|writer, field| {
+                let name = if field.name == from { to } else { field.name };
+                writer.raw(name, field.tag, field.payload);
+            }),
+        );
+    })
+}
+
+#[test]
+fn records_of_older_formats_are_migrated_by_kind() {
+    // A format 0 where a fill's color was called "Colour".
+    fn colour_to_color(record: &Record<'_>) -> RecordWriter {
+        input_renamed(record, "Colour", "Color")
+    }
+    const MIGRATIONS: &[content::Migration] = &[content::Migration {
+        from: 0,
+        kind: "koebi.paint.fill",
+        apply: colour_to_color,
+    }];
+    assert_eq!(fill::KIND.id, "koebi.paint.fill");
+    let bytes = write(&file_of(rich()));
+    let old = with_graph(&bytes, |record| {
+        let renamed = each_of(record, "nodes", &|_, node| {
+            if node.text("kind").unwrap() == Some(fill::KIND.id) {
+                input_renamed(node, "Color", "Colour")
+            } else {
+                copy(node, &keep)
+            }
+        })
+        .finish();
+        copy(&Record::parse(&renamed).unwrap(), &|writer, field| {
+            if field.name == "format" {
+                writer.uint("format", 0);
+            } else {
+                keep(writer, field);
+            }
+        })
+    });
+    // Without the migration, the old field is skipped; with it, the color comes back.
+    let (_, issues) = read(&old).expect("a document");
+    assert!(issues.iter().any(|issue| matches!(
+        issue,
+        Issue::SkippedField { field, .. } if field == "Colour"
+    )));
+    let (migrated, issues) = read_with(&old, MIGRATIONS).expect("a document");
+    assert_eq!(issues, [], "{issues:?}");
+    assert_eq!(migrated.document.content(), rich().content());
+}
+
+#[test]
+fn a_new_document_writes_a_small_file() {
+    let (document, _) = ops::new_document().unwrap();
+    let bytes = write(&DocumentFile {
+        document,
+        ..DocumentFile::default()
+    });
+    assert!(bytes.len() < 4096, "{} bytes", bytes.len());
+    let (file, issues) = read(&bytes).unwrap();
+    assert_eq!(issues, []);
+    assert_eq!(file.zone, PreviewZone::FirstPage);
+    assert_eq!(file.preview, None);
+}

@@ -1,0 +1,167 @@
+# The `.koebi` file
+
+Koebi saves documents as `.koebi` files: a binary container of sections, each with its own
+checksum, holding the document's graph as keyed records. The design and its reasons are in
+[ADR 0031](../adr/0031-koebi-document-file.md); this page is the format itself, version 1, as
+`koebi_doc::file` reads and writes it.
+
+Numbers are little-endian. Text is UTF-8. Floats are stored as the bits of their `f64`.
+
+## Container
+
+```text
+offset  size  content
+     0     8  signature "KOEBI\0\r\n"
+     8     2  container version: 1
+    10     2  flags: 0
+    12     4  section count n (at most 1024)
+    16  32·n  section table, one entry per section:
+                tag      [u8; 4]
+                flags    u32     bit 0: required
+                offset   u64     from the start of the file
+                length   u64
+                CRC-32   u32     of the section's bytes (IEEE 802.3, as PNG)
+                reserved u32     0
+     …        the sections' bytes, each at an offset that is a multiple of 8, zeros between
+```
+
+- **The signature** ends with a carriage return and a line feed: a transfer in text mode changes
+  them, and the file is refused as damaged rather than misread.
+- **A newer container version** is refused with a message naming it.
+- **A tag appearing twice**, an entry pointing past the end, or a count beyond the table's room
+  makes the file damaged.
+- **A failed checksum** refuses the file when the section is required. Otherwise the section is
+  left out and the reader reports it.
+- **An unknown section** refuses the file when it is required. Otherwise it is kept and written
+  back unchanged.
+- **The order of sections** as written: `META`, `GRPH`, `COLL`, `PZON`, `PREV` (when there is a
+  preview), then the sections kept from the file that was read.
+
+## Records
+
+Every section except `PREV` is one record:
+
+```text
+record := count u32, field × count
+field  := name (u32 length, UTF-8), tag u8, length u32, payload (length bytes)
+```
+
+Fields are sorted by name and a name appears once. A reader takes the fields it knows by name
+and checks their tags:
+- **Unknown fields** (or known ones with another tag) are skipped and reported.
+- **Missing fields** take their default.
+- **Lengths** come before every payload, so any field can be skipped without knowing its type.
+
+| Tag | Type | Payload |
+| --: | --- | --- |
+| 1 | bool | one byte, 0 or 1 |
+| 2 | int | `i64` |
+| 3 | uint | `u64`: ids and counts |
+| 4 | float | `f64` bits |
+| 5 | text | the UTF-8 bytes |
+| 6 | (reserved) | raw bytes, which no field holds yet |
+| 7 | record | a nested record |
+| 8 | list | a count `u32`, then each record with its length `u32` before it |
+| 9 | floats | `f64` bits, as many as the length allows |
+| 10 | uints | `u64`s, as many as the length allows |
+
+Enumerations and types are written as stable text ids (`multiply`, `stroke-cap`, `enum:blend-mode`),
+never as positions: reordering variants in the code changes no file. An id a reader does not
+know leaves the field at its default, with a report.
+
+## Sections
+
+### `META`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `format` | uint | the format of this record: 1 |
+| `application` | text | the version of Koebi that wrote the file |
+| `created`, `modified` | uint | seconds since the Unix epoch |
+| `name` | text | the document's name |
+| `module` | text | the module last worked in (ADR 0033) |
+| `units` | text | the unit system |
+| `color-mode` | text | the color mode |
+
+### `GRPH` (required)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `format` | uint | the format of the graph's records: 1 |
+| `next` | uint | the last id given: ids are never given twice, even after removals |
+| `graph` | record | `nodes`, `links` and `groups`, three lists |
+
+**A node:**
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | uint | unique in its graph |
+| `kind` | text | the kind's id: `koebi.object.path`, `koebi.group` for a use of a node group, `koebi.group.input` and `koebi.group.output` inside one |
+| `name` | text | its name |
+| `position` | floats | its place in the Node Graph, x and y |
+| `sockets` | record | `inputs` and `outputs`: lists of `name` and `type` (`float`, `enum:blend-mode`…), so that a reader that does not know the kind keeps the node |
+| `inputs` | record | the value of each unlinked input, by socket name: a bool, an int, a float, floats (2 for a vector, 4 for a linear color with straight alpha, 6 for an affine transform), text, a variant id, or a path record |
+| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` |
+| `group` | uint | for `koebi.group`: the node group it uses |
+
+**A link:** `id`, `from` (node) and `output` (socket name), `to` (node) and `input` (socket name),
+and `order`, its place among the links into a multi-input.
+
+**A node group:** `id`, `name`, `interface` (`inputs` and `outputs`, each socket with a `name`,
+a `type` and a `quantity`), and its own `graph`, with the same three lists.
+
+**A path:** `subpaths`, each with `closed`, `spline` (`bezier`, `poly` or `nurbs`, with `order`,
+`endpoint` and `bezier` knots), and `anchors`: `position`, the handles `in` and `out` relative to
+it (absent for none), `kind` (`corner`, `smooth`, `symmetric`) and `weight`.
+
+### `COLL`
+
+`collections`: a list of `id`, `name`, `color` (`none`, `red`… `brown`), `visible`,
+`selectable`, `parent` (absent at the top) and `members` (uints, node ids).
+
+### `PZON`
+
+`zone`: `first-page` (the default), `page` with a `page` node id, or `rect` with `rect`, four
+floats in document units (`x0`, `y0`, `x1`, `y1`).
+
+### `PREV`
+
+A PNG, not a record: the preview, read without the rest of the file by a thumbnailer
+(`koebi_doc::file::read_preview`).
+
+### `SWAT`, `VIEW`
+
+Reserved for swatches and per-document session data. This version writes neither and keeps them
+as any unknown section.
+
+## Reading
+
+`koebi_doc::file::read` checks everything before handing a document over. What it cannot use,
+it reports as an `Issue` while the document still opens:
+
+- **Refused:** a file that is not a Koebi document, is truncated, has a damaged required
+  section, holds an id twice, or uses a node group it does not hold.
+- **Skipped and reported:** unknown fields, unknown variant ids (the default is kept), links whose
+  nodes or sockets are gone, collection members that are not nodes, damaged optional sections.
+- **Unknown node kinds** become opaque nodes. They keep their sockets, links and every field,
+  evaluate to nothing, and are written back unchanged.
+- **Older graph formats** are migrated record by record, by kind, as they are read
+  (`content::MIGRATIONS`; none yet).
+
+A document just opened has nothing to undo and is unchanged.
+
+## Writing
+
+Nodes, links and groups are written sorted by id, fields by name, floats by their bits: the same
+content always gives the same bytes.
+
+## Tests
+
+- **Round trips:** byte for byte, and to the same evaluated programs.
+- **Damage:** a file cut at every byte, and with each bit of every byte flipped, is refused or
+  partly read with a report; it never panics.
+- **Newer files:** unknown fields, kinds and sections are read and written back.
+- **Older files:** a migration by kind is applied.
+- **Kept samples:** every version of the format keeps a sample in `crates/koebi-doc/tests/files/`
+  that must still open to its document. `KOEBI_BLESS=1` writes the current version's sample when
+  it is missing; an older sample is never written again.

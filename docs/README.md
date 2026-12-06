@@ -59,6 +59,8 @@ you work on.
 - [Feature parity with Carto](development/feature-parity.md): every feature of the previous C++
   application, the phase that brings it back, and its defects not to repeat.
 - [Icons](development/icons.md): the SVG subset icons are drawn in, adding one, color zones.
+- [The `.koebi` file](development/koebi-file.md): the container, its sections and records, how
+  damaged, older and newer files are read.
 - [Translation](development/translation.md): catalogs, tools and workflow for translators, marking
   messages, adding a language.
 - [CI/CD](development/ci-cd.md): workflows, required checks, releases, artifacts.

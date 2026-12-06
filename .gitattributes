@@ -11,6 +11,7 @@
 *.jar binary
 *.deflate binary
 *.rgba binary
+*.koebi binary
 
 # Generated or third-party files collapsed in GitHub diffs.
 Cargo.lock linguist-generated=true

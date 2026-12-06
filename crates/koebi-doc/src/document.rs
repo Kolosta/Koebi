@@ -59,6 +59,16 @@ impl Document {
         }
     }
 
+    /// A document holding `graph` and `collections`, as a file gave them: nothing to undo,
+    /// nothing changed.
+    pub(crate) fn restored(graph: Graph, collections: Collections) -> Self {
+        Self {
+            graph,
+            collections,
+            ..Self::new()
+        }
+    }
+
     /// Its graph.
     pub const fn graph(&self) -> &Graph {
         &self.graph
