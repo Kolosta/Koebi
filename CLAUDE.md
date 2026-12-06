@@ -42,7 +42,8 @@ crates/koebi-geom/     document geometry in f64: points, affines, Bézier/NURBS/
                        measures, hit tests, strokes, booleans, curves for the GPU (ADR 0029); core only
 crates/koebi-doc/      the document as a typed node graph: sockets, links kept when invalid, node
                        kinds, node groups, edits with inverses, history, collections, operations,
-                       evaluation into per-page programs (ADR 0028); depends on core and geom
+                       evaluation into per-page programs (ADR 0028), `.koebi` files (ADR 0031);
+                       depends on core and geom
 crates/koebi-tokens/   Koebi's design tokens (primitive, semantic, component) and built-in themes
 crates/koebi-ui/       components drawn from typed token styles, immediate-mode interaction
 crates/koebi-input/    actions and shortcuts: keymap, contexts, gestures, conflicts, overrides

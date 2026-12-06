@@ -42,6 +42,7 @@ pub mod collection;
 mod document;
 mod edit;
 pub mod eval;
+pub mod file;
 mod graph;
 pub mod instanced;
 pub mod kind;
@@ -56,7 +57,8 @@ pub use document::{Document, HISTORY, Transaction};
 pub use edit::{Edit, EditError, PlacedLink};
 pub use graph::{
     Graph, GroupId, GroupSocket, Interface, Invalid, KindRef, Link, LinkError, LinkId, LinkStatus,
-    Linked, MergeEntry, Node, NodeGroup, NodeId, NodeRef, Opaque, Removed, Settings, SocketRef,
+    Linked, MergeEntry, Node, NodeGroup, NodeId, NodeRef, Opaque, OpaqueSocket, Removed, Settings,
+    SocketRef,
 };
 pub use kind::{Family, In, Initial, InputDecl, Kind, NodeKind, Out, OutputDecl, Registry};
 pub use value::{

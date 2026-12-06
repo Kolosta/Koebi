@@ -81,12 +81,23 @@ pub struct Interface {
 pub struct Opaque {
     /// The kind's id.
     pub id: String,
-    /// Its inputs' types.
-    pub inputs: Vec<SocketType>,
-    /// Its outputs' types.
-    pub outputs: Vec<SocketType>,
+    /// Its inputs.
+    pub inputs: Vec<OpaqueSocket>,
+    /// Its outputs.
+    pub outputs: Vec<OpaqueSocket>,
     /// Its data, as the file held it.
     pub data: Vec<u8>,
+}
+
+/// A socket of a node of an unknown kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpaqueSocket {
+    /// Its name, which links refer to.
+    pub name: String,
+    /// Its type: [`SocketType::Any`] when this version does not know the type.
+    pub ty: SocketType,
+    /// The type's id as the file held it, written back unchanged.
+    pub type_id: String,
 }
 
 /// What a node is an instance of.
@@ -117,7 +128,7 @@ impl KindRef {
             Self::Group { interface, .. } => interface.inputs.get(index).map(|s| (s.ty, false)),
             Self::GroupOutput(interface) => interface.outputs.get(index).map(|s| (s.ty, false)),
             Self::GroupInput(_) => None,
-            Self::Opaque(opaque) => opaque.inputs.get(index).map(|ty| (*ty, false)),
+            Self::Opaque(opaque) => opaque.inputs.get(index).map(|socket| (socket.ty, false)),
         }
     }
 
@@ -128,7 +139,7 @@ impl KindRef {
             Self::Group { interface, .. } => interface.outputs.get(index).map(|s| s.ty),
             Self::GroupInput(interface) => interface.inputs.get(index).map(|s| s.ty),
             Self::GroupOutput(_) => None,
-            Self::Opaque(opaque) => opaque.outputs.get(index).copied(),
+            Self::Opaque(opaque) => opaque.outputs.get(index).map(|socket| socket.ty),
         }
     }
 
@@ -445,7 +456,46 @@ impl Graph {
         let id = NodeId(self.fresh());
         self.clock += 1;
         self.structure += 1;
-        let revision = self.clock;
+        let node = Self::made(id, kind, name.into(), self.clock);
+        self.nodes.insert(id, node);
+        id
+    }
+
+    /// Puts back a node of `kind` named `name` with its own `id`, as a file holds it: its
+    /// inputs at their initial values, its settings the kind's, until the file sets them.
+    /// False when the id is taken.
+    pub(crate) fn restore(&mut self, id: NodeId, kind: KindRef, name: String) -> bool {
+        let node = Self::made(id, kind, name, self.clock);
+        self.insert_node(node)
+    }
+
+    /// Puts back the node group `id`, as a file holds it. False when the id is taken.
+    pub(crate) fn restore_group(&mut self, id: GroupId, group: NodeGroup) -> bool {
+        if self.groups.contains_key(&id) {
+            return false;
+        }
+        self.next = self.next.max(id.0);
+        self.groups.insert(id, group);
+        true
+    }
+
+    /// The next id given, at least `next`: ids a file saw used are never given again.
+    pub(crate) fn reserve(&mut self, next: u64) {
+        self.next = self.next.max(next);
+    }
+
+    /// The last id given, for nodes, links, groups and collections alike.
+    pub(crate) const fn last_id(&self) -> u64 {
+        self.next
+    }
+
+    /// The node groups, by id.
+    pub fn groups(&self) -> impl Iterator<Item = (GroupId, &NodeGroup)> {
+        self.groups.iter().map(|(id, group)| (*id, group))
+    }
+
+    /// A node of `kind` with id `id`, its inputs at their initial values.
+    fn made(id: NodeId, kind: KindRef, name: String, revision: u64) -> Node {
         let (inputs, settings) = match &kind {
             KindRef::Static(definition) => (
                 definition
@@ -462,19 +512,15 @@ impl Graph {
                 Settings::None,
             ),
         };
-        self.nodes.insert(
+        Node {
             id,
-            Node {
-                id,
-                kind,
-                inputs,
-                revision,
-                name: name.into(),
-                settings,
-                position: Point::ORIGIN,
-            },
-        );
-        id
+            kind,
+            inputs,
+            revision,
+            name,
+            settings,
+            position: Point::ORIGIN,
+        }
     }
 
     /// Adds a node of the application's `kind`, named after it.
@@ -1136,10 +1182,15 @@ mod tests {
     #[test]
     fn unknown_kinds_are_kept_with_their_sockets() {
         let mut graph = Graph::new();
+        let layer = OpaqueSocket {
+            name: "Layer".into(),
+            ty: SocketType::Layer,
+            type_id: "layer".into(),
+        };
         let opaque = Opaque {
             id: "koebi.future.sparkle".into(),
-            inputs: vec![SocketType::Layer],
-            outputs: vec![SocketType::Layer],
+            inputs: vec![layer.clone()],
+            outputs: vec![layer],
             data: vec![1, 2, 3],
         };
         let node = graph.add(KindRef::Opaque(Arc::new(opaque)), "Sparkle");
