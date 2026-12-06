@@ -1,8 +1,9 @@
 //! The document's file commands: New, Open, Save, Save As, recent documents, and the question
 //! asked before a document with changes goes (ADR 0031).
 //!
-//! - [`FileOptions`]: whether saving keeps the previous version as a backup, and the documents
-//!   opened or saved last, kept in the data directory (`files.txt`).
+//! - [`FileOptions`]: whether saving keeps the previous version as a backup, whether Koebi
+//!   opens `.koebi` documents for the system, and the documents opened or saved last, kept in
+//!   the data directory (`files.txt`).
 //! - [`Flow`]: what a file command waits for, as a state machine without effects. Each call
 //!   says what the application does next ([`Step`]): ask whether to save, show the system's
 //!   open or save dialog, write, open, or go on with what was asked. A command asked while
@@ -191,12 +192,27 @@ pub(crate) fn with_extension(path: PathBuf) -> PathBuf {
 pub(crate) struct FileOptions {
     /// Saving keeps the previous version as `<file>.bak`.
     pub(crate) backup: bool,
+    /// Koebi opens `.koebi` documents for the system (Windows: their type is registered).
+    pub(crate) associate: bool,
+    /// Whether this session tells the system of `associate`, and has.
+    association: Association,
     /// The documents opened or saved last, the latest first.
     recent: Vec<PathBuf>,
     /// Their names, as the File menu shows them.
     names: Vec<String>,
     /// Where they are kept; `None` keeps them for the session only.
     file: Option<SavedFile>,
+}
+
+/// Whether a session tells the system that Koebi opens `.koebi` documents.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Association {
+    /// Not this session: another system, a scratch profile or an automated run.
+    NotOffered,
+    /// The system knows the current choice.
+    Told,
+    /// The system has not been told of the current choice yet.
+    Due,
 }
 
 /// The name a menu shows for the document `path`: its file's name without the extension.
@@ -212,6 +228,8 @@ impl FileOptions {
         let file = dir.map(|dir| SavedFile::new(dir, "files.txt"));
         let mut options = Self {
             backup: true,
+            associate: true,
+            association: Association::NotOffered,
             recent: Vec::new(),
             names: Vec::new(),
             file,
@@ -245,6 +263,7 @@ impl FileOptions {
             };
             match key.trim() {
                 "backup" => self.backup = value.trim() != "false",
+                "associate" => self.associate = value.trim() != "false",
                 "recent" if self.recent.len() < RECENT => {
                     self.recent.push(PathBuf::from(value.trim()));
                 }
@@ -254,7 +273,7 @@ impl FileOptions {
     }
 
     fn text(&self) -> String {
-        let mut text = format!("backup = {}\n", self.backup);
+        let mut text = format!("backup = {}\nassociate = {}\n", self.backup, self.associate);
         for path in &self.recent {
             text.push_str("recent = ");
             text.push_str(&path.to_string_lossy());
@@ -308,6 +327,41 @@ impl FileOptions {
             self.backup = backup;
             self.store();
         }
+    }
+
+    /// Makes this session tell the system whether Koebi opens `.koebi` documents, once now and
+    /// after each change, and the General page offer the choice. Where the system learns the
+    /// type otherwise (from a package), or for a scratch profile, nothing is offered.
+    pub(crate) fn offer_association(&mut self, offered: bool) {
+        self.association = if offered {
+            Association::Due
+        } else {
+            Association::NotOffered
+        };
+    }
+
+    /// Whether the General page offers the choice of opening `.koebi` documents.
+    pub(crate) fn offers_association(&self) -> bool {
+        self.association != Association::NotOffered
+    }
+
+    /// Turns the opening of `.koebi` documents on or off.
+    pub(crate) fn set_associate(&mut self, associate: bool) {
+        if self.associate != associate {
+            self.associate = associate;
+            if self.offers_association() {
+                self.association = Association::Due;
+            }
+            self.store();
+        }
+    }
+
+    /// What the system must be told, once: whether Koebi opens `.koebi` documents.
+    pub(crate) fn take_association(&mut self) -> Option<bool> {
+        (self.association == Association::Due).then(|| {
+            self.association = Association::Told;
+            self.associate
+        })
     }
 }
 
@@ -435,6 +489,35 @@ mod tests {
         assert_eq!(again.recent().len(), RECENT - 1);
         again.clear_recent();
         assert_eq!(FileOptions::load(Some(&dir)).recent(), &[] as &[PathBuf]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_system_is_told_of_the_association_once_and_after_each_change() {
+        let dir = std::env::temp_dir().join(format!("koebi-association-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        let mut options = FileOptions::load(Some(&dir));
+        assert!(options.associate);
+        // Not offered (another system, a scratch profile): the system is never told.
+        assert!(!options.offers_association());
+        options.set_associate(false);
+        assert_eq!(options.take_association(), None);
+        options.set_associate(true);
+        // Offered: told at once, then after each change only.
+        options.offer_association(true);
+        assert!(options.offers_association());
+        assert_eq!(options.take_association(), Some(true));
+        assert_eq!(options.take_association(), None);
+        options.set_associate(true);
+        assert_eq!(options.take_association(), None);
+        options.set_associate(false);
+        assert_eq!(options.take_association(), Some(false));
+        assert_eq!(options.take_association(), None);
+        // The choice is kept.
+        let mut again = FileOptions::load(Some(&dir));
+        assert!(!again.associate);
+        again.offer_association(true);
+        assert_eq!(again.take_association(), Some(false));
         std::fs::remove_dir_all(&dir).ok();
     }
 }

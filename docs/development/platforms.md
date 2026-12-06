@@ -49,8 +49,24 @@ Koebi.
   `application/x-koebi` type and by the `.koebi` extension. SDL gives the intent's path; a
   `content://` URI, which most file managers send, has no path that the file system can read
   yet, so such a file fails to open with a message.
-- **Windows:** the registration in the user's registry and the Explorer thumbnail provider come
-  with #264's next parts.
+- **Windows:** Koebi registers the type for the user at each launch, under
+  `HKEY_CURRENT_USER\Software\Classes`, with no administrator rights
+  (`koebi_platform::register_document_type`):
+  - `.koebi`: the ProgID `Kolosta.Koebi.Document`, the `Content Type` `application/x-koebi`,
+    and the ProgID under `OpenWithProgids`, so that *Open with* lists Koebi even when another
+    application is the default;
+  - `Kolosta.Koebi.Document`: the type's name in the interface's language, its icon
+    (`DefaultIcon`: the executable's second icon group, which `apps/koebi/build.rs` embeds
+    from `platform/windows/koebi-document.ico`), and `shell\open\command`,
+    `"<koebi.exe>" "%1"`.
+
+  Only the values that differ are written, and Explorer is told when one did: the executable
+  that ran last opens the documents. Settings › General › *Open .koebi documents with Koebi*
+  turned off removes these keys, and leaves what other applications wrote; the choice is kept
+  in `files.txt`. A scratch data directory (`--data-dir`) or an automated run (`--frames`)
+  leaves the registry alone, and so do the tests: those of the registration work on a private
+  hive loaded from a scratch file (`RegLoadAppKeyW`). The Explorer thumbnail provider comes with
+  #264's last part.
 
 Wherever it comes from (dropped on a window, or sent by the system), the first `.koebi` file of a
 drop opens in the main window, after the question about the current document's changes.

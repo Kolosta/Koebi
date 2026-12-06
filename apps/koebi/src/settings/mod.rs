@@ -560,6 +560,8 @@ pub(crate) mod tests {
         let mut harness = Harness::new();
         harness.settings.page = Page::General;
         harness.files.used(std::path::Path::new("Plan.koebi"));
+        // Offered on Windows alone; shown here on every system, for one image.
+        harness.files.offer_association(true);
         let image = page_image(&gpu, &mut harness);
         assert_page(&image, "settings_general");
         gpu.assert_no_validation_errors();
