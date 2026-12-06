@@ -168,7 +168,16 @@ content always gives the same bytes.
   previous version when saving* is on (the default).
 - **Recent documents:** the last ten opened or saved, kept in the data directory (`files.txt`);
   one that cannot be found any more leaves the list. Settings › General clears it.
+- **The preview:** each save draws the preview zone with the canvas, its longest side 512 px,
+  in the next frames of the main window: the drawing and its copy to the host are recorded
+  into a frame, and read once that frame's submission has completed, never waiting for the
+  GPU. The pixels (linear light, premultiplied) become 8-bit sRGB with straight alpha, encoded
+  by `koebi-image`. Without a frame (a minimized window), the file is written with its previous
+  preview after a few iterations.
 - **Command line:** `koebi file.koebi` opens the document, as the systems' "Open with" do.
+  `koebi --thumbnail file.koebi out.png 256` writes the preview shrunk to fit 256 pixels
+  (averaged, weighted by alpha), without a window or a display, and fails for a file without
+  a preview.
 - **Reports:** what could not be read, or why a file could not be opened or saved, shows in the
   Info editor.
 
