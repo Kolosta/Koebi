@@ -1,7 +1,8 @@
 //! Desktop release archives in `target/dist/`.
 //!
 //! - Windows: `koebi-<version>-<target>.zip` (statically linked SDL: one executable);
-//! - Linux: `koebi-<version>-<target>.tar.gz`;
+//! - Linux: `koebi-<version>-<target>.tar.gz`, with Koebi's desktop files under `share/` (its
+//!   launcher, the type of its documents, their thumbnailer and icons);
 //! - macOS: `Koebi.app` with MoltenVK bundled in `Contents/Frameworks` (SDL loads it first),
 //!   zipped. `--universal` builds an `arm64` + `x86_64` binary.
 
@@ -9,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::desktop;
 use crate::util::{self, Result};
 
 pub(crate) fn run(target: Option<&str>, universal: bool) -> Result<()> {
@@ -55,6 +57,9 @@ pub(crate) fn run(target: Option<&str>, universal: bool) -> Result<()> {
         )?;
         for doc in ["README.md", "CHANGELOG.md"] {
             fs::copy(root.join(doc), stage.join(doc))?;
+        }
+        if target.contains("linux") {
+            desktop::stage(&stage.join("share"), None)?;
         }
         let archive = if target.contains("windows") {
             let zip = dist.join(format!("{name}.zip"));
@@ -143,10 +148,12 @@ fn package_macos(binary: &Path, version: &str, target: &str, dist: &Path) -> Res
     let plist = fs::read_to_string(util::workspace_root().join("platform/macos/Info.plist"))?
         .replace("$(KOEBI_VERSION)", version);
     fs::write(contents.join("Info.plist"), plist)?;
-    fs::copy(
-        util::workspace_root().join("platform/macos/Koebi.icns"),
-        contents.join("Resources").join("Koebi.icns"),
-    )?;
+    for icon in ["Koebi.icns", "KoebiDocument.icns"] {
+        fs::copy(
+            util::workspace_root().join("platform/macos").join(icon),
+            contents.join("Resources").join(icon),
+        )?;
+    }
     util::run(
         Command::new("codesign")
             .args(["--force", "--deep", "--sign", "-"])

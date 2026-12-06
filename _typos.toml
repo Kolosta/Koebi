@@ -26,6 +26,8 @@ tme = "tme"
 espace = "espace"
 # The International Orienteering Federation, whose map standard an application module follows.
 iof = "iof"
+# The freedesktop programs that draw file previews (`share/thumbnailers/`).
+thumbnailers = "thumbnailers"
 
 [default.extend-identifiers]
 PNGs = "PNGs"

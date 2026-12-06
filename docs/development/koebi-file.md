@@ -169,6 +169,8 @@ content always gives the same bytes.
 - **Recent documents:** the last ten opened or saved, kept in the data directory (`files.txt`);
   one that cannot be found any more leaves the list. Settings › General clears it.
 - **Command line:** `koebi file.koebi` opens the document, as the systems' "Open with" do.
+- **The systems:** a `.koebi` file dropped on a window, or opened with Koebi from a file manager,
+  opens the same way; each system knows the type ([platforms](platforms.md#documents-in-the-system)).
 - **Reports:** what could not be read, or why a file could not be opened or saved, shows in the
   Info editor.
 

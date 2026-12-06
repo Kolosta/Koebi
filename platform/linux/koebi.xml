@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The type of Koebi's documents, for shared-mime-info: their extension, and the signature
+     every .koebi file starts with (ADR 0031). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-koebi">
+    <comment>Koebi document</comment>
+    <icon name="application-x-koebi"/>
+    <glob pattern="*.koebi"/>
+    <magic priority="80">
+      <match type="string" offset="0" value="KOEBI"/>
+    </magic>
+  </mime-type>
+</mime-info>

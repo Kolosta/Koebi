@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=koebi
+Exec=koebi --thumbnail %i %o %s
+MimeType=application/x-koebi;

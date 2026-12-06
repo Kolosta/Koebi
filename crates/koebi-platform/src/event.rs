@@ -145,6 +145,10 @@ pub enum Event {
         /// Where it is, in logical pixels.
         position: Vec2,
     },
+    /// The system asks to open files: dropped on a window, or opened with Koebi from the file
+    /// manager (the Finder and Android send them so). It comes once the drop is complete, all
+    /// its files together; [`crate::AppContext::take_opened_files`] gives them.
+    FilesOpened,
     /// A file dialog was answered: [`crate::AppContext::take_file_dialog_answer`] gives the
     /// answer.
     FileDialog {
@@ -681,6 +685,29 @@ pub(crate) fn translate(event: &SDL_Event, modifiers: Modifiers) -> Option<Event
     })
 }
 
+/// The name of a file to open: dropped on a window, or sent by the system. `None` for any other
+/// event. The name is valid for the duration of the event callback.
+pub(crate) fn dropped_file(event: &SDL_Event) -> Option<&core::ffi::CStr> {
+    // SAFETY: `type` is the common first member of every event variant.
+    if SDL_EventType(unsafe { event.r#type }) != sdl3_sys::events::SDL_EVENT_DROP_FILE {
+        return None;
+    }
+    // SAFETY: drop events use the `drop` member.
+    let drop = unsafe { event.drop };
+    if drop.data.is_null() {
+        return None;
+    }
+    // SAFETY: SDL passes a valid NUL-terminated UTF-8 file name, alive during the callback that
+    // received `event`, which the returned borrow cannot outlive.
+    Some(unsafe { core::ffi::CStr::from_ptr(drop.data) })
+}
+
+/// Whether `event` ends a drop: the files it brought have all come.
+pub(crate) fn drop_completed(event: &SDL_Event) -> bool {
+    // SAFETY: `type` is the common first member of every event variant.
+    SDL_EventType(unsafe { event.r#type }) == sdl3_sys::events::SDL_EVENT_DROP_COMPLETE
+}
+
 /// The window and text of a text input event, `None` for any other event (or text SDL left
 /// empty). The text is valid for the duration of the event callback.
 pub(crate) fn text_input(event: &SDL_Event) -> Option<(WindowId, &core::ffi::CStr)> {
@@ -1000,6 +1027,24 @@ mod tests {
 #[cfg(test)]
 mod text_tests {
     use super::*;
+
+    #[test]
+    fn dropped_files_carry_their_name() {
+        // SAFETY: `SDL_Event` is a C union of plain data for which all-zero bytes are valid.
+        let mut event: SDL_Event = unsafe { core::mem::zeroed() };
+        let name = c"/home/me/Plan.koebi";
+        event.drop.r#type = sdl3_sys::events::SDL_EVENT_DROP_FILE;
+        event.drop.data = name.as_ptr();
+        assert_eq!(dropped_file(&event), Some(name));
+        event.drop.data = core::ptr::null();
+        assert_eq!(dropped_file(&event), None);
+        event.drop.r#type = sdl3_sys::events::SDL_EVENT_DROP_TEXT;
+        event.drop.data = name.as_ptr();
+        assert_eq!(dropped_file(&event), None);
+        assert!(!drop_completed(&event));
+        event.drop.r#type = sdl3_sys::events::SDL_EVENT_DROP_COMPLETE;
+        assert!(drop_completed(&event));
+    }
 
     #[test]
     fn text_input_events_carry_their_window_and_text() {
