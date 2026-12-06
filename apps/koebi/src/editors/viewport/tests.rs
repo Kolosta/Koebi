@@ -188,6 +188,8 @@ struct Harness {
     pointer: Vec2,
     /// The document's generation.
     generation: u64,
+    /// The preview zone the last frame chose.
+    chosen: Option<PreviewZone>,
 }
 
 impl Harness {
@@ -213,6 +215,7 @@ impl Harness {
             modifiers: Modifiers::NONE,
             pointer: Vec2::ZERO,
             generation: 0,
+            chosen: None,
         };
         // The first frame frames the page and lays out the zones the keymap reads.
         harness.frame();
@@ -245,9 +248,11 @@ impl Harness {
                 editor: EditorId::from_saved(1),
                 page: Some(page()),
                 generation: self.generation,
+                zone: PreviewZone::FirstPage,
+                window: self.rect,
                 views: &mut self.views,
             };
-            show(
+            self.chosen = show(
                 &mut ui,
                 WidgetId::new("viewport"),
                 self.rect,
@@ -702,6 +707,15 @@ fn the_default_document_matches_golden_at_several_zooms() {
     // Far out: the page small among the dots.
     harness.wheel(Vec2::new(0.0, -30.0));
     assert_golden(&offscreen.settled(&mut harness), "viewport_far");
+    // The zone tool over the page, fitted: the shade outside, the edge and its handles.
+    harness.press(Key::Home);
+    harness.frame();
+    harness.settle();
+    let zone = koebi_geom::Rect::new(Point::new(59.4, 42.0), Point::new(237.6, 168.0));
+    harness.view.zone.start_for_tests(zone);
+    assert_golden(&offscreen.settled(&mut harness), "viewport_zone");
+    harness.press(Key::Escape);
+    harness.frame();
     // A window resized: the same image shows the view at its new size.
     let editor = EditorId::from_saved(1);
     let shown = |harness: &mut Harness| {
@@ -849,4 +863,87 @@ fn another_document_is_framed_anew() {
     harness.generation += 1;
     harness.frame();
     assert_eq!(harness.view.camera, fitted);
+}
+
+#[test]
+fn the_zone_tool_resizes_moves_and_keeps_the_preview_zone() {
+    let mut harness = Harness::new();
+    let start = koebi_geom::Rect::new(Point::new(60.0, 40.0), Point::new(240.0, 170.0));
+    harness.view.zone.start_for_tests(start);
+    harness.frame();
+    let zoom = harness.view.camera.zoom;
+    // The bottom right handle, dragged 40 and 20 pixels.
+    let corner = harness.view.to_screen_f32(harness.area(), start.max);
+    harness.move_to(corner);
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    harness.move_to(corner + Vec2::new(40.0, 20.0));
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    let resized = harness.view.zone.edited().expect("still editing");
+    assert_eq!(resized.min, start.min);
+    assert_near(resized.max.x, start.max.x + 40.0 / zoom, 1e-6);
+    assert_near(resized.max.y, start.max.y + 20.0 / zoom, 1e-6);
+    // Its inside moves it whole.
+    let inside = harness.view.to_screen_f32(harness.area(), resized.center());
+    harness.move_to(inside);
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    harness.move_to(inside - Vec2::new(10.0, 0.0));
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    let moved = harness.view.zone.edited().expect("still editing");
+    assert_near(moved.width(), resized.width(), 1e-9);
+    assert_near(moved.min.x, resized.min.x - 10.0 / zoom, 1e-6);
+    // The canvas did not move meanwhile.
+    assert_near(harness.view.camera.zoom, zoom, 1e-12);
+    // Enter keeps it.
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(harness.chosen, Some(PreviewZone::Rect(moved)));
+    assert!(!harness.view.zone.is_editing());
+}
+
+#[test]
+fn escape_leaves_the_preview_zone_as_it_was() {
+    let mut harness = Harness::new();
+    let start = koebi_geom::Rect::new(Point::new(10.0, 10.0), Point::new(50.0, 40.0));
+    harness.view.zone.start_for_tests(start);
+    harness.move_to(Vec2::new(300.0, 200.0));
+    harness.frame();
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(harness.chosen, None);
+    assert!(!harness.view.zone.is_editing());
+}
+
+#[test]
+fn the_canvas_context_menu_defines_the_preview() {
+    let mut harness = Harness::new();
+    harness.move_to(Vec2::new(300.0, 200.0));
+    harness.frame();
+    // A right click opens the menu; the keyboard goes into Define Preview.
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    harness.frame();
+    for key in [Key::Down, Key::Right] {
+        harness.press(key);
+        harness.frame();
+    }
+    // Whole Page: at once.
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(harness.chosen, Some(PreviewZone::FirstPage));
+    assert!(!harness.view.zone.is_menu_open());
+    // A right click on a ruler opens nothing: the menu is the canvas's.
+    harness.move_to(Vec2::new(300.0, 6.0));
+    harness.frame();
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    assert!(!harness.view.zone.is_menu_open());
 }

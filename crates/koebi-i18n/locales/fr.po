@@ -137,6 +137,10 @@ msgid "Open menus"
 msgstr "Menus ouverts"
 
 #: apps/koebi/src/actions.rs
+msgid "Preview zone tool"
+msgstr "Outil de zone d'aperçu"
+
+#: apps/koebi/src/actions.rs
 #: crates/koebi-ui/src/widgets/dialog.rs
 msgid "Dialogs"
 msgstr "Dialogues"
@@ -545,6 +549,40 @@ msgstr "Règles en points"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "Règles en pixels"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Keep the preview zone"
+msgstr "Garder la zone d'aperçu"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Ends the zone tool: the preview shows the zone edited."
+msgstr "Termine l'outil de zone : l'aperçu montre la zone modifiée."
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Cancel the preview zone"
+msgstr "Annuler la zone d'aperçu"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Ends the zone tool, leaving the preview's zone as it was."
+msgstr ""
+"Termine l'outil de zone en laissant la zone de l'aperçu telle "
+"qu'elle était."
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Preview zone"
+msgstr "Zone d'aperçu"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Whole Page"
+msgstr "Page entière"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Zone…"
+msgstr "Zone…"
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Define Preview"
+msgstr "Définir l'aperçu"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"
