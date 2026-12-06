@@ -129,6 +129,10 @@ msgid "Open menus"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+msgid "Preview zone tool"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 #: crates/koebi-ui/src/widgets/dialog.rs
 msgid "Dialogs"
 msgstr ""
@@ -526,6 +530,38 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Keep the preview zone"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Ends the zone tool: the preview shows the zone edited."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Cancel the preview zone"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Ends the zone tool, leaving the preview's zone as it was."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Preview zone"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Whole Page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Zone…"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Define Preview"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs

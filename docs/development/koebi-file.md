@@ -174,6 +174,11 @@ content always gives the same bytes.
   GPU. The pixels (linear light, premultiplied) become 8-bit sRGB with straight alpha, encoded
   by `koebi-image`. Without a frame (a minimized window), the file is written with its previous
   preview after a few iterations.
+- **The preview zone:** the Viewport's context menu (a right click on the canvas) holds
+  *Define Preview ▸ Whole Page* and *Zone…*. *Zone…* starts the zone tool: a rectangle seeded
+  with the document's zone or 60 % of the page, the rest shaded; its inside moves it, its eight
+  handles resize it, Enter keeps it and Escape leaves the zone as it was. A new zone is a
+  change of the document, saved with it.
 - **Command line:** `koebi file.koebi` opens the document, as the systems' "Open with" do.
   `koebi --thumbnail file.koebi out.png 256` writes the preview shrunk to fit 256 pixels
   (averaged, weighted by alpha), without a window or a display, and fails for a file without

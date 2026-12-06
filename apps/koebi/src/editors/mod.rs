@@ -359,9 +359,15 @@ impl EditorHost for Host<'_> {
                     editor,
                     page: content.document.page(),
                     generation: content.document.generation(),
+                    zone: content.document.zone(),
+                    window: self.window,
                     views: self.views,
                 };
-                viewport::show(ui, id, rect, self.design, &mut entry.viewport, shown);
+                if let Some(zone) =
+                    viewport::show(ui, id, rect, self.design, &mut entry.viewport, shown)
+                {
+                    content.document.set_zone(zone);
+                }
             }
             EditorKind::Properties => properties::show(
                 ui,
