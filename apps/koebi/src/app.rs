@@ -33,6 +33,7 @@ use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
 use crate::interface::Question;
 use crate::options::{Options, StartWindow};
+use crate::preview::{self, PreviewRequest};
 use crate::settings::SettingsView;
 use crate::window::{AppWindow, Role, WindowContent, closed_with};
 
@@ -48,6 +49,21 @@ const SETTINGS_SIZE: (u32, u32) = (960, 680);
 /// Mobile platforms show one window: the settings show inside it.
 const MULTIPLE_WINDOWS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
+/// How many iterations a save waits for its preview before writing without a new one: the
+/// window's frames give it in two or three.
+const PREVIEW_ITERATIONS: u32 = 120;
+
+/// A save waiting for its preview: where, what goes on after it, the window drawing it, and
+/// the preview.
+#[derive(Debug)]
+struct Saving {
+    path: std::path::PathBuf,
+    then: Option<Intent>,
+    window: WindowId,
+    request: PreviewRequest,
+    iterations: u32,
+}
+
 /// Koebi's application state.
 pub(crate) struct KoebiApp {
     options: Options,
@@ -62,6 +78,8 @@ pub(crate) struct KoebiApp {
     system_fonts: Option<std::sync::mpsc::Receiver<Vec<koebi_text::Font>>>,
     /// The icon its windows show.
     icon: AppIcon,
+    /// A save waiting for its preview.
+    saving: Option<Saving>,
     // Field order is drop order: every window before what they share.
     windows: Vec<AppWindow>,
     gpu: Gpu,
@@ -121,6 +139,7 @@ impl KoebiApp {
                     }
                 }
                 AppCommand::ClearRecent => self.interface.files.clear_recent(),
+                AppCommand::Save | AppCommand::SaveAs if self.saving.is_some() => {}
                 AppCommand::Save => {
                     let document = &self.interface.content.document;
                     let step = self.interface.flow.save(document.path());
@@ -214,6 +233,10 @@ impl KoebiApp {
         index: usize,
         intent: Intent,
     ) -> Option<AppControl> {
+        // A save in progress ends first, within a few frames.
+        if self.saving.is_some() {
+            return None;
+        }
         let changed = self.interface.content.document.is_changed();
         let step = self.interface.flow.request(intent, changed);
         self.run(context, index, step)
@@ -260,28 +283,113 @@ impl KoebiApp {
                 None
             }
             Step::Write(path, then) => {
-                let backup = self.interface.files.backup;
-                match self.interface.content.document.save(&path, backup) {
-                    Ok(()) => {
-                        self.interface.files.used(&path);
-                        koebi_core::info!("saved {}", path.display());
-                        let then = then?;
-                        let step = self.interface.flow.request(then, false);
-                        self.run(context, index, step)
-                    }
-                    Err(error) => {
-                        koebi_core::warn!("cannot save {}: {error}", path.display());
-                        self.interface.flow.write_failed();
-                        self.report(&fill(
-                            tr("\u{201c}{file}\u{201d} could not be saved: {reason}"),
-                            &[("file", &path.display()), ("reason", &error)],
-                        ));
+                // The preview first: drawn in the next frames of the main window.
+                let request =
+                    self.interface
+                        .content
+                        .document
+                        .preview_zone()
+                        .and_then(|(zone, program)| {
+                            Some(PreviewRequest {
+                                view: preview::view_of(zone)?,
+                                program,
+                                readback: None,
+                                failed: false,
+                            })
+                        });
+                let window = self.windows.get(host).map(AppWindow::id);
+                match (request, window) {
+                    (Some(request), Some(window)) => {
+                        self.saving = Some(Saving {
+                            path,
+                            then,
+                            window,
+                            request,
+                            iterations: 0,
+                        });
+                        self.redraw_all();
                         None
                     }
+                    _ => self.write(context, index, &path, then, None),
                 }
             }
             Step::Proceed(intent) => self.proceed(intent),
         }
+    }
+
+    /// Writes the document to `path` with `preview`, then goes on with `then`.
+    fn write(
+        &mut self,
+        context: &mut AppContext,
+        index: usize,
+        path: &Path,
+        then: Option<Intent>,
+        preview: Option<Vec<u8>>,
+    ) -> Option<AppControl> {
+        let backup = self.interface.files.backup;
+        match self.interface.content.document.save(path, backup, preview) {
+            Ok(()) => {
+                self.interface.files.used(path);
+                koebi_core::info!("saved {}", path.display());
+                let then = then?;
+                let step = self.interface.flow.request(then, false);
+                self.run(context, index, step)
+            }
+            Err(error) => {
+                koebi_core::warn!("cannot save {}: {error}", path.display());
+                self.interface.flow.write_failed();
+                self.report(&fill(
+                    tr("\u{201c}{file}\u{201d} could not be saved: {reason}"),
+                    &[("file", &path.display()), ("reason", &error)],
+                ));
+                None
+            }
+        }
+    }
+
+    /// Goes on with the save waiting for its preview: writes the file once the preview is read,
+    /// or without a new one when it cannot be drawn. Returns what the application does next
+    /// when it quits.
+    fn continue_saving(&mut self, context: &mut AppContext) -> Option<AppControl> {
+        let saving = self.saving.as_mut()?;
+        saving.iterations += 1;
+        let ready = saving
+            .request
+            .readback
+            .as_ref()
+            .is_some_and(|readback| readback.is_ready(&self.gpu.device));
+        // Without a frame of its window (minimized, or its surface gone), no preview comes.
+        let given_up = saving.request.failed || saving.iterations > PREVIEW_ITERATIONS;
+        if !ready && !given_up {
+            // The frames that follow mark the drawing done.
+            let window = saving.window;
+            if let Some(shown) = self.windows.iter_mut().find(|shown| shown.id() == window) {
+                shown.needs_redraw = true;
+            }
+            return None;
+        }
+        let saving = self.saving.take()?;
+        let preview = saving
+            .request
+            .readback
+            .as_ref()
+            .filter(|_| ready)
+            .and_then(|readback| match readback.png() {
+                Ok(png) => Some(png),
+                Err(error) => {
+                    koebi_core::warn!("the preview is not saved: {error}");
+                    None
+                }
+            });
+        if preview.is_none() {
+            koebi_core::warn!("saving {} without a new preview", saving.path.display());
+        }
+        let index = self
+            .windows
+            .iter()
+            .position(|shown| shown.id() == saving.window)
+            .unwrap_or(0);
+        self.write(context, index, &saving.path, saving.then, preview)
     }
 
     /// Does what was asked, the document free to go.
@@ -629,6 +737,7 @@ impl KoebiApp {
             frame_times,
             frames_presented,
             gpu,
+            saving,
             ..
         } = self;
         // The document's name or its changes: the main windows' names follow.
@@ -678,6 +787,11 @@ impl KoebiApp {
         let built = started.elapsed();
         // The document the window's viewports show, evaluated again only where it changed.
         let program = interface.content.document.program();
+        // The preview a save waits for, drawn in its window's frame.
+        let preview = saving
+            .as_mut()
+            .filter(|saving| saving.window == shown.id() && saving.request.readback.is_none())
+            .map(|saving| &mut saving.request);
         let rendered = {
             koebi_core::profile_scope!("frame.render");
             shown.gpu.render(
@@ -686,6 +800,7 @@ impl KoebiApp {
                 scale_factor,
                 &mut shown.views,
                 program.as_deref(),
+                preview,
             )
         };
         match rendered {
@@ -771,7 +886,14 @@ impl KoebiApp {
         let unsaved = self.main_workspace().is_some_and(|(workspace, editors)| {
             self.interface.has_unsaved_changes(workspace, editors)
         });
-        let rate = iteration_rate(self.options.frames.is_some(), due, redraw, unsaved);
+        // A save waiting for its preview goes on frame after frame.
+        let saving = self.saving.is_some();
+        let rate = iteration_rate(
+            self.options.frames.is_some() || saving,
+            due,
+            redraw,
+            unsaved,
+        );
         if rate != self.rate {
             context.set_iteration_rate(rate);
             self.rate = rate;
@@ -890,6 +1012,14 @@ impl App for KoebiApp {
             }
             return Err(AppError::new(exit_code::SUCCESS, String::new()));
         }
+        // A thumbnail is a command too: the preview of a document, without a window or a
+        // display, for the systems' file browsers (ADR 0031).
+        if let Some((input, output, size)) = &options.thumbnail {
+            return Err(match preview::thumbnail(input, output, *size) {
+                Ok(()) => AppError::new(exit_code::SUCCESS, String::new()),
+                Err(message) => AppError::new(exit_code::FAILURE, message),
+            });
+        }
         // Exports are commands: written from the saved design state and the command line's
         // changes, without a window or a display (#85).
         if options.exports() {
@@ -958,6 +1088,7 @@ impl App for KoebiApp {
             cursors,
             system_fonts,
             icon,
+            saving: None,
             windows: vec![main],
             gpu,
         };
@@ -1018,6 +1149,9 @@ impl App for KoebiApp {
         }
         route_screen_pick(&mut self.windows);
         self.take_fonts();
+        if let Some(control) = self.continue_saving(context) {
+            return control;
+        }
         let control = self.apply_commands(context);
         if control != AppControl::Continue {
             return control;
