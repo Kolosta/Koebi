@@ -484,6 +484,19 @@ pub fn set_location(doc: &mut Document, object: NodeId, location: Vector) -> Res
     })
 }
 
+/// Sets `object`'s location, rotation and scale, in its space: a rotation or a scale. Within a
+/// gesture's transaction, setting them again keeps one step.
+///
+/// # Errors
+///
+/// When `object` is not an object, or an edit fails.
+pub fn set_transform(doc: &mut Document, object: NodeId, local: Transform) -> Result<(), OpError> {
+    if placement(doc.graph(), object).is_none() {
+        return Err(OpError::WrongKind(object));
+    }
+    transaction(doc, "Transform", |doc| set_local(doc, object, local))
+}
+
 /// Sets how `object` composites in its stack.
 ///
 /// # Errors

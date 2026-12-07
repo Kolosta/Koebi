@@ -137,6 +137,21 @@ impl SelectionMarks {
     }
 }
 
+/// The world bounds of what `program` draws for the objects of `document`'s selection.
+pub(crate) fn selected_bounds(document: &Document, program: &Program) -> Option<Rect> {
+    document
+        .selection()
+        .objects()
+        .iter()
+        .filter_map(|&object| drawn_bounds(document, program, object))
+        .reduce(|a, b| {
+            Rect::new(
+                Point::new(a.min.x.min(b.min.x), a.min.y.min(b.min.y)),
+                Point::new(a.max.x.max(b.max.x), a.max.y.max(b.max.y)),
+            )
+        })
+}
+
 /// The world bounds of what `program` draws for `object`: its own draws (an instance's), and
 /// those of the objects it holds (a group's members).
 fn drawn_bounds(document: &Document, program: &Program, object: NodeId) -> Option<Rect> {

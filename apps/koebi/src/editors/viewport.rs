@@ -38,7 +38,9 @@ use crate::canvas::CanvasViews;
 use crate::selection::Mark;
 use crate::tools::palette::{self, PaletteStyle};
 use crate::tools::{self, CanvasInput, Tool, ToolMemory, ToolStyle};
+use modal::{Kind, Modal, ModalStyle};
 
+pub(crate) mod modal;
 mod rulers;
 mod zone;
 
@@ -299,6 +301,7 @@ struct Style {
     frame_duration: Duration,
     frame_easing: CubicBezier,
     zone: ZoneStyle,
+    modal: ModalStyle,
     palette: PaletteStyle,
     /// How near an object's edge a click finds it, in logical pixels.
     reach: f32,
@@ -357,6 +360,15 @@ impl Style {
             selected: design.get(component::VIEWPORT_SELECTION_SELECTED),
             dash: design.get(component::VIEWPORT_SELECTION_DASH).max(1.0),
             origin_dot: design.get(component::VIEWPORT_SELECTION_ORIGIN),
+            modal: ModalStyle {
+                guide: design.get(component::VIEWPORT_CROSSHAIR),
+                outline: design.get(component::VIEWPORT_ORIGIN_OUTLINE),
+                axes: [
+                    design.get(component::VIEWPORT_CURSOR_AXIS_X),
+                    design.get(component::VIEWPORT_CURSOR_AXIS_Y),
+                ],
+                dash: design.get(component::VIEWPORT_SELECTION_DASH).max(1.0),
+            },
             zone: ZoneStyle {
                 shade: design.get(component::VIEWPORT_ZONE_SHADE),
                 edge: design.get(component::VIEWPORT_ZONE_EDGE),
@@ -372,6 +384,24 @@ impl Style {
 struct Camera {
     center: Point,
     zoom: f64,
+}
+
+impl Camera {
+    /// The screen point of document `point` with this camera over `area`, held to a few
+    /// million pixels around it: drawing clips it.
+    fn screen(self, area: Rect, point: Point) -> Vec2 {
+        let at = wide(area.center()) + (point - self.center) * self.zoom;
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "clamped to what f32 holds exactly enough for a clipped edge"
+        )]
+        Vec2::new(at.x.clamp(-1e7, 1e7) as f32, at.y.clamp(-1e7, 1e7) as f32)
+    }
+
+    /// The document point under screen point `point`.
+    fn document(self, area: Rect, point: Vec2) -> Point {
+        self.center + (wide(point) - wide(area.center())) * (1.0 / self.zoom)
+    }
 }
 
 /// A camera moving to another, eased.
@@ -423,6 +453,8 @@ pub(crate) struct View {
     area: Rect,
     /// The canvas's context menu and the preview zone tool.
     zone: ZoneTool,
+    /// The modal transform in progress (G, R, S).
+    modal: Option<Modal>,
     /// What the tools remember in this viewport.
     tools: ToolMemory,
 }
@@ -444,6 +476,7 @@ impl Default for View {
             overlays: MenuState::new(),
             area: Rect::ZERO,
             zone: ZoneTool::default(),
+            modal: None,
             tools: ToolMemory::default(),
         }
     }
@@ -687,12 +720,23 @@ pub(crate) fn show(
             // Everything over the canvas lies in the tool's zone, so that its keys apply there:
             // its input, the canvas, what it draws over the canvas, the palette.
             let mut content = |ui: &mut Ui<'_>| {
-                let using = current.filter(|_| !tool.is_editing());
+                let camera = view.camera;
+                let to_document = move |point: Vec2| camera.document(area, point);
+                let to_screen = move |point: Point| camera.screen(area, point);
                 if tool.is_editing() {
                     chosen = tool.edit(ui, area, view, &style.zone);
+                } else if let Some(modal) = view.modal.take() {
+                    // A transform in progress takes the input until it ends.
+                    view.modal = modal.update(ui, shown.session, area, &to_document, &to_screen);
                 } else {
                     handle_input(ui, rect, area, view, &style, shown.page);
+                    // A transform takes its keys from the frame it starts.
+                    view.modal =
+                        start_transform(ui, area, palette_rect, &mut shown).and_then(|modal| {
+                            modal.update(ui, shown.session, area, &to_document, &to_screen)
+                        });
                 }
+                let using = current.filter(|_| !tool.is_editing() && view.modal.is_none());
                 if let Some(current) = using {
                     use_tool(
                         ui,
@@ -708,6 +752,9 @@ pub(crate) fn show(
                 draw_canvas(ui, area, view, &style, &mut shown);
                 draw_marks(ui, area, view, &style, shown.marks);
                 tool.draw(ui, area, view, &style.zone);
+                if let Some(modal) = &view.modal {
+                    modal.draw(ui, area, style.modal, &to_screen);
+                }
                 if let Some(current) = using {
                     use_tool(
                         ui,
@@ -806,6 +853,32 @@ fn dashed(scene: &mut koebi_render::Scene, from: Vec2, to: Vec2, dash: f32, colo
     }
 }
 
+/// Starts G, R or S when its key comes with the pointer over the canvas: a transform of the
+/// selection owned by this viewport.
+fn start_transform(
+    ui: &mut Ui<'_>,
+    area: Rect,
+    palette: Rect,
+    shown: &mut Shown<'_>,
+) -> Option<Modal> {
+    let kind = [
+        (&modal::MOVE, Kind::Move),
+        (&modal::ROTATE, Kind::Rotate),
+        (&modal::SCALE, Kind::Scale),
+    ]
+    .into_iter()
+    .find_map(|(action, kind)| ui.triggered(action).then_some(kind))?;
+    let at = ui
+        .pointer()
+        .filter(|at| area.contains(*at) && !palette.contains(*at) && ui.pointer_is_free())?;
+    let bounds = shown
+        .program
+        .as_deref()
+        .and_then(|program| crate::selection::selected_bounds(shown.session.document(), program))
+        .map(|bounds| bounds.min.midpoint(bounds.max));
+    Modal::begin(kind, shown.session, tools::owner(shown.editor), at, bounds)
+}
+
 /// Lets the tool in use answer the canvas's input, or draw over it once it is drawn.
 #[allow(
     clippy::too_many_arguments,
@@ -833,9 +906,7 @@ fn use_tool(
         ]
     };
     let camera = view.camera;
-    let to_document = move |point: Vec2| {
-        camera.center + (wide(point) - wide(area.center())) * (1.0 / camera.zoom)
-    };
+    let to_document = move |point: Vec2| camera.document(area, point);
     let mut canvas = CanvasInput {
         editor: shown.editor,
         area,

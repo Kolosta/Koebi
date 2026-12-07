@@ -150,6 +150,10 @@ msgid "Preview zone tool"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+msgid "Transforms"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 #: crates/koebi-ui/src/widgets/dialog.rs
 msgid "Dialogs"
 msgstr ""
@@ -429,6 +433,7 @@ msgid "What the object is for"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr ""
@@ -442,6 +447,7 @@ msgid "Rotation"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
 msgstr ""
 
@@ -545,6 +551,45 @@ msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Moves the selected objects with the pointer, until a click confirms."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Rotate"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Turns the selected objects about the pivot point with the pointer."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Scales the selected objects about the pivot point, by the pointer's "
+"distance to it."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Constrain to X"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Keeps the transform along the x axis of the orientation, or frees it."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Constrain to Y"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
@@ -2584,10 +2629,6 @@ msgstr ""
 
 #: apps/koebi/src/tools/select.rs
 msgid "Draws a box that adds the objects it crosses to the selection."
-msgstr ""
-
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
 msgstr ""
 
 #: apps/koebi/src/window.rs

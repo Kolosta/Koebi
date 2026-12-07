@@ -31,7 +31,7 @@ use koebi_ui::{IconId, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
-use crate::transform::Translate;
+use crate::transform::Gesture;
 
 /// A tool: its definition, and how it answers the canvas's input.
 pub(crate) trait Tool: Sync {
@@ -142,7 +142,7 @@ pub(crate) enum Drag {
     /// A move of the selection.
     Move {
         /// The gesture.
-        translate: Translate,
+        translate: Gesture,
         /// Where the press was.
         from: Vec2,
         /// The cursor the move follows, wrapped in the canvas.

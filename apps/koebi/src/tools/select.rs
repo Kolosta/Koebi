@@ -7,7 +7,7 @@
 //! - **Shift+click** toggles: selects an object, makes a selected one active, deselects the
 //!   active one ([`Selection::toggle`]); on nothing, it changes nothing.
 //! - **A drag from an object** moves the selection, the object selected first when it is not:
-//!   a gesture of the viewport ([`Translate`]), its cursor wrapped in the canvas. Releasing
+//!   a gesture of the viewport ([`Gesture`]), its cursor wrapped in the canvas. Releasing
 //!   keeps the move as one step; Escape or the right button puts everything back.
 //! - **A drag from nothing** draws a box: releasing selects the objects it crosses, the others
 //!   deselected; **Shift+drag** adds them to the selection.
@@ -34,7 +34,7 @@ use koebi_ui::{CursorGlyph, IconId, OperationEnd, PointerButton, Ui, VirtualCurs
 
 use super::{CanvasInput, Drag, PickFor, Press, Tool, owner};
 use crate::editors::viewport::OBJECT_MODE;
-use crate::transform::Translate;
+use crate::transform::{Change, Gesture};
 
 /// The Select tool's canvas: its keys apply while it is the tool.
 pub(crate) const SELECT_CONTEXT: Context = Context::new("tool.select");
@@ -267,7 +267,8 @@ fn start(
             if !canvas.session.selection().contains(object) {
                 click(canvas, Some(object), false);
             }
-            let translate = Translate::begin(canvas.session, owner(canvas.editor), n_!("Move"))?;
+            let translate =
+                Gesture::begin(canvas.session, owner(canvas.editor), n_!("Move"), None)?;
             Some(Drag::Move {
                 translate,
                 from: press.at,
@@ -329,7 +330,7 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             ui.wrap_pointer(&mut cursor, canvas.area);
             ui.hold_pointer();
             let motion = (canvas.to_document)(cursor.position()) - (canvas.to_document)(from);
-            translate.update(canvas.session, motion);
+            translate.update(canvas.session, Change::Move(motion));
             Some(Drag::Move {
                 translate,
                 from,

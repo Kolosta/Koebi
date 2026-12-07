@@ -1234,3 +1234,148 @@ fn a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box() {
     assert_golden(&offscreen.settled(&mut harness), "viewport_marks");
     gpu.assert_no_validation_errors();
 }
+
+/// A harness whose document holds a rectangle at (100, 80), selected; and the rectangle.
+fn with_a_selected_rectangle() -> (Harness, koebi_doc::NodeId) {
+    let mut harness = Harness::new();
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let rectangle = koebi_doc::ops::add_shape(
+        &mut document,
+        page.stack,
+        koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0)),
+    )
+    .unwrap();
+    koebi_doc::ops::set_location(&mut document, rectangle, Vector::new(100.0, 80.0)).unwrap();
+    let mut selection = koebi_doc::Selection::default();
+    selection.select(rectangle);
+    document.select(selection, "Select");
+    document.reset_history();
+    harness.session = Session::new(document);
+    harness.frame();
+    (harness, rectangle)
+}
+
+fn local_of(harness: &Harness, object: koebi_doc::NodeId) -> koebi_geom::Transform {
+    koebi_doc::transforms::local(harness.session.document().graph(), object).unwrap()
+}
+
+#[test]
+fn g_moves_the_selection_with_the_pointer_until_a_click() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    let start = harness.area().center();
+    harness.move_to(start);
+    harness.frame();
+    harness.press(Key::G);
+    harness.frame();
+    assert!(
+        harness.session.owner().is_some(),
+        "a gesture is in progress"
+    );
+    harness.move_to(start + Vec2::new(30.0, 0.0));
+    harness.frame();
+    // X keeps the move along x: the vertical motion does not count.
+    harness.press(Key::X);
+    harness.move_to(start + Vec2::new(60.0, 25.0));
+    harness.frame();
+    let zoom = harness.view.camera.zoom;
+    let location = local_of(&harness, rectangle).location;
+    assert!(
+        (location - Vector::new(100.0 + 60.0 / zoom, 80.0)).length() < 1e-3,
+        "{location:?}"
+    );
+    // A click confirms: one step.
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert_eq!(harness.session.owner(), None);
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Move")
+    );
+    assert!(harness.view.modal.is_none());
+}
+
+#[test]
+fn r_turns_and_escape_puts_everything_back_and_s_scales_along_an_axis() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    let pivot = harness
+        .view
+        .camera
+        .screen(harness.area(), Point::new(100.0, 80.0));
+    let before = local_of(&harness, rectangle);
+    // R from the pivot's right; a quarter turn of the pointer about it.
+    harness.move_to(pivot + Vec2::new(100.0, 0.0));
+    harness.frame();
+    harness.press(Key::R);
+    harness.frame();
+    harness.move_to(pivot + Vec2::new(70.0, 70.0));
+    harness.frame();
+    harness.move_to(pivot + Vec2::new(0.0, 100.0));
+    harness.frame();
+    let turned = local_of(&harness, rectangle);
+    assert!(
+        (turned.rotation - core::f64::consts::FRAC_PI_2).abs() < 1e-3,
+        "{turned:?}"
+    );
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(harness.session.owner(), None);
+    assert_eq!(local_of(&harness, rectangle), before);
+    assert!(harness.session.document().undo_labels().next().is_none());
+    // S from 50 pixels to 100 pixels, constrained to y: the scale doubles along y alone.
+    harness.move_to(pivot + Vec2::new(0.0, 50.0));
+    harness.frame();
+    harness.press(Key::S);
+    harness.frame();
+    harness.press(Key::Y);
+    harness.move_to(pivot + Vec2::new(0.0, 100.0));
+    harness.frame();
+    let scaled = local_of(&harness, rectangle);
+    assert!(
+        (scaled.scale - Vector::new(1.0, 2.0)).length() < 1e-3,
+        "{scaled:?}"
+    );
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Scale")
+    );
+}
+
+#[test]
+fn transforms_draw_their_pivot_guide_axis_and_pointer_golden() {
+    let Some(gpu) =
+        koebi_testkit::gpu_or_skip("transforms_draw_their_pivot_guide_axis_and_pointer_golden")
+    else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let (mut harness, _) = with_a_selected_rectangle();
+    harness.rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(480.0, 320.0));
+    harness.frame();
+    let pivot = harness
+        .view
+        .camera
+        .screen(harness.area(), Point::new(100.0, 80.0));
+    harness.move_to(pivot + Vec2::new(80.0, -20.0));
+    harness.frame();
+    harness.press(Key::R);
+    harness.frame();
+    harness.move_to(pivot + Vec2::new(60.0, 60.0));
+    // A rotation has no axis: Y changes nothing.
+    harness.press(Key::Y);
+    assert_golden(&offscreen.settled(&mut harness), "viewport_rotate");
+    harness.press(Key::Escape);
+    harness.frame();
+    // A scale constrained to y: its axis crosses the canvas through the pivot.
+    harness.press(Key::S);
+    harness.frame();
+    harness.press(Key::Y);
+    harness.move_to(pivot + Vec2::new(30.0, 90.0));
+    assert_golden(&offscreen.settled(&mut harness), "viewport_scale");
+    harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
+}
