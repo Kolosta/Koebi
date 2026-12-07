@@ -127,7 +127,7 @@ impl Document {
 
     /// Replaces the selection: in the open transaction, or as a step named `label` that does
     /// not mark the document as changed. Nothing happens when it is the same.
-    pub(crate) fn select(&mut self, selection: Selection, label: &str) {
+    pub fn select(&mut self, selection: Selection, label: &str) {
         if self.focus.selection != selection {
             self.view_step(Edit::Select(Box::new(selection)), label);
         }

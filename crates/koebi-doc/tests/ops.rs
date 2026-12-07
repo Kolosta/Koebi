@@ -397,3 +397,102 @@ fn a_new_document_holds_one_a4_landscape_page_and_no_history() {
     assert!(doc.undo());
     assert!(!doc.undo());
 }
+
+/// The objects of `doc`'s graph, by kind id.
+fn count(doc: &Document, kind: &str) -> usize {
+    doc.graph()
+        .nodes()
+        .filter(|node| node.kind().id() == kind)
+        .count()
+}
+
+#[test]
+fn deleting_takes_the_object_and_what_only_it_uses() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let a = ops::add_shape(&mut doc, stack, square.clone()).expect("a");
+    let b = ops::add_shape(&mut doc, stack, square).expect("b");
+    ops::add_stroke(&mut doc, a).expect("a stroke");
+    let collection = ops::add_collection(&mut doc, "Things", None).expect("a collection");
+    ops::link_to_collection(&mut doc, collection, a).expect("a member");
+    let before = doc.clone();
+    let nodes = doc.graph().nodes().count();
+    ops::delete(&mut doc, a).expect("deleted");
+    assert!(doc.graph().node(a).is_none());
+    // Its rectangle, fill and stroke went with it; b and its own stay.
+    assert_eq!(doc.graph().nodes().count(), nodes - 4);
+    assert!(doc.graph().node(b).is_some());
+    assert_eq!(count(&doc, "koebi.paint.fill"), 1);
+    assert_eq!(count(&doc, "koebi.paint.stroke"), 0);
+    assert!(doc.collections().of(a).next().is_none());
+    // One step, undone to the document as it was.
+    assert_eq!(doc.undo_labels().last(), Some("Delete"));
+    round_trip(&mut doc);
+    assert!(doc.undo());
+    assert_eq!(doc.content(), before.content());
+    // Not an object: refused.
+    assert!(ops::delete(&mut doc, stack).is_err());
+}
+
+#[test]
+fn deleting_a_parent_keeps_its_children_in_place_and_a_group_takes_its_members() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let parent = ops::add_shape(&mut doc, stack, square.clone()).expect("parent");
+    let child = ops::add_shape(&mut doc, stack, square.clone()).expect("child");
+    place(&mut doc, parent, (40.0, 10.0), 0.5, (2.0, 2.0));
+    place(&mut doc, child, (70.0, 30.0), -0.25, (1.0, 1.5));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    let world = transforms::world(doc.graph(), child);
+    ops::delete(&mut doc, parent).expect("deleted");
+    assert_eq!(transforms::parent(doc.graph(), child), None);
+    assert!(close(transforms::world(doc.graph(), child), world, 1e-9));
+    // A group goes with every member.
+    let other = ops::add_shape(&mut doc, stack, square).expect("other");
+    let group = ops::group(&mut doc, &[child, other]).expect("a group");
+    let groups = count(&doc, g::KIND.id);
+    ops::delete(&mut doc, group).expect("deleted");
+    assert_eq!(count(&doc, g::KIND.id), groups - 1);
+    assert!(doc.graph().node(child).is_none());
+    assert!(doc.graph().node(other).is_none());
+    assert_eq!(count(&doc, o::KIND.id), 0);
+    // The page's stack stays, empty.
+    assert!(doc.graph().node(stack).is_some());
+    round_trip(&mut doc);
+}
+
+#[test]
+fn a_motion_in_the_world_moves_objects_under_parents_and_groups_as_much() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let parent = ops::add_shape(&mut doc, stack, square.clone()).expect("parent");
+    let child = ops::add_shape(&mut doc, stack, square.clone()).expect("child");
+    place(&mut doc, parent, (40.0, 10.0), 0.7, (2.0, 0.5));
+    place(&mut doc, child, (70.0, 30.0), -0.25, (1.0, 1.5));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    let other = ops::add_shape(&mut doc, stack, square).expect("other");
+    let group = ops::group(&mut doc, &[other]).expect("a group");
+    assert_eq!(
+        transforms::ancestors(doc.graph(), child).collect::<Vec<_>>(),
+        [parent]
+    );
+    assert_eq!(
+        transforms::ancestors(doc.graph(), other).collect::<Vec<_>>(),
+        [group]
+    );
+    assert_eq!(transforms::ancestors(doc.graph(), parent).count(), 0);
+    let motion = Vector::new(12.5, -7.25);
+    for object in [child, parent, other] {
+        let before = transforms::world(doc.graph(), object) * Point::ORIGIN;
+        let map = transforms::world_to_location(doc.graph(), object).expect("invertible");
+        let location = transforms::local(doc.graph(), object)
+            .expect("an object")
+            .location;
+        ops::set_location(&mut doc, object, location + map.apply_vector(motion)).expect("moved");
+        let after = transforms::world(doc.graph(), object) * Point::ORIGIN;
+        assert!(((after - before) - motion).length() < 1e-9, "{object:?}");
+    }
+}

@@ -319,6 +319,7 @@ msgstr "Propriétés"
 
 #: apps/koebi/src/editors/outliner.rs
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations.rs
 msgid "Delete"
 msgstr "Supprimer"
 
@@ -1297,12 +1298,25 @@ msgid "Deselects every object."
 msgstr "Désélectionne tous les objets."
 
 #: apps/koebi/src/operations.rs
+msgid ""
+"Deletes the selected objects, with what only they use; their "
+"children stay where they are."
+msgstr ""
+"Supprime les objets sélectionnés, avec ce qu'eux seuls utilisent "
+"; leurs enfants restent où ils sont."
+
+#: apps/koebi/src/operations.rs
 msgid "Undone: {step}."
 msgstr "Annulé : {step}."
 
 #: apps/koebi/src/operations.rs
 msgid "Redone: {step}."
 msgstr "Rétabli : {step}."
+
+#: apps/koebi/src/operations.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "Sélectionner"
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -2675,10 +2689,6 @@ msgid "Clicks select objects: the Select tool."
 msgstr "Les clics sélectionnent des objets : l'outil Sélection."
 
 #: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr "Sélectionner"
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "Selects the object under the pointer alone, or makes it active "
 "when it is selected; over nothing, deselects everything."
@@ -2697,6 +2707,30 @@ msgid ""
 msgstr ""
 "Sélectionne aussi l'objet sous le pointeur, le rend actif s'il "
 "est sélectionné, ou le désélectionne s'il est l'objet actif."
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr "Déplacer ou sélectionner par cadre"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"From an object, moves the selection with it; from nothing, draws "
+"a box that selects the objects it crosses."
+msgstr ""
+"Depuis un objet, déplace la sélection avec lui ; depuis le vide, "
+"trace un cadre qui sélectionne les objets qu'il croise."
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend with a Box"
+msgstr "Étendre par un cadre"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Draws a box that adds the objects it crosses to the selection."
+msgstr "Trace un cadre qui ajoute à la sélection les objets qu'il croise."
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "Déplacer"
 
 #: apps/koebi/src/window.rs
 msgid "Don't Save"

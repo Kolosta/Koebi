@@ -471,6 +471,19 @@ pub fn set_property(
     })
 }
 
+/// Sets `object`'s location, in its space: a move. Within a gesture's transaction, setting it
+/// again keeps one step.
+///
+/// # Errors
+///
+/// When `object` is not an object, or the edit fails.
+pub fn set_location(doc: &mut Document, object: NodeId, location: Vector) -> Result<(), OpError> {
+    let sockets = placement(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
+    transaction(doc, "Move", |doc| {
+        set_input(doc, object, sockets.location, Value::Vector(location))
+    })
+}
+
 /// Sets how `object` composites in its stack.
 ///
 /// # Errors
@@ -848,6 +861,78 @@ pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Resul
         for dependent in dependents {
             let inverse = transforms::parent_inverse(doc.graph(), dependent);
             set_parent_inverse(doc, dependent, baked * inverse)?;
+        }
+        Ok(())
+    })
+}
+
+/// Deletes `object` (X, Delete), with what only it uses: its geometry chain, its paints and the
+/// values that feed only them, and for a group its stack and every member, deleted the same
+/// way. Its children stay where they are, their parent cleared (Blender's *Keep Transform*);
+/// instances of it lose their source; it leaves its stacks and collections.
+///
+/// # Errors
+///
+/// When `object` is not an object, or an edit fails.
+pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
+    if placement(doc.graph(), object).is_none() {
+        return Err(OpError::WrongKind(object));
+    }
+    transaction(doc, "Delete", |doc| {
+        let objects = |graph: &crate::Graph| -> Vec<NodeId> {
+            graph
+                .nodes()
+                .map(crate::Node::id)
+                .filter(|&id| placement(graph, id).is_some())
+                .collect()
+        };
+        // Children keep their place in the world.
+        for child in objects(doc.graph()) {
+            if transforms::parent(doc.graph(), child) == Some(object) {
+                clear_parent(doc, child, ClearParent::KeepTransform)?;
+            }
+        }
+        // A group's members go with it.
+        if is_kind(doc.graph(), object, group_object::KIND.id) {
+            for member in objects(doc.graph()) {
+                if transforms::group_of(doc.graph(), member) == Some(object) {
+                    delete(doc, member)?;
+                }
+            }
+        }
+        // Its collections forget it.
+        let collections: Vec<CollectionId> = doc.collections().of(object).map(|c| c.id).collect();
+        for collection in collections {
+            edit_collection(doc, collection, |c| {
+                c.members.remove(&object);
+            })?;
+        }
+        // The object, and every node whose outputs only feed what goes: its own upstream.
+        let mut doomed = std::collections::BTreeSet::from([object]);
+        loop {
+            let graph = doc.graph();
+            let more: Vec<NodeId> = graph
+                .nodes()
+                .filter(|node| {
+                    !doomed.contains(&node.id()) && placement(graph, node.id()).is_none()
+                })
+                .filter(|node| {
+                    let mut consumers = graph
+                        .links()
+                        .filter(|link| link.from.node == node.id())
+                        .map(|link| link.to.node)
+                        .peekable();
+                    consumers.peek().is_some() && consumers.all(|to| doomed.contains(&to))
+                })
+                .map(crate::Node::id)
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            doomed.extend(more);
+        }
+        for node in doomed {
+            doc.apply(Edit::RemoveNode(node))?;
         }
         Ok(())
     })

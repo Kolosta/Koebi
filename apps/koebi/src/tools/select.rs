@@ -1,27 +1,40 @@
-//! The Select tool (W): a click picks the object under the pointer, as Blender and Carto do.
+//! The Select tool (W): clicks pick objects, drags move them or draw a selection box, as Blender
+//! and Carto do.
 //!
 //! - **A click** on an object selects it alone, active; on an object already selected, it makes
 //!   it active and keeps the others (Carto), so that the active object of a selection can be
 //!   chosen. On nothing, it deselects everything.
 //! - **Shift+click** toggles: selects an object, makes a selected one active, deselects the
 //!   active one ([`Selection::toggle`]); on nothing, it changes nothing.
+//! - **A drag from an object** moves the selection, the object selected first when it is not:
+//!   a gesture of the viewport ([`Translate`]), its cursor wrapped in the canvas. Releasing
+//!   keeps the move as one step; Escape or the right button puts everything back.
+//! - **A drag from nothing** draws a box: releasing selects the objects it crosses, the others
+//!   deselected; **Shift+drag** adds them to the selection.
 //! - **Reach:** an object's edge within `viewport.selection.reach` pixels is under the pointer.
 //!
-//! The canvas finds the object from what it drew ([`CanvasViews::pick`]): the click asks, and
-//! the selection changes when the answer comes, the next frame.
+//! The canvas finds what lies under a press from what it drew ([`CanvasViews::pick`]): the press
+//! asks, the answer comes the next frame, before a click or a drag uses it; a click quicker than
+//! that asks again.
 //!
 //! [`CanvasViews::pick`]: crate::canvas::CanvasViews::pick
 
 use core::time::Duration;
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
+use koebi_core::{Rect, Vec2};
+use koebi_doc::eval::{Program, Step};
 use koebi_doc::{Mode, NodeId, Selection};
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
-use koebi_ui::{IconId, Ui};
+use koebi_input::{
+    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Drag as DragTrigger, Hint, Shortcut,
+};
+use koebi_render::RectPrimitive;
+use koebi_ui::{CursorGlyph, IconId, OperationEnd, PointerButton, Ui, VirtualCursor};
 
-use super::{CanvasInput, Tool, owner};
+use super::{CanvasInput, Drag, PickFor, Press, Tool, owner};
 use crate::editors::viewport::OBJECT_MODE;
+use crate::transform::Translate;
 
 /// The Select tool's canvas: its keys apply while it is the tool.
 pub(crate) const SELECT_CONTEXT: Context = Context::new("tool.select");
@@ -68,10 +81,43 @@ pub(crate) static EXTEND: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Select, 2)),
 };
 
+/// Moves the selection, or draws a selection box, from where the drag starts.
+pub(crate) static DRAG: ActionDef = ActionDef {
+    id: "tool.select.drag",
+    label: n_!("Move or Box Select"),
+    description: n_!(
+        "From an object, moves the selection with it; from nothing, draws a box that selects \
+        the objects it crosses."
+    ),
+    context: SELECT_CONTEXT,
+    defaults: &[Shortcut::button(
+        MouseButton::Left,
+        ButtonTrigger::Drag(DragTrigger::ANY),
+    )],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Select, 3)),
+};
+
+/// Draws a selection box that adds to the selection.
+pub(crate) static DRAG_EXTEND: ActionDef = ActionDef {
+    id: "tool.select.drag-extend",
+    label: n_!("Extend with a Box"),
+    description: n_!("Draws a box that adds the objects it crosses to the selection."),
+    context: SELECT_CONTEXT,
+    defaults: &[
+        Shortcut::button(MouseButton::Left, ButtonTrigger::Drag(DragTrigger::ANY))
+            .with(ModifierKey::Shift),
+    ],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Select, 4)),
+};
+
 /// The Select tool's actions, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Select Tool"),
-    actions: &[&CHOOSE, &CLICK, &EXTEND],
+    actions: &[&CHOOSE, &CLICK, &EXTEND, &DRAG, &DRAG_EXTEND],
 };
 
 /// The Select tool.
@@ -107,39 +153,235 @@ impl Tool for SelectTool {
     }
 
     fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>) {
-        // The answer to the last click, once the canvas gave it.
-        if let Some(extend) = canvas.memory.pick
+        // The canvas's answer to the last pick.
+        if let Some(purpose) = canvas.memory.pick
             && let Some(found) = canvas.views.picked(canvas.editor)
         {
             canvas.memory.pick = None;
-            let mut selection = canvas.session.selection().clone();
-            clicked(&mut selection, found.object(), extend);
-            // Another editor's gesture keeps the selection as it is.
-            if canvas
-                .session
-                .select(owner(canvas.editor), selection)
-                .is_err()
-            {
-                koebi_core::debug!("a click waits for another editor's change");
+            match purpose {
+                PickFor::Click { extend } => click(canvas, found.object(), extend),
+                PickFor::Press => {
+                    if let Some(press) = &mut canvas.memory.press {
+                        press.found = Some(found);
+                    }
+                }
             }
         }
+        // A drag in progress takes the pointer until it ends.
+        if let Some(drag) = canvas.memory.drag.take() {
+            canvas.memory.drag = dragged(ui, canvas, drag);
+            return;
+        }
+        let (area, blocked) = (canvas.area, canvas.blocked);
+        let over = move |point: Vec2| area.contains(point) && !blocked.contains(point);
+        // A press: ask what lies under it, for a click or a drag to come.
+        if let Some(at) = ui
+            .press_position()
+            .filter(|at| over(*at) && ui.pointer_is_free())
+        {
+            canvas.memory.press = Some(Press { at, found: None });
+            ask(ui, canvas, at, PickFor::Press);
+        }
+        // The press dragged: the selection moves with what it found, or a box starts.
+        let extend_box = ui.triggered(&DRAG_EXTEND);
+        if (extend_box || ui.triggered(&DRAG))
+            && let Some(press) = canvas.memory.press.take()
+        {
+            let pointer = ui.pointer().unwrap_or(press.at);
+            canvas.memory.drag = start(canvas, press, pointer, extend_box);
+            ui.hold_pointer();
+            return;
+        }
+        // A click: what the press found, or a pick of its own when the answer is not there yet.
         let extend = ui.triggered(&EXTEND);
         if !(extend || ui.triggered(&CLICK)) {
             return;
         }
-        let Some(point) = ui
-            .pointer()
-            .filter(|point| canvas.area.contains(*point) && !canvas.blocked.contains(*point))
-        else {
-            return;
-        };
-        canvas
-            .views
-            .pick(canvas.editor, (canvas.pixel_at)(point), canvas.reach);
-        canvas.memory.pick = Some(extend);
-        // The answer comes before the next frame is drawn: draw one.
-        ui.request_redraw_after(Duration::ZERO);
+        match canvas.memory.press.take().and_then(|press| press.found) {
+            Some(found) => click(canvas, found.object(), extend),
+            None => {
+                if let Some(point) = ui.pointer().filter(|point| over(*point)) {
+                    ask(ui, canvas, point, PickFor::Click { extend });
+                }
+            }
+        }
     }
+
+    fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>) {
+        match &canvas.memory.drag {
+            Some(Drag::Box { from, to, .. }) => {
+                let rect = Rect::from_min_max(from.min(*to), from.max(*to));
+                ui.scene().push_rect(
+                    &RectPrimitive::new(rect, canvas.style.box_fill)
+                        .with_border(1.0, canvas.style.box_border),
+                );
+            }
+            Some(Drag::Move { cursor, .. }) => {
+                ui.cursor_glyph(CursorGlyph::Move, *cursor, canvas.area);
+            }
+            None => {}
+        }
+    }
+}
+
+/// Asks the canvas what lies at `point`, for `purpose`; the answer comes before the next frame,
+/// which is drawn.
+fn ask(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, point: Vec2, purpose: PickFor) {
+    canvas
+        .views
+        .pick(canvas.editor, (canvas.pixel_at)(point), canvas.style.reach);
+    canvas.memory.pick = Some(purpose);
+    ui.request_redraw_after(Duration::ZERO);
+}
+
+/// Applies a click on `found` (or on nothing), Shift held when `extend`.
+fn click(canvas: &mut CanvasInput<'_>, found: Option<NodeId>, extend: bool) {
+    let mut selection = canvas.session.selection().clone();
+    clicked(&mut selection, found, extend);
+    change(canvas, selection);
+}
+
+/// Makes `selection` the session's, as the viewport's step.
+fn change(canvas: &mut CanvasInput<'_>, selection: Selection) {
+    // Another editor's gesture keeps the selection as it is.
+    if canvas
+        .session
+        .select(owner(canvas.editor), selection)
+        .is_err()
+    {
+        koebi_core::debug!("a selection waits for another editor's change");
+    }
+}
+
+/// What a drag from `press` starts: a move of the selection from the object it found, or a box.
+fn start(
+    canvas: &mut CanvasInput<'_>,
+    press: Press,
+    pointer: Vec2,
+    extend_box: bool,
+) -> Option<Drag> {
+    let found = press.found.and_then(crate::canvas::Picked::object);
+    match found {
+        Some(object) if !extend_box => {
+            // The object dragged is selected first, alone when it was not.
+            if !canvas.session.selection().contains(object) {
+                click(canvas, Some(object), false);
+            }
+            let translate = Translate::begin(canvas.session, owner(canvas.editor), n_!("Move"))?;
+            Some(Drag::Move {
+                translate,
+                from: press.at,
+                cursor: VirtualCursor::new(pointer),
+            })
+        }
+        _ => Some(Drag::Box {
+            from: press.at,
+            to: pointer,
+            extend: extend_box,
+        }),
+    }
+}
+
+/// Keeps `drag` going this frame; `None` once it ended.
+fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<Drag> {
+    let held = ui.input().is_button_down(PointerButton::Primary);
+    let end = ui.operation();
+    match drag {
+        Drag::Box { from, to, extend } => {
+            let to = ui.pointer().unwrap_or(to);
+            if end == Some(OperationEnd::Cancelled) {
+                return None;
+            }
+            if held && end.is_none() {
+                ui.hold_pointer();
+                return Some(Drag::Box { from, to, extend });
+            }
+            let corners = [(canvas.to_document)(from), (canvas.to_document)(to)];
+            let crossed = canvas
+                .program
+                .map(|program| crossed(program, corners))
+                .unwrap_or_default();
+            let mut selection = canvas.session.selection().clone();
+            boxed(&mut selection, &crossed, extend);
+            change(canvas, selection);
+            None
+        }
+        Drag::Move {
+            translate,
+            from,
+            mut cursor,
+        } => {
+            match end {
+                Some(OperationEnd::Cancelled) => {
+                    translate.cancel(canvas.session);
+                    return None;
+                }
+                Some(OperationEnd::Confirmed) => {
+                    translate.commit(canvas.session);
+                    return None;
+                }
+                None if !held => {
+                    translate.commit(canvas.session);
+                    return None;
+                }
+                None => {}
+            }
+            ui.wrap_pointer(&mut cursor, canvas.area);
+            ui.hold_pointer();
+            let motion = (canvas.to_document)(cursor.position()) - (canvas.to_document)(from);
+            translate.update(canvas.session, motion);
+            Some(Drag::Move {
+                translate,
+                from,
+                cursor,
+            })
+        }
+    }
+}
+
+/// The objects `program` draws across the rect of `corners` (document units), in drawing order,
+/// each once.
+fn crossed(program: &Program, corners: [koebi_geom::Point; 2]) -> Vec<NodeId> {
+    let rect = koebi_geom::Rect::new(
+        koebi_geom::Point::new(
+            corners[0].x.min(corners[1].x),
+            corners[0].y.min(corners[1].y),
+        ),
+        koebi_geom::Point::new(
+            corners[0].x.max(corners[1].x),
+            corners[0].y.max(corners[1].y),
+        ),
+    );
+    let mut found: Vec<NodeId> = Vec::new();
+    for step in program.steps() {
+        let (object, bounds) = match step {
+            Step::Draw(draw) => (draw.object, draw.outline.bounds()),
+            Step::ViewStroke(stroke) => (stroke.object, stroke.geometry.bounds()),
+            _ => continue,
+        };
+        let crosses = bounds.min.x <= rect.max.x
+            && bounds.max.x >= rect.min.x
+            && bounds.min.y <= rect.max.y
+            && bounds.max.y >= rect.min.y;
+        if let Some(object) = object
+            && crosses
+            && !found.contains(&object)
+        {
+            found.push(object);
+        }
+    }
+    found
+}
+
+/// What a box over `crossed` does to `selection`: the objects it crosses alone, or added to it
+/// when `extend`. The active object stays when it is still selected.
+pub(crate) fn boxed(selection: &mut Selection, crossed: &[NodeId], extend: bool) {
+    let active = selection.active();
+    if !extend {
+        selection.clear();
+    }
+    selection.extend(crossed.iter().copied());
+    selection.set_active(active);
 }
 
 /// What a click on `found` (or on nothing) does to `selection`, Shift held when `extend`.
@@ -161,6 +403,22 @@ pub(crate) fn clicked(selection: &mut Selection, found: Option<NodeId>, extend: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boxes_select_what_they_cross_alone_or_added_keeping_the_active_object() {
+        let (a, b, c) = (NodeId(1), NodeId(2), NodeId(3));
+        let mut selection = Selection::default();
+        selection.select(a);
+        boxed(&mut selection, &[b, c], false);
+        assert_eq!(selection.objects(), [b, c]);
+        assert_eq!(selection.active(), None);
+        selection.set_active(Some(c));
+        boxed(&mut selection, &[a], true);
+        assert_eq!(selection.objects(), [b, c, a]);
+        assert_eq!(selection.active(), Some(c));
+        boxed(&mut selection, &[], false);
+        assert!(selection.is_empty());
+    }
 
     #[test]
     fn clicks_select_alone_activate_or_deselect_as_blender_and_carto_do() {
