@@ -5,8 +5,14 @@
 //! A view seen for the first time shows from the next frame, once its target exists; a view
 //! that changes size keeps its image, its target made anew; a view no viewport asked for in a
 //! frame gives back its target and its image.
+//!
+//! A viewport may also ask what object lies at a pixel of its view ([`CanvasViews::pick`]):
+//! the target answers before it draws the next frame, from what it drew last, which is what
+//! the person clicked on; the viewport reads the answer the frame after
+//! ([`CanvasViews::picked`]).
 
 use koebi_canvas::{Canvas, View, ViewTarget};
+use koebi_doc::NodeId;
 use koebi_doc::eval::Program;
 use koebi_gpu::{CommandEncoder, Device};
 use koebi_render::{ImageContent, ImageId, Renderer2D};
@@ -28,6 +34,29 @@ struct CanvasView {
     image: Option<ImageId>,
     /// Whether a viewport asked for it this frame.
     wanted: bool,
+    /// A pixel of the view to find the object at, and how near it, not answered yet.
+    pick: Option<([f64; 2], f64)>,
+    /// What the last pick found, not read yet.
+    picked: Option<Picked>,
+}
+
+/// What a pick found at a pixel of a view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Picked {
+    /// This object.
+    Object(NodeId),
+    /// Nothing: the page, or the canvas around it.
+    Nothing,
+}
+
+impl Picked {
+    /// The object found, if one was.
+    pub(crate) const fn object(self) -> Option<NodeId> {
+        match self {
+            Self::Object(object) => Some(object),
+            Self::Nothing => None,
+        }
+    }
 }
 
 impl CanvasViews {
@@ -50,8 +79,27 @@ impl CanvasViews {
             view,
             image: None,
             wanted: true,
+            pick: None,
+            picked: None,
         });
         None
+    }
+
+    /// Asks what object `editor`'s view shows at `pixel` (physical pixels of its target), or
+    /// within `tolerance` pixels of it: answered before the next frame is drawn.
+    pub(crate) fn pick(&mut self, editor: EditorId, pixel: [f64; 2], tolerance: f64) {
+        if let Some(known) = self.views.iter_mut().find(|known| known.editor == editor) {
+            known.pick = Some((pixel, tolerance));
+            known.picked = None;
+        }
+    }
+
+    /// The answer to `editor`'s last pick, once; `None` while it is not answered.
+    pub(crate) fn picked(&mut self, editor: EditorId) -> Option<Picked> {
+        self.views
+            .iter_mut()
+            .find(|known| known.editor == editor)
+            .and_then(|known| known.picked.take())
     }
 
     /// Whether a viewport asked for a view this frame.
@@ -177,6 +225,15 @@ impl CanvasTargets {
             if image != Some(shown.image) {
                 views.views[index].image = Some(shown.image);
                 appeared = true;
+            }
+            // A pick is answered from what the target drew last: what the person saw.
+            if let Some((pixel, tolerance)) = views.views[index].pick.take() {
+                views.views[index].picked = Some(
+                    shown
+                        .target
+                        .pick(pixel, tolerance)
+                        .map_or(Picked::Nothing, Picked::Object),
+                );
             }
             canvas.render(encoder, &mut shown.target, program, &view)?;
         }

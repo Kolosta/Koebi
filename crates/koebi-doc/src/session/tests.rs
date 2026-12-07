@@ -53,6 +53,11 @@ fn selections_keep_their_order_and_their_active_object() {
     selection.clear();
     assert!(selection.is_empty());
     assert_eq!(selection.last_active(), Some(c));
+    // Select All adds what is missing, in order, and keeps the active object.
+    selection.select(b);
+    selection.extend([a, b, c]);
+    assert_eq!(selection.objects(), [b, a, c]);
+    assert_eq!(selection.active(), Some(b));
 }
 
 #[test]

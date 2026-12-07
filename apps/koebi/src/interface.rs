@@ -198,6 +198,7 @@ impl Interface {
             + self.overlay.changes()
             + self.fonts_revision
             + koebi_i18n::revision()
+            + self.content.document.revision()
     }
 
     /// Adds `font` to `family`, as a fallback for the characters other fonts lack when

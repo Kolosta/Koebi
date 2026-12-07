@@ -55,6 +55,8 @@ pub struct Document {
     redo: Vec<Transaction>,
     limit: usize,
     changed: bool,
+    /// Advanced by every edit applied, undone, redone or rolled back.
+    revision: u64,
 }
 
 impl Default for Document {
@@ -76,6 +78,7 @@ impl Document {
             redo: Vec::new(),
             limit: HISTORY,
             changed: false,
+            revision: 0,
         }
     }
 
@@ -107,6 +110,13 @@ impl Document {
     /// The selection.
     pub const fn selection(&self) -> &Selection {
         &self.focus.selection
+    }
+
+    /// The revision of the whole document: it changes with every edit applied, undone, redone
+    /// or rolled back, selection and mode included. What shows any part of the document draws
+    /// again when it changes.
+    pub const fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// The revision of the mode and the selection: it changes whenever either does, undone and
@@ -231,6 +241,9 @@ impl Document {
             &mut self.focus,
             edit,
         );
+        if result.is_ok() {
+            self.revision += 1;
+        }
         if let (Ok(inverse), Some(open)) = (&result, &mut self.open) {
             // A savepoint keeps every inverse, to revert its own edits exactly.
             if let Some(savepoint) = self.savepoints.last_mut() {
@@ -291,6 +304,7 @@ impl Document {
                 edit,
             )
             .expect("an inverse applies to the document its edit left");
+            self.revision += 1;
         }
         if let Some(open) = &mut self.open {
             let added = open.revert.len().saturating_sub(savepoint.recorded);
@@ -361,6 +375,7 @@ impl Document {
                 edit,
             )
             .expect("an inverse applies to the document its edit left");
+            self.revision += 1;
             back.insert(0, inverse);
         }
         Transaction {

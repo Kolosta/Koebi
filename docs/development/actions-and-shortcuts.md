@@ -87,6 +87,23 @@ Every change of the document goes through an operation ([ADR 0032](../adr/0032-e
 - **Undo and Redo** (Ctrl+Z, Ctrl+Shift+Z, in the Edit menu) go through the history, which
   keeps selection and mode changes as steps too, without marking the document as changed.
 
+## Tools
+
+A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src/tools`):
+
+- **A tool** implements `Tool`: its id, name, icon, the action that chooses it, the modes it
+  belongs to, its shortcut context and what it does with the canvas's input each frame. List
+  it in `TOOLS`; the palette shows the tools of the session's mode, and the tool in use is the
+  session's last one for the mode, the mode's first otherwise.
+- **Its context** is a zone over the canvas inside its mode's: its keys (the Select tool's
+  click and Shift+click) apply only while it is the tool. Its action (W for Select) lies in
+  the mode's context.
+- **Picking** asks the canvas what it drew at a pixel (`CanvasViews::pick`): the target answers
+  before the next frame is drawn, and the tool reads the answer then (`CanvasViews::picked`).
+- **The selection** shows in every Viewport: the document's program with the selected
+  objects' contours on top (`selection.rs`), strokes whose widths count the view's pixels,
+  which picking never finds.
+
 ## Wrapped drags
 
 A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor

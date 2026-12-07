@@ -35,6 +35,7 @@ use crate::interface::Question;
 use crate::operations::{self, Outcome};
 use crate::options::{Options, StartWindow};
 use crate::preview::{self, PreviewRequest};
+use crate::selection::SelectionStyle;
 use crate::settings::SettingsView;
 use crate::window::{AppWindow, Role, WindowContent, closed_with};
 
@@ -798,8 +799,10 @@ impl KoebiApp {
         }
         shown.chrome.update_regions(&shown.state, &mut shown.window);
         let built = started.elapsed();
-        // The document the window's viewports show, evaluated again only where it changed.
-        let program = interface.content.document.program();
+        // The document the window's viewports show, evaluated again only where it changed, with
+        // the selection's contours on top.
+        let style = SelectionStyle::resolve(&interface.design);
+        let program = interface.content.document.shown_program(style);
         // The preview a save waits for, drawn in its window's frame.
         let preview = saving
             .as_mut()
