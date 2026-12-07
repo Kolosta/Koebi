@@ -14,10 +14,11 @@
 //! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
 //! for the canvas's answer, the press it was asked for, the drag in progress. What a tool
 //! draws ([`Tool::draw`]) lies over the canvas of its viewport alone: the box of a box
-//! selection, the pointer of a move.
+//! selection, the pointer of a move, the snapping marks of a placement.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+pub(crate) mod cursor;
 pub(crate) mod palette;
 pub(crate) mod select;
 
@@ -31,6 +32,7 @@ use koebi_ui::{IconId, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
+use crate::cursor_2d::{Placing, Turning};
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
@@ -157,10 +159,19 @@ pub(crate) enum Drag {
         /// What the move snaps with, gathered once when the drag starts.
         snapper: Box<Snapper>,
     },
+    /// A placement of the 2D cursor, until the button is released.
+    Place {
+        /// The placement.
+        placing: Placing,
+        /// Where the press was.
+        at: Vec2,
+    },
+    /// A turn of the 2D cursor.
+    Turn(Turning),
 }
 
 /// Every tool, in palette order.
-pub(crate) static TOOLS: [&dyn Tool; 1] = [&select::SELECT_TOOL];
+pub(crate) static TOOLS: [&dyn Tool; 2] = [&select::SELECT_TOOL, &cursor::CURSOR_TOOL];
 
 /// The tools of `mode`, in palette order.
 pub(crate) fn tools_of(mode: Mode) -> impl Iterator<Item = &'static dyn Tool> {

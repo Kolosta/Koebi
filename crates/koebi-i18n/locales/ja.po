@@ -118,6 +118,11 @@ msgid "Select Tool"
 msgstr "選択ツール"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor Tool"
+msgstr "2Dカーソルツール"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -144,6 +149,10 @@ msgstr "リスト"
 #: apps/koebi/src/actions.rs
 msgid "Open menus"
 msgstr "開いているメニュー"
+
+#: apps/koebi/src/actions.rs
+msgid "Open pie menus"
+msgstr "開いているパイメニュー"
 
 #: apps/koebi/src/actions.rs
 msgid "Preview zone tool"
@@ -615,6 +624,87 @@ msgstr "ポイントのルーラー"
 msgid "Rulers in pixels"
 msgstr "ピクセルのルーラー"
 
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Snap"
+msgstr "スナップ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid ""
+"Opens the snap pie: the selection to the 2D cursor, the active "
+"object or the grid, the 2D cursor to the selection, the active "
+"object, an origin or the grid."
+msgstr ""
+"スナップのパイメニューを開きます：選択を2Dカーソル、アクティブオブジェクト、グリッドへ、2Dカーソルを選択、アクティブオブジェクト、原点、グリッドへ移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Selection to Cursor"
+msgstr "選択をカーソルへ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves each selected object's origin onto the 2D cursor."
+msgstr "選択した各オブジェクトの原点を2Dカーソルに移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Selection to Active"
+msgstr "選択をアクティブへ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves each selected object's origin onto the active object's."
+msgstr "選択した各オブジェクトの原点をアクティブオブジェクトの原点に移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Selection to Grid"
+msgstr "選択をグリッドへ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves each selected object's origin onto the nearest point of the grid."
+msgstr "選択した各オブジェクトの原点をグリッドの最も近い点に移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Active"
+msgstr "カーソルをアクティブへ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor onto the active object's origin."
+msgstr "2Dカーソルをアクティブオブジェクトの原点に移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Selected"
+msgstr "カーソルを選択へ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid ""
+"Moves the 2D cursor to the middle of the selection: the center "
+"of its bounds when the pivot point is the bounding box center, "
+"else the median of the origins."
+msgstr "2Dカーソルを選択の中央に移動します：ピボットポイントがバウンディングボックスの中心のときは範囲の中心、それ以外は原点の中点です。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to World Origin"
+msgstr "カーソルをワールド原点へ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor to the world's origin, unturned."
+msgstr "2Dカーソルを回転なしでワールドの原点に移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Page Origin"
+msgstr "カーソルをページ原点へ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor to the page's top left corner."
+msgstr "2Dカーソルをページの左上の角に移動します。"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Grid"
+msgstr "カーソルをグリッドへ"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor onto the nearest point of the grid."
+msgstr "2Dカーソルをグリッドの最も近い点に移動します。"
+
 #: apps/koebi/src/editors/viewport/zone.rs
 msgid "Keep the preview zone"
 msgstr "プレビュー範囲を確定"
@@ -742,6 +832,18 @@ msgstr "グリッドの切り替え"
 #: apps/koebi/src/editors/viewport.rs
 msgid "Shows or hides the grid of dots behind the document."
 msgstr "ドキュメントの背後にあるドットのグリッドを表示または非表示にします。"
+
+#: apps/koebi/src/editors/viewport.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "Place 2D Cursor"
+msgstr "2Dカーソルを配置"
+
+#: apps/koebi/src/editors/viewport.rs
+msgid ""
+"Places the 2D cursor under the pointer, whatever the tool; it "
+"follows the pointer until the button is released, snapped with "
+"the magnet."
+msgstr "ツールに関係なく、ポインターの下に2Dカーソルを配置します。ボタンを離すまでポインターに従い、マグネットでスナップします。"
 
 #: apps/koebi/src/editors/viewport.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -1160,11 +1262,6 @@ msgstr "複製"
 #: apps/koebi/src/gallery/menus.rs
 msgid "Join"
 msgstr "結合"
-
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Snap"
-msgstr "スナップ"
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Pivot point"
@@ -2610,6 +2707,30 @@ msgstr "現在のテーマ"
 #: apps/koebi/src/settings/theme.rs
 msgid "Themes"
 msgstr "テーマ"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid "Presses place the 2D cursor: the 2D Cursor tool."
+msgstr "押すと2Dカーソルを配置します：2Dカーソルツール。"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid ""
+"Places the 2D cursor under the pointer; it follows the pointer "
+"until the button is released, snapped with the magnet."
+msgstr "ポインターの下に2Dカーソルを配置します。ボタンを離すまでポインターに従い、マグネットでスナップします。"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid "Rotate 2D Cursor"
+msgstr "2Dカーソルを回転"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid ""
+"Turns the 2D cursor with the pointer's direction about it; a "
+"click confirms, Escape puts it back."
+msgstr "ポインターの方向に合わせて2Dカーソルを回転します。クリックで確定、Escapeで元に戻します。"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor"
+msgstr "2Dカーソル"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Clicks select objects: the Select tool."

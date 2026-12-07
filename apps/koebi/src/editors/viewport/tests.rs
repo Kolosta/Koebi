@@ -380,6 +380,22 @@ impl Harness {
         }
     }
 
+    /// A key going down or up alone: held between the two.
+    fn key(&mut self, key: Key, down: bool) {
+        let position = self.pointer;
+        let modifiers = self.modifiers;
+        self.input.key(key, down);
+        self.send(
+            InputEvent::Key {
+                key,
+                down,
+                repeat: false,
+                modifiers,
+            },
+            position,
+        );
+    }
+
     /// The document point under `screen`.
     fn under(&self, screen: Vec2) -> Point {
         self.view.to_document(self.area(), screen)
@@ -887,6 +903,18 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.frame();
     assert!(harness.view.last.is_some());
     check(&mut harness, "the redo panel");
+    // The 2D cursor, then the snap pie open over the canvas.
+    cursor_2d::place(&mut harness.session, Point::new(60.0, 40.0));
+    check(&mut harness, "the 2D cursor");
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::S);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    harness.move_to(Vec2::new(360.0, 200.0));
+    assert!(harness.view.pie.is_open());
+    check(&mut harness, "the snap pie");
+    harness.press(Key::Escape);
+    harness.frame();
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -1325,6 +1353,201 @@ fn a_drag_with_ctrl_snaps_the_move_to_increments() {
         harness.session.document().undo_labels().collect::<Vec<_>>(),
         ["Select", "Move"]
     );
+    gpu.assert_no_validation_errors();
+}
+
+/// Whether `a` and `b` are within a thousandth of a document unit.
+fn same_point(a: Point, b: Point) -> bool {
+    (a - b).length() < 1e-3
+}
+
+#[test]
+fn the_cursor_tool_places_the_cursor_where_pressed_and_r_turns_it() {
+    let mut harness = Harness::new();
+    let at = harness.area().center() + Vec2::new(40.0, 10.0);
+    harness.move_to(at);
+    harness.frame();
+    harness.press(Key::E);
+    harness.frame();
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("cursor")
+    );
+    assert!(!harness.session.context().cursor.placed);
+    // A press places it under the pointer; it follows until the button is released.
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    let cursor = harness.session.context().cursor;
+    assert!(cursor.placed);
+    assert!(same_point(cursor.position, harness.under(at)));
+    let to = at + Vec2::new(30.0, -20.0);
+    harness.move_to(to);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.move_to(at);
+    harness.frame();
+    let placed = harness.session.context().cursor.position;
+    assert!(same_point(placed, harness.under(to)), "{placed:?}");
+    // R turns it with the pointer about it; Escape puts it back.
+    let center = harness.view.to_screen_f32(harness.area(), placed);
+    harness.move_to(center + Vec2::new(50.0, 0.0));
+    harness.frame();
+    harness.press(Key::R);
+    harness.frame();
+    harness.move_to(center + Vec2::new(0.0, 50.0));
+    harness.frame();
+    let turned = harness.session.context().cursor.rotation;
+    assert!(
+        (turned - core::f64::consts::FRAC_PI_2).abs() < 1e-3,
+        "{turned}"
+    );
+    assert_eq!(harness.session.context().cursor.position, placed);
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(harness.session.context().cursor.rotation, 0.0);
+    // Confirmed with a click, the turn stays.
+    harness.move_to(center + Vec2::new(50.0, 0.0));
+    harness.frame();
+    harness.press(Key::R);
+    harness.frame();
+    harness.move_to(center + Vec2::new(50.0, -50.0));
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    let turned = harness.session.context().cursor.rotation;
+    assert!(
+        (turned + core::f64::consts::FRAC_PI_4).abs() < 1e-3,
+        "{turned}"
+    );
+    assert_eq!(harness.session.context().cursor.position, placed);
+    // The cursor is no part of the document: nothing to undo.
+    assert_eq!(harness.session.document().undo_labels().count(), 0);
+}
+
+#[test]
+fn shift_and_the_right_button_place_the_cursor_under_any_tool() {
+    let mut harness = Harness::new();
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("select")
+    );
+    let at = harness.area().center() + Vec2::new(-60.0, 25.0);
+    harness.move_to(at);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    assert!(same_point(
+        harness.session.context().cursor.position,
+        harness.under(at)
+    ));
+    let to = at + Vec2::new(20.0, 20.0);
+    harness.move_to(to);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(same_point(
+        harness.session.context().cursor.position,
+        harness.under(to)
+    ));
+    // The canvas's context menu stays closed, and a right click alone still opens it.
+    assert!(!harness.view.zone.is_menu_open());
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    harness.frame();
+    assert!(harness.view.zone.is_menu_open());
+}
+
+#[test]
+fn the_snap_pie_chooses_by_direction_or_by_click() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    cursor_2d::place(&mut harness.session, Point::new(30.0, 40.0));
+    let at = harness.area().center();
+    harness.move_to(at);
+    harness.frame();
+    // Shift+S held: the pie opens where the pointer is; up, then S released: Selection to
+    // Cursor.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.key(Key::S, true);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(harness.view.pie.is_open());
+    harness.move_to(at + Vec2::new(4.0, -60.0));
+    harness.frame();
+    assert_eq!(
+        local_of(&harness, rectangle).location,
+        Vector::new(100.0, 80.0)
+    );
+    harness.key(Key::S, false);
+    harness.frame();
+    assert!(!harness.view.pie.is_open());
+    assert_eq!(
+        local_of(&harness, rectangle).location,
+        Vector::new(30.0, 40.0)
+    );
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Selection to Cursor")
+    );
+    // Tapped, it waits for a click: the bottom left item, Cursor to World Origin.
+    harness.move_to(at);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::S);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    harness.frame();
+    assert!(harness.view.pie.is_open());
+    harness.move_to(at + Vec2::new(-50.0, 50.0));
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert!(!harness.view.pie.is_open());
+    assert_eq!(harness.session.context().cursor.position, Point::ORIGIN);
+    // The click chose; the Select tool did not see it.
+    assert_eq!(harness.session.selection().objects(), [rectangle]);
+}
+
+#[test]
+fn the_2d_cursor_and_the_snap_pie_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_2d_cursor_and_the_snap_pie_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let (mut harness, _) = with_a_selected_rectangle();
+    harness.rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(480.0, 320.0));
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    offscreen.program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    harness.frame();
+    // The cursor turned a twelfth of a turn, below the rectangle, with the 2D Cursor tool.
+    cursor_2d::place(&mut harness.session, Point::new(130.0, 125.0));
+    harness.session.context_mut().cursor.rotation = core::f64::consts::FRAC_PI_6;
+    let tool = &tools::cursor::CURSOR_TOOL;
+    tools::choose(&mut harness.session, tool);
+    let away = harness.area().min + Vec2::new(300.0, 40.0);
+    harness.move_to(away);
+    assert_golden(&offscreen.settled(&mut harness), "viewport_cursor");
+    // The snap pie, pointing left: Cursor to Grid.
+    let at = harness.area().center() + Vec2::new(20.0, 30.0);
+    harness.move_to(at);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.key(Key::S, true);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    harness.move_to(at + Vec2::new(-60.0, 4.0));
+    assert_golden(&offscreen.settled(&mut harness), "viewport_snap_pie");
+    assert_eq!(harness.view.pie.pointed(), Some(0));
+    harness.key(Key::S, false);
+    harness.press(Key::Escape);
+    harness.frame();
     gpu.assert_no_validation_errors();
 }
 

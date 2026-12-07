@@ -29,8 +29,8 @@ use koebi_input::{
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
 use koebi_ui::{
-    Amount, BarLayout, Button, CursorGlyph, MenuItem, MenuState, Placement, PointerButton, Ui,
-    VirtualCursor, WidgetId,
+    Amount, BarLayout, Button, CursorGlyph, MenuItem, MenuState, PieItem, PieState, Placement,
+    PointerButton, Ui, VirtualCursor, WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -42,12 +42,15 @@ use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_ui::NumberField;
 use modal::{Done, End, Kind, Modal, ModalStyle};
 
+use crate::cursor_2d::{self, CursorStyle, Placing};
 use crate::snap::SnapView;
+use snap_pie::{Around, PIE, SNAP_PIE};
 
 use crate::transform::{self, Change};
 
 pub(crate) mod modal;
 mod rulers;
+pub(crate) mod snap_pie;
 mod zone;
 
 use koebi_doc::file::PreviewZone;
@@ -266,6 +269,22 @@ pub(crate) static TOGGLE_GRID: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::View, 2)),
 };
 
+/// Places the 2D cursor under the pointer, under any tool; it follows until the button is
+/// released.
+pub(crate) static PLACE_CURSOR: ActionDef = ActionDef {
+    id: "viewport.place-cursor",
+    label: n_!("Place 2D Cursor"),
+    description: n_!(
+        "Places the 2D cursor under the pointer, whatever the tool; it follows the pointer until \
+        the button is released, snapped with the magnet."
+    ),
+    context: VIEWPORT,
+    defaults: &[Shortcut::button(MouseButton::Right, ButtonTrigger::Press).with(ModifierKey::Shift)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 6)),
+};
+
 /// The viewport's actions, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Viewport"),
@@ -283,6 +302,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &PAN_DOWN,
         &TOGGLE_RULERS,
         &TOGGLE_GRID,
+        &PLACE_CURSOR,
     ],
 };
 
@@ -322,6 +342,8 @@ struct Style {
     /// The dashes of the dashed marks, and the diameter of origin dots.
     dash: f32,
     origin_dot: f32,
+    /// The 2D cursor.
+    cursor: CursorStyle,
 }
 
 impl Style {
@@ -369,6 +391,7 @@ impl Style {
             selected: design.get(component::VIEWPORT_SELECTION_SELECTED),
             dash: design.get(component::VIEWPORT_SELECTION_DASH).max(1.0),
             origin_dot: design.get(component::VIEWPORT_SELECTION_ORIGIN),
+            cursor: CursorStyle::resolve(design),
             modal: ModalStyle {
                 guide: design.get(component::VIEWPORT_CROSSHAIR),
                 outline: design.get(component::VIEWPORT_ORIGIN_OUTLINE),
@@ -469,6 +492,10 @@ pub(crate) struct View {
     last: Option<(Done, u64)>,
     /// What the tools remember in this viewport.
     tools: ToolMemory,
+    /// The snap pie (Shift+S).
+    pie: PieState,
+    /// A placement of the 2D cursor under any tool (Shift+right button) in progress.
+    placing: Option<Placing>,
 }
 
 impl Default for View {
@@ -491,6 +518,8 @@ impl Default for View {
             modal: None,
             last: None,
             tools: ToolMemory::default(),
+            pie: PieState::new(),
+            placing: None,
         }
     }
 }
@@ -741,8 +770,22 @@ pub(crate) fn show(
                     reach: f64::from(style.snap_reach) / camera.zoom,
                     grid: grid_spacing(&style.dots, camera.zoom),
                 };
+                // Shift and the right button place the 2D cursor under any tool; the snap pie
+                // takes the input while it is open.
+                place_cursor(
+                    ui,
+                    area,
+                    palette_rect,
+                    view,
+                    &mut shown,
+                    &to_document,
+                    snap_view,
+                );
+                let busy = view.placing.is_some() || view.pie.is_open();
                 if tool.is_editing() {
                     chosen = tool.edit(ui, area, view, &style.zone);
+                } else if busy {
+                    // Nothing else reads the canvas's input meanwhile.
                 } else if let Some(modal) = &mut view.modal {
                     // A transform in progress takes the input until it ends.
                     let end =
@@ -750,6 +793,7 @@ pub(crate) fn show(
                     ended(view, end, shown.session);
                 } else {
                     handle_input(ui, rect, area, view, &style, shown.page);
+                    snap(ui, area, palette_rect, view, &style, &mut shown);
                     // A transform takes its keys from the frame it starts.
                     view.modal = start_transform(ui, area, palette_rect, &mut shown);
                     if let Some(modal) = &mut view.modal {
@@ -764,7 +808,8 @@ pub(crate) fn show(
                         ended(view, end, shown.session);
                     }
                 }
-                let using = current.filter(|_| !tool.is_editing() && view.modal.is_none());
+                let busy = view.placing.is_some() || view.pie.is_open();
+                let using = current.filter(|_| !tool.is_editing() && view.modal.is_none() && !busy);
                 if let Some(current) = using {
                     use_tool(
                         ui,
@@ -779,6 +824,12 @@ pub(crate) fn show(
                 }
                 draw_canvas(ui, area, view, &style, &mut shown);
                 draw_marks(ui, area, view, &style, shown.marks);
+                let cursor = shown.session.context().cursor;
+                let center = view.to_screen_f32(area, cursor.position);
+                cursor_2d::draw(ui.scene(), style.cursor, &cursor, center);
+                if let Some(placing) = &view.placing {
+                    placing.draw(ui.scene(), style.modal.snap(), &to_screen);
+                }
                 tool.draw(ui, area, view, &style.zone);
                 if let Some(modal) = &view.modal {
                     modal.draw(ui, area, style.modal, &to_screen);
@@ -804,6 +855,16 @@ pub(crate) fn show(
             }
         });
         rulers::draw(ui, id, rect, area, view, &style.rulers);
+        // The snap pie, above everything.
+        if view.pie.is_open() {
+            let session = &*shown.session;
+            let items =
+                PIE.map(|snap| PieItem::new(tr(snap.action().label)).enabled(snap.poll(session)));
+            if let Some(index) = ui.pie(id.with(3), &mut view.pie, &items, shown.window) {
+                let around = around(view, &style, &shown);
+                PIE[index].run(shown.session, around);
+            }
+        }
         if chosen.is_none() {
             chosen = tool.menu(ui, id, area, shown.window, shown.page, shown.zone);
         }
@@ -814,6 +875,90 @@ pub(crate) fn show(
         view.zone = tool;
         chosen
     })
+}
+
+/// What the snap operations read of the viewport: the grid it shows (else the move increment),
+/// the selection's bounds, the page's corner.
+fn around(view: &View, style: &Style, shown: &Shown<'_>) -> Around {
+    let increment = shown.session.context().snapping.move_increment;
+    Around {
+        grid: grid_spacing(&style.dots, view.camera.zoom).unwrap_or(increment),
+        bounds: shown
+            .program
+            .as_deref()
+            .and_then(|program| {
+                crate::selection::selected_bounds(shown.session.document(), program)
+            })
+            .map(|bounds| bounds.min.midpoint(bounds.max)),
+        page: shown.page.map_or(Point::ORIGIN, |page| page.min),
+    }
+}
+
+/// The snap pie and its operations: Shift+S over the canvas opens the pie where the pointer is,
+/// held by the key pressed; the operations' own shortcuts run them at once.
+fn snap(
+    ui: &mut Ui<'_>,
+    area: Rect,
+    blocked: Rect,
+    view: &mut View,
+    style: &Style,
+    shown: &mut Shown<'_>,
+) {
+    for snap in PIE {
+        if ui.triggered(snap.action()) && snap.poll(shown.session) {
+            let around = around(view, style, shown);
+            snap.run(shown.session, around);
+        }
+    }
+    if ui.triggered(&SNAP_PIE)
+        && let Some(pointer) = ui
+            .pointer()
+            .filter(|point| area.contains(*point) && !blocked.contains(*point))
+    {
+        let held = ui.input().keys_pressed().find(|key| !key.is_modifier());
+        view.pie.open(pointer, held);
+    }
+}
+
+/// A placement of the 2D cursor under any tool: Shift and the right button over the canvas
+/// start it, and the cursor follows the pointer, snapped, until the button is released.
+fn place_cursor(
+    ui: &mut Ui<'_>,
+    area: Rect,
+    blocked: Rect,
+    view: &mut View,
+    shown: &mut Shown<'_>,
+    to_document: &dyn Fn(Vec2) -> Point,
+    snap_view: SnapView,
+) {
+    if view.placing.is_none()
+        && view.modal.is_none()
+        && !view.pie.is_open()
+        && ui.triggered(&PLACE_CURSOR)
+        && ui
+            .button_press_position(PointerButton::Secondary)
+            .is_some_and(|at| area.contains(at) && !blocked.contains(at))
+    {
+        view.placing = Some(Placing::new(shown.program.as_deref()));
+    }
+    let Some(placing) = &mut view.placing else {
+        return;
+    };
+    if !ui.input().is_button_down(PointerButton::Secondary) {
+        view.placing = None;
+        return;
+    }
+    if let Some(pointer) = ui.pointer() {
+        let invert = ui.input().modifiers().ctrl();
+        placing.follow(
+            shown.session,
+            to_document(pointer),
+            snap_view,
+            invert,
+            false,
+        );
+    }
+    ui.hold_pointer();
 }
 
 /// Draws the selection's marks over the canvas: bounds of groups and instances and lines to

@@ -23,6 +23,7 @@ mod menu_bar;
 mod number_field;
 mod panel;
 mod parts;
+mod pie;
 mod property_group;
 mod reset_dot;
 mod scroll;
@@ -75,6 +76,9 @@ pub use panel::{PanelLevel, PanelStyle};
 pub use parts::{
     Content, ControlState, Hue, HueColors, PanelAlign, Placed, Placement, Shades, Side, States,
     Tone, ToneColors, Variant,
+};
+pub use pie::{
+    PIE, PIE_ACTIONS, PIE_CHOOSE, PIE_CLOSE, PieItem, PieState, PieStyle, SLOTS as PIE_SLOTS,
 };
 pub use property_group::{PropertyGroup, PropertyGroupStyle};
 pub use reset_dot::ResetDotStyle;

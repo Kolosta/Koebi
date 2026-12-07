@@ -58,6 +58,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Preview | `Ui::preview(&styles, &mut state, add)` draws real components in other styles, inert | the styles given |
 | Menu | `Ui::menu(id, &mut state, &items, bounds)` returns the chosen item (`MenuChoice`) | `component.menu.*`, `component.separator.*` |
 | Popup | `Ui::popup(id, &mut state, size, bounds, add)` draws custom content | `component.menu.*` |
+| Pie menu | `Ui::pie(id, &mut state, &items, bounds)` returns the index of the item chosen | `component.pie.*`, then the menu's |
 | Dropdown | `Dropdown::new(id, &mut state, &items)` + options, then `.show(ui, rect, bounds)` | `component.dropdown.*`, then the menu's |
 | Tooltip | `Ui::tooltip(id, text, anchor)` after the widget, `anchor` its rectangle; the window comes from `UiState::set_window` | `component.tooltip.*` |
 | Dialog | `Dialog::new(id, title, message)` + `.buttons(&labels)`, `.default_button(i)`, `.cancel_button(i)`, then `.show(ui, window)` every frame until it returns the button chosen | `component.dialog.*`, then the buttons' |
@@ -466,6 +467,27 @@ One component draws every list of the application (outliner, layers, color usage
   like a menu (but never by moving away, so that its content can be dragged). Escape closes
   a menu open inside the popup first: a component that uses an action this frame marks it
   used (`Ui::consume`), and the components asking after it no longer see it triggered.
+
+## Pie menus
+
+Blender's pies: up to eight items around a center, chosen by direction (`widgets/pie`).
+
+- **Opening**: `PieState::open(center, held)`, usually at the pointer from a shortcut, `held`
+  being the shortcut's key while it is down. `Ui::pie` draws the pie on the floating layer,
+  kept inside the window (the whole pie moves), and returns the index of the item chosen this
+  frame.
+- **Slots**: items take them in Blender's order (`PIE_SLOTS`): left, right, bottom, top, top
+  left, top right, bottom left, bottom right. An item lies beside the point at `pie.radius` in
+  its direction, away from the center, in a pill with the menu items' colors and metrics.
+- **Pointing**: over an item, that item; elsewhere past `pie.dead-zone`, the item of the slot
+  nearest the pointer's direction, lit with the menus' selected color. A mark on the ring
+  about the center (`pie.ring.*`) shows the direction (`pie.indicator.color`).
+- **Choosing**: releasing the held key once the pointer points at an item chooses it; released
+  before, the pie waits for a click. A click or `pie.choose` (Enter) choose the item pointed
+  at; a click in the center, the right button and `pie.close` (Escape) close the pie. A
+  disabled item (`PieItem::enabled(false)`) is dimmed and cannot be chosen. While the pie is
+  open, its keys apply wherever the pointer is (`PIE`) and the pointer's buttons reach
+  nothing else.
 
 ## Tooltips
 

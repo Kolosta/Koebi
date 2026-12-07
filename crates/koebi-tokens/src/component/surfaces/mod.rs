@@ -1,5 +1,5 @@
-//! Surfaces: windows, title bars, popups, panels, menus, tooltips, bars, tables, images and
-//! zoomable spaces.
+//! Surfaces: windows, title bars, popups, panels, menus, pie menus, tooltips, bars, tables,
+//! images and zoomable spaces.
 //!
 //! One module per component, each holding the component's token group. Each group starts
 //! where the previous one ends; `lib.rs` lists the groups in schema order.
@@ -11,6 +11,7 @@ mod dialog;
 mod image;
 mod menu;
 mod panel;
+mod pie;
 mod popup;
 mod preferences_title_bar;
 mod property_group;
@@ -33,6 +34,7 @@ pub use dialog::*;
 pub use image::*;
 pub use menu::*;
 pub use panel::*;
+pub use pie::*;
 pub use popup::*;
 pub use preferences_title_bar::*;
 pub use property_group::*;

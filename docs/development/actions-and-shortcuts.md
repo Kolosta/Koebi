@@ -159,6 +159,45 @@ drags alike:
 - **Shown while a move runs:** a ring on the target engaged, and small dots on the corners
   and middles near where the selection lands.
 
+## The 2D cursor
+
+The 2D cursor (`cursor_2d.rs`) lives in the session's edit context: its position, its rotation,
+and whether it was placed. It is where things are added, a pivot point and an orientation.
+
+- **Shown** in every Viewport once placed: a ring of white and red arcs outlined in black,
+  crossed by ticks along its axes, x's and y's positive ones in their colors
+  (`viewport.cursor.*`).
+- **The 2D Cursor tool** (E): a press places it under the pointer, and it follows until the
+  button is released, snapped as moves are (Ctrl inverts the magnet, Shift makes increments
+  finer). R turns it with the pointer's direction about it, by the rotation increments with
+  the magnet; a click or Enter confirm, Escape or the right button put it back.
+- **Shift+right button** places it the same way under any tool (`viewport.place-cursor`); the
+  canvas's context menu does not open then.
+- **Not a document change**: placing, turning and the snap pie's moves of the cursor are not
+  undo steps.
+
+## The snap pie
+
+Shift+S over the canvas in Object mode opens the snap pie (`editors/viewport/snap_pie.rs`, the
+pie menu of `koebi-ui`) where the pointer is. Its items lie as in Blender:
+
+| Slot | Item | Does |
+|---|---|---|
+| Left | Cursor to Grid | the cursor onto the nearest point of the grid |
+| Right | Selection to Grid | each selected origin onto the nearest point of the grid |
+| Bottom | Cursor to Selected | the cursor to the median of the origins, or the bounds' center when the pivot point is the bounding box center |
+| Top | Selection to Cursor | each selected origin onto the cursor |
+| Top left | Cursor to Page Origin | the cursor to the page's top left corner |
+| Top right | Selection to Active | each selected origin onto the active object's |
+| Bottom left | Cursor to World Origin | the cursor to the origin, unturned |
+| Bottom right | Cursor to Active | the cursor onto the active object's origin |
+
+The grid is the one the viewport shows at its zoom, else the move increment. Moves of the
+selection are one undo step each, named after the item. Each item is an operation with its
+action (`object.selection-to-cursor`, `view.cursor-to-grid`...), without a default shortcut:
+the keymap can bind them, and they run over the canvas at once. Items that cannot run are
+dimmed.
+
 ## Wrapped drags
 
 A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor
