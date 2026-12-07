@@ -101,6 +101,23 @@ msgid "Viewport"
 msgstr "ビューポート"
 
 #: apps/koebi/src/actions.rs
+msgid "Object Mode"
+msgstr "オブジェクトモード"
+
+#: apps/koebi/src/actions.rs
+msgid "Edit Mode"
+msgstr "編集モード"
+
+#: apps/koebi/src/actions.rs
+msgid "Line Mark Mode"
+msgstr "ラインマークモード"
+
+#: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select Tool"
+msgstr "選択ツール"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -219,12 +236,25 @@ msgstr "ファイル"
 #: apps/koebi/src/chrome.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations.rs
 msgid "Edit"
 msgstr "編集"
 
 #: apps/koebi/src/chrome.rs
 msgid "Window"
 msgstr "ウィンドウ"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/operations.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Undo"
+msgstr "元に戻す"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/operations.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Redo"
+msgstr "やり直し"
 
 #: apps/koebi/src/chrome.rs
 msgid "New Window"
@@ -1211,6 +1241,38 @@ msgstr "グリフのカーブから描画します。どのサイズでも、ど
 #: apps/koebi/src/interface.rs
 msgid "{document} (changed)"
 msgstr "{document}（変更あり）"
+
+#: apps/koebi/src/operations.rs
+msgid "Undoes the last change of the document, of the selection or of the mode."
+msgstr "ドキュメント、選択、モードの最後の変更を取り消します。"
+
+#: apps/koebi/src/operations.rs
+msgid "Redoes the last change undone."
+msgstr "最後に取り消した変更をやり直します。"
+
+#: apps/koebi/src/operations.rs
+msgid "Select All"
+msgstr "すべて選択"
+
+#: apps/koebi/src/operations.rs
+msgid "Selects every object of the document; the active one stays."
+msgstr "ドキュメントのすべてのオブジェクトを選択します。アクティブなオブジェクトはそのままです。"
+
+#: apps/koebi/src/operations.rs
+msgid "Deselect All"
+msgstr "すべて選択解除"
+
+#: apps/koebi/src/operations.rs
+msgid "Deselects every object."
+msgstr "すべてのオブジェクトの選択を解除します。"
+
+#: apps/koebi/src/operations.rs
+msgid "Undone: {step}."
+msgstr "取り消し：{step}。"
+
+#: apps/koebi/src/operations.rs
+msgid "Redone: {step}."
+msgstr "やり直し：{step}。"
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -2488,6 +2550,30 @@ msgstr "現在のテーマ"
 msgid "Themes"
 msgstr "テーマ"
 
+#: apps/koebi/src/tools/select.rs
+msgid "Clicks select objects: the Select tool."
+msgstr "クリックでオブジェクトを選択します：選択ツール。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "選択"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer alone, or makes it active "
+"when it is selected; over nothing, deselects everything."
+msgstr "ポインターの下のオブジェクトだけを選択します。選択済みならアクティブにします。何もない所ではすべての選択を解除します。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr "選択を拡張"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
+msgstr "ポインターの下のオブジェクトも選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
+
 #: apps/koebi/src/window.rs
 msgid "Don't Save"
 msgstr "保存しない"
@@ -3311,16 +3397,8 @@ msgid "Replaces the selection with the clipboard's text."
 msgstr "選択範囲をクリップボードのテキストで置き換えます。"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Undo"
-msgstr "元に戻す"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Undoes the last change to the text being edited."
 msgstr "編集中のテキストの直前の変更を元に戻します。"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Redo"
-msgstr "やり直し"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Redoes the last change undone in the text being edited."

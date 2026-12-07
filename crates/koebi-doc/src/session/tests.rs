@@ -1,0 +1,330 @@
+use koebi_geom::Vector;
+
+use super::*;
+use crate::ops::{self, Shape};
+
+const LEFT: Owner = Owner(1);
+const RIGHT: Owner = Owner(2);
+
+/// A session on a new document holding two rectangles, nothing to undo.
+fn session() -> (Session, NodeId, NodeId) {
+    let (mut document, page) = ops::new_document().unwrap();
+    let a = ops::add_shape(
+        &mut document,
+        page.stack,
+        Shape::Rectangle(Vector::new(10.0, 10.0)),
+    )
+    .unwrap();
+    let b = ops::add_shape(
+        &mut document,
+        page.stack,
+        Shape::Rectangle(Vector::new(20.0, 5.0)),
+    )
+    .unwrap();
+    document.reset_history();
+    (Session::new(document), a, b)
+}
+
+#[test]
+fn selections_keep_their_order_and_their_active_object() {
+    let (a, b, c) = (NodeId(1), NodeId(2), NodeId(3));
+    let mut selection = Selection::default();
+    assert!(selection.is_empty());
+    selection.select(a);
+    selection.select(b);
+    assert_eq!(selection.objects(), [a, b]);
+    assert_eq!(selection.active(), Some(b));
+    // Shift+click on a selected object that is not active makes it active.
+    selection.toggle(a);
+    assert_eq!(selection.objects(), [a, b]);
+    assert_eq!(selection.active(), Some(a));
+    // Again, on the active one, deselects it; the last active is kept.
+    selection.toggle(a);
+    assert_eq!(selection.objects(), [b]);
+    assert_eq!(selection.active(), None);
+    assert_eq!(selection.last_active(), Some(a));
+    selection.toggle(c);
+    assert_eq!(selection.objects(), [b, c]);
+    assert_eq!(selection.active(), Some(c));
+    // Only a selected object can be active.
+    selection.set_active(Some(a));
+    assert_eq!(selection.active(), None);
+    assert_eq!(selection.last_active(), Some(c));
+    selection.clear();
+    assert!(selection.is_empty());
+    assert_eq!(selection.last_active(), Some(c));
+    // Select All adds what is missing, in order, and keeps the active object.
+    selection.select(b);
+    selection.extend([a, b, c]);
+    assert_eq!(selection.objects(), [b, a, c]);
+    assert_eq!(selection.active(), Some(b));
+}
+
+#[test]
+fn elements_and_marks_are_kept_sorted_and_once() {
+    let element = |anchor, part| Element {
+        object: NodeId(7),
+        subpath: 0,
+        anchor,
+        part,
+    };
+    let mut selection = Selection::default();
+    selection.select_element(element(2, Part::Point));
+    selection.select_element(element(0, Part::Out));
+    selection.select_element(element(2, Part::Point));
+    assert_eq!(
+        selection.elements(),
+        [element(0, Part::Out), element(2, Part::Point)]
+    );
+    assert!(selection.contains_element(element(0, Part::Out)));
+    selection.deselect_element(element(0, Part::Out));
+    assert!(!selection.contains_element(element(0, Part::Out)));
+    let mark = |index| MarkRef {
+        stroke: NodeId(9),
+        index,
+    };
+    selection.select_mark(mark(3));
+    selection.select_mark(mark(1));
+    selection.select_mark(mark(3));
+    assert_eq!(selection.marks(), [mark(1), mark(3)]);
+    selection.deselect_mark(mark(1));
+    assert!(selection.contains_mark(mark(3)) && !selection.contains_mark(mark(1)));
+}
+
+#[test]
+fn selection_and_mode_are_steps_that_change_nothing() {
+    let (mut session, a, b) = session();
+    let revision = session.document().focus_revision();
+    let mut selection = Selection::default();
+    selection.select(a);
+    session.select(LEFT, selection.clone()).unwrap();
+    selection.select(b);
+    session.select(LEFT, selection.clone()).unwrap();
+    session.set_mode(Mode::Edit).unwrap();
+    assert_eq!(session.mode(), Mode::Edit);
+    assert_eq!(session.selection().objects(), [a, b]);
+    assert!(session.document().focus_revision() > revision);
+    assert!(!session.document().is_changed());
+    assert_eq!(
+        session.document().undo_labels().collect::<Vec<_>>(),
+        ["Select", "Select", "Mode"]
+    );
+    // The same selection again is no step.
+    session.select(LEFT, selection).unwrap();
+    assert_eq!(session.document().undo_labels().count(), 3);
+    assert!(session.undo().unwrap());
+    assert_eq!(session.mode(), Mode::Object);
+    assert!(session.undo().unwrap());
+    assert_eq!(session.selection().objects(), [a]);
+    let undone = session.document().focus_revision();
+    assert!(session.redo().unwrap());
+    assert_eq!(session.selection().objects(), [a, b]);
+    assert!(session.document().focus_revision() > undone);
+    assert!(!session.document().is_changed());
+}
+
+#[test]
+fn a_gesture_belongs_to_the_editor_that_began_it() {
+    let (mut session, a, _) = session();
+    let before = session.document().clone();
+    session.begin(LEFT, "Move").unwrap();
+    assert_eq!(session.owner(), Some(LEFT));
+    assert!(session.may_edit(LEFT) && !session.may_edit(RIGHT));
+    // Another editor can neither edit, select, undo nor begin.
+    assert!(session.gesture(RIGHT).is_none());
+    assert_eq!(session.begin(RIGHT, "Rotate"), Err(Busy(LEFT)));
+    assert_eq!(session.select(RIGHT, Selection::default()), Err(Busy(LEFT)));
+    assert_eq!(session.set_mode(Mode::Edit), Err(Busy(LEFT)));
+    assert_eq!(session.undo(), Err(Busy(LEFT)));
+    assert_eq!(session.redo(), Err(Busy(LEFT)));
+    assert!(session.document_mut().is_none());
+    assert_eq!(
+        session.run("Delete", |_| Ok::<(), ()>(())),
+        Err(RunError::Busy(Busy(LEFT)))
+    );
+    assert!(!session.commit(RIGHT));
+    assert!(!session.cancel(RIGHT));
+    // The owner's edits show at once, its selection too.
+    let document = session.gesture(LEFT).unwrap();
+    ops::add_fill(document, a).unwrap();
+    let mut selection = Selection::default();
+    selection.select(a);
+    session.select(LEFT, selection).unwrap();
+    assert_ne!(session.document().content(), before.content());
+    // Cancelled, everything is as it was, selection included (revisions only move on).
+    assert!(session.cancel(LEFT));
+    assert_eq!(session.owner(), None);
+    assert_eq!(session.document().content(), before.content());
+    assert_eq!(session.selection(), before.selection());
+    assert!(session.document().undo_labels().next().is_none());
+    // Committed, it is one step, the selection with it.
+    session.begin(LEFT, "Add fill").unwrap();
+    ops::add_fill(session.gesture(LEFT).unwrap(), a).unwrap();
+    let mut selection = Selection::default();
+    selection.select(a);
+    session.select(LEFT, selection).unwrap();
+    assert!(session.commit(LEFT));
+    assert_eq!(
+        session.document().undo_labels().collect::<Vec<_>>(),
+        ["Add fill"]
+    );
+    assert!(session.document().is_changed());
+    assert!(session.undo().unwrap());
+    assert_eq!(session.document().content(), before.content());
+    assert!(session.selection().is_empty());
+}
+
+#[test]
+fn one_shot_changes_commit_or_revert() {
+    let (mut session, a, _) = session();
+    let before = session.document().clone();
+    let fill = session.run("Add fill", |document| ops::add_fill(document, a));
+    assert!(fill.is_ok());
+    assert_eq!(
+        session.document().undo_labels().collect::<Vec<_>>(),
+        ["Add fill"]
+    );
+    let failed = session.run("Add fills", |document| {
+        ops::add_fill(document, a)?;
+        // A page is no path object: the whole change is reverted.
+        ops::add_fill(document, NodeId(u64::MAX))
+    });
+    assert!(matches!(failed, Err(RunError::Failed(_))));
+    assert_eq!(session.document().undo_labels().count(), 1);
+    assert!(session.undo().unwrap());
+    assert_eq!(session.document().content(), before.content());
+}
+
+#[test]
+fn a_new_document_ends_the_gesture_and_keeps_the_context() {
+    let (mut session, a, _) = session();
+    session.context_mut().pivot = Pivot::Cursor;
+    session.begin(LEFT, "Move").unwrap();
+    ops::add_fill(session.gesture(LEFT).unwrap(), a).unwrap();
+    let (fresh, _) = ops::new_document().unwrap();
+    let old = session.replace(fresh.clone());
+    assert_eq!(session.owner(), None);
+    assert_eq!(session.document(), &fresh);
+    assert_eq!(session.context().pivot, Pivot::Cursor);
+    // The gesture was reverted in the document that left.
+    assert!(!old.is_open());
+    assert!(old.undo_labels().next().is_none());
+}
+
+#[test]
+fn the_context_starts_as_carto_did_and_remembers_tools() {
+    let context = EditContext::default();
+    assert_eq!(context.pivot, Pivot::MedianPoint);
+    assert_eq!(context.orientation, Orientation::Global);
+    assert!(!context.snapping.enabled);
+    assert!(context.snapping.targets.contains(SnapTargets::INCREMENT));
+    assert!(!context.snapping.targets.contains(SnapTargets::VERTEX));
+    assert_eq!(
+        (
+            context.snapping.move_increment,
+            context.snapping.rotate_increment
+        ),
+        (10.0, 5.0)
+    );
+    assert!(context.snapping.affect.contains(SnapAffect::ALL));
+    let affect = SnapAffect::ALL.with(SnapAffect::ROTATE, false);
+    assert!(affect.contains(SnapAffect::MOVE) && !affect.contains(SnapAffect::ROTATE));
+    assert!(!context.cursor.placed);
+    let targets = SnapTargets::NONE
+        .with(SnapTargets::GRID, true)
+        .with(SnapTargets::EDGE, true)
+        .with(SnapTargets::GRID, false);
+    assert!(targets.contains(SnapTargets::EDGE) && !targets.contains(SnapTargets::GRID));
+
+    let mut tools = Tools::default();
+    assert_eq!(tools.last(Mode::Object), None);
+    tools.set_last(Mode::Object, "select");
+    tools.set_last(Mode::Edit, "tweak");
+    assert_eq!(tools.last(Mode::Object), Some("select"));
+    assert_eq!(tools.last(Mode::Edit), Some("tweak"));
+    assert_eq!(tools.last(Mode::LineMark), None);
+    tools.set_variant("shape", "ellipse");
+    tools.set_variant("shape", "triangle");
+    assert_eq!(tools.variant("shape"), Some("triangle"));
+    assert_eq!(tools.variant("curve"), None);
+}
+
+#[test]
+fn a_savepoint_reverts_its_own_edits_exactly() {
+    use crate::edit::Edit;
+    use crate::kinds::path_object;
+    use crate::value::Value;
+
+    let (session, a, _) = session();
+    let mut document = session.document().clone();
+    let location = |document: &Document| {
+        document
+            .graph()
+            .node(a)
+            .unwrap()
+            .input(path_object::LOCATION.index())
+            .cloned()
+    };
+    let set = |document: &mut Document, x: f64| {
+        document
+            .apply(Edit::SetInput {
+                node: a,
+                index: path_object::LOCATION.index(),
+                value: Value::Vector(Vector::new(x, 0.0)),
+            })
+            .unwrap();
+    };
+    let original = location(&document);
+    document.begin("Move");
+    set(&mut document, 1.0);
+    // A savepoint whose edits set the same input again, and add a node.
+    assert!(document.savepoint());
+    set(&mut document, 2.0);
+    let added = document.add_node(crate::kinds::color::KIND).unwrap();
+    document.rollback();
+    assert_eq!(
+        location(&document),
+        Some(Value::Vector(Vector::new(1.0, 0.0)))
+    );
+    assert!(document.graph().node(added).is_none());
+    // Nested savepoints: the inner one released into the outer, both rolled back together.
+    assert!(document.savepoint());
+    set(&mut document, 3.0);
+    assert!(document.savepoint());
+    let inner = document.add_node(crate::kinds::color::KIND).unwrap();
+    document.release();
+    document.rollback();
+    assert_eq!(
+        location(&document),
+        Some(Value::Vector(Vector::new(1.0, 0.0)))
+    );
+    assert!(document.graph().node(inner).is_none());
+    // Released, a savepoint's edits are the transaction's.
+    assert!(document.savepoint());
+    set(&mut document, 4.0);
+    document.release();
+    document.cancel();
+    assert_eq!(location(&document), original);
+    assert!(!document.savepoint());
+}
+
+#[test]
+fn an_operation_failing_within_a_gesture_leaves_the_gesture_going() {
+    let (mut session, a, b) = session();
+    session.begin(LEFT, "Fills").unwrap();
+    ops::add_fill(session.gesture(LEFT).unwrap(), a).unwrap();
+    let before = session.document().content().0.clone();
+    // The page is no path object: nothing of this operation stays, the gesture goes on.
+    let page = NodeId(2);
+    assert!(ops::add_fill(session.gesture(LEFT).unwrap(), page).is_err());
+    assert_eq!(
+        session.document().content().0.nodes().count(),
+        before.nodes().count()
+    );
+    ops::add_fill(session.gesture(LEFT).unwrap(), b).unwrap();
+    assert!(session.commit(LEFT));
+    assert_eq!(
+        session.document().undo_labels().collect::<Vec<_>>(),
+        ["Fills"]
+    );
+}

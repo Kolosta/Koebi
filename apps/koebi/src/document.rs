@@ -1,6 +1,10 @@
 //! The document every editor shows and edits, its file, and its evaluation: one [`Evaluator`]
 //! turns the graph into the programs the viewports draw, again only where the graph changed.
 //!
+//! The document lives in a [`Session`] (ADR 0032): every editor edits it through operations,
+//! with the mode, the selection and the edit context it shares. The context outlives
+//! documents: a new or opened one keeps the pivot, snapping and tools.
+//!
 //! A document comes new (one A4 landscape page) or from a `.koebi` file
 //! ([`koebi_doc::file`]), and is saved to its file atomically, the previous version kept as a
 //! backup when the person wants one.
@@ -9,13 +13,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use koebi_doc::Document;
 use koebi_doc::eval::{Evaluator, Program};
 use koebi_doc::file::{self, DocumentFile, FileError, Issue, Meta, PreviewZone, Section};
 use koebi_doc::ops;
+use koebi_doc::{Document, Session};
 use koebi_geom::{Point, Rect};
 
 use crate::saved::{with_suffix, write_atomically};
+use crate::selection::{SelectionOverlay, SelectionStyle};
 
 /// Why a document could not be opened.
 #[derive(Debug)]
@@ -37,7 +42,7 @@ impl std::fmt::Display for OpenError {
 
 /// The document open in the application, its file, and what draws it.
 pub(crate) struct DocumentState {
-    document: Document,
+    session: Session,
     evaluator: Evaluator,
     /// Where it is saved; `None` until its first save.
     path: Option<PathBuf>,
@@ -53,6 +58,8 @@ pub(crate) struct DocumentState {
     kept: Vec<Section>,
     /// Advanced whenever another document takes its place: what shows it frames it anew.
     generation: u64,
+    /// The program the viewports show: the document's, with the selection on top.
+    overlay: SelectionOverlay,
 }
 
 impl std::fmt::Debug for DocumentState {
@@ -87,7 +94,7 @@ impl DocumentState {
     /// A new document, never saved.
     pub(crate) fn new() -> Self {
         Self {
-            document: new_document(),
+            session: Session::new(new_document()),
             evaluator: Evaluator::new(),
             path: None,
             meta: Meta::default(),
@@ -96,13 +103,17 @@ impl DocumentState {
             preview: None,
             kept: Vec::new(),
             generation: 0,
+            overlay: SelectionOverlay::default(),
         }
     }
 
     /// Replaces the document with a new one, never saved.
     pub(crate) fn renew(&mut self) {
         let generation = self.generation + 1;
+        let mut session = std::mem::take(&mut self.session);
+        session.replace(new_document());
         *self = Self {
+            session,
             generation,
             ..Self::new()
         };
@@ -120,8 +131,10 @@ impl DocumentState {
             preview,
             kept,
         } = opened;
+        let mut session = std::mem::take(&mut self.session);
+        session.replace(document);
         *self = Self {
-            document,
+            session,
             evaluator: Evaluator::new(),
             path: Some(path.to_owned()),
             meta,
@@ -130,6 +143,7 @@ impl DocumentState {
             preview,
             kept,
             generation: self.generation + 1,
+            overlay: SelectionOverlay::default(),
         };
         Ok(issues)
     }
@@ -143,6 +157,12 @@ impl DocumentState {
         backup: bool,
         preview: Option<Vec<u8>>,
     ) -> std::io::Result<()> {
+        // A change in progress is not saved half done: the save waits for it (it never
+        // happens, a gesture holding the input).
+        let Some(document) = self.session.document_mut() else {
+            return Err(std::io::Error::other("a change is in progress"));
+        };
+        let document = std::mem::take(document);
         if preview.is_some() {
             self.preview = preview;
         }
@@ -155,7 +175,7 @@ impl DocumentState {
         env!("CARGO_PKG_VERSION").clone_into(&mut meta.application);
         meta.name = Self::stem(path);
         let saved = DocumentFile {
-            document: std::mem::take(&mut self.document),
+            document,
             meta,
             zone: self.zone,
             preview: self.preview.take(),
@@ -172,13 +192,17 @@ impl DocumentState {
             kept,
             ..
         } = saved;
-        self.document = document;
+        if let Some(slot) = self.session.document_mut() {
+            *slot = document;
+        }
         self.preview = preview;
         self.kept = kept;
         written?;
         self.meta = meta;
         self.path = Some(path.to_owned());
-        self.document.mark_saved();
+        if let Some(document) = self.session.document_mut() {
+            document.mark_saved();
+        }
         self.zone_changed = false;
         Ok(())
     }
@@ -193,7 +217,7 @@ impl DocumentState {
     /// What the preview shows, in document units, and the program of the page it shows; `None`
     /// when the zone names no page of the document.
     pub(crate) fn preview_zone(&mut self) -> Option<(Rect, Arc<Program>)> {
-        let programs = self.evaluator.programs(&self.document);
+        let programs = self.evaluator.programs(self.session.document());
         let page_of = |program: &Arc<Program>| {
             let size = program.size();
             Rect::new(Point::ORIGIN, Point::new(size.x, size.y))
@@ -230,9 +254,25 @@ impl DocumentState {
         self.path.as_deref().map(Self::stem)
     }
 
+    /// What every window's drawing of the document depends on: it changes with any edit,
+    /// selection and mode included, and when another document takes its place.
+    pub(crate) const fn revision(&self) -> u64 {
+        self.session.document().revision() + self.generation
+    }
+
+    /// The session editing the document.
+    pub(crate) const fn session(&self) -> &Session {
+        &self.session
+    }
+
+    /// The session, for operations to edit the document.
+    pub(crate) const fn session_mut(&mut self) -> &mut Session {
+        &mut self.session
+    }
+
     /// Whether it changed since it was made, opened or saved: its content, or its preview zone.
     pub(crate) fn is_changed(&self) -> bool {
-        self.document.is_changed() || self.zone_changed
+        self.session.document().is_changed() || self.zone_changed
     }
 
     /// What the preview shows.
@@ -256,12 +296,28 @@ impl DocumentState {
     /// The program of the first page, which the viewports show: evaluated again when the
     /// document changed, the same one otherwise.
     pub(crate) fn program(&mut self) -> Option<Arc<Program>> {
-        self.evaluator.programs(&self.document).first().cloned()
+        self.evaluator
+            .programs(self.session.document())
+            .first()
+            .cloned()
+    }
+
+    /// The program the viewports show: the first page's, with the selection's contours in
+    /// `style` on top.
+    pub(crate) fn shown_program(&mut self, style: SelectionStyle) -> Option<Arc<Program>> {
+        let program = self.program()?;
+        let document = self.session.document();
+        Some(self.overlay.program(
+            &program,
+            document.selection(),
+            document.focus_revision(),
+            style,
+        ))
     }
 
     /// The first page, in document units: where framing the document looks.
     pub(crate) fn page(&mut self) -> Option<Rect> {
-        let program = self.evaluator.programs(&self.document).first()?;
+        let program = self.evaluator.programs(self.session.document()).first()?;
         let size = program.size();
         Some(Rect::new(Point::ORIGIN, Point::new(size.x, size.y)))
     }
@@ -303,20 +359,21 @@ mod tests {
         let mut state = DocumentState::new();
         // A change: the page goes.
         let page = state
-            .document
+            .session()
+            .document()
             .graph()
             .nodes()
             .next()
             .map(koebi_doc::Node::id);
-        state.document.begin("Change");
         state
-            .document
-            .apply(Edit::Rename {
-                node: page.unwrap(),
-                name: "Sheet".into(),
+            .session_mut()
+            .run("Change", |document| {
+                document.apply(Edit::Rename {
+                    node: page.unwrap(),
+                    name: "Sheet".into(),
+                })
             })
             .unwrap();
-        state.document.commit();
         assert!(state.is_changed());
         state.save(&path, true, None).unwrap();
         assert!(!state.is_changed());
@@ -331,7 +388,10 @@ mod tests {
         let issues = opened.open(&path).unwrap();
         assert!(issues.is_empty(), "{issues:?}");
         assert_eq!(opened.generation(), generation + 1);
-        assert_eq!(opened.document.content(), state.document.content());
+        assert_eq!(
+            opened.session().document().content(),
+            state.session().document().content()
+        );
         assert!(!opened.is_changed());
         assert_eq!(opened.path(), Some(path.as_path()));
         assert_eq!(opened.preview(), Some(&[1_u8, 2, 3][..]));

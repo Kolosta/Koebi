@@ -67,11 +67,70 @@ Operations that last (drags, previews) follow the same conventions:
   drag is not a click for what is under the pointer.
 - Previews show the result before it happens; nothing changes until the confirmation.
 
+## Operations
+
+Every change of the document goes through an operation ([ADR 0032](../adr/0032-editing-across-editors.md),
+`apps/koebi/src/operations.rs`):
+
+- **An operation** has the action that runs it, a poll that says whether it can run now (menus
+  grey it out otherwise) and what it does to the `koebi_doc::Session`. List it in
+  `OPERATIONS`: each window runs the operations whose actions the keymap triggered, and menus
+  ask for one by its action's id (`AppCommand::Operation`). What it reports shows in the Info
+  editor.
+- **One-shot operations** change the document in one undo step, `Session::run`, committed or
+  reverted as a whole.
+- **Modal operations** open a gesture's transaction for the editor that starts them
+  (`Session::begin` with its `Owner`). Their edits show in every editor at once; only the
+  owner edits until it commits (one undo step) or cancels (reverted exactly). Any other
+  editor's change, selection or undo is refused (`Busy`) meanwhile. `koebi_doc::ops` functions
+  called within the gesture take savepoints and join its transaction.
+- **Undo and Redo** (Ctrl+Z, Ctrl+Shift+Z, in the Edit menu) go through the history, which
+  keeps selection and mode changes as steps too, without marking the document as changed.
+
+## Tools
+
+A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src/tools`):
+
+- **A tool** implements `Tool`: its id, name, icon, the action that chooses it, the modes it
+  belongs to, its shortcut context and what it does with the canvas's input each frame. List
+  it in `TOOLS`; the palette shows the tools of the session's mode, and the tool in use is the
+  session's last one for the mode, the mode's first otherwise.
+- **Its context** is a zone over the canvas inside its mode's: its keys (the Select tool's
+  click and Shift+click) apply only while it is the tool. Its action (W for Select) lies in
+  the mode's context.
+- **Picking** asks the canvas what it drew at a pixel (`CanvasViews::pick`): the target answers
+  before the next frame is drawn, and the tool reads the answer then (`CanvasViews::picked`).
+- **The selection** shows in every Viewport: the document's program with the selected
+  objects' contours on top (`selection.rs`), strokes whose widths count the view's pixels,
+  which picking never finds.
+
+## Wrapped drags
+
+A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor
+inside the editor that runs it (`koebi_ui::VirtualCursor`, ADR 0032):
+
+- each frame, `Ui::wrap_pointer(&mut cursor, rect)` keeps the pointer locked, moves the virtual
+  cursor by the frame's motion (at the system's speed) and returns that motion: the drag
+  follows the virtual cursor, without bounds, so that its guides point past the edges;
+- `Ui::cursor_glyph(glyph, cursor, rect)` draws the pointer where the cursor folds into `rect`
+  (`koebi_ui::fold`): it leaves by one edge and comes back by the other. `CursorGlyph::Move`,
+  `Rotate { pivot }` (along the circle around the pivot) and `Scale { pivot }` (along the line
+  from it) are icons of `koebi-icons`' `cursors`, sized and colored by the `icon.cursor.*`
+  tokens, outlined to show on any canvas;
+- when the drag ends, frames stop asking for the lock and the pointer comes back where the
+  cursor was drawn: one warp, no drift.
+
+The Viewport's middle-button pan is the first to use it.
+
 ## Hover context
 
 Shortcuts act on what is under the pointer, not on a focused window: the chain of zones under
 the pointer (application, area, editor, top bar, content, element) decides which actions
 apply, innermost first. Text fields, once they exist, take the keyboard while editing.
+
+The Viewport's canvas is a zone of the session's mode inside the Viewport's: `OBJECT_MODE`,
+`EDIT_MODE` or `LINE_MARK_MODE` (`editors/viewport.rs`, `mode_context`). A mode's keys apply
+over the canvas and not over the rulers; a tool's context will lie inside its mode's.
 
 ## Wiring
 

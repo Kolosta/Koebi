@@ -26,6 +26,7 @@ use crate::files;
 use crate::frame_times::FrameTimes;
 use crate::gpu::WindowGpu;
 use crate::interface::Interface;
+use crate::operations::{self, Operation};
 use crate::settings::SettingsView;
 use crate::status::{StatusShortcuts, VERSION};
 
@@ -197,6 +198,11 @@ impl AppWindow {
         if self.input.triggered(&actions::SETTINGS) {
             self.command = Some(AppCommand::OpenSettings);
         }
+        for operation in operations::OPERATIONS {
+            if self.input.triggered(operation.action()) {
+                self.command = Some(AppCommand::Operation(operation.action().id));
+            }
+        }
         let file_commands = [
             (&actions::NEW, AppCommand::New),
             (&actions::OPEN, AppCommand::Open),
@@ -271,6 +277,13 @@ impl AppWindow {
         // The frame times lie above the status bar, where there is one.
         let mut above_bar = area;
         let mut frame_times = overlay.is_shown();
+        let history = {
+            let session = shown.document.session();
+            (
+                operations::Undo.poll(session),
+                operations::Redo.poll(session),
+            )
+        };
         ui.zone(area, actions::APP, |ui| {
             let view = WindowView {
                 title: if settings_window {
@@ -283,6 +296,7 @@ impl AppWindow {
                 insets,
                 maximize,
                 recent: files.names(),
+                history,
             };
             let (rest, asked) = {
                 koebi_core::profile_scope!("ui.chrome");
@@ -619,6 +633,7 @@ mod tests {
                     insets: ChromeInsets::default(),
                     maximize: MaximizeButtonState::default(),
                     recent: &[],
+                    history: (false, false),
                 };
                 let (rest, _) = chrome.show(ui, area, window, &labels);
                 let mut host = Host {

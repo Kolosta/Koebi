@@ -8,6 +8,8 @@ use koebi_input::{InputEvent, InputSettings, Keymap};
 use koebi_text::Fonts;
 use koebi_ui::{Input, Styles, UiState};
 
+use koebi_doc::Mode;
+
 use super::*;
 use crate::actions;
 
@@ -188,6 +190,8 @@ struct Harness {
     pointer: Vec2,
     /// The document's generation.
     generation: u64,
+    /// The session the viewport shows.
+    session: Session,
     /// The preview zone the last frame chose.
     chosen: Option<PreviewZone>,
 }
@@ -215,6 +219,7 @@ impl Harness {
             modifiers: Modifiers::NONE,
             pointer: Vec2::ZERO,
             generation: 0,
+            session: Session::new(koebi_doc::ops::new_document().unwrap().0),
             chosen: None,
         };
         // The first frame frames the page and lays out the zones the keymap reads.
@@ -248,6 +253,7 @@ impl Harness {
                 editor: EditorId::from_saved(1),
                 page: Some(page()),
                 generation: self.generation,
+                session: &mut self.session,
                 zone: PreviewZone::FirstPage,
                 window: self.rect,
                 views: &mut self.views,
@@ -285,6 +291,9 @@ impl Harness {
     }
 
     fn move_to(&mut self, position: Vec2) {
+        // As the window feeds it: the position, and the motion that a locked pointer reports
+        // alone.
+        self.input.pointer_moved_by(position - self.pointer);
         self.pointer = position;
         self.input.pointer_moved(position);
         let modifiers = self.modifiers;
@@ -375,6 +384,27 @@ impl Harness {
             self.frame();
         }
         panic!("the camera never settles");
+    }
+}
+
+#[test]
+fn the_canvas_takes_the_keys_of_the_mode_and_the_rulers_do_not() {
+    let mut harness = Harness::new();
+    let canvas = harness.area().center();
+    let ruler = Vec2::new(harness.area().center().x, harness.area().min.y - 4.0);
+    for mode in [Mode::Object, Mode::Edit, Mode::LineMark] {
+        harness.session.set_mode(mode).unwrap();
+        harness.frame();
+        harness.state.chain_at(Some(canvas), &mut harness.chain);
+        // The tool in use, when the mode has tools, lies inside the mode.
+        let tool = tools::current(&harness.session).map(Tool::context);
+        let expected: Vec<Context> = tool
+            .into_iter()
+            .chain([mode_context(mode), VIEWPORT])
+            .collect();
+        assert_eq!(harness.chain[..expected.len()], expected[..], "{mode:?}");
+        harness.state.chain_at(Some(ruler), &mut harness.chain);
+        assert_eq!(harness.chain.first(), Some(&VIEWPORT), "{mode:?}");
     }
 }
 
@@ -481,6 +511,38 @@ fn the_middle_button_drags_the_canvas_until_it_is_released() {
     harness.move_to(Vec2::new(200.0, 100.0));
     harness.frame();
     assert_eq!(harness.view.camera, camera);
+    assert_eq!(harness.view.grip, None);
+}
+
+#[test]
+fn a_pan_carried_past_the_edge_keeps_going_and_ends_with_one_warp() {
+    let mut harness = Harness::new();
+    let area = harness.area();
+    let at = area.center();
+    harness.move_to(at);
+    harness.frame();
+    let held = harness.under(at);
+    harness.button(MouseButton::Middle, true);
+    harness.frame();
+    // Locked, the pointer reports motion alone: one canvas width and a half to the right.
+    let total = area.width() * 1.5;
+    for _ in 0..6 {
+        harness.input.pointer_moved_by(Vec2::new(total / 6.0, 0.0));
+        harness.frame();
+        assert!(harness.state.pointer_lock().is_some());
+    }
+    // The canvas followed the whole motion: the point held is under the virtual cursor.
+    let gone = at + Vec2::new(total, 0.0);
+    // (Motion adds up in f32 logical pixels.)
+    assert!((harness.under(gone) - held).length() < 1e-3);
+    // The pointer will come back where the cursor is drawn, folded into the canvas.
+    let back = harness.state.pointer_lock().expect("locked");
+    let folded = koebi_ui::fold(gone, area);
+    assert!((back - folded).length() < 1e-3, "{back:?} {folded:?}");
+    assert!(area.contains(back));
+    harness.button(MouseButton::Middle, false);
+    harness.frame();
+    assert_eq!(harness.state.pointer_lock(), None);
     assert_eq!(harness.view.grip, None);
 }
 
@@ -946,4 +1008,92 @@ fn the_canvas_context_menu_defines_the_preview() {
     harness.button(MouseButton::Right, true);
     harness.frame();
     assert!(!harness.view.zone.is_menu_open());
+}
+
+/// The world bounds of what the program draws for `object`.
+fn drawn_bounds(program: &koebi_doc::eval::Program, object: koebi_doc::NodeId) -> koebi_geom::Rect {
+    program
+        .steps()
+        .iter()
+        .find_map(|step| match step {
+            koebi_doc::eval::Step::Draw(draw) if draw.object == Some(object) => {
+                Some(draw.outline.bounds())
+            }
+            _ => None,
+        })
+        .expect("the object is drawn")
+}
+
+#[test]
+fn a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip(
+        "a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it",
+    ) else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    // A page holding a rectangle, nothing selected.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let rectangle = koebi_doc::ops::add_shape(
+        &mut document,
+        page.stack,
+        koebi_doc::ops::Shape::Rectangle(Vector::new(120.0, 80.0)),
+    )
+    .unwrap();
+    document.reset_history();
+    harness.session = Session::new(document);
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    let program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    offscreen.program = std::sync::Arc::clone(&program);
+    offscreen.render(&mut harness);
+    offscreen.render(&mut harness);
+    // A click on the rectangle: the canvas answers before the next frame, which selects it.
+    // Near its corner away from the palette, inside it and on the page.
+    let bounds = drawn_bounds(&program, rectangle);
+    let inside = Point::new(bounds.max.x - 10.0, bounds.max.y - 10.0);
+    let at = harness.view.to_screen_f32(harness.area(), inside);
+    harness.move_to(at);
+    harness.button(MouseButton::Left, true);
+    harness.button(MouseButton::Left, false);
+    offscreen.render(&mut harness);
+    harness.frame();
+    assert_eq!(harness.session.selection().objects(), [rectangle]);
+    assert_eq!(harness.session.selection().active(), Some(rectangle));
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Select")
+    );
+    // Every viewport shows its contour, the active one's.
+    let mut overlay = crate::selection::SelectionOverlay::default();
+    offscreen.program = overlay.program(
+        &program,
+        harness.session.selection(),
+        harness.session.document().focus_revision(),
+        crate::selection::SelectionStyle::resolve(&harness.design),
+    );
+    assert_golden(&offscreen.settled(&mut harness), "viewport_selected");
+    // A click on the page beside it deselects everything.
+    let beside = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(280.0, 200.0));
+    harness.move_to(beside);
+    harness.button(MouseButton::Left, true);
+    harness.button(MouseButton::Left, false);
+    offscreen.render(&mut harness);
+    harness.frame();
+    assert!(harness.session.selection().is_empty());
+    // A click on the palette chooses its tool and selects nothing.
+    let palette = palette::rect(harness.area(), 1, harness.style().palette);
+    harness.move_to(palette.center());
+    harness.button(MouseButton::Left, true);
+    harness.button(MouseButton::Left, false);
+    offscreen.render(&mut harness);
+    harness.frame();
+    assert!(harness.session.selection().is_empty());
+    assert_eq!(
+        harness.session.context().tools.last(Mode::Object),
+        Some("select")
+    );
+    gpu.assert_no_validation_errors();
 }

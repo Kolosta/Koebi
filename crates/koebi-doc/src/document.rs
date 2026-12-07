@@ -5,6 +5,10 @@
 //! makes it one undo step; cancelling it reverts its edits. A continuous gesture (a drag, a
 //! slider) keeps one transaction open: setting the same thing again keeps only the first
 //! inverse, so that undoing goes back to before the gesture in one step.
+//!
+//! An operation that runs inside an open transaction (an operation within a gesture) takes a
+//! *savepoint*: released, its edits stay in the transaction; rolled back, exactly its own edits
+//! are reverted, and the transaction goes on.
 
 use std::collections::VecDeque;
 
@@ -12,6 +16,7 @@ use crate::collection::{CollectionId, Collections};
 use crate::edit::{self, Edit, EditError, PlacedLink};
 use crate::graph::{Graph, KindRef, Link, LinkId, NodeId, SocketRef};
 use crate::kind::NodeKind;
+use crate::session::{Focus, Mode, Selection};
 
 /// How many steps the history keeps by default (Settings › General).
 pub const HISTORY: usize = 256;
@@ -27,16 +32,31 @@ pub struct Transaction {
     marks_changed: bool,
 }
 
+/// The edits applied since a savepoint, with how many inverses the transaction held then.
+#[derive(Clone, Debug, PartialEq)]
+struct Savepoint {
+    /// Every inverse since the savepoint, in the order to apply them.
+    revert: Vec<Edit>,
+    /// The length of the transaction's inverses when it was taken.
+    recorded: usize,
+}
+
 /// A document: a graph, collections and their history.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     graph: Graph,
     collections: Collections,
+    /// The mode and the selection.
+    focus: Focus,
     open: Option<Transaction>,
+    /// Savepoints within the open transaction, innermost last.
+    savepoints: Vec<Savepoint>,
     undo: VecDeque<Transaction>,
     redo: Vec<Transaction>,
     limit: usize,
     changed: bool,
+    /// Advanced by every edit applied, undone, redone or rolled back.
+    revision: u64,
 }
 
 impl Default for Document {
@@ -51,11 +71,14 @@ impl Document {
         Self {
             graph: Graph::new(),
             collections: Collections::default(),
+            focus: Focus::default(),
             open: None,
+            savepoints: Vec::new(),
             undo: VecDeque::new(),
             redo: Vec::new(),
             limit: HISTORY,
             changed: false,
+            revision: 0,
         }
     }
 
@@ -77,6 +100,58 @@ impl Document {
     /// Its collections.
     pub const fn collections(&self) -> &Collections {
         &self.collections
+    }
+
+    /// The mode.
+    pub const fn mode(&self) -> Mode {
+        self.focus.mode
+    }
+
+    /// The selection.
+    pub const fn selection(&self) -> &Selection {
+        &self.focus.selection
+    }
+
+    /// The revision of the whole document: it changes with every edit applied, undone, redone
+    /// or rolled back, selection and mode included. What shows any part of the document draws
+    /// again when it changes.
+    pub const fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The revision of the mode and the selection: it changes whenever either does, undone and
+    /// redone included.
+    pub const fn focus_revision(&self) -> u64 {
+        self.focus.revision
+    }
+
+    /// Replaces the selection: in the open transaction, or as a step named `label` that does
+    /// not mark the document as changed. Nothing happens when it is the same.
+    pub(crate) fn select(&mut self, selection: Selection, label: &str) {
+        if self.focus.selection != selection {
+            self.view_step(Edit::Select(Box::new(selection)), label);
+        }
+    }
+
+    /// Changes the mode, as [`Document::select`] changes the selection.
+    pub(crate) fn set_mode(&mut self, mode: Mode) {
+        if self.focus.mode != mode {
+            self.view_step(Edit::SetMode(mode), "Mode");
+        }
+    }
+
+    /// Applies a selection or mode edit: in the open transaction, or as a step of its own that
+    /// does not mark the document as changed.
+    fn view_step(&mut self, edit: Edit, label: &str) {
+        let own = self.open.is_none();
+        if own {
+            self.begin_view(label);
+        }
+        // Selection and mode edits always apply: there is no error to report.
+        self.apply(edit).ok();
+        if own {
+            self.commit();
+        }
     }
 
     /// The graph, for what edits do not cover: fresh ids, and node values made before they are
@@ -160,8 +235,20 @@ impl Document {
             self.begin("Edit");
         }
         let target = edit.target();
-        let result = edit::apply(&mut self.graph, &mut self.collections, edit);
+        let result = edit::apply(
+            &mut self.graph,
+            &mut self.collections,
+            &mut self.focus,
+            edit,
+        );
+        if result.is_ok() {
+            self.revision += 1;
+        }
         if let (Ok(inverse), Some(open)) = (&result, &mut self.open) {
+            // A savepoint keeps every inverse, to revert its own edits exactly.
+            if let Some(savepoint) = self.savepoints.last_mut() {
+                savepoint.revert.insert(0, inverse.clone());
+            }
             // A gesture setting the same thing again: the first inverse already reverts it.
             let again = target.is_some() && open.revert.iter().any(|e| e.target() == target);
             if !again {
@@ -179,8 +266,55 @@ impl Document {
         self.open.is_some()
     }
 
+    /// Takes a savepoint in the open transaction. False when none is open.
+    pub(crate) fn savepoint(&mut self) -> bool {
+        let Some(open) = &self.open else {
+            return false;
+        };
+        self.savepoints.push(Savepoint {
+            revert: Vec::new(),
+            recorded: open.revert.len(),
+        });
+        true
+    }
+
+    /// Keeps the edits since the last savepoint in the transaction.
+    pub(crate) fn release(&mut self) {
+        if let Some(savepoint) = self.savepoints.pop()
+            && let Some(outer) = self.savepoints.last_mut()
+        {
+            // Newer inverses first: the inner ones go before the outer one's.
+            let older = core::mem::take(&mut outer.revert);
+            outer.revert = savepoint.revert;
+            outer.revert.extend(older);
+        }
+    }
+
+    /// Reverts exactly the edits since the last savepoint; the transaction goes on.
+    pub(crate) fn rollback(&mut self) {
+        let Some(savepoint) = self.savepoints.pop() else {
+            return;
+        };
+        for edit in savepoint.revert {
+            // Inverses of edits that applied always apply: the document is as they left it.
+            edit::apply(
+                &mut self.graph,
+                &mut self.collections,
+                &mut self.focus,
+                edit,
+            )
+            .expect("an inverse applies to the document its edit left");
+            self.revision += 1;
+        }
+        if let Some(open) = &mut self.open {
+            let added = open.revert.len().saturating_sub(savepoint.recorded);
+            open.revert.drain(..added);
+        }
+    }
+
     /// Ends the open transaction as one undo step, if it changed anything.
     pub fn commit(&mut self) {
+        self.savepoints.clear();
         let Some(transaction) = self.open.take() else {
             return;
         };
@@ -197,6 +331,7 @@ impl Document {
 
     /// Ends the open transaction by reverting its edits.
     pub fn cancel(&mut self) {
+        self.savepoints.clear();
         if let Some(transaction) = self.open.take() {
             self.toggle(transaction);
         }
@@ -233,8 +368,14 @@ impl Document {
         let mut back = Vec::with_capacity(transaction.revert.len());
         for edit in transaction.revert {
             // Inverses of edits that applied always apply: the document is as they left it.
-            let inverse = edit::apply(&mut self.graph, &mut self.collections, edit)
-                .expect("an inverse applies to the document its edit left");
+            let inverse = edit::apply(
+                &mut self.graph,
+                &mut self.collections,
+                &mut self.focus,
+                edit,
+            )
+            .expect("an inverse applies to the document its edit left");
+            self.revision += 1;
             back.insert(0, inverse);
         }
         Transaction {

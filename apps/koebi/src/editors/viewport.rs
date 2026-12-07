@@ -29,22 +29,45 @@ use koebi_input::{
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
 use koebi_ui::{
-    Amount, BarLayout, Button, MenuItem, MenuState, Placement, PointerButton, Ui, WidgetId,
+    Amount, BarLayout, Button, CursorGlyph, MenuItem, MenuState, Placement, PointerButton, Ui,
+    VirtualCursor, WidgetId,
 };
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
+use crate::tools::palette::{self, PaletteStyle};
+use crate::tools::{self, CanvasInput, Tool, ToolMemory};
 
 mod rulers;
 mod zone;
 
 use koebi_doc::file::PreviewZone;
+use koebi_doc::{Mode, Session};
 use rulers::{RulerStyle, Units};
 pub(crate) use zone::{ACTIONS as ZONE_ACTIONS, PREVIEW_ZONE};
 use zone::{ZoneStyle, ZoneTool};
 
 /// The viewport's canvas: its keys apply where the pointer is over one.
 pub(crate) const VIEWPORT: Context = Context::new("viewport");
+
+/// The canvas in Object mode: the keys that select, transform and add objects.
+pub(crate) const OBJECT_MODE: Context = Context::new("viewport.object-mode");
+
+/// The canvas in Edit mode: the keys that edit the points and handles of paths.
+pub(crate) const EDIT_MODE: Context = Context::new("viewport.edit-mode");
+
+/// The canvas in Line Mark mode: the keys that place and edit marks along lines.
+pub(crate) const LINE_MARK_MODE: Context = Context::new("viewport.line-mark-mode");
+
+/// The context of the canvas in `mode`, inside [`VIEWPORT`]: the mode's keys apply over the
+/// canvas, and its tools' within it.
+pub(crate) const fn mode_context(mode: Mode) -> Context {
+    match mode {
+        Mode::Object => OBJECT_MODE,
+        Mode::Edit => EDIT_MODE,
+        Mode::LineMark => LINE_MARK_MODE,
+    }
+}
 
 /// The wheel turned `direction`, without a modifier.
 const fn wheel(direction: WheelDirection) -> Shortcut {
@@ -275,6 +298,9 @@ struct Style {
     frame_duration: Duration,
     frame_easing: CubicBezier,
     zone: ZoneStyle,
+    palette: PaletteStyle,
+    /// How near an object's edge a click finds it, in logical pixels.
+    reach: f32,
 }
 
 impl Style {
@@ -313,6 +339,8 @@ impl Style {
             pan_step: f64::from(design.get(component::VIEWPORT_PAN_STEP).max(1.0)),
             frame_duration: design.get(component::VIEWPORT_FRAME_DURATION),
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
+            palette: PaletteStyle::resolve(design),
+            reach: design.get(component::VIEWPORT_SELECTION_REACH),
             zone: ZoneStyle {
                 shade: design.get(component::VIEWPORT_ZONE_SHADE),
                 edge: design.get(component::VIEWPORT_ZONE_EDGE),
@@ -340,10 +368,11 @@ struct Motion {
 }
 
 /// What holds the canvas while it is dragged: the buttons down and the key held when the drag
-/// started, and where the pointer was in the last frame.
+/// started, and the cursor it follows, wrapped in the canvas (ADR 0032): the pan never stops
+/// at an edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grip {
-    at: Vec2,
+    cursor: VirtualCursor,
     buttons: [bool; 3],
     key: Option<Key>,
 }
@@ -378,6 +407,8 @@ pub(crate) struct View {
     area: Rect,
     /// The canvas's context menu and the preview zone tool.
     zone: ZoneTool,
+    /// What the tools remember in this viewport.
+    tools: ToolMemory,
 }
 
 impl Default for View {
@@ -397,6 +428,7 @@ impl Default for View {
             overlays: MenuState::new(),
             area: Rect::ZERO,
             zone: ZoneTool::default(),
+            tools: ToolMemory::default(),
         }
     }
 }
@@ -577,6 +609,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) page: Option<koebi_geom::Rect>,
     /// The document's generation: another document is framed anew.
     pub(crate) generation: u64,
+    /// The session: its mode's and tool's keys apply over the canvas, and tools edit it.
+    pub(crate) session: &'a mut Session,
     /// What the document's preview shows.
     pub(crate) zone: PreviewZone,
     /// The window, where the canvas's context menu may open.
@@ -619,20 +653,78 @@ pub(crate) fn show(
         // The zone tool, while it runs, takes the canvas's gestures.
         let mut tool = core::mem::take(&mut view.zone);
         let mut chosen = None;
-        if tool.is_editing() {
-            chosen = tool.edit(ui, area, view, &style.zone);
-        } else {
-            handle_input(ui, rect, area, view, &style, shown.page);
+        // The canvas, where the mode's keys apply, and inside them the tool's.
+        let mode = shown.session.mode();
+        // A tool's shortcut, over the canvas in its mode, makes it the tool in use.
+        for candidate in tools::tools_of(mode) {
+            if ui.triggered(candidate.action()) {
+                tools::choose(shown.session, candidate);
+            }
         }
-        draw_canvas(ui, area, view, &style, &mut shown);
-        tool.draw(ui, area, view, &style.zone);
+        let current = tools::current(shown.session);
+        let palette_rect = palette::rect(area, tools::tools_of(mode).count(), style.palette);
+        ui.zone(area, mode_context(mode), |ui| {
+            if tool.is_editing() {
+                chosen = tool.edit(ui, area, view, &style.zone);
+            } else {
+                handle_input(ui, rect, area, view, &style, shown.page);
+                if let Some(current) = current {
+                    ui.zone(area, current.context(), |ui| {
+                        use_tool(ui, current, area, palette_rect, view, &style, &mut shown);
+                    });
+                }
+            }
+            draw_canvas(ui, area, view, &style, &mut shown);
+            tool.draw(ui, area, view, &style.zone);
+            if !tool.is_editing() {
+                palette::show(ui, id.with(1), area, shown.session, style.palette);
+            }
+        });
         rulers::draw(ui, id, rect, area, view, &style.rulers);
         if chosen.is_none() {
             chosen = tool.menu(ui, id, area, shown.window, shown.page, shown.zone);
         }
+        // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
+        if let Some(grip) = view.grip {
+            ui.cursor_glyph(CursorGlyph::Move, grip.cursor, area);
+        }
         view.zone = tool;
         chosen
     })
+}
+
+/// Lets the tool in use answer the canvas's input.
+fn use_tool(
+    ui: &mut Ui<'_>,
+    current: &'static dyn Tool,
+    area: Rect,
+    palette: Rect,
+    view: &mut View,
+    style: &Style,
+    shown: &mut Shown<'_>,
+) {
+    let scale = ui.scale_factor();
+    let Some((_, snapped)) = view.canvas(area, scale) else {
+        return;
+    };
+    // The target's pixels start at the snapped area's corner.
+    let pixel_at = |point: Vec2| {
+        [
+            f64::from((point.x - snapped.min.x) * scale),
+            f64::from((point.y - snapped.min.y) * scale),
+        ]
+    };
+    let mut canvas = CanvasInput {
+        editor: shown.editor,
+        area,
+        blocked: palette,
+        pixel_at: &pixel_at,
+        reach: f64::from(style.reach * scale),
+        views: shown.views,
+        session: shown.session,
+        memory: &mut view.tools,
+    };
+    current.canvas(ui, &mut canvas);
 }
 
 /// The zoom factor of one trigger of Zoom In (`inward`) or Zoom Out.
@@ -674,14 +766,14 @@ fn handle_input(
             || grip
                 .key
                 .is_some_and(|key| input.keys_held().any(|held| held == key));
-        match (held, pointer) {
-            (true, Some(point)) => {
-                view.pan(wide(grip.at) - wide(point));
-                view.grip = Some(Grip { at: point, ..grip });
-                ui.hold_pointer();
-            }
-            (true, None) => ui.hold_pointer(),
-            (false, _) => view.grip = None,
+        if held {
+            let mut cursor = grip.cursor;
+            let motion = ui.wrap_pointer(&mut cursor, area);
+            view.pan(-wide(motion));
+            view.grip = Some(Grip { cursor, ..grip });
+            ui.hold_pointer();
+        } else {
+            view.grip = None;
         }
     }
     // Two fingers or more on the canvas: it follows their middle and their spread.
@@ -704,7 +796,7 @@ fn handle_input(
         view.motion = None;
         let buttons = BUTTONS.map(|button| input.is_button_down(button));
         view.grip = Some(Grip {
-            at: point,
+            cursor: VirtualCursor::new(point),
             buttons,
             // A key starts the drag only when no button is down.
             key: if buttons.contains(&true) {

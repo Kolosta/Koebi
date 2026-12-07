@@ -34,13 +34,16 @@ mod gpu;
 mod interface;
 mod language;
 mod messages;
+mod operations;
 mod options;
 mod overlay;
 mod preferences;
 mod preview;
 mod saved;
+mod selection;
 mod settings;
 mod status;
+mod tools;
 mod window;
 
 pub use koebi_platform::exit_code;

@@ -14,6 +14,7 @@ use koebi_ui::{
 
 use crate::actions;
 use crate::files::RECENT;
+use crate::operations;
 
 /// Mobile platforms show one window.
 const MULTIPLE_WINDOWS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
@@ -36,6 +37,8 @@ pub(crate) struct WindowView<'a> {
     pub(crate) maximize: MaximizeButtonState,
     /// The names of the recent documents, the latest first, for the File menu.
     pub(crate) recent: &'a [String],
+    /// Whether Undo and Redo can run, for the Edit menu.
+    pub(crate) history: (bool, bool),
 }
 
 /// What the bar asks of the application, applied after the frame.
@@ -71,6 +74,8 @@ pub(crate) enum AppCommand {
     ClearRecent,
     /// The question about the document's changes was answered with this button.
     Answer(usize),
+    /// Runs the operation of this action ([`crate::operations`]).
+    Operation(&'static str),
 }
 
 /// The text of the shortcuts the menus show, read when the keymap changes rather than at every
@@ -84,6 +89,8 @@ pub(crate) struct ShortcutLabels {
     open: String,
     save: String,
     save_as: String,
+    undo: String,
+    redo: String,
 }
 
 impl ShortcutLabels {
@@ -103,6 +110,8 @@ impl ShortcutLabels {
             open: first(actions::OPEN.id),
             save: first(actions::SAVE.id),
             save_as: first(actions::SAVE_AS.id),
+            undo: first(operations::UNDO.id),
+            redo: first(operations::REDO.id),
         }
     }
 }
@@ -203,10 +212,8 @@ impl AppChrome {
         let recent_count = view.recent.len().min(RECENT);
         let file = file_items(&recent[..recent_count + 2], labels);
         let state = view.state;
-        let edit = [with_shortcut(
-            MenuItem::action(tr("Settings")).icon(koebi_icons::actions::SETTINGS),
-            &labels.settings,
-        )];
+        let (undo, redo) = view.history;
+        let edit = edit_items(undo, redo, labels);
         let window = window_items(state, labels);
         let entries = [
             MenuBarEntry {
@@ -246,6 +253,29 @@ impl AppChrome {
             maximize,
         });
     }
+}
+
+/// The Edit menu: Undo and Redo, enabled when they can run, then the settings.
+fn edit_items(undo: bool, redo: bool, labels: &ShortcutLabels) -> [MenuItem<'_>; 4] {
+    [
+        with_shortcut(
+            MenuItem::action(tr("Undo"))
+                .icon(koebi_icons::actions::UNDO)
+                .enabled(undo),
+            &labels.undo,
+        ),
+        with_shortcut(
+            MenuItem::action(tr("Redo"))
+                .icon(koebi_icons::actions::REDO)
+                .enabled(redo),
+            &labels.redo,
+        ),
+        MenuItem::Separator,
+        with_shortcut(
+            MenuItem::action(tr("Settings")).icon(koebi_icons::actions::SETTINGS),
+            &labels.settings,
+        ),
+    ]
 }
 
 /// The Window menu: windows of the same document, another instance, fullscreen.
@@ -320,7 +350,9 @@ fn command_of(menu: usize, path: &[usize], recent: usize) -> Option<AppCommand> 
         (0, [4]) => Some(AppCommand::Save),
         (0, [5]) => Some(AppCommand::SaveAs),
         (0, [7]) => Some(AppCommand::Quit),
-        (1, [0]) => Some(AppCommand::OpenSettings),
+        (1, [0]) => Some(AppCommand::Operation(operations::UNDO.id)),
+        (1, [1]) => Some(AppCommand::Operation(operations::REDO.id)),
+        (1, [3]) => Some(AppCommand::OpenSettings),
         (2, [0]) => Some(AppCommand::NewWindow),
         (2, [1]) => Some(AppCommand::NewMainWindow),
         (2, [2]) => Some(AppCommand::NewInstance),
@@ -373,6 +405,46 @@ mod tests {
         }
         // The separator asks for nothing.
         assert_eq!(command_of(2, &[3], 0), None);
+    }
+
+    /// Each item's label and whether it is enabled; `None` for separators.
+    fn states<'a>(items: &[MenuItem<'a>]) -> Vec<Option<(&'a str, bool)>> {
+        items
+            .iter()
+            .map(|item| match item {
+                MenuItem::Action(action) => Some((action.label, action.enabled)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_edit_menu_runs_undo_and_redo_when_they_can_run() {
+        let mut keymap = Keymap::new(&actions::GROUPS).unwrap();
+        let labels = ShortcutLabels::read(&keymap);
+        assert!(labels.undo.ends_with('Z'), "{}", labels.undo);
+        assert!(labels.redo.contains("Shift"), "{}", labels.redo);
+        assert_eq!(
+            states(&edit_items(true, false, &labels)),
+            [
+                Some(("Undo", true)),
+                Some(("Redo", false)),
+                None,
+                Some(("Settings", true))
+            ]
+        );
+        assert_eq!(
+            command_of(1, &[0], 0),
+            Some(AppCommand::Operation(operations::UNDO.id))
+        );
+        assert_eq!(
+            command_of(1, &[1], 0),
+            Some(AppCommand::Operation(operations::REDO.id))
+        );
+        assert_eq!(command_of(1, &[2], 0), None);
+        assert_eq!(command_of(1, &[3], 0), Some(AppCommand::OpenSettings));
+        keymap.set_shortcuts(operations::UNDO.id, &[]).unwrap();
+        assert_eq!(ShortcutLabels::read(&keymap).undo, "");
     }
 
     #[test]

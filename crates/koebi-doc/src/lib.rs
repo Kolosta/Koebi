@@ -49,6 +49,7 @@ pub mod kind;
 pub mod kinds;
 pub mod marks;
 pub mod ops;
+pub mod session;
 pub mod transforms;
 pub mod value;
 
@@ -61,6 +62,7 @@ pub use graph::{
     SocketRef,
 };
 pub use kind::{Family, In, Initial, InputDecl, Kind, NodeKind, Out, OutputDecl, Registry};
+pub use session::{Mode, Selection, Session};
 pub use value::{
     BlendMode, Conversion, EnumKind, Geometry, InstancedLayout, PatternAnchor, PatternClip,
     Quantity, ScatterMode, Socket, SocketEnum, SocketType, SocketValue, Stored, StrokeAlign,

@@ -109,6 +109,23 @@ msgid "Viewport"
 msgstr "Vue"
 
 #: apps/koebi/src/actions.rs
+msgid "Object Mode"
+msgstr "Mode Objet"
+
+#: apps/koebi/src/actions.rs
+msgid "Edit Mode"
+msgstr "Mode Édition"
+
+#: apps/koebi/src/actions.rs
+msgid "Line Mark Mode"
+msgstr "Mode Marques de ligne"
+
+#: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select Tool"
+msgstr "Outil Sélection"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -232,12 +249,25 @@ msgstr "Fichier"
 #: apps/koebi/src/chrome.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations.rs
 msgid "Edit"
 msgstr "Édition"
 
 #: apps/koebi/src/chrome.rs
 msgid "Window"
 msgstr "Fenêtre"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/operations.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Undo"
+msgstr "Annuler"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/operations.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Redo"
+msgstr "Rétablir"
 
 #: apps/koebi/src/chrome.rs
 msgid "New Window"
@@ -1243,6 +1273,40 @@ msgstr ""
 #: apps/koebi/src/interface.rs
 msgid "{document} (changed)"
 msgstr "{document} (modifié)"
+
+#: apps/koebi/src/operations.rs
+msgid "Undoes the last change of the document, of the selection or of the mode."
+msgstr ""
+"Annule la dernière modification du document, de la sélection "
+"ou du mode."
+
+#: apps/koebi/src/operations.rs
+msgid "Redoes the last change undone."
+msgstr "Rétablit la dernière modification annulée."
+
+#: apps/koebi/src/operations.rs
+msgid "Select All"
+msgstr "Tout sélectionner"
+
+#: apps/koebi/src/operations.rs
+msgid "Selects every object of the document; the active one stays."
+msgstr "Sélectionne tous les objets du document ; l'objet actif le reste."
+
+#: apps/koebi/src/operations.rs
+msgid "Deselect All"
+msgstr "Tout désélectionner"
+
+#: apps/koebi/src/operations.rs
+msgid "Deselects every object."
+msgstr "Désélectionne tous les objets."
+
+#: apps/koebi/src/operations.rs
+msgid "Undone: {step}."
+msgstr "Annulé : {step}."
+
+#: apps/koebi/src/operations.rs
+msgid "Redone: {step}."
+msgstr "Rétabli : {step}."
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -2610,6 +2674,34 @@ msgstr "Thème actuel"
 msgid "Themes"
 msgstr "Thèmes"
 
+#: apps/koebi/src/tools/select.rs
+msgid "Clicks select objects: the Select tool."
+msgstr "Les clics sélectionnent des objets : l'outil Sélection."
+
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "Sélectionner"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer alone, or makes it active "
+"when it is selected; over nothing, deselects everything."
+msgstr ""
+"Sélectionne seul l'objet sous le pointeur, ou le rend actif "
+"s'il est sélectionné ; sur le vide, désélectionne tout."
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr "Étendre la sélection"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
+msgstr ""
+"Sélectionne aussi l'objet sous le pointeur, le rend actif s'il "
+"est sélectionné, ou le désélectionne s'il est l'objet actif."
+
 #: apps/koebi/src/window.rs
 msgid "Don't Save"
 msgstr "Ne pas enregistrer"
@@ -3450,16 +3542,8 @@ msgid "Replaces the selection with the clipboard's text."
 msgstr "Remplace la sélection par le texte du presse-papiers."
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Undo"
-msgstr "Annuler"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Undoes the last change to the text being edited."
 msgstr "Annule la dernière modification du texte en cours d'édition."
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Redo"
-msgstr "Rétablir"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Redoes the last change undone in the text being edited."
