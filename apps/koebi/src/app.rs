@@ -1385,6 +1385,7 @@ fn file_reason(error: &FileError) -> &'static str {
         }
         FileError::Damaged(_) => tr("the file is damaged."),
         FileError::MissingGraph => tr("it holds no document."),
+        FileError::Unreadable(_) => tr("the file cannot be read."),
     }
 }
 

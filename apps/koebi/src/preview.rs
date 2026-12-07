@@ -175,56 +175,6 @@ impl Readback {
     }
 }
 
-/// `rgba` (straight alpha), `width` × `height` pixels, shrunk to fit in a square of `size`
-/// pixels by averaging the pixels each one covers, weighted by their alpha. An image that
-/// already fits comes back as it is.
-pub(crate) fn shrink(width: u32, height: u32, rgba: &[u8], size: u32) -> (u32, u32, Vec<u8>) {
-    let size = size.max(1);
-    if width <= size && height <= size {
-        return (width, height, rgba.to_vec());
-    }
-    let scale = f64::from(size) / f64::from(width.max(height));
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "at most `size` pixels"
-    )]
-    let fit = |length: u32| ((f64::from(length) * scale).round() as u32).clamp(1, size);
-    let (out_width, out_height) = (fit(width), fit(height));
-    let mut out = Vec::with_capacity((out_width * out_height * 4) as usize);
-    let span = |index: u32, out: u32, length: u32| {
-        let start = u64::from(index) * u64::from(length) / u64::from(out);
-        let end = (u64::from(index + 1) * u64::from(length) / u64::from(out)).max(start + 1);
-        start..end.min(u64::from(length))
-    };
-    for y in 0..out_height {
-        for x in 0..out_width {
-            let (mut sum, mut alpha, mut count) = ([0_u64; 3], 0_u64, 0_u64);
-            for sy in span(y, out_height, height) {
-                for sx in span(x, out_width, width) {
-                    let at = usize::try_from((sy * u64::from(width) + sx) * 4).unwrap_or(0);
-                    let pixel = &rgba[at..at + 4];
-                    let a = u64::from(pixel[3]);
-                    for (channel, value) in sum.iter_mut().zip(pixel) {
-                        *channel += u64::from(*value) * a;
-                    }
-                    alpha += a;
-                    count += 1;
-                }
-            }
-            let channel =
-                |value: u64| u8::try_from((value + alpha / 2) / alpha.max(1)).unwrap_or(u8::MAX);
-            out.extend_from_slice(&[
-                channel(sum[0]),
-                channel(sum[1]),
-                channel(sum[2]),
-                u8::try_from((alpha + count / 2) / count.max(1)).unwrap_or(u8::MAX),
-            ]);
-        }
-    }
-    (out_width, out_height, out)
-}
-
 /// Writes the preview of the document `input` to the PNG `output`, shrunk to fit in a square
 /// of `size` pixels: what the systems' file browsers show.
 ///
@@ -232,13 +182,17 @@ pub(crate) fn shrink(width: u32, height: u32, rgba: &[u8], size: u32) -> (u32, u
 ///
 /// When the document cannot be read, holds no preview, or the image cannot be written.
 pub(crate) fn thumbnail(input: &Path, output: &Path, size: u32) -> Result<(), String> {
-    let bytes = std::fs::read(input).map_err(|error| format!("{}: {error}", input.display()))?;
-    let png = koebi_doc::file::read_preview(&bytes)
+    // The preview alone is read: a large document costs no more than a small one.
+    let mut file = std::io::BufReader::new(
+        std::fs::File::open(input).map_err(|error| format!("{}: {error}", input.display()))?,
+    );
+    let png = koebi_doc::file::read_preview_from(&mut file)
         .map_err(|error| format!("{}: {error}", input.display()))?
         .ok_or_else(|| format!("{} holds no preview", input.display()))?;
     let (width, height, rgba) =
-        koebi_image::decode_png(png).map_err(|error| format!("{}: {error}", input.display()))?;
-    let (width, height, rgba) = shrink(width, height, &rgba, size);
+        koebi_image::decode_png(&png).map_err(|error| format!("{}: {error}", input.display()))?;
+    let (width, height, rgba) = koebi_image::shrink(width, height, &rgba, size)
+        .map_err(|error| format!("{}: {error}", input.display()))?;
     let png = koebi_image::encode_png(width, height, &rgba).map_err(|error| error.to_string())?;
     crate::saved::write_atomically(output, &png, None)
         .map_err(|error| format!("{}: {error}", output.display()))
@@ -309,22 +263,6 @@ mod tests {
         assert_eq!(&bytes[..4], &[255, 255, 255, 255]);
         assert_eq!(&bytes[4..8], &[0, 0, 0, 0]);
         assert_eq!(&bytes[8..12], &[255, 0, 0, 128]);
-    }
-
-    #[test]
-    fn thumbnails_shrink_by_averaging_and_keep_small_images() {
-        // 4 × 2: the left half red, the right half transparent.
-        let red = [255, 0, 0, 255];
-        let clear = [0, 0, 0, 0];
-        let rgba: Vec<u8> = [red, red, clear, clear, red, red, clear, clear].concat();
-        let (width, height, out) = shrink(4, 2, &rgba, 2);
-        assert_eq!((width, height), (2, 1));
-        // Transparent pixels add no color: red stays red, at its coverage.
-        assert_eq!(&out[..4], &[255, 0, 0, 255]);
-        assert_eq!(&out[4..], &[0, 0, 0, 0]);
-        assert_eq!(shrink(4, 2, &rgba, 8), (4, 2, rgba.clone()));
-        let (width, height, _) = shrink(4, 2, &rgba, 1);
-        assert_eq!((width, height), (1, 1));
     }
 
     #[test]

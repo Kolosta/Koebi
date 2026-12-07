@@ -7,7 +7,10 @@
 //!   type as `Content Type`, and the `ProgID` under `OpenWithProgids`, so that *Open with* lists
 //!   the application even when another one is the default;
 //! - `<ProgID>`: the type's name, its icon (`DefaultIcon`, a resource of the executable) and the
-//!   command that opens a document (`shell\open\command`).
+//!   command that opens a document (`shell\open\command`);
+//! - with a thumbnail provider, `CLSID\<class id>\InprocServer32` naming its DLL (in the
+//!   apartment threading model), and `.<extension>\ShellEx\<IThumbnailProvider>` naming its
+//!   class id: Explorer then draws the documents' thumbnails with it.
 //!
 //! [`register_document_type`] writes only the values that differ, so that it can run at each
 //! launch: the executable that ran last opens the documents. [`unregister_document_type`]
@@ -116,7 +119,24 @@ pub struct DocumentType<'a> {
     pub mime_type: &'a str,
     /// The number of its icon's group among the executable's resources.
     pub icon: u16,
+    /// The COM server drawing its documents' thumbnails, if it has one.
+    pub thumbnails: Option<ThumbnailProvider<'a>>,
 }
+
+/// A COM in-process server drawing the thumbnails of a type's documents in Explorer
+/// (`IThumbnailProvider`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThumbnailProvider<'a> {
+    /// Its class id, as the registry writes it: `{8B54E760-…}`.
+    pub clsid: &'a str,
+    /// What the registry names it.
+    pub name: &'a str,
+    /// Its DLL. `None` when there is none to register: a registration made before is removed.
+    pub library: Option<&'a Path>,
+}
+
+/// The interface id of `IThumbnailProvider`, the `ShellEx` key naming a type's thumbnailer.
+const THUMBNAIL_HANDLER: &str = "{e357fccd-a995-4576-b01f-234630154e96}";
 
 /// Makes `executable` open the documents of `document_type` for the current user, shown with
 /// its icon. Only the values that differ are written; returns whether any did, in which case
@@ -190,6 +210,56 @@ fn register_in(
     changed |= class
         .create("shell\\open\\command")?
         .set_string(None, &open_command(executable))?;
+    if let Some(provider) = document_type.thumbnails {
+        changed |= match provider.library {
+            Some(library) => register_thumbnails(root, &extension, &provider, library)?,
+            None => forget_thumbnails(root, &extension, &provider)?,
+        };
+    }
+    Ok(changed)
+}
+
+/// Registers the thumbnail `provider`, its DLL `library`, for the type `extension`.
+fn register_thumbnails(
+    root: &Key,
+    extension: &Key,
+    provider: &ThumbnailProvider<'_>,
+    library: &Path,
+) -> Result<bool, PlatformError> {
+    let mut changed = false;
+    let class = root.create(&format!("CLSID\\{}", provider.clsid))?;
+    changed |= class.set_string(None, provider.name)?;
+    let server = class.create("InprocServer32")?;
+    changed |= server.set_string(None, &library.to_string_lossy())?;
+    changed |= server.set_string(Some("ThreadingModel"), "Apartment")?;
+    changed |= extension
+        .create(&format!("ShellEx\\{THUMBNAIL_HANDLER}"))?
+        .set_string(None, provider.clsid)?;
+    Ok(changed)
+}
+
+/// Removes the thumbnail `provider`'s class, and its place as the thumbnailer of the type
+/// `extension` unless another provider took it.
+fn forget_thumbnails(
+    root: &Key,
+    extension: &Key,
+    provider: &ThumbnailProvider<'_>,
+) -> Result<bool, PlatformError> {
+    let mut changed = root.delete_tree(&format!("CLSID\\{}", provider.clsid))?;
+    let handler = format!("ShellEx\\{THUMBNAIL_HANDLER}");
+    let ours = match extension.open(&handler)? {
+        Some(key) => key.string(None)?.as_deref() == Some(provider.clsid),
+        None => false,
+    };
+    if ours {
+        changed |= extension.delete_tree(&handler)?;
+    }
+    if let Some(shell) = extension.open("ShellEx")?
+        && shell.is_empty()?
+    {
+        drop(shell);
+        extension.delete_key("ShellEx")?;
+    }
     Ok(changed)
 }
 
@@ -197,8 +267,14 @@ fn unregister_in(root: &Key, document_type: &DocumentType<'_>) -> Result<bool, P
     let mut changed = root.delete_tree(document_type.prog_id)?;
     let name = format!(".{}", document_type.extension);
     let Some(extension) = root.open(&name)? else {
+        if let Some(provider) = document_type.thumbnails {
+            changed |= root.delete_tree(&format!("CLSID\\{}", provider.clsid))?;
+        }
         return Ok(changed);
     };
+    if let Some(provider) = document_type.thumbnails {
+        changed |= forget_thumbnails(root, &extension, &provider)?;
+    }
     if extension.string(None)?.as_deref() == Some(document_type.prog_id) {
         changed |= extension.delete_value(None)?;
     }
@@ -450,7 +526,22 @@ mod tests {
         name: "Koebi Document",
         mime_type: "application/x-koebi",
         icon: 2,
+        thumbnails: None,
     };
+
+    const CLSID: &str = "{8B54E760-531A-4E5B-87A1-D0F6D18DDB26}";
+
+    /// Koebi's type with its thumbnail provider, its DLL at `library`.
+    fn with_thumbnails(library: Option<&Path>) -> DocumentType<'_> {
+        DocumentType {
+            thumbnails: Some(ThumbnailProvider {
+                clsid: CLSID,
+                name: "Koebi thumbnail provider",
+                library,
+            }),
+            ..KOEBI
+        }
+    }
 
     /// A private registry hive in a scratch file, removed with it.
     struct Hive {
@@ -593,6 +684,60 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn the_thumbnail_provider_is_registered_beside_the_type() {
+        let hive = Hive::new("thumbnails");
+        let library = Path::new("C:\\Program Files\\Koebi\\koebi_thumbnails.dll");
+        let koebi = with_thumbnails(Some(library));
+        assert!(register_in(hive.root(), &koebi, EXE).unwrap());
+        let class = format!("CLSID\\{CLSID}");
+        assert_eq!(
+            hive.value(&class, None).as_deref(),
+            Some("Koebi thumbnail provider")
+        );
+        let server = format!("{class}\\InprocServer32");
+        assert_eq!(
+            hive.value(&server, None).as_deref(),
+            Some("C:\\Program Files\\Koebi\\koebi_thumbnails.dll")
+        );
+        assert_eq!(
+            hive.value(&server, Some("ThreadingModel")).as_deref(),
+            Some("Apartment")
+        );
+        let handler = format!(".koebi\\ShellEx\\{THUMBNAIL_HANDLER}");
+        assert_eq!(hive.value(&handler, None).as_deref(), Some(CLSID));
+        assert!(!register_in(hive.root(), &koebi, EXE).unwrap());
+        // Without its DLL, the provider is removed, and the type stays.
+        assert!(register_in(hive.root(), &with_thumbnails(None), EXE).unwrap());
+        assert!(hive.root().open(&class).unwrap().is_none());
+        assert!(hive.root().open(".koebi\\ShellEx").unwrap().is_none());
+        assert_eq!(
+            hive.value(".koebi", None).as_deref(),
+            Some("Kolosta.Koebi.Document")
+        );
+        assert!(!register_in(hive.root(), &with_thumbnails(None), EXE).unwrap());
+        // Unregistered with the type, it leaves nothing.
+        register_in(hive.root(), &koebi, EXE).unwrap();
+        assert!(unregister_in(hive.root(), &koebi).unwrap());
+        assert!(hive.root().open(".koebi").unwrap().is_none());
+        assert!(hive.root().open(&class).unwrap().is_none());
+    }
+
+    #[test]
+    fn another_thumbnailer_of_the_type_is_left_alone() {
+        let hive = Hive::new("other-thumbnailer");
+        register_in(hive.root(), &KOEBI, EXE).unwrap();
+        let handler = format!(".koebi\\ShellEx\\{THUMBNAIL_HANDLER}");
+        let other = "{00000000-1111-2222-3333-444444444444}";
+        hive.root()
+            .create(&handler)
+            .unwrap()
+            .set_string(None, other)
+            .unwrap();
+        assert!(unregister_in(hive.root(), &with_thumbnails(None)).unwrap());
+        assert_eq!(hive.value(&handler, None).as_deref(), Some(other));
     }
 
     #[test]

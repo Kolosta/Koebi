@@ -123,6 +123,8 @@ pub enum FileError {
     Damaged(String),
     /// It has no graph.
     MissingGraph,
+    /// Reading it failed, for the reason given.
+    Unreadable(String),
 }
 
 impl fmt::Display for FileError {
@@ -140,6 +142,7 @@ impl fmt::Display for FileError {
             ),
             Self::Damaged(what) => write!(f, "the file is damaged: {what}"),
             Self::MissingGraph => f.write_str("the file holds no document"),
+            Self::Unreadable(reason) => write!(f, "the file cannot be read: {reason}"),
         }
     }
 }
@@ -394,6 +397,19 @@ fn read_with(
 /// its checksum.
 pub fn read_preview(bytes: &[u8]) -> Result<Option<&[u8]>, FileError> {
     container::find(bytes, PREV)
+}
+
+/// The preview of the file `reader` reads, which seeks to it through the section table and
+/// reads nothing else: what a thumbnailer reading a large document from a stream needs.
+///
+/// # Errors
+///
+/// A [`FileError`] for a file that is not a Koebi document, ends early, cannot be read, or whose
+/// preview fails its checksum.
+pub fn read_preview_from(
+    reader: &mut (impl std::io::Read + std::io::Seek),
+) -> Result<Option<Vec<u8>>, FileError> {
+    container::find_in(reader, PREV)
 }
 
 #[cfg(test)]

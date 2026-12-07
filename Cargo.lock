@@ -52,6 +52,7 @@ dependencies = [
  "koebi-svg",
  "koebi-testkit",
  "koebi-text",
+ "koebi-thumbnails",
  "koebi-tokens",
  "koebi-ui",
  "koebi-workspace",
@@ -168,6 +169,14 @@ name = "koebi-text"
 version = "0.1.0"
 dependencies = [
  "koebi-core",
+]
+
+[[package]]
+name = "koebi-thumbnails"
+version = "0.1.0"
+dependencies = [
+ "koebi-doc",
+ "koebi-image",
 ]
 
 [[package]]

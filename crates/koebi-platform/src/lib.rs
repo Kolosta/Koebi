@@ -36,7 +36,9 @@ pub use app::{
     run_sdl_main,
 };
 #[cfg(windows)]
-pub use association::{DocumentType, register_document_type, unregister_document_type};
+pub use association::{
+    DocumentType, ThumbnailProvider, register_document_type, unregister_document_type,
+};
 pub use chrome::{ChromeInsets, MaximizeButtonState, WindowRegions};
 pub use cursor::{Cursor, CursorId, CursorImage, SystemCursor};
 pub use dialog::{DialogId, FileDialogAnswer, FileDialogKind, FileFilter};

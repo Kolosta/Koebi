@@ -1,0 +1,22 @@
+[package]
+name = "koebi-thumbnails"
+description = "Explorer's thumbnails of .koebi documents: a COM in-process server (Windows), drawing the preview each document carries."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lib]
+# The DLL Explorer loads (`koebi_thumbnails.dll`), and the library the application reads the
+# provider's class id from.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+koebi-doc.workspace = true
+koebi-image.workspace = true
+
+[lints]
+workspace = true

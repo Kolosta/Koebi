@@ -4,15 +4,19 @@
 //!   carry, the golden images of tests and the platforms' icon files. The decoder reads what
 //!   other tools write in this format (every deflate block type, any row filter) and refuses
 //!   damaged data with a [`PngError`], never more data than the image holds.
+//! - [`shrink`]: an image fitted into a square by averaging, weighted by alpha: the thumbnails
+//!   of `koebi --thumbnail` and of Explorer.
 //!
 //! Images of the canvas (#20) will add pixel formats here.
 
 mod deflate;
 mod png;
+mod resize;
 
 use std::fmt;
 
 pub use png::{decode_png, encode_png};
+pub use resize::shrink;
 
 /// Why PNG data could not be decoded, or pixels encoded.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,7 +29,7 @@ pub enum PngError {
     Unsupported(&'static str),
     /// Checksums or structure are invalid.
     Corrupt(&'static str),
-    /// Pixels to encode that do not fill their image exactly.
+    /// Pixels to encode or shrink that do not fill their image exactly.
     Size {
         /// The image's width, in pixels.
         width: u32,
