@@ -306,6 +306,7 @@ msgstr "プロパティ"
 
 #: apps/koebi/src/editors/outliner.rs
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations.rs
 msgid "Delete"
 msgstr "削除"
 
@@ -1263,12 +1264,23 @@ msgid "Deselects every object."
 msgstr "すべてのオブジェクトの選択を解除します。"
 
 #: apps/koebi/src/operations.rs
+msgid ""
+"Deletes the selected objects, with what only they use; their "
+"children stay where they are."
+msgstr "選択したオブジェクトを、それだけが使うものとともに削除します。子はその場に残ります。"
+
+#: apps/koebi/src/operations.rs
 msgid "Undone: {step}."
 msgstr "取り消し：{step}。"
 
 #: apps/koebi/src/operations.rs
 msgid "Redone: {step}."
 msgstr "やり直し：{step}。"
+
+#: apps/koebi/src/operations.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "選択"
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -2551,10 +2563,6 @@ msgid "Clicks select objects: the Select tool."
 msgstr "クリックでオブジェクトを選択します：選択ツール。"
 
 #: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr "選択"
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "Selects the object under the pointer alone, or makes it active "
 "when it is selected; over nothing, deselects everything."
@@ -2569,6 +2577,28 @@ msgid ""
 "Selects the object under the pointer too, makes it active when "
 "it is selected, or deselects it when it is the active one."
 msgstr "ポインターの下のオブジェクトも選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr "移動またはボックス選択"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"From an object, moves the selection with it; from nothing, draws "
+"a box that selects the objects it crosses."
+msgstr "オブジェクトからは選択を一緒に移動し、何もない所からは交差するオブジェクトを選択するボックスを描きます。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend with a Box"
+msgstr "ボックスで拡張"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Draws a box that adds the objects it crosses to the selection."
+msgstr "交差するオブジェクトを選択に追加するボックスを描きます。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "移動"
 
 #: apps/koebi/src/window.rs
 msgid "Don't Save"

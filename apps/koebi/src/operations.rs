@@ -73,10 +73,24 @@ pub(crate) static DESELECT_ALL: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Select, 4)),
 };
 
+/// Deletes the selected objects.
+pub(crate) static DELETE: ActionDef = ActionDef {
+    id: "object.delete",
+    label: n_!("Delete"),
+    description: n_!(
+        "Deletes the selected objects, with what only they use; their children stay where they are."
+    ),
+    context: OBJECT_MODE,
+    defaults: &[Shortcut::key(Key::X), Shortcut::key(Key::Delete)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 2)),
+};
+
 /// The actions of the operations, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Edit"),
-    actions: &[&UNDO, &REDO, &SELECT_ALL, &DESELECT_ALL],
+    actions: &[&UNDO, &REDO, &SELECT_ALL, &DESELECT_ALL, &DELETE],
 };
 
 /// What an operation that ran tells the person, in the Info editor.
@@ -209,8 +223,52 @@ impl Operation for DeselectAll {
     }
 }
 
+/// Delete: the selected objects go, and the selection with them.
+#[derive(Debug)]
+pub(crate) struct Delete;
+
+impl Operation for Delete {
+    fn action(&self) -> &'static ActionDef {
+        &DELETE
+    }
+
+    fn poll(&self, session: &Session) -> bool {
+        let graph = session.document().graph();
+        session.owner().is_none()
+            && session
+                .selection()
+                .objects()
+                .iter()
+                .any(|&object| graph.node(object).is_some())
+    }
+
+    fn run(&self, session: &mut Session) -> Outcome {
+        let selected = session.selection().objects().to_vec();
+        let deleted = session.run(n_!("Delete"), |document| {
+            for object in selected {
+                // A member of a group deleted before it is gone already.
+                if document.graph().node(object).is_some() {
+                    koebi_doc::ops::delete(document, object)?;
+                }
+            }
+            let mut selection = document.selection().clone();
+            selection.clear();
+            document.select(selection, n_!("Select"));
+            Ok::<(), koebi_doc::ops::OpError>(())
+        });
+        match deleted {
+            Ok(()) => Outcome::Done(None),
+            Err(error) => {
+                koebi_core::warn!("the selection could not be deleted: {error:?}");
+                Outcome::Nothing
+            }
+        }
+    }
+}
+
 /// Every operation the keymap and the menus run.
-pub(crate) static OPERATIONS: [&dyn Operation; 4] = [&Undo, &Redo, &SelectAll, &DeselectAll];
+pub(crate) static OPERATIONS: [&dyn Operation; 5] =
+    [&Undo, &Redo, &SelectAll, &DeselectAll, &Delete];
 
 /// The operation of the action `id`.
 pub(crate) fn find(id: &str) -> Option<&'static dyn Operation> {
@@ -230,7 +288,7 @@ pub(crate) fn run(id: &str, session: &mut Session) -> Option<Outcome> {
 #[cfg(test)]
 mod tests {
     use koebi_doc::session::Owner;
-    use koebi_doc::{Edit, ops};
+    use koebi_doc::{Edit, Selection, ops};
 
     use super::*;
 
@@ -305,6 +363,37 @@ mod tests {
             Some(Outcome::Done(Some("Undone: Select.".to_owned())))
         );
         assert_eq!(session.selection().objects(), [a, b]);
+    }
+
+    #[test]
+    fn delete_takes_the_selected_objects_and_empties_the_selection_in_one_step() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let shape = ops::Shape::Rectangle(koebi_geom::Vector::new(10.0, 10.0));
+        let a = ops::add_shape(&mut document, page.stack, shape.clone()).unwrap();
+        let b = ops::add_shape(&mut document, page.stack, shape.clone()).unwrap();
+        let c = ops::add_shape(&mut document, page.stack, shape).unwrap();
+        let group = ops::group(&mut document, &[b]).unwrap();
+        document.reset_history();
+        let mut session = Session::new(document);
+        assert!(!Delete.poll(&session));
+        let mut selection = Selection::default();
+        // The group first: its member goes with it, then is skipped.
+        for object in [group, b, a] {
+            selection.select(object);
+        }
+        session.select(APPLICATION, selection).unwrap();
+        assert_eq!(run(DELETE.id, &mut session), Some(Outcome::Done(None)));
+        let graph = session.document().graph();
+        assert!(graph.node(a).is_none() && graph.node(b).is_none() && graph.node(group).is_none());
+        assert!(graph.node(c).is_some());
+        assert_eq!(session.selection().objects(), []);
+        assert_eq!(
+            session.document().undo_labels().collect::<Vec<_>>(),
+            ["Select", "Delete"]
+        );
+        assert!(session.undo().unwrap());
+        assert_eq!(session.selection().objects(), [group, b, a]);
+        assert!(session.document().graph().node(a).is_some());
     }
 
     #[test]

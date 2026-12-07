@@ -1,6 +1,10 @@
 //! The selection drawn in every viewport (ADR 0032): the contour of each selected object, the
 //! active one wider and lighter, as Blender and Carto show them.
 //!
+//! Beside the contours, the viewports mark each selected object's origin, a dashed line from it
+//! to its parent's, and the bounds of selected groups and instances ([`SelectionMarks`]),
+//! worked out again only when the document or the selection changes.
+//!
 //! The contours are strokes whose widths count the view's pixels, drawn by the canvas over the
 //! document's program: the program the viewports show is the document's with these strokes
 //! merged on top ([`SelectionOverlay::program`]). They reuse the geometry the document's steps
@@ -13,9 +17,10 @@ use std::sync::Arc;
 use koebi_core::LinearRgba;
 use koebi_design::DesignSystem;
 use koebi_doc::eval::{MergeInput, Program, Step, StepId, ViewStroke};
+use koebi_doc::kinds::{group_object, instance_object};
 use koebi_doc::value::BlendMode;
-use koebi_doc::{NodeId, Selection};
-use koebi_geom::{Contours, StrokeStyle};
+use koebi_doc::{Document, NodeId, Selection, transforms};
+use koebi_geom::{Contours, Point, Rect, StrokeStyle};
 use koebi_tokens::component;
 
 /// How selected objects' contours look.
@@ -75,6 +80,88 @@ impl SelectionOverlay {
         }
         Arc::clone(self.program.as_ref().expect("just made"))
     }
+}
+
+/// A selected object's marks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Mark {
+    /// Its origin, in the world.
+    pub(crate) origin: Point,
+    /// Whether it is the active object.
+    pub(crate) active: bool,
+    /// Its parent's origin, where a dashed line goes.
+    pub(crate) parent: Option<Point>,
+    /// Its bounds in the world, for a group or an instance.
+    pub(crate) bounds: Option<Rect>,
+}
+
+/// What the viewports mark for the selection beside the contours, kept until the document
+/// changes.
+#[derive(Debug, Default)]
+pub(crate) struct SelectionMarks {
+    /// The document's revision they were made for.
+    made_for: Option<u64>,
+    marks: Vec<Mark>,
+}
+
+impl SelectionMarks {
+    /// The marks of `document`'s selection, drawn by `program`.
+    pub(crate) fn of(&mut self, document: &Document, program: Option<&Program>) -> &[Mark] {
+        if self.made_for != Some(document.revision()) {
+            self.made_for = Some(document.revision());
+            self.marks.clear();
+            let graph = document.graph();
+            let selection = document.selection();
+            for &object in selection.objects() {
+                if graph.node(object).is_none() {
+                    continue;
+                }
+                let origin = transforms::world(graph, object) * Point::ORIGIN;
+                let parent = transforms::parent(graph, object)
+                    .map(|parent| transforms::world(graph, parent) * Point::ORIGIN);
+                let kind = graph.node(object).map(|node| node.kind().id());
+                let container =
+                    kind == Some(group_object::KIND.id) || kind == Some(instance_object::KIND.id);
+                let bounds = container
+                    .then(|| program.and_then(|program| drawn_bounds(document, program, object)))
+                    .flatten();
+                self.marks.push(Mark {
+                    origin,
+                    active: selection.active() == Some(object),
+                    parent,
+                    bounds,
+                });
+            }
+        }
+        &self.marks
+    }
+}
+
+/// The world bounds of what `program` draws for `object`: its own draws (an instance's), and
+/// those of the objects it holds (a group's members).
+fn drawn_bounds(document: &Document, program: &Program, object: NodeId) -> Option<Rect> {
+    let graph = document.graph();
+    let mut union: Option<Rect> = None;
+    for step in program.steps() {
+        let (drawn, bounds) = match step {
+            Step::Draw(draw) => (draw.object, draw.outline.bounds()),
+            Step::ViewStroke(stroke) => (stroke.object, stroke.geometry.bounds()),
+            _ => continue,
+        };
+        let Some(drawn) = drawn else {
+            continue;
+        };
+        let held = drawn == object || transforms::ancestors(graph, drawn).any(|up| up == object);
+        if held {
+            union = Some(union.map_or(bounds, |union| {
+                Rect::new(
+                    Point::new(union.min.x.min(bounds.min.x), union.min.y.min(bounds.min.y)),
+                    Point::new(union.max.x.max(bounds.max.x), union.max.y.max(bounds.max.y)),
+                )
+            }));
+        }
+    }
+    union
 }
 
 /// The geometry `object` is drawn with in `program`: the outline of its first fill, or the line
@@ -263,6 +350,44 @@ mod tests {
             },
         );
         assert!(!Arc::ptr_eq(&other, &restyled));
+    }
+
+    #[test]
+    fn marks_show_origins_parents_and_the_bounds_of_groups() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+        let parent = ops::add_shape(&mut document, page.stack, square.clone()).unwrap();
+        let child = ops::add_shape(&mut document, page.stack, square.clone()).unwrap();
+        let member = ops::add_shape(&mut document, page.stack, square).unwrap();
+        ops::set_location(&mut document, parent, Vector::new(50.0, 40.0)).unwrap();
+        ops::set_location(&mut document, child, Vector::new(80.0, 60.0)).unwrap();
+        ops::set_location(&mut document, member, Vector::new(150.0, 100.0)).unwrap();
+        ops::parent(&mut document, child, parent).unwrap();
+        let group = ops::group(&mut document, &[member]).unwrap();
+        let mut selection = Selection::default();
+        selection.select(child);
+        selection.select(group);
+        document.select(selection, "Select");
+        let mut evaluator = Evaluator::new();
+        let program = Arc::clone(&evaluator.programs(&document)[0]);
+        let mut marks = SelectionMarks::default();
+        let made = marks.of(&document, Some(&program)).to_vec();
+        assert_eq!(made.len(), 2);
+        // The child: at its place, a line to its parent, no bounds.
+        assert!((made[0].origin - Point::new(80.0, 60.0)).length() < 1e-9);
+        assert!((made[0].parent.unwrap() - Point::new(50.0, 40.0)).length() < 1e-9);
+        assert!(made[0].bounds.is_none() && !made[0].active);
+        // The group, active, bounds around its member's square.
+        assert!(made[1].active);
+        let bounds = made[1].bounds.expect("a group's bounds");
+        assert!(
+            bounds.min.x <= 145.0 + 1e-9 && bounds.max.x >= 155.0 - 1e-9,
+            "{bounds:?}"
+        );
+        // Made again only when the document changes.
+        let revision = document.revision();
+        marks.of(&document, Some(&program));
+        assert_eq!(marks.made_for, Some(revision));
     }
 
     #[test]

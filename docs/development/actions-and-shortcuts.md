@@ -100,9 +100,17 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   the mode's context.
 - **Picking** asks the canvas what it drew at a pixel (`CanvasViews::pick`): the target answers
   before the next frame is drawn, and the tool reads the answer then (`CanvasViews::picked`).
+- **The Select tool** (W): a click selects (Shift toggles); a drag from an object moves the
+  selection (`transform.rs`, a gesture of the viewport whose cursor wraps, Escape or the right
+  button putting everything back); a drag from nothing draws a box that selects what it crosses
+  (Shift adds). What it draws (the box, the move's pointer) lies over its viewport alone
+  (`Tool::draw`).
 - **The selection** shows in every Viewport: the document's program with the selected
   objects' contours on top (`selection.rs`), strokes whose widths count the view's pixels,
-  which picking never finds.
+  which picking never finds; dots at their origins, dashed lines to their parents, and the
+  dashed bounds of groups and instances.
+- **Delete** (X, Delete) deletes the selected objects with what only they use
+  (`koebi_doc::ops::delete`); their children stay where they are.
 
 ## Wrapped drags
 

@@ -75,8 +75,17 @@ koebi_design::tokens! {
         range(0.5, 8.0);
     /// Viewport: width of the other selected objects' contours.
     VIEWPORT_SELECTION_WIDTH = "viewport.selection.width": Dimension = px(1.5), range(0.5, 8.0);
+    /// Viewport: the length of a dash, and of a gap, of the selection's dashed marks: the lines
+    /// to parents, the bounds of groups and instances.
+    VIEWPORT_SELECTION_DASH = "viewport.selection.dash": Dimension = px(4.0), range(1.0, 16.0);
+    /// Viewport: the diameter of a selected object's origin dot.
+    VIEWPORT_SELECTION_ORIGIN = "viewport.selection.origin": Dimension = px(6.0), range(2.0, 16.0);
     /// Viewport: how near a click selects an object's edge, in logical pixels.
     VIEWPORT_SELECTION_REACH = "viewport.selection.reach": Dimension = px(4.0), range(0.0, 8.0);
+    /// Viewport: inside of the box a drag of the Select tool draws.
+    VIEWPORT_BOX_FILL = "viewport.box.fill": Color = hex("#FFFFFF14");
+    /// Viewport: edge of that box.
+    VIEWPORT_BOX_BORDER = "viewport.box.border": Color = hex("#FFFFFFB0");
     /// Viewport: zoom factor of one wheel notch or zoom step.
     VIEWPORT_ZOOM_STEP = "viewport.zoom-step": Number = 1.15, range(1.01, 4.0);
     /// Viewport: how far one wheel notch pans the canvas, in logical pixels.

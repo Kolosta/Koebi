@@ -44,6 +44,7 @@ mod selection;
 mod settings;
 mod status;
 mod tools;
+mod transform;
 mod window;
 
 pub use koebi_platform::exit_code;

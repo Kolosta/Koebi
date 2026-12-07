@@ -307,6 +307,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner.rs
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations.rs
 msgid "Delete"
 msgstr ""
 
@@ -1264,11 +1265,22 @@ msgid "Deselects every object."
 msgstr ""
 
 #: apps/koebi/src/operations.rs
+msgid ""
+"Deletes the selected objects, with what only they use; their "
+"children stay where they are."
+msgstr ""
+
+#: apps/koebi/src/operations.rs
 msgid "Undone: {step}."
 msgstr ""
 
 #: apps/koebi/src/operations.rs
 msgid "Redone: {step}."
+msgstr ""
+
+#: apps/koebi/src/operations.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
 msgstr ""
 
 #: apps/koebi/src/settings/accessibility.rs
@@ -2541,10 +2553,6 @@ msgid "Clicks select objects: the Select tool."
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr ""
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "Selects the object under the pointer alone, or makes it active "
 "when it is selected; over nothing, deselects everything."
@@ -2558,6 +2566,28 @@ msgstr ""
 msgid ""
 "Selects the object under the pointer too, makes it active when "
 "it is selected, or deselects it when it is the active one."
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"From an object, moves the selection with it; from nothing, draws "
+"a box that selects the objects it crosses."
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend with a Box"
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Draws a box that adds the objects it crosses to the selection."
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
 msgstr ""
 
 #: apps/koebi/src/window.rs

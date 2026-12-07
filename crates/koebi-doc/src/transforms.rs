@@ -164,6 +164,26 @@ fn space_within(graph: &Graph, object: NodeId, seen: &mut BTreeSet<NodeId>) -> A
     group_of(graph, object).map_or(Affine::IDENTITY, |group| world_within(graph, group, seen))
 }
 
+/// The objects `object` lies under, nearest first: its parent, its parent's parent, or its
+/// group when it has no parent, and so on. A cycle of parents ends the walk.
+pub fn ancestors(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    let mut seen = BTreeSet::from([object]);
+    core::iter::successors(Some(object), move |&current| {
+        parent(graph, current)
+            .or_else(|| group_of(graph, current))
+            .filter(|next| seen.insert(*next))
+    })
+    .skip(1)
+}
+
+/// What moves `object`'s location by a motion in the world: the inverse of the linear part of
+/// its space and parent inverse. `None` when that cannot be inverted (a scale of zero up the
+/// chain).
+pub fn world_to_location(graph: &Graph, object: NodeId) -> Option<Affine> {
+    let [a, b, c, d, _, _] = (space(graph, object) * parent_inverse(graph, object)).coefficients;
+    Affine::new([a, b, c, d, 0.0, 0.0]).inverse()
+}
+
 /// Whether two transforms place everything within `tolerance` of each other.
 pub fn close(a: Affine, b: Affine, tolerance: f64) -> bool {
     let probe = |affine: Affine| {

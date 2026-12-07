@@ -35,8 +35,9 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
+use crate::selection::Mark;
 use crate::tools::palette::{self, PaletteStyle};
-use crate::tools::{self, CanvasInput, Tool, ToolMemory};
+use crate::tools::{self, CanvasInput, Tool, ToolMemory, ToolStyle};
 
 mod rulers;
 mod zone;
@@ -301,6 +302,15 @@ struct Style {
     palette: PaletteStyle,
     /// How near an object's edge a click finds it, in logical pixels.
     reach: f32,
+    /// The inside and the edge of a selection box.
+    box_fill: Color,
+    box_border: Color,
+    /// The marks of the active object and of the others.
+    active: Color,
+    selected: Color,
+    /// The dashes of the dashed marks, and the diameter of origin dots.
+    dash: f32,
+    origin_dot: f32,
 }
 
 impl Style {
@@ -341,6 +351,12 @@ impl Style {
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
             palette: PaletteStyle::resolve(design),
             reach: design.get(component::VIEWPORT_SELECTION_REACH),
+            box_fill: design.get(component::VIEWPORT_BOX_FILL),
+            box_border: design.get(component::VIEWPORT_BOX_BORDER),
+            active: design.get(component::VIEWPORT_SELECTION_ACTIVE),
+            selected: design.get(component::VIEWPORT_SELECTION_SELECTED),
+            dash: design.get(component::VIEWPORT_SELECTION_DASH).max(1.0),
+            origin_dot: design.get(component::VIEWPORT_SELECTION_ORIGIN),
             zone: ZoneStyle {
                 shade: design.get(component::VIEWPORT_ZONE_SHADE),
                 edge: design.get(component::VIEWPORT_ZONE_EDGE),
@@ -611,6 +627,10 @@ pub(crate) struct Shown<'a> {
     pub(crate) generation: u64,
     /// The session: its mode's and tool's keys apply over the canvas, and tools edit it.
     pub(crate) session: &'a mut Session,
+    /// The document's program, without the selection: what box selections test.
+    pub(crate) program: Option<std::sync::Arc<koebi_doc::eval::Program>>,
+    /// The selection's origins, parent lines and bounds, drawn in every viewport.
+    pub(crate) marks: &'a [Mark],
     /// What the document's preview shows.
     pub(crate) zone: PreviewZone,
     /// The window, where the canvas's context menu may open.
@@ -664,20 +684,47 @@ pub(crate) fn show(
         let current = tools::current(shown.session);
         let palette_rect = palette::rect(area, tools::tools_of(mode).count(), style.palette);
         ui.zone(area, mode_context(mode), |ui| {
-            if tool.is_editing() {
-                chosen = tool.edit(ui, area, view, &style.zone);
-            } else {
-                handle_input(ui, rect, area, view, &style, shown.page);
-                if let Some(current) = current {
-                    ui.zone(area, current.context(), |ui| {
-                        use_tool(ui, current, area, palette_rect, view, &style, &mut shown);
-                    });
+            // Everything over the canvas lies in the tool's zone, so that its keys apply there:
+            // its input, the canvas, what it draws over the canvas, the palette.
+            let mut content = |ui: &mut Ui<'_>| {
+                let using = current.filter(|_| !tool.is_editing());
+                if tool.is_editing() {
+                    chosen = tool.edit(ui, area, view, &style.zone);
+                } else {
+                    handle_input(ui, rect, area, view, &style, shown.page);
                 }
-            }
-            draw_canvas(ui, area, view, &style, &mut shown);
-            tool.draw(ui, area, view, &style.zone);
-            if !tool.is_editing() {
-                palette::show(ui, id.with(1), area, shown.session, style.palette);
+                if let Some(current) = using {
+                    use_tool(
+                        ui,
+                        current,
+                        area,
+                        palette_rect,
+                        view,
+                        &style,
+                        &mut shown,
+                        false,
+                    );
+                }
+                draw_canvas(ui, area, view, &style, &mut shown);
+                draw_marks(ui, area, view, &style, shown.marks);
+                tool.draw(ui, area, view, &style.zone);
+                if let Some(current) = using {
+                    use_tool(
+                        ui,
+                        current,
+                        area,
+                        palette_rect,
+                        view,
+                        &style,
+                        &mut shown,
+                        true,
+                    );
+                    palette::show(ui, id.with(1), area, shown.session, style.palette);
+                }
+            };
+            match current {
+                Some(current) => ui.zone(area, current.context(), content),
+                None => content(ui),
             }
         });
         rulers::draw(ui, id, rect, area, view, &style.rulers);
@@ -693,7 +740,77 @@ pub(crate) fn show(
     })
 }
 
-/// Lets the tool in use answer the canvas's input.
+/// Draws the selection's marks over the canvas: bounds of groups and instances and lines to
+/// parents, dashed; origins as dots, the active object's in its color.
+fn draw_marks(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, marks: &[Mark]) {
+    let scene = ui.scene();
+    for mark in marks {
+        let color = if mark.active {
+            style.active
+        } else {
+            style.selected
+        };
+        let origin = view.to_screen_f32(area, mark.origin);
+        if let Some(bounds) = mark.bounds {
+            let (min, max) = (
+                view.to_screen_f32(area, bounds.min),
+                view.to_screen_f32(area, bounds.max),
+            );
+            let corners = [
+                min,
+                Vec2::new(max.x, min.y),
+                max,
+                Vec2::new(min.x, max.y),
+                min,
+            ];
+            for side in corners.windows(2) {
+                dashed(scene, side[0], side[1], style.dash, color);
+            }
+        }
+        if let Some(parent) = mark.parent {
+            dashed(
+                scene,
+                origin,
+                view.to_screen_f32(area, parent),
+                style.dash,
+                color,
+            );
+        }
+        let dot = style.origin_dot;
+        scene.push_rect(
+            &RectPrimitive::new(Rect::from_center_size(origin, Vec2::splat(dot)), color)
+                .with_corner_radius(dot / 2.0)
+                .with_border(1.0, style.origin),
+        );
+    }
+}
+
+/// A dashed line from `from` to `to`, dashes and gaps `dash` long, its first dash at `from`.
+fn dashed(scene: &mut koebi_render::Scene, from: Vec2, to: Vec2, dash: f32, color: Color) {
+    let line = to - from;
+    let length = line.length();
+    if length <= 0.0 {
+        return;
+    }
+    let along = line / length;
+    let mut at = 0.0;
+    while at < length {
+        let end = (at + dash).min(length);
+        scene.push_line(&koebi_render::LinePrimitive::new(
+            from + along * at,
+            from + along * end,
+            1.0,
+            color,
+        ));
+        at += 2.0 * dash;
+    }
+}
+
+/// Lets the tool in use answer the canvas's input, or draw over it once it is drawn.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the viewport's parts a tool works with, borrowed apart"
+)]
 fn use_tool(
     ui: &mut Ui<'_>,
     current: &'static dyn Tool,
@@ -702,6 +819,7 @@ fn use_tool(
     view: &mut View,
     style: &Style,
     shown: &mut Shown<'_>,
+    drawing: bool,
 ) {
     let scale = ui.scale_factor();
     let Some((_, snapped)) = view.canvas(area, scale) else {
@@ -714,17 +832,31 @@ fn use_tool(
             f64::from((point.y - snapped.min.y) * scale),
         ]
     };
+    let camera = view.camera;
+    let to_document = move |point: Vec2| {
+        camera.center + (wide(point) - wide(area.center())) * (1.0 / camera.zoom)
+    };
     let mut canvas = CanvasInput {
         editor: shown.editor,
         area,
         blocked: palette,
         pixel_at: &pixel_at,
-        reach: f64::from(style.reach * scale),
+        to_document: &to_document,
+        style: ToolStyle {
+            reach: f64::from(style.reach * scale),
+            box_fill: style.box_fill,
+            box_border: style.box_border,
+        },
+        program: shown.program.as_deref(),
         views: shown.views,
         session: shown.session,
         memory: &mut view.tools,
     };
-    current.canvas(ui, &mut canvas);
+    if drawing {
+        current.draw(ui, &canvas);
+    } else {
+        current.canvas(ui, &mut canvas);
+    }
 }
 
 /// The zoom factor of one trigger of Zoom In (`inward`) or Zoom Out.

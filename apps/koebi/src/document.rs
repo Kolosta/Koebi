@@ -20,7 +20,7 @@ use koebi_doc::{Document, Session};
 use koebi_geom::{Point, Rect};
 
 use crate::saved::{with_suffix, write_atomically};
-use crate::selection::{SelectionOverlay, SelectionStyle};
+use crate::selection::{Mark, SelectionMarks, SelectionOverlay, SelectionStyle};
 
 /// Why a document could not be opened.
 #[derive(Debug)]
@@ -60,6 +60,8 @@ pub(crate) struct DocumentState {
     generation: u64,
     /// The program the viewports show: the document's, with the selection on top.
     overlay: SelectionOverlay,
+    /// The selection's origins, parent lines and bounds.
+    marks: SelectionMarks,
 }
 
 impl std::fmt::Debug for DocumentState {
@@ -104,6 +106,7 @@ impl DocumentState {
             kept: Vec::new(),
             generation: 0,
             overlay: SelectionOverlay::default(),
+            marks: SelectionMarks::default(),
         }
     }
 
@@ -144,6 +147,7 @@ impl DocumentState {
             kept,
             generation: self.generation + 1,
             overlay: SelectionOverlay::default(),
+            marks: SelectionMarks::default(),
         };
         Ok(issues)
     }
@@ -263,6 +267,14 @@ impl DocumentState {
     /// The session editing the document.
     pub(crate) const fn session(&self) -> &Session {
         &self.session
+    }
+
+    /// What a viewport edits and shows: the session, the document's program, and the
+    /// selection's marks, borrowed together.
+    pub(crate) fn editing(&mut self) -> (&mut Session, Option<Arc<Program>>, &[Mark]) {
+        let program = self.program();
+        let marks = self.marks.of(self.session.document(), program.as_deref());
+        (&mut self.session, program, marks)
     }
 
     /// The session, for operations to edit the document.

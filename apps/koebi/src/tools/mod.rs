@@ -12,21 +12,26 @@
 //!   corner, the tool in use pressed, each with its name and shortcut in a tooltip.
 //!
 //! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
-//! for the canvas's answer, for the Select tool.
+//! for the canvas's answer, the press it was asked for, the drag in progress. What a tool
+//! draws ([`Tool::draw`]) lies over the canvas of its viewport alone: the box of a box
+//! selection, the pointer of a move.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 pub(crate) mod palette;
 pub(crate) mod select;
 
-use koebi_core::Rect;
+use koebi_core::{Color, Rect, Vec2};
+use koebi_doc::eval::Program;
 use koebi_doc::session::Owner;
 use koebi_doc::{Mode, Session};
+use koebi_geom::Point;
 use koebi_input::{ActionDef, Context};
-use koebi_ui::{IconId, Ui};
+use koebi_ui::{IconId, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
 
-use crate::canvas::CanvasViews;
+use crate::canvas::{CanvasViews, Picked};
+use crate::transform::Translate;
 
 /// A tool: its definition, and how it answers the canvas's input.
 pub(crate) trait Tool: Sync {
@@ -50,6 +55,20 @@ pub(crate) trait Tool: Sync {
 
     /// Answers the canvas's input this frame.
     fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>);
+
+    /// Draws what the tool shows over the canvas of its viewport, after the canvas.
+    fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>);
+}
+
+/// How tools draw and reach, from the viewport's tokens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ToolStyle {
+    /// How near an object's edge a click finds it, in physical pixels.
+    pub(crate) reach: f64,
+    /// The inside of a selection box.
+    pub(crate) box_fill: Color,
+    /// Its edge.
+    pub(crate) box_border: Color,
 }
 
 /// What a tool works with: the viewport's canvas, its view, and the session.
@@ -61,9 +80,13 @@ pub(crate) struct CanvasInput<'a> {
     /// What lies over the canvas and takes its clicks: the palette.
     pub(crate) blocked: Rect,
     /// The physical pixels of the canvas's target at a point of the area.
-    pub(crate) pixel_at: &'a dyn Fn(koebi_core::Vec2) -> [f64; 2],
-    /// How near an object's edge a click finds it, in physical pixels.
-    pub(crate) reach: f64,
+    pub(crate) pixel_at: &'a dyn Fn(Vec2) -> [f64; 2],
+    /// The document point at a point of the area.
+    pub(crate) to_document: &'a dyn Fn(Vec2) -> Point,
+    /// How the tool draws and reaches.
+    pub(crate) style: ToolStyle,
+    /// What the canvas draws: the document's program, without the selection.
+    pub(crate) program: Option<&'a Program>,
     /// The window's views of the document: what picking asks.
     pub(crate) views: &'a mut CanvasViews,
     /// The session the tool edits.
@@ -73,10 +96,58 @@ pub(crate) struct CanvasInput<'a> {
 }
 
 /// What tools remember between frames, in one viewport.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ToolMemory {
-    /// A pick asked of the canvas, not answered yet: whether it extends the selection.
-    pub(crate) pick: Option<bool>,
+    /// What the pick asked of the canvas is for, until it is answered.
+    pub(crate) pick: Option<PickFor>,
+    /// Where the primary button went down on the canvas, and what lies there once known.
+    pub(crate) press: Option<Press>,
+    /// The drag in progress.
+    pub(crate) drag: Option<Drag>,
+}
+
+/// What a pick is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PickFor {
+    /// A click, extending the selection or not.
+    Click {
+        /// Whether Shift was held.
+        extend: bool,
+    },
+    /// A press, which may become a drag.
+    Press,
+}
+
+/// A press of the primary button on the canvas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Press {
+    /// Where (local units).
+    pub(crate) at: Vec2,
+    /// What lies there, once the canvas answered.
+    pub(crate) found: Option<Picked>,
+}
+
+/// A drag of a tool.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Drag {
+    /// A selection box from a corner to the other (local units).
+    Box {
+        /// Where the press was.
+        from: Vec2,
+        /// Where the pointer is.
+        to: Vec2,
+        /// Whether it adds to the selection (Shift).
+        extend: bool,
+    },
+    /// A move of the selection.
+    Move {
+        /// The gesture.
+        translate: Translate,
+        /// Where the press was.
+        from: Vec2,
+        /// The cursor the move follows, wrapped in the canvas.
+        cursor: VirtualCursor,
+    },
 }
 
 /// Every tool, in palette order.

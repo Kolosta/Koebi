@@ -192,6 +192,10 @@ struct Harness {
     generation: u64,
     /// The session the viewport shows.
     session: Session,
+    /// The document's program, for box selections.
+    program: Option<std::sync::Arc<koebi_doc::eval::Program>>,
+    /// The selection's marks, kept as the window keeps them.
+    marks: crate::selection::SelectionMarks,
     /// The preview zone the last frame chose.
     chosen: Option<PreviewZone>,
 }
@@ -220,6 +224,8 @@ impl Harness {
             pointer: Vec2::ZERO,
             generation: 0,
             session: Session::new(koebi_doc::ops::new_document().unwrap().0),
+            program: None,
+            marks: crate::selection::SelectionMarks::default(),
             chosen: None,
         };
         // The first frame frames the page and lays out the zones the keymap reads.
@@ -248,12 +254,18 @@ impl Harness {
         self.views.begin_frame();
         self.state.set_window(self.rect);
         {
+            // The selection's marks, as the window works them out.
+            let marks = self
+                .marks
+                .of(self.session.document(), self.program.as_deref());
             let mut ui = Ui::new(scene, &self.styles, &self.input, &mut self.state);
             let shown = Shown {
                 editor: EditorId::from_saved(1),
                 page: Some(page()),
                 generation: self.generation,
                 session: &mut self.session,
+                program: self.program.clone(),
+                marks,
                 zone: PreviewZone::FirstPage,
                 window: self.rect,
                 views: &mut self.views,
@@ -847,6 +859,25 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.hold(Modifiers::LEFT_SHIFT);
     harness.press(Key::C);
     check(&mut harness, "framing");
+    // With a selection: its marks, the palette, the Select tool over the canvas.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let rectangle = koebi_doc::ops::add_shape(
+        &mut document,
+        page.stack,
+        koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0)),
+    )
+    .unwrap();
+    let mut selection = koebi_doc::Selection::default();
+    selection.select(rectangle);
+    document.select(selection, "Select");
+    harness.session = Session::new(document);
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    harness.program = Some(std::sync::Arc::clone(
+        &evaluator.programs(harness.session.document())[0],
+    ));
+    harness.hold(Modifiers::NONE);
+    harness.move_to(Vec2::new(300.0, 200.0));
+    check(&mut harness, "a selection");
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -1095,5 +1126,111 @@ fn a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it() {
         harness.session.context().tools.last(Mode::Object),
         Some("select")
     );
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip(
+        "a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box",
+    ) else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    // Two rectangles: one about the origin, one moved to the page's middle.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let shape = koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0));
+    let first = koebi_doc::ops::add_shape(&mut document, page.stack, shape.clone()).unwrap();
+    let second = koebi_doc::ops::add_shape(&mut document, page.stack, shape).unwrap();
+    koebi_doc::ops::set_location(&mut document, first, Vector::new(60.0, 50.0)).unwrap();
+    koebi_doc::ops::set_location(&mut document, second, Vector::new(200.0, 140.0)).unwrap();
+    document.reset_history();
+    harness.session = Session::new(document);
+    let program = |harness: &Harness| {
+        let mut evaluator = koebi_doc::eval::Evaluator::new();
+        std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0])
+    };
+    offscreen.program = program(&harness);
+    harness.program = Some(program(&harness));
+    offscreen.render(&mut harness);
+    offscreen.render(&mut harness);
+    let world = |harness: &Harness, object| {
+        koebi_doc::transforms::world(harness.session.document().graph(), object) * Point::ORIGIN
+    };
+    // Press on the first rectangle; the canvas answers what lies there.
+    let start = harness
+        .view
+        .to_screen_f32(harness.area(), world(&harness, first));
+    harness.move_to(start);
+    harness.button(MouseButton::Left, true);
+    offscreen.render(&mut harness);
+    harness.frame();
+    // Dragged 40 pixels right and 20 down, in steps: it moves as many document units.
+    let before = world(&harness, first);
+    for step in 1..=4 {
+        harness.move_to(start + Vec2::new(10.0, 5.0) * step as f32);
+        harness.frame();
+    }
+    assert!(
+        harness.session.owner().is_some(),
+        "a gesture is in progress"
+    );
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    let zoom = harness.view.camera.zoom;
+    let moved = world(&harness, first) - before;
+    assert!(
+        (moved - Vector::new(40.0 / zoom, 20.0 / zoom)).length() < 1e-3,
+        "{moved:?}"
+    );
+    assert_eq!(harness.session.owner(), None);
+    assert_eq!(harness.session.selection().objects(), [first]);
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Select", "Move"]
+    );
+    // A drag from the page's empty corner across the second rectangle selects it alone.
+    offscreen.program = program(&harness);
+    harness.program = Some(program(&harness));
+    offscreen.render(&mut harness);
+    let corner = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(150.0, 100.0));
+    harness.move_to(corner);
+    harness.button(MouseButton::Left, true);
+    offscreen.render(&mut harness);
+    harness.frame();
+    let across = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(230.0, 180.0));
+    harness.move_to(across);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert_eq!(harness.session.selection().objects(), [second]);
+    // The marks of a selection: the second parented to the first, both selected, the first
+    // active; dots at their origins, a dashed line from the child to its parent.
+    harness
+        .session
+        .run("Parent", |document| {
+            koebi_doc::ops::parent(document, second, first)
+        })
+        .unwrap();
+    let mut selection = harness.session.selection().clone();
+    selection.select(first);
+    harness
+        .session
+        .select(tools::owner(EditorId::from_saved(1)), selection)
+        .unwrap();
+    let shown = program(&harness);
+    harness.program = Some(std::sync::Arc::clone(&shown));
+    offscreen.program = crate::selection::SelectionOverlay::default().program(
+        &shown,
+        harness.session.selection(),
+        harness.session.document().focus_revision(),
+        crate::selection::SelectionStyle::resolve(&harness.design),
+    );
+    assert_golden(&offscreen.settled(&mut harness), "viewport_marks");
     gpu.assert_no_validation_errors();
 }
