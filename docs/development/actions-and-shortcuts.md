@@ -198,6 +198,36 @@ action (`object.selection-to-cursor`, `view.cursor-to-grid`...), without a defau
 the keymap can bind them, and they run over the canvas at once. Items that cannot run are
 dimmed.
 
+## The Viewport's header
+
+A Viewport's top bar holds, after the editor type (`editors/viewport/header.rs`):
+
+- **The mode**, a dropdown: Object, Edit (enabled when the selection holds a path object) and
+  Line Mark, each explained in a tooltip. The mode belongs to the session: every Viewport
+  shows it.
+- **The fill and stroke chips** (`header/paint.rs`), in Object and Edit modes: the active path
+  object's top fill (a square of its color) and top stroke (a ring of it), else the style new
+  objects take; a chip that paints nothing is crossed by a red diagonal
+  (`viewport.chip.none`). A click opens a picker below it, with the opacity, the stroke's width
+  in millimeters and *No fill* or *No stroke*. Each change becomes the style of new objects and
+  sets the top plain fill or stroke of every selected path object (`koebi_doc::ops::set_fill`,
+  `set_stroke`, adding one when there is none): one undo step from the first change to the
+  picker's closing.
+- **Transform Orientation** (Global, Local, View, Cursor, Parent) and **Pivot Point** (Bounding
+  Box Center, 2D Cursor, Individual Origins, Median Point, Active Element), dropdowns of
+  icons whose choices are explained in tooltips, then **snapping** (`header/snapping.rs`): the
+  magnet, fused to a dropdown showing the first target's icon and opening the settings
+  ([Snapping](#snapping)): the targets, the base, the transforms affected, the increments and
+  their precision under Shift. The three lie in the middle of the bar when it has room
+  (`viewport.header.gap` from the chips), after the chips otherwise.
+- **Overlays**, at the bar's right end: the grid, the selection's origins and relationship
+  lines, each ruler and their unit (*Follow Document*, Metric, Imperial, Typographic, Pixel),
+  and the 2D cursor: shown or not, back to the world's origin, onto the selection (as the
+  snap pie's *Cursor to Selected*).
+
+The mode, the chips, the orientation, the pivot and snapping change the session, which every
+Viewport shares; the overlays belong to this Viewport.
+
 ## Wrapped drags
 
 A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor

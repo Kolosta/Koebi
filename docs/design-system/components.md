@@ -414,7 +414,8 @@ One component draws every list of the application (outliner, layers, color usage
 
 - **Items** (`MenuItem`): actions with an icon, a label, a shortcut hint, a check or radio
   mark (`MenuMark`, set with `.checked(on)` or `.radio(on)`), disabled or marked as the
-  current choice (`.selected(true)`); submenus (`MenuItem::submenu(label, &items)`), eight
+  current choice (`.selected(true)`), explained in a tooltip when the pointer rests on its
+  row (`.tooltip(text)`); submenus (`MenuItem::submenu(label, &items)`), eight
   levels deep at most; separators and titles.
   Columns line up across a menu: marks, icons, labels, shortcuts, submenu arrows.
 - **Rows**: an item is one interface unit high, and items lie against each other. Its highlight
@@ -455,8 +456,9 @@ One component draws every list of the application (outliner, layers, color usage
   (`menu.wheel-step`) and follow the keyboard's highlight.
 - **Menu buttons**: `Button::menu(&mut state, placement)` opens the menu beside the button,
   shows the button selected while it is open and squares the corners where they meet, also
-  inside a `ButtonGroup` (buttons fused around a menu button). Show the menu with `Ui::menu`
-  after the button or the group.
+  inside a `ButtonGroup` (buttons fused around a menu button); `.dropdown_look()` draws such a
+  button with the dropdowns' tokens, its chevron turning with its menu. Show the menu with `Ui::menu` after the button
+  or the group.
 - **Dropdowns** (`Dropdown`): a menu button with the dropdowns' look (`dropdown.*`, darker
   than buttons) and a chevron (`dropdown.chevron.size`) pointing where the menu opens, turned
   back while it is open. `.placement(Placement::RIGHT)` makes a vertical dropdown; every

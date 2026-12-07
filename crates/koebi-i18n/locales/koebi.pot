@@ -460,6 +460,7 @@ msgid "Rotation"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
 msgstr ""
@@ -566,17 +567,123 @@ msgstr ""
 msgid "Zooms so that every frame of the scene shows."
 msgstr ""
 
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Set fill"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Set stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No fill"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/gallery/typography.rs
+msgid "Width"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Increment"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Grid"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Vertex"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Edge"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Face"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Edge Center"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Closest"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Pivot"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Median"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/settings/customisation/components.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Active"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Move"
 msgstr ""
 
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
-msgid "Moves the selected objects with the pointer, until a click confirms."
+msgid "Rotate"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Snap"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Snapping"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Snap To"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Snap Base"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Affect"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Increments"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Precision (Shift)"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
-msgid "Rotate"
+msgid "Moves the selected objects with the pointer, until a click confirms."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
@@ -606,6 +713,26 @@ msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Follow Document"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Metric"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Imperial"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Typographic"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Pixel"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in the document's unit"
 msgstr ""
 
@@ -623,12 +750,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/snap_pie.rs
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Snap"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/snap_pie.rs
@@ -846,39 +967,6 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Grid"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Rulers"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Top"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Bottom"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
 msgid "Angle"
 msgstr ""
 
@@ -993,6 +1081,10 @@ msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Moves items by whole cells"
+msgstr ""
+
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
 msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
@@ -1131,11 +1223,6 @@ msgstr ""
 
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
-msgstr ""
-
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/gallery/typography.rs
-msgid "Width"
 msgstr ""
 
 #: apps/koebi/src/gallery/fields.rs
@@ -1739,11 +1826,6 @@ msgid "Selected, pressed"
 msgstr ""
 
 #: apps/koebi/src/settings/customisation/components.rs
-#: apps/koebi/src/settings/icons.rs
-msgid "Active"
-msgstr ""
-
-#: apps/koebi/src/settings/customisation/components.rs
 msgid "Selected, disabled"
 msgstr ""
 
@@ -1889,6 +1971,10 @@ msgid "Interface"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
+msgid "Modes"
+msgstr ""
+
+#: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/keymaps/rules.rs
 #: apps/koebi/src/settings/mod.rs
 msgid "Navigation"
@@ -1896,6 +1982,14 @@ msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Objects"
+msgstr ""
+
+#: apps/koebi/src/settings/icons.rs
+msgid "Transform Orientation"
+msgstr ""
+
+#: apps/koebi/src/settings/icons.rs
+msgid "Pivot Point"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
@@ -2595,6 +2689,11 @@ msgid "Up right"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr ""
+
+#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr ""
 
@@ -2604,6 +2703,11 @@ msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
+msgstr ""
+
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs

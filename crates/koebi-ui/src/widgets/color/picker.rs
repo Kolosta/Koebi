@@ -104,7 +104,7 @@ struct AreaDrag {
 
 /// What a picker keeps between frames: the components it edits, the color when it opened, the
 /// model of its fields, its drags.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ColorPickerState {
     components: Components,
     alpha: f32,
@@ -160,8 +160,9 @@ impl ColorPickerState {
         self.previous
     }
 
-    /// Remembers `color` as the one before the picker opened.
-    pub(super) fn opened_with(&mut self, color: Color) {
+    /// Remembers `color` as the one before the picker opened: the picker shows it beside the
+    /// new one, and offers to go back to it.
+    pub fn opened_with(&mut self, color: Color) {
         self.previous = Some(color);
     }
 

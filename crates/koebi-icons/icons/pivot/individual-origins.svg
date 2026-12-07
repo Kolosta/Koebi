@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <rect class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="2" x="2.5" y="2.5" width="9" height="9" rx="1"/>
+  <circle class="ds-primary" fill="#e3e3e3" cx="7" cy="7" r="1.8"/>
+  <rect class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="2" x="12.5" y="12.5" width="9" height="9" rx="1"/>
+  <circle class="ds-primary" fill="#e3e3e3" cx="17" cy="17" r="1.8"/>
+</svg>

@@ -304,7 +304,15 @@ impl Ui<'_> {
                             }
                             let active = item.is_active_at(level);
                             if matches!(item, MenuItem::Action(_) | MenuItem::Submenu(_)) {
-                                let response = ui.interact(id.with(item_key(level, index)), row);
+                                let item_id = id.with(item_key(level, index));
+                                let response = ui.interact(item_id, row);
+                                if let MenuItem::Action(MenuAction {
+                                    tooltip: Some(tooltip),
+                                    ..
+                                }) = item
+                                {
+                                    ui.tooltip(item_id, tooltip, row);
+                                }
                                 if response.clicked && active {
                                     match item {
                                         MenuItem::Submenu(_) => opened = Some((level, index)),

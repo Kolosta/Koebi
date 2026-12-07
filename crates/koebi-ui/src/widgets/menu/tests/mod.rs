@@ -710,3 +710,32 @@ fn kept_menu_items_reuse_their_storage_frame_after_frame() {
     let (count, filled) = koebi_testkit::allocations(|| fill(&mut kept, &names));
     assert_eq!((count, filled), (0, (40, "Family 39".len())));
 }
+
+#[test]
+fn a_choice_with_a_tooltip_explains_itself_once_the_pointer_rests_on_it() {
+    let explained = [
+        MenuItem::action("Global").tooltip("The document's axes"),
+        MenuItem::action("Local"),
+    ];
+    let mut harness = Harness::new();
+    harness.menu.open_at(Vec2::new(10.0, 10.0));
+    harness.frame_with(&explained);
+    let delay = harness.styles.input.tooltip_delay;
+    for (item, explains) in [(0, true), (1, false)] {
+        // Hovering reads the regions of the frame before: two frames, then the rest.
+        harness
+            .input
+            .pointer_moved(harness.row(0, item, &explained));
+        harness.frame_with(&explained);
+        harness.frame_with(&explained);
+        harness.at(harness.input.time() + delay);
+        harness.frame_with(&explained);
+        let shown = harness.state.tooltip.shown.map(|shown| shown.widget);
+        assert_eq!(
+            shown == Some(MENU_ID.with(item_key(0, item))),
+            explains,
+            "{item}"
+        );
+        assert!(harness.menu.is_open());
+    }
+}

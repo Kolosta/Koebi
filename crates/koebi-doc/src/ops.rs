@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use koebi_core::LinearRgba;
 use koebi_geom::{Affine, Path, Transform, Vector};
 
 use crate::collection::{Collection, CollectionId, ColorTag};
@@ -20,6 +21,7 @@ use crate::kinds::{
     document, ellipse, fill, group_object, instance_object, instanced_fill, merge, page, path_data,
     path_object, pattern_fill, polygon, rectangle, stroke, transform_geometry,
 };
+use crate::session::{DefaultStroke, DefaultStyle};
 use crate::transforms::{self, is_kind, placement};
 use crate::value::{BlendMode, SocketValue, Value};
 
@@ -453,6 +455,128 @@ fn relink_at(doc: &mut Document, id: LinkId, position: usize) -> Result<(), OpEr
         entry,
     }))?;
     Ok(())
+}
+
+/// `object`'s plain paints of `kind` (fills or strokes), bottom first: their nodes.
+fn plain_paints<'a>(
+    doc: &'a Document,
+    object: NodeId,
+    kind: &'static NodeKind,
+) -> impl Iterator<Item = NodeId> + 'a {
+    let graph = doc.graph();
+    graph
+        .links_into(SocketRef::new(object, path_object::PAINTS.index()))
+        .iter()
+        .filter_map(|id| graph.link_of(*id))
+        .map(|link| link.from.node)
+        .filter(move |paint| is_kind(graph, *paint, kind.id))
+}
+
+/// What path object `object` is painted with, as a style: its top fill's color, and its top
+/// stroke's color and width. Pattern and instanced fills are not part of it. `None` when
+/// `object` is not a path object.
+pub fn style_of(doc: &Document, object: NodeId) -> Option<DefaultStyle> {
+    check_path_object(doc, object).ok()?;
+    let graph = doc.graph();
+    let fill = plain_paints(doc, object, fill::KIND)
+        .last()
+        .and_then(|paint| graph.typed::<fill::Fill>(paint))
+        .map(|paint| paint.get(fill::COLOR));
+    let stroke = plain_paints(doc, object, stroke::KIND)
+        .last()
+        .and_then(|paint| graph.typed::<stroke::Stroke>(paint))
+        .map(|paint| DefaultStroke {
+            color: paint.get(stroke::COLOR),
+            width: paint.get(stroke::WIDTH),
+        });
+    Some(DefaultStyle { fill, stroke })
+}
+
+/// Removes `object`'s plain paints of `kind`: each node, or only its link when it also feeds
+/// something else.
+fn remove_plain_paints(
+    doc: &mut Document,
+    object: NodeId,
+    kind: &'static NodeKind,
+) -> Result<(), OpError> {
+    let paints: Vec<NodeId> = plain_paints(doc, object, kind).collect();
+    for paint in paints {
+        let id = paint_link(doc, object, paint)?;
+        let shared = doc.graph().links().filter(|l| l.from.node == paint).count() > 1;
+        if shared {
+            doc.apply(Edit::Unlink(id))?;
+        } else {
+            doc.apply(Edit::RemoveNode(paint))?;
+        }
+    }
+    Ok(())
+}
+
+/// `object`'s top plain paint of `kind`, or a new one linked from its `output` at `position`
+/// among the object's paints (on top when `None`).
+fn top_or_new(
+    doc: &mut Document,
+    object: NodeId,
+    kind: &'static NodeKind,
+    output: usize,
+    position: Option<usize>,
+) -> Result<NodeId, OpError> {
+    if let Some(paint) = plain_paints(doc, object, kind).last() {
+        return Ok(paint);
+    }
+    let paint = add(doc, kind)?;
+    link(
+        doc,
+        SocketRef::new(paint, output),
+        SocketRef::new(object, path_object::PAINTS.index()),
+        position,
+        None,
+    )?;
+    Ok(paint)
+}
+
+/// Sets `object`'s fill, as the header's fill chip does: the color of its top fill, or of one
+/// added below its other paints when it has none; `None` removes its fills. Pattern and
+/// instanced fills stay.
+///
+/// # Errors
+///
+/// When `object` is not a path object, or an edit fails.
+pub fn set_fill(
+    doc: &mut Document,
+    object: NodeId,
+    color: Option<LinearRgba>,
+) -> Result<(), OpError> {
+    check_path_object(doc, object)?;
+    transaction(doc, "Set fill", |doc| {
+        let Some(color) = color else {
+            return remove_plain_paints(doc, object, fill::KIND);
+        };
+        let paint = top_or_new(doc, object, fill::KIND, fill::PAINT.index(), Some(0))?;
+        set_input(doc, paint, fill::COLOR.index(), Value::Color(color))
+    })
+}
+
+/// Sets `object`'s stroke, as the header's stroke chip does: the color and width of its top
+/// stroke, or of one added on top of its paints when it has none; `None` removes its strokes.
+///
+/// # Errors
+///
+/// When `object` is not a path object, or an edit fails.
+pub fn set_stroke(
+    doc: &mut Document,
+    object: NodeId,
+    stroke: Option<DefaultStroke>,
+) -> Result<(), OpError> {
+    check_path_object(doc, object)?;
+    transaction(doc, "Set stroke", |doc| {
+        let Some(DefaultStroke { color, width }) = stroke else {
+            return remove_plain_paints(doc, object, stroke::KIND);
+        };
+        let paint = top_or_new(doc, object, stroke::KIND, stroke::PAINT.index(), None)?;
+        set_input(doc, paint, stroke::COLOR.index(), Value::Color(color))?;
+        set_input(doc, paint, stroke::WIDTH.index(), Value::Float(width))
+    })
 }
 
 /// Sets input `index` of `node` to `value` (a property, from the property editors).

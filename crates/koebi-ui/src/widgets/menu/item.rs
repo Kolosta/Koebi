@@ -35,6 +35,8 @@ pub struct MenuAction<'a> {
     pub enabled: bool,
     /// The current choice of a dropdown.
     pub selected: bool,
+    /// What it does at more length, shown in a tooltip while the pointer rests on it.
+    pub tooltip: Option<&'a str>,
 }
 
 /// An item opening a submenu.
@@ -77,6 +79,7 @@ impl<'a> MenuItem<'a> {
             mark: MenuMark::None,
             enabled: true,
             selected: false,
+            tooltip: None,
         })
     }
 
@@ -125,6 +128,18 @@ impl<'a> MenuItem<'a> {
         match self {
             Self::Action(mut action) => {
                 action.caps = Some(shortcut);
+                Self::Action(action)
+            }
+            other => other,
+        }
+    }
+
+    /// The same choice, explained by `tooltip` while the pointer rests on it.
+    #[must_use]
+    pub const fn tooltip(self, tooltip: &'a str) -> Self {
+        match self {
+            Self::Action(mut action) => {
+                action.tooltip = Some(tooltip);
                 Self::Action(action)
             }
             other => other,

@@ -12,7 +12,9 @@
 //! - **The canvas image:** each viewport asks its window for a view of the document
 //!   ([`CanvasViews`]); the window's GPU draws it into a target of the area's physical pixels,
 //!   which the area shows texel for pixel, cut at its rounded corners.
-//! - **Overlays**, from the menu of the top bar: the grid and each ruler ([`rulers`]).
+//! - **The header** ([`header`]): the mode, the fill and stroke chips, Transform Orientation,
+//!   Pivot Point, snapping, and the overlays (the grid, the selection's origins and lines,
+//!   each ruler ([`rulers`]) and their unit, the 2D cursor).
 
 use std::time::Duration;
 
@@ -29,8 +31,7 @@ use koebi_input::{
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
 use koebi_ui::{
-    Amount, BarLayout, Button, CursorGlyph, MenuItem, MenuState, PieItem, PieState, Placement,
-    PointerButton, Ui, VirtualCursor, WidgetId,
+    Amount, BarLayout, CursorGlyph, PieItem, PieState, PointerButton, Ui, VirtualCursor, WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -48,6 +49,7 @@ use snap_pie::{Around, PIE, SNAP_PIE};
 
 use crate::transform::{self, Change};
 
+pub(crate) mod header;
 pub(crate) mod modal;
 mod rulers;
 pub(crate) mod snap_pie;
@@ -461,6 +463,34 @@ const BUTTONS: [PointerButton; 3] = [
     PointerButton::Middle,
 ];
 
+/// What a viewport shows over its canvas, each from the overlays menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a toggle of the overlays menu, on its own"
+)]
+struct Overlays {
+    /// The grid of dots.
+    grid: bool,
+    /// The 2D cursor, which the session holds.
+    cursor: bool,
+    /// The selection's origins.
+    origins: bool,
+    /// The dashed lines from the selected objects to their parents.
+    relations: bool,
+}
+
+impl Default for Overlays {
+    fn default() -> Self {
+        Self {
+            grid: true,
+            cursor: true,
+            origins: true,
+            relations: true,
+        }
+    }
+}
+
 /// What a viewport shows: its camera, its overlays, and what moves or holds it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct View {
@@ -469,8 +499,8 @@ pub(crate) struct View {
     rulers: [bool; 4],
     /// What the rulers count in.
     units: Units,
-    /// The grid of dots.
-    grid: bool,
+    /// What it shows over the canvas besides the rulers.
+    overlays: Overlays,
     /// Fits the document on the first frame it is drawn.
     framed: bool,
     /// The document it framed: another one is framed anew.
@@ -479,8 +509,8 @@ pub(crate) struct View {
     grip: Option<Grip>,
     /// An eased move of the camera in progress.
     motion: Option<Motion>,
-    /// The overlays menu of the top bar.
-    overlays: MenuState,
+    /// The header's menus and pickers.
+    header: header::Header,
     /// The canvas area of the last frame: the area without its rulers.
     area: Rect,
     /// The canvas's context menu and the preview zone tool.
@@ -507,12 +537,12 @@ impl Default for View {
             },
             rulers: [true, true, false, false],
             units: Units::default(),
-            grid: true,
+            overlays: Overlays::default(),
             framed: false,
             generation: 0,
             grip: None,
             motion: None,
-            overlays: MenuState::new(),
+            header: header::Header::default(),
             area: Rect::ZERO,
             zone: ZoneTool::default(),
             modal: None,
@@ -657,39 +687,15 @@ impl View {
     }
 }
 
-/// The overlays menu of a viewport's top bar, at its right end.
+/// The header of a viewport's top bar ([`header`]).
 pub(crate) fn top_bar(
     ui: &mut Ui<'_>,
     id: WidgetId,
     view: &mut View,
     bar: &mut BarLayout,
-    window: Rect,
+    edited: header::Edited<'_>,
 ) {
-    let side = bar.rect().height();
-    let rect = bar.right(side);
-    Button::new(id.with(100))
-        .icon(koebi_icons::view::BACKGROUND_DOT_SMALL)
-        .menu(&mut view.overlays, Placement::BELOW)
-        .show(ui, rect);
-    ui.tooltip(id.with(100), tr("Overlays"), rect);
-    let items = [
-        MenuItem::Title(tr("Overlays")),
-        MenuItem::action(tr("Grid")).checked(view.grid),
-        MenuItem::Separator,
-        MenuItem::Title(tr("Rulers")),
-        MenuItem::action(tr("Top")).checked(view.rulers[0]),
-        MenuItem::action(tr("Left")).checked(view.rulers[1]),
-        MenuItem::action(tr("Bottom")).checked(view.rulers[2]),
-        MenuItem::action(tr("Right")).checked(view.rulers[3]),
-    ];
-    match ui
-        .menu(id.with(101), &mut view.overlays, &items, window)
-        .map(|choice| choice.index())
-    {
-        Some(1) => view.grid = !view.grid,
-        Some(index @ 4..=7) => view.rulers[index - 4] = !view.rulers[index - 4],
-        _ => {}
-    }
+    header::show(ui, id, view, bar, edited);
 }
 
 /// What a viewport shows besides its own state: the document's page, and the window's views.
@@ -824,9 +830,11 @@ pub(crate) fn show(
                 }
                 draw_canvas(ui, area, view, &style, &mut shown);
                 draw_marks(ui, area, view, &style, shown.marks);
-                let cursor = shown.session.context().cursor;
-                let center = view.to_screen_f32(area, cursor.position);
-                cursor_2d::draw(ui.scene(), style.cursor, &cursor, center);
+                if view.overlays.cursor {
+                    let cursor = shown.session.context().cursor;
+                    let center = view.to_screen_f32(area, cursor.position);
+                    cursor_2d::draw(ui.scene(), style.cursor, &cursor, center);
+                }
                 if let Some(placing) = &view.placing {
                     placing.draw(ui.scene(), style.modal.snap(), &to_screen);
                 }
@@ -962,7 +970,8 @@ fn place_cursor(
 }
 
 /// Draws the selection's marks over the canvas: bounds of groups and instances and lines to
-/// parents, dashed; origins as dots, the active object's in its color.
+/// parents, dashed; origins as dots, the active object's in its color. The overlays menu hides
+/// the lines and the origins.
 fn draw_marks(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, marks: &[Mark]) {
     let scene = ui.scene();
     for mark in marks {
@@ -988,7 +997,7 @@ fn draw_marks(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, marks: &[
                 dashed(scene, side[0], side[1], style.dash, color);
             }
         }
-        if let Some(parent) = mark.parent {
+        if let Some(parent) = mark.parent.filter(|_| view.overlays.relations) {
             dashed(
                 scene,
                 origin,
@@ -996,6 +1005,9 @@ fn draw_marks(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, marks: &[
                 style.dash,
                 color,
             );
+        }
+        if !view.overlays.origins {
+            continue;
         }
         let dot = style.origin_dot;
         scene.push_rect(
@@ -1356,7 +1368,7 @@ fn handle_input(
         view.rulers = [!shown, !shown, false, false];
     }
     if ui.triggered(&TOGGLE_GRID) {
-        view.grid = !view.grid;
+        view.overlays.grid = !view.overlays.grid;
     }
 }
 
@@ -1366,7 +1378,7 @@ fn draw_canvas(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, shown: &
     scene.push_rect(&RectPrimitive::new(area, style.canvas));
     // The grid: dots every power of its subdivisions, the finer level fading in as it nears
     // the smallest space (ADR 0029).
-    if view.grid
+    if view.overlays.grid
         && let Some(dots) =
             style
                 .dots
