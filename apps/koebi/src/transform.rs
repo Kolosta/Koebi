@@ -215,14 +215,35 @@ impl Gesture {
     }
 
     /// Ends the gesture as one undo step.
-    pub(crate) fn commit(self, session: &mut Session) {
+    pub(crate) fn commit(&self, session: &mut Session) {
         session.commit(self.owner);
     }
 
     /// Ends the gesture by putting every object back.
-    pub(crate) fn cancel(self, session: &mut Session) {
+    pub(crate) fn cancel(&self, session: &mut Session) {
         session.cancel(self.owner);
     }
+}
+
+/// Does `change` again in place of the last step, as `owner`'s gesture named `label` with the
+/// selection's bounds centered at `bounds` then: the redo panel's adjustment. False when there
+/// is nothing to undo, or nothing selected moves.
+pub(crate) fn redo(
+    session: &mut Session,
+    owner: Owner,
+    label: &str,
+    bounds: Option<Point>,
+    change: Change,
+) -> bool {
+    if session.undo() != Ok(true) {
+        return false;
+    }
+    let Some(gesture) = Gesture::begin(session, owner, label, bounds) else {
+        return false;
+    };
+    gesture.update(session, change);
+    gesture.commit(session);
+    true
 }
 
 #[cfg(test)]
@@ -341,6 +362,37 @@ mod tests {
         along.update(&mut session, Change::Scale(Vector::new(2.0, 1.0)));
         assert!(near(origin(&session, other), Point::new(100.0, 100.0)));
         along.cancel(&mut session);
+    }
+
+    #[test]
+    fn a_redo_does_the_change_again_in_place_of_the_last_step() {
+        let (mut session, _, _, other) = session();
+        select(&mut session, &[other]);
+        let moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
+        moving.update(&mut session, Change::Move(Vector::new(5.0, 5.0)));
+        moving.commit(&mut session);
+        assert!(redo(
+            &mut session,
+            OWNER,
+            "Move",
+            None,
+            Change::Move(Vector::new(-10.0, 0.0))
+        ));
+        assert!(near(origin(&session, other), Point::new(90.0, 50.0)));
+        // Still one step after the selection.
+        assert_eq!(
+            session.document().undo_labels().collect::<Vec<_>>(),
+            ["Select", "Move"]
+        );
+        // Nothing to undo: nothing redone.
+        let (mut fresh, _, _, _) = tests::session();
+        assert!(!redo(
+            &mut fresh,
+            OWNER,
+            "Move",
+            None,
+            Change::Move(Vector::ZERO)
+        ));
     }
 
     #[test]

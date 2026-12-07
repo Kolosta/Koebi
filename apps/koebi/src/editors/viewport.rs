@@ -38,7 +38,11 @@ use crate::canvas::CanvasViews;
 use crate::selection::Mark;
 use crate::tools::palette::{self, PaletteStyle};
 use crate::tools::{self, CanvasInput, Tool, ToolMemory, ToolStyle};
-use modal::{Kind, Modal, ModalStyle};
+use koebi_core::expr::{DEGREE, MILLIMETER};
+use koebi_ui::NumberField;
+use modal::{Done, End, Kind, Modal, ModalStyle};
+
+use crate::transform::{self, Change};
 
 pub(crate) mod modal;
 mod rulers;
@@ -455,6 +459,9 @@ pub(crate) struct View {
     zone: ZoneTool,
     /// The modal transform in progress (G, R, S).
     modal: Option<Modal>,
+    /// The last transform confirmed here, and the document's revision just after it: what
+    /// the redo panel adjusts while nothing else changed the document.
+    last: Option<(Done, u64)>,
     /// What the tools remember in this viewport.
     tools: ToolMemory,
 }
@@ -477,6 +484,7 @@ impl Default for View {
             area: Rect::ZERO,
             zone: ZoneTool::default(),
             modal: None,
+            last: None,
             tools: ToolMemory::default(),
         }
     }
@@ -725,16 +733,18 @@ pub(crate) fn show(
                 let to_screen = move |point: Point| camera.screen(area, point);
                 if tool.is_editing() {
                     chosen = tool.edit(ui, area, view, &style.zone);
-                } else if let Some(modal) = view.modal.take() {
+                } else if let Some(modal) = &mut view.modal {
                     // A transform in progress takes the input until it ends.
-                    view.modal = modal.update(ui, shown.session, area, &to_document, &to_screen);
+                    let end = modal.update(ui, shown.session, area, &to_document, &to_screen);
+                    ended(view, end, shown.session);
                 } else {
                     handle_input(ui, rect, area, view, &style, shown.page);
                     // A transform takes its keys from the frame it starts.
-                    view.modal =
-                        start_transform(ui, area, palette_rect, &mut shown).and_then(|modal| {
-                            modal.update(ui, shown.session, area, &to_document, &to_screen)
-                        });
+                    view.modal = start_transform(ui, area, palette_rect, &mut shown);
+                    if let Some(modal) = &mut view.modal {
+                        let end = modal.update(ui, shown.session, area, &to_document, &to_screen);
+                        ended(view, end, shown.session);
+                    }
                 }
                 let using = current.filter(|_| !tool.is_editing() && view.modal.is_none());
                 if let Some(current) = using {
@@ -767,6 +777,7 @@ pub(crate) fn show(
                         true,
                     );
                     palette::show(ui, id.with(1), area, shown.session, style.palette);
+                    redo_panel(ui, id.with(2), area, view, &mut shown);
                 }
             };
             match current {
@@ -850,6 +861,102 @@ fn dashed(scene: &mut koebi_render::Scene, from: Vec2, to: Vec2, dash: f32, colo
             color,
         ));
         at += 2.0 * dash;
+    }
+}
+
+/// Once a transform ended, forgets it, keeping what it did for the redo panel when confirmed.
+fn ended(view: &mut View, end: Option<End>, session: &Session) {
+    let Some(end) = end else {
+        return;
+    };
+    view.modal = None;
+    if let End::Done(done) = end {
+        view.last = Some((done, session.document().revision()));
+    }
+}
+
+/// The redo panel at the canvas's bottom left, after a transform: its values, which a change
+/// does again in place of the transform, until anything else changes the document.
+fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown: &mut Shown<'_>) {
+    let Some((done, revision)) = view.last else {
+        return;
+    };
+    if revision != shown.session.document().revision() {
+        view.last = None;
+        return;
+    }
+    let (row, gap, inset) = (
+        ui.styles().button.height,
+        ui.styles().property_group.row_gap,
+        ui.styles().panel.padding,
+    );
+    // The values, in millimeters, degrees or factors.
+    let (mut values, unit, count) = match done.change {
+        Change::Move(motion) => ([motion.x, motion.y], Some(&MILLIMETER), 2),
+        Change::Rotate(angle) => ([angle.to_degrees(), 0.0], Some(&DEGREE), 1),
+        Change::Scale(factors) => ([factors.x, factors.y], None, 2),
+    };
+    let names = if count == 1 {
+        [tr("Angle"), ""]
+    } else {
+        ["X", "Y"]
+    };
+    let field = |index: usize, value| redo_field(id.with(index as u64), value, names[index], unit);
+    let title_font = ui.styles().text.label.clone();
+    // Wide enough for a value of a few thousand millimeters or degrees, its name and unit.
+    let field_font = ui.styles().text.label.clone();
+    let width = (ui.text_width("Angle  -00000.00 mm", &field_font) + 2.0 * inset)
+        .max(ui.text_width(tr(done.kind.label()), &title_font));
+    #[allow(clippy::cast_precision_loss, reason = "one or two rows")]
+    let rows = count as f32;
+    let height = row * (rows + 1.0) + gap * rows;
+    let panel = Rect::from_min_max(
+        Vec2::new(area.min.x + inset, area.max.y - 3.0 * inset - height),
+        Vec2::new(area.min.x + 3.0 * inset + width, area.max.y - inset),
+    );
+    let inside = ui.panel(panel, koebi_ui::PanelLevel::Second);
+    let title = Rect::from_origin_size(inside.min, Vec2::new(inside.width(), row));
+    let color = ui.styles().text.primary;
+    ui.label(
+        tr(done.kind.label()),
+        title,
+        &title_font,
+        color,
+        koebi_ui::Align::Start,
+    );
+    let mut changed = false;
+    for (index, value) in values.iter_mut().enumerate().take(count) {
+        #[allow(clippy::cast_precision_loss, reason = "two rows")]
+        let y = title.max.y + gap + (row + gap) * index as f32;
+        let rect =
+            Rect::from_origin_size(Vec2::new(inside.min.x, y), Vec2::new(inside.width(), row));
+        changed |= field(index, value).show(ui, rect).changed;
+    }
+    if !changed {
+        return;
+    }
+    let change = match done.change {
+        Change::Move(_) => Change::Move(Vector::new(values[0], values[1])),
+        Change::Rotate(_) => Change::Rotate(values[0].to_radians()),
+        Change::Scale(_) => Change::Scale(Vector::new(values[0], values[1])),
+    };
+    let owner = tools::owner(shown.editor);
+    if transform::redo(shown.session, owner, done.kind.label(), done.bounds, change) {
+        view.last = Some((Done { change, ..done }, shown.session.document().revision()));
+    }
+}
+
+/// A field of the redo panel: `value`, named `name`, in `unit`.
+fn redo_field<'a>(
+    id: WidgetId,
+    value: &'a mut f64,
+    name: &'a str,
+    unit: Option<&'a koebi_core::expr::Unit>,
+) -> NumberField<'a, f64> {
+    let field = NumberField::new(id, value).decimals(2).label(name);
+    match unit {
+        Some(unit) => field.unit(unit),
+        None => field,
     }
 }
 

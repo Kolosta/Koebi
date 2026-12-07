@@ -776,6 +776,10 @@ msgstr "下"
 msgid "Right"
 msgstr "右"
 
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr "角度"
+
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Default"
 msgstr "デフォルト"
