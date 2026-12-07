@@ -183,8 +183,10 @@ impl ZoneTool {
         page: Option<koebi_geom::Rect>,
         current: PreviewZone,
     ) -> Option<PreviewZone> {
+        // Shift and the right button place the 2D cursor instead.
         if !self.is_editing()
             && ui.pointer_is_free()
+            && !ui.triggered(&super::PLACE_CURSOR)
             && let Some(point) = ui
                 .button_press_position(PointerButton::Secondary)
                 .filter(|point| area.contains(*point))

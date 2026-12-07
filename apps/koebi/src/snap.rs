@@ -404,6 +404,43 @@ impl Snapper {
         ));
         motion
     }
+
+    /// `point` snapped as `settings` say: onto the nearest target within reach, else rounded to
+    /// increments along the world's axes when the set holds them (finer when `precise`): where
+    /// a placed point lands (the 2D cursor, a point drawn). The target engaged and the
+    /// candidates near the point are marked.
+    pub(crate) fn snap_point(
+        &mut self,
+        settings: &Snapping,
+        point: Point,
+        view: SnapView,
+        precise: bool,
+    ) -> Point {
+        self.unmark();
+        let geometric = settings.targets.with(SnapTargets::INCREMENT, false);
+        let landed = if let Some(found) = self.targets.find(point, view.reach, geometric, view.grid)
+        {
+            self.snapped = Some(found);
+            found.point
+        } else if settings.targets.contains(SnapTargets::INCREMENT) {
+            let step = if precise {
+                settings.move_precision
+            } else {
+                settings.move_increment
+            };
+            let axes = [Vector::new(1.0, 0.0), Vector::new(0.0, 1.0)];
+            Point::ORIGIN + increment_along(point - Point::ORIGIN, step, axes)
+        } else {
+            point
+        };
+        self.candidates.extend(self.targets.near(
+            landed,
+            view.reach * 4.0,
+            settings.targets,
+            CANDIDATES,
+        ));
+        landed
+    }
 }
 
 /// `value` rounded to a whole number of `step`s; `value` itself without a positive step.
@@ -659,6 +696,38 @@ mod tests {
             motion
         );
         assert_eq!(snapper.snapped, None);
+    }
+
+    #[test]
+    fn a_point_lands_on_a_target_or_on_increments_of_the_world() {
+        let (program, _, _) = program();
+        // Nothing moves: both squares are targets.
+        let mut snapper = Snapper::new(Some(&program), &|_| false);
+        let view = SnapView {
+            reach: 3.0,
+            grid: None,
+        };
+        let settings = Snapping {
+            enabled: true,
+            targets: SnapTargets::VERTEX.with(SnapTargets::INCREMENT, true),
+            ..Snapping::default()
+        };
+        // Near `b`'s corner: on it, marked.
+        let landed = snapper.snap_point(&settings, Point::new(103.0, 6.0), view, false);
+        assert_eq!(landed, Point::new(105.0, 5.0));
+        assert_eq!(snapper.snapped.map(|found| found.kind), Some(Kind::Vertex));
+        // Away from both: increments of 10, or of 1 under Shift.
+        let landed = snapper.snap_point(&settings, Point::new(43.0, -17.0), view, false);
+        assert_eq!((landed, snapper.snapped), (Point::new(40.0, -20.0), None));
+        let landed = snapper.snap_point(&settings, Point::new(43.4, -17.6), view, true);
+        assert_eq!(landed, Point::new(43.0, -18.0));
+        // Without increments in the set, the point itself.
+        let corners = Snapping {
+            targets: SnapTargets::VERTEX,
+            ..settings
+        };
+        let point = Point::new(43.4, -17.6);
+        assert_eq!(snapper.snap_point(&corners, point, view, false), point);
     }
 
     #[test]

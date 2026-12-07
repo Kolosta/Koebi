@@ -110,6 +110,7 @@ const SCHEMA: Schema = Schema::new(
         component::DATA_VIZ::GROUP,
         component::CURSOR::GROUP,
         component::ZOOM::GROUP,
+        component::PIE::GROUP,
         // component::editors
         component::EDITOR::GROUP,
         component::EDITOR_TOP_BAR::GROUP,
@@ -203,6 +204,7 @@ pub static FEATURES: [Feature; 5] = [
             component::DATA_VIZ::GROUP,
             component::CURSOR::GROUP,
             component::ZOOM::GROUP,
+            component::PIE::GROUP,
         ],
     },
     Feature {

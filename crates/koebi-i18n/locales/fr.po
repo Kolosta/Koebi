@@ -126,6 +126,11 @@ msgid "Select Tool"
 msgstr "Outil Sélection"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor Tool"
+msgstr "Outil Curseur 2D"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -152,6 +157,10 @@ msgstr "Listes"
 #: apps/koebi/src/actions.rs
 msgid "Open menus"
 msgstr "Menus ouverts"
+
+#: apps/koebi/src/actions.rs
+msgid "Open pie menus"
+msgstr "Menus circulaires ouverts"
 
 #: apps/koebi/src/actions.rs
 msgid "Preview zone tool"
@@ -640,6 +649,94 @@ msgstr "Règles en points"
 msgid "Rulers in pixels"
 msgstr "Règles en pixels"
 
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Snap"
+msgstr "Aimanter"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid ""
+"Opens the snap pie: the selection to the 2D cursor, the active "
+"object or the grid, the 2D cursor to the selection, the active "
+"object, an origin or the grid."
+msgstr ""
+"Ouvre le menu circulaire Aimanter : la sélection vers le curseur "
+"2D, l'objet actif ou la grille, le curseur 2D vers la sélection, "
+"l'objet actif, une origine ou la grille."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Selection to Cursor"
+msgstr "Sélection vers le curseur"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves each selected object's origin onto the 2D cursor."
+msgstr "Amène l'origine de chaque objet sélectionné sur le curseur 2D."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Selection to Active"
+msgstr "Sélection vers l'actif"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves each selected object's origin onto the active object's."
+msgstr "Amène l'origine de chaque objet sélectionné sur celle de l'objet actif."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Selection to Grid"
+msgstr "Sélection vers la grille"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves each selected object's origin onto the nearest point of the grid."
+msgstr ""
+"Amène l'origine de chaque objet sélectionné sur le point de "
+"la grille le plus proche."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Active"
+msgstr "Curseur vers l'actif"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor onto the active object's origin."
+msgstr "Amène le curseur 2D sur l'origine de l'objet actif."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Selected"
+msgstr "Curseur vers la sélection"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid ""
+"Moves the 2D cursor to the middle of the selection: the center "
+"of its bounds when the pivot point is the bounding box center, "
+"else the median of the origins."
+msgstr ""
+"Amène le curseur 2D au milieu de la sélection : le centre de "
+"son cadre quand le point de pivot est le centre du cadre englobant, "
+"sinon le point médian des origines."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to World Origin"
+msgstr "Curseur vers l'origine du monde"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor to the world's origin, unturned."
+msgstr "Amène le curseur 2D à l'origine du monde, sans rotation."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Page Origin"
+msgstr "Curseur vers l'origine de la page"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor to the page's top left corner."
+msgstr "Amène le curseur 2D au coin supérieur gauche de la page."
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Cursor to Grid"
+msgstr "Curseur vers la grille"
+
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+msgid "Moves the 2D cursor onto the nearest point of the grid."
+msgstr "Amène le curseur 2D sur le point de la grille le plus proche."
+
 #: apps/koebi/src/editors/viewport/zone.rs
 msgid "Keep the preview zone"
 msgstr "Garder la zone d'aperçu"
@@ -775,6 +872,21 @@ msgstr "Afficher la grille"
 #: apps/koebi/src/editors/viewport.rs
 msgid "Shows or hides the grid of dots behind the document."
 msgstr "Affiche ou masque la grille de points derrière le document."
+
+#: apps/koebi/src/editors/viewport.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "Place 2D Cursor"
+msgstr "Placer le curseur 2D"
+
+#: apps/koebi/src/editors/viewport.rs
+msgid ""
+"Places the 2D cursor under the pointer, whatever the tool; it "
+"follows the pointer until the button is released, snapped with "
+"the magnet."
+msgstr ""
+"Place le curseur 2D sous le pointeur, quel que soit l'outil "
+"; il suit le pointeur jusqu'au relâchement du bouton, aimanté "
+"par le magnétisme."
 
 #: apps/koebi/src/editors/viewport.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -1196,11 +1308,6 @@ msgstr "Dupliquer"
 #: apps/koebi/src/gallery/menus.rs
 msgid "Join"
 msgstr "Joindre"
-
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Snap"
-msgstr "Aimanter"
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Pivot point"
@@ -2746,6 +2853,34 @@ msgstr "Thème actuel"
 #: apps/koebi/src/settings/theme.rs
 msgid "Themes"
 msgstr "Thèmes"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid "Presses place the 2D cursor: the 2D Cursor tool."
+msgstr "Les appuis placent le curseur 2D : l'outil Curseur 2D."
+
+#: apps/koebi/src/tools/cursor.rs
+msgid ""
+"Places the 2D cursor under the pointer; it follows the pointer "
+"until the button is released, snapped with the magnet."
+msgstr ""
+"Place le curseur 2D sous le pointeur ; il suit le pointeur jusqu'au "
+"relâchement du bouton, aimanté par le magnétisme."
+
+#: apps/koebi/src/tools/cursor.rs
+msgid "Rotate 2D Cursor"
+msgstr "Pivoter le curseur 2D"
+
+#: apps/koebi/src/tools/cursor.rs
+msgid ""
+"Turns the 2D cursor with the pointer's direction about it; a "
+"click confirms, Escape puts it back."
+msgstr ""
+"Fait pivoter le curseur 2D selon la direction du pointeur autour "
+"de lui ; un clic valide, Échap le remet comme avant."
+
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor"
+msgstr "Curseur 2D"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Clicks select objects: the Select tool."

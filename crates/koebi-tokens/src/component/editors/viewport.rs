@@ -29,6 +29,10 @@ koebi_design::tokens! {
     VIEWPORT_CURSOR_AXIS_X = "viewport.cursor.axis-x": Color = hex("#F03823");
     /// Viewport: cursor axis y color.
     VIEWPORT_CURSOR_AXIS_Y = "viewport.cursor.axis-y": Color = hex("#12B867");
+    /// Viewport: radius of the 2D cursor's ring.
+    VIEWPORT_CURSOR_RADIUS = "viewport.cursor.radius": Dimension = px(10.0), range(4.0, 40.0);
+    /// Viewport: width of the 2D cursor's ring and ticks.
+    VIEWPORT_CURSOR_WIDTH = "viewport.cursor.width": Dimension = px(2.0), range(1.0, 6.0);
     /// Viewport: thumbnail background.
     VIEWPORT_THUMBNAIL_BACKGROUND = "viewport.thumbnail.background": Color ->
         semantic::STATIC_TEXT_COLOR_WHITE;

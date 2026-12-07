@@ -23,6 +23,7 @@ mod association;
 mod bench;
 mod canvas;
 mod chrome;
+mod cursor_2d;
 mod cursors;
 mod design_options;
 mod document;

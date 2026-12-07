@@ -78,42 +78,11 @@ impl Gesture {
         label: &str,
         bounds: Option<Point>,
     ) -> Option<Self> {
+        let objects = held(session);
+        let median = median_of(&objects)?;
         let graph = session.document().graph();
         let selection = session.selection();
-        let objects: Vec<Held> = selection
-            .objects()
-            .iter()
-            .copied()
-            .filter(|&object| {
-                transforms::ancestors(graph, object).all(|above| !selection.contains(above))
-            })
-            .filter_map(|object| {
-                let local = transforms::local(graph, object)?;
-                let around =
-                    transforms::space(graph, object) * transforms::parent_inverse(graph, object);
-                let to_local = around.inverse()?;
-                let [a, b, c, d, _, _] = to_local.coefficients;
-                Some(Held {
-                    object,
-                    local,
-                    world: transforms::world(graph, object),
-                    to_local,
-                    to_location: Affine::new([a, b, c, d, 0.0, 0.0]),
-                })
-            })
-            .collect();
-        if objects.is_empty() {
-            return None;
-        }
         let context = session.context();
-        let median = {
-            #[allow(clippy::cast_precision_loss, reason = "a selection's size")]
-            let count = objects.len() as f64;
-            let sum = objects.iter().fold(Vector::ZERO, |sum, held| {
-                sum + ((held.world * Point::ORIGIN) - Point::ORIGIN)
-            });
-            Point::ORIGIN + sum * (1.0 / count)
-        };
         let active = selection.active().and_then(|active| {
             graph.node(active)?;
             Some(transforms::world(graph, active))
@@ -242,6 +211,77 @@ impl Gesture {
     pub(crate) fn cancel(&self, session: &mut Session) {
         session.cancel(self.owner);
     }
+}
+
+/// The selected objects that no selected object carries (a child moves with its selected
+/// parent, a member with its selected group), as they are.
+fn held(session: &Session) -> Vec<Held> {
+    let graph = session.document().graph();
+    let selection = session.selection();
+    selection
+        .objects()
+        .iter()
+        .copied()
+        .filter(|&object| {
+            transforms::ancestors(graph, object).all(|above| !selection.contains(above))
+        })
+        .filter_map(|object| {
+            let local = transforms::local(graph, object)?;
+            let around =
+                transforms::space(graph, object) * transforms::parent_inverse(graph, object);
+            let to_local = around.inverse()?;
+            let [a, b, c, d, _, _] = to_local.coefficients;
+            Some(Held {
+                object,
+                local,
+                world: transforms::world(graph, object),
+                to_local,
+                to_location: Affine::new([a, b, c, d, 0.0, 0.0]),
+            })
+        })
+        .collect()
+}
+
+/// The median of the origins of `objects`; `None` without any.
+fn median_of(objects: &[Held]) -> Option<Point> {
+    if objects.is_empty() {
+        return None;
+    }
+    #[allow(clippy::cast_precision_loss, reason = "a selection's size")]
+    let count = objects.len() as f64;
+    let sum = objects.iter().fold(Vector::ZERO, |sum, held| {
+        sum + ((held.world * Point::ORIGIN) - Point::ORIGIN)
+    });
+    Some(Point::ORIGIN + sum * (1.0 / count))
+}
+
+/// The median of the origins of the selected objects that move together (see [`Gesture`]);
+/// `None` when nothing selected moves.
+pub(crate) fn median(session: &Session) -> Option<Point> {
+    median_of(&held(session))
+}
+
+/// Moves the selected objects that move together (see [`Gesture`]) so that each origin lands
+/// where `to` takes it in the world, as one undo step named `label`: the snap pie's moves of
+/// the selection. False when nothing selected moves, or a gesture is in progress.
+pub(crate) fn place_each(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) -> bool {
+    let objects = held(session);
+    if objects.is_empty() {
+        return false;
+    }
+    session
+        .run(label, |document| {
+            objects.iter().try_for_each(|held| {
+                let origin = held.world * Point::ORIGIN;
+                let motion = to(origin) - origin;
+                ops::set_location(
+                    document,
+                    held.object,
+                    held.local.location + held.to_location.apply_vector(motion),
+                )
+            })
+        })
+        .is_ok()
 }
 
 /// Does `change` again in place of the last step, as `owner`'s gesture named `label` with the

@@ -224,7 +224,8 @@ impl Tool for SelectTool {
                 snapper.draw(ui.scene(), canvas.style.snap, &to_screen);
                 ui.cursor_glyph(CursorGlyph::Move, *cursor, canvas.area);
             }
-            None => {}
+            // Another tool's drags.
+            Some(Drag::Place { .. } | Drag::Turn(_)) | None => {}
         }
     }
 }
@@ -371,6 +372,8 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
                 snapper,
             })
         }
+        // Another tool's drags end when it is no longer the tool.
+        Drag::Place { .. } | Drag::Turn(_) => None,
     }
 }
 
