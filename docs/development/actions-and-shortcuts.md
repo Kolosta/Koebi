@@ -67,11 +67,35 @@ Operations that last (drags, previews) follow the same conventions:
   drag is not a click for what is under the pointer.
 - Previews show the result before it happens; nothing changes until the confirmation.
 
+## Operations
+
+Every change of the document goes through an operation ([ADR 0032](../adr/0032-editing-across-editors.md),
+`apps/koebi/src/operations.rs`):
+
+- **An operation** has the action that runs it, a poll that says whether it can run now (menus
+  grey it out otherwise) and what it does to the `koebi_doc::Session`. List it in
+  `OPERATIONS`: each window runs the operations whose actions the keymap triggered, and menus
+  ask for one by its action's id (`AppCommand::Operation`). What it reports shows in the Info
+  editor.
+- **One-shot operations** change the document in one undo step, `Session::run`, committed or
+  reverted as a whole.
+- **Modal operations** open a gesture's transaction for the editor that starts them
+  (`Session::begin` with its `Owner`). Their edits show in every editor at once; only the
+  owner edits until it commits (one undo step) or cancels (reverted exactly). Any other
+  editor's change, selection or undo is refused (`Busy`) meanwhile. `koebi_doc::ops` functions
+  called within the gesture take savepoints and join its transaction.
+- **Undo and Redo** (Ctrl+Z, Ctrl+Shift+Z, in the Edit menu) go through the history, which
+  keeps selection and mode changes as steps too, without marking the document as changed.
+
 ## Hover context
 
 Shortcuts act on what is under the pointer, not on a focused window: the chain of zones under
 the pointer (application, area, editor, top bar, content, element) decides which actions
 apply, innermost first. Text fields, once they exist, take the keyboard while editing.
+
+The Viewport's canvas is a zone of the session's mode inside the Viewport's: `OBJECT_MODE`,
+`EDIT_MODE` or `LINE_MARK_MODE` (`editors/viewport.rs`, `mode_context`). A mode's keys apply
+over the canvas and not over the rulers; a tool's context will lie inside its mode's.
 
 ## Wiring
 

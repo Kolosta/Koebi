@@ -32,6 +32,7 @@ use crate::frame_times::FrameTimes;
 use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
 use crate::interface::Question;
+use crate::operations::{self, Outcome};
 use crate::options::{Options, StartWindow};
 use crate::preview::{self, PreviewRequest};
 use crate::settings::SettingsView;
@@ -139,6 +140,7 @@ impl KoebiApp {
                     }
                 }
                 AppCommand::ClearRecent => self.interface.files.clear_recent(),
+                AppCommand::Operation(id) => self.operate(id),
                 AppCommand::Save | AppCommand::SaveAs if self.saving.is_some() => {}
                 AppCommand::Save => {
                     let document = &self.interface.content.document;
@@ -503,6 +505,17 @@ impl KoebiApp {
     }
 
     /// Shows `text` in the Info editors as an error.
+    /// Runs the operation of the action `id`, when it can run: what it changed shows in every
+    /// window, and what it says in the Info editor.
+    fn operate(&mut self, id: &str) {
+        let session = self.interface.content.document.session_mut();
+        match operations::run(id, session) {
+            Some(Outcome::Done(Some(text))) => self.report_with(Level::Info, &text),
+            Some(Outcome::Done(None)) => self.redraw_all(),
+            Some(Outcome::Nothing) | None => {}
+        }
+    }
+
     fn report(&mut self, text: &str) {
         self.report_with(Level::Error, text);
     }

@@ -109,6 +109,18 @@ msgid "Viewport"
 msgstr "Vue"
 
 #: apps/koebi/src/actions.rs
+msgid "Object Mode"
+msgstr "Mode Objet"
+
+#: apps/koebi/src/actions.rs
+msgid "Edit Mode"
+msgstr "Mode Édition"
+
+#: apps/koebi/src/actions.rs
+msgid "Line Mark Mode"
+msgstr "Mode Marques de ligne"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -228,12 +240,25 @@ msgstr "Fichier"
 #: apps/koebi/src/chrome.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations.rs
 msgid "Edit"
 msgstr "Édition"
 
 #: apps/koebi/src/chrome.rs
 msgid "Window"
 msgstr "Fenêtre"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/operations.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Undo"
+msgstr "Annuler"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/operations.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Redo"
+msgstr "Rétablir"
 
 #: apps/koebi/src/chrome.rs
 msgid "New Window"
@@ -1239,6 +1264,24 @@ msgstr ""
 #: apps/koebi/src/interface.rs
 msgid "{document} (changed)"
 msgstr "{document} (modifié)"
+
+#: apps/koebi/src/operations.rs
+msgid "Undoes the last change of the document, of the selection or of the mode."
+msgstr ""
+"Annule la dernière modification du document, de la sélection "
+"ou du mode."
+
+#: apps/koebi/src/operations.rs
+msgid "Redoes the last change undone."
+msgstr "Rétablit la dernière modification annulée."
+
+#: apps/koebi/src/operations.rs
+msgid "Undone: {step}."
+msgstr "Annulé : {step}."
+
+#: apps/koebi/src/operations.rs
+msgid "Redone: {step}."
+msgstr "Rétabli : {step}."
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -3446,16 +3489,8 @@ msgid "Replaces the selection with the clipboard's text."
 msgstr "Remplace la sélection par le texte du presse-papiers."
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Undo"
-msgstr "Annuler"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Undoes the last change to the text being edited."
 msgstr "Annule la dernière modification du texte en cours d'édition."
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Redo"
-msgstr "Rétablir"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Redoes the last change undone in the text being edited."

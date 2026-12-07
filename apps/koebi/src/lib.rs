@@ -34,6 +34,7 @@ mod gpu;
 mod interface;
 mod language;
 mod messages;
+mod operations;
 mod options;
 mod overlay;
 mod preferences;

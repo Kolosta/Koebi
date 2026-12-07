@@ -38,6 +38,7 @@ use crate::canvas::CanvasViews;
 mod rulers;
 mod zone;
 
+use koebi_doc::Mode;
 use koebi_doc::file::PreviewZone;
 use rulers::{RulerStyle, Units};
 pub(crate) use zone::{ACTIONS as ZONE_ACTIONS, PREVIEW_ZONE};
@@ -45,6 +46,25 @@ use zone::{ZoneStyle, ZoneTool};
 
 /// The viewport's canvas: its keys apply where the pointer is over one.
 pub(crate) const VIEWPORT: Context = Context::new("viewport");
+
+/// The canvas in Object mode: the keys that select, transform and add objects.
+pub(crate) const OBJECT_MODE: Context = Context::new("viewport.object-mode");
+
+/// The canvas in Edit mode: the keys that edit the points and handles of paths.
+pub(crate) const EDIT_MODE: Context = Context::new("viewport.edit-mode");
+
+/// The canvas in Line Mark mode: the keys that place and edit marks along lines.
+pub(crate) const LINE_MARK_MODE: Context = Context::new("viewport.line-mark-mode");
+
+/// The context of the canvas in `mode`, inside [`VIEWPORT`]: the mode's keys apply over the
+/// canvas, and its tools' within it.
+pub(crate) const fn mode_context(mode: Mode) -> Context {
+    match mode {
+        Mode::Object => OBJECT_MODE,
+        Mode::Edit => EDIT_MODE,
+        Mode::LineMark => LINE_MARK_MODE,
+    }
+}
 
 /// The wheel turned `direction`, without a modifier.
 const fn wheel(direction: WheelDirection) -> Shortcut {
@@ -577,6 +597,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) page: Option<koebi_geom::Rect>,
     /// The document's generation: another document is framed anew.
     pub(crate) generation: u64,
+    /// The session's mode, whose keys apply over the canvas.
+    pub(crate) mode: Mode,
     /// What the document's preview shows.
     pub(crate) zone: PreviewZone,
     /// The window, where the canvas's context menu may open.
@@ -619,13 +641,16 @@ pub(crate) fn show(
         // The zone tool, while it runs, takes the canvas's gestures.
         let mut tool = core::mem::take(&mut view.zone);
         let mut chosen = None;
-        if tool.is_editing() {
-            chosen = tool.edit(ui, area, view, &style.zone);
-        } else {
-            handle_input(ui, rect, area, view, &style, shown.page);
-        }
-        draw_canvas(ui, area, view, &style, &mut shown);
-        tool.draw(ui, area, view, &style.zone);
+        // The canvas, where the mode's keys apply.
+        ui.zone(area, mode_context(shown.mode), |ui| {
+            if tool.is_editing() {
+                chosen = tool.edit(ui, area, view, &style.zone);
+            } else {
+                handle_input(ui, rect, area, view, &style, shown.page);
+            }
+            draw_canvas(ui, area, view, &style, &mut shown);
+            tool.draw(ui, area, view, &style.zone);
+        });
         rulers::draw(ui, id, rect, area, view, &style.rulers);
         if chosen.is_none() {
             chosen = tool.menu(ui, id, area, shown.window, shown.page, shown.zone);
