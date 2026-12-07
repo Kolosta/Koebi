@@ -158,6 +158,10 @@ msgid "Preview zone tool"
 msgstr "Outil de zone d'aperçu"
 
 #: apps/koebi/src/actions.rs
+msgid "Transforms"
+msgstr "Transformations"
+
+#: apps/koebi/src/actions.rs
 #: crates/koebi-ui/src/widgets/dialog.rs
 msgid "Dialogs"
 msgstr "Dialogues"
@@ -447,6 +451,7 @@ msgid "What the object is for"
 msgstr "À quoi sert l'objet"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr "Transformation"
@@ -460,6 +465,7 @@ msgid "Rotation"
 msgstr "Rotation"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
 msgstr "Échelle"
 
@@ -564,6 +570,55 @@ msgstr "Tout cadrer"
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
 msgstr "Zoome pour afficher toutes les images de la scène."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "Déplacer"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Moves the selected objects with the pointer, until a click confirms."
+msgstr ""
+"Déplace les objets sélectionnés avec le pointeur, jusqu'à ce "
+"qu'un clic confirme."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Rotate"
+msgstr "Pivoter"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Turns the selected objects about the pivot point with the pointer."
+msgstr ""
+"Fait pivoter les objets sélectionnés autour du point de pivot "
+"avec le pointeur."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Scales the selected objects about the pivot point, by the pointer's "
+"distance to it."
+msgstr ""
+"Met à l'échelle les objets sélectionnés autour du point de pivot, "
+"selon la distance du pointeur à celui-ci."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Constrain to X"
+msgstr "Contraindre à X"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Keeps the transform along the x axis of the orientation, or frees it."
+msgstr ""
+"Garde la transformation le long de l'axe x de l'orientation, "
+"ou la libère."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Constrain to Y"
+msgstr "Contraindre à Y"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Keeps the transform along the y axis of the orientation, or frees it."
+msgstr ""
+"Garde la transformation le long de l'axe y de l'orientation, "
+"ou la libère."
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in the document's unit"
@@ -2731,10 +2786,6 @@ msgstr "Étendre par un cadre"
 #: apps/koebi/src/tools/select.rs
 msgid "Draws a box that adds the objects it crosses to the selection."
 msgstr "Trace un cadre qui ajoute à la sélection les objets qu'il croise."
-
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr "Déplacer"
 
 #: apps/koebi/src/window.rs
 msgid "Don't Save"

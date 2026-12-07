@@ -125,10 +125,11 @@ pub(crate) static GROUP: ActionGroup = ActionGroup {
 };
 
 /// Every action group of the application, for the keymap.
-pub(crate) static GROUPS: [&ActionGroup; 13] = [
+pub(crate) static GROUPS: [&ActionGroup; 14] = [
     &GROUP,
     &crate::operations::ACTIONS,
     &crate::tools::select::ACTIONS,
+    &crate::editors::viewport::modal::ACTIONS,
     &koebi_ui::MENU_ACTIONS,
     &koebi_ui::DIALOG_ACTIONS,
     &koebi_ui::TEXT_ACTIONS,
@@ -144,7 +145,7 @@ pub(crate) static GROUPS: [&ActionGroup; 13] = [
 /// Where the contexts of the shortcuts lie, for the shortcut editor and its conflicts: the
 /// window holds the workspace, which holds the editors; lists lie in any zone. Menus, fields
 /// being edited and operations take the whole input while they last: they never meet a zone.
-pub(crate) static CONTEXTS: [ContextInfo; 16] = [
+pub(crate) static CONTEXTS: [ContextInfo; 17] = [
     ContextInfo {
         context: APP,
         label: n_!("Application"),
@@ -208,6 +209,11 @@ pub(crate) static CONTEXTS: [ContextInfo; 16] = [
     ContextInfo {
         context: crate::editors::viewport::PREVIEW_ZONE,
         label: n_!("Preview zone tool"),
+        within: Within::Root,
+    },
+    ContextInfo {
+        context: crate::editors::viewport::modal::TRANSFORM,
+        label: n_!("Transforms"),
         within: Within::Root,
     },
     ContextInfo {

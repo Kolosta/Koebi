@@ -150,6 +150,10 @@ msgid "Preview zone tool"
 msgstr "プレビュー範囲ツール"
 
 #: apps/koebi/src/actions.rs
+msgid "Transforms"
+msgstr "トランスフォーム"
+
+#: apps/koebi/src/actions.rs
 #: crates/koebi-ui/src/widgets/dialog.rs
 msgid "Dialogs"
 msgstr "ダイアログ"
@@ -432,6 +436,7 @@ msgid "What the object is for"
 msgstr "オブジェクトの用途"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr "トランスフォーム"
@@ -445,6 +450,7 @@ msgid "Rotation"
 msgstr "回転"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
 msgstr "スケール"
 
@@ -549,6 +555,45 @@ msgstr "全体を表示"
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
 msgstr "シーンのすべてのフレームが見えるようにズームします。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "移動"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Moves the selected objects with the pointer, until a click confirms."
+msgstr "クリックで確定するまで、選択したオブジェクトをポインターと一緒に移動します。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Rotate"
+msgstr "回転"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Turns the selected objects about the pivot point with the pointer."
+msgstr "選択したオブジェクトをピボットポイントを中心にポインターで回転します。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Scales the selected objects about the pivot point, by the pointer's "
+"distance to it."
+msgstr "選択したオブジェクトを、ピボットポイントからのポインターの距離に応じて拡大縮小します。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Constrain to X"
+msgstr "X に制限"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Keeps the transform along the x axis of the orientation, or frees it."
+msgstr "トランスフォームを方向の x 軸に沿わせるか、解除します。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Constrain to Y"
+msgstr "Y に制限"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Keeps the transform along the y axis of the orientation, or frees it."
+msgstr "トランスフォームを方向の y 軸に沿わせるか、解除します。"
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in the document's unit"
@@ -2599,10 +2644,6 @@ msgstr "ボックスで拡張"
 #: apps/koebi/src/tools/select.rs
 msgid "Draws a box that adds the objects it crosses to the selection."
 msgstr "交差するオブジェクトを選択に追加するボックスを描きます。"
-
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr "移動"
 
 #: apps/koebi/src/window.rs
 msgid "Don't Save"

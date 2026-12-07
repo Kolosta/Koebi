@@ -112,6 +112,24 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
 - **Delete** (X, Delete) deletes the selected objects with what only they use
   (`koebi_doc::ops::delete`); their children stay where they are.
 
+## Transforms
+
+G, R and S over a Viewport's canvas move, turn and scale the selection
+(`editors/viewport/modal.rs`, `transform.rs`):
+
+- **A gesture of the viewport:** the selection follows the pointer live in every editor; only
+  this viewport takes the transform's keys (its `transform` context, grabbed from the frame it
+  starts to the frame it ends) and draws its guides.
+- **About the pivot** of the session's edit context (median point by default, the bounds'
+  center, the 2D cursor, each object's own origin, the active object), **along the axes** of
+  its orientation (global by default, local, view, cursor, parent).
+- **X, Y** keep a move or a scale to an axis, pressed again to free it; **Shift** slows the
+  pointer to a tenth; the left button or Enter confirm as one step, Escape or the right button
+  cancel exactly.
+- **Guides:** a cross at the pivot, the axis across the canvas, a dashed line to the pointer
+  for rotations and scales, outlined to show on light pages; the pointer wraps and shows the
+  move, rotate or scale glyph.
+
 ## Wrapped drags
 
 A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor
