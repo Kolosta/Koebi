@@ -86,6 +86,8 @@ koebi_design::tokens! {
     VIEWPORT_BOX_FILL = "viewport.box.fill": Color = hex("#FFFFFF14");
     /// Viewport: edge of that box.
     VIEWPORT_BOX_BORDER = "viewport.box.border": Color = hex("#FFFFFFB0");
+    /// Viewport: how near a target a snapping transform lands on it, in logical pixels.
+    VIEWPORT_SNAP_REACH = "viewport.snap.reach": Dimension = px(12.0), range(2.0, 48.0);
     /// Viewport: zoom factor of one wheel notch or zoom step.
     VIEWPORT_ZOOM_STEP = "viewport.zoom-step": Number = 1.15, range(1.01, 4.0);
     /// Viewport: how far one wheel notch pans the canvas, in logical pixels.

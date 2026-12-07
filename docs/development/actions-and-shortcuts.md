@@ -138,6 +138,27 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
   one undoes the transform and does it again with the new value, about the same pivot, as one
   step. It goes once anything else changes the document.
 
+## Snapping
+
+Moves, rotations and scales snap as the session's edit context says
+(`koebi_doc::session::Snapping`, `snap.rs`), during G, R and S and during the Select tool's
+drags alike:
+
+- **The magnet** is off by default; **Ctrl** inverts it while the gesture runs. *Affect* says
+  which transforms snap.
+- **Increments:** a move rounds to 10 mm steps along the orientation's axes, a turn to 5°, a
+  scale to tenths; under Shift, 1 mm, 1° and hundredths.
+- **Targets**, gathered once when the gesture begins from what the canvas draws, the moving
+  objects left out: the ends of segments (*Vertex*), their middles (*Edge Center*), outlines
+  (*Edge*), the grid's dots at the view's zoom (*Grid*) and the inside of filled shapes
+  (*Face*). The nearest target within a reach of a few pixels (`viewport.snap.reach`) wins, in
+  that order of priority: a corner beats the edge it lies on. A geometric target found, the
+  increment is not applied; a constrained move stays on its axis.
+- **The base**, the selection's point that lands on the target: the one closest to a target
+  (default), the pivot, the median point or the active object's origin.
+- **Shown while a move runs:** a ring on the target engaged, and small dots on the corners
+  and middles near where the selection lands.
+
 ## Wrapped drags
 
 A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor
