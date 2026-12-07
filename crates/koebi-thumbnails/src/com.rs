@@ -602,6 +602,8 @@ impl Seek for StreamReader {
     reason = "the tests call the server's functions as C callers do, with references to locals"
 )]
 mod tests {
+    use core::ptr::NonNull;
+
     use super::*;
 
     #[link(name = "shlwapi")]
@@ -662,14 +664,20 @@ mod tests {
         unsafe { ((*(*stream).vtbl).release)(stream) };
     }
 
-    /// The table an interface pointer leads to.
+    /// The interface a call that succeeded wrote to `pointer`, checked: never null.
+    fn live(pointer: *mut c_void) -> NonNull<c_void> {
+        NonNull::new(pointer).expect("the call gave an interface")
+    }
+
+    /// The table an interface leads to.
     ///
     /// # Safety
     ///
-    /// `interface` is a live interface pointer whose table is a `T`.
-    unsafe fn table<'a, T>(interface: *mut c_void) -> &'a T {
-        // SAFETY: by the contract.
-        unsafe { &**interface.cast::<*const T>() }
+    /// `interface` is a live interface whose table is a `T`.
+    unsafe fn table<'a, T>(interface: NonNull<c_void>) -> &'a T {
+        // SAFETY: a live interface starts with the address of its table, which is a `T`, by the
+        // contract; both outlive the test's use.
+        unsafe { interface.cast::<NonNull<T>>().as_ref().as_ref() }
     }
 
     /// A new provider, as `IThumbnailProvider`, created through the server's exports.
@@ -680,7 +688,7 @@ mod tests {
             unsafe { DllGetClassObject(&CLSID_PROVIDER, &IID_ICLASSFACTORY, &mut factory) };
         assert_eq!(result, S_OK);
         // SAFETY: the factory is a live `IClassFactory`.
-        let factory_table = unsafe { table::<ClassFactoryVtbl>(factory) };
+        let factory_table = unsafe { table::<ClassFactoryVtbl>(live(factory)) };
         let mut provider = ptr::null_mut();
         // SAFETY: as Explorer calls it: no outer object, a valid GUID, a writable pointer.
         let result = unsafe {
@@ -711,7 +719,7 @@ mod tests {
         let _serial = SERIAL.lock().unwrap();
         let thumbnails = provider();
         // SAFETY: a live `IThumbnailProvider`.
-        let thumbnail_table = unsafe { table::<ThumbnailVtbl>(thumbnails) };
+        let thumbnail_table = unsafe { table::<ThumbnailVtbl>(live(thumbnails)) };
         let mut initializer = ptr::null_mut();
         // SAFETY: valid GUID, writable pointer.
         let result = unsafe {
@@ -723,7 +731,7 @@ mod tests {
         };
         assert_eq!(result, S_OK);
         // SAFETY: a live `IInitializeWithStream`.
-        let initialize_table = unsafe { table::<InitializeVtbl>(initializer) };
+        let initialize_table = unsafe { table::<InitializeVtbl>(live(initializer)) };
         let (mut bitmap, mut alpha) = (ptr::null_mut(), 0_u32);
         // Not initialized yet.
         // SAFETY: writable outputs.
@@ -778,7 +786,7 @@ mod tests {
         for bytes in [document(false), b"not a document".to_vec()] {
             let thumbnails = provider();
             // SAFETY: a live `IThumbnailProvider`.
-            let thumbnail_table = unsafe { table::<ThumbnailVtbl>(thumbnails) };
+            let thumbnail_table = unsafe { table::<ThumbnailVtbl>(live(thumbnails)) };
             let mut initializer = ptr::null_mut();
             // SAFETY: valid GUID, writable pointer.
             unsafe {
@@ -789,7 +797,7 @@ mod tests {
                 );
             }
             // SAFETY: a live `IInitializeWithStream`.
-            let initialize_table = unsafe { table::<InitializeVtbl>(initializer) };
+            let initialize_table = unsafe { table::<InitializeVtbl>(live(initializer)) };
             let stream = stream(&bytes);
             // SAFETY: a live stream.
             let result = unsafe { (initialize_table.initialize)(initializer, stream, 0) };
@@ -831,7 +839,7 @@ mod tests {
         // SAFETY: valid GUIDs, a writable pointer.
         unsafe { DllGetClassObject(&CLSID_PROVIDER, &IID_IUNKNOWN, &mut factory) };
         // SAFETY: a live `IClassFactory`.
-        let factory_table = unsafe { table::<ClassFactoryVtbl>(factory) };
+        let factory_table = unsafe { table::<ClassFactoryVtbl>(live(factory)) };
         let mut created = ptr::null_mut();
         let outer = ptr::dangling_mut::<c_void>();
         // SAFETY: an outer object is refused before it is used.
@@ -862,7 +870,7 @@ mod tests {
         // A provider's interfaces share one identity.
         let thumbnails = provider();
         // SAFETY: a live `IThumbnailProvider`.
-        let thumbnail_table = unsafe { table::<ThumbnailVtbl>(thumbnails) };
+        let thumbnail_table = unsafe { table::<ThumbnailVtbl>(live(thumbnails)) };
         let (mut unknown, mut initializer, mut nothing) =
             (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
         // SAFETY: valid GUIDs, writable pointers.
@@ -881,7 +889,7 @@ mod tests {
         assert!(nothing.is_null());
         // Each reference goes back through its own interface.
         // SAFETY: `unknown` and `initializer` are live `IInitializeWithStream` pointers.
-        let initialize_table = unsafe { table::<InitializeVtbl>(initializer) };
+        let initialize_table = unsafe { table::<InitializeVtbl>(live(initializer)) };
         // SAFETY: gives back the three references taken.
         unsafe {
             assert_eq!((initialize_table.release)(unknown), 2);
