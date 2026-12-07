@@ -49,11 +49,22 @@ impl From<EditError> for OpError {
 }
 
 /// Runs `f` in a transaction named `label`: committed when it succeeds, cancelled otherwise.
+/// Within a transaction already open (a gesture's), `f` runs from a savepoint instead: its
+/// edits join the transaction, or are reverted alone when it fails.
 fn transaction<R>(
     doc: &mut Document,
     label: &str,
     f: impl FnOnce(&mut Document) -> Result<R, OpError>,
 ) -> Result<R, OpError> {
+    if doc.savepoint() {
+        let result = f(doc);
+        if result.is_ok() {
+            doc.release();
+        } else {
+            doc.rollback();
+        }
+        return result;
+    }
     doc.begin(label);
     match f(doc) {
         Ok(result) => {
