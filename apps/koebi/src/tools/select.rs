@@ -34,6 +34,7 @@ use koebi_ui::{CursorGlyph, IconId, OperationEnd, PointerButton, Ui, VirtualCurs
 
 use super::{CanvasInput, Drag, PickFor, Press, Tool, owner};
 use crate::editors::viewport::OBJECT_MODE;
+use crate::snap::{Bases, Snapper};
 use crate::transform::{Change, Gesture};
 
 /// The Select tool's canvas: its keys apply while it is the tool.
@@ -216,7 +217,11 @@ impl Tool for SelectTool {
                         .with_border(1.0, canvas.style.box_border),
                 );
             }
-            Some(Drag::Move { cursor, .. }) => {
+            Some(Drag::Move {
+                cursor, snapper, ..
+            }) => {
+                let to_screen = |point| (canvas.to_screen)(point);
+                snapper.draw(ui.scene(), canvas.style.snap, &to_screen);
                 ui.cursor_glyph(CursorGlyph::Move, *cursor, canvas.area);
             }
             None => {}
@@ -269,10 +274,15 @@ fn start(
             }
             let translate =
                 Gesture::begin(canvas.session, owner(canvas.editor), n_!("Move"), None)?;
+            let graph = canvas.session.document().graph();
+            let snapper = Box::new(Snapper::new(canvas.program, &|object| {
+                translate.moves(graph, object)
+            }));
             Some(Drag::Move {
                 translate,
                 from: press.at,
                 cursor: VirtualCursor::new(pointer),
+                snapper,
             })
         }
         _ => Some(Drag::Box {
@@ -311,6 +321,7 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             translate,
             from,
             mut cursor,
+            mut snapper,
         } => {
             match end {
                 Some(OperationEnd::Cancelled) => {
@@ -329,12 +340,35 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             }
             ui.wrap_pointer(&mut cursor, canvas.area);
             ui.hold_pointer();
-            let motion = (canvas.to_document)(cursor.position()) - (canvas.to_document)(from);
+            let mut motion = (canvas.to_document)(cursor.position()) - (canvas.to_document)(from);
+            // The session's magnet, which Ctrl inverts.
+            let settings = canvas.session.context().snapping;
+            let modifiers = ui.input().modifiers();
+            if settings.enabled == modifiers.ctrl() {
+                snapper.unmark();
+            } else {
+                let bases = Bases {
+                    pivot: translate.reference(),
+                    median: translate.median(),
+                    active: translate.active(),
+                };
+                let axes = [translate.axis(0), translate.axis(1)];
+                motion = snapper.snap_move(
+                    &settings,
+                    bases,
+                    motion,
+                    canvas.snap,
+                    modifiers.shift(),
+                    axes,
+                    None,
+                );
+            }
             translate.update(canvas.session, Change::Move(motion));
             Some(Drag::Move {
                 translate,
                 from,
                 cursor,
+                snapper,
             })
         }
     }

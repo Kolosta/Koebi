@@ -13,6 +13,10 @@
 //!   operators and units (`koebi_core::expr`), a move's in millimeters and a turn's in degrees;
 //!   Tab goes from x to y; Backspace takes a character back. A label at the canvas's bottom
 //!   left shows what is typed.
+//! - **Snapping** (#302): with the session's magnet on, or Ctrl held (which inverts it), a move
+//!   lands the selection's base point on the nearest target or rounds to increments, a turn
+//!   rounds to degrees, a scale to tenths (finer under Shift); the target engaged and the
+//!   candidates near the pointer are marked.
 //! - **The pointer** wraps in the canvas (#299) and shows the move, rotate or scale glyph; a
 //!   cross marks the pivot, the constraint's axis crosses the canvas through it, and rotations
 //!   and scales draw a dashed guide from it to the pointer.
@@ -23,7 +27,8 @@ use koebi_core::expr::{self, DEGREE, MILLIMETER, Unit};
 use koebi_core::input::Key;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::Session;
-use koebi_doc::session::Owner;
+use koebi_doc::eval::Program;
+use koebi_doc::session::{Owner, SnapAffect, SnapTargets};
 use koebi_geom::{Point, Vector};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
@@ -31,6 +36,7 @@ use koebi_render::{LinePrimitive, Scene};
 use koebi_ui::{Align, CursorGlyph, OperationEnd, PanelLevel, PointerButton, Ui, VirtualCursor};
 
 use super::OBJECT_MODE;
+use crate::snap::{self, Bases, SnapStyle, SnapView, Snapper};
 use crate::transform::{Change, Gesture};
 
 /// A modal transform in progress: its keys apply wherever the pointer is.
@@ -139,6 +145,17 @@ pub(crate) struct ModalStyle {
     pub(crate) dash: f32,
 }
 
+impl ModalStyle {
+    /// How snapping's marks look: as the guides, a dash wide.
+    pub(crate) const fn snap(self) -> SnapStyle {
+        SnapStyle {
+            mark: self.guide,
+            outline: self.outline,
+            size: self.dash,
+        }
+    }
+}
+
 /// A modal transform in progress, in one viewport.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Modal {
@@ -164,6 +181,8 @@ pub(crate) struct Modal {
     last_change: Change,
     /// The center of the selection's bounds when it began, for a pivot there.
     bounds: Option<Point>,
+    /// What the transform snaps with, and what it engaged.
+    snapper: Snapper,
 }
 
 /// How a transform ended.
@@ -281,8 +300,11 @@ impl Modal {
         owner: Owner,
         at: Vec2,
         bounds: Option<Point>,
+        program: Option<&Program>,
     ) -> Option<Self> {
         let gesture = Gesture::begin(session, owner, kind.label(), bounds)?;
+        let graph = session.document().graph();
+        let snapper = Snapper::new(program, &|object| gesture.moves(graph, object));
         Some(Self {
             kind,
             gesture,
@@ -296,6 +318,7 @@ impl Modal {
             typed: Typed::default(),
             last_change: Change::Move(Vector::ZERO),
             bounds,
+            snapper,
         })
     }
 
@@ -308,6 +331,7 @@ impl Modal {
         area: Rect,
         to_document: &dyn Fn(Vec2) -> Point,
         to_screen: &dyn Fn(Point) -> Vec2,
+        view: SnapView,
     ) -> Option<End> {
         let mut end = ui.operation();
         if end.is_none() && ui.button_press_position(PointerButton::Primary).is_some() {
@@ -374,11 +398,61 @@ impl Modal {
             typed_change(self.kind, self.axis, self.typed.values(unit), axes)
                 .unwrap_or(self.last_change)
         } else {
-            self.change(to_document, to_screen)
+            let change = self.change(to_document, to_screen);
+            let modifiers = ui.input().modifiers();
+            self.snap(session, change, view, modifiers.ctrl(), modifiers.shift())
         };
         self.last_change = change;
         self.gesture.update(session, change);
         None
+    }
+
+    /// `change` snapped as the session's settings say, the magnet inverted when `invert`,
+    /// finer when `precise`; the target engaged is kept for drawing.
+    fn snap(
+        &mut self,
+        session: &Session,
+        change: Change,
+        view: SnapView,
+        invert: bool,
+        precise: bool,
+    ) -> Change {
+        self.snapper.unmark();
+        let settings = session.context().snapping;
+        if settings.enabled == invert {
+            return change;
+        }
+        let increments = settings.targets.contains(SnapTargets::INCREMENT);
+        match change {
+            Change::Move(motion) => {
+                let bases = Bases {
+                    pivot: self.gesture.reference(),
+                    median: self.gesture.median(),
+                    active: self.gesture.active(),
+                };
+                let axes = [self.gesture.axis(0), self.gesture.axis(1)];
+                Change::Move(
+                    self.snapper
+                        .snap_move(&settings, bases, motion, view, precise, axes, self.axis),
+                )
+            }
+            Change::Rotate(angle) if increments && settings.affect.contains(SnapAffect::ROTATE) => {
+                let step = if precise {
+                    settings.rotate_precision
+                } else {
+                    settings.rotate_increment
+                };
+                Change::Rotate(snap::increment(angle.to_degrees(), step).to_radians())
+            }
+            Change::Scale(factors) if increments && settings.affect.contains(SnapAffect::SCALE) => {
+                let step = if precise { 0.01 } else { 0.1 };
+                Change::Scale(Vector::new(
+                    snap::increment(factors.x, step),
+                    snap::increment(factors.y, step),
+                ))
+            }
+            other => other,
+        }
     }
 
     /// The change the pointer asks for now.
@@ -467,6 +541,7 @@ impl Modal {
             Kind::Rotate => CursorGlyph::Rotate { pivot },
             Kind::Scale => CursorGlyph::Scale { pivot },
         };
+        self.snapper.draw(ui.scene(), style.snap(), to_screen);
         ui.cursor_glyph(glyph, self.cursor, area);
         if self.typed.is_active() {
             self.draw_typed(ui, area);

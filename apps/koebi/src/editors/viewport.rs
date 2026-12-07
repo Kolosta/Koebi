@@ -42,6 +42,8 @@ use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_ui::NumberField;
 use modal::{Done, End, Kind, Modal, ModalStyle};
 
+use crate::snap::SnapView;
+
 use crate::transform::{self, Change};
 
 pub(crate) mod modal;
@@ -309,6 +311,8 @@ struct Style {
     palette: PaletteStyle,
     /// How near an object's edge a click finds it, in logical pixels.
     reach: f32,
+    /// How near a target a snapping transform lands on it, in logical pixels.
+    snap_reach: f32,
     /// The inside and the edge of a selection box.
     box_fill: Color,
     box_border: Color,
@@ -358,6 +362,7 @@ impl Style {
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
             palette: PaletteStyle::resolve(design),
             reach: design.get(component::VIEWPORT_SELECTION_REACH),
+            snap_reach: design.get(component::VIEWPORT_SNAP_REACH),
             box_fill: design.get(component::VIEWPORT_BOX_FILL),
             box_border: design.get(component::VIEWPORT_BOX_BORDER),
             active: design.get(component::VIEWPORT_SELECTION_ACTIVE),
@@ -731,18 +736,31 @@ pub(crate) fn show(
                 let camera = view.camera;
                 let to_document = move |point: Vec2| camera.document(area, point);
                 let to_screen = move |point: Point| camera.screen(area, point);
+                // What snapping reads of the view: its reach, and the grid's dots shown.
+                let snap_view = SnapView {
+                    reach: f64::from(style.snap_reach) / camera.zoom,
+                    grid: grid_spacing(&style.dots, camera.zoom),
+                };
                 if tool.is_editing() {
                     chosen = tool.edit(ui, area, view, &style.zone);
                 } else if let Some(modal) = &mut view.modal {
                     // A transform in progress takes the input until it ends.
-                    let end = modal.update(ui, shown.session, area, &to_document, &to_screen);
+                    let end =
+                        modal.update(ui, shown.session, area, &to_document, &to_screen, snap_view);
                     ended(view, end, shown.session);
                 } else {
                     handle_input(ui, rect, area, view, &style, shown.page);
                     // A transform takes its keys from the frame it starts.
                     view.modal = start_transform(ui, area, palette_rect, &mut shown);
                     if let Some(modal) = &mut view.modal {
-                        let end = modal.update(ui, shown.session, area, &to_document, &to_screen);
+                        let end = modal.update(
+                            ui,
+                            shown.session,
+                            area,
+                            &to_document,
+                            &to_screen,
+                            snap_view,
+                        );
                         ended(view, end, shown.session);
                     }
                 }
@@ -960,6 +978,18 @@ fn redo_field<'a>(
     }
 }
 
+/// The spacing of the grid's dots shown at `zoom`, in world units: the finer level's once it
+/// shows more than half.
+fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
+    dots.levels(zoom).map(|levels| {
+        if levels.fine > 0.5 {
+            levels.spacing / f64::from(dots.subdivisions)
+        } else {
+            levels.spacing
+        }
+    })
+}
+
 /// Starts G, R or S when its key comes with the pointer over the canvas: a transform of the
 /// selection owned by this viewport.
 fn start_transform(
@@ -983,7 +1013,14 @@ fn start_transform(
         .as_deref()
         .and_then(|program| crate::selection::selected_bounds(shown.session.document(), program))
         .map(|bounds| bounds.min.midpoint(bounds.max));
-    Modal::begin(kind, shown.session, tools::owner(shown.editor), at, bounds)
+    Modal::begin(
+        kind,
+        shown.session,
+        tools::owner(shown.editor),
+        at,
+        bounds,
+        shown.program.as_deref(),
+    )
 }
 
 /// Lets the tool in use answer the canvas's input, or draw over it once it is drawn.
@@ -1014,18 +1051,25 @@ fn use_tool(
     };
     let camera = view.camera;
     let to_document = move |point: Vec2| camera.document(area, point);
+    let to_screen = move |point: Point| camera.screen(area, point);
     let mut canvas = CanvasInput {
         editor: shown.editor,
         area,
         blocked: palette,
         pixel_at: &pixel_at,
         to_document: &to_document,
+        to_screen: &to_screen,
         style: ToolStyle {
             reach: f64::from(style.reach * scale),
             box_fill: style.box_fill,
             box_border: style.box_border,
+            snap: style.modal.snap(),
         },
         program: shown.program.as_deref(),
+        snap: SnapView {
+            reach: f64::from(style.snap_reach) / camera.zoom,
+            grid: grid_spacing(&style.dots, camera.zoom),
+        },
         views: shown.views,
         session: shown.session,
         memory: &mut view.tools,

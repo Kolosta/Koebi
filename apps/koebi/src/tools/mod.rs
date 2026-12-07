@@ -31,6 +31,7 @@ use koebi_ui::{IconId, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
+use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
 /// A tool: its definition, and how it answers the canvas's input.
@@ -69,6 +70,8 @@ pub(crate) struct ToolStyle {
     pub(crate) box_fill: Color,
     /// Its edge.
     pub(crate) box_border: Color,
+    /// How snapping's marks look.
+    pub(crate) snap: SnapStyle,
 }
 
 /// What a tool works with: the viewport's canvas, its view, and the session.
@@ -83,10 +86,14 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) pixel_at: &'a dyn Fn(Vec2) -> [f64; 2],
     /// The document point at a point of the area.
     pub(crate) to_document: &'a dyn Fn(Vec2) -> Point,
+    /// The point of the area at a document point.
+    pub(crate) to_screen: &'a dyn Fn(Point) -> Vec2,
     /// How the tool draws and reaches.
     pub(crate) style: ToolStyle,
     /// What the canvas draws: the document's program, without the selection.
     pub(crate) program: Option<&'a Program>,
+    /// What snapping reads of the view.
+    pub(crate) snap: SnapView,
     /// The window's views of the document: what picking asks.
     pub(crate) views: &'a mut CanvasViews,
     /// The session the tool edits.
@@ -147,6 +154,8 @@ pub(crate) enum Drag {
         from: Vec2,
         /// The cursor the move follows, wrapped in the canvas.
         cursor: VirtualCursor,
+        /// What the move snaps with, gathered once when the drag starts.
+        snapper: Box<Snapper>,
     },
 }
 

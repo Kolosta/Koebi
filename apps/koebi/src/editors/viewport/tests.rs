@@ -1269,6 +1269,66 @@ fn local_of(harness: &Harness, object: koebi_doc::NodeId) -> koebi_geom::Transfo
 }
 
 #[test]
+fn a_drag_with_ctrl_snaps_the_move_to_increments() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("a_drag_with_ctrl_snaps_the_move_to_increments")
+    else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let shape = koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0));
+    let rectangle = koebi_doc::ops::add_shape(&mut document, page.stack, shape).unwrap();
+    koebi_doc::ops::set_location(&mut document, rectangle, Vector::new(60.0, 50.0)).unwrap();
+    document.reset_history();
+    harness.session = Session::new(document);
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    let program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    offscreen.program = std::sync::Arc::clone(&program);
+    harness.program = Some(program);
+    offscreen.render(&mut harness);
+    offscreen.render(&mut harness);
+    let by = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+            - harness.view.to_screen_f32(harness.area(), Point::ORIGIN)
+    };
+    // Press on the rectangle, then drag it 17 mm right and 4 up with Ctrl held: the magnet,
+    // off by default, rounds the move to 10 mm increments.
+    let start = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(60.0, 50.0));
+    harness.move_to(start);
+    harness.button(MouseButton::Left, true);
+    offscreen.render(&mut harness);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_CTRL);
+    for step in 1..=4 {
+        harness.move_to(start + by(&harness, 17.0, -4.0) * (step as f32 / 4.0));
+        harness.frame();
+    }
+    assert_eq!(
+        local_of(&harness, rectangle).location,
+        Vector::new(80.0, 50.0)
+    );
+    // Without Ctrl, the move follows the pointer again.
+    harness.hold(Modifiers::NONE);
+    harness.move_to(start + by(&harness, 17.0, -4.0));
+    harness.frame();
+    let location = local_of(&harness, rectangle).location;
+    assert!(
+        (location - Vector::new(77.0, 46.0)).length() < 1e-3,
+        "{location:?}"
+    );
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Select", "Move"]
+    );
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
 fn g_moves_the_selection_with_the_pointer_until_a_click() {
     let (mut harness, rectangle) = with_a_selected_rectangle();
     let start = harness.area().center();
@@ -1405,6 +1465,60 @@ fn transforms_draw_their_pivot_guide_axis_and_pointer_golden() {
 }
 
 #[test]
+fn a_snapped_move_rings_its_target_and_dots_the_candidates_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip(
+        "a_snapped_move_rings_its_target_and_dots_the_candidates_golden",
+    ) else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    // Two squares; the magnet on, to corners, by the selection's median.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let shape = koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0));
+    let moving = koebi_doc::ops::add_shape(&mut document, page.stack, shape.clone()).unwrap();
+    let other = koebi_doc::ops::add_shape(&mut document, page.stack, shape).unwrap();
+    koebi_doc::ops::set_location(&mut document, moving, Vector::new(100.0, 80.0)).unwrap();
+    koebi_doc::ops::set_location(&mut document, other, Vector::new(200.0, 80.0)).unwrap();
+    let mut selection = koebi_doc::Selection::default();
+    selection.select(moving);
+    document.select(selection, "Select");
+    document.reset_history();
+    harness.session = Session::new(document);
+    let snapping = &mut harness.session.context_mut().snapping;
+    snapping.enabled = true;
+    snapping.targets = koebi_doc::session::SnapTargets::VERTEX;
+    snapping.base = koebi_doc::session::SnapBase::Median;
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    let program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    offscreen.program = std::sync::Arc::clone(&program);
+    harness.program = Some(program);
+    harness.frame();
+    let start = harness.area().center();
+    harness.move_to(start);
+    harness.frame();
+    harness.press(Key::G);
+    harness.frame();
+    // Near the other square's top left corner: the median lands on it.
+    let by = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(78.0, -14.0))
+        - harness.view.to_screen_f32(harness.area(), Point::ORIGIN);
+    harness.move_to(start + by);
+    harness.frame();
+    assert_eq!(
+        local_of(&harness, moving).location,
+        Vector::new(180.0, 65.0)
+    );
+    // The canvas draws the document as it now is.
+    offscreen.program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    assert_golden(&offscreen.settled(&mut harness), "viewport_snap");
+    harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
 fn values_typed_during_a_transform_replace_the_pointers_and_the_redo_panel_follows() {
     let (mut harness, rectangle) = with_a_selected_rectangle();
     let start = harness.area().center();
@@ -1458,4 +1572,65 @@ fn values_typed_during_a_transform_replace_the_pointers_and_the_redo_panel_follo
         (turned.rotation - core::f64::consts::FRAC_PI_2).abs() < 1e-9,
         "{turned:?}"
     );
+}
+
+#[test]
+fn ctrl_snaps_a_move_to_increments_and_the_magnet_to_corners() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    let start = harness.area().center();
+    // A motion in millimeters, on the screen.
+    let by = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+            - harness.view.to_screen_f32(harness.area(), Point::ORIGIN)
+    };
+    harness.move_to(start);
+    harness.frame();
+    // The magnet off by default: Ctrl turns it on, increments of 10 mm.
+    harness.press(Key::G);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_CTRL);
+    harness.move_to(start + by(&harness, 17.0, -4.0));
+    harness.frame();
+    let location = local_of(&harness, rectangle).location;
+    assert!(
+        (location - Vector::new(120.0, 80.0)).length() < 1e-6,
+        "{location:?}"
+    );
+    harness.hold(Modifiers::NONE);
+    harness.press(Key::Escape);
+    harness.frame();
+    // Another square at (200, 80); the magnet on, to corners: the median lands on its corner.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let shape = koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0));
+    let moving = koebi_doc::ops::add_shape(&mut document, page.stack, shape.clone()).unwrap();
+    let other = koebi_doc::ops::add_shape(&mut document, page.stack, shape).unwrap();
+    koebi_doc::ops::set_location(&mut document, moving, Vector::new(100.0, 80.0)).unwrap();
+    koebi_doc::ops::set_location(&mut document, other, Vector::new(200.0, 80.0)).unwrap();
+    let mut selection = koebi_doc::Selection::default();
+    selection.select(moving);
+    document.select(selection, "Select");
+    harness.session = Session::new(document);
+    let snapping = &mut harness.session.context_mut().snapping;
+    snapping.enabled = true;
+    snapping.targets = koebi_doc::session::SnapTargets::VERTEX;
+    snapping.base = koebi_doc::session::SnapBase::Median;
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    harness.program = Some(std::sync::Arc::clone(
+        &evaluator.programs(harness.session.document())[0],
+    ));
+    harness.frame();
+    harness.move_to(start);
+    harness.frame();
+    harness.press(Key::G);
+    harness.frame();
+    // Near the other square's top left corner (180, 65): 78 mm right and 14 up, about.
+    harness.move_to(start + by(&harness, 78.0, -14.0));
+    harness.frame();
+    let landed = local_of(&harness, moving).location;
+    assert!(
+        (landed - Vector::new(180.0, 65.0)).length() < 1e-6,
+        "{landed:?}"
+    );
+    harness.press(Key::Enter);
+    harness.frame();
 }

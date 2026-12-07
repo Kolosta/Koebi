@@ -61,6 +61,8 @@ pub(crate) struct Gesture {
     center: Center,
     /// The median of the objects' origins: where the guides of individual origins start.
     median: Point,
+    /// The active object's origin, when it is selected.
+    active: Option<Point>,
     /// The orientation's axes, as a rotation: its first column is x, its second y.
     basis: Affine,
 }
@@ -143,6 +145,7 @@ impl Gesture {
             objects,
             center,
             median,
+            active: active.map(|world| world * Point::ORIGIN),
             basis,
         })
     }
@@ -163,6 +166,22 @@ impl Gesture {
             Center::Point(point) => point,
             Center::Individual => self.median,
         }
+    }
+
+    /// The median of the objects' origins.
+    pub(crate) const fn median(&self) -> Point {
+        self.median
+    }
+
+    /// The active object's origin, when it is selected.
+    pub(crate) const fn active(&self) -> Option<Point> {
+        self.active
+    }
+
+    /// Whether `object` moves with the gesture: it is held, or lies under one held.
+    pub(crate) fn moves(&self, graph: &koebi_doc::Graph, object: NodeId) -> bool {
+        let held = |id: NodeId| self.objects.iter().any(|held| held.object == id);
+        held(object) || transforms::ancestors(graph, object).any(held)
     }
 
     /// The orientation's axis `index` (0 for x, 1 for y), a unit vector in the world.

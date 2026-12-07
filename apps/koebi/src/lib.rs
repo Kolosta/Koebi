@@ -42,6 +42,7 @@ mod preview;
 mod saved;
 mod selection;
 mod settings;
+mod snap;
 mod status;
 mod tools;
 mod transform;
