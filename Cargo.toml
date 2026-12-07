@@ -30,6 +30,7 @@ koebi-render = { path = "crates/koebi-render" }
 koebi-svg = { path = "crates/koebi-svg" }
 koebi-testkit = { path = "crates/koebi-testkit" }
 koebi-text = { path = "crates/koebi-text" }
+koebi-thumbnails = { path = "crates/koebi-thumbnails" }
 koebi-tokens = { path = "crates/koebi-tokens" }
 koebi-ui = { path = "crates/koebi-ui" }
 koebi-workspace = { path = "crates/koebi-workspace" }

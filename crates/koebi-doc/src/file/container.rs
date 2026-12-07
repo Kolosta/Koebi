@@ -13,6 +13,8 @@
 //!      …        the sections' payloads, each 8-byte aligned
 //! ```
 
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
+
 use koebi_core::checksum::crc32;
 
 use super::bytes::{Reader, Writer};
@@ -33,6 +35,13 @@ const MAX_SECTIONS: usize = 1024;
 
 /// The bytes of a table entry.
 const ENTRY: usize = 32;
+
+/// The bytes before the table: signature, version, flags and section count.
+const HEADER: usize = 16;
+
+/// The most bytes [`find_in`] reads for a section: far more than a preview holds (512 × 512
+/// pixels), and a bound on what a damaged table makes it allocate.
+const MAX_FOUND: u64 = 64 << 20;
 
 /// A section of a file: its tag, its flags and its bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,8 +81,19 @@ pub(super) fn write(sections: &[RawSection<'_>]) -> Vec<u8> {
     writer.bytes
 }
 
-/// The table of `bytes`: each section's tag, flags, place and checksum, unchecked.
-fn table(bytes: &[u8]) -> Result<Vec<(RawSection<'_>, u32)>, FileError> {
+/// An entry of the table, unchecked.
+#[derive(Clone, Copy, Debug)]
+struct Entry {
+    tag: [u8; 4],
+    flags: u32,
+    offset: u64,
+    length: u64,
+    checksum: u32,
+}
+
+/// The section count of the header `bytes` starts with, after its signature and version are
+/// checked.
+fn header(bytes: &[u8]) -> Result<usize, FileError> {
     let mut reader = Reader::new(bytes);
     if reader.take(8).ok() != Some(&SIGNATURE[..]) {
         return Err(if bytes.starts_with(b"KOEBI") {
@@ -88,32 +108,67 @@ fn table(bytes: &[u8]) -> Result<Vec<(RawSection<'_>, u32)>, FileError> {
     }
     let _flags = reader.u16()?;
     let count = usize::try_from(reader.u32()?).map_err(|_| FileError::Truncated)?;
-    if count > MAX_SECTIONS || count * ENTRY > reader.rest() {
+    if count > MAX_SECTIONS {
         return Err(FileError::Truncated);
     }
-    let mut sections = Vec::with_capacity(count);
+    Ok(count)
+}
+
+/// The `count` entries the table `bytes` starts with.
+fn entries(bytes: &[u8], count: usize) -> Result<Vec<Entry>, FileError> {
+    if count * ENTRY > bytes.len() {
+        return Err(FileError::Truncated);
+    }
+    let mut reader = Reader::new(bytes);
+    let mut entries = Vec::with_capacity(count);
     for _ in 0..count {
         let mut tag = [0; 4];
         tag.copy_from_slice(reader.take(4)?);
         let flags = reader.u32()?;
-        let offset = usize::try_from(reader.u64()?).map_err(|_| FileError::Truncated)?;
-        let length = usize::try_from(reader.u64()?).map_err(|_| FileError::Truncated)?;
+        let offset = reader.u64()?;
+        let length = reader.u64()?;
         let checksum = reader.u32()?;
         let _reserved = reader.u32()?;
+        entries.push(Entry {
+            tag,
+            flags,
+            offset,
+            length,
+            checksum,
+        });
+    }
+    Ok(entries)
+}
+
+/// The error of a tag found twice in the table.
+fn twice(tag: [u8; 4]) -> FileError {
+    FileError::Damaged(format!("the section {} twice", tag_name(tag)))
+}
+
+/// The table of `bytes`: each section's tag, flags, place and checksum, unchecked.
+fn table(bytes: &[u8]) -> Result<Vec<(RawSection<'_>, u32)>, FileError> {
+    let count = header(bytes)?;
+    let table = bytes.get(HEADER..).ok_or(FileError::Truncated)?;
+    let mut sections = Vec::with_capacity(count);
+    for entry in entries(table, count)? {
+        let offset = usize::try_from(entry.offset).map_err(|_| FileError::Truncated)?;
+        let length = usize::try_from(entry.length).map_err(|_| FileError::Truncated)?;
         let data = offset
             .checked_add(length)
             .and_then(|end| bytes.get(offset..end))
             .ok_or(FileError::Truncated)?;
         if sections
             .iter()
-            .any(|(other, _): &(RawSection<'_>, u32)| other.tag == tag)
+            .any(|(other, _): &(RawSection<'_>, u32)| other.tag == entry.tag)
         {
-            return Err(FileError::Damaged(format!(
-                "the section {} twice",
-                tag_name(tag)
-            )));
+            return Err(twice(entry.tag));
         }
-        sections.push((RawSection { tag, flags, data }, checksum));
+        let section = RawSection {
+            tag: entry.tag,
+            flags: entry.flags,
+            data,
+        };
+        sections.push((section, entry.checksum));
     }
     Ok(sections)
 }
@@ -151,6 +206,74 @@ pub(super) fn find(bytes: &[u8], tag: [u8; 4]) -> Result<Option<&[u8]>, FileErro
         }
     }
     Ok(None)
+}
+
+/// The section `tag` of the file `reader` reads, found through the table: only the header, the
+/// table and that section are read. `None` when the file has no such section.
+pub(super) fn find_in<R: Read + Seek>(
+    reader: &mut R,
+    tag: [u8; 4],
+) -> Result<Option<Vec<u8>>, FileError> {
+    reader
+        .seek(SeekFrom::Start(0))
+        .map_err(|error| io_error(&error))?;
+    let mut head = [0_u8; HEADER];
+    let read = fill(reader, &mut head)?;
+    let count = header(&head[..read])?;
+    let mut table = vec![0_u8; count * ENTRY];
+    if fill(reader, &mut table)? < table.len() {
+        return Err(FileError::Truncated);
+    }
+    let entries = entries(&table, count)?;
+    for (index, entry) in entries.iter().enumerate() {
+        if entries[..index].iter().any(|other| other.tag == entry.tag) {
+            return Err(twice(entry.tag));
+        }
+    }
+    let Some(entry) = entries.into_iter().find(|entry| entry.tag == tag) else {
+        return Ok(None);
+    };
+    if entry.length > MAX_FOUND {
+        return Err(FileError::Damaged(format!(
+            "the section {}, too large",
+            tag_name(tag)
+        )));
+    }
+    let length = usize::try_from(entry.length).map_err(|_| FileError::Truncated)?;
+    reader
+        .seek(SeekFrom::Start(entry.offset))
+        .map_err(|error| io_error(&error))?;
+    let mut data = vec![0_u8; length];
+    if fill(reader, &mut data)? < length {
+        return Err(FileError::Truncated);
+    }
+    if crc32(&data) != entry.checksum {
+        return Err(FileError::Damaged(format!("the section {}", tag_name(tag))));
+    }
+    Ok(Some(data))
+}
+
+/// Reads into `buffer` until it is full or the file ends; returns the bytes read.
+fn fill(reader: &mut impl Read, buffer: &mut [u8]) -> Result<usize, FileError> {
+    let mut read = 0;
+    while read < buffer.len() {
+        match reader.read(&mut buffer[read..]) {
+            Ok(0) => break,
+            Ok(count) => read += count,
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(error) => return Err(io_error(&error)),
+        }
+    }
+    Ok(read)
+}
+
+/// A read that failed.
+fn io_error(error: &std::io::Error) -> FileError {
+    if error.kind() == ErrorKind::UnexpectedEof {
+        FileError::Truncated
+    } else {
+        FileError::Unreadable(error.to_string())
+    }
 }
 
 /// A tag as text, for messages.
@@ -236,5 +359,91 @@ mod tests {
         for cut in 0..bytes.len() - 7 {
             assert!(read(&bytes[..cut], &mut issues).is_err(), "{cut}");
         }
+    }
+
+    /// Reads that fail after `left` bytes, as a broken disk or network share would.
+    struct Failing<'a> {
+        bytes: std::io::Cursor<&'a [u8]>,
+        left: usize,
+    }
+
+    impl Read for Failing<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if self.left == 0 {
+                return Err(std::io::Error::other("the share went away"));
+            }
+            let len = buffer.len().min(self.left);
+            let read = self.bytes.read(&mut buffer[..len])?;
+            self.left -= read;
+            Ok(read)
+        }
+    }
+
+    impl Seek for Failing<'_> {
+        fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+            self.bytes.seek(to)
+        }
+    }
+
+    #[test]
+    fn a_section_is_read_from_a_stream_alone() {
+        let bytes = sample();
+        let mut stream = std::io::Cursor::new(&bytes[..]);
+        assert_eq!(
+            find_in(&mut stream, *b"NOTE").unwrap().as_deref(),
+            Some(&b"x"[..])
+        );
+        assert_eq!(
+            find_in(&mut stream, *b"GRPH").unwrap().as_deref(),
+            Some(&b"graph bytes"[..])
+        );
+        assert_eq!(find_in(&mut stream, *b"PREV").unwrap(), None);
+        // The header, the table and the section, nothing else.
+        let mut failing = Failing {
+            bytes: std::io::Cursor::new(&bytes[..]),
+            left: HEADER + 2 * ENTRY + 1,
+        };
+        assert_eq!(
+            find_in(&mut failing, *b"NOTE").unwrap().as_deref(),
+            Some(&b"x"[..])
+        );
+        let mut failing = Failing {
+            bytes: std::io::Cursor::new(&bytes[..]),
+            left: HEADER,
+        };
+        assert!(matches!(
+            find_in(&mut failing, *b"NOTE"),
+            Err(FileError::Unreadable(_))
+        ));
+    }
+
+    #[test]
+    fn a_stream_cut_or_damaged_is_refused() {
+        let bytes = sample();
+        let find = |bytes: &[u8]| find_in(&mut std::io::Cursor::new(bytes), *b"NOTE");
+        // Cut anywhere before the end of the section: refused, never a panic.
+        let end = bytes.len() - 7;
+        for cut in 0..end {
+            assert!(find(&bytes[..cut]).is_err(), "{cut}");
+        }
+        let mut damaged = bytes.clone();
+        damaged[end - 1] ^= 1;
+        assert!(matches!(find(&damaged), Err(FileError::Damaged(_))));
+        assert_eq!(find(b"PK"), Err(FileError::NotKoebi));
+        // Every byte of the header and the table changed: refused or read, never a panic, and
+        // never more than the bound allocated.
+        for at in 0..HEADER + 2 * ENTRY {
+            for bit in 0..8 {
+                let mut changed = bytes.clone();
+                changed[at] ^= 1 << bit;
+                if let Ok(Some(data)) = find(&changed) {
+                    assert_eq!(data, b"x", "{at}:{bit}");
+                }
+            }
+        }
+        // The same tag twice.
+        let mut twice = bytes.clone();
+        twice[HEADER + ENTRY..HEADER + ENTRY + 4].copy_from_slice(b"GRPH");
+        assert!(matches!(find(&twice), Err(FileError::Damaged(_))));
     }
 }

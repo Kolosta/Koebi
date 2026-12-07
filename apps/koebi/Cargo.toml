@@ -40,6 +40,10 @@ koebi-tokens.workspace = true
 koebi-ui.workspace = true
 koebi-workspace.workspace = true
 
+# The class id and file name of Explorer's thumbnail provider, which Koebi registers.
+[target.'cfg(windows)'.dependencies]
+koebi-thumbnails.workspace = true
+
 [dev-dependencies]
 koebi-testkit.workspace = true
 

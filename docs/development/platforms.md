@@ -65,8 +65,19 @@ Koebi.
   turned off removes these keys, and leaves what other applications wrote; the choice is kept
   in `files.txt`. A scratch data directory (`--data-dir`) or an automated run (`--frames`)
   leaves the registry alone, and so do the tests: those of the registration work on a private
-  hive loaded from a scratch file (`RegLoadAppKeyW`). The Explorer thumbnail provider comes with
-  #264's last part.
+  hive loaded from a scratch file (`RegLoadAppKeyW`).
+
+  **Thumbnails:** Explorer draws them with `koebi_thumbnails.dll` (`crates/koebi-thumbnails`),
+  a COM in-process server, which Koebi registers when the DLL is beside its executable:
+  `CLSID\{8B54E760-531A-4E5B-87A1-D0F6D18DDB26}\InprocServer32` names the DLL (apartment
+  threading), and `.koebi\ShellEx\{e357fccd-a995-4576-b01f-234630154e96}` names that class.
+  Explorer loads it in its isolated thumbnail process and hands it each file as a stream: the
+  provider reads the header, the section table and `PREV` (`koebi_doc::file::read_preview_from`),
+  then draws the preview shrunk to the size asked into a 32-bit DIB section with alpha. Without
+  a preview, or for a damaged file, Explorer shows the document icon. The Windows archive of
+  `cargo xtask package` holds the DLL; in a build tree, `cargo build -p koebi-thumbnails` puts it
+  beside `target/<profile>/koebi.exe`. Explorer keeps a DLL it loaded for a while: rebuilding it
+  may fail until the thumbnail process exits.
 
 Wherever it comes from (dropped on a window, or sent by the system), the first `.koebi` file of a
 drop opens in the main window, after the question about the current document's changes.

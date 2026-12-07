@@ -222,6 +222,10 @@ msgstr ""
 msgid "it holds no document."
 msgstr ""
 
+#: apps/koebi/src/app.rs
+msgid "the file cannot be read."
+msgstr ""
+
 #: apps/koebi/src/association.rs
 msgid "Koebi Document"
 msgstr ""

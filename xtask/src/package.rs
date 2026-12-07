@@ -1,6 +1,7 @@
 //! Desktop release archives in `target/dist/`.
 //!
-//! - Windows: `koebi-<version>-<target>.zip` (statically linked SDL: one executable);
+//! - Windows: `koebi-<version>-<target>.zip`: the executable (SDL linked statically) and
+//!   `koebi_thumbnails.dll`, Explorer's thumbnail provider, which Koebi registers from beside it;
 //! - Linux: `koebi-<version>-<target>.tar.gz`, with Koebi's desktop files under `share/` (its
 //!   launcher, the type of its documents, their thumbnailer and icons);
 //! - macOS: `Koebi.app` with MoltenVK bundled in `Contents/Frameworks` (SDL loads it first),
@@ -55,6 +56,13 @@ pub(crate) fn run(target: Option<&str>, universal: bool) -> Result<()> {
             &binary,
             stage.join(binary.file_name().ok_or("binary has no name")?),
         )?;
+        if target.contains("windows") {
+            let library = build_thumbnails(&target)?;
+            fs::copy(
+                &library,
+                stage.join(library.file_name().ok_or("library has no name")?),
+            )?;
+        }
         for doc in ["README.md", "CHANGELOG.md"] {
             fs::copy(root.join(doc), stage.join(doc))?;
         }
@@ -116,6 +124,26 @@ fn build(target: &str) -> Result<PathBuf> {
         .join(target)
         .join("release")
         .join(file))
+}
+
+/// Builds Explorer's thumbnail provider for the Windows `target` and returns the DLL's path.
+fn build_thumbnails(target: &str) -> Result<PathBuf> {
+    util::step(&format!("thumbnail provider for {target}"));
+    util::run(util::cargo().args([
+        "build",
+        "--release",
+        "--locked",
+        "--package",
+        "koebi-thumbnails",
+        "--lib",
+        "--target",
+        target,
+    ]))?;
+    Ok(util::workspace_root()
+        .join("target")
+        .join(target)
+        .join("release")
+        .join("koebi_thumbnails.dll"))
 }
 
 fn host_triple() -> Result<String> {
