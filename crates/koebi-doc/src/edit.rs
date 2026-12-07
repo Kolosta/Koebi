@@ -8,6 +8,7 @@ use koebi_geom::Point;
 
 use crate::collection::{Collection, CollectionId, Collections};
 use crate::graph::{Graph, Link, LinkId, MergeEntry, Node, NodeId, Settings};
+use crate::session::{Focus, Mode, Selection};
 use crate::value::Value;
 
 /// A link with its place in its input's list, and the Merge entry it has when it enters one.
@@ -75,6 +76,10 @@ pub enum Edit {
     RemoveCollection(CollectionId),
     /// Sets everything of a collection: name, color, flags, parent and members.
     SetCollection(Box<Collection>),
+    /// Replaces the selection: a step that does not change the document.
+    Select(Box<Selection>),
+    /// Changes the mode: a step that does not change the document.
+    SetMode(Mode),
 }
 
 impl Edit {
@@ -87,6 +92,8 @@ impl Edit {
             Self::Rename { node, .. } => Some((2, node.0, 0)),
             Self::Move { node, .. } => Some((3, node.0, 0)),
             Self::SetCollection(collection) => Some((4, collection.id.0, 0)),
+            Self::Select(_) => Some((5, 0, 0)),
+            Self::SetMode(_) => Some((6, 0, 0)),
             _ => None,
         }
     }
@@ -120,9 +127,20 @@ pub enum EditError {
 pub(crate) fn apply(
     graph: &mut Graph,
     collections: &mut Collections,
+    focus: &mut Focus,
     edit: Edit,
 ) -> Result<Edit, EditError> {
     match edit {
+        Edit::Select(selection) => {
+            let old = core::mem::replace(&mut focus.selection, *selection);
+            focus.revision += 1;
+            Ok(Edit::Select(Box::new(old)))
+        }
+        Edit::SetMode(mode) => {
+            let old = core::mem::replace(&mut focus.mode, mode);
+            focus.revision += 1;
+            Ok(Edit::SetMode(old))
+        }
         Edit::AddNode(node) => {
             let id = node.id();
             if graph.insert_node(*node) {

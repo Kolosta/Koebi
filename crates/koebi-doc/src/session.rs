@@ -1,0 +1,721 @@
+//! What editing a document shares across editors ([ADR 0032]).
+//!
+//! - **The mode and the selection** ([`Mode`], [`Selection`]) live in the [`Document`]: the
+//!   history keeps their changes as steps that do not mark the document as changed, as Carto
+//!   and Blender do ([ADR 0028]). Their revision ([`Document::focus_revision`]) tells caches
+//!   when to refresh.
+//! - **The edit context** ([`EditContext`]): pivot point, transform orientation, snapping, the
+//!   2D cursor, the default style of new objects, and the tools last used. Settings, outside the
+//!   history.
+//! - **The session** ([`Session`]) holds the document and the context, and who owns the
+//!   transaction of a gesture in progress: only that editor ([`Owner`]) edits until it
+//!   commits or cancels. Every other change waits, so that another editor's keys or clicks
+//!   never reach a gesture that is not theirs.
+//!
+//! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
+//! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
+
+use koebi_core::LinearRgba;
+use koebi_geom::Point;
+
+use crate::document::Document;
+use crate::graph::NodeId;
+
+/// What clicking edits, and which tools and shortcuts apply.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Mode {
+    /// Objects: select, transform, add.
+    #[default]
+    Object,
+    /// The points and handles of paths.
+    Edit,
+    /// The marks along stroked lines.
+    LineMark,
+}
+
+/// A part of an anchor of a path, in Edit mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Part {
+    /// The anchor's point.
+    Point,
+    /// Its incoming handle.
+    In,
+    /// Its outgoing handle.
+    Out,
+}
+
+/// An element of a path selected in Edit mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Element {
+    /// The path object.
+    pub object: NodeId,
+    /// Its subpath.
+    pub subpath: u32,
+    /// The anchor in the subpath.
+    pub anchor: u32,
+    /// Which part of the anchor.
+    pub part: Part,
+}
+
+/// A mark of a stroke, selected in Line Mark mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct MarkRef {
+    /// The stroke node holding the mark.
+    pub stroke: NodeId,
+    /// Its place among the stroke's marks.
+    pub index: u32,
+}
+
+/// The selection: objects with the active one, Edit mode's elements and Line Mark mode's marks.
+///
+/// Ids may name nodes that a later edit removed: an undo can bring them back, selected as they
+/// were. Readers skip what the graph no longer holds.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Selection {
+    /// Selected objects, in the order they were selected, each once.
+    objects: Vec<NodeId>,
+    /// The active object, among the selected ones.
+    active: Option<NodeId>,
+    /// The last active object, kept after a deselect (for the N panel).
+    last_active: Option<NodeId>,
+    /// Edit mode's selected elements, sorted, each once.
+    elements: Vec<Element>,
+    /// Line Mark mode's selected marks, sorted, each once.
+    marks: Vec<MarkRef>,
+}
+
+impl Selection {
+    /// The selected objects, in the order they were selected.
+    pub fn objects(&self) -> &[NodeId] {
+        &self.objects
+    }
+
+    /// Whether `object` is selected.
+    pub fn contains(&self, object: NodeId) -> bool {
+        self.objects.contains(&object)
+    }
+
+    /// The active object, if one is selected and active.
+    pub const fn active(&self) -> Option<NodeId> {
+        self.active
+    }
+
+    /// The last active object, kept after it was deselected.
+    pub const fn last_active(&self) -> Option<NodeId> {
+        self.last_active
+    }
+
+    /// Edit mode's selected elements.
+    pub fn elements(&self) -> &[Element] {
+        &self.elements
+    }
+
+    /// Line Mark mode's selected marks.
+    pub fn marks(&self) -> &[MarkRef] {
+        &self.marks
+    }
+
+    /// Whether nothing is selected, in any mode.
+    pub fn is_empty(&self) -> bool {
+        self.objects.is_empty() && self.elements.is_empty() && self.marks.is_empty()
+    }
+
+    /// Selects `object` and makes it active.
+    pub fn select(&mut self, object: NodeId) {
+        if !self.objects.contains(&object) {
+            self.objects.push(object);
+        }
+        self.set_active(Some(object));
+    }
+
+    /// Deselects `object`; the active object stays the last active one.
+    pub fn deselect(&mut self, object: NodeId) {
+        self.objects.retain(|&id| id != object);
+        if self.active == Some(object) {
+            self.active = None;
+        }
+    }
+
+    /// Selects `object`, or deselects it when it is selected (Shift+click). A selected object
+    /// that is not active becomes active instead, as Blender does.
+    pub fn toggle(&mut self, object: NodeId) {
+        if !self.contains(object) {
+            self.select(object);
+        } else if self.active == Some(object) {
+            self.deselect(object);
+        } else {
+            self.set_active(Some(object));
+        }
+    }
+
+    /// Makes `object` the active one; it must be selected (or `None`).
+    pub fn set_active(&mut self, object: Option<NodeId>) {
+        let object = object.filter(|&id| self.contains(id));
+        self.active = object;
+        if object.is_some() {
+            self.last_active = object;
+        }
+    }
+
+    /// Deselects every object, element and mark; the last active object is kept.
+    pub fn clear(&mut self) {
+        self.objects.clear();
+        self.active = None;
+        self.elements.clear();
+        self.marks.clear();
+    }
+
+    /// Selects `element`, unless it is.
+    pub fn select_element(&mut self, element: Element) {
+        if let Err(at) = self.elements.binary_search(&element) {
+            self.elements.insert(at, element);
+        }
+    }
+
+    /// Deselects `element`.
+    pub fn deselect_element(&mut self, element: Element) {
+        if let Ok(at) = self.elements.binary_search(&element) {
+            self.elements.remove(at);
+        }
+    }
+
+    /// Whether `element` is selected.
+    pub fn contains_element(&self, element: Element) -> bool {
+        self.elements.binary_search(&element).is_ok()
+    }
+
+    /// Selects `mark`, unless it is.
+    pub fn select_mark(&mut self, mark: MarkRef) {
+        if let Err(at) = self.marks.binary_search(&mark) {
+            self.marks.insert(at, mark);
+        }
+    }
+
+    /// Deselects `mark`.
+    pub fn deselect_mark(&mut self, mark: MarkRef) {
+        if let Ok(at) = self.marks.binary_search(&mark) {
+            self.marks.remove(at);
+        }
+    }
+
+    /// Whether `mark` is selected.
+    pub fn contains_mark(&self, mark: MarkRef) -> bool {
+        self.marks.binary_search(&mark).is_ok()
+    }
+}
+
+/// The mode and the selection, with their revision: what the history keeps beside the content.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Focus {
+    pub(crate) mode: Mode,
+    pub(crate) selection: Selection,
+    /// Advanced whenever the mode or the selection changes.
+    pub(crate) revision: u64,
+}
+
+/// Around what transforms turn and scale.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Pivot {
+    /// The center of the selection's bounding box.
+    BoundingBoxCenter,
+    /// The 2D cursor.
+    Cursor,
+    /// Each object's own origin.
+    IndividualOrigins,
+    /// The mean of the selected origins.
+    #[default]
+    MedianPoint,
+    /// The active object or element.
+    ActiveElement,
+}
+
+/// In which axes transforms are constrained.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Orientation {
+    /// The document's axes.
+    #[default]
+    Global,
+    /// The active object's own axes.
+    Local,
+    /// The view's axes.
+    View,
+    /// The 2D cursor's axes.
+    Cursor,
+    /// The axes of the active object's parent.
+    Parent,
+}
+
+/// What snapping snaps to, as a set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SnapTargets(u8);
+
+impl SnapTargets {
+    /// Steps of the increment.
+    pub const INCREMENT: Self = Self(1);
+    /// The grid's dots.
+    pub const GRID: Self = Self(1 << 1);
+    /// Anchors of paths.
+    pub const VERTEX: Self = Self(1 << 2);
+    /// The nearest point of an outline.
+    pub const EDGE: Self = Self(1 << 3);
+    /// The inside of shapes.
+    pub const FACE: Self = Self(1 << 4);
+    /// The middle of segments.
+    pub const EDGE_CENTER: Self = Self(1 << 5);
+    /// No target.
+    pub const NONE: Self = Self(0);
+
+    /// Whether every target of `other` is in the set.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// The set with `other`'s targets added, or removed when `on` is false.
+    #[must_use]
+    pub const fn with(self, other: Self, on: bool) -> Self {
+        if on {
+            Self(self.0 | other.0)
+        } else {
+            Self(self.0 & !other.0)
+        }
+    }
+}
+
+impl Default for SnapTargets {
+    fn default() -> Self {
+        Self::INCREMENT
+    }
+}
+
+/// Which transforms snap, as a set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SnapAffect(u8);
+
+impl SnapAffect {
+    /// Moves.
+    pub const MOVE: Self = Self(1);
+    /// Rotations.
+    pub const ROTATE: Self = Self(1 << 1);
+    /// Scales.
+    pub const SCALE: Self = Self(1 << 2);
+    /// Every transform.
+    pub const ALL: Self = Self(0b111);
+
+    /// Whether every transform of `other` is in the set.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    /// The set with `other`'s transforms added, or removed when `on` is false.
+    #[must_use]
+    pub const fn with(self, other: Self, on: bool) -> Self {
+        if on {
+            Self(self.0 | other.0)
+        } else {
+            Self(self.0 & !other.0)
+        }
+    }
+}
+
+impl Default for SnapAffect {
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+/// Which point of the selection snaps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SnapBase {
+    /// The point closest to the target.
+    #[default]
+    Closest,
+    /// The pivot point.
+    Pivot,
+    /// The median of the selection.
+    Median,
+    /// The active object or element.
+    Active,
+}
+
+/// How transforms and drawing snap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Snapping {
+    /// The magnet: on or off (Ctrl inverts it during an operation).
+    pub enabled: bool,
+    /// What it snaps to.
+    pub targets: SnapTargets,
+    /// Which point of the selection snaps.
+    pub base: SnapBase,
+    /// Which transforms snap.
+    pub affect: SnapAffect,
+    /// The step of moves, in document units.
+    pub move_increment: f64,
+    /// The step of rotations, in degrees.
+    pub rotate_increment: f64,
+    /// The step of moves under Shift.
+    pub move_precision: f64,
+    /// The step of rotations under Shift, in degrees.
+    pub rotate_precision: f64,
+}
+
+impl Default for Snapping {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            targets: SnapTargets::default(),
+            base: SnapBase::default(),
+            affect: SnapAffect::default(),
+            move_increment: 10.0,
+            rotate_increment: 5.0,
+            move_precision: 1.0,
+            rotate_precision: 1.0,
+        }
+    }
+}
+
+/// The 2D cursor: where new objects go, and a pivot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cursor {
+    /// Its position, in document units.
+    pub position: Point,
+    /// Its rotation, in radians.
+    pub rotation: f64,
+    /// Whether it was placed (shown) or rests at the origin unseen.
+    pub placed: bool,
+}
+
+impl Default for Cursor {
+    fn default() -> Self {
+        Self {
+            position: Point::ORIGIN,
+            rotation: 0.0,
+            placed: false,
+        }
+    }
+}
+
+/// The stroke new objects take.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DefaultStroke {
+    /// Its color.
+    pub color: LinearRgba,
+    /// Its width, in document units.
+    pub width: f64,
+}
+
+/// The style new objects take.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DefaultStyle {
+    /// Their fill, if any.
+    pub fill: Option<LinearRgba>,
+    /// Their stroke, if any.
+    pub stroke: Option<DefaultStroke>,
+}
+
+impl Default for DefaultStyle {
+    fn default() -> Self {
+        Self {
+            fill: Some(LinearRgba::new(0.5, 0.5, 0.5, 1.0)),
+            stroke: Some(DefaultStroke {
+                color: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+                width: 1.0,
+            }),
+        }
+    }
+}
+
+/// The tools last used: one per mode, and each multi-tool's variant.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tools {
+    /// The tool last used in each mode, by id.
+    last: [Option<&'static str>; 3],
+    /// Each multi-tool's variant, by tool id.
+    variants: Vec<(&'static str, &'static str)>,
+}
+
+impl Tools {
+    const fn slot(mode: Mode) -> usize {
+        match mode {
+            Mode::Object => 0,
+            Mode::Edit => 1,
+            Mode::LineMark => 2,
+        }
+    }
+
+    /// The tool last used in `mode`.
+    pub const fn last(&self, mode: Mode) -> Option<&'static str> {
+        self.last[Self::slot(mode)]
+    }
+
+    /// Remembers `tool` as the last used in `mode`.
+    pub const fn set_last(&mut self, mode: Mode, tool: &'static str) {
+        self.last[Self::slot(mode)] = Some(tool);
+    }
+
+    /// The variant chosen for the multi-tool `tool`.
+    pub fn variant(&self, tool: &str) -> Option<&'static str> {
+        self.variants
+            .iter()
+            .find(|(id, _)| *id == tool)
+            .map(|&(_, variant)| variant)
+    }
+
+    /// Chooses `variant` for the multi-tool `tool`.
+    pub fn set_variant(&mut self, tool: &'static str, variant: &'static str) {
+        match self.variants.iter_mut().find(|(id, _)| *id == tool) {
+            Some(slot) => slot.1 = variant,
+            None => self.variants.push((tool, variant)),
+        }
+    }
+}
+
+/// The settings of editing, shared by every editor, outside the history.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EditContext {
+    /// Around what transforms turn and scale.
+    pub pivot: Pivot,
+    /// In which axes transforms are constrained.
+    pub orientation: Orientation,
+    /// How transforms and drawing snap.
+    pub snapping: Snapping,
+    /// The 2D cursor.
+    pub cursor: Cursor,
+    /// The style new objects take.
+    pub style: DefaultStyle,
+    /// The tools last used.
+    pub tools: Tools,
+}
+
+/// An editor owning a gesture's transaction: an id the application gives each editor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Owner(pub u64);
+
+/// A change refused while a gesture is in progress: `0` owns its transaction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Busy(pub Owner);
+
+impl core::fmt::Display for Busy {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "editor {} is in the middle of a change", self.0.0)
+    }
+}
+
+impl std::error::Error for Busy {}
+
+/// One open document and what editing it shares ([ADR 0032]).
+///
+/// [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Session {
+    document: Document,
+    context: EditContext,
+    /// The editor whose gesture's transaction is open.
+    owner: Option<Owner>,
+}
+
+impl Session {
+    /// A session editing `document`, with the default context.
+    pub fn new(document: Document) -> Self {
+        Self {
+            document,
+            context: EditContext::default(),
+            owner: None,
+        }
+    }
+
+    /// The document.
+    pub const fn document(&self) -> &Document {
+        &self.document
+    }
+
+    /// Takes `document`'s place: a new or opened document. A gesture in progress ends,
+    /// reverted; the context stays.
+    pub fn replace(&mut self, document: Document) -> Document {
+        self.document.cancel();
+        self.owner = None;
+        core::mem::replace(&mut self.document, document)
+    }
+
+    /// The edit context.
+    pub const fn context(&self) -> &EditContext {
+        &self.context
+    }
+
+    /// The edit context, to change a setting.
+    pub const fn context_mut(&mut self) -> &mut EditContext {
+        &mut self.context
+    }
+
+    /// The mode.
+    pub const fn mode(&self) -> Mode {
+        self.document.mode()
+    }
+
+    /// The selection.
+    pub const fn selection(&self) -> &Selection {
+        self.document.selection()
+    }
+
+    /// The editor whose gesture is in progress, if one is.
+    pub const fn owner(&self) -> Option<Owner> {
+        self.owner
+    }
+
+    /// Whether a change from `editor` may apply now: no gesture is in progress, or it is
+    /// `editor`'s.
+    pub fn may_edit(&self, editor: Owner) -> bool {
+        self.owner.is_none_or(|owner| owner == editor)
+    }
+
+    /// Opens the transaction of a gesture `editor` starts, named `label`: its edits show in the
+    /// document at once, everywhere, until it commits or cancels.
+    ///
+    /// # Errors
+    ///
+    /// [`Busy`] while another editor's gesture is in progress; its own gesture's transaction
+    /// is committed first, as a new gesture begins.
+    pub fn begin(&mut self, editor: Owner, label: impl Into<String>) -> Result<(), Busy> {
+        self.check(editor)?;
+        self.document.begin(label);
+        self.owner = Some(editor);
+        Ok(())
+    }
+
+    /// The document, for `editor`'s gesture to edit; `None` unless the gesture is `editor`'s.
+    pub fn gesture(&mut self, editor: Owner) -> Option<&mut Document> {
+        (self.owner == Some(editor)).then_some(&mut self.document)
+    }
+
+    /// Ends `editor`'s gesture as one undo step. False when it had none.
+    pub fn commit(&mut self, editor: Owner) -> bool {
+        if self.owner != Some(editor) {
+            return false;
+        }
+        self.document.commit();
+        self.owner = None;
+        true
+    }
+
+    /// Ends `editor`'s gesture by reverting its edits exactly. False when it had none.
+    pub fn cancel(&mut self, editor: Owner) -> bool {
+        if self.owner != Some(editor) {
+            return false;
+        }
+        self.document.cancel();
+        self.owner = None;
+        true
+    }
+
+    /// Runs `change` as one undo step named `label`: committed when it succeeds, reverted
+    /// otherwise. A one-shot operation.
+    ///
+    /// # Errors
+    ///
+    /// [`RunError::Busy`] while a gesture is in progress, or the error `change` gave.
+    pub fn run<T, E>(
+        &mut self,
+        label: impl Into<String>,
+        change: impl FnOnce(&mut Document) -> Result<T, E>,
+    ) -> Result<T, RunError<E>> {
+        if let Some(owner) = self.owner {
+            return Err(RunError::Busy(Busy(owner)));
+        }
+        self.document.begin(label);
+        match change(&mut self.document) {
+            Ok(value) => {
+                self.document.commit();
+                Ok(value)
+            }
+            Err(error) => {
+                self.document.cancel();
+                Err(RunError::Failed(error))
+            }
+        }
+    }
+
+    /// Replaces the selection, as a step of the history that does not change the document.
+    /// Within `editor`'s gesture, part of its transaction.
+    ///
+    /// # Errors
+    ///
+    /// [`Busy`] while another editor's gesture is in progress.
+    pub fn select(&mut self, editor: Owner, selection: Selection) -> Result<(), Busy> {
+        self.check(editor)?;
+        self.document.select(selection, "Select");
+        Ok(())
+    }
+
+    /// Changes the mode, as a step of the history that does not change the document.
+    ///
+    /// # Errors
+    ///
+    /// [`Busy`] while a gesture is in progress.
+    pub fn set_mode(&mut self, mode: Mode) -> Result<(), Busy> {
+        if let Some(owner) = self.owner {
+            return Err(Busy(owner));
+        }
+        self.document.set_mode(mode);
+        Ok(())
+    }
+
+    /// Undoes the last step. False when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Busy`] while a gesture is in progress.
+    pub fn undo(&mut self) -> Result<bool, Busy> {
+        match self.owner {
+            Some(owner) => Err(Busy(owner)),
+            None => Ok(self.document.undo()),
+        }
+    }
+
+    /// Redoes the last undone step. False when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`Busy`] while a gesture is in progress.
+    pub fn redo(&mut self) -> Result<bool, Busy> {
+        match self.owner {
+            Some(owner) => Err(Busy(owner)),
+            None => Ok(self.document.redo()),
+        }
+    }
+
+    /// The document, for what neither edits nor a gesture cover: marking it saved, its history
+    /// limit. Refused while a gesture is in progress.
+    pub fn document_mut(&mut self) -> Option<&mut Document> {
+        self.owner.is_none().then_some(&mut self.document)
+    }
+
+    /// Refuses `editor` while another editor's gesture is in progress.
+    fn check(&self, editor: Owner) -> Result<(), Busy> {
+        match self.owner {
+            Some(owner) if owner != editor => Err(Busy(owner)),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Why [`Session::run`] did not change the document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunError<E> {
+    /// A gesture is in progress.
+    Busy(Busy),
+    /// The change failed and was reverted.
+    Failed(E),
+}
+
+impl<E: core::fmt::Display> core::fmt::Display for RunError<E> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Busy(busy) => write!(f, "{busy}"),
+            Self::Failed(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl<E: core::fmt::Debug + core::fmt::Display> std::error::Error for RunError<E> {}
+
+#[cfg(test)]
+mod tests;
