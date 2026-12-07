@@ -648,7 +648,7 @@ fn overlays_toggle_from_their_actions() {
     assert_eq!(harness.view.rulers, [true, true, false, false]);
     harness.input.trigger(&TOGGLE_GRID);
     harness.frame();
-    assert!(!harness.view.grid);
+    assert!(!harness.view.overlays.grid);
 }
 
 #[test]

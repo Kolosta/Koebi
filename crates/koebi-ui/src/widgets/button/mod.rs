@@ -349,9 +349,11 @@ impl<'a> Button<'a> {
         self
     }
 
-    /// Draws the button with the dropdowns' tokens.
+    /// Draws the button with the dropdowns' tokens, its chevron turning with its menu: a menu
+    /// button fused in a [`ButtonGroup`](crate::ButtonGroup) beside other buttons looks like
+    /// the dropdowns around it.
     #[must_use]
-    pub(crate) fn dropdown_look(mut self) -> Self {
+    pub fn dropdown_look(mut self) -> Self {
         self.look = Some(Look::Dropdown);
         self
     }

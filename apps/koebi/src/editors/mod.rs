@@ -402,7 +402,13 @@ impl EditorHost for Host<'_> {
         let id = WidgetId::new("editor").with(u64::from(editor.get()));
         let entry = self.editors.entry(editor);
         if entry.kind == EditorKind::Viewport {
-            viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, self.window);
+            let edited = viewport::header::Edited {
+                editor,
+                document: &mut self.content.document,
+                design: self.design,
+                window: self.window,
+            };
+            viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, edited);
         }
     }
 

@@ -496,3 +496,82 @@ fn a_motion_in_the_world_moves_objects_under_parents_and_groups_as_much() {
         assert!(((after - before) - motion).length() < 1e-9, "{object:?}");
     }
 }
+
+#[test]
+fn the_fill_and_stroke_of_a_style_set_and_remove_plain_paints_only() {
+    use koebi_core::LinearRgba;
+    use koebi_doc::kinds::{fill, stroke};
+    use koebi_doc::session::{DefaultStroke, DefaultStyle};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square =
+        ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(20.0, 10.0))).unwrap();
+    let motif = ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(2.0, 2.0))).unwrap();
+    let black = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
+    // A new shape: a black fill, no stroke; a page is no path object.
+    assert_eq!(
+        ops::style_of(&doc, square),
+        Some(DefaultStyle {
+            fill: Some(black),
+            stroke: None
+        })
+    );
+    assert_eq!(ops::style_of(&doc, stack), None);
+    // A stroke comes on top of the paints; setting it again changes the same one.
+    let red = LinearRgba::new(1.0, 0.0, 0.0, 0.5);
+    let wide = DefaultStroke {
+        color: red,
+        width: 3.0,
+    };
+    ops::set_stroke(&mut doc, square, Some(wide)).unwrap();
+    round_trip(&mut doc);
+    ops::set_stroke(&mut doc, square, Some(DefaultStroke { width: 4.0, ..wide })).unwrap();
+    let paints = |doc: &Document| -> Vec<String> {
+        let graph = doc.graph();
+        graph
+            .links_into(koebi_doc::SocketRef::new(square, o::PAINTS.index()))
+            .iter()
+            .filter_map(|id| graph.link_of(*id))
+            .filter_map(|link| graph.node(link.from.node))
+            .map(|node| node.kind().id().to_owned())
+            .collect()
+    };
+    assert_eq!(paints(&doc), [fill::KIND.id, stroke::KIND.id]);
+    assert_eq!(
+        ops::style_of(&doc, square).and_then(|style| style.stroke),
+        Some(DefaultStroke { width: 4.0, ..wide })
+    );
+    // No fill removes the plain fills, not a pattern fill; a fill comes back below the rest.
+    ops::add_pattern_fill(&mut doc, square, motif).unwrap();
+    ops::set_fill(&mut doc, square, None).unwrap();
+    round_trip(&mut doc);
+    assert_eq!(
+        paints(&doc),
+        [stroke::KIND.id, koebi_doc::kinds::pattern_fill::KIND.id]
+    );
+    assert_eq!(ops::style_of(&doc, square).unwrap().fill, None);
+    ops::set_fill(&mut doc, square, Some(red)).unwrap();
+    round_trip(&mut doc);
+    assert_eq!(
+        paints(&doc),
+        [
+            fill::KIND.id,
+            stroke::KIND.id,
+            koebi_doc::kinds::pattern_fill::KIND.id
+        ]
+    );
+    assert_eq!(ops::style_of(&doc, square).unwrap().fill, Some(red));
+    // No stroke; each change was one step.
+    ops::set_stroke(&mut doc, square, None).unwrap();
+    assert_eq!(ops::style_of(&doc, square).unwrap().stroke, None);
+    assert!(doc.undo());
+    assert_eq!(
+        ops::style_of(&doc, square).unwrap().stroke,
+        Some(DefaultStroke { width: 4.0, ..wide })
+    );
+    assert!(matches!(
+        ops::set_fill(&mut doc, stack, None),
+        Err(ops::OpError::WrongKind(_))
+    ));
+}

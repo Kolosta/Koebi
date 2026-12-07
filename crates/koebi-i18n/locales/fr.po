@@ -474,6 +474,7 @@ msgid "Rotation"
 msgstr "Rotation"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
 msgstr "Échelle"
@@ -580,20 +581,126 @@ msgstr "Tout cadrer"
 msgid "Zooms so that every frame of the scene shows."
 msgstr "Zoome pour afficher toutes les images de la scène."
 
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Set fill"
+msgstr "Définir le remplissage"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Set stroke"
+msgstr "Définir le contour"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr "Remplissage"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr "Contour"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No fill"
+msgstr "Sans remplissage"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No stroke"
+msgstr "Sans contour"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/gallery/typography.rs
+msgid "Width"
+msgstr "Largeur"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Increment"
+msgstr "Incrément"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Grid"
+msgstr "Grille"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Vertex"
+msgstr "Sommet"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Edge"
+msgstr "Arête"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Face"
+msgstr "Face"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Edge Center"
+msgstr "Milieu d'arête"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Closest"
+msgstr "Le plus proche"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Pivot"
+msgstr "Pivot"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Median"
+msgstr "Médian"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/settings/customisation/components.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Active"
+msgstr "Actif"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Move"
 msgstr "Déplacer"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Rotate"
+msgstr "Pivoter"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Snap"
+msgstr "Aimanter"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Snapping"
+msgstr "Magnétisme"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Snap To"
+msgstr "Aimanter sur"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Snap Base"
+msgstr "Base d'aimantation"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Affect"
+msgstr "Affecter"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Increments"
+msgstr "Incréments"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Precision (Shift)"
+msgstr "Précision (Maj)"
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Moves the selected objects with the pointer, until a click confirms."
 msgstr ""
 "Déplace les objets sélectionnés avec le pointeur, jusqu'à ce "
 "qu'un clic confirme."
-
-#: apps/koebi/src/editors/viewport/modal.rs
-msgid "Rotate"
-msgstr "Pivoter"
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Turns the selected objects about the pivot point with the pointer."
@@ -630,6 +737,26 @@ msgstr ""
 "ou la libère."
 
 #: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Follow Document"
+msgstr "Suivre le document"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Metric"
+msgstr "Métrique"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Imperial"
+msgstr "Impérial"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Typographic"
+msgstr "Typographique"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Pixel"
+msgstr "Pixel"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in the document's unit"
 msgstr "Règles dans l'unité du document"
 
@@ -648,12 +775,6 @@ msgstr "Règles en points"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "Règles en pixels"
-
-#: apps/koebi/src/editors/viewport/snap_pie.rs
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Snap"
-msgstr "Aimanter"
 
 #: apps/koebi/src/editors/viewport/snap_pie.rs
 msgid ""
@@ -889,39 +1010,6 @@ msgstr ""
 "par le magnétisme."
 
 #: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr "Superpositions"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Grid"
-msgstr "Grille"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Rulers"
-msgstr "Règles"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Top"
-msgstr "Haut"
-
-#: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
-msgstr "Gauche"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Bottom"
-msgstr "Bas"
-
-#: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr "Droite"
-
-#: apps/koebi/src/editors/viewport.rs
 msgid "Angle"
 msgstr "Angle"
 
@@ -1037,6 +1125,10 @@ msgstr "Aimanter à la grille"
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Moves items by whole cells"
 msgstr "Déplace les éléments par cellules entières"
+
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
+msgstr "Superpositions"
 
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Some guides are shown"
@@ -1175,11 +1267,6 @@ msgstr "Cliquez sur un champ pour le modifier ; Tab passe au suivant"
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "Rechercher"
-
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/gallery/typography.rs
-msgid "Width"
-msgstr "Largeur"
 
 #: apps/koebi/src/gallery/fields.rs
 msgid "Frequency"
@@ -1865,11 +1952,6 @@ msgid "Selected, pressed"
 msgstr "Sélectionné, enfoncé"
 
 #: apps/koebi/src/settings/customisation/components.rs
-#: apps/koebi/src/settings/icons.rs
-msgid "Active"
-msgstr "Actif"
-
-#: apps/koebi/src/settings/customisation/components.rs
 msgid "Selected, disabled"
 msgstr "Sélectionné, désactivé"
 
@@ -2026,6 +2108,10 @@ msgid "Interface"
 msgstr "Interface"
 
 #: apps/koebi/src/settings/icons.rs
+msgid "Modes"
+msgstr "Modes"
+
+#: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/keymaps/rules.rs
 #: apps/koebi/src/settings/mod.rs
 msgid "Navigation"
@@ -2034,6 +2120,14 @@ msgstr "Navigation"
 #: apps/koebi/src/settings/icons.rs
 msgid "Objects"
 msgstr "Objets"
+
+#: apps/koebi/src/settings/icons.rs
+msgid "Transform Orientation"
+msgstr "Orientation de transformation"
+
+#: apps/koebi/src/settings/icons.rs
+msgid "Pivot Point"
+msgstr "Point de pivot"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Shapes"
@@ -2748,6 +2842,11 @@ msgid "Up right"
 msgstr "Haut droite"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr "Droite"
+
+#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr "Bas droite"
 
@@ -2758,6 +2857,11 @@ msgstr "Bas"
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
 msgstr "Bas gauche"
+
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
+msgstr "Gauche"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Up left"
@@ -3828,6 +3932,15 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Rulers"
+#~ msgstr "Règles"
+
+#~ msgid "Top"
+#~ msgstr "Haut"
+
+#~ msgid "Bottom"
+#~ msgstr "Bas"
 
 #~ msgid "Zooms and pans so that the whole page shows."
 #~ msgstr "Zoome et déplace la vue pour afficher toute la page."

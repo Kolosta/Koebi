@@ -29,7 +29,9 @@ settings below to try.
 - **The switch of the model** the fields edit, as grouped buttons across the picker, then **the
   fields**, stacked and grouped (`FieldGroup`), each a slider of its component.
 - **What the caller chooses**: a title, a palette of swatches, the order of the parts
-  (`PickerSection`), the shape.
+  (`PickerSection`), the shape. A picker opened by its caller's own control (a popup, like the
+  Viewport header's chips) calls `ColorPickerState::opened_with(color)` as it opens, so that
+  the swatch of the color when the picker opened brings that color back.
 
 Dragging the area or a strip hides the pointer, which comes back at the mark on release
 (`Ui::lock_pointer`); Shift makes the drag ten times finer (`color-picker.fine-factor`);

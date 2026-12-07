@@ -35,7 +35,7 @@ pub(crate) enum Units {
 
 impl Units {
     /// Every choice, in the order the corner cycles through them.
-    const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 5] = [
         Self::Document,
         Self::Metric,
         Self::Imperial,
@@ -50,6 +50,17 @@ impl Units {
             .position(|units| *units == self)
             .unwrap_or(0);
         Self::ALL[(at + 1) % Self::ALL.len()]
+    }
+
+    /// Its short name, as the overlays menu lists it, translated.
+    pub(super) fn label(self) -> &'static str {
+        tr(match self {
+            Self::Document => n_!("Follow Document"),
+            Self::Metric => n_!("Metric"),
+            Self::Imperial => n_!("Imperial"),
+            Self::Typographic => n_!("Typographic"),
+            Self::Pixel => n_!("Pixel"),
+        })
     }
 
     /// Its name, translated.

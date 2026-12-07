@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="2" d="M5 18C5 10 10 7 19 7"/>
+  <path class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="1.5" d="M5 18L11 21"/>
+  <rect class="ds-primary" fill="#e3e3e3" x="2.5" y="15.5" width="5" height="5"/>
+  <rect class="ds-primary" fill="#e3e3e3" x="16.5" y="4.5" width="5" height="5"/>
+  <circle class="ds-primary" fill="#e3e3e3" cx="12" cy="21" r="1.8"/>
+</svg>

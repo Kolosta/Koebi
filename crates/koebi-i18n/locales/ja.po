@@ -459,6 +459,7 @@ msgid "Rotation"
 msgstr "回転"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
 msgstr "スケール"
@@ -565,18 +566,124 @@ msgstr "全体を表示"
 msgid "Zooms so that every frame of the scene shows."
 msgstr "シーンのすべてのフレームが見えるようにズームします。"
 
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Set fill"
+msgstr "塗りを設定"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Set stroke"
+msgstr "線を設定"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr "線"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No fill"
+msgstr "塗りなし"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No stroke"
+msgstr "線なし"
+
+#: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/gallery/typography.rs
+msgid "Width"
+msgstr "幅"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Increment"
+msgstr "増分"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Grid"
+msgstr "グリッド"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Vertex"
+msgstr "頂点"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Edge"
+msgstr "辺"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Face"
+msgstr "面"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Edge Center"
+msgstr "辺の中点"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Closest"
+msgstr "最近接"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Pivot"
+msgstr "ピボット"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Median"
+msgstr "中点"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/settings/customisation/components.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Active"
+msgstr "アクティブ"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Move"
 msgstr "移動"
 
-#: apps/koebi/src/editors/viewport/modal.rs
-msgid "Moves the selected objects with the pointer, until a click confirms."
-msgstr "クリックで確定するまで、選択したオブジェクトをポインターと一緒に移動します。"
-
+#: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Rotate"
 msgstr "回転"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/snap_pie.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Snap"
+msgstr "スナップ"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Snapping"
+msgstr "スナップ設定"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Snap To"
+msgstr "スナップ先"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Snap Base"
+msgstr "スナップ基準"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Affect"
+msgstr "影響対象"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Increments"
+msgstr "増分"
+
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Precision (Shift)"
+msgstr "精密（Shift）"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Moves the selected objects with the pointer, until a click confirms."
+msgstr "クリックで確定するまで、選択したオブジェクトをポインターと一緒に移動します。"
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Turns the selected objects about the pivot point with the pointer."
@@ -605,6 +712,26 @@ msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr "トランスフォームを方向の y 軸に沿わせるか、解除します。"
 
 #: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Follow Document"
+msgstr "ドキュメントに従う"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Metric"
+msgstr "メートル法"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Imperial"
+msgstr "ヤード・ポンド法"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Typographic"
+msgstr "組版単位"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
+msgid "Pixel"
+msgstr "ピクセル"
+
+#: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in the document's unit"
 msgstr "ドキュメントの単位のルーラー"
 
@@ -623,12 +750,6 @@ msgstr "ポイントのルーラー"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "ピクセルのルーラー"
-
-#: apps/koebi/src/editors/viewport/snap_pie.rs
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Snap"
-msgstr "スナップ"
 
 #: apps/koebi/src/editors/viewport/snap_pie.rs
 msgid ""
@@ -846,39 +967,6 @@ msgid ""
 msgstr "ツールに関係なく、ポインターの下に2Dカーソルを配置します。ボタンを離すまでポインターに従い、マグネットでスナップします。"
 
 #: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr "オーバーレイ"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Grid"
-msgstr "グリッド"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Rulers"
-msgstr "ルーラー"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Top"
-msgstr "上"
-
-#: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
-msgstr "左"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Bottom"
-msgstr "下"
-
-#: apps/koebi/src/editors/viewport.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr "右"
-
-#: apps/koebi/src/editors/viewport.rs
 msgid "Angle"
 msgstr "角度"
 
@@ -994,6 +1082,10 @@ msgstr "グリッドにスナップ"
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Moves items by whole cells"
 msgstr "項目をセル単位で移動します"
+
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
+msgstr "オーバーレイ"
 
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Some guides are shown"
@@ -1132,11 +1224,6 @@ msgstr "フィールドをクリックして編集します。Tabで次のフィ
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "検索"
-
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/gallery/typography.rs
-msgid "Width"
-msgstr "幅"
 
 #: apps/koebi/src/gallery/fields.rs
 msgid "Frequency"
@@ -1750,11 +1837,6 @@ msgid "Selected, pressed"
 msgstr "選択・押下"
 
 #: apps/koebi/src/settings/customisation/components.rs
-#: apps/koebi/src/settings/icons.rs
-msgid "Active"
-msgstr "アクティブ"
-
-#: apps/koebi/src/settings/customisation/components.rs
 msgid "Selected, disabled"
 msgstr "選択・無効"
 
@@ -1900,6 +1982,10 @@ msgid "Interface"
 msgstr "インターフェース"
 
 #: apps/koebi/src/settings/icons.rs
+msgid "Modes"
+msgstr "モード"
+
+#: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/keymaps/rules.rs
 #: apps/koebi/src/settings/mod.rs
 msgid "Navigation"
@@ -1908,6 +1994,14 @@ msgstr "ナビゲーション"
 #: apps/koebi/src/settings/icons.rs
 msgid "Objects"
 msgstr "オブジェクト"
+
+#: apps/koebi/src/settings/icons.rs
+msgid "Transform Orientation"
+msgstr "トランスフォーム座標系"
+
+#: apps/koebi/src/settings/icons.rs
+msgid "Pivot Point"
+msgstr "ピボットポイント"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Shapes"
@@ -2606,6 +2700,11 @@ msgid "Up right"
 msgstr "右上"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr "右"
+
+#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr "右下"
 
@@ -2616,6 +2715,11 @@ msgstr "下"
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
 msgstr "左下"
+
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
+msgstr "左"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Up left"
@@ -3655,6 +3759,15 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Rulers"
+#~ msgstr "ルーラー"
+
+#~ msgid "Top"
+#~ msgstr "上"
+
+#~ msgid "Bottom"
+#~ msgstr "下"
 
 #~ msgid "Zooms and pans so that the whole page shows."
 #~ msgstr "ページ全体が見えるようにズームと移動をします。"

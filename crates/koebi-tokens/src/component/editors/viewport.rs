@@ -92,6 +92,12 @@ koebi_design::tokens! {
     VIEWPORT_BOX_BORDER = "viewport.box.border": Color = hex("#FFFFFFB0");
     /// Viewport: how near a target a snapping transform lands on it, in logical pixels.
     VIEWPORT_SNAP_REACH = "viewport.snap.reach": Dimension = px(12.0), range(2.0, 48.0);
+    /// Viewport: space between the groups of the header's controls.
+    VIEWPORT_HEADER_GAP = "viewport.header.gap": Dimension = px(12.0), range(0.0, 48.0);
+    /// Viewport: width of the stroke chip's ring in the header.
+    VIEWPORT_CHIP_RING = "viewport.chip.ring": Dimension = px(4.0), range(2.0, 8.0);
+    /// Viewport: the diagonal across a fill or stroke chip that paints nothing.
+    VIEWPORT_CHIP_NONE = "viewport.chip.none": Color -> semantic::BORDER_COLOR_RED_DEFAULT;
     /// Viewport: zoom factor of one wheel notch or zoom step.
     VIEWPORT_ZOOM_STEP = "viewport.zoom-step": Number = 1.15, range(1.01, 4.0);
     /// Viewport: how far one wheel notch pans the canvas, in logical pixels.
