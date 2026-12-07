@@ -129,6 +129,14 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
 - **Guides:** a cross at the pivot, the axis across the canvas, a dashed line to the pointer
   for rotations and scales, outlined to show on light pages; the pointer wraps and shows the
   move, rotate or scale glyph.
+- **Typed values** replace the pointer's (Blender's numeric input): digits, operators and units
+  read by `koebi_core::expr`, a move's in millimeters, a turn's in degrees, a scale's as
+  factors; Tab goes from x to y, Backspace takes a character back; a label at the canvas's
+  bottom left shows them. Letters are units once a value is started, but x and y, which stay
+  the axes' keys.
+- **The redo panel** at the canvas's bottom left holds the last transform's values: changing
+  one undoes the transform and does it again with the new value, about the same pivot, as one
+  step. It goes once anything else changes the document.
 
 ## Wrapped drags
 

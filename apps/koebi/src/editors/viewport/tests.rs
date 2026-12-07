@@ -878,6 +878,15 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.hold(Modifiers::NONE);
     harness.move_to(Vec2::new(300.0, 200.0));
     check(&mut harness, "a selection");
+    // After a transform, its redo panel.
+    harness.press(Key::G);
+    harness.frame();
+    harness.input.typed("10");
+    harness.frame();
+    harness.press(Key::Enter);
+    harness.frame();
+    assert!(harness.view.last.is_some());
+    check(&mut harness, "the redo panel");
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -1377,5 +1386,76 @@ fn transforms_draw_their_pivot_guide_axis_and_pointer_golden() {
     assert_golden(&offscreen.settled(&mut harness), "viewport_scale");
     harness.press(Key::Escape);
     harness.frame();
+    // A move with typed values: their label at the canvas's bottom left.
+    harness.press(Key::G);
+    harness.frame();
+    harness.input.typed("12");
+    harness.frame();
+    harness.press(Key::Tab);
+    harness.frame();
+    harness.input.typed("-3.5");
+    assert_golden(&offscreen.settled(&mut harness), "viewport_typed");
+    // Confirmed: the redo panel holds its values.
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_redo");
+    harness.press(Key::Escape);
+    harness.frame();
     gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn values_typed_during_a_transform_replace_the_pointers_and_the_redo_panel_follows() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    let start = harness.area().center();
+    harness.move_to(start);
+    harness.frame();
+    harness.press(Key::G);
+    harness.frame();
+    // The pointer moves, then values are typed: they win.
+    harness.move_to(start + Vec2::new(40.0, 40.0));
+    harness.frame();
+    harness.input.typed("12");
+    harness.frame();
+    harness.press(Key::Tab);
+    harness.frame();
+    harness.input.typed("5mm");
+    harness.frame();
+    let location = local_of(&harness, rectangle).location;
+    assert!(
+        (location - Vector::new(112.0, 85.0)).length() < 1e-9,
+        "{location:?}"
+    );
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Move")
+    );
+    // The redo panel holds the move, until something else changes the document.
+    let (done, _) = harness.view.last.expect("the last transform");
+    assert_eq!(done.change, Change::Move(Vector::new(12.0, 5.0)));
+    harness
+        .session
+        .run("Rename", |document| {
+            document.apply(koebi_doc::Edit::Rename {
+                node: rectangle,
+                name: "Box".into(),
+            })
+        })
+        .unwrap();
+    harness.frame();
+    assert!(harness.view.last.is_none());
+    // R with a typed angle turns by it.
+    harness.press(Key::R);
+    harness.frame();
+    harness.input.typed("90");
+    harness.frame();
+    harness.press(Key::Enter);
+    harness.frame();
+    let turned = local_of(&harness, rectangle);
+    assert!(
+        (turned.rotation - core::f64::consts::FRAC_PI_2).abs() < 1e-9,
+        "{turned:?}"
+    );
 }

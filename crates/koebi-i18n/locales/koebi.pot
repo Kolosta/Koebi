@@ -777,6 +777,10 @@ msgstr ""
 msgid "Right"
 msgstr ""
 
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr ""
+
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Default"
 msgstr ""

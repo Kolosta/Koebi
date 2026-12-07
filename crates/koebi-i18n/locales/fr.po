@@ -809,6 +809,10 @@ msgstr "Bas"
 msgid "Right"
 msgstr "Droite"
 
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr "Angle"
+
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Default"
 msgstr "Par défaut"

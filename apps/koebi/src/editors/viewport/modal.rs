@@ -9,21 +9,26 @@
 //! - **Shift** slows the pointer's motion to a tenth while held: precision.
 //! - **The left button or Enter** confirm, as one undo step; **Escape or the right button**
 //!   cancel, everything back exactly.
+//! - **Typed values** replace the pointer's, as Blender's numeric input: digits, signs,
+//!   operators and units (`koebi_core::expr`), a move's in millimeters and a turn's in degrees;
+//!   Tab goes from x to y; Backspace takes a character back. A label at the canvas's bottom
+//!   left shows what is typed.
 //! - **The pointer** wraps in the canvas (#299) and shows the move, rotate or scale glyph; a
 //!   cross marks the pivot, the constraint's axis crosses the canvas through it, and rotations
 //!   and scales draw a dashed guide from it to the pointer.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+use koebi_core::expr::{self, DEGREE, MILLIMETER, Unit};
 use koebi_core::input::Key;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::Session;
 use koebi_doc::session::Owner;
 use koebi_geom::{Point, Vector};
-use koebi_i18n::n_;
+use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
 use koebi_render::{LinePrimitive, Scene};
-use koebi_ui::{CursorGlyph, OperationEnd, PointerButton, Ui, VirtualCursor};
+use koebi_ui::{Align, CursorGlyph, OperationEnd, PanelLevel, PointerButton, Ui, VirtualCursor};
 
 use super::OBJECT_MODE;
 use crate::transform::{Change, Gesture};
@@ -112,7 +117,7 @@ pub(crate) enum Kind {
 
 impl Kind {
     /// The undo step's name.
-    const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Move => n_!("Move"),
             Self::Rotate => n_!("Rotate"),
@@ -153,6 +158,118 @@ pub(crate) struct Modal {
     last: f64,
     /// Whether a frame ran it already: the motion of the frame it starts in came before it.
     running: bool,
+    /// The values typed, which replace the pointer's.
+    typed: Typed,
+    /// The last change applied: kept while a typed value does not read.
+    last_change: Change,
+    /// The center of the selection's bounds when it began, for a pivot there.
+    bounds: Option<Point>,
+}
+
+/// How a transform ended.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum End {
+    /// It was confirmed: one undo step, made of this change.
+    Done(Done),
+    /// It was cancelled: everything is back.
+    Cancelled,
+}
+
+/// A transform confirmed: what the redo panel adjusts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Done {
+    /// Which transform.
+    pub(crate) kind: Kind,
+    /// What it did.
+    pub(crate) change: Change,
+    /// The center of the selection's bounds when it began.
+    pub(crate) bounds: Option<Point>,
+}
+
+/// Values typed during a transform, as Blender's numeric input: x then y (a turn has one).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Typed {
+    texts: [String; 2],
+    field: usize,
+}
+
+impl Typed {
+    /// Whether anything was typed.
+    pub(crate) fn is_active(&self) -> bool {
+        self.texts.iter().any(|text| !text.is_empty())
+    }
+
+    /// Takes `text` typed: digits, signs, operators, parentheses and decimal marks, and once
+    /// a value is started, the letters of units, but x and y, which stay the axes' keys.
+    pub(crate) fn take(&mut self, text: &str) {
+        for character in text.chars() {
+            let current = &mut self.texts[self.field];
+            let numeric = character.is_ascii_digit() || "+-*/^().,".contains(character);
+            let unit = character.is_alphabetic()
+                && !matches!(character, 'x' | 'X' | 'y' | 'Y')
+                && !current.is_empty();
+            if numeric || unit || (character == '°' && !current.is_empty()) {
+                current.push(character);
+            }
+        }
+    }
+
+    /// Takes the last character of the value being typed back.
+    pub(crate) fn backspace(&mut self) {
+        self.texts[self.field].pop();
+    }
+
+    /// Goes to the next of `fields` values.
+    pub(crate) fn next(&mut self, fields: usize) {
+        self.field = (self.field + 1) % fields.max(1);
+    }
+
+    /// Each value typed, in `unit` (plain numbers without one); `None` where nothing was typed
+    /// or it does not read.
+    pub(crate) fn values(&self, unit: Option<&Unit>) -> [Option<f64>; 2] {
+        let context = expr::Context {
+            unit,
+            ..expr::Context::default()
+        };
+        self.texts
+            .each_ref()
+            .map(|text| expr::evaluate(text, &context).ok())
+    }
+
+    /// The text of value `index`, and whether it is the one being typed.
+    fn text(&self, index: usize) -> (&str, bool) {
+        (&self.texts[index], self.field == index)
+    }
+}
+
+/// The change typed `values` ask for in a transform of `kind` constrained to `axis`, along
+/// `axes` (the orientation's, in the world); `None` while nothing typed reads.
+pub(crate) fn typed_change(
+    kind: Kind,
+    axis: Option<usize>,
+    values: [Option<f64>; 2],
+    axes: [Vector; 2],
+) -> Option<Change> {
+    if values.iter().all(Option::is_none) {
+        return None;
+    }
+    let [first, second] = values;
+    Some(match kind {
+        Kind::Move => match axis {
+            Some(index) => Change::Move(axes[index] * first.unwrap_or(0.0)),
+            None => Change::Move(axes[0] * first.unwrap_or(0.0) + axes[1] * second.unwrap_or(0.0)),
+        },
+        Kind::Rotate => Change::Rotate(first.unwrap_or(0.0).to_radians()),
+        Kind::Scale => {
+            let factor = first.unwrap_or(1.0);
+            match (axis, second) {
+                (Some(0), _) => Change::Scale(Vector::new(factor, 1.0)),
+                (Some(_), _) => Change::Scale(Vector::new(1.0, factor)),
+                (None, Some(y)) => Change::Scale(Vector::new(factor, y)),
+                (None, None) => Change::Scale(Vector::new(factor, factor)),
+            }
+        }
+    })
 }
 
 impl Modal {
@@ -176,20 +293,22 @@ impl Modal {
             angle: 0.0,
             last: 0.0,
             running: false,
+            typed: Typed::default(),
+            last_change: Change::Move(Vector::ZERO),
+            bounds,
         })
     }
 
-    /// Keeps the transform going this frame in the canvas `area`; `None` once it ended,
-    /// committed or cancelled. `to_document` and `to_screen` map between the area and the
-    /// document.
+    /// Keeps the transform going this frame in the canvas `area`; how it ended, once it did.
+    /// `to_document` and `to_screen` map between the area and the document.
     pub(crate) fn update(
-        mut self,
+        &mut self,
         ui: &mut Ui<'_>,
         session: &mut Session,
         area: Rect,
         to_document: &dyn Fn(Vec2) -> Point,
         to_screen: &dyn Fn(Point) -> Vec2,
-    ) -> Option<Self> {
+    ) -> Option<End> {
         let mut end = ui.operation();
         if end.is_none() && ui.button_press_position(PointerButton::Primary).is_some() {
             end = Some(OperationEnd::Confirmed);
@@ -197,16 +316,22 @@ impl Modal {
         match end {
             Some(OperationEnd::Cancelled) => {
                 self.gesture.cancel(session);
-                return None;
+                return Some(End::Cancelled);
             }
             Some(OperationEnd::Confirmed) => {
                 self.gesture.commit(session);
-                return None;
+                return Some(End::Done(Done {
+                    kind: self.kind,
+                    change: self.last_change,
+                    bounds: self.bounds,
+                }));
             }
             None => {}
         }
-        // Going on: its keys apply wherever the pointer is, until the next frame.
+        // Going on: its keys apply wherever the pointer is, until the next frame, and what is
+        // typed comes as text.
         ui.grab(TRANSFORM);
+        ui.text_input(area);
         for (action, index) in [(&AXIS_X, 0), (&AXIS_Y, 1)] {
             // A turn in the plane has no axis to keep to.
             if ui.triggered(action) && self.kind != Kind::Rotate {
@@ -215,6 +340,14 @@ impl Modal {
                 } else {
                     Some(index)
                 };
+            }
+        }
+        self.typed.take(ui.input().text());
+        for key in ui.input().keys_pressed() {
+            match key {
+                Key::Backspace => self.typed.backspace(),
+                Key::Tab if self.kind != Kind::Rotate => self.typed.next(2),
+                _ => {}
             }
         }
         let motion = ui.wrap_pointer(&mut self.cursor, area);
@@ -231,9 +364,21 @@ impl Modal {
             self.running = true;
         }
         ui.hold_pointer();
-        let change = self.change(to_document, to_screen);
+        let change = if self.typed.is_active() {
+            let unit = match self.kind {
+                Kind::Move => Some(&MILLIMETER),
+                Kind::Rotate => Some(&DEGREE),
+                Kind::Scale => None,
+            };
+            let axes = [self.gesture.axis(0), self.gesture.axis(1)];
+            typed_change(self.kind, self.axis, self.typed.values(unit), axes)
+                .unwrap_or(self.last_change)
+        } else {
+            self.change(to_document, to_screen)
+        };
+        self.last_change = change;
         self.gesture.update(session, change);
-        Some(self)
+        None
     }
 
     /// The change the pointer asks for now.
@@ -323,6 +468,39 @@ impl Modal {
             Kind::Scale => CursorGlyph::Scale { pivot },
         };
         ui.cursor_glyph(glyph, self.cursor, area);
+        if self.typed.is_active() {
+            self.draw_typed(ui, area);
+        }
+    }
+
+    /// The values typed, at the canvas's bottom left: `Move  x: 12mm|  y: 0`.
+    fn draw_typed(&self, ui: &mut Ui<'_>, area: Rect) {
+        let names: &[&str] = match self.kind {
+            Kind::Rotate => &["\u{b0}"],
+            Kind::Move | Kind::Scale => &["x", "y"],
+        };
+        let mut text = String::from(tr(self.kind.label()));
+        for (index, name) in names.iter().enumerate() {
+            let (typed, current) = self.typed.text(index);
+            text.push_str("   ");
+            text.push_str(name);
+            text.push_str(": ");
+            text.push_str(typed);
+            if current {
+                text.push('|');
+            }
+        }
+        let font = ui.styles().text.label.clone();
+        let color = ui.styles().text.primary;
+        let height = ui.styles().button.height;
+        let inset = ui.styles().panel.padding;
+        let width = ui.text_width(&text, &font) + 2.0 * inset;
+        let rect = Rect::from_min_max(
+            Vec2::new(area.min.x + inset, area.max.y - inset - height),
+            Vec2::new(area.min.x + inset + width, area.max.y - inset),
+        );
+        let inside = ui.panel(rect, PanelLevel::Second);
+        ui.label(&text, inside, &font, color, Align::Start);
     }
 }
 
@@ -347,5 +525,70 @@ fn dashed(scene: &mut Scene, from: Vec2, to: Vec2, style: ModalStyle) {
         let end = (at + dash).min(length);
         outlined(scene, from + along * at, from + along * end, style);
         at += 2.0 * dash;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typing_keeps_numbers_operators_and_units_but_the_axes_keys() {
+        let mut typed = Typed::default();
+        assert!(!typed.is_active());
+        // A letter before a number is not a unit; x and y stay the axes' keys.
+        typed.take("mx12.5+yx2,5 mm");
+        assert_eq!(typed.text(0), ("12.5+2,5mm", true));
+        typed.backspace();
+        typed.backspace();
+        typed.next(2);
+        typed.take("-3cm");
+        assert_eq!(typed.text(1), ("-3cm", true));
+        let [x, y] = typed.values(Some(&MILLIMETER));
+        assert!((x.unwrap() - 15.0).abs() < 1e-9);
+        assert!((y.unwrap() + 30.0).abs() < 1e-9);
+        // What does not read yet gives nothing.
+        typed.take("+");
+        assert_eq!(typed.values(Some(&MILLIMETER))[1], None);
+        typed.next(2);
+        assert!(typed.text(0).1);
+    }
+
+    #[test]
+    fn typed_values_become_moves_turns_and_scales_along_the_axes() {
+        let axes = [Vector::new(1.0, 0.0), Vector::new(0.0, 1.0)];
+        assert_eq!(typed_change(Kind::Move, None, [None, None], axes), None);
+        assert_eq!(
+            typed_change(Kind::Move, None, [Some(12.0), Some(5.0)], axes),
+            Some(Change::Move(Vector::new(12.0, 5.0)))
+        );
+        // Constrained, the first value goes along the axis.
+        assert_eq!(
+            typed_change(Kind::Move, Some(1), [Some(7.0), None], axes),
+            Some(Change::Move(Vector::new(0.0, 7.0)))
+        );
+        assert_eq!(
+            typed_change(Kind::Rotate, None, [Some(90.0), None], axes),
+            Some(Change::Rotate(core::f64::consts::FRAC_PI_2))
+        );
+        // One factor scales evenly; two, each axis; constrained, one axis.
+        assert_eq!(
+            typed_change(Kind::Scale, None, [Some(2.0), None], axes),
+            Some(Change::Scale(Vector::new(2.0, 2.0)))
+        );
+        assert_eq!(
+            typed_change(Kind::Scale, None, [Some(2.0), Some(3.0)], axes),
+            Some(Change::Scale(Vector::new(2.0, 3.0)))
+        );
+        assert_eq!(
+            typed_change(Kind::Scale, Some(0), [Some(2.0), None], axes),
+            Some(Change::Scale(Vector::new(2.0, 1.0)))
+        );
+        // Along turned axes, a move goes their way.
+        let turned = [Vector::new(0.0, 1.0), Vector::new(-1.0, 0.0)];
+        assert_eq!(
+            typed_change(Kind::Move, None, [Some(4.0), None], turned),
+            Some(Change::Move(Vector::new(0.0, 4.0)))
+        );
     }
 }
