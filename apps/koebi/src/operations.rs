@@ -12,11 +12,18 @@
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 use koebi_core::input::{Key, ModifierKey};
-use koebi_doc::Session;
+use koebi_doc::kind::Family;
+use koebi_doc::session::Owner;
+use koebi_doc::{KindRef, Session};
 use koebi_i18n::{fill, n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use crate::actions::APP;
+use crate::editors::viewport::OBJECT_MODE;
+
+/// The owner of the selections operations change, which no editor starts: they apply only while
+/// no gesture is in progress.
+pub(crate) const APPLICATION: Owner = Owner(0);
 
 /// Undoes the last step.
 pub(crate) static UNDO: ActionDef = ActionDef {
@@ -42,10 +49,34 @@ pub(crate) static REDO: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Edit, 1)),
 };
 
+/// Selects every object.
+pub(crate) static SELECT_ALL: ActionDef = ActionDef {
+    id: "object.select-all",
+    label: n_!("Select All"),
+    description: n_!("Selects every object of the document; the active one stays."),
+    context: OBJECT_MODE,
+    defaults: &[Shortcut::key(Key::A)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Select, 3)),
+};
+
+/// Deselects every object.
+pub(crate) static DESELECT_ALL: ActionDef = ActionDef {
+    id: "object.deselect-all",
+    label: n_!("Deselect All"),
+    description: n_!("Deselects every object."),
+    context: OBJECT_MODE,
+    defaults: &[Shortcut::key(Key::A).with(ModifierKey::Alt)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Select, 4)),
+};
+
 /// The actions of the operations, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Edit"),
-    actions: &[&UNDO, &REDO],
+    actions: &[&UNDO, &REDO, &SELECT_ALL, &DESELECT_ALL],
 };
 
 /// What an operation that ran tells the person, in the Info editor.
@@ -119,8 +150,67 @@ impl Operation for Redo {
     }
 }
 
+/// Select All: every object of the document.
+#[derive(Debug)]
+pub(crate) struct SelectAll;
+
+/// The objects of the document, in the graph's order.
+fn objects(session: &Session) -> impl Iterator<Item = koebi_doc::NodeId> + '_ {
+    session
+        .document()
+        .graph()
+        .nodes()
+        .filter(
+            |node| matches!(node.kind(), KindRef::Static(kind) if kind.family == Family::Object),
+        )
+        .map(koebi_doc::Node::id)
+}
+
+impl Operation for SelectAll {
+    fn action(&self) -> &'static ActionDef {
+        &SELECT_ALL
+    }
+
+    fn poll(&self, session: &Session) -> bool {
+        session.owner().is_none()
+            && objects(session).any(|object| !session.selection().contains(object))
+    }
+
+    fn run(&self, session: &mut Session) -> Outcome {
+        let mut selection = session.selection().clone();
+        selection.extend(objects(session));
+        match session.select(APPLICATION, selection) {
+            Ok(()) => Outcome::Done(None),
+            Err(_) => Outcome::Nothing,
+        }
+    }
+}
+
+/// Deselect All.
+#[derive(Debug)]
+pub(crate) struct DeselectAll;
+
+impl Operation for DeselectAll {
+    fn action(&self) -> &'static ActionDef {
+        &DESELECT_ALL
+    }
+
+    fn poll(&self, session: &Session) -> bool {
+        session.owner().is_none() && !session.selection().objects().is_empty()
+    }
+
+    fn run(&self, session: &mut Session) -> Outcome {
+        let mut selection = session.selection().clone();
+        selection.clear();
+        match session.select(APPLICATION, selection) {
+            Ok(()) => Outcome::Done(None),
+            Err(_) => Outcome::Nothing,
+        }
+    }
+}
+
 /// Every operation the keymap and the menus run.
-pub(crate) static OPERATIONS: [&dyn Operation; 2] = [&Undo, &Redo];
+pub(crate) static OPERATIONS: [&dyn Operation; 4] = [&Undo, &Redo, &SelectAll, &DeselectAll];
 
 /// The operation of the action `id`.
 pub(crate) fn find(id: &str) -> Option<&'static dyn Operation> {
@@ -188,6 +278,33 @@ mod tests {
         assert_eq!(run(UNDO.id, &mut session), None);
         assert!(session.commit(Owner(1)));
         assert!(Undo.poll(&session));
+    }
+
+    #[test]
+    fn select_all_takes_every_object_and_deselect_all_none() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let shape = ops::Shape::Rectangle(koebi_geom::Vector::new(10.0, 10.0));
+        let a = ops::add_shape(&mut document, page.stack, shape.clone()).unwrap();
+        let b = ops::add_shape(&mut document, page.stack, shape).unwrap();
+        document.reset_history();
+        let mut session = Session::new(document);
+        assert!(!DeselectAll.poll(&session));
+        assert_eq!(run(SELECT_ALL.id, &mut session), Some(Outcome::Done(None)));
+        assert_eq!(session.selection().objects(), [a, b]);
+        // Everything selected: nothing more to select.
+        assert!(!SelectAll.poll(&session));
+        assert_eq!(
+            run(DESELECT_ALL.id, &mut session),
+            Some(Outcome::Done(None))
+        );
+        assert_eq!(session.selection().objects(), []);
+        // Steps of the history, which change nothing.
+        assert!(!session.document().is_changed());
+        assert_eq!(
+            run(UNDO.id, &mut session),
+            Some(Outcome::Done(Some("Undone: Select.".to_owned())))
+        );
+        assert_eq!(session.selection().objects(), [a, b]);
     }
 
     #[test]

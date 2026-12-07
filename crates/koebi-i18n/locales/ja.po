@@ -113,6 +113,11 @@ msgid "Line Mark Mode"
 msgstr "ラインマークモード"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select Tool"
+msgstr "選択ツール"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -1240,6 +1245,22 @@ msgstr "ドキュメント、選択、モードの最後の変更を取り消し
 #: apps/koebi/src/operations.rs
 msgid "Redoes the last change undone."
 msgstr "最後に取り消した変更をやり直します。"
+
+#: apps/koebi/src/operations.rs
+msgid "Select All"
+msgstr "すべて選択"
+
+#: apps/koebi/src/operations.rs
+msgid "Selects every object of the document; the active one stays."
+msgstr "ドキュメントのすべてのオブジェクトを選択します。アクティブなオブジェクトはそのままです。"
+
+#: apps/koebi/src/operations.rs
+msgid "Deselect All"
+msgstr "すべて選択解除"
+
+#: apps/koebi/src/operations.rs
+msgid "Deselects every object."
+msgstr "すべてのオブジェクトの選択を解除します。"
 
 #: apps/koebi/src/operations.rs
 msgid "Undone: {step}."
@@ -2524,6 +2545,30 @@ msgstr "現在のテーマ"
 #: apps/koebi/src/settings/theme.rs
 msgid "Themes"
 msgstr "テーマ"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Clicks select objects: the Select tool."
+msgstr "クリックでオブジェクトを選択します：選択ツール。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "選択"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer alone, or makes it active "
+"when it is selected; over nothing, deselects everything."
+msgstr "ポインターの下のオブジェクトだけを選択します。選択済みならアクティブにします。何もない所ではすべての選択を解除します。"
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr "選択を拡張"
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
+msgstr "ポインターの下のオブジェクトも選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
 
 #: apps/koebi/src/window.rs
 msgid "Don't Save"

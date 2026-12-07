@@ -66,6 +66,17 @@ koebi_design::tokens! {
     VIEWPORT_ZONE_EDGE = "viewport.zone.edge": Color -> semantic::BACKGROUND_ACCENT_DEFAULT;
     /// Viewport: the side of the preview zone's handles.
     VIEWPORT_ZONE_HANDLE = "viewport.zone.handle": Dimension = px(8.0), range(4.0, 24.0);
+    /// Viewport: contour of the active object, in every viewport.
+    VIEWPORT_SELECTION_ACTIVE = "viewport.selection.active": Color = hex("#FFAA40");
+    /// Viewport: contour of the other selected objects.
+    VIEWPORT_SELECTION_SELECTED = "viewport.selection.selected": Color = hex("#F15800");
+    /// Viewport: width of the active object's contour.
+    VIEWPORT_SELECTION_ACTIVE_WIDTH = "viewport.selection.active-width": Dimension = px(2.0),
+        range(0.5, 8.0);
+    /// Viewport: width of the other selected objects' contours.
+    VIEWPORT_SELECTION_WIDTH = "viewport.selection.width": Dimension = px(1.5), range(0.5, 8.0);
+    /// Viewport: how near a click selects an object's edge, in logical pixels.
+    VIEWPORT_SELECTION_REACH = "viewport.selection.reach": Dimension = px(4.0), range(0.0, 8.0);
     /// Viewport: zoom factor of one wheel notch or zoom step.
     VIEWPORT_ZOOM_STEP = "viewport.zoom-step": Number = 1.15, range(1.01, 4.0);
     /// Viewport: how far one wheel notch pans the canvas, in logical pixels.

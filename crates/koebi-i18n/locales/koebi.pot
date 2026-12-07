@@ -113,6 +113,11 @@ msgid "Line Mark Mode"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select Tool"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -1240,6 +1245,22 @@ msgstr ""
 
 #: apps/koebi/src/operations.rs
 msgid "Redoes the last change undone."
+msgstr ""
+
+#: apps/koebi/src/operations.rs
+msgid "Select All"
+msgstr ""
+
+#: apps/koebi/src/operations.rs
+msgid "Selects every object of the document; the active one stays."
+msgstr ""
+
+#: apps/koebi/src/operations.rs
+msgid "Deselect All"
+msgstr ""
+
+#: apps/koebi/src/operations.rs
+msgid "Deselects every object."
 msgstr ""
 
 #: apps/koebi/src/operations.rs
@@ -2513,6 +2534,30 @@ msgstr ""
 
 #: apps/koebi/src/settings/theme.rs
 msgid "Themes"
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Clicks select objects: the Select tool."
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer alone, or makes it active "
+"when it is selected; over nothing, deselects everything."
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid ""
+"Selects the object under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
 msgstr ""
 
 #: apps/koebi/src/window.rs

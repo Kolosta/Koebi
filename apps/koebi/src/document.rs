@@ -20,6 +20,7 @@ use koebi_doc::{Document, Session};
 use koebi_geom::{Point, Rect};
 
 use crate::saved::{with_suffix, write_atomically};
+use crate::selection::{SelectionOverlay, SelectionStyle};
 
 /// Why a document could not be opened.
 #[derive(Debug)]
@@ -57,6 +58,8 @@ pub(crate) struct DocumentState {
     kept: Vec<Section>,
     /// Advanced whenever another document takes its place: what shows it frames it anew.
     generation: u64,
+    /// The program the viewports show: the document's, with the selection on top.
+    overlay: SelectionOverlay,
 }
 
 impl std::fmt::Debug for DocumentState {
@@ -100,6 +103,7 @@ impl DocumentState {
             preview: None,
             kept: Vec::new(),
             generation: 0,
+            overlay: SelectionOverlay::default(),
         }
     }
 
@@ -139,6 +143,7 @@ impl DocumentState {
             preview,
             kept,
             generation: self.generation + 1,
+            overlay: SelectionOverlay::default(),
         };
         Ok(issues)
     }
@@ -249,6 +254,12 @@ impl DocumentState {
         self.path.as_deref().map(Self::stem)
     }
 
+    /// What every window's drawing of the document depends on: it changes with any edit,
+    /// selection and mode included, and when another document takes its place.
+    pub(crate) const fn revision(&self) -> u64 {
+        self.session.document().revision() + self.generation
+    }
+
     /// The session editing the document.
     pub(crate) const fn session(&self) -> &Session {
         &self.session
@@ -289,6 +300,19 @@ impl DocumentState {
             .programs(self.session.document())
             .first()
             .cloned()
+    }
+
+    /// The program the viewports show: the first page's, with the selection's contours in
+    /// `style` on top.
+    pub(crate) fn shown_program(&mut self, style: SelectionStyle) -> Option<Arc<Program>> {
+        let program = self.program()?;
+        let document = self.session.document();
+        Some(self.overlay.program(
+            &program,
+            document.selection(),
+            document.focus_revision(),
+            style,
+        ))
     }
 
     /// The first page, in document units: where framing the document looks.

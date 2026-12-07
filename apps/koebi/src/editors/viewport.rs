@@ -35,12 +35,14 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
+use crate::tools::palette::{self, PaletteStyle};
+use crate::tools::{self, CanvasInput, Tool, ToolMemory};
 
 mod rulers;
 mod zone;
 
-use koebi_doc::Mode;
 use koebi_doc::file::PreviewZone;
+use koebi_doc::{Mode, Session};
 use rulers::{RulerStyle, Units};
 pub(crate) use zone::{ACTIONS as ZONE_ACTIONS, PREVIEW_ZONE};
 use zone::{ZoneStyle, ZoneTool};
@@ -296,6 +298,9 @@ struct Style {
     frame_duration: Duration,
     frame_easing: CubicBezier,
     zone: ZoneStyle,
+    palette: PaletteStyle,
+    /// How near an object's edge a click finds it, in logical pixels.
+    reach: f32,
 }
 
 impl Style {
@@ -334,6 +339,8 @@ impl Style {
             pan_step: f64::from(design.get(component::VIEWPORT_PAN_STEP).max(1.0)),
             frame_duration: design.get(component::VIEWPORT_FRAME_DURATION),
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
+            palette: PaletteStyle::resolve(design),
+            reach: design.get(component::VIEWPORT_SELECTION_REACH),
             zone: ZoneStyle {
                 shade: design.get(component::VIEWPORT_ZONE_SHADE),
                 edge: design.get(component::VIEWPORT_ZONE_EDGE),
@@ -400,6 +407,8 @@ pub(crate) struct View {
     area: Rect,
     /// The canvas's context menu and the preview zone tool.
     zone: ZoneTool,
+    /// What the tools remember in this viewport.
+    tools: ToolMemory,
 }
 
 impl Default for View {
@@ -419,6 +428,7 @@ impl Default for View {
             overlays: MenuState::new(),
             area: Rect::ZERO,
             zone: ZoneTool::default(),
+            tools: ToolMemory::default(),
         }
     }
 }
@@ -599,8 +609,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) page: Option<koebi_geom::Rect>,
     /// The document's generation: another document is framed anew.
     pub(crate) generation: u64,
-    /// The session's mode, whose keys apply over the canvas.
-    pub(crate) mode: Mode,
+    /// The session: its mode's and tool's keys apply over the canvas, and tools edit it.
+    pub(crate) session: &'a mut Session,
     /// What the document's preview shows.
     pub(crate) zone: PreviewZone,
     /// The window, where the canvas's context menu may open.
@@ -643,15 +653,32 @@ pub(crate) fn show(
         // The zone tool, while it runs, takes the canvas's gestures.
         let mut tool = core::mem::take(&mut view.zone);
         let mut chosen = None;
-        // The canvas, where the mode's keys apply.
-        ui.zone(area, mode_context(shown.mode), |ui| {
+        // The canvas, where the mode's keys apply, and inside them the tool's.
+        let mode = shown.session.mode();
+        // A tool's shortcut, over the canvas in its mode, makes it the tool in use.
+        for candidate in tools::tools_of(mode) {
+            if ui.triggered(candidate.action()) {
+                tools::choose(shown.session, candidate);
+            }
+        }
+        let current = tools::current(shown.session);
+        let palette_rect = palette::rect(area, tools::tools_of(mode).count(), style.palette);
+        ui.zone(area, mode_context(mode), |ui| {
             if tool.is_editing() {
                 chosen = tool.edit(ui, area, view, &style.zone);
             } else {
                 handle_input(ui, rect, area, view, &style, shown.page);
+                if let Some(current) = current {
+                    ui.zone(area, current.context(), |ui| {
+                        use_tool(ui, current, area, palette_rect, view, &style, &mut shown);
+                    });
+                }
             }
             draw_canvas(ui, area, view, &style, &mut shown);
             tool.draw(ui, area, view, &style.zone);
+            if !tool.is_editing() {
+                palette::show(ui, id.with(1), area, shown.session, style.palette);
+            }
         });
         rulers::draw(ui, id, rect, area, view, &style.rulers);
         if chosen.is_none() {
@@ -664,6 +691,40 @@ pub(crate) fn show(
         view.zone = tool;
         chosen
     })
+}
+
+/// Lets the tool in use answer the canvas's input.
+fn use_tool(
+    ui: &mut Ui<'_>,
+    current: &'static dyn Tool,
+    area: Rect,
+    palette: Rect,
+    view: &mut View,
+    style: &Style,
+    shown: &mut Shown<'_>,
+) {
+    let scale = ui.scale_factor();
+    let Some((_, snapped)) = view.canvas(area, scale) else {
+        return;
+    };
+    // The target's pixels start at the snapped area's corner.
+    let pixel_at = |point: Vec2| {
+        [
+            f64::from((point.x - snapped.min.x) * scale),
+            f64::from((point.y - snapped.min.y) * scale),
+        ]
+    };
+    let mut canvas = CanvasInput {
+        editor: shown.editor,
+        area,
+        blocked: palette,
+        pixel_at: &pixel_at,
+        reach: f64::from(style.reach * scale),
+        views: shown.views,
+        session: shown.session,
+        memory: &mut view.tools,
+    };
+    current.canvas(ui, &mut canvas);
 }
 
 /// The zoom factor of one trigger of Zoom In (`inward`) or Zoom Out.

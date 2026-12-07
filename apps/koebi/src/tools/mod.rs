@@ -1,0 +1,151 @@
+//! Tools ([ADR 0032]): what the pointer does over a Viewport's canvas, in each mode.
+//!
+//! - **A tool** ([`Tool`]) has an id, a name, an icon, the action that chooses it, the modes it
+//!   belongs to, and a shortcut context of its own, which lies over the canvas inside its
+//!   mode's ([`crate::editors::viewport::mode_context`]): its keys apply only while it is the
+//!   tool. It answers the canvas's input each frame ([`Tool::canvas`]), usually by running
+//!   operations on the session.
+//! - **The registry** ([`TOOLS`]) is what the palette and the keymap read; the tool in use is
+//!   the session's last one for the mode ([`koebi_doc::session::Tools`]), the mode's first
+//!   otherwise.
+//! - **The palette** ([`palette`]) is a column of tool buttons over the canvas's top left
+//!   corner, the tool in use pressed, each with its name and shortcut in a tooltip.
+//!
+//! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
+//! for the canvas's answer, for the Select tool.
+//!
+//! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
+
+pub(crate) mod palette;
+pub(crate) mod select;
+
+use koebi_core::Rect;
+use koebi_doc::session::Owner;
+use koebi_doc::{Mode, Session};
+use koebi_input::{ActionDef, Context};
+use koebi_ui::{IconId, Ui};
+use koebi_workspace::EditorId;
+
+use crate::canvas::CanvasViews;
+
+/// A tool: its definition, and how it answers the canvas's input.
+pub(crate) trait Tool: Sync {
+    /// Its id, which the session remembers.
+    fn id(&self) -> &'static str;
+
+    /// Its name, as the palette's tooltip shows it (a message to translate).
+    fn name(&self) -> &'static str;
+
+    /// Its icon in the palette.
+    fn icon(&self) -> IconId;
+
+    /// The action that chooses it.
+    fn action(&self) -> &'static ActionDef;
+
+    /// The modes it belongs to.
+    fn modes(&self) -> &'static [Mode];
+
+    /// Its shortcut context, over the canvas inside its mode's while it is the tool.
+    fn context(&self) -> Context;
+
+    /// Answers the canvas's input this frame.
+    fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>);
+}
+
+/// What a tool works with: the viewport's canvas, its view, and the session.
+pub(crate) struct CanvasInput<'a> {
+    /// The viewport.
+    pub(crate) editor: EditorId,
+    /// The canvas's area (local units).
+    pub(crate) area: Rect,
+    /// What lies over the canvas and takes its clicks: the palette.
+    pub(crate) blocked: Rect,
+    /// The physical pixels of the canvas's target at a point of the area.
+    pub(crate) pixel_at: &'a dyn Fn(koebi_core::Vec2) -> [f64; 2],
+    /// How near an object's edge a click finds it, in physical pixels.
+    pub(crate) reach: f64,
+    /// The window's views of the document: what picking asks.
+    pub(crate) views: &'a mut CanvasViews,
+    /// The session the tool edits.
+    pub(crate) session: &'a mut Session,
+    /// What the tool remembers in this viewport.
+    pub(crate) memory: &'a mut ToolMemory,
+}
+
+/// What tools remember between frames, in one viewport.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ToolMemory {
+    /// A pick asked of the canvas, not answered yet: whether it extends the selection.
+    pub(crate) pick: Option<bool>,
+}
+
+/// Every tool, in palette order.
+pub(crate) static TOOLS: [&dyn Tool; 1] = [&select::SELECT_TOOL];
+
+/// The tools of `mode`, in palette order.
+pub(crate) fn tools_of(mode: Mode) -> impl Iterator<Item = &'static dyn Tool> {
+    TOOLS
+        .iter()
+        .copied()
+        .filter(move |tool| tool.modes().contains(&mode))
+}
+
+/// The tool in use in `mode`: the last one chosen, or the mode's first.
+pub(crate) fn current(session: &Session) -> Option<&'static dyn Tool> {
+    let mode = session.mode();
+    let last = session.context().tools.last(mode);
+    tools_of(mode)
+        .find(|tool| Some(tool.id()) == last)
+        .or_else(|| tools_of(mode).next())
+}
+
+/// Makes `tool` the one in use in the session's mode.
+pub(crate) fn choose(session: &mut Session, tool: &'static dyn Tool) {
+    let mode = session.mode();
+    if tool.modes().contains(&mode) {
+        session.context_mut().tools.set_last(mode, tool.id());
+    }
+}
+
+/// The owner of the gestures and selections an editor starts: its id, past the application's.
+pub(crate) fn owner(editor: EditorId) -> Owner {
+    Owner(u64::from(editor.get()) + 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use koebi_doc::ops;
+
+    use super::*;
+
+    #[test]
+    fn the_tool_in_use_is_the_last_chosen_or_the_modes_first() {
+        let (document, _) = ops::new_document().unwrap();
+        let mut session = Session::new(document);
+        let first = current(&session).expect("Object mode has tools");
+        assert_eq!(first.id(), select::SELECT_TOOL.id());
+        choose(&mut session, &select::SELECT_TOOL);
+        assert_eq!(session.context().tools.last(Mode::Object), Some("select"));
+        // Every tool of a mode lists that mode, and ids are unique.
+        for (index, tool) in TOOLS.iter().enumerate() {
+            assert!(!tool.modes().is_empty(), "{}", tool.id());
+            assert!(
+                TOOLS[..index].iter().all(|other| other.id() != tool.id()),
+                "{}",
+                tool.id()
+            );
+        }
+    }
+
+    #[test]
+    fn editors_own_their_gestures_apart_from_the_application() {
+        assert_ne!(
+            owner(EditorId::from_saved(0)),
+            crate::operations::APPLICATION
+        );
+        assert_ne!(
+            owner(EditorId::from_saved(1)),
+            owner(EditorId::from_saved(2))
+        );
+    }
+}

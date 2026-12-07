@@ -128,6 +128,16 @@ impl Selection {
         self.set_active(Some(object));
     }
 
+    /// Selects every object of `objects` not selected yet, in their order: Select All. The
+    /// active object stays.
+    pub fn extend(&mut self, objects: impl IntoIterator<Item = NodeId>) {
+        for object in objects {
+            if !self.objects.contains(&object) {
+                self.objects.push(object);
+            }
+        }
+    }
+
     /// Deselects `object`; the active object stays the last active one.
     pub fn deselect(&mut self, object: NodeId) {
         self.objects.retain(|&id| id != object);

@@ -355,12 +355,17 @@ impl EditorHost for Host<'_> {
                 &mut content.items,
             ),
             EditorKind::Viewport => {
+                let (page, generation, zone) = (
+                    content.document.page(),
+                    content.document.generation(),
+                    content.document.zone(),
+                );
                 let shown = viewport::Shown {
                     editor,
-                    page: content.document.page(),
-                    generation: content.document.generation(),
-                    mode: content.document.session().mode(),
-                    zone: content.document.zone(),
+                    page,
+                    generation,
+                    session: content.document.session_mut(),
+                    zone,
                     window: self.window,
                     views: self.views,
                 };
