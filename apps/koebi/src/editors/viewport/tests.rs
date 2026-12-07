@@ -8,6 +8,8 @@ use koebi_input::{InputEvent, InputSettings, Keymap};
 use koebi_text::Fonts;
 use koebi_ui::{Input, Styles, UiState};
 
+use koebi_doc::Mode;
+
 use super::*;
 use crate::actions;
 
@@ -188,6 +190,8 @@ struct Harness {
     pointer: Vec2,
     /// The document's generation.
     generation: u64,
+    /// The session's mode.
+    mode: Mode,
     /// The preview zone the last frame chose.
     chosen: Option<PreviewZone>,
 }
@@ -215,6 +219,7 @@ impl Harness {
             modifiers: Modifiers::NONE,
             pointer: Vec2::ZERO,
             generation: 0,
+            mode: Mode::Object,
             chosen: None,
         };
         // The first frame frames the page and lays out the zones the keymap reads.
@@ -248,6 +253,7 @@ impl Harness {
                 editor: EditorId::from_saved(1),
                 page: Some(page()),
                 generation: self.generation,
+                mode: self.mode,
                 zone: PreviewZone::FirstPage,
                 window: self.rect,
                 views: &mut self.views,
@@ -375,6 +381,25 @@ impl Harness {
             self.frame();
         }
         panic!("the camera never settles");
+    }
+}
+
+#[test]
+fn the_canvas_takes_the_keys_of_the_mode_and_the_rulers_do_not() {
+    let mut harness = Harness::new();
+    let canvas = harness.area().center();
+    let ruler = Vec2::new(harness.area().center().x, harness.area().min.y - 4.0);
+    for mode in [Mode::Object, Mode::Edit, Mode::LineMark] {
+        harness.mode = mode;
+        harness.frame();
+        harness.state.chain_at(Some(canvas), &mut harness.chain);
+        assert_eq!(
+            harness.chain[..2],
+            [mode_context(mode), VIEWPORT],
+            "{mode:?}"
+        );
+        harness.state.chain_at(Some(ruler), &mut harness.chain);
+        assert_eq!(harness.chain.first(), Some(&VIEWPORT), "{mode:?}");
     }
 }
 

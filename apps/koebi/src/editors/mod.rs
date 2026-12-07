@@ -359,6 +359,7 @@ impl EditorHost for Host<'_> {
                     editor,
                     page: content.document.page(),
                     generation: content.document.generation(),
+                    mode: content.document.session().mode(),
                     zone: content.document.zone(),
                     window: self.window,
                     views: self.views,

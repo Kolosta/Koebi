@@ -125,8 +125,9 @@ pub(crate) static GROUP: ActionGroup = ActionGroup {
 };
 
 /// Every action group of the application, for the keymap.
-pub(crate) static GROUPS: [&ActionGroup; 11] = [
+pub(crate) static GROUPS: [&ActionGroup; 12] = [
     &GROUP,
+    &crate::operations::ACTIONS,
     &koebi_ui::MENU_ACTIONS,
     &koebi_ui::DIALOG_ACTIONS,
     &koebi_ui::TEXT_ACTIONS,
@@ -142,7 +143,7 @@ pub(crate) static GROUPS: [&ActionGroup; 11] = [
 /// Where the contexts of the shortcuts lie, for the shortcut editor and its conflicts: the
 /// window holds the workspace, which holds the editors; lists lie in any zone. Menus, fields
 /// being edited and operations take the whole input while they last: they never meet a zone.
-pub(crate) static CONTEXTS: [ContextInfo; 12] = [
+pub(crate) static CONTEXTS: [ContextInfo; 15] = [
     ContextInfo {
         context: APP,
         label: n_!("Application"),
@@ -157,6 +158,21 @@ pub(crate) static CONTEXTS: [ContextInfo; 12] = [
         context: crate::editors::viewport::VIEWPORT,
         label: n_!("Viewport"),
         within: Within::Zone(koebi_ui::WORKSPACE),
+    },
+    ContextInfo {
+        context: crate::editors::viewport::OBJECT_MODE,
+        label: n_!("Object Mode"),
+        within: Within::Zone(crate::editors::viewport::VIEWPORT),
+    },
+    ContextInfo {
+        context: crate::editors::viewport::EDIT_MODE,
+        label: n_!("Edit Mode"),
+        within: Within::Zone(crate::editors::viewport::VIEWPORT),
+    },
+    ContextInfo {
+        context: crate::editors::viewport::LINE_MARK_MODE,
+        label: n_!("Line Mark Mode"),
+        within: Within::Zone(crate::editors::viewport::VIEWPORT),
     },
     ContextInfo {
         context: crate::editors::outliner::OUTLINER,
