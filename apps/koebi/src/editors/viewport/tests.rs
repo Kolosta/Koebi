@@ -291,6 +291,9 @@ impl Harness {
     }
 
     fn move_to(&mut self, position: Vec2) {
+        // As the window feeds it: the position, and the motion that a locked pointer reports
+        // alone.
+        self.input.pointer_moved_by(position - self.pointer);
         self.pointer = position;
         self.input.pointer_moved(position);
         let modifiers = self.modifiers;
@@ -506,6 +509,38 @@ fn the_middle_button_drags_the_canvas_until_it_is_released() {
     harness.move_to(Vec2::new(200.0, 100.0));
     harness.frame();
     assert_eq!(harness.view.camera, camera);
+    assert_eq!(harness.view.grip, None);
+}
+
+#[test]
+fn a_pan_carried_past_the_edge_keeps_going_and_ends_with_one_warp() {
+    let mut harness = Harness::new();
+    let area = harness.area();
+    let at = area.center();
+    harness.move_to(at);
+    harness.frame();
+    let held = harness.under(at);
+    harness.button(MouseButton::Middle, true);
+    harness.frame();
+    // Locked, the pointer reports motion alone: one canvas width and a half to the right.
+    let total = area.width() * 1.5;
+    for _ in 0..6 {
+        harness.input.pointer_moved_by(Vec2::new(total / 6.0, 0.0));
+        harness.frame();
+        assert!(harness.state.pointer_lock().is_some());
+    }
+    // The canvas followed the whole motion: the point held is under the virtual cursor.
+    let gone = at + Vec2::new(total, 0.0);
+    // (Motion adds up in f32 logical pixels.)
+    assert!((harness.under(gone) - held).length() < 1e-3);
+    // The pointer will come back where the cursor is drawn, folded into the canvas.
+    let back = harness.state.pointer_lock().expect("locked");
+    let folded = koebi_ui::fold(gone, area);
+    assert!((back - folded).length() < 1e-3, "{back:?} {folded:?}");
+    assert!(area.contains(back));
+    harness.button(MouseButton::Middle, false);
+    harness.frame();
+    assert_eq!(harness.state.pointer_lock(), None);
     assert_eq!(harness.view.grip, None);
 }
 

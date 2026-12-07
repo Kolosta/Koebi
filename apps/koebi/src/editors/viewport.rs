@@ -29,7 +29,8 @@ use koebi_input::{
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
 use koebi_ui::{
-    Amount, BarLayout, Button, MenuItem, MenuState, Placement, PointerButton, Ui, WidgetId,
+    Amount, BarLayout, Button, CursorGlyph, MenuItem, MenuState, Placement, PointerButton, Ui,
+    VirtualCursor, WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -360,10 +361,11 @@ struct Motion {
 }
 
 /// What holds the canvas while it is dragged: the buttons down and the key held when the drag
-/// started, and where the pointer was in the last frame.
+/// started, and the cursor it follows, wrapped in the canvas (ADR 0032): the pan never stops
+/// at an edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grip {
-    at: Vec2,
+    cursor: VirtualCursor,
     buttons: [bool; 3],
     key: Option<Key>,
 }
@@ -655,6 +657,10 @@ pub(crate) fn show(
         if chosen.is_none() {
             chosen = tool.menu(ui, id, area, shown.window, shown.page, shown.zone);
         }
+        // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
+        if let Some(grip) = view.grip {
+            ui.cursor_glyph(CursorGlyph::Move, grip.cursor, area);
+        }
         view.zone = tool;
         chosen
     })
@@ -699,14 +705,14 @@ fn handle_input(
             || grip
                 .key
                 .is_some_and(|key| input.keys_held().any(|held| held == key));
-        match (held, pointer) {
-            (true, Some(point)) => {
-                view.pan(wide(grip.at) - wide(point));
-                view.grip = Some(Grip { at: point, ..grip });
-                ui.hold_pointer();
-            }
-            (true, None) => ui.hold_pointer(),
-            (false, _) => view.grip = None,
+        if held {
+            let mut cursor = grip.cursor;
+            let motion = ui.wrap_pointer(&mut cursor, area);
+            view.pan(-wide(motion));
+            view.grip = Some(Grip { cursor, ..grip });
+            ui.hold_pointer();
+        } else {
+            view.grip = None;
         }
     }
     // Two fingers or more on the canvas: it follows their middle and their spread.
@@ -729,7 +735,7 @@ fn handle_input(
         view.motion = None;
         let buttons = BUTTONS.map(|button| input.is_button_down(button));
         view.grip = Some(Grip {
-            at: point,
+            cursor: VirtualCursor::new(point),
             buttons,
             // A key starts the drag only when no button is down.
             key: if buttons.contains(&true) {

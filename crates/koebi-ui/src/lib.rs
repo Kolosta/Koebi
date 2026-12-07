@@ -98,6 +98,7 @@ mod touch;
 mod ui;
 mod widgets;
 mod workspace;
+mod wrap;
 
 pub use bar::BarLayout;
 pub use icon::{IconInk, IconPaint, Mark, draw_mark, icon_bounds, paint_icon};
@@ -144,6 +145,7 @@ pub use widgets::{
     TooltipStyle, Track, Transparency, TreeGuide, Variant, WindowCommand, WindowGlyph, key_cap,
 };
 pub use workspace::{EditorHost, WORKSPACE, WorkspaceStyle, WorkspaceView};
+pub use wrap::{CursorGlyph, CursorStyle, VirtualCursor, fold};
 
 /// The styles of Koebi's base theme, for unit tests.
 #[cfg(test)]

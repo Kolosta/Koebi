@@ -87,6 +87,24 @@ Every change of the document goes through an operation ([ADR 0032](../adr/0032-e
 - **Undo and Redo** (Ctrl+Z, Ctrl+Shift+Z, in the Edit menu) go through the history, which
   keeps selection and mode changes as steps too, without marking the document as changed.
 
+## Wrapped drags
+
+A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor
+inside the editor that runs it (`koebi_ui::VirtualCursor`, ADR 0032):
+
+- each frame, `Ui::wrap_pointer(&mut cursor, rect)` keeps the pointer locked, moves the virtual
+  cursor by the frame's motion (at the system's speed) and returns that motion: the drag
+  follows the virtual cursor, without bounds, so that its guides point past the edges;
+- `Ui::cursor_glyph(glyph, cursor, rect)` draws the pointer where the cursor folds into `rect`
+  (`koebi_ui::fold`): it leaves by one edge and comes back by the other. `CursorGlyph::Move`,
+  `Rotate { pivot }` (along the circle around the pivot) and `Scale { pivot }` (along the line
+  from it) are icons of `koebi-icons`' `cursors`, sized and colored by the `icon.cursor.*`
+  tokens, outlined to show on any canvas;
+- when the drag ends, frames stop asking for the lock and the pointer comes back where the
+  cursor was drawn: one warp, no drift.
+
+The Viewport's middle-button pan is the first to use it.
+
 ## Hover context
 
 Shortcuts act on what is under the pointer, not on a focused window: the chain of zones under
