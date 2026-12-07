@@ -324,6 +324,8 @@ pub struct Styles {
     pub app_bar: AppBarStyle,
     /// Line icons.
     pub icon: IconStyle,
+    /// Glyphs standing for the pointer during wrapped drags.
+    pub cursor: crate::wrap::CursorStyle,
     /// Typography and text colors.
     pub text: TextStyles,
     /// [`Button`](crate::Button) and [`ButtonGroup`](crate::ButtonGroup).
@@ -544,6 +546,7 @@ impl Styles {
             background: tokens.get(component::WINDOW_BACKGROUND_COLOR_DEFAULT),
             app_bar: AppBarStyle::resolve(tokens),
             icon: IconStyle::resolve(tokens),
+            cursor: crate::wrap::CursorStyle::resolve(tokens),
             text,
             button: ButtonStyle::resolve(tokens),
             checkbox: CheckboxStyle::resolve(tokens),

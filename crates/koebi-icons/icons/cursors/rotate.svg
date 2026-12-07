@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The pointer during a rotation: an arc over the top with an arrow at each end, turned along
+       the circle around the pivot. -->
+  <path class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="56" d="M200 -520A400 400 0 0 1 760 -520"/>
+  <path class="ds-primary" d="M121.5 -443L277 -441.5L123 -598.5ZM838.5 -443L837 -598.5L683 -441.5Z"/>
+</svg>
