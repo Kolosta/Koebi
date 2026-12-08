@@ -564,6 +564,33 @@ fn a_stroke_in_pixels_is_left_to_the_canvas_with_its_world_geometry() {
 }
 
 #[test]
+fn a_stroke_in_document_units_carries_the_line_it_outlines_placed_in_the_world() {
+    let mut doc = Document::new();
+    let (_, objects) = page_with(&mut doc, &[Shape::Rectangle(Vector::new(10.0, 4.0))]);
+    let object = objects[0];
+    set(
+        &mut doc,
+        object,
+        path_object::LOCATION.index(),
+        Value::Vector(Vector::new(50.0, 20.0)),
+    );
+    let stroked = ops::add_stroke(&mut doc, object).unwrap();
+    set(&mut doc, stroked, stroke::WIDTH.index(), Value::Float(2.0));
+    let program = first_program(&doc);
+    let [fill, stroke] = draws(&program)[..] else {
+        panic!("a fill and a stroke");
+    };
+    // The fill's outline is the geometry: it has no line.
+    assert_eq!(fill.line, None);
+    // The stroke's outline is 2 wider than its line, which is the fill's outline.
+    let line = stroke.line.as_ref().expect("a stroke's line");
+    assert!(Arc::ptr_eq(line, &fill.outline));
+    assert!((line.bounds().width() - 10.0).abs() < 1e-9);
+    assert!((line.bounds().center().x - 50.0).abs() < 1e-9);
+    assert!((stroke.outline.bounds().width() - 12.0).abs() < 1e-6);
+}
+
+#[test]
 fn draws_name_the_object_they_paint_an_instance_its_own() {
     let mut doc = Document::new();
     let (_, objects) = page_with(&mut doc, &[Shape::Rectangle(Vector::new(4.0, 4.0))]);

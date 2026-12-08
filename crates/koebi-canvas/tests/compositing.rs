@@ -57,6 +57,7 @@ impl Steps {
         self.push(Step::Draw(Draw {
             object: None,
             outline: Arc::clone(outline),
+            line: None,
             rule: FillRule::NonZero,
             color: paint,
             opacity: 1.0,

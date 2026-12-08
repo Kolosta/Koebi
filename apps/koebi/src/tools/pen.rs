@@ -22,6 +22,8 @@
 //!   is selected alone and active: one undo step with its drawing (*Draw Bézier curve*...).
 //!   Curves drawn by hand ([`super::freehand`]) are added and kept the same way ([`add_curve`],
 //!   [`keep`]).
+//! - **Holding Shift**, the pen of a Bézier path or a free shape traces along the drawing's
+//!   curves ([`follow`]): a click on a curve locks onto it, the next keeps the part traced.
 //! - **Between clicks** the canvas still pans and zooms: the pen holds the pointer only while a
 //!   handle is pulled, the operation's keys applying meanwhile. Its own keys ([`PEN`]) apply
 //!   over the canvas while it draws.
@@ -44,6 +46,7 @@ use koebi_tokens::component;
 use koebi_ui::{OperationEnd, PointerButton, Ui};
 use koebi_workspace::EditorId;
 
+use super::follow::{self, Hit, Trace};
 use super::{CanvasInput, Drag, owner, stroked};
 use crate::snap::Snapper;
 
@@ -109,6 +112,10 @@ pub(crate) const NURBS_PATH: Spline = Spline::Nurbs {
 /// How far the rubber band strays from the curve it shows, in pixels.
 const BAND_TOLERANCE: f64 = 0.2;
 
+/// How far a rational piece of a curve traced (an exact conic, a NURBS span) strays from it
+/// once kept as Béziers, in pixels.
+const TRACE_TOLERANCE: f64 = 0.1;
+
 /// How the pen draws, from the `component.viewport.pen.*` and `component.edit-handle.*`
 /// tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,6 +138,14 @@ pub(crate) struct PenStyle {
     pub(crate) hull: Color,
     /// How far a curve drawn by hand may stray from the pointer's path, in logical pixels.
     pub(crate) freehand_tolerance: f32,
+    /// How near a curve of the drawing Shift aims the pen at it, in logical pixels.
+    pub(crate) follow_reach: f32,
+    /// The part of a curve traced, and the diamond on the point aimed at.
+    pub(crate) trace: Color,
+    /// The width of the part traced.
+    pub(crate) trace_width: f32,
+    /// The side of the diamond.
+    pub(crate) diamond: f32,
 }
 
 impl PenStyle {
@@ -150,6 +165,10 @@ impl PenStyle {
             ],
             hull: design.get(component::EDIT_HANDLE_NURBS_HULL),
             freehand_tolerance: design.get(component::VIEWPORT_FREEHAND_TOLERANCE),
+            follow_reach: design.get(component::VIEWPORT_PEN_FOLLOW_REACH),
+            trace: design.get(component::VIEWPORT_PEN_TRACE),
+            trace_width: design.get(component::VIEWPORT_PEN_TRACE_WIDTH),
+            diamond: design.get(component::VIEWPORT_PEN_DIAMOND),
         }
     }
 
@@ -198,6 +217,12 @@ impl Line {
 
     /// Whether a drag from a press pulls the point's handles.
     const fn pulls(self) -> bool {
+        matches!(self, Self::Bezier | Self::Area)
+    }
+
+    /// Whether Shift traces along the drawing's curves ([`follow`]): a Bézier path keeps
+    /// their pieces exactly.
+    pub(crate) const fn follows(self) -> bool {
         matches!(self, Self::Bezier | Self::Area)
     }
 
@@ -265,6 +290,12 @@ pub(crate) struct Pen {
     segments: Vec<Segment>,
     /// The curve with the next point, for a NURBS band, kept from frame to frame.
     scratch: Subpath,
+    /// The point of a curve of the drawing aimed at, while Shift is held and none is locked.
+    aimed: Option<Hit>,
+    /// The curve locked onto, and the part of it traced from the last point.
+    trace: Option<Trace>,
+    /// The part traced, as points from its start (document units), kept from frame to frame.
+    traced: Vec<Point>,
 }
 
 impl Pen {
@@ -281,7 +312,13 @@ impl Pen {
         invert: bool,
     ) -> Option<Self> {
         let mut snapper = Box::new(Snapper::new(canvas.pages, &|_| false));
-        let point = snap(&mut snapper, canvas, (canvas.to_document)(at), invert);
+        // Aimed at a curve with Shift: the first point lies on it, and the pen locks onto it.
+        let aimed = canvas.memory.aimed.take().filter(|_| line.follows());
+        let trace = aimed.as_ref().and_then(Trace::lock);
+        let point = match &aimed {
+            Some(hit) => hit.point,
+            None => snap(&mut snapper, canvas, (canvas.to_document)(at), invert),
+        };
         let style = line.style(canvas.session.context().style);
         let object = add_curve(canvas, line.label(), point, &style, line.spline())?;
         Some(Self {
@@ -293,7 +330,7 @@ impl Pen {
             origin: point,
             anchors: vec![Anchor::corner(point)],
             closed: line == Line::Area,
-            pull: line.pulls().then_some(Pull {
+            pull: (line.pulls() && trace.is_none()).then_some(Pull {
                 at,
                 dragged: false,
                 previous: None,
@@ -311,6 +348,9 @@ impl Pen {
                 closed: false,
                 spline: line.spline(),
             },
+            aimed: None,
+            trace,
+            traced: Vec::new(),
         })
     }
 
@@ -322,26 +362,87 @@ impl Pen {
     /// Where the next point would go and whether a click would close the curve, from the
     /// pointer over the canvas.
     fn aim(&mut self, ui: &Ui<'_>, canvas: &CanvasInput<'_>) {
-        let ctrl = ui.input().modifiers().ctrl();
+        let modifiers = ui.input().modifiers();
+        let (ctrl, shift) = (modifiers.ctrl(), modifiers.shift() && self.line.follows());
+        // Released, Shift lets the curve locked onto go.
+        if !shift {
+            self.trace = None;
+        }
+        self.aimed = None;
         let (area, blocked) = (canvas.area, canvas.blocked);
         let pointer = ui
             .pointer()
             .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free());
-        let next =
-            pointer.map(|at| snap(&mut self.snapper, canvas, (canvas.to_document)(at), ctrl));
+        self.next = pointer.map(|at| self.point_at(canvas, (canvas.to_document)(at), ctrl, shift));
         if pointer.is_none() {
             self.snapper.unmark();
         }
-        self.next = next;
         let first = self
             .anchors
             .first()
             .map(|anchor| (canvas.to_screen)(anchor.position));
         self.closing = !ctrl
+            && self.trace.is_none()
+            && self.aimed.is_none()
             && self.anchors.len() >= 3
             && pointer
                 .zip(first)
                 .is_some_and(|(at, first)| (at - first).length() <= canvas.style.pen.close_reach);
+    }
+
+    /// Where the next point would go with the pointer at `point`: where the part traced ends
+    /// on the curve locked onto; with `shift`, on the curve aimed at; else `point` snapped, the
+    /// magnet inverted when `invert`.
+    fn point_at(
+        &mut self,
+        canvas: &CanvasInput<'_>,
+        point: Point,
+        invert: bool,
+        shift: bool,
+    ) -> Point {
+        if let Some(trace) = &mut self.trace {
+            if trace.follow(point) {
+                self.banded = None;
+            }
+            self.snapper.unmark();
+            return trace.end();
+        }
+        if shift {
+            let reach = follow::reach(canvas, point);
+            self.aimed = follow::aim(canvas.pages, point, reach, Some(self.object));
+            if let Some(hit) = &self.aimed {
+                self.snapper.unmark();
+                return hit.point;
+            }
+        }
+        snap(&mut self.snapper, canvas, point, invert)
+    }
+
+    /// Places a point where the pointer aims with Shift, from a press at `at` at the time
+    /// `now`: a click while locked onto a curve keeps the part traced, a click on a curve aimed
+    /// at places a point on it and locks onto it. `false` when Shift aims at nothing.
+    fn place_on_curve(
+        &mut self,
+        canvas: &mut CanvasInput<'_>,
+        (at, now): (Vec2, Duration),
+    ) -> bool {
+        if let Some(trace) = &mut self.trace {
+            if trace.traced() {
+                let tolerance = TRACE_TOLERANCE / pixels_per_unit(canvas, trace.end());
+                self.segments.clear();
+                trace.pieces(&mut self.segments);
+                follow::extend(&mut self.anchors, &self.segments, tolerance);
+                trace.restart();
+            }
+        } else if let Some(hit) = self.aimed.take() {
+            self.anchors.push(Anchor::corner(hit.point));
+            self.trace = Trace::lock(&hit);
+        } else {
+            return false;
+        }
+        self.press = (now, at);
+        self.update(canvas.session, canvas.editor);
+        true
     }
 
     /// Gives the path object the points placed, within the viewport's gesture.
@@ -406,6 +507,8 @@ impl Pen {
     /// Takes the last point away; `false` once none is left, the curve taken away with it.
     fn remove(&mut self, session: &mut Session, editor: EditorId) -> bool {
         self.anchors.pop();
+        // The part traced started from it: Shift aims again.
+        self.trace = None;
         if self.anchors.is_empty() {
             session.cancel(owner(editor));
             return false;
@@ -425,11 +528,12 @@ impl Pen {
 
     /// Works the rubber band out again when what it shows changed: from the last point to
     /// where the next one would go, or back to the first while a click would close the curve;
-    /// for a NURBS curve, the whole curve the next point would make. `scale` is the view's
-    /// pixels per document unit.
+    /// along the curve locked onto, the part traced; for a NURBS curve, the whole curve the
+    /// next point would make. `scale` is the view's pixels per document unit.
     fn band(&mut self, scale: f64) {
         let Some(next) = self.next.filter(|_| self.pull.is_none()) else {
             self.band.clear();
+            self.traced.clear();
             self.banded = None;
             return;
         };
@@ -439,7 +543,9 @@ impl Pen {
         }
         self.banded = Some(key);
         self.band.clear();
+        self.traced.clear();
         self.segments.clear();
+        let tolerance = BAND_TOLERANCE / scale;
         let (Some(first), Some(last)) = (self.anchors.first(), self.anchors.last()) else {
             return;
         };
@@ -455,14 +561,25 @@ impl Pen {
             };
         match self.line {
             Line::Bezier | Line::Poly | Line::Area => {
-                let (end, end_in) = if self.closing {
-                    (first.position, first.handle_in)
+                if let Some(trace) = &self.trace {
+                    // Along the curve locked onto, apart from the band.
+                    trace.pieces(&mut self.segments);
+                    self.traced.push(last.position);
+                    for piece in &self.segments {
+                        piece.flatten(tolerance, &mut self.traced);
+                    }
+                    self.segments.clear();
+                    self.band.push(next);
                 } else {
-                    (next, None)
-                };
-                let out = last.handle_out.filter(|_| self.line.pulls());
-                self.band.push(last.position);
-                self.segments.push(joint(last.position, out, end, end_in));
+                    let (end, end_in) = if self.closing {
+                        (first.position, first.handle_in)
+                    } else {
+                        (next, None)
+                    };
+                    let out = last.handle_out.filter(|_| self.line.pulls());
+                    self.band.push(last.position);
+                    self.segments.push(joint(last.position, out, end, end_in));
+                }
                 // An area closes: on from the next point back to the first.
                 if self.line == Line::Area && !self.closing {
                     let segment = joint(next, None, first.position, first.handle_in);
@@ -482,15 +599,15 @@ impl Pen {
                 }
             }
         }
-        let tolerance = BAND_TOLERANCE / scale;
         for segment in &self.segments {
             segment.flatten(tolerance, &mut self.band);
         }
     }
 
     /// Draws what guides the drawing over the canvas: the control lines of a NURBS curve, the
-    /// rubber band, the handles shaping the last segment, the points, the ring of the first
-    /// point while a click would close the curve, and the snapping marks.
+    /// rubber band and the part traced, the handles shaping the last segment, the points, the
+    /// ring of the first point while a click would close the curve, the diamond on the point of
+    /// a curve aimed at, and the snapping marks.
     pub(crate) fn draw(&self, scene: &mut Scene, canvas: &CanvasInput<'_>) {
         let style = canvas.style.pen;
         let to_screen = canvas.to_screen;
@@ -514,6 +631,12 @@ impl Pen {
             self.band.iter().map(|point| to_screen(*point)),
             style.band_width,
             style.band,
+        );
+        polyline(
+            scene,
+            self.traced.iter().map(|point| to_screen(*point)),
+            style.trace_width,
+            style.trace,
         );
         if self.line.pulls() {
             let count = self.anchors.len();
@@ -547,6 +670,12 @@ impl Pen {
             && let Some(first) = self.anchors.first()
         {
             ring(scene, to_screen(first.position), &style);
+        }
+        // Where Shift aims: the point of a curve, or the end of the part traced.
+        let aimed = self.aimed.as_ref().map(|hit| hit.point);
+        let aimed = aimed.or_else(|| self.trace.as_ref().map(Trace::end));
+        if let Some(point) = aimed {
+            follow::diamond(scene, to_screen(point), &style);
         }
         self.snapper.draw(scene, canvas.style.snap, to_screen);
     }
@@ -589,8 +718,9 @@ pub(crate) fn going(
     Some(Drag::Pen(pen))
 }
 
-/// Between clicks: the pen's keys, and a press placing the next point, closing the curve or
-/// ending it with a double click. `false` once the curve was kept or taken away.
+/// Between clicks: the pen's keys, and a press placing the next point (on a curve, with
+/// Shift), closing the curve or ending it with a double click. `false` once the curve was kept
+/// or taken away.
 fn between(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, pen: &mut Pen) -> bool {
     let (session, editor) = (&mut *canvas.session, canvas.editor);
     if ui.triggered(&CANCEL) {
@@ -629,6 +759,10 @@ fn between(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, pen: &mut Pen) -> bool
         }
         pen.finish(canvas.session, editor);
         return false;
+    }
+    // With Shift, on the curve aimed at or locked onto.
+    if pen.place_on_curve(canvas, (at, now)) {
+        return true;
     }
     let ctrl = ui.input().modifiers().ctrl();
     let point = snap(&mut pen.snapper, canvas, (canvas.to_document)(at), ctrl);

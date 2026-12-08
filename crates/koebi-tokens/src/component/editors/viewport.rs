@@ -122,6 +122,16 @@ koebi_design::tokens! {
         range(2.0, 32.0);
     /// Viewport: the side of the points the pen placed, and of its handles' ends.
     VIEWPORT_PEN_POINT = "viewport.pen.point": Dimension = px(6.0), range(2.0, 16.0);
+    /// Viewport: how near a curve of the drawing the pen aims at it while Shift is held, to
+    /// trace along it, in logical pixels.
+    VIEWPORT_PEN_FOLLOW_REACH = "viewport.pen.follow-reach": Dimension = px(24.0),
+        range(4.0, 64.0);
+    /// Viewport: the part of a curve the pen traces, and the diamond on the point it aims at.
+    VIEWPORT_PEN_TRACE = "viewport.pen.trace": Color -> semantic::BORDER_COLOR_MAGENTA_DEFAULT;
+    /// Viewport: width of the part of a curve the pen traces.
+    VIEWPORT_PEN_TRACE_WIDTH = "viewport.pen.trace-width": Dimension = px(3.0), range(1.0, 8.0);
+    /// Viewport: the side of the diamond on the point of a curve the pen aims at.
+    VIEWPORT_PEN_DIAMOND = "viewport.pen.diamond": Dimension = px(13.0), range(6.0, 32.0);
     /// Viewport: how far a curve drawn by hand may stray from the pointer's path, in logical
     /// pixels: farther, fewer and smoother cubics.
     VIEWPORT_FREEHAND_TOLERANCE = "viewport.freehand.tolerance": Dimension = px(2.0),

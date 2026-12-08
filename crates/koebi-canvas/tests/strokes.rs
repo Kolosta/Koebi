@@ -108,6 +108,7 @@ fn a_zoom_hovering_at_a_level_edge_outlines_nothing_again() {
     let fill = Step::Draw(Draw {
         object: None,
         outline: Arc::clone(&ring),
+        line: None,
         rule: FillRule::NonZero,
         color: color(0.2, 0.4, 0.9, 0.5),
         opacity: 1.0,

@@ -37,6 +37,7 @@ use koebi_input::{
 };
 use koebi_ui::{IconId, OperationEnd, PointerButton, Ui};
 
+use super::follow;
 use super::pen::{self, Line, Pen};
 use super::{
     CanvasInput, Drag, Tool, ToolOption, Variant, curve, option, owner, stroked, variant_of,
@@ -255,6 +256,11 @@ impl Tool for ShapeTool {
             }
             None => {}
         }
+        // Shift aims the free shape's pen at the drawing's curves from its first point on.
+        canvas.memory.aimed = match Kind::of(canvas.session) {
+            Some(_) => None,
+            None => follow::aimed(ui, canvas, None),
+        };
         let (area, blocked) = (canvas.area, canvas.blocked);
         let Some(at) = ui
             .press_position()
@@ -287,7 +293,13 @@ impl Tool for ShapeTool {
         match &canvas.memory.drag {
             Some(Drag::Shape(drawing)) => drawing.draw(ui, canvas),
             Some(Drag::Pen(pen)) => pen.draw(ui.scene(), canvas),
-            _ => {}
+            Some(_) => {}
+            None => {
+                if let Some(hit) = &canvas.memory.aimed {
+                    let at = (canvas.to_screen)(hit.point);
+                    follow::diamond(ui.scene(), at, &canvas.style.pen);
+                }
+            }
         }
     }
 }

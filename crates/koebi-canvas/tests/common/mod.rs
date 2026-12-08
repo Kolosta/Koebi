@@ -38,6 +38,7 @@ pub(crate) fn program_of(
             Step::Draw(Draw {
                 object: None,
                 outline: Arc::clone(outline),
+                line: None,
                 rule: *rule,
                 color: *color,
                 opacity: 1.0,
