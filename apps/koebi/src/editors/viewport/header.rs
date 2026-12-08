@@ -500,13 +500,10 @@ fn overlays_menu(
 /// What moving the cursor to the selection reads: the selection's bounds and the page.
 fn around(document: &mut DocumentState) -> Around {
     let page = document.page().map_or(Point::ORIGIN, |page| page.min);
-    let program = document.program();
-    let session = document.session_mut();
+    let (session, pages, _) = document.editing();
     Around {
         grid: session.context().snapping.move_increment,
-        bounds: program
-            .as_deref()
-            .and_then(|program| crate::selection::selected_bounds(session.document(), program))
+        bounds: crate::selection::selected_bounds(session.document(), pages)
             .map(|bounds| bounds.min.midpoint(bounds.max)),
         page,
     }

@@ -360,6 +360,12 @@ The Viewport's dot grid (#263, ADR 0029): `component.viewport.grid.dot-size` = 2
 powers of ten, among the rulers' ticks);
 `component.viewport.grid.spacing` is now the smallest space between dots on screen.
 
+The pages in the Viewport (#305): `component.viewport.page.border-active` = `#FFAA40`, the
+active page's frame when there are several; `component.viewport.page-name.color` and
+`.color-active` alias the secondary and primary text colors; a name is
+`component.viewport.page-name.height` = 18 px high, `.gap` = 4 px above its page, with
+`.padding` = 4 px on its sides and `.radius` = 3 px corners behind it under the pointer.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

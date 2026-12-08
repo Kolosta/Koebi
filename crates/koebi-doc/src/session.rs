@@ -66,7 +66,8 @@ pub struct MarkRef {
     pub index: u32,
 }
 
-/// The selection: objects with the active one, Edit mode's elements and Line Mark mode's marks.
+/// The selection: objects with the active one, Edit mode's elements and Line Mark mode's marks,
+/// and the active page.
 ///
 /// Ids may name nodes that a later edit removed: an undo can bring them back, selected as they
 /// were. Readers skip what the graph no longer holds.
@@ -82,6 +83,8 @@ pub struct Selection {
     elements: Vec<Element>,
     /// Line Mark mode's selected marks, sorted, each once.
     marks: Vec<MarkRef>,
+    /// The active page, where new objects go; `None` for the document's first.
+    page: Option<NodeId>,
 }
 
 impl Selection {
@@ -113,6 +116,17 @@ impl Selection {
     /// Line Mark mode's selected marks.
     pub fn marks(&self) -> &[MarkRef] {
         &self.marks
+    }
+
+    /// The active page, when one was activated: readers fall back on the document's first page
+    /// when it is `None` or names a page the document no longer holds.
+    pub const fn page(&self) -> Option<NodeId> {
+        self.page
+    }
+
+    /// Makes `page` the active page.
+    pub fn set_page(&mut self, page: Option<NodeId>) {
+        self.page = page;
     }
 
     /// Whether nothing is selected, in any mode.
@@ -167,7 +181,8 @@ impl Selection {
         }
     }
 
-    /// Deselects every object, element and mark; the last active object is kept.
+    /// Deselects every object, element and mark; the last active object and the active page
+    /// are kept.
     pub fn clear(&mut self) {
         self.objects.clear();
         self.active = None;
@@ -652,6 +667,21 @@ impl Session {
     pub fn select(&mut self, editor: Owner, selection: Selection) -> Result<(), Busy> {
         self.check(editor)?;
         self.document.select(selection, "Select");
+        Ok(())
+    }
+
+    /// Makes `page` the active page, where new objects go: a step of the history that does not
+    /// change the document, as a selection is. Within `editor`'s gesture, part of its
+    /// transaction.
+    ///
+    /// # Errors
+    ///
+    /// [`Busy`] while another editor's gesture is in progress.
+    pub fn activate_page(&mut self, editor: Owner, page: NodeId) -> Result<(), Busy> {
+        self.check(editor)?;
+        let mut selection = self.document.selection().clone();
+        selection.set_page(Some(page));
+        self.document.select(selection, "Activate page");
         Ok(())
     }
 

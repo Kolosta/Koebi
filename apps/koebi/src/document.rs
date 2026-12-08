@@ -1,5 +1,6 @@
 //! The document every editor shows and edits, its file, and its evaluation: one [`Evaluator`]
-//! turns the graph into the programs the viewports draw, again only where the graph changed.
+//! turns the graph into the programs of its pages the viewports draw, again only where the
+//! graph changed.
 //!
 //! The document lives in a [`Session`] (ADR 0032): every editor edits it through operations,
 //! with the mode, the selection and the edit context it shares. The context outlives
@@ -16,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use koebi_doc::eval::{Evaluator, Program};
 use koebi_doc::file::{self, DocumentFile, FileError, Issue, Meta, PreviewZone, Section};
 use koebi_doc::ops;
-use koebi_doc::{Document, Session};
-use koebi_geom::{Point, Rect};
+use koebi_doc::{Document, NodeId, Session};
+use koebi_geom::Rect;
 
 use crate::saved::{with_suffix, write_atomically};
 use crate::selection::{Mark, SelectionMarks, SelectionOverlay, SelectionStyle};
@@ -218,24 +219,19 @@ impl DocumentState {
             .unwrap_or_default()
     }
 
-    /// What the preview shows, in document units, and the program of the page it shows; `None`
-    /// when the zone names no page of the document.
-    pub(crate) fn preview_zone(&mut self) -> Option<(Rect, Arc<Program>)> {
+    /// What the preview shows, in document units, and the programs of the pages it shows: the
+    /// page it names alone, or every page under a zone; `None` when the zone names no page of
+    /// the document.
+    pub(crate) fn preview_zone(&mut self) -> Option<(Rect, Vec<Arc<Program>>)> {
         let programs = self.evaluator.programs(self.session.document());
-        let page_of = |program: &Arc<Program>| {
-            let size = program.size();
-            Rect::new(Point::ORIGIN, Point::new(size.x, size.y))
-        };
+        let page = |program: &Arc<Program>| (program.bounds(), vec![Arc::clone(program)]);
         match self.zone {
-            PreviewZone::FirstPage => {
-                let program = programs.first()?;
-                Some((page_of(program), Arc::clone(program)))
-            }
-            PreviewZone::Page(page) => {
-                let program = programs.iter().find(|program| program.page() == page)?;
-                Some((page_of(program), Arc::clone(program)))
-            }
-            PreviewZone::Rect(rect) => Some((rect, Arc::clone(programs.first()?))),
+            PreviewZone::FirstPage => programs.first().map(page),
+            PreviewZone::Page(id) => programs
+                .iter()
+                .find(|program| program.page() == id)
+                .map(page),
+            PreviewZone::Rect(rect) => (!programs.is_empty()).then(|| (rect, programs.to_vec())),
         }
     }
 
@@ -269,12 +265,12 @@ impl DocumentState {
         &self.session
     }
 
-    /// What a viewport edits and shows: the session, the document's program, and the
-    /// selection's marks, borrowed together.
-    pub(crate) fn editing(&mut self) -> (&mut Session, Option<Arc<Program>>, &[Mark]) {
-        let program = self.program();
-        let marks = self.marks.of(self.session.document(), program.as_deref());
-        (&mut self.session, program, marks)
+    /// What a viewport edits and shows: the session, the programs of the document's pages,
+    /// and the selection's marks, borrowed together.
+    pub(crate) fn editing(&mut self) -> (&mut Session, &[Arc<Program>], &[Mark]) {
+        let pages = self.evaluator.programs(self.session.document());
+        let marks = self.marks.of(self.session.document(), pages);
+        (&mut self.session, pages, marks)
     }
 
     /// The session, for operations to edit the document.
@@ -305,39 +301,51 @@ impl DocumentState {
         self.generation
     }
 
-    /// The program of the first page, which the viewports show: evaluated again when the
-    /// document changed, the same one otherwise.
-    pub(crate) fn program(&mut self) -> Option<Arc<Program>> {
-        self.evaluator
-            .programs(self.session.document())
-            .first()
-            .cloned()
+    /// The programs of the document's pages, in its order: evaluated again when the document
+    /// changed, the same ones otherwise.
+    #[cfg(test)]
+    pub(crate) fn pages(&mut self) -> &[Arc<Program>] {
+        self.evaluator.programs(self.session.document())
     }
 
-    /// The program the viewports show: the first page's, with the selection's contours in
-    /// `style` on top.
-    pub(crate) fn shown_program(&mut self, style: SelectionStyle) -> Option<Arc<Program>> {
-        let program = self.program()?;
+    /// The programs the viewports show: the pages', with the selection's contours in `style`
+    /// on top.
+    pub(crate) fn shown_pages(&mut self, style: SelectionStyle) -> &[Arc<Program>] {
+        let pages = self.evaluator.programs(self.session.document());
         let document = self.session.document();
-        Some(self.overlay.program(
-            &program,
+        self.overlay.pages(
+            pages,
             document.selection(),
             document.focus_revision(),
             style,
-        ))
+        )
     }
 
-    /// The first page, in document units: where framing the document looks.
-    pub(crate) fn page(&mut self) -> Option<Rect> {
-        let program = self.evaluator.programs(self.session.document()).first()?;
-        let size = program.size();
-        Some(Rect::new(Point::ORIGIN, Point::new(size.x, size.y)))
+    /// The active page's program: the selection's page while the document shows it, else the
+    /// first page's.
+    pub(crate) fn active_page(&mut self) -> Option<&Arc<Program>> {
+        let active = self.session.document().selection().page();
+        active_of(self.evaluator.programs(self.session.document()), active)
     }
+
+    /// The active page, in document units: where framing a page looks, and new objects go.
+    pub(crate) fn page(&mut self) -> Option<Rect> {
+        self.active_page().map(|page| page.bounds())
+    }
+}
+
+/// The program of page `active` among `pages`, else the first page's.
+pub(crate) fn active_of(pages: &[Arc<Program>], active: Option<NodeId>) -> Option<&Arc<Program>> {
+    pages
+        .iter()
+        .find(|page| Some(page.page()) == active)
+        .or_else(|| pages.first())
 }
 
 #[cfg(test)]
 mod tests {
     use koebi_doc::Edit;
+    use koebi_geom::Point;
 
     use super::*;
 
@@ -356,8 +364,8 @@ mod tests {
             state.page(),
             Some(Rect::new(Point::ORIGIN, Point::new(297.0, 210.0)))
         );
-        let first = state.program().expect("a program");
-        let again = state.program().expect("a program");
+        let first = Arc::clone(&state.pages()[0]);
+        let again = Arc::clone(&state.pages()[0]);
         // Unchanged, the document's program is not made again.
         assert!(Arc::ptr_eq(&first, &again));
         assert_eq!(state.name(), None);

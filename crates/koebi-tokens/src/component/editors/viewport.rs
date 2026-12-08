@@ -17,6 +17,25 @@ koebi_design::tokens! {
     /// Viewport: page name background, hovered.
     VIEWPORT_PAGE_NAME_BACKGROUND_HOVER = "viewport.page-name.background.hover": Color =
         hex("#FFFFFF2B");
+    /// Viewport: border of the active page, where new objects go.
+    VIEWPORT_PAGE_BORDER_ACTIVE = "viewport.page.border-active": Color = hex("#FFAA40");
+    /// Viewport: page name color.
+    VIEWPORT_PAGE_NAME_COLOR = "viewport.page-name.color": Color ->
+        semantic::TEXT_COLOR_SECONDARY_DEFAULT;
+    /// Viewport: the active page's name color.
+    VIEWPORT_PAGE_NAME_COLOR_ACTIVE = "viewport.page-name.color-active": Color ->
+        semantic::TEXT_COLOR_PRIMARY_DEFAULT;
+    /// Viewport: height of a page's name, above its top left corner.
+    VIEWPORT_PAGE_NAME_HEIGHT = "viewport.page-name.height": Dimension = px(18.0),
+        range(12.0, 40.0);
+    /// Viewport: room between a page's name and the page.
+    VIEWPORT_PAGE_NAME_GAP = "viewport.page-name.gap": Dimension = px(4.0), range(0.0, 16.0);
+    /// Viewport: room on each side of a page's name, inside its hover background.
+    VIEWPORT_PAGE_NAME_PADDING = "viewport.page-name.padding": Dimension = px(4.0),
+        range(0.0, 16.0);
+    /// Viewport: corner radius of a page name's hover background.
+    VIEWPORT_PAGE_NAME_RADIUS = "viewport.page-name.radius": Dimension = px(3.0),
+        range(0.0, 9.0);
     /// Viewport: origin outline color.
     VIEWPORT_ORIGIN_OUTLINE = "viewport.origin.outline": Color = hex("#000000B0");
     /// Viewport: cursor ring color.

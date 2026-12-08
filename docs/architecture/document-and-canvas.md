@@ -32,6 +32,10 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
 - **The canvas** is drawn from the curves of every outline, with coverage computed per pixel
   (ADR 0029): exact at every zoom, with no tessellation. Compositing runs the evaluated program
   with every blend mode, Erase and masks.
+- **Pages lie in the world**, each at its position, side by side by default, and their objects
+  in world coordinates: moving a page moves what it holds. The canvas draws every page's
+  program; a page that clips its contents masks them by its rectangle, and picking ignores
+  what the mask hides. The active page is part of the selection, a step of the history.
 - **The interface scales in spaces** (ADR 0030): the Node Graph's nodes are ordinary
   components inside a zoomed space.
 - **Files** are `.koebi` binary containers with an embedded preview (ADR 0031), known to
@@ -108,18 +112,22 @@ inside a phase can overlap.
 7. The Viewport's header:
    - mode, the fill and stroke chips, orientation, pivot, snapping;
    - the overlays menu: rulers, unit, 2D cursor, print preview, grid, other overlays.
-8. Shape tool with its variants and constraints; the Add menu; context menus.
-9. Curve tool:
-   - Bézier, Bézier circle, NURBS path and circle, poly line, free;
-   - closing, finishing, removing points, continuing and branching.
-10. Follow curve.
-11. Edit mode:
+8. Pages in the Viewport:
+   - pages side by side in the world, each one's frame and name, the active page;
+   - a name moves its page with what it holds; clipping to the page;
+   - the Page menu: preview, rename, sizes, clipping, new page.
+9. Shape tool with its variants and constraints; the Add menu; context menus.
+10. Curve tool:
+    - Bézier, Bézier circle, NURBS path and circle, poly line, free;
+    - closing, finishing, removing points, continuing and branching.
+11. Follow curve.
+12. Edit mode:
     - selection of elements, handle kinds, point and handle drags, element transforms;
     - handle type menu, delete, merge, spline type, cyclic, extrude;
     - more, less, linked and grouped selections; hide and reveal; join.
-12. Line Mark mode: marks, gaps, repeats; the mark tool and its keys; copy and paste.
-13. The N panel: three stages, tabs, animated; the Item and Marks tabs; module tabs.
-14. Clipboard, duplicate, duplicate linked, group, ungroup, parent, apply scale, set origin.
+13. Line Mark mode: marks, gaps, repeats; the mark tool and its keys; copy and paste.
+14. The N panel: three stages, tabs, animated; the Item and Marks tabs; module tabs.
+15. Clipboard, duplicate, duplicate linked, group, ungroup, parent, apply scale, set origin.
 
 ### 3. Editors
 

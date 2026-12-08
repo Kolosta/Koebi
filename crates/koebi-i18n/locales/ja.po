@@ -591,6 +591,7 @@ msgid "No stroke"
 msgstr "線なし"
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/gallery/typography.rs
 msgid "Width"
@@ -710,6 +711,77 @@ msgstr "Y に制限"
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr "トランスフォームを方向の y 軸に沿わせるか、解除します。"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "A4 Landscape"
+msgstr "A4 横"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "A4 Portrait"
+msgstr "A4 縦"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1920 × 1080 px"
+msgstr "1920 × 1080 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1280 × 720 px"
+msgstr "1280 × 720 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Square, 1080 × 1080 px"
+msgstr "正方形、1080 × 1080 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1080 × 1350 px"
+msgstr "1080 × 1350 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Move page"
+msgstr "ページを移動"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr "名前を変更"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Whole Page"
+msgstr "ページ全体"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Zone…"
+msgstr "範囲…"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Custom…"
+msgstr "カスタム…"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Define Preview"
+msgstr "プレビューを設定"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize"
+msgstr "サイズを変更"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Clip Contents to Page"
+msgstr "内容をページでクリップ"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "New Page"
+msgstr "新規ページ"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize page"
+msgstr "ページのサイズを変更"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Height"
+msgstr "高さ"
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Follow Document"
@@ -845,18 +917,6 @@ msgstr "範囲ツールを終了し、プレビューの範囲を元のままに
 #: apps/koebi/src/editors/viewport/zone.rs
 msgid "Preview zone"
 msgstr "プレビュー範囲"
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Whole Page"
-msgstr "ページ全体"
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Zone…"
-msgstr "範囲…"
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Define Preview"
-msgstr "プレビューを設定"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"

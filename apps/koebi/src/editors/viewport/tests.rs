@@ -192,8 +192,11 @@ struct Harness {
     generation: u64,
     /// The session the viewport shows.
     session: Session,
-    /// The document's program, for box selections.
-    program: Option<std::sync::Arc<koebi_doc::eval::Program>>,
+    /// The programs of the document's pages, for box selections: the session's own, evaluated
+    /// each frame, while it is empty.
+    pages: Vec<std::sync::Arc<koebi_doc::eval::Program>>,
+    /// What evaluates the session's pages.
+    evaluator: koebi_doc::eval::Evaluator,
     /// The selection's marks, kept as the window keeps them.
     marks: crate::selection::SelectionMarks,
     /// The preview zone the last frame chose.
@@ -224,7 +227,8 @@ impl Harness {
             pointer: Vec2::ZERO,
             generation: 0,
             session: Session::new(koebi_doc::ops::new_document().unwrap().0),
-            program: None,
+            pages: Vec::new(),
+            evaluator: koebi_doc::eval::Evaluator::new(),
             marks: crate::selection::SelectionMarks::default(),
             chosen: None,
         };
@@ -254,17 +258,22 @@ impl Harness {
         self.views.begin_frame();
         self.state.set_window(self.rect);
         {
+            let pages: &[std::sync::Arc<koebi_doc::eval::Program>] = if self.pages.is_empty() {
+                self.evaluator.programs(self.session.document())
+            } else {
+                &self.pages
+            };
             // The selection's marks, as the window works them out.
-            let marks = self
-                .marks
-                .of(self.session.document(), self.program.as_deref());
+            let marks = self.marks.of(self.session.document(), pages);
+            let active = self.session.document().selection().page();
+            let page = crate::document::active_of(pages, active).map(|page| page.bounds());
             let mut ui = Ui::new(scene, &self.styles, &self.input, &mut self.state);
             let shown = Shown {
                 editor: EditorId::from_saved(1),
-                page: Some(page()),
+                page,
                 generation: self.generation,
                 session: &mut self.session,
-                program: self.program.clone(),
+                pages,
                 marks,
                 zone: PreviewZone::FirstPage,
                 window: self.rect,
@@ -439,7 +448,8 @@ fn the_canvas_takes_the_keys_of_the_mode_and_the_rulers_do_not() {
 #[test]
 fn the_first_frame_fits_the_page() {
     let harness = Harness::new();
-    let fitted = View::fitted(harness.area(), page()).expect("a camera");
+    let room = harness.style().pages.room();
+    let fitted = View::fitted_pages(harness.area(), page(), room).expect("a camera");
     assert_eq!(harness.view.camera, fitted);
 }
 
@@ -514,7 +524,10 @@ fn ctrl_shift_and_a_sideways_wheel_pan() {
     let moved = moved + Vector::new(0.5 * step, 0.0);
     assert!((harness.view.camera.center - moved).length() < 1e-9);
     // The zoom never changed.
-    let zoom = View::fitted(harness.area(), page()).expect("a camera").zoom;
+    let room = harness.style().pages.room();
+    let zoom = View::fitted_pages(harness.area(), page(), room)
+        .expect("a camera")
+        .zoom;
     assert_near(harness.view.camera.zoom, zoom, 1e-12);
 }
 
@@ -671,7 +684,7 @@ struct Offscreen<'a> {
     canvas: koebi_canvas::Canvas,
     renderer: koebi_render::Renderer2D,
     targets: crate::canvas::CanvasTargets,
-    program: std::sync::Arc<koebi_doc::eval::Program>,
+    pages: Vec<std::sync::Arc<koebi_doc::eval::Program>>,
 }
 
 impl<'a> Offscreen<'a> {
@@ -689,9 +702,7 @@ impl<'a> Offscreen<'a> {
             canvas: koebi_canvas::Canvas::new(&gpu.device).expect("a canvas"),
             renderer,
             targets: crate::canvas::CanvasTargets::new(),
-            program: crate::document::DocumentState::new()
-                .program()
-                .expect("the default document's page"),
+            pages: crate::document::DocumentState::new().pages().to_vec(),
         }
     }
 
@@ -705,7 +716,7 @@ impl<'a> Offscreen<'a> {
             canvas,
             renderer,
             targets,
-            program,
+            pages,
         } = self;
         let (mut appeared, mut allocations) = (false, 0);
         #[allow(
@@ -723,7 +734,7 @@ impl<'a> Offscreen<'a> {
                         canvas,
                         renderer,
                         &mut harness.views,
-                        Some(program),
+                        pages,
                     )
                 });
                 appeared = drawn.expect("the views drawn");
@@ -825,7 +836,7 @@ fn the_default_document_matches_golden_at_several_zooms() {
         canvas,
         renderer,
         targets,
-        program,
+        pages,
         ..
     } = &mut offscreen;
     gpu.render_offscreen(Extent::new(8, 8), Offscreen::FORMAT, |encoder, _| {
@@ -836,7 +847,7 @@ fn the_default_document_matches_golden_at_several_zooms() {
                 canvas,
                 renderer,
                 &mut harness.views,
-                Some(program),
+                pages,
             )
             .expect("nothing drawn");
     })
@@ -888,9 +899,9 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     document.select(selection, "Select");
     harness.session = Session::new(document);
     let mut evaluator = koebi_doc::eval::Evaluator::new();
-    harness.program = Some(std::sync::Arc::clone(
+    harness.pages = vec![std::sync::Arc::clone(
         &evaluator.programs(harness.session.document())[0],
-    ));
+    )];
     harness.hold(Modifiers::NONE);
     harness.move_to(Vec2::new(300.0, 200.0));
     check(&mut harness, "a selection");
@@ -913,6 +924,26 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.move_to(Vec2::new(360.0, 200.0));
     assert!(harness.view.pie.is_open());
     check(&mut harness, "the snap pie");
+    harness.press(Key::Escape);
+    harness.frame();
+    // Two pages, a name under the pointer, then the Page menu open.
+    harness
+        .session
+        .run("New Page", koebi_doc::ops::add_page)
+        .unwrap();
+    harness.pages.clear();
+    harness.frame();
+    let page = koebi_doc::ops::pages(harness.session.document())
+        .next()
+        .unwrap();
+    let name = harness.view.pages.name(page).expect("a name");
+    harness.move_to(name.center());
+    check(&mut harness, "a page's name under the pointer");
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    assert!(harness.view.pages.is_menu_open());
+    check(&mut harness, "the Page menu");
     harness.press(Key::Escape);
     harness.frame();
     assert!(
@@ -1113,7 +1144,7 @@ fn a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it() {
     harness.session = Session::new(document);
     let mut evaluator = koebi_doc::eval::Evaluator::new();
     let program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
-    offscreen.program = std::sync::Arc::clone(&program);
+    offscreen.pages = vec![std::sync::Arc::clone(&program)];
     offscreen.render(&mut harness);
     offscreen.render(&mut harness);
     // A click on the rectangle: the canvas answers before the next frame, which selects it.
@@ -1134,12 +1165,14 @@ fn a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it() {
     );
     // Every viewport shows its contour, the active one's.
     let mut overlay = crate::selection::SelectionOverlay::default();
-    offscreen.program = overlay.program(
-        &program,
-        harness.session.selection(),
-        harness.session.document().focus_revision(),
-        crate::selection::SelectionStyle::resolve(&harness.design),
-    );
+    offscreen.pages = overlay
+        .pages(
+            core::slice::from_ref(&program),
+            harness.session.selection(),
+            harness.session.document().focus_revision(),
+            crate::selection::SelectionStyle::resolve(&harness.design),
+        )
+        .to_vec();
     assert_golden(&offscreen.settled(&mut harness), "viewport_selected");
     // A click on the page beside it deselects everything.
     let beside = harness
@@ -1188,8 +1221,8 @@ fn a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box() {
         let mut evaluator = koebi_doc::eval::Evaluator::new();
         std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0])
     };
-    offscreen.program = program(&harness);
-    harness.program = Some(program(&harness));
+    offscreen.pages = vec![program(&harness)];
+    harness.pages = vec![program(&harness)];
     offscreen.render(&mut harness);
     offscreen.render(&mut harness);
     let world = |harness: &Harness, object| {
@@ -1228,8 +1261,8 @@ fn a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box() {
         ["Select", "Move"]
     );
     // A drag from the page's empty corner across the second rectangle selects it alone.
-    offscreen.program = program(&harness);
-    harness.program = Some(program(&harness));
+    offscreen.pages = vec![program(&harness)];
+    harness.pages = vec![program(&harness)];
     offscreen.render(&mut harness);
     let corner = harness
         .view
@@ -1261,13 +1294,15 @@ fn a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box() {
         .select(tools::owner(EditorId::from_saved(1)), selection)
         .unwrap();
     let shown = program(&harness);
-    harness.program = Some(std::sync::Arc::clone(&shown));
-    offscreen.program = crate::selection::SelectionOverlay::default().program(
-        &shown,
-        harness.session.selection(),
-        harness.session.document().focus_revision(),
-        crate::selection::SelectionStyle::resolve(&harness.design),
-    );
+    harness.pages = vec![std::sync::Arc::clone(&shown)];
+    offscreen.pages = crate::selection::SelectionOverlay::default()
+        .pages(
+            core::slice::from_ref(&shown),
+            harness.session.selection(),
+            harness.session.document().focus_revision(),
+            crate::selection::SelectionStyle::resolve(&harness.design),
+        )
+        .to_vec();
     assert_golden(&offscreen.settled(&mut harness), "viewport_marks");
     gpu.assert_no_validation_errors();
 }
@@ -1312,8 +1347,8 @@ fn a_drag_with_ctrl_snaps_the_move_to_increments() {
     harness.session = Session::new(document);
     let mut evaluator = koebi_doc::eval::Evaluator::new();
     let program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
-    offscreen.program = std::sync::Arc::clone(&program);
-    harness.program = Some(program);
+    offscreen.pages = vec![std::sync::Arc::clone(&program)];
+    harness.pages = vec![program];
     offscreen.render(&mut harness);
     offscreen.render(&mut harness);
     let by = |harness: &Harness, x: f64, y: f64| {
@@ -1524,7 +1559,9 @@ fn the_2d_cursor_and_the_snap_pie_golden() {
     let (mut harness, _) = with_a_selected_rectangle();
     harness.rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(480.0, 320.0));
     let mut evaluator = koebi_doc::eval::Evaluator::new();
-    offscreen.program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    offscreen.pages = vec![std::sync::Arc::clone(
+        &evaluator.programs(harness.session.document())[0],
+    )];
     harness.frame();
     // The cursor turned a twelfth of a turn, below the rectangle, with the 2D Cursor tool.
     cursor_2d::place(&mut harness.session, Point::new(130.0, 125.0));
@@ -1714,8 +1751,8 @@ fn a_snapped_move_rings_its_target_and_dots_the_candidates_golden() {
     snapping.base = koebi_doc::session::SnapBase::Median;
     let mut evaluator = koebi_doc::eval::Evaluator::new();
     let program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
-    offscreen.program = std::sync::Arc::clone(&program);
-    harness.program = Some(program);
+    offscreen.pages = vec![std::sync::Arc::clone(&program)];
+    harness.pages = vec![program];
     harness.frame();
     let start = harness.area().center();
     harness.move_to(start);
@@ -1734,7 +1771,9 @@ fn a_snapped_move_rings_its_target_and_dots_the_candidates_golden() {
         Vector::new(180.0, 65.0)
     );
     // The canvas draws the document as it now is.
-    offscreen.program = std::sync::Arc::clone(&evaluator.programs(harness.session.document())[0]);
+    offscreen.pages = vec![std::sync::Arc::clone(
+        &evaluator.programs(harness.session.document())[0],
+    )];
     assert_golden(&offscreen.settled(&mut harness), "viewport_snap");
     harness.press(Key::Escape);
     harness.frame();
@@ -1838,9 +1877,9 @@ fn ctrl_snaps_a_move_to_increments_and_the_magnet_to_corners() {
     snapping.targets = koebi_doc::session::SnapTargets::VERTEX;
     snapping.base = koebi_doc::session::SnapBase::Median;
     let mut evaluator = koebi_doc::eval::Evaluator::new();
-    harness.program = Some(std::sync::Arc::clone(
+    harness.pages = vec![std::sync::Arc::clone(
         &evaluator.programs(harness.session.document())[0],
-    ));
+    )];
     harness.frame();
     harness.move_to(start);
     harness.frame();
@@ -1856,4 +1895,354 @@ fn ctrl_snaps_a_move_to_increments_and_the_magnet_to_corners() {
     );
     harness.press(Key::Enter);
     harness.frame();
+}
+
+/// The programs of `harness`'s pages, as its frames evaluate them.
+fn programs(harness: &mut Harness) -> Vec<std::sync::Arc<koebi_doc::eval::Program>> {
+    harness
+        .evaluator
+        .programs(harness.session.document())
+        .to_vec()
+}
+
+/// The program of `page` in `harness`.
+fn program_of(harness: &mut Harness, page: koebi_doc::NodeId) -> koebi_doc::eval::Program {
+    let programs = programs(harness);
+    let program = programs.iter().find(|program| program.page() == page);
+    program.expect("the page's program").as_ref().clone()
+}
+
+/// The name of `node` in `harness`'s document.
+fn name_of(harness: &Harness, node: koebi_doc::NodeId) -> String {
+    let graph = harness.session.document().graph();
+    graph.node(node).expect("the node").name.clone()
+}
+
+/// A harness whose document holds a second page, both framed; their pages.
+fn with_two_pages() -> (Harness, [koebi_doc::NodeId; 2]) {
+    let mut harness = Harness::new();
+    let second = harness
+        .session
+        .run("New Page", koebi_doc::ops::add_page)
+        .unwrap();
+    let first = koebi_doc::ops::pages(harness.session.document())
+        .next()
+        .unwrap();
+    harness.move_to(harness.area().center());
+    harness.press(Key::Home);
+    harness.frame();
+    harness.settle();
+    harness.frame();
+    (harness, [first, second.page])
+}
+
+/// A click of `button` at `at`, a frame for each change.
+fn click_at(harness: &mut Harness, at: Vec2, button: MouseButton) {
+    harness.move_to(at);
+    harness.frame();
+    harness.button(button, true);
+    harness.frame();
+    harness.button(button, false);
+    harness.frame();
+}
+
+/// Opens the Page menu on `page`'s name, goes down to its item `item` (the menu opens over its
+/// last choice), then presses `keys` and Enter, a frame each.
+fn page_menu(harness: &mut Harness, page: koebi_doc::NodeId, item: usize, keys: &[Key]) {
+    let name = harness.view.pages.name(page).expect("a name");
+    click_at(harness, name.center(), MouseButton::Right);
+    assert!(harness.view.pages.is_menu_open());
+    for _ in 0..8 {
+        if harness.view.pages.menu_item() == Some(item) {
+            break;
+        }
+        harness.press(Key::Down);
+        harness.frame();
+    }
+    assert_eq!(harness.view.pages.menu_item(), Some(item));
+    for key in keys.iter().copied().chain([Key::Enter]) {
+        harness.press(key);
+        harness.frame();
+    }
+}
+
+#[test]
+fn pages_show_their_names_above_them_and_a_press_on_one_activates_its_page() {
+    let (mut harness, [first, second]) = with_two_pages();
+    assert_eq!(name_of(&harness, first), "Page 1");
+    assert_eq!(name_of(&harness, second), "Page 2");
+    // Each name lies above its page's top left corner.
+    for page in [first, second] {
+        let name = harness.view.pages.name(page).expect("a name");
+        let bounds = program_of(&mut harness, page).bounds();
+        let corner = harness.view.to_screen_f32(harness.area(), bounds.min);
+        assert!((name.min.x - corner.x).abs() < 1e-3, "{name:?} {corner:?}");
+        assert!(name.max.y < corner.y && name.max.y > corner.y - 10.0);
+    }
+    // Fit Document frames both pages.
+    let both = program_of(&mut harness, first)
+        .bounds()
+        .union(program_of(&mut harness, second).bounds());
+    let room = harness.style().pages.room();
+    let fitted = View::fitted_pages(harness.area(), both, room).expect("a camera");
+    assert_eq!(harness.view.camera, fitted);
+    // The first page is active until another is pressed; the selection stays.
+    let rectangle = harness
+        .session
+        .run("Add", |document| {
+            let stack = koebi_doc::ops::page_stack(document, first).expect("a stack");
+            let shape = koebi_doc::ops::Shape::Rectangle(Vector::new(40.0, 30.0));
+            koebi_doc::ops::add_shape(document, stack, shape)
+        })
+        .unwrap();
+    let mut selection = koebi_doc::Selection::default();
+    selection.select(rectangle);
+    harness
+        .session
+        .select(tools::owner(EditorId::from_saved(1)), selection)
+        .unwrap();
+    harness.frame();
+    assert_eq!(
+        koebi_doc::ops::active_page(harness.session.document()),
+        Some(first)
+    );
+    let name = harness.view.pages.name(second).expect("a name");
+    click_at(&mut harness, name.center(), MouseButton::Left);
+    let document = harness.session.document();
+    assert_eq!(document.selection().page(), Some(second));
+    assert_eq!(document.undo_labels().last(), Some("Activate page"));
+    // The Select tool left the press alone: the rectangle is still selected.
+    assert_eq!(harness.session.selection().objects(), [rectangle]);
+    // A right click on a name opens the Page menu, not the canvas's.
+    click_at(&mut harness, name.center(), MouseButton::Right);
+    assert!(harness.view.pages.is_menu_open());
+    assert!(!harness.view.zone.is_menu_open());
+}
+
+#[test]
+fn a_drag_of_a_name_moves_its_page_with_what_it_holds_as_one_undo_step() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    let page = koebi_doc::ops::pages(harness.session.document())
+        .next()
+        .unwrap();
+    harness.frame();
+    let origin = |harness: &Harness| {
+        koebi_doc::transforms::world(harness.session.document().graph(), rectangle) * Point::ORIGIN
+    };
+    let (before, zoom) = (origin(&harness), harness.view.camera.zoom);
+    let name = harness.view.pages.name(page).expect("a name");
+    let drag = |harness: &mut Harness, by: Vec2| {
+        harness.move_to(name.center());
+        harness.frame();
+        harness.button(MouseButton::Left, true);
+        harness.frame();
+        harness.move_to(name.center() + by * 0.5);
+        harness.frame();
+        harness.move_to(name.center() + by);
+        harness.frame();
+    };
+    drag(&mut harness, Vec2::new(60.0, 40.0));
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    let motion = Vector::new(60.0, 40.0) / zoom;
+    let position = program_of(&mut harness, page).position();
+    // As exact as the pointer's f32 coordinates.
+    assert!((position - motion).length() < 1e-4, "{position:?}");
+    assert!((origin(&harness) - (before + motion)).length() < 1e-4);
+    // One step, the selection untouched by the press.
+    let document = harness.session.document();
+    assert_eq!(document.undo_labels().collect::<Vec<_>>(), ["Move page"]);
+    assert_eq!(harness.session.selection().objects(), [rectangle]);
+    harness.session.undo().unwrap();
+    assert!(program_of(&mut harness, page).position().length() < 1e-12);
+    assert!((origin(&harness) - before).length() < 1e-9);
+    // Escape puts the page back while the button is down; it stays put until released. (A
+    // second later: not a double click.)
+    let later = harness.input.time() + Duration::from_secs(1);
+    harness.input.set_time(later);
+    harness.frame();
+    drag(&mut harness, Vec2::new(30.0, 0.0));
+    assert!(program_of(&mut harness, page).position().length() > 1.0);
+    harness.press(Key::Escape);
+    harness.frame();
+    harness.move_to(name.center() + Vec2::new(80.0, 0.0));
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert!(program_of(&mut harness, page).position().length() < 1e-12);
+    assert!((origin(&harness) - before).length() < 1e-9);
+    assert_eq!(harness.session.document().undo_labels().count(), 0);
+}
+
+#[test]
+fn the_page_menu_clips_resizes_adds_and_defines_the_preview() {
+    let (mut harness, [first, second]) = with_two_pages();
+    // Clip Contents to Page, a toggle.
+    page_menu(&mut harness, first, 3, &[]);
+    assert!(program_of(&mut harness, first).clip().is_some());
+    let labels = |harness: &Harness| {
+        harness
+            .session
+            .document()
+            .undo_labels()
+            .last()
+            .map(str::to_owned)
+    };
+    assert_eq!(labels(&harness).as_deref(), Some("Clip Contents to Page"));
+    page_menu(&mut harness, first, 3, &[]);
+    assert!(program_of(&mut harness, first).clip().is_none());
+    // Resize ▸ A4 Portrait.
+    page_menu(&mut harness, second, 2, &[Key::Right, Key::Down]);
+    assert_eq!(
+        program_of(&mut harness, second).size(),
+        Vector::new(210.0, 297.0)
+    );
+    assert_eq!(labels(&harness).as_deref(), Some("Resize page"));
+    // New Page: after the last, and active.
+    page_menu(&mut harness, first, 5, &[]);
+    let pages: Vec<_> = koebi_doc::ops::pages(harness.session.document()).collect();
+    assert_eq!(pages.len(), 3);
+    assert_eq!(name_of(&harness, pages[2]), "Page 3");
+    assert_eq!(
+        harness.session.document().selection().page(),
+        Some(pages[2])
+    );
+    assert_eq!(labels(&harness).as_deref(), Some("New Page"));
+    // Define Preview ▸ Whole Page: this page, at once.
+    page_menu(&mut harness, second, 0, &[Key::Right]);
+    assert_eq!(harness.chosen, Some(PreviewZone::Page(second)));
+    // Define Preview ▸ Zone…: the zone tool, from the page's middle.
+    page_menu(&mut harness, second, 0, &[Key::Right, Key::Down]);
+    let zone = harness.view.zone.edited().expect("the zone tool");
+    let bounds = program_of(&mut harness, second).bounds();
+    assert!((zone.center() - bounds.center()).length() < 1e-9);
+    // From the next frame on, the tool takes the keys.
+    harness.frame();
+    harness.press(Key::Escape);
+    harness.frame();
+    assert!(!harness.view.zone.is_editing());
+}
+
+#[test]
+fn a_page_is_renamed_from_its_menu_or_a_double_click() {
+    let (mut harness, [first, _]) = with_two_pages();
+    // From the menu: the name becomes a field, its text selected; Enter keeps the new one.
+    page_menu(&mut harness, first, 1, &[]);
+    harness.frame();
+    assert_eq!(harness.view.pages.renamed(), Some(first));
+    harness.input.typed("Cover");
+    harness.frame();
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(harness.view.pages.renamed(), None);
+    assert_eq!(name_of(&harness, first), "Cover");
+    let document = harness.session.document();
+    assert_eq!(document.undo_labels().last(), Some("Rename"));
+    // A double click: Escape leaves the name as it was.
+    harness.frame();
+    let name = harness.view.pages.name(first).expect("a name");
+    click_at(&mut harness, name.center(), MouseButton::Left);
+    click_at(&mut harness, name.center(), MouseButton::Left);
+    assert_eq!(harness.view.pages.renamed(), Some(first));
+    harness.input.typed("Back");
+    harness.frame();
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(harness.view.pages.renamed(), None);
+    assert_eq!(name_of(&harness, first), "Cover");
+    // The page did not move meanwhile.
+    assert!(program_of(&mut harness, first).position().length() < 1e-12);
+}
+
+#[test]
+fn a_custom_size_is_typed_in_a_popup_as_one_undo_step() {
+    let (mut harness, [_, second]) = with_two_pages();
+    let mut keys = vec![Key::Right];
+    keys.extend([Key::Down; 6]);
+    page_menu(&mut harness, second, 2, &keys);
+    harness.frame();
+    let popup = harness
+        .view
+        .pages
+        .custom_size_popup()
+        .expect("the popup of a custom size");
+    // The width's field, on the popup's first row: a click edits it.
+    let row = harness.styles.button.height;
+    let padding = harness.styles.menu.padding_vertical + harness.styles.menu.border_width;
+    let width = Vec2::new(popup.center().x, popup.min.y + padding + row * 0.5);
+    click_at(&mut harness, width, MouseButton::Left);
+    harness.input.typed("150");
+    harness.frame();
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(
+        program_of(&mut harness, second).size(),
+        Vector::new(150.0, 210.0)
+    );
+    // A click away closes the popup: the change is one step.
+    let away = harness.area().max - Vec2::splat(10.0);
+    click_at(&mut harness, away, MouseButton::Left);
+    assert!(harness.view.pages.custom_size_popup().is_none());
+    let labels: Vec<_> = harness.session.document().undo_labels().collect();
+    assert_eq!(labels.last(), Some(&"Resize page"));
+    harness.session.undo().unwrap();
+    assert_eq!(
+        program_of(&mut harness, second).size(),
+        Vector::new(297.0, 210.0)
+    );
+}
+
+#[test]
+fn pages_frames_names_and_menu_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("pages_frames_names_and_menu_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    // A4 landscape named Cover, then an A4 portrait page that clips a red bar across its left
+    // edge, active.
+    let (mut document, first) = koebi_doc::ops::new_document().unwrap();
+    let second = koebi_doc::ops::add_page(&mut document).unwrap();
+    let ops_done = (|| {
+        koebi_doc::ops::rename(&mut document, first.page, "Cover")?;
+        koebi_doc::ops::resize_page(&mut document, second.page, Vector::new(210.0, 297.0))?;
+        koebi_doc::ops::set_page_clip(&mut document, second.page, true)?;
+        let bar = koebi_doc::ops::add_shape(
+            &mut document,
+            second.stack,
+            koebi_doc::ops::Shape::Rectangle(Vector::new(80.0, 40.0)),
+        )?;
+        let edge = 297.0 + koebi_doc::ops::PAGE_GAP;
+        koebi_doc::ops::set_location(&mut document, bar, Vector::new(edge, 120.0))?;
+        let red = koebi_core::LinearRgba::new(1.0, 0.0, 0.0, 1.0);
+        koebi_doc::ops::set_fill(&mut document, bar, Some(red))
+    })();
+    ops_done.expect("the document");
+    let mut selection = koebi_doc::Selection::default();
+    selection.set_page(Some(second.page));
+    document.select(selection, "Activate page");
+    harness.session = Session::new(document);
+    harness.generation += 1;
+    harness.frame();
+    offscreen.pages = programs(&mut harness);
+    // The first page's name under the pointer.
+    let name = harness.view.pages.name(first.page).expect("a name");
+    harness.move_to(name.center());
+    assert_golden(&offscreen.settled(&mut harness), "viewport_pages");
+    // The Page menu of the second page, its sizes open.
+    let name = harness.view.pages.name(second.page).expect("a name");
+    harness.move_to(name.center());
+    harness.frame();
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    harness.frame();
+    for key in [Key::Down, Key::Down, Key::Right] {
+        harness.press(key);
+        harness.frame();
+    }
+    assert_golden(&offscreen.settled(&mut harness), "viewport_page_menu");
+    harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
 }

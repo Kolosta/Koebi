@@ -23,6 +23,8 @@
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+use std::sync::Arc;
+
 use koebi_core::expr::{self, DEGREE, MILLIMETER, Unit};
 use koebi_core::input::Key;
 use koebi_core::{Color, Rect, Vec2};
@@ -300,11 +302,11 @@ impl Modal {
         owner: Owner,
         at: Vec2,
         bounds: Option<Point>,
-        program: Option<&Program>,
+        pages: &[Arc<Program>],
     ) -> Option<Self> {
         let gesture = Gesture::begin(session, owner, kind.label(), bounds)?;
         let graph = session.document().graph();
-        let snapper = Snapper::new(program, &|object| gesture.moves(graph, object));
+        let snapper = Snapper::new(pages, &|object| gesture.moves(graph, object));
         Some(Self {
             kind,
             gesture,

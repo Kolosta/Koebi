@@ -575,3 +575,131 @@ fn the_fill_and_stroke_of_a_style_set_and_remove_plain_paints_only() {
         Err(ops::OpError::WrongKind(_))
     ));
 }
+
+#[test]
+fn pages_line_up_move_with_their_content_resize_rename_and_clip() {
+    use koebi_doc::eval::Step;
+    use koebi_doc::kinds::page as p;
+
+    let (mut doc, first) = ops::new_document().expect("a document");
+    let second = ops::add_page(&mut doc).expect("a page");
+    assert_eq!(
+        ops::pages(&doc).collect::<Vec<_>>(),
+        [first.page, second.page]
+    );
+    assert_eq!(ops::page_stack(&doc, second.page), Some(second.stack));
+    // A new page lies right of the last one, their tops aligned.
+    let programs = Evaluator::new().programs(&doc).to_vec();
+    assert_eq!(
+        programs[1].bounds(),
+        Rect::new(
+            Point::new(297.0 + ops::PAGE_GAP, 0.0),
+            Point::new(2.0 * 297.0 + ops::PAGE_GAP, 210.0)
+        )
+    );
+    // The active page: the first, until the selection names another.
+    assert_eq!(ops::active_page(&doc), Some(first.page));
+    let mut selection = doc.selection().clone();
+    selection.set_page(Some(second.page));
+    doc.select(selection, "Activate page");
+    assert_eq!(ops::active_page(&doc), Some(second.page));
+
+    // Moving a page moves the objects of its stack, a parented child following its parent
+    // and a group's members their group.
+    let square = ops::add_shape(
+        &mut doc,
+        second.stack,
+        Shape::Rectangle(Vector::new(10.0, 10.0)),
+    )
+    .expect("a shape");
+    let child = ops::add_shape(
+        &mut doc,
+        second.stack,
+        Shape::Rectangle(Vector::new(4.0, 4.0)),
+    )
+    .expect("a shape");
+    place(&mut doc, square, (400.0, 50.0), 0.5, (2.0, 1.0));
+    place(&mut doc, child, (420.0, 60.0), 0.0, (1.0, 1.0));
+    ops::parent(&mut doc, child, square).expect("parented");
+    let grouped: Vec<NodeId> = (0..2)
+        .map(|_| {
+            ops::add_shape(
+                &mut doc,
+                second.stack,
+                Shape::Rectangle(Vector::new(3.0, 3.0)),
+            )
+            .expect("a shape")
+        })
+        .collect();
+    let group = ops::group(&mut doc, &grouped).expect("a group");
+    let on_first = ops::add_shape(
+        &mut doc,
+        first.stack,
+        Shape::Rectangle(Vector::new(5.0, 5.0)),
+    )
+    .expect("a shape");
+    let origin = |doc: &Document, object| transforms::world(doc.graph(), object) * Point::ORIGIN;
+    let before: Vec<Point> = [square, child, grouped[0], grouped[1], group, on_first]
+        .iter()
+        .map(|&object| origin(&doc, object))
+        .collect();
+    let to = Vector::new(0.0, 250.0);
+    let motion = to - Vector::new(297.0 + ops::PAGE_GAP, 0.0);
+    ops::move_page(&mut doc, second.page, to).expect("moved");
+    round_trip(&mut doc);
+    let after: Vec<Point> = [square, child, grouped[0], grouped[1], group, on_first]
+        .iter()
+        .map(|&object| origin(&doc, object))
+        .collect();
+    for (index, (was, is)) in before.iter().zip(&after).enumerate().take(5) {
+        assert!(
+            (*was + motion).distance(*is) < 1e-9,
+            "object {index}: {was:?} + {motion:?} != {is:?}"
+        );
+    }
+    assert_eq!(after[5], before[5], "the first page's objects stay");
+    assert_eq!(
+        doc.graph()
+            .typed::<p::Page>(second.page)
+            .unwrap()
+            .get(p::POSITION),
+        to
+    );
+
+    // Resizing keeps the corner; a size of nothing is refused.
+    ops::resize_page(&mut doc, second.page, Vector::new(100.0, 100.0)).expect("resized");
+    round_trip(&mut doc);
+    assert_eq!(
+        Evaluator::new().programs(&doc)[1].bounds(),
+        Rect::new(Point::new(0.0, 250.0), Point::new(100.0, 350.0))
+    );
+    assert_eq!(
+        ops::resize_page(&mut doc, second.page, Vector::new(0.0, 10.0)),
+        Err(ops::OpError::Degenerate)
+    );
+    assert_eq!(
+        ops::resize_page(&mut doc, square, Vector::new(10.0, 10.0)),
+        Err(ops::OpError::WrongKind(square))
+    );
+
+    // Renaming.
+    ops::rename(&mut doc, second.page, "Back").expect("renamed");
+    round_trip(&mut doc);
+    assert_eq!(doc.graph().node(second.page).unwrap().name, "Back");
+
+    // Clipping: the page's content shows through a mask of its bounds.
+    let mut evaluator = Evaluator::new();
+    let unclipped = std::sync::Arc::clone(&evaluator.programs(&doc)[1]);
+    assert_eq!(unclipped.clip(), None);
+    ops::set_page_clip(&mut doc, second.page, true).expect("clipped");
+    round_trip(&mut doc);
+    let clipped = std::sync::Arc::clone(&evaluator.programs(&doc)[1]);
+    assert_eq!(clipped.clip(), Some(clipped.bounds()));
+    let root = clipped.root().expect("it draws");
+    assert!(matches!(
+        &clipped.steps()[root.0],
+        Step::Mask { content, invert: false, .. } if unclipped.root() == Some(*content)
+    ));
+    // Nothing changed: the same program.
+    assert_eq!(evaluator.programs(&doc)[1].revision(), clipped.revision());
+}

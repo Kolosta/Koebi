@@ -22,6 +22,8 @@ pub(crate) mod cursor;
 pub(crate) mod palette;
 pub(crate) mod select;
 
+use std::sync::Arc;
+
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Program;
 use koebi_doc::session::Owner;
@@ -82,8 +84,8 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) editor: EditorId,
     /// The canvas's area (local units).
     pub(crate) area: Rect,
-    /// What lies over the canvas and takes its clicks: the palette.
-    pub(crate) blocked: Rect,
+    /// What lies over the canvas and takes its clicks.
+    pub(crate) blocked: Blocked<'a>,
     /// The physical pixels of the canvas's target at a point of the area.
     pub(crate) pixel_at: &'a dyn Fn(Vec2) -> [f64; 2],
     /// The document point at a point of the area.
@@ -92,8 +94,8 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) to_screen: &'a dyn Fn(Point) -> Vec2,
     /// How the tool draws and reaches.
     pub(crate) style: ToolStyle,
-    /// What the canvas draws: the document's program, without the selection.
-    pub(crate) program: Option<&'a Program>,
+    /// What the canvas draws: the programs of the document's pages, without the selection.
+    pub(crate) pages: &'a [Arc<Program>],
     /// What snapping reads of the view.
     pub(crate) snap: SnapView,
     /// The window's views of the document: what picking asks.
@@ -102,6 +104,22 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) session: &'a mut Session,
     /// What the tool remembers in this viewport.
     pub(crate) memory: &'a mut ToolMemory,
+}
+
+/// What lies over a canvas and takes its clicks: the tools' palette and the pages' names.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Blocked<'a> {
+    /// The palette.
+    pub(crate) palette: Rect,
+    /// The pages' names.
+    pub(crate) names: &'a [Rect],
+}
+
+impl Blocked<'_> {
+    /// Whether `point` lies on something over the canvas.
+    pub(crate) fn contains(&self, point: Vec2) -> bool {
+        self.palette.contains(point) || self.names.iter().any(|name| name.contains(point))
+    }
 }
 
 /// What tools remember between frames, in one viewport.

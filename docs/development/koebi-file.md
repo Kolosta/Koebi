@@ -87,7 +87,7 @@ know leaves the field at its default, with a report.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `format` | uint | the format of the graph's records: 1 |
+| `format` | uint | the format of the graph's records: 2 (1 had no page `Position` and `Clip`) |
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 
@@ -146,7 +146,8 @@ it reports as an `Issue` while the document still opens:
 - **Unknown node kinds** become opaque nodes. They keep their sockets, links and every field,
   evaluate to nothing, and are written back unchanged.
 - **Older graph formats** are migrated record by record, by kind, as they are read
-  (`content::MIGRATIONS`; none yet).
+  (`content::MIGRATIONS`; none yet). An input a record lacks takes its initial value: format 1's
+  pages, without `Position` and `Clip`, lie at the origin and do not clip, as they did.
 
 A document just opened has nothing to undo and is unchanged.
 

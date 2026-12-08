@@ -64,10 +64,10 @@ pub(crate) struct Targets {
 }
 
 impl Targets {
-    /// The targets of what `program` draws, but the objects `moving` says move.
-    pub(crate) fn gather(program: &Program, moving: &dyn Fn(NodeId) -> bool) -> Self {
+    /// The targets of what `pages` draw, but the objects `moving` says move.
+    pub(crate) fn gather(pages: &[Arc<Program>], moving: &dyn Fn(NodeId) -> bool) -> Self {
         let mut targets = Self::default();
-        for step in program.steps() {
+        for step in pages.iter().flat_map(|page| page.steps()) {
             let (object, geometry, filled) = match step {
                 Step::Draw(draw) => (draw.object, &draw.outline, true),
                 Step::ViewStroke(stroke) => (stroke.object, &stroke.geometry, false),
@@ -95,14 +95,14 @@ impl Targets {
         targets
     }
 
-    /// The vertices of `program`'s drawing of the objects `moving` says move: the points of the
+    /// The vertices of `pages`' drawing of the objects `moving` says move: the points of the
     /// selection that may land on a target (the *Closest* base).
     pub(crate) fn moving_vertices(
-        program: &Program,
+        pages: &[Arc<Program>],
         moving: &dyn Fn(NodeId) -> bool,
     ) -> Vec<Point> {
         let mut points = Vec::new();
-        for step in program.steps() {
+        for step in pages.iter().flat_map(|page| page.steps()) {
             let (object, geometry) = match step {
                 Step::Draw(draw) => (draw.object, &draw.outline),
                 Step::ViewStroke(stroke) => (stroke.object, &stroke.geometry),
@@ -306,14 +306,14 @@ pub(crate) struct Snapper {
 }
 
 impl Snapper {
-    /// The snapper of `program`'s drawing, the objects `moves` says move leaving it.
-    pub(crate) fn new(program: Option<&Program>, moves: &dyn Fn(NodeId) -> bool) -> Self {
-        program.map_or_else(Self::default, |program| Self {
-            targets: Targets::gather(program, moves),
-            moving: Targets::moving_vertices(program, moves),
+    /// The snapper of `pages`' drawing, the objects `moves` says move leaving it.
+    pub(crate) fn new(pages: &[Arc<Program>], moves: &dyn Fn(NodeId) -> bool) -> Self {
+        Self {
+            targets: Targets::gather(pages, moves),
+            moving: Targets::moving_vertices(pages, moves),
             snapped: None,
             candidates: Vec::with_capacity(CANDIDATES),
-        })
+        }
     }
 
     /// Forgets what the last move engaged: nothing is marked.
@@ -492,7 +492,7 @@ mod tests {
     fn corners_beat_edge_centers_which_beat_edges_the_grid_and_faces() {
         let (program, a, b) = program();
         // `a` moves: only `b`'s square (from (95, -5) to (105, 5)) is a target.
-        let targets = Targets::gather(&program, &|object| object == a);
+        let targets = Targets::gather(core::slice::from_ref(&program), &|object| object == a);
         let corner = Point::new(105.0, 5.0);
         let found = targets.find(Point::new(104.0, 4.0), 3.0, all(), Some(50.0));
         assert_eq!(
@@ -544,7 +544,8 @@ mod tests {
             Some(Kind::Edge)
         );
         // The moving square's own corners are the points that may land.
-        let moving = Targets::moving_vertices(&program, &|object| object == a);
+        let moving =
+            Targets::moving_vertices(core::slice::from_ref(&program), &|object| object == a);
         assert!(moving.contains(&Point::new(-5.0, -5.0)));
         assert!(!moving.contains(&corner));
         let _ = b;
@@ -553,7 +554,7 @@ mod tests {
     #[test]
     fn candidates_near_the_pointer_are_vertices_and_centers_within_reach() {
         let (program, a, _) = program();
-        let targets = Targets::gather(&program, &|object| object == a);
+        let targets = Targets::gather(core::slice::from_ref(&program), &|object| object == a);
         let near: Vec<Point> = targets
             .near(Point::new(105.0, 5.0), 6.0, all(), 16)
             .collect();
@@ -572,7 +573,7 @@ mod tests {
     #[test]
     fn a_move_lands_its_nearest_base_on_a_target_or_rounds_to_increments() {
         let (program, a, _) = program();
-        let targets = Targets::gather(&program, &|object| object == a);
+        let targets = Targets::gather(core::slice::from_ref(&program), &|object| object == a);
         let axes = [Vector::new(1.0, 0.0), Vector::new(0.0, 1.0)];
         let vertex = SnapTargets::NONE.with(SnapTargets::VERTEX, true);
         // `a`'s corner (5, 5), moved by (88, -1), comes near `b`'s corner (95, 5): the motion
@@ -635,7 +636,7 @@ mod tests {
     #[test]
     fn the_base_says_which_point_lands_and_affect_whether_moves_snap() {
         let (program, a, _) = program();
-        let mut snapper = Snapper::new(Some(&program), &|object| object == a);
+        let mut snapper = Snapper::new(core::slice::from_ref(&program), &|object| object == a);
         let axes = [Vector::new(1.0, 0.0), Vector::new(0.0, 1.0)];
         let view = SnapView {
             reach: 3.5,
@@ -702,7 +703,7 @@ mod tests {
     fn a_point_lands_on_a_target_or_on_increments_of_the_world() {
         let (program, _, _) = program();
         // Nothing moves: both squares are targets.
-        let mut snapper = Snapper::new(Some(&program), &|_| false);
+        let mut snapper = Snapper::new(core::slice::from_ref(&program), &|_| false);
         let view = SnapView {
             reach: 3.0,
             grid: None,

@@ -116,6 +116,28 @@ impl<'a> Session<'a> {
         drawn.then(|| self.pixels())
     }
 
+    /// `pages` seen by `view`, drawn in order and read back, as [`Session::render`] does.
+    pub(crate) fn render_pages(
+        &mut self,
+        pages: &[Arc<Program>],
+        view: &View,
+    ) -> Option<Vec<[f32; 4]>> {
+        let (canvas, target, readback) = (&mut self.canvas, &mut self.target, &self.readback);
+        let drawn = self
+            .gpu
+            .device
+            .submit_and_wait(|encoder| {
+                let drawn = canvas.render_pages(encoder, target, pages, view)?;
+                if drawn {
+                    read_back(encoder, target, readback)?;
+                }
+                Ok::<_, koebi_gpu::Error>(drawn)
+            })
+            .expect("submitted")
+            .expect("recorded");
+        drawn.then(|| self.pixels())
+    }
+
     /// What the last render read back.
     pub(crate) fn pixels(&self) -> Vec<[f32; 4]> {
         pixels_of(&self.readback, self.target.extent())

@@ -3,6 +3,7 @@
 //! streaming buffers follow the frames of that presenter, and the targets its viewports'
 //! views are drawn into).
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use koebi_canvas::Canvas;
@@ -169,15 +170,15 @@ impl WindowGpu {
         }
     }
 
-    /// Draws the document's `program` into the views `views` asks for, and `preview` when a
-    /// save waits for one, then renders `scene`, which shows the views.
+    /// Draws the programs of the document's `pages` into the views `views` asks for, and
+    /// `preview` when a save waits for one, then renders `scene`, which shows the views.
     pub(crate) fn render(
         &mut self,
         gpu: &mut Gpu,
         scene: &Scene,
         scale_factor: f32,
         views: &mut CanvasViews,
-        program: Option<&Program>,
+        pages: &[Arc<Program>],
         preview: Option<&mut PreviewRequest>,
     ) -> koebi_gpu::Result<Rendered> {
         let Self {
@@ -200,7 +201,7 @@ impl WindowGpu {
             ..
         } = gpu;
         // The canvas, the first time a viewport shows the document.
-        if canvas.is_none() && (program.is_some() && views.any_wanted() || preview.is_some()) {
+        if canvas.is_none() && (!pages.is_empty() && views.any_wanted() || preview.is_some()) {
             *canvas = Some(Canvas::new(device)?);
         }
         let mut recorded = Ok(());
@@ -235,8 +236,7 @@ impl WindowGpu {
                     && let Some(request) = preview
                     && request.readback.is_none()
                 {
-                    match Readback::record(device, encoder, canvas, &request.program, &request.view)
-                    {
+                    match Readback::record(device, encoder, canvas, &request.pages, &request.view) {
                         Ok(readback) => request.readback = Some(readback),
                         Err(error) => {
                             koebi_core::warn!("cannot draw the preview: {error}");
@@ -246,7 +246,7 @@ impl WindowGpu {
                 }
                 if let Some(canvas) = canvas.as_mut() {
                     koebi_core::profile_scope!("render.canvas");
-                    match targets.render(device, encoder, canvas, renderer, views, program) {
+                    match targets.render(device, encoder, canvas, renderer, views, pages) {
                         Ok(appeared) => redraw = appeared,
                         Err(error) => {
                             recorded = Err(error);

@@ -8,8 +8,10 @@
 //!   view changes.
 //! - **Buffers the CPU writes** (staging, instances) are written again only once the GPU is
 //!   done with them: each is tagged with the submission that reads it.
-//! - **Steady state:** a target that shows the same program revision through the same view
-//!   is not drawn again, and nothing is recorded: the interface shows the last image.
+//! - **Steady state:** a target that shows the same pages' program revisions through the same
+//!   view is not drawn again, and nothing is recorded: the interface shows the last image.
+
+use std::borrow::Borrow;
 
 use koebi_core::Extent;
 use koebi_doc::eval::Program;
@@ -144,8 +146,8 @@ pub struct ViewTarget {
     /// The layers and instances of the last render.
     frame: Frame,
     instances: Stream,
-    /// The program revision and the view it shows.
-    shown: Option<(u64, View)>,
+    /// The view it shows its pages through, once drawn whole: its frame says which pages.
+    shown: Option<View>,
     /// Its group targets, pooled.
     groups: Groups,
 }
@@ -183,8 +185,8 @@ impl ViewTarget {
         self.texture.extent()
     }
 
-    /// The revision of the program it shows and the view it shows it through, once drawn.
-    pub fn shown(&self) -> Option<(u64, View)> {
+    /// The view it shows its pages through, once drawn whole.
+    pub fn shown(&self) -> Option<View> {
         self.shown
     }
 
@@ -312,9 +314,26 @@ impl Canvas {
         self.strokes.outlined = 0;
     }
 
-    /// Records into `encoder` the drawing of `program` as `view` shows it into `target`, and
-    /// returns whether it recorded anything:
-    /// - `false` when the target already shows this program revision through this view: the
+    /// Records into `encoder` the drawing of `program`, one page, as `view` shows it into
+    /// `target`, and returns whether it recorded anything ([`Canvas::render_pages`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Canvas::render_pages`].
+    pub fn render(
+        &mut self,
+        encoder: &mut CommandEncoder<'_>,
+        target: &mut ViewTarget,
+        program: &Program,
+        view: &View,
+    ) -> Result<bool> {
+        self.render_pages(encoder, target, core::slice::from_ref(program), view)
+    }
+
+    /// Records into `encoder` the drawing of `pages`, programs drawn in order, each page's
+    /// background at its place, as `view` shows them into `target`, and returns whether it
+    /// recorded anything:
+    /// - `false` when the target already shows these program revisions through this view: the
     ///   steady state, which records nothing and allocates nothing;
     /// - else the upload of the records the view needs that the GPU lacks, a pass clearing the
     ///   target to transparent and drawing every layer over the ones below, and the target's
@@ -330,11 +349,11 @@ impl Canvas {
     ///
     /// Fails if the target's size is not the view's, if the view shows more outlines than the
     /// canvas holds, or if the device cannot make its buffers.
-    pub fn render(
+    pub fn render_pages<P: Borrow<Program>>(
         &mut self,
         encoder: &mut CommandEncoder<'_>,
         target: &mut ViewTarget,
-        program: &Program,
+        pages: &[P],
         view: &View,
     ) -> Result<bool> {
         if target.extent() != view.extent {
@@ -344,21 +363,22 @@ impl Canvas {
                 target.extent()
             )));
         }
-        if target.shown == Some((program.revision(), *view)) {
+        if target.shown == Some(*view) && target.frame.gathered(pages) {
             return Ok(false);
         }
+        target.shown = None;
         self.store.begin();
         self.strokes.begin();
         if target
             .frame
-            .build(program, view, &mut self.store, &mut self.strokes)
+            .build(pages, view, &mut self.store, &mut self.strokes)
             .is_err()
         {
             // Room for this view alone: what others kept is prepared again when they change.
             self.store.clear();
             if target
                 .frame
-                .build(program, view, &mut self.store, &mut self.strokes)
+                .build(pages, view, &mut self.store, &mut self.strokes)
                 .is_err()
             {
                 return Err(Error::InvalidArgument(
@@ -410,7 +430,7 @@ impl Canvas {
             },
         }
         .script(&frame.script)?;
-        target.shown = Some((program.revision(), *view));
+        target.shown = Some(*view);
         self.store.stats.rendered += 1;
         Ok(true)
     }

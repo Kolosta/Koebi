@@ -1,8 +1,9 @@
-//! [`Frame`]: what one view of a program draws, built on the CPU for the GPU and for the
-//! reference alike.
+//! [`Frame`]: what one view of a document's pages draws, built on the CPU for the GPU and for
+//! the reference alike.
 //!
-//! - **The script**, kept while the program's revision is the same: the program's steps walked
-//!   into layers to draw and the groups that composite them ([`Op`]). A merge that blends one
+//! - **The script**, kept while the pages' programs keep their revisions: each page's
+//!   background at its place, then its steps, walked into layers to draw and the groups that
+//!   composite them ([`Op`]). A merge that blends one
 //!   of its layers in another mode than Normal draws in a group of its own, so that a blend
 //!   reaches only what lies below it in its merge; a layer drawn at an opacity, or in another
 //!   mode, gets a group too, unless it is a single draw at an opacity, which its color takes. A
@@ -12,9 +13,9 @@
 //!   [`CellStore`]. Strokes in pixels are outlined at the view's zoom level by
 //!   [`ViewStrokes`].
 
-use std::sync::Arc;
-
+use std::borrow::Borrow;
 use std::ops::Range;
+use std::sync::Arc;
 
 use koebi_core::Extent;
 use koebi_doc::eval::{Draw, Lattice, Program, Step, StepCoverage, StepId, ViewStroke};
@@ -48,12 +49,14 @@ pub(crate) struct CellInstance {
 unsafe impl Pod for CellInstance {}
 const _: () = assert!(size_of::<CellInstance>() == 64);
 
-/// The layers and instances of one view of a program. Kept from render to render: its storage
-/// stays, and its layers while the program's revision does.
+/// The layers and instances of one view of a document's pages. Kept from render to render: its
+/// storage stays, and its layers while the pages' revisions do.
 #[derive(Debug, Default)]
 pub(crate) struct Frame {
-    /// The revision of the program the layers come from.
-    revision: Option<u64>,
+    /// The revisions of the programs the layers come from, in order.
+    revisions: Vec<u64>,
+    /// Where each page's layers start, and the bounds its content shows in when it clips.
+    clips: Vec<(usize, Option<Rect>)>,
     /// The layers, in the order the script draws them.
     layers: Vec<Layer>,
     /// The layers of the patterns' motifs, mapped by their lattices' motif transforms.
@@ -73,8 +76,8 @@ pub(crate) struct Frame {
     open: Vec<(usize, TextureRegion)>,
     /// The zoom level its strokes in pixels were last outlined at.
     level: Option<Level>,
-    /// The outline of the page's background, and the size it was made for.
-    page: Option<(Vector, Arc<Contours>)>,
+    /// The outlines of the pages' backgrounds, and the bounds each was made for.
+    pages: Vec<(Rect, Arc<Contours>)>,
     /// One instance per cell shown, in drawing order.
     pub(crate) instances: Vec<CellInstance>,
     /// The view of the last build.
@@ -86,22 +89,31 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    /// The instances of `program` seen by `view`, their cells taken from `store` or prepared
-    /// into it, the outlines of strokes in pixels from `strokes`. Each instance covers the part
-    /// of its cell's square that lies within the view and within a pixel of its outline's
-    /// bounds: past those, the outline covers nothing.
+    /// Whether its layers come from `pages`, revision for revision.
+    pub(crate) fn gathered<P: Borrow<Program>>(&self, pages: &[P]) -> bool {
+        self.revisions.len() == pages.len()
+            && self
+                .revisions
+                .iter()
+                .zip(pages)
+                .all(|(revision, page)| *revision == page.borrow().revision())
+    }
+
+    /// The instances of `pages` seen by `view`, page after page, their cells taken from `store`
+    /// or prepared into it, the outlines of strokes in pixels from `strokes`. Each instance
+    /// covers the part of its cell's square that lies within the view and within a pixel of its
+    /// outline's bounds: past those, the outline covers nothing.
     ///
     /// Fails when the store has no room for the cells; the instances are then incomplete.
-    pub(crate) fn build(
+    pub(crate) fn build<P: Borrow<Program>>(
         &mut self,
-        program: &Program,
+        pages: &[P],
         view: &View,
         store: &mut CellStore,
         strokes: &mut ViewStrokes,
     ) -> Result<(), Full> {
-        if self.revision != Some(program.revision()) {
-            self.gather(program);
-            self.revision = Some(program.revision());
+        if !self.gathered(pages) {
+            self.gather(pages);
         }
         self.instances.clear();
         self.ranges.clear();
@@ -118,7 +130,15 @@ impl Frame {
         self.level = Some(level);
         let count =
             |instances: &Vec<CellInstance>| u32::try_from(instances.len()).unwrap_or(u32::MAX);
-        for layer in &self.layers {
+        let mut clip = None;
+        let mut clips = self.clips.iter().peekable();
+        for (index, layer) in self.layers.iter().enumerate() {
+            while let Some(&&(first, page)) = clips.peek()
+                && first <= index
+            {
+                clip = page;
+                clips.next();
+            }
             let start = count(&self.instances);
             if let Layer::Pattern {
                 motifs,
@@ -152,6 +172,7 @@ impl Frame {
                         rule: FillRule::NonZero,
                         bounds: *bounds,
                         object: *object,
+                        clip,
                     });
                 }
                 self.ranges.push(start..count(&self.instances));
@@ -189,6 +210,7 @@ impl Frame {
                     rule,
                     bounds,
                     object,
+                    clip,
                 });
             }
             emit(
@@ -277,45 +299,49 @@ impl Frame {
         self.index.pick(&self.drawn, &view, pixel, tolerance)
     }
 
-    /// Walks `program` into layers and the script that draws them: its page's background, then
-    /// its root.
-    fn gather(&mut self, program: &Program) {
+    /// Walks `pages` into layers and the script that draws them: for each page, its background
+    /// at its place, then its root.
+    fn gather<P: Borrow<Program>>(&mut self, pages: &[P]) {
         self.layers.clear();
         self.motifs.clear();
         self.script.clear();
-        let background = program.background();
-        if background.a > 0.0 {
-            let size = program.size();
-            let page = match &self.page {
-                Some((made_for, page)) if *made_for == size => Arc::clone(page),
-                _ => {
-                    let page = Arc::new(
-                        Path::rectangle(Rect::new(
-                            Point::new(0.0, 0.0),
-                            Point::new(size.x, size.y),
-                        ))
-                        .contours(),
-                    );
-                    self.page = Some((size, Arc::clone(&page)));
-                    page
-                }
-            };
-            self.layers.push(Layer::Fill {
-                outline: page,
-                rule: FillRule::NonZero,
-                color: premultiplied(background, 1.0),
-                object: None,
-            });
-            self.script.push(Op::Draw(0));
-        }
-        if let Some(root) = program.root() {
-            Walk {
-                program,
-                layers: &mut self.layers,
-                motifs: &mut self.motifs,
-                script: &mut self.script,
+        self.clips.clear();
+        self.revisions.clear();
+        // The outlines of pages no longer shown go; those still shown are kept.
+        self.pages
+            .retain(|(bounds, _)| pages.iter().any(|page| page.borrow().bounds() == *bounds));
+        for page in pages {
+            let program = page.borrow();
+            self.revisions.push(program.revision());
+            self.clips.push((self.layers.len(), program.clip()));
+            let background = program.background();
+            if background.a > 0.0 {
+                let bounds = program.bounds();
+                let kept = self.pages.iter().find(|(made_for, _)| *made_for == bounds);
+                let outline = if let Some((_, outline)) = kept {
+                    Arc::clone(outline)
+                } else {
+                    let outline = Arc::new(Path::rectangle(bounds).contours());
+                    self.pages.push((bounds, Arc::clone(&outline)));
+                    outline
+                };
+                self.script.push(Op::Draw(self.layers.len()));
+                self.layers.push(Layer::Fill {
+                    outline,
+                    rule: FillRule::NonZero,
+                    color: premultiplied(background, 1.0),
+                    object: None,
+                });
             }
-            .step(root, 0, false);
+            if let Some(root) = program.root() {
+                Walk {
+                    program,
+                    layers: &mut self.layers,
+                    motifs: &mut self.motifs,
+                    script: &mut self.script,
+                }
+                .step(root, 0, false);
+            }
         }
     }
 }
@@ -905,7 +931,7 @@ mod tests {
 
     fn script_of(program: &Program) -> (Vec<Op>, Vec<f32>) {
         let mut frame = Frame::default();
-        frame.gather(program);
+        frame.gather(core::slice::from_ref(program));
         let alphas = frame.layers.iter().map(|layer| layer.color()[3]).collect();
         (frame.script, alphas)
     }

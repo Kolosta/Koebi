@@ -292,10 +292,10 @@ impl KoebiApp {
                         .content
                         .document
                         .preview_zone()
-                        .and_then(|(zone, program)| {
+                        .and_then(|(zone, pages)| {
                             Some(PreviewRequest {
                                 view: preview::view_of(zone)?,
-                                program,
+                                pages,
                                 readback: None,
                                 failed: false,
                             })
@@ -802,7 +802,7 @@ impl KoebiApp {
         // The document the window's viewports show, evaluated again only where it changed, with
         // the selection's contours on top.
         let style = SelectionStyle::resolve(&interface.design);
-        let program = interface.content.document.shown_program(style);
+        let pages = interface.content.document.shown_pages(style);
         // The preview a save waits for, drawn in its window's frame.
         let preview = saving
             .as_mut()
@@ -815,7 +815,7 @@ impl KoebiApp {
                 &shown.scene,
                 scale_factor,
                 &mut shown.views,
-                program.as_deref(),
+                pages,
                 preview,
             )
         };
