@@ -96,6 +96,7 @@ msgstr ""
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/editors/viewport.rs
 msgid "Viewport"
 msgstr ""
@@ -436,6 +437,7 @@ msgid "Cube"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
 msgid "Object"
@@ -570,6 +572,120 @@ msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Add"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid ""
+"Opens the Add menu where the pointer is: shapes and curves, "
+"added at the 2D cursor."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Rectangle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Ellipse"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Triangle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Bézier"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Bézier Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "NURBS Path"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "NURBS Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Poly Line"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Add rectangle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Add ellipse"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Add triangle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add Bézier curve"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add Bézier circle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add NURBS path"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add NURBS circle"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add poly line"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Shapes"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Curves"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Whole Page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Zone…"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Define Preview"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
@@ -751,22 +867,7 @@ msgid "Rename"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Whole Page"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Zone…"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
 msgid "Custom…"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Define Preview"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
@@ -1120,11 +1221,6 @@ msgstr ""
 #: apps/koebi/src/settings/customisation/components.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Disabled"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Add"
 msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
@@ -1577,11 +1673,6 @@ msgstr ""
 
 #: apps/koebi/src/operations.rs
 msgid "Redone: {step}."
-msgstr ""
-
-#: apps/koebi/src/operations.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
 msgstr ""
 
 #: apps/koebi/src/settings/accessibility.rs
@@ -2055,10 +2146,6 @@ msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Pivot Point"
-msgstr ""
-
-#: apps/koebi/src/settings/icons.rs
-msgid "Shapes"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
@@ -2941,30 +3028,6 @@ msgid ""
 "Draws the shape across the box from the press to the pointer: "
 "Shift makes it a square, Alt draws it from its center. A click "
 "adds it at its preset size."
-msgstr ""
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Add rectangle"
-msgstr ""
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Add ellipse"
-msgstr ""
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Add triangle"
-msgstr ""
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Rectangle"
-msgstr ""
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Ellipse"
-msgstr ""
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Triangle"
 msgstr ""
 
 #: apps/koebi/src/tools/shape.rs

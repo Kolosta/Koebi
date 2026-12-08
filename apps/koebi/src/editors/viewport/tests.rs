@@ -969,6 +969,20 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     check(&mut harness, "a shape held still while it is drawn");
     harness.button(MouseButton::Left, false);
     harness.frame();
+    // The Add menu, then the Object menu, open over the canvas.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(harness.view.adding.is_open());
+    check(&mut harness, "the Add menu");
+    harness.press(Key::Escape);
+    harness.frame();
+    click_at(&mut harness, Vec2::new(300.0, 200.0), MouseButton::Right);
+    assert!(harness.view.context.is_open());
+    check(&mut harness, "the context menu");
+    harness.press(Key::Escape);
+    harness.frame();
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -1105,31 +1119,131 @@ fn escape_leaves_the_preview_zone_as_it_was() {
     assert!(!harness.view.zone.is_editing());
 }
 
-#[test]
-fn the_canvas_context_menu_defines_the_preview() {
-    let mut harness = Harness::new();
-    harness.move_to(Vec2::new(300.0, 200.0));
-    harness.frame();
-    // A right click opens the menu; the keyboard goes into Define Preview.
-    harness.button(MouseButton::Right, true);
-    harness.frame();
-    harness.button(MouseButton::Right, false);
-    harness.frame();
-    for key in [Key::Down, Key::Right] {
+/// Goes through the open menu `state` reads along `path`: down to each item, Right into each
+/// submenu, then Enter on the last item; a frame each.
+fn choose_in(harness: &mut Harness, state: fn(&View) -> Option<usize>, path: &[usize]) {
+    for (depth, &item) in path.iter().enumerate() {
+        for _ in 0..16 {
+            if state(&harness.view) == Some(item) {
+                break;
+            }
+            harness.press(Key::Down);
+            harness.frame();
+        }
+        assert_eq!(state(&harness.view), Some(item), "at depth {depth}");
+        let key = if depth + 1 == path.len() {
+            Key::Enter
+        } else {
+            Key::Right
+        };
         harness.press(key);
         harness.frame();
     }
-    // Whole Page: at once.
-    harness.press(Key::Enter);
-    harness.frame();
+}
+
+/// A right click at `at` on the canvas, then the context menu's item at `path`.
+fn context_menu(harness: &mut Harness, at: Vec2, path: &[usize]) {
+    click_at(harness, at, MouseButton::Right);
+    assert!(harness.view.context.is_open());
+    choose_in(harness, |view| view.context.highlighted(), path);
+    assert!(!harness.view.context.is_open());
+}
+
+#[test]
+fn the_canvas_context_menu_defines_the_preview() {
+    let mut harness = Harness::new();
+    // Nothing selected: the Viewport menu; Define Preview ▸ Whole Page, at once.
+    context_menu(&mut harness, Vec2::new(300.0, 200.0), &[7, 0]);
     assert_eq!(harness.chosen, Some(PreviewZone::FirstPage));
-    assert!(!harness.view.zone.is_menu_open());
     // A right click on a ruler opens nothing: the menu is the canvas's.
     harness.move_to(Vec2::new(300.0, 6.0));
     harness.frame();
     harness.button(MouseButton::Right, true);
     harness.frame();
-    assert!(!harness.view.zone.is_menu_open());
+    assert!(!harness.view.context.is_open());
+    harness.button(MouseButton::Right, false);
+    harness.frame();
+    // Zone… starts the zone tool.
+    context_menu(&mut harness, Vec2::new(300.0, 200.0), &[7, 1]);
+    assert!(harness.view.zone.is_editing());
+    harness.press(Key::Escape);
+    harness.frame();
+}
+
+#[test]
+fn the_add_menu_adds_shapes_and_curves_at_the_2d_cursor() {
+    let mut harness = Harness::new();
+    cursor_2d::place(&mut harness.session, Point::new(60.0, 40.0));
+    harness.move_to(harness.area().center());
+    harness.frame();
+    // Shift+A opens the menu where the pointer is: the shapes, then the curves.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(harness.view.adding.is_open());
+    choose_in(&mut harness, |view| view.adding.highlighted(), &[6]);
+    assert!(!harness.view.adding.is_open());
+    // A Bézier circle on the cursor, stroked and not filled, selected alone, one step.
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let object = objects[0];
+    assert_eq!(local_of(&harness, object).location, Vector::new(60.0, 40.0));
+    let document = harness.session.document();
+    let style = koebi_doc::ops::style_of(document, object).unwrap();
+    assert_eq!(style.fill, None);
+    assert_eq!(
+        style.stroke,
+        koebi_doc::session::DefaultStyle::default().stroke
+    );
+    assert_eq!(document.selection().objects(), [object]);
+    assert_eq!(
+        document.undo_labels().collect::<Vec<_>>(),
+        ["Add Bézier circle"]
+    );
+    // Over the palette, Shift+A opens nothing.
+    let palette = palette::rect(harness.area(), Mode::Object, harness.style().palette);
+    harness.move_to(palette.center());
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(!harness.view.adding.is_open());
+}
+
+#[test]
+fn the_context_menu_adds_selects_moves_the_cursor_and_deletes() {
+    let mut harness = Harness::new();
+    let at = harness.area().center();
+    // Nothing selected, the Viewport menu: Add ▸ Rectangle, on the page's middle as the cursor
+    // was never placed.
+    context_menu(&mut harness, at, &[1, 1]);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let rectangle = objects[0];
+    assert_eq!(
+        local_of(&harness, rectangle).location,
+        Vector::new(148.5, 105.0)
+    );
+    assert_eq!(harness.session.selection().objects(), [rectangle]);
+    // Something selected, the Object menu: Deselect All.
+    context_menu(&mut harness, at, &[4]);
+    assert!(harness.session.selection().is_empty());
+    // The Viewport menu again: Select All.
+    context_menu(&mut harness, at, &[3]);
+    assert_eq!(harness.session.selection().objects(), [rectangle]);
+    // The Object menu: Cursor to Selected, then Delete.
+    context_menu(&mut harness, at, &[8]);
+    let cursor = harness.session.context().cursor;
+    assert!(cursor.placed);
+    assert!(same_point(cursor.position, Point::new(148.5, 105.0)));
+    context_menu(&mut harness, at, &[5]);
+    assert_eq!(path_objects(&harness).len(), 0);
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Add rectangle", "Select", "Select", "Delete"]
+    );
 }
 
 /// The world bounds of what the program draws for `object`.
@@ -1515,12 +1629,12 @@ fn shift_and_the_right_button_place_the_cursor_under_any_tool() {
         harness.under(to)
     ));
     // The canvas's context menu stays closed, and a right click alone still opens it.
-    assert!(!harness.view.zone.is_menu_open());
+    assert!(!harness.view.context.is_open());
     harness.button(MouseButton::Right, true);
     harness.frame();
     harness.button(MouseButton::Right, false);
     harness.frame();
-    assert!(harness.view.zone.is_menu_open());
+    assert!(harness.view.context.is_open());
 }
 
 #[test]
@@ -2041,7 +2155,7 @@ fn pages_show_their_names_above_them_and_a_press_on_one_activates_its_page() {
     // A right click on a name opens the Page menu, not the canvas's.
     click_at(&mut harness, name.center(), MouseButton::Right);
     assert!(harness.view.pages.is_menu_open());
-    assert!(!harness.view.zone.is_menu_open());
+    assert!(!harness.view.context.is_open());
 }
 
 #[test]
@@ -2481,7 +2595,7 @@ fn a_right_click_on_the_shape_tool_lists_its_variants() {
     click_at(&mut harness, button.center(), MouseButton::Right);
     assert!(harness.view.palette.is_menu_open());
     // The canvas's context menu leaves the palette alone.
-    assert!(!harness.view.zone.is_menu_open());
+    assert!(!harness.view.context.is_open());
     // The menu opens on the variant in use; down to the ellipse.
     for _ in 0..4 {
         if harness.view.palette.menu_item() == Some(1) {
@@ -2550,4 +2664,59 @@ fn the_shape_tool_drawing_and_its_palette_golden() {
     harness.press(Key::Escape);
     harness.frame();
     gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn the_add_menu_and_the_object_menu_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_add_menu_and_the_object_menu_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let (selected, _) = with_a_selected_rectangle();
+    let mut harness = Harness::sized(Vec2::new(480.0, 400.0));
+    harness.session = selected.session;
+    harness.generation += 1;
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    harness.frame();
+    // Shift+A, beside the rectangle: the shapes, then the curves.
+    let at = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(265.0, 40.0));
+    harness.move_to(at);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(harness.view.adding.is_open());
+    assert_golden(&offscreen.settled(&mut harness), "viewport_add_menu");
+    harness.press(Key::Escape);
+    harness.frame();
+    // A right click with the rectangle selected: the Object menu.
+    click_at(&mut harness, at, MouseButton::Right);
+    assert!(harness.view.context.is_open());
+    assert_golden(&offscreen.settled(&mut harness), "viewport_object_menu");
+    harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn a_key_pressed_right_after_a_drag_reaches_the_canvas() {
+    // Shift+A the frame after the release opens the Add menu, whatever the drag was.
+    let tools: [&'static dyn Tool; 2] = [&tools::shape::SHAPE_TOOL, &tools::select::SELECT_TOOL];
+    for (tool, from) in tools.into_iter().zip([Vec2::ZERO, Vec2::new(0.0, 120.0)]) {
+        let mut harness = Harness::new();
+        tools::choose(&mut harness.session, tool);
+        let from = harness.area().center() - Vec2::new(100.0, 80.0) + from;
+        drag_to(&mut harness, from, from + Vec2::new(60.0, 40.0), 2);
+        harness.button(MouseButton::Left, false);
+        harness.frame();
+        harness.hold(Modifiers::LEFT_SHIFT);
+        harness.press(Key::A);
+        harness.frame();
+        harness.hold(Modifiers::NONE);
+        assert!(harness.view.adding.is_open(), "{}", tool.id());
+    }
 }

@@ -10,13 +10,12 @@ use koebi_core::input::Key;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::file::PreviewZone;
 use koebi_geom::{Point, Vector};
-use koebi_i18n::{n_, tr};
+use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
 use koebi_render::RectPrimitive;
-use koebi_ui::{MenuItem, MenuState, PointerButton, Ui, WidgetId};
+use koebi_ui::{PointerButton, Ui};
 
 use super::View;
-use crate::tools::Blocked;
 
 /// The zone tool, while it runs: its keys apply wherever the pointer is.
 pub(crate) const PREVIEW_ZONE: Context = Context::new("preview-zone");
@@ -86,10 +85,9 @@ struct Edit {
     drag: Option<Drag>,
 }
 
-/// A viewport's context menu and zone tool.
+/// A viewport's zone tool.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ZoneTool {
-    menu: MenuState,
     edit: Option<Edit>,
 }
 
@@ -99,22 +97,6 @@ fn ordered(rect: koebi_geom::Rect) -> koebi_geom::Rect {
         Point::new(rect.min.x.min(rect.max.x), rect.min.y.min(rect.max.y)),
         Point::new(rect.min.x.max(rect.max.x), rect.min.y.max(rect.max.y)),
     )
-}
-
-/// What the context menu's *Define Preview* items define.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Defined {
-    WholePage,
-    Zone,
-}
-
-/// What the context menu's item at `path` defines, if anything.
-fn defined(path: &[usize]) -> Option<Defined> {
-    match path {
-        [0, 0] => Some(Defined::WholePage),
-        [0, 1] => Some(Defined::Zone),
-        _ => None,
-    }
 }
 
 /// The zone a new edit starts from: the document's own rectangle, or 60 % of `page` around its
@@ -140,7 +122,7 @@ impl ZoneTool {
     }
 
     /// Starts the zone tool from the document's zone `current`, or from the middle of `page`
-    /// (the Page menu's *Define Preview ▸ Zone…*).
+    /// (*Define Preview ▸ Zone…* of the canvas's context menu or of the Page menu).
     pub(super) fn start_on(&mut self, current: PreviewZone, page: koebi_geom::Rect) {
         self.start(seed(current, page));
     }
@@ -177,59 +159,6 @@ impl ZoneTool {
         (0, 1),
         (1, 1),
     ];
-
-    /// The canvas's context menu: opened by a secondary press on `area` away from what lies
-    /// over it (`blocked`: the palette and the pages' names, which have their own), kept inside
-    /// `window`. Returns the zone chosen: the whole
-    /// page, at once; or a zone, once the tool keeps it ([`ZoneTool::edit`]).
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "where the menu opens, and what its items define"
-    )]
-    pub(crate) fn menu(
-        &mut self,
-        ui: &mut Ui<'_>,
-        id: WidgetId,
-        area: Rect,
-        blocked: Blocked<'_>,
-        window: Rect,
-        page: Option<koebi_geom::Rect>,
-        current: PreviewZone,
-    ) -> Option<PreviewZone> {
-        // Shift and the right button place the 2D cursor instead; what lies over the canvas
-        // (the palette, the pages' names) has menus of its own.
-        if !self.is_editing()
-            && ui.pointer_is_free()
-            && !ui.triggered(&super::PLACE_CURSOR)
-            && let Some(point) = ui
-                .button_press_position(PointerButton::Secondary)
-                .filter(|point| area.contains(*point) && !blocked.contains(*point))
-        {
-            self.menu.open_at_pointer(point);
-        }
-        let define = [
-            MenuItem::action(tr("Whole Page")),
-            MenuItem::action(tr("Zone\u{2026}")).enabled(page.is_some()),
-        ];
-        let items = [MenuItem::submenu(tr("Define Preview"), &define)];
-        let choice = ui.menu(id.with(300), &mut self.menu, &items, window)?;
-        match defined(choice.path()) {
-            Some(Defined::WholePage) => Some(PreviewZone::FirstPage),
-            Some(Defined::Zone) => {
-                if let Some(page) = page {
-                    self.start(seed(current, page));
-                }
-                None
-            }
-            None => None,
-        }
-    }
-
-    /// Whether the canvas's context menu is open.
-    #[cfg(test)]
-    pub(crate) fn is_menu_open(&self) -> bool {
-        self.menu.is_open()
-    }
 
     /// The zone tool's input over `area`, which `view` shows: drags move and resize the zone;
     /// Enter keeps it (and returns it), Escape leaves the zone as it was.
@@ -376,13 +305,5 @@ mod tests {
         // A resize past a side turns the zone around, its sides kept in order.
         let crossed = koebi_geom::Rect::new(Point::new(5.0, 1.0), Point::new(2.0, 4.0));
         assert_eq!(ordered(crossed).min, Point::new(2.0, 1.0));
-    }
-
-    #[test]
-    fn the_define_preview_items_define_the_page_or_a_zone() {
-        assert_eq!(defined(&[0, 0]), Some(Defined::WholePage));
-        assert_eq!(defined(&[0, 1]), Some(Defined::Zone));
-        assert_eq!(defined(&[0]), None);
-        assert_eq!(defined(&[1, 0]), None);
     }
 }

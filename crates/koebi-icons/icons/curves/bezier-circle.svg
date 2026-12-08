@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The Add menu's Bézier circle: a circle through its four anchors. -->
+  <circle class="ds-secondary" cx="480" cy="-480" r="300" fill="none" stroke="#9c9c9c" stroke-width="64"/>
+  <circle class="ds-primary" cx="480" cy="-780" r="80"/>
+  <circle class="ds-primary" cx="780" cy="-480" r="80"/>
+  <circle class="ds-primary" cx="480" cy="-180" r="80"/>
+  <circle class="ds-primary" cx="180" cy="-480" r="80"/>
+</svg>

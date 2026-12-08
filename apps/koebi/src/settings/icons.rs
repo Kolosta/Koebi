@@ -93,6 +93,7 @@ fn category_title(category: &str) -> &str {
         "actions" => tr("Actions"),
         "app" => tr("Application"),
         "cursors" => tr("Cursors"),
+        "curves" => tr("Curves"),
         "editors" => tr("Editors"),
         "input" => tr("Input"),
         "interface" => tr("Interface"),
@@ -477,6 +478,14 @@ fn constant_of(icon: IconId) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_category_of_icons_has_a_title() {
+        for icon in IconId::all() {
+            let category = icon.category();
+            assert_ne!(category_title(category), category, "{}", icon.name());
+        }
+    }
 
     #[test]
     fn the_page_shows_every_icon_and_the_preview_of_the_one_picked() {

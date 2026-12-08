@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The Add menu's NURBS path: a smooth curve within its four control points. -->
+  <path class="ds-secondary" d="M160 -320C300 -620 420 -620 480 -480C540 -340 660 -340 800 -640" fill="none" stroke="#9c9c9c" stroke-width="64" stroke-linecap="round"/>
+  <rect class="ds-primary" x="90" y="-390" width="140" height="140"/>
+  <rect class="ds-primary" x="300" y="-790" width="140" height="140"/>
+  <rect class="ds-primary" x="520" y="-310" width="140" height="140"/>
+  <rect class="ds-primary" x="730" y="-710" width="140" height="140"/>
+</svg>

@@ -299,7 +299,9 @@ fn start(
 /// Keeps `drag` going this frame; `None` once it ended.
 fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<Drag> {
     let held = ui.input().is_button_down(PointerButton::Primary);
-    let end = ui.operation();
+    // The release ends a drag without asking for the operation's keys: they would hold the
+    // keyboard in the next frame.
+    let end = if held { ui.operation() } else { None };
     match drag {
         Drag::Box { from, to, extend } => {
             let to = ui.pointer().unwrap_or(to);

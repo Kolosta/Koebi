@@ -96,6 +96,7 @@ msgstr "ワークスペース"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/editors/viewport.rs
 msgid "Viewport"
 msgstr "ビューポート"
@@ -435,6 +436,7 @@ msgid "Cube"
 msgstr "立方体"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
 msgid "Object"
@@ -570,6 +572,120 @@ msgstr "全体を表示"
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
 msgstr "シーンのすべてのフレームが見えるようにズームします。"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Add"
+msgstr "追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid ""
+"Opens the Add menu where the pointer is: shapes and curves, "
+"added at the 2D cursor."
+msgstr "ポインターの位置に追加メニューを開きます：図形とカーブを2Dカーソルに追加します。"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Rectangle"
+msgstr "長方形"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Ellipse"
+msgstr "楕円"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Triangle"
+msgstr "三角形"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Bézier"
+msgstr "ベジェ"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Bézier Circle"
+msgstr "ベジェ円"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "NURBS Path"
+msgstr "NURBSパス"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "NURBS Circle"
+msgstr "NURBS円"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Poly Line"
+msgstr "ポリライン"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Add rectangle"
+msgstr "長方形を追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Add ellipse"
+msgstr "楕円を追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Add triangle"
+msgstr "三角形を追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add Bézier curve"
+msgstr "ベジェカーブを追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add Bézier circle"
+msgstr "ベジェ円を追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add NURBS path"
+msgstr "NURBSパスを追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add NURBS circle"
+msgstr "NURBS円を追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Add poly line"
+msgstr "ポリラインを追加"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Shapes"
+msgstr "シェイプ"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Curves"
+msgstr "カーブ"
+
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "選択"
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Whole Page"
+msgstr "ページ全体"
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Zone…"
+msgstr "範囲…"
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Define Preview"
+msgstr "プレビューを設定"
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Set fill"
@@ -750,23 +866,8 @@ msgid "Rename"
 msgstr "名前を変更"
 
 #: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Whole Page"
-msgstr "ページ全体"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Zone…"
-msgstr "範囲…"
-
-#: apps/koebi/src/editors/viewport/pages.rs
 msgid "Custom…"
 msgstr "カスタム…"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Define Preview"
-msgstr "プレビューを設定"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Resize"
@@ -1121,11 +1222,6 @@ msgstr "スカルプト"
 #: apps/koebi/src/settings/icons.rs
 msgid "Disabled"
 msgstr "無効"
-
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Add"
-msgstr "追加"
 
 #: apps/koebi/src/gallery/buttons.rs
 msgid "Ctrl"
@@ -1578,11 +1674,6 @@ msgstr "取り消し：{step}。"
 #: apps/koebi/src/operations.rs
 msgid "Redone: {step}."
 msgstr "やり直し：{step}。"
-
-#: apps/koebi/src/operations.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr "選択"
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -2067,10 +2158,6 @@ msgstr "トランスフォーム座標系"
 #: apps/koebi/src/settings/icons.rs
 msgid "Pivot Point"
 msgstr "ピボットポイント"
-
-#: apps/koebi/src/settings/icons.rs
-msgid "Shapes"
-msgstr "シェイプ"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Text"
@@ -2953,30 +3040,6 @@ msgid ""
 "Shift makes it a square, Alt draws it from its center. A click "
 "adds it at its preset size."
 msgstr "押した位置からポインターまでの枠に図形を描きます：Shift で正方形に、Alt で中心から描きます。クリックすると既定のサイズで追加します。"
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Add rectangle"
-msgstr "長方形を追加"
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Add ellipse"
-msgstr "楕円を追加"
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Add triangle"
-msgstr "三角形を追加"
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Rectangle"
-msgstr "長方形"
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Ellipse"
-msgstr "楕円"
-
-#: apps/koebi/src/tools/shape.rs
-msgid "Triangle"
-msgstr "三角形"
 
 #: apps/koebi/src/tools/shape.rs
 #: crates/koebi-ui/src/widgets/theme_card.rs
