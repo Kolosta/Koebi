@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The Add menu's poly line: straight segments between its points. -->
+  <polyline class="ds-secondary" points="160,-260 380,-680 580,-360 800,-720" fill="none" stroke="#9c9c9c" stroke-width="64" stroke-linejoin="round"/>
+  <circle class="ds-primary" cx="160" cy="-260" r="80"/>
+  <circle class="ds-primary" cx="380" cy="-680" r="80"/>
+  <circle class="ds-primary" cx="580" cy="-360" r="80"/>
+  <circle class="ds-primary" cx="800" cy="-720" r="80"/>
+</svg>

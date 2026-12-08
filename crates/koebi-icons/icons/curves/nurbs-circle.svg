@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The Add menu's NURBS circle: a circle within the square of its control points. The
+       points' edges stay off the middles of pixels at 16, 20, 24 and 32 pixels, where drivers
+       round ties apart. -->
+  <circle class="ds-secondary" cx="480" cy="-480" r="270" fill="none" stroke="#9c9c9c" stroke-width="64"/>
+  <rect class="ds-primary" x="130" y="-830" width="120" height="120"/>
+  <rect class="ds-primary" x="710" y="-830" width="120" height="120"/>
+  <rect class="ds-primary" x="710" y="-250" width="120" height="120"/>
+  <rect class="ds-primary" x="130" y="-250" width="120" height="120"/>
+</svg>

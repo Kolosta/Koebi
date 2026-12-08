@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The Add menu's Bézier curve: an S curve between its two anchors. -->
+  <path class="ds-secondary" d="M200 -280C200 -620 760 -340 760 -680" fill="none" stroke="#9c9c9c" stroke-width="64" stroke-linecap="round"/>
+  <circle class="ds-primary" cx="200" cy="-240" r="90"/>
+  <circle class="ds-primary" cx="760" cy="-720" r="90"/>
+</svg>

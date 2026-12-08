@@ -17,6 +17,9 @@
 //!   each ruler ([`rulers`]) and their unit, the 2D cursor).
 //! - **The pages** ([`pages`]): each one's frame and name, the active page's in their own
 //!   color; a name activates, moves, renames its page and opens the Page menu.
+//! - **Menus over the canvas:** the Add menu (Shift+A, [`add`]) adds shapes and curves at the
+//!   2D cursor; the right button opens the context menu of the mode and the selection
+//!   ([`context`]).
 
 use std::time::Duration;
 
@@ -33,7 +36,8 @@ use koebi_input::{
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
 use koebi_ui::{
-    Amount, BarLayout, CursorGlyph, PieItem, PieState, PointerButton, Ui, VirtualCursor, WidgetId,
+    Amount, BarLayout, CursorGlyph, MenuState, PieItem, PieState, PointerButton, Ui, VirtualCursor,
+    WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -51,6 +55,8 @@ use snap_pie::{Around, PIE, SNAP_PIE};
 
 use crate::transform::{self, Change};
 
+mod add;
+mod context;
 pub(crate) mod header;
 pub(crate) mod modal;
 mod pages;
@@ -309,6 +315,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &TOGGLE_RULERS,
         &TOGGLE_GRID,
         &PLACE_CURSOR,
+        &add::ADD,
     ],
 };
 
@@ -535,6 +542,10 @@ pub(crate) struct View {
     placing: Option<Placing>,
     /// The pages' names, their menu and what they do.
     pages: Pages,
+    /// The canvas's context menu.
+    context: context::ContextMenu,
+    /// The Add menu (Shift+A).
+    adding: MenuState,
 }
 
 impl Default for View {
@@ -561,6 +572,8 @@ impl Default for View {
             pie: PieState::new(),
             placing: None,
             pages: Pages::default(),
+            context: context::ContextMenu::default(),
+            adding: MenuState::new(),
         }
     }
 }
@@ -835,6 +848,14 @@ pub(crate) fn show(
                     let framed = (shown.page, all_pages(shown.pages));
                     handle_input(ui, rect, area, view, &style, framed);
                     snap(ui, area, palette_rect, view, &style, &mut shown);
+                    // Shift+A opens the Add menu where the pointer is.
+                    if ui.triggered(&add::ADD)
+                        && let Some(pointer) = ui
+                            .pointer()
+                            .filter(|point| area.contains(*point) && !palette_rect.contains(*point))
+                    {
+                        view.adding.open_at_pointer(pointer);
+                    }
                     // A transform takes its keys from the frame it starts.
                     let blocked = Blocked {
                         palette: palette_rect,
@@ -928,12 +949,22 @@ pub(crate) fn show(
                 PIE[index].run(shown.session, around);
             }
         }
+        // The Add menu, once Shift+A opened it.
+        if let Some(choice) = ui.menu(id.with(7), &mut view.adding, &add::items(), shown.window)
+            && let Some(added) = add::chosen(choice.index())
+        {
+            let middle = shown.page.map_or(Point::ORIGIN, koebi_geom::Rect::center);
+            if let Err(error) = add::add(shown.session, added, middle) {
+                koebi_core::warn!("the Add menu could not add {added:?}: {error:?}");
+            }
+        }
         if chosen.is_none() {
             let blocked = Blocked {
                 palette: palette_rect,
                 names: &view.pages.names,
             };
-            chosen = tool.menu(ui, id, area, blocked, shown.window, shown.page, shown.zone);
+            view.context.open(ui, area, blocked, &tool);
+            chosen = context::show(ui, id, view, &mut tool, &style, &mut shown);
         }
         // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
         if let Some(grip) = view.grip {

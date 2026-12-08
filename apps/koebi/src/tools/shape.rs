@@ -366,17 +366,18 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
         return None;
     };
     let modifiers = ui.input().modifiers();
-    let held = ui.input().is_button_down(PointerButton::Primary);
+    // The release keeps it, without asking for the operation's keys: they would hold the
+    // keyboard in the next frame.
+    if !ui.input().is_button_down(PointerButton::Primary) {
+        drawing.finish(canvas, modifiers.alt());
+        return None;
+    }
     match ui.operation() {
         Some(OperationEnd::Cancelled) => {
             drawing.cancel(canvas);
             return None;
         }
         Some(OperationEnd::Confirmed) => {
-            drawing.finish(canvas, modifiers.alt());
-            return None;
-        }
-        None if !held => {
             drawing.finish(canvas, modifiers.alt());
             return None;
         }
@@ -416,7 +417,7 @@ fn preset(from: Point, centered: bool) -> (Point, Vector) {
 
 /// A triangle filling a box of `size` centered on the origin: its tip in the middle of the
 /// top side, its base the bottom side.
-fn triangle(size: Vector) -> Path {
+pub(crate) fn triangle(size: Vector) -> Path {
     let half = size * 0.5;
     Path {
         subpaths: vec![Subpath {

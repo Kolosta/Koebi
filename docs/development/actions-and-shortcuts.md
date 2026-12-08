@@ -120,6 +120,18 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   keeps it selected, as one step; Escape, Delete or the right button take it away. A
   rectangle and an ellipse stay nodes of their kind (`ops::add_styled_shape`,
   `ops::reshape`); a triangle is a path of three corners.
+- **The Add menu** (Shift+A, `editors/viewport/add.rs`) adds, at the 2D cursor once placed
+  (the active page's middle otherwise), a rectangle, an ellipse or a triangle in the style new
+  objects take, or a curve, stroked and not filled: Bézier, Bézier Circle, NURBS Path, NURBS
+  Circle, Poly Line. Each is 160 × 160 px, selected alone, one step.
+- **The canvas's context menu** (the right button, `editors/viewport/context.rs`) follows the
+  mode and the selection: in Object mode the *Object* menu when something is selected (*Add ▸*,
+  *Select All*, *Deselect All*, *Delete*, *Selection to Cursor*, *Cursor to Selected*), the
+  *Viewport* menu otherwise (*Add ▸*, *Select All*, *Cursor to World Origin*); both end with
+  *Define Preview ▸*. Items that cannot run are dimmed; the palette and the pages' names have
+  menus of their own.
+- **A drag ends at the release** without asking for the operation's keys
+  (`Ui::operation`): asked on that frame, they would hold the keyboard in the next one.
 - **The selection** shows in every Viewport: the document's program with the selected
   objects' contours on top (`selection.rs`), strokes whose widths count the view's pixels,
   which picking never finds; dots at their origins, dashed lines to their parents, and the
