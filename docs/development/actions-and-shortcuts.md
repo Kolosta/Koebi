@@ -96,8 +96,9 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   it in `TOOLS`; the palette shows the tools of the session's mode, and the tool in use is the
   session's last one for the mode, the mode's first otherwise.
 - **Its context** is a zone over the canvas inside its mode's: its keys (the Select tool's
-  click and Shift+click) apply only while it is the tool. Its action (W for Select) lies in
-  the mode's context.
+  click and Shift+click) apply only while it is the tool. Its action lies in the mode's
+  context, or in the Viewport's for a tool of several modes (W for Select, in Object and Edit
+  modes).
 - **The palette** stacks the tools in groups (`Tool::group`), a gap
   (`component.tool-palette.group.gap`) between them.
 - **A multi-tool** lists its variants (`Tool::variants`); the session remembers the one chosen
@@ -208,6 +209,33 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
 - **The redo panel** at the canvas's bottom left holds the last transform's values: changing
   one undoes the transform and does it again with the new value, about the same pivot, as one
   step. It goes once anything else changes the document.
+- **A gesture held still edits nothing:** the change applied last, applied again, is skipped
+  (`Gesture::update`), so the document and what shows it stay as they are.
+
+## Edit mode
+
+Tab over a Viewport's canvas edits the points and handles of the selected paths
+(`elements.rs`, ADR 0032), and goes back to Object mode:
+
+- **The paths edited** are the selected path objects whose geometry is a path
+  (`koebi_doc::ops::edited_paths`); a rectangle or another shape node is not one, and Tab
+  leaves Object mode as it is without any. The header's mode menu reads the same rule.
+- **What shows** in every Viewport: each point, and the handles of the Bézier anchors touched
+  (one of their parts selected) in their kind's color (`edit-handle.free`, `.aligned`,
+  `.mirrored`); the control lines of NURBS curves (`edit-handle.nurbs-hull`). Selected points
+  and handle ends take `edit-handle.selected`, the active element `edit-handle.active`.
+- **The Select tool** picks within `edit-handle.reach` pixels, the nearest handle shown first:
+  a click selects a point or a handle alone and active, Shift+click toggles it as objects
+  toggle (`Selection::toggle_element`), a click over nothing deselects every element; a drag
+  from one moves the selected elements, a box selects the points and handles shown inside it
+  (Shift adds). The objects stay selected.
+- **G, R and S** (the `edit.*` actions, in the `viewport.edit-mode` context) and drags map the
+  selected parts in their path's space (`koebi_geom::map_parts`): a point carries its
+  handles; a handle alone moves its end, and the other handle of its anchor follows its kind:
+  mirrored for a symmetric anchor, opposite at its own length for a smooth one, left for a
+  corner. Individual origins turn and scale each anchor about its own point; the bounding box
+  and the median are the selected parts'; the active element is the pivot of *Active Element*.
+  Moves snap the selected parts onto the drawing and onto the points left in place.
 
 ## Snapping
 

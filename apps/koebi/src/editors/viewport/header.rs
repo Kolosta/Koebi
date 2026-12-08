@@ -23,7 +23,6 @@ mod tests;
 
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
-use koebi_doc::kinds::path_object;
 use koebi_doc::session::{Orientation, Owner, Pivot};
 use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
@@ -226,15 +225,11 @@ fn owner(editor: EditorId) -> Owner {
     Owner((1 << 32) | u64::from(editor.get()))
 }
 
-/// Whether the selection holds a path object: Edit mode edits those.
+/// Whether the selection holds a path Edit mode can edit.
 fn has_paths(session: &Session) -> bool {
-    let graph = session.document().graph();
-    session
-        .selection()
-        .objects()
-        .iter()
-        .filter_map(|object| graph.node(*object))
-        .any(|node| node.kind().id() == path_object::KIND.id)
+    koebi_doc::ops::edited_paths(session.document())
+        .next()
+        .is_some()
 }
 
 /// What the header edits besides the viewport: its editor, the document, the window.

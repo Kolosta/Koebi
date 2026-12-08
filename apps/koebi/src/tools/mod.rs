@@ -38,7 +38,7 @@ use std::sync::Arc;
 use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Program;
-use koebi_doc::session::{DefaultStyle, Owner};
+use koebi_doc::session::{DefaultStyle, Element, Owner};
 use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
 use koebi_input::{ActionDef, Context};
@@ -47,6 +47,7 @@ use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
 use crate::cursor_2d::{Placing, Turning};
+use crate::elements::{AnchorStyle, Edited};
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
@@ -132,6 +133,8 @@ pub(crate) struct ToolStyle {
     pub(crate) snap: SnapStyle,
     /// How the pen draws.
     pub(crate) pen: pen::PenStyle,
+    /// How Edit mode draws and picks points and handles.
+    pub(crate) anchors: AnchorStyle,
 }
 
 /// What a tool works with: the viewport's canvas, its view, and the session.
@@ -158,6 +161,8 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) views: &'a mut CanvasViews,
     /// The session the tool edits.
     pub(crate) session: &'a mut Session,
+    /// The paths Edit mode edits, as the viewport shows them.
+    pub(crate) elements: &'a Edited,
     /// What the tool remembers in this viewport.
     pub(crate) memory: &'a mut ToolMemory,
 }
@@ -211,6 +216,8 @@ pub(crate) struct Press {
     pub(crate) at: Vec2,
     /// What lies there, once the canvas answered.
     pub(crate) found: Option<Picked>,
+    /// The point or handle there, in Edit mode.
+    pub(crate) element: Option<Element>,
 }
 
 /// A drag of a tool.

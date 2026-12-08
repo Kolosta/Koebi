@@ -120,8 +120,8 @@ koebi_design::tokens! {
     /// pixels.
     VIEWPORT_PEN_CLOSE_REACH = "viewport.pen.close-reach": Dimension = px(9.0),
         range(2.0, 32.0);
-    /// Viewport: the side of the points the pen placed, and of its handles' ends.
-    VIEWPORT_PEN_POINT = "viewport.pen.point": Dimension = px(6.0), range(2.0, 16.0);
+    /// Viewport: the side of the points the pen placed, and of its handles' ends: Edit mode's.
+    VIEWPORT_PEN_POINT = "viewport.pen.point": Dimension -> EDIT_HANDLE_POINT;
     /// Viewport: how near a curve of the drawing the pen aims at it while Shift is held, to
     /// trace along it, in logical pixels.
     VIEWPORT_PEN_FOLLOW_REACH = "viewport.pen.follow-reach": Dimension = px(24.0),

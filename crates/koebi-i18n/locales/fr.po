@@ -871,6 +871,30 @@ msgstr ""
 "selon la distance du pointeur à celui-ci."
 
 #: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Moves the selected points and handles with the pointer, until "
+"a click confirms."
+msgstr ""
+"Déplace les points et poignées sélectionnés avec le pointeur, "
+"jusqu'à ce qu'un clic confirme."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Turns the selected points and handles about the pivot point "
+"with the pointer."
+msgstr ""
+"Fait pivoter les points et poignées sélectionnés autour du point "
+"de pivot avec le pointeur."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Scales the selected points and handles about the pivot point, "
+"by the pointer's distance to it."
+msgstr ""
+"Met à l'échelle les points et poignées sélectionnés autour du "
+"point de pivot, selon la distance du pointeur à celui-ci."
+
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Constrain to X"
 msgstr "Contraindre à X"
 
@@ -1089,6 +1113,18 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/zone.rs
 msgid "Preview zone"
 msgstr "Zone d'aperçu"
+
+#: apps/koebi/src/editors/viewport.rs
+msgid "Toggle Edit Mode"
+msgstr "Basculer en mode Édition"
+
+#: apps/koebi/src/editors/viewport.rs
+msgid ""
+"Edits the points and handles of the selected paths, or goes "
+"back to Object mode."
+msgstr ""
+"Édite les points et poignées des tracés sélectionnés, ou revient "
+"au mode Objet."
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"
@@ -3263,16 +3299,20 @@ msgid "Draw free shape"
 msgstr "Tracer une forme libre"
 
 #: apps/koebi/src/tools/select.rs
-msgid "Clicks select objects: the Select tool."
-msgstr "Les clics sélectionnent des objets : l'outil Sélection."
+msgid "Clicks select objects, or points and handles: the Select tool."
+msgstr ""
+"Les clics sélectionnent des objets, ou des points et poignées "
+": l'outil Sélection."
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Selects the object under the pointer alone, or makes it active "
-"when it is selected; over nothing, deselects everything."
+"Selects the object, or in Edit mode the point or handle, under "
+"the pointer alone, or makes a selected object active; over nothing, "
+"deselects everything."
 msgstr ""
-"Sélectionne seul l'objet sous le pointeur, ou le rend actif "
-"s'il est sélectionné ; sur le vide, désélectionne tout."
+"Sélectionne seul l'objet, ou en mode Édition le point ou la "
+"poignée, sous le pointeur, ou rend actif un objet sélectionné "
+"; sur le vide, désélectionne tout."
 
 #: apps/koebi/src/tools/select.rs
 msgid "Extend Selection"
@@ -3280,11 +3320,13 @@ msgstr "Étendre la sélection"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Selects the object under the pointer too, makes it active when "
-"it is selected, or deselects it when it is the active one."
+"Selects the object, or the point or handle, under the pointer "
+"too, makes it active when it is selected, or deselects it when "
+"it is the active one."
 msgstr ""
-"Sélectionne aussi l'objet sous le pointeur, le rend actif s'il "
-"est sélectionné, ou le désélectionne s'il est l'objet actif."
+"Sélectionne aussi l'objet, ou le point ou la poignée, sous le "
+"pointeur, le rend actif s'il est sélectionné, ou le désélectionne "
+"s'il est l'actif."
 
 #: apps/koebi/src/tools/select.rs
 msgid "Move or Box Select"
@@ -3292,19 +3334,25 @@ msgstr "Déplacer ou sélectionner par cadre"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"From an object, moves the selection with it; from nothing, draws "
-"a box that selects the objects it crosses."
+"From an object, or a point or handle, moves the selection with "
+"it; from nothing, draws a box that selects the objects it crosses, "
+"or the points and handles inside it."
 msgstr ""
-"Depuis un objet, déplace la sélection avec lui ; depuis le vide, "
-"trace un cadre qui sélectionne les objets qu'il croise."
+"Depuis un objet, ou un point ou une poignée, déplace la sélection "
+"avec lui ; depuis le vide, trace un cadre qui sélectionne les "
+"objets qu'il croise, ou les points et poignées qu'il contient."
 
 #: apps/koebi/src/tools/select.rs
 msgid "Extend with a Box"
 msgstr "Étendre par un cadre"
 
 #: apps/koebi/src/tools/select.rs
-msgid "Draws a box that adds the objects it crosses to the selection."
-msgstr "Trace un cadre qui ajoute à la sélection les objets qu'il croise."
+msgid ""
+"Draws a box that adds the objects it crosses, or the points "
+"and handles inside it, to the selection."
+msgstr ""
+"Trace un cadre qui ajoute à la sélection les objets qu'il croise, "
+"ou les points et poignées qu'il contient."
 
 #: apps/koebi/src/tools/shape.rs
 msgid ""
@@ -4233,6 +4281,33 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Clicks select objects: the Select tool."
+#~ msgstr "Les clics sélectionnent des objets : l'outil Sélection."
+
+#~ msgid ""
+#~ "Selects the object under the pointer alone, or makes it active "
+#~ "when it is selected; over nothing, deselects everything."
+#~ msgstr ""
+#~ "Sélectionne seul l'objet sous le pointeur, ou le rend actif "
+#~ "s'il est sélectionné ; sur le vide, désélectionne tout."
+
+#~ msgid ""
+#~ "Selects the object under the pointer too, makes it active when "
+#~ "it is selected, or deselects it when it is the active one."
+#~ msgstr ""
+#~ "Sélectionne aussi l'objet sous le pointeur, le rend actif s'il "
+#~ "est sélectionné, ou le désélectionne s'il est l'objet actif."
+
+#~ msgid ""
+#~ "From an object, moves the selection with it; from nothing, draws "
+#~ "a box that selects the objects it crosses."
+#~ msgstr ""
+#~ "Depuis un objet, déplace la sélection avec lui ; depuis le vide, "
+#~ "trace un cadre qui sélectionne les objets qu'il croise."
+
+#~ msgid "Draws a box that adds the objects it crosses to the selection."
+#~ msgstr "Trace un cadre qui ajoute à la sélection les objets qu'il croise."
 
 #~ msgid ""
 #~ "Places a point of the curve where the pointer is, a drag pulling "

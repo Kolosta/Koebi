@@ -13,6 +13,8 @@ use koebi_doc::Mode;
 use super::*;
 use crate::actions;
 
+mod edit_mode;
+
 fn area() -> Rect {
     Rect::from_origin_size(Vec2::new(100.0, 50.0), Vec2::new(400.0, 300.0))
 }

@@ -41,13 +41,14 @@ use koebi_doc::{NodeId, Session};
 use koebi_geom::{Anchor, HandleKind, NurbsKnots, Path, Point, Segment, Spline, Subpath, Vector};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
-use koebi_render::{LinePrimitive, RectPrimitive, Scene};
+use koebi_render::{RectPrimitive, Scene};
 use koebi_tokens::component;
 use koebi_ui::{OperationEnd, PointerButton, Ui};
 use koebi_workspace::EditorId;
 
 use super::follow::{self, Hit, Trace};
 use super::{CanvasInput, Drag, owner, stroked};
+use crate::elements::{self, AnchorStyle, polyline};
 use crate::snap::Snapper;
 
 /// The pen while it draws: its keys apply over the canvas of the viewport drawing.
@@ -126,16 +127,8 @@ pub(crate) struct PenStyle {
     pub(crate) band_width: f32,
     /// How near the first point a click closes the curve, in logical pixels.
     pub(crate) close_reach: f32,
-    /// The side of the points, and of the handles' ends.
-    pub(crate) point: f32,
-    /// The inside of the points.
-    pub(crate) vertex: Color,
-    /// Their ring.
-    pub(crate) ring: Color,
-    /// The handles of a corner, a smooth and a symmetric point.
-    pub(crate) handles: [Color; 3],
-    /// The lines between the control points of a NURBS curve.
-    pub(crate) hull: Color,
+    /// The points and handles of the curve, as Edit mode's, of the pen's size.
+    pub(crate) anchors: AnchorStyle,
     /// How far a curve drawn by hand may stray from the pointer's path, in logical pixels.
     pub(crate) freehand_tolerance: f32,
     /// How near a curve of the drawing Shift aims the pen at it, in logical pixels.
@@ -155,29 +148,15 @@ impl PenStyle {
             band: design.get(component::VIEWPORT_PEN_BAND),
             band_width: design.get(component::VIEWPORT_PEN_BAND_WIDTH),
             close_reach: design.get(component::VIEWPORT_PEN_CLOSE_REACH),
-            point: design.get(component::VIEWPORT_PEN_POINT),
-            vertex: design.get(component::EDIT_HANDLE_VERTEX),
-            ring: design.get(component::EDIT_HANDLE_VERTEX_RING),
-            handles: [
-                design.get(component::EDIT_HANDLE_FREE),
-                design.get(component::EDIT_HANDLE_ALIGNED),
-                design.get(component::EDIT_HANDLE_MIRRORED),
-            ],
-            hull: design.get(component::EDIT_HANDLE_NURBS_HULL),
+            anchors: AnchorStyle {
+                point: design.get(component::VIEWPORT_PEN_POINT),
+                ..AnchorStyle::resolve(design)
+            },
             freehand_tolerance: design.get(component::VIEWPORT_FREEHAND_TOLERANCE),
             follow_reach: design.get(component::VIEWPORT_PEN_FOLLOW_REACH),
             trace: design.get(component::VIEWPORT_PEN_TRACE),
             trace_width: design.get(component::VIEWPORT_PEN_TRACE_WIDTH),
             diamond: design.get(component::VIEWPORT_PEN_DIAMOND),
-        }
-    }
-
-    /// The color of the handles of a point of `kind`.
-    const fn handle(&self, kind: HandleKind) -> Color {
-        match kind {
-            HandleKind::Corner => self.handles[0],
-            HandleKind::Smooth => self.handles[1],
-            HandleKind::Symmetric => self.handles[2],
         }
     }
 }
@@ -624,7 +603,7 @@ impl Pen {
                 .iter()
                 .map(|anchor| anchor.position)
                 .chain(next);
-            polyline(scene, hull.map(to_screen), 1.0, style.hull);
+            polyline(scene, hull.map(to_screen), 1.0, style.anchors.hull);
         }
         polyline(
             scene,
@@ -648,23 +627,16 @@ impl Pen {
             {
                 let last = index + 1 == count;
                 let handles = [anchor.handle_in.filter(|_| last), anchor.handle_out];
-                for handle in handles.into_iter().flatten() {
-                    let (from, to) = (
-                        to_screen(anchor.position),
-                        to_screen(anchor.position + handle),
-                    );
-                    let color = style.handle(anchor.kind);
-                    scene.push_line(&LinePrimitive::new(from, to, 1.0, color));
-                    let end = Rect::from_center_size(to, Vec2::splat(style.point * 0.75));
-                    scene.push_rect(
-                        &RectPrimitive::new(end, color).with_corner_radius(style.point * 0.375),
-                    );
+                for tip in handles.into_iter().flatten() {
+                    let ends = (to_screen(anchor.position), to_screen(anchor.position + tip));
+                    let color = style.anchors.handle(anchor.kind);
+                    elements::handle(scene, ends, &style.anchors, color, color);
                 }
             }
         }
         for anchor in &self.anchors {
-            let at = Rect::from_center_size(to_screen(anchor.position), Vec2::splat(style.point));
-            scene.push_rect(&RectPrimitive::new(at, style.vertex).with_border(1.0, style.ring));
+            let at = to_screen(anchor.position);
+            elements::point(scene, at, &style.anchors, style.anchors.vertex);
         }
         if self.closing
             && let Some(first) = self.anchors.first()
@@ -854,10 +826,11 @@ pub(crate) fn pixels_per_unit(canvas: &CanvasInput<'_>, point: Point) -> f64 {
 /// Draws the ring around the first point of a curve, at `at` on screen, while a click or a
 /// release would close it.
 pub(crate) fn ring(scene: &mut Scene, at: Vec2, style: &PenStyle) {
-    let ring = Rect::from_center_size(at, Vec2::splat(style.point * 2.5));
+    let side = style.anchors.point;
+    let ring = Rect::from_center_size(at, Vec2::splat(side * 2.5));
     scene.push_rect(
         &RectPrimitive::new(ring, Color::TRANSPARENT)
-            .with_corner_radius(style.point * 1.25)
+            .with_corner_radius(side * 1.25)
             .with_border(2.0, style.band),
     );
 }
@@ -945,22 +918,6 @@ pub(crate) fn keep(session: &mut Session, editor: EditorId, object: NodeId, subp
         koebi_core::debug!("the curve drawn waits for another editor's change");
     }
     session.commit(gesture);
-}
-
-/// Strokes the line through `points`, `width` wide, in `color`: two segments a primitive.
-fn polyline(scene: &mut Scene, mut points: impl Iterator<Item = Vec2>, width: f32, color: Color) {
-    let Some(mut from) = points.next() else {
-        return;
-    };
-    while let Some(to) = points.next() {
-        let mut line = LinePrimitive::new(from, to, width, color);
-        from = to;
-        if let Some(next) = points.next() {
-            line = line.then(next);
-            from = next;
-        }
-        scene.push_line(&line);
-    }
 }
 
 #[cfg(test)]
