@@ -370,6 +370,12 @@ The tool palette's groups and variants (#306): `component.tool-palette.group.gap
 between groups of tools; `component.tool-palette.mark.color` aliases the secondary text color,
 the mark in the corner of a tool with variants.
 
+The Curve tool's pen (#307): `component.viewport.pen.band` aliases the blue border color, the
+rubber band from the last point placed to the pointer, `.band-width` = 1.5 px wide; a click
+within `component.viewport.pen.close-reach` = 9 px of the first point closes the curve; the
+points placed and the handles' ends are `component.viewport.pen.point` = 6 px squares. The
+handles and the NURBS control polygon reuse the Edit mode's colors.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

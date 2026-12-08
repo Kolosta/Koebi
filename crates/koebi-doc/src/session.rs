@@ -449,13 +449,16 @@ impl Default for DefaultStyle {
     }
 }
 
-/// The tools last used: one per mode, and each multi-tool's variant.
+/// The tools last used: one per mode, each multi-tool's variant, and the tools' options turned
+/// on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tools {
     /// The tool last used in each mode, by id.
     last: [Option<&'static str>; 3],
     /// Each multi-tool's variant, by tool id.
     variants: Vec<(&'static str, &'static str)>,
+    /// The options turned on, by id.
+    options: Vec<&'static str>,
 }
 
 impl Tools {
@@ -490,6 +493,23 @@ impl Tools {
         match self.variants.iter_mut().find(|(id, _)| *id == tool) {
             Some(slot) => slot.1 = variant,
             None => self.variants.push((tool, variant)),
+        }
+    }
+
+    /// Whether the tool option `option` is on.
+    pub fn option(&self, option: &str) -> bool {
+        self.options.contains(&option)
+    }
+
+    /// Turns the tool option `option` on or off.
+    pub fn set_option(&mut self, option: &'static str, on: bool) {
+        let found = self.options.iter().position(|id| *id == option);
+        match (found, on) {
+            (None, true) => self.options.push(option),
+            (Some(index), false) => {
+                self.options.swap_remove(index);
+            }
+            _ => {}
         }
     }
 }

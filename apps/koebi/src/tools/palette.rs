@@ -4,7 +4,8 @@
 //!
 //! A multi-tool's button shows the icon of its variant in use, with a mark in its corner. A
 //! right click on it lists the variants, each with its icon, the one in use checked: a choice
-//! makes it the variant and the tool in use.
+//! makes it the variant and the tool in use. The tool's options follow, each checked while it
+//! is on: a choice turns it on or off.
 
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
@@ -13,7 +14,7 @@ use koebi_i18n::tr;
 use koebi_tokens::{component, semantic};
 use koebi_ui::{Button, MenuItem, MenuState, Placement, Ui, WidgetId};
 
-use super::{Tool, choose, choose_variant, current, tools_of, variant_of};
+use super::{Tool, choose, choose_variant, current, option, set_option, tools_of, variant_of};
 
 /// How the palette looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -130,7 +131,8 @@ pub(crate) fn show(
     rect(area, mode, style)
 }
 
-/// The menu of a tool's variants, while it is open; a choice makes it the variant in use.
+/// The menu of a tool's variants and options, while it is open; a choice makes a variant the
+/// one in use, or turns an option on or off, and makes the tool the one in use.
 fn variants(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -146,21 +148,49 @@ fn variants(
         return;
     };
     let chosen = variant_of(tool, session).map(|variant| variant.id);
-    let variants = tool.variants();
-    let mut items = [const { MenuItem::Separator }; MAX_VARIANTS];
+    let (variants, options) = (tool.variants(), tool.options());
+    let mut items = [const { MenuItem::Separator }; MAX_ITEMS];
     for (item, variant) in items.iter_mut().zip(variants) {
         *item = MenuItem::action(tr(variant.name))
             .icon(variant.icon)
             .radio(chosen == Some(variant.id));
     }
-    let count = variants.len().min(MAX_VARIANTS);
-    if let Some(choice) = ui.menu(id, &mut palette.menu, &items[..count], window) {
-        choose_variant(session, tool, choice.index());
+    // A line, then the options.
+    let first = variants.len() + 1;
+    for (item, choice) in items.iter_mut().skip(first).zip(options) {
+        *item = MenuItem::action(tr(choice.name))
+            .tooltip(tr(choice.description))
+            .checked(option(session, choice));
+    }
+    let count = if options.is_empty() {
+        variants.len()
+    } else {
+        first + options.len()
+    };
+    let Some(choice) = ui.menu(
+        id,
+        &mut palette.menu,
+        &items[..count.min(MAX_ITEMS)],
+        window,
+    ) else {
+        return;
+    };
+    match choice
+        .index()
+        .checked_sub(first)
+        .and_then(|index| options.get(index))
+    {
+        Some(chosen) => {
+            let on = option(session, chosen);
+            set_option(session, chosen, !on);
+            choose(session, tool);
+        }
+        None => choose_variant(session, tool, choice.index()),
     }
 }
 
-/// The most variants a tool lists.
-const MAX_VARIANTS: usize = 8;
+/// The most variants and options a tool lists, with the line between them.
+const MAX_ITEMS: usize = 12;
 
 #[cfg(test)]
 mod tests {
@@ -179,13 +209,14 @@ mod tests {
             .map(|(_, bounds)| bounds)
             .collect();
         // Select and the 2D Cursor, then the drawing tools a gap below.
-        assert_eq!(laid.len(), 3);
+        assert_eq!(laid.len(), 4);
         assert_eq!(laid[0].min, Vec2::new(28.0, 38.0));
         assert_eq!(laid[1].min, Vec2::new(28.0, 70.0));
         assert_eq!(laid[2].min, Vec2::new(28.0, 108.0));
+        assert_eq!(laid[3].min, Vec2::new(28.0, 140.0));
         let column = rect(area, Mode::Object, style);
         assert_eq!(column.min, Vec2::new(28.0, 38.0));
-        assert_eq!(column.size(), Vec2::new(32.0, 102.0));
+        assert_eq!(column.size(), Vec2::new(32.0, 134.0));
         assert!(area.contains(column.max));
         assert_eq!(rect(area, Mode::LineMark, style), Rect::ZERO);
     }

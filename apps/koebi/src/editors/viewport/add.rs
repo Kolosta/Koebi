@@ -166,10 +166,7 @@ impl Added {
     /// default one when the style has none.
     pub(crate) fn style(self, style: DefaultStyle) -> DefaultStyle {
         if self.is_curve() {
-            DefaultStyle {
-                fill: None,
-                stroke: style.stroke.or(DefaultStyle::default().stroke),
-            }
+            crate::tools::stroked(style)
         } else {
             style
         }

@@ -983,6 +983,31 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     check(&mut harness, "the context menu");
     harness.press(Key::Escape);
     harness.frame();
+    // The Curve tool: a curve being drawn, the pointer still between clicks, then a handle
+    // pulled and held still, then a NURBS path's band.
+    tools::choose(&mut harness.session, &tools::curve::CURVE_TOOL);
+    click_at(&mut harness, Vec2::new(260.0, 220.0), MouseButton::Left);
+    click_at(&mut harness, Vec2::new(320.0, 180.0), MouseButton::Left);
+    harness.move_to(Vec2::new(360.0, 240.0));
+    check(&mut harness, "a curve drawn, the pointer still");
+    drag_to(
+        &mut harness,
+        Vec2::new(380.0, 220.0),
+        Vec2::new(400.0, 260.0),
+        2,
+    );
+    check(&mut harness, "a handle pulled, held still");
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.press(Key::Escape);
+    harness.frame();
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 2);
+    click_at(&mut harness, Vec2::new(260.0, 220.0), MouseButton::Left);
+    click_at(&mut harness, Vec2::new(320.0, 180.0), MouseButton::Left);
+    harness.move_to(Vec2::new(360.0, 240.0));
+    check(&mut harness, "a NURBS path drawn, the pointer still");
+    harness.press(Key::Escape);
+    harness.frame();
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -2451,8 +2476,10 @@ fn the_shape_tool_draws_a_rectangle_by_a_drag_in_the_default_style_as_one_step()
         harness.state.cursor(),
         CursorShape::Draw(DrawGlyph::Rectangle)
     );
-    let palette = palette::rect(harness.area(), Mode::Object, harness.style().palette);
-    harness.move_to(palette.center());
+    let (_, button) = palette::buttons(harness.area(), Mode::Object, harness.style().palette)
+        .next()
+        .expect("a tool");
+    harness.move_to(button.center());
     harness.frame();
     harness.frame();
     assert_eq!(harness.state.cursor(), CursorShape::Default);
@@ -2719,4 +2746,396 @@ fn a_key_pressed_right_after_a_drag_reaches_the_canvas() {
         harness.hold(Modifiers::NONE);
         assert!(harness.view.adding.is_open(), "{}", tool.id());
     }
+}
+
+/// The points of `object`'s path, in document units: its location added to each.
+fn drawn_points(harness: &Harness, object: koebi_doc::NodeId) -> Vec<koebi_geom::Anchor> {
+    let location = local_of(harness, object).location;
+    let path = koebi_doc::ops::path_of(harness.session.document(), object).expect("a path");
+    path.subpaths[0]
+        .anchors
+        .iter()
+        .map(|anchor| koebi_geom::Anchor {
+            position: anchor.position + location,
+            ..*anchor
+        })
+        .collect()
+}
+
+/// Whether two vectors are the same within a thousandth of a document unit.
+fn same_vector(a: Option<Vector>, b: Vector) -> bool {
+    a.is_some_and(|a| (a - b).length() < 1e-3)
+}
+
+#[test]
+fn the_curve_tool_places_points_pulls_handles_and_keeps_the_curve_as_one_step() {
+    use koebi_core::input::{CursorShape, DrawGlyph};
+    use koebi_geom::{HandleKind, Spline};
+
+    let mut harness = Harness::new();
+    let center = harness.area().center();
+    let (a, b, d) = (
+        center + Vec2::new(-120.0, 40.0),
+        center + Vec2::new(-40.0, -40.0),
+        center + Vec2::new(80.0, 30.0),
+    );
+    let tip = b + Vec2::new(30.0, 10.0);
+    harness.move_to(a);
+    harness.frame();
+    harness.press(Key::C);
+    harness.frame();
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("curve")
+    );
+    harness.frame();
+    assert_eq!(harness.state.cursor(), CursorShape::Draw(DrawGlyph::Curve));
+    // The first click adds the curve to the document at once, as the viewport's gesture.
+    click_at(&mut harness, a, MouseButton::Left);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let object = objects[0];
+    assert!(!harness.session.may_edit(crate::operations::APPLICATION));
+    assert_eq!(drawn_points(&harness, object).len(), 1);
+    // A drag pulls the point's handles, symmetric; a click places a corner.
+    drag_to(&mut harness, b, tip, 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    click_at(&mut harness, d, MouseButton::Left);
+    assert_eq!(drawn_points(&harness, object).len(), 3);
+    // The pointer stays the tool's while it draws.
+    harness.move_to(d + Vec2::new(40.0, 20.0));
+    harness.frame();
+    harness.frame();
+    assert_eq!(harness.state.cursor(), CursorShape::Draw(DrawGlyph::Curve));
+    // Enter keeps it: stroked, selected alone and active, one step.
+    harness.press(Key::Enter);
+    harness.frame();
+    let points = drawn_points(&harness, object);
+    assert_eq!(points.len(), 3);
+    for (point, at) in points.iter().zip([a, b, d]) {
+        assert!(same_point(point.position, harness.under(at)), "{point:?}");
+    }
+    let pulled = harness.under(tip) - harness.under(b);
+    assert!(same_vector(points[1].handle_out, pulled));
+    assert!(same_vector(points[1].handle_in, -pulled));
+    assert_eq!(points[1].kind, HandleKind::Symmetric);
+    assert_eq!((points[0].handle_out, points[2].handle_in), (None, None));
+    let path = koebi_doc::ops::path_of(harness.session.document(), object).unwrap();
+    assert_eq!(path.subpaths[0].spline, Spline::Bezier);
+    assert!(!path.subpaths[0].closed);
+    // Its origin in the middle of its bounds.
+    assert!(same_point(path.contours().bounds().center(), Point::ORIGIN));
+    let document = harness.session.document();
+    let style = tools::stroked(koebi_doc::session::DefaultStyle::default());
+    assert_eq!(koebi_doc::ops::style_of(document, object), Some(style));
+    assert_eq!(document.selection().objects(), [object]);
+    assert_eq!(document.selection().active(), Some(object));
+    assert_eq!(
+        document.undo_labels().collect::<Vec<_>>(),
+        ["Draw Bézier curve"]
+    );
+    assert!(harness.session.may_edit(crate::operations::APPLICATION));
+    assert!(harness.session.undo().unwrap());
+    assert_eq!(path_objects(&harness), Vec::<koebi_doc::NodeId>::new());
+}
+
+#[test]
+fn backspace_takes_points_away_and_escape_or_the_right_button_take_the_curve_away() {
+    let mut harness = Harness::new();
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 4);
+    let center = harness.area().center();
+    let points = [
+        center + Vec2::new(-90.0, 0.0),
+        center + Vec2::new(-30.0, -50.0),
+        center + Vec2::new(30.0, 40.0),
+    ];
+    for at in points {
+        click_at(&mut harness, at, MouseButton::Left);
+    }
+    let object = path_objects(&harness)[0];
+    assert_eq!(drawn_points(&harness, object).len(), 3);
+    // A poly line takes no handles.
+    assert!(
+        drawn_points(&harness, object)
+            .iter()
+            .all(|point| point.handle_out.is_none())
+    );
+    harness.press(Key::Backspace);
+    harness.frame();
+    assert_eq!(drawn_points(&harness, object).len(), 2);
+    // Escape takes the whole curve away: nothing was done.
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(path_objects(&harness), Vec::<koebi_doc::NodeId>::new());
+    assert_eq!(harness.session.document().undo_labels().count(), 0);
+    assert!(harness.session.may_edit(crate::operations::APPLICATION));
+    // So does the right button, and the canvas's menu stays closed.
+    click_at(&mut harness, points[0], MouseButton::Left);
+    click_at(&mut harness, points[1], MouseButton::Left);
+    click_at(&mut harness, points[2], MouseButton::Right);
+    assert_eq!(path_objects(&harness), Vec::<koebi_doc::NodeId>::new());
+    assert!(!harness.view.context.is_open());
+    // Backspace past the first point takes the curve away too.
+    click_at(&mut harness, points[0], MouseButton::Left);
+    harness.press(Key::Backspace);
+    harness.frame();
+    assert_eq!(path_objects(&harness), Vec::<koebi_doc::NodeId>::new());
+    assert!(harness.view.tools.drag.is_none());
+    assert_eq!(harness.session.document().undo_labels().count(), 0);
+}
+
+#[test]
+fn a_click_on_the_first_point_closes_the_curve_and_a_double_click_ends_it() {
+    use koebi_geom::Spline;
+
+    let mut harness = Harness::new();
+    tools::choose(&mut harness.session, &tools::curve::CURVE_TOOL);
+    let center = harness.area().center();
+    let first = center + Vec2::new(-80.0, 30.0);
+    for at in [
+        first,
+        center + Vec2::new(0.0, -60.0),
+        center + Vec2::new(80.0, 30.0),
+    ] {
+        click_at(&mut harness, at, MouseButton::Left);
+    }
+    // Within reach of the first point, a click closes the curve and keeps it.
+    click_at(
+        &mut harness,
+        first + Vec2::new(5.0, -4.0),
+        MouseButton::Left,
+    );
+    let object = path_objects(&harness)[0];
+    let path = koebi_doc::ops::path_of(harness.session.document(), object).unwrap();
+    assert!(path.subpaths[0].closed);
+    assert_eq!(path.subpaths[0].anchors.len(), 3);
+    assert!(harness.view.tools.drag.is_none());
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Draw Bézier curve")
+    );
+    // A NURBS path: the second press of a double click ends it, the first placed its point.
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 2);
+    let last = center + Vec2::new(60.0, 80.0);
+    for at in [center + Vec2::new(-60.0, 80.0), center, last, last] {
+        click_at(&mut harness, at, MouseButton::Left);
+    }
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 2);
+    let nurbs = objects.into_iter().find(|id| *id != object).unwrap();
+    let path = koebi_doc::ops::path_of(harness.session.document(), nurbs).unwrap();
+    assert!(matches!(
+        path.subpaths[0].spline,
+        Spline::Nurbs { order: 4, .. }
+    ));
+    assert_eq!(path.subpaths[0].anchors.len(), 3);
+    assert!(!path.subpaths[0].closed);
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Draw NURBS path")
+    );
+}
+
+#[test]
+fn asymmetric_handles_from_the_palettes_menu_pull_as_mapper_does() {
+    let mut harness = Harness::new();
+    tools::choose(&mut harness.session, &tools::curve::CURVE_TOOL);
+    // The option, from the menu of the Curve tool's variants: five variants, a line, then it.
+    let style = harness.style().palette;
+    let (_, button) = palette::buttons(harness.area(), Mode::Object, style)
+        .nth(3)
+        .expect("the Curve tool's button");
+    click_at(&mut harness, button.center(), MouseButton::Right);
+    choose_in(&mut harness, |view| view.palette.menu_item(), &[6]);
+    assert!(tools::option(&harness.session, &tools::curve::ASYMMETRIC));
+    let center = harness.area().center();
+    let (a, b) = (
+        center + Vec2::new(-90.0, 0.0),
+        center + Vec2::new(30.0, 0.0),
+    );
+    click_at(&mut harness, a, MouseButton::Left);
+    drag_to(&mut harness, b, b + Vec2::new(0.0, 60.0), 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.press(Key::Enter);
+    harness.frame();
+    let object = path_objects(&harness)[0];
+    let points = drawn_points(&harness, object);
+    let chord = harness.under(b) - harness.under(a);
+    let pulled = harness.under(b + Vec2::new(0.0, 60.0)) - harness.under(b);
+    // The handle behind keeps the line of the one pulled, a third of the way back; the point
+    // before takes a handle a third of the way toward the new one.
+    assert!(same_vector(points[1].handle_out, pulled));
+    let behind = pulled.normalized().unwrap() * -(chord.length() / 3.0);
+    assert!(same_vector(points[1].handle_in, behind));
+    assert!(same_vector(points[0].handle_out, chord / 3.0));
+}
+
+#[test]
+fn a_point_snaps_to_a_corner_while_drawing() {
+    use koebi_doc::session::SnapTargets;
+
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    tools::choose(&mut harness.session, &tools::curve::CURVE_TOOL);
+    let snapping = &mut harness.session.context_mut().snapping;
+    snapping.enabled = true;
+    snapping.targets = SnapTargets::VERTEX;
+    harness.frame();
+    let corner = shape_bounds(&mut harness, rectangle).min;
+    let near = harness.view.to_screen_f32(harness.area(), corner) + Vec2::new(4.0, -3.0);
+    let middle = harness.area().center();
+    click_at(&mut harness, middle, MouseButton::Left);
+    click_at(&mut harness, near, MouseButton::Left);
+    harness.press(Key::Enter);
+    harness.frame();
+    let curve = path_objects(&harness)
+        .into_iter()
+        .find(|id| *id != rectangle)
+        .expect("a curve");
+    let points = drawn_points(&harness, curve);
+    assert!(same_point(points[1].position, corner), "{points:?}");
+    // Ctrl inverts the magnet: the point lands where the pointer is.
+    click_at(&mut harness, middle, MouseButton::Left);
+    harness.hold(Modifiers::LEFT_CTRL);
+    click_at(&mut harness, near, MouseButton::Left);
+    harness.hold(Modifiers::NONE);
+    harness.press(Key::Enter);
+    harness.frame();
+    let last = *harness
+        .session
+        .document()
+        .selection()
+        .objects()
+        .last()
+        .unwrap();
+    let points = drawn_points(&harness, last);
+    assert!(same_point(points[1].position, harness.under(near)));
+}
+
+#[test]
+fn circles_are_drawn_across_a_box_and_stroked() {
+    use koebi_geom::Spline;
+
+    let mut harness = Harness::new();
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 1);
+    let from = harness.area().center();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    drag_to(&mut harness, from, from + Vec2::new(60.0, 40.0), 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    let object = path_objects(&harness)[0];
+    let path = koebi_doc::ops::path_of(harness.session.document(), object).unwrap();
+    assert_eq!(path.subpaths[0].anchors.len(), 4);
+    assert!(path.subpaths[0].closed);
+    let style = koebi_doc::ops::style_of(harness.session.document(), object).unwrap();
+    assert_eq!(style.fill, None);
+    assert!(style.stroke.is_some());
+    // A NURBS circle, its preset from a click.
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 3);
+    click_at(
+        &mut harness,
+        from + Vec2::new(-150.0, 0.0),
+        MouseButton::Left,
+    );
+    let objects = path_objects(&harness);
+    let nurbs = objects.into_iter().find(|id| *id != object).unwrap();
+    let path = koebi_doc::ops::path_of(harness.session.document(), nurbs).unwrap();
+    assert!(matches!(path.subpaths[0].spline, Spline::Nurbs { .. }));
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Add Bézier circle", "Add NURBS circle"]
+    );
+}
+
+#[test]
+fn the_canvas_pans_while_drawing_and_choosing_another_tool_keeps_the_curve() {
+    let mut harness = Harness::new();
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 4);
+    let center = harness.area().center();
+    click_at(&mut harness, center, MouseButton::Left);
+    click_at(
+        &mut harness,
+        center + Vec2::new(60.0, 0.0),
+        MouseButton::Left,
+    );
+    // The wheel zooms between clicks, the curve still drawn.
+    let camera = harness.view.camera;
+    harness.wheel(Vec2::new(0.0, 3.0));
+    harness.frame();
+    assert_ne!(harness.view.camera, camera);
+    assert!(matches!(harness.view.tools.drag, Some(tools::Drag::Pen(_))));
+    // Shift+A opens nothing meanwhile.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    assert!(!harness.view.adding.is_open());
+    // The Select tool, from the palette: the curve is kept.
+    let style = harness.style().palette;
+    let (_, button) = palette::buttons(harness.area(), Mode::Object, style)
+        .next()
+        .expect("the Select tool's button");
+    click_at(&mut harness, button.center(), MouseButton::Left);
+    harness.frame();
+    let object = path_objects(&harness)[0];
+    assert_eq!(drawn_points(&harness, object).len(), 2);
+    assert_eq!(harness.session.document().selection().objects(), [object]);
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Draw poly line"]
+    );
+}
+
+#[test]
+fn the_pens_rubber_band_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_pens_rubber_band_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    tools::choose(&mut harness.session, &tools::curve::CURVE_TOOL);
+    let screen = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+    };
+    // A Bézier curve: a corner, a point whose handles were pulled, the band to the pointer.
+    let start = screen(&harness, 50.0, 120.0);
+    click_at(&mut harness, start, MouseButton::Left);
+    let pulled = screen(&harness, 100.0, 60.0);
+    drag_to(&mut harness, pulled, pulled + Vec2::new(50.0, 0.0), 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.move_to(screen(&harness, 160.0, 130.0));
+    harness.frame();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_pen_bezier");
+    harness.press(Key::Escape);
+    harness.frame();
+    // A NURBS path: its control lines, and the ring of the first point a click would close
+    // the curve on.
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 2);
+    for (x, y) in [(60.0, 150.0), (90.0, 50.0), (150.0, 60.0), (170.0, 150.0)] {
+        let at = screen(&harness, x, y);
+        click_at(&mut harness, at, MouseButton::Left);
+    }
+    harness.move_to(screen(&harness, 60.0, 150.0) + Vec2::new(4.0, 3.0));
+    harness.frame();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_pen_nurbs");
+    harness.press(Key::Escape);
+    harness.frame();
+    // The Curve tool's variants, then its option, on.
+    tools::set_option(&mut harness.session, &tools::curve::ASYMMETRIC, true);
+    let style = harness.style().palette;
+    let (_, button) = palette::buttons(harness.area(), Mode::Object, style)
+        .nth(3)
+        .expect("the Curve tool's button");
+    click_at(&mut harness, button.center(), MouseButton::Right);
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_curve_variants");
+    harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
 }

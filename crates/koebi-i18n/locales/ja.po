@@ -129,6 +129,15 @@ msgid "Shape Tool"
 msgstr "図形ツール"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve Tool"
+msgstr "カーブツール"
+
+#: apps/koebi/src/actions.rs
+msgid "Pen, while drawing a curve"
+msgstr "ペン（カーブを描いている間）"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -602,22 +611,27 @@ msgid "Triangle"
 msgstr "三角形"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Bézier"
 msgstr "ベジェ"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Bézier Circle"
 msgstr "ベジェ円"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "NURBS Path"
 msgstr "NURBSパス"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "NURBS Circle"
 msgstr "NURBS円"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Poly Line"
 msgstr "ポリライン"
 
@@ -641,6 +655,7 @@ msgid "Add Bézier curve"
 msgstr "ベジェカーブを追加"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
 msgid "Add Bézier circle"
 msgstr "ベジェ円を追加"
 
@@ -649,6 +664,7 @@ msgid "Add NURBS path"
 msgstr "NURBSパスを追加"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
 msgid "Add NURBS circle"
 msgstr "NURBS円を追加"
 
@@ -2987,6 +3003,82 @@ msgstr "ポインターの方向に合わせて2Dカーソルを回転します�
 #: apps/koebi/src/tools/cursor.rs
 msgid "2D Cursor"
 msgstr "2Dカーソル"
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"Clicks place the points of curves and drags pull their handles: "
+"the Curve tool."
+msgstr "クリックでカーブの点を置き、ドラッグでハンドルを引き出します：カーブツール。"
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Draw Curve"
+msgstr "カーブを描く"
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"Places a point of the curve where the pointer is, a drag pulling "
+"its handles; draws a circle across the box from the press to "
+"the pointer."
+msgstr "ポインターの位置にカーブの点を置き、ドラッグでハンドルを引き出します。円は押した位置からポインターまでの枠に描きます。"
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Asymmetric Handles"
+msgstr "非対称ハンドル"
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"A drag pulls the handle ahead; the one behind keeps its line, "
+"a third of the way back to the previous point, as OpenOrienteering "
+"Mapper draws."
+msgstr ""
+"ドラッグで前のハンドルを引き出します。後ろのハンドルは同じ線上に、前の点までの3分の1の長さで付きます（OpenOrienteering "
+"Mapper と同じ描き方）。"
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve"
+msgstr "カーブ"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Remove Last Point"
+msgstr "最後の点を削除"
+
+#: apps/koebi/src/tools/pen.rs
+msgid ""
+"Takes the last point of the curve being drawn away, and the "
+"curve once none is left."
+msgstr "描いているカーブの最後の点を削除します。点がなくなるとカーブも削除します。"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Finish Curve"
+msgstr "カーブを確定"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Keeps the curve being drawn, as a double click does."
+msgstr "描いているカーブを確定します（ダブルクリックと同じ）。"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Cancel Curve"
+msgstr "カーブを取り消す"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Takes the curve being drawn away."
+msgstr "描いているカーブを取り消します。"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Pen"
+msgstr "ペン"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw Bézier curve"
+msgstr "ベジェカーブを描く"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw NURBS path"
+msgstr "NURBSパスを描く"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw poly line"
+msgstr "ポリラインを描く"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Clicks select objects: the Select tool."

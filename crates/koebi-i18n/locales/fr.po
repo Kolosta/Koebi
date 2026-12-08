@@ -137,6 +137,15 @@ msgid "Shape Tool"
 msgstr "Outil Forme"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve Tool"
+msgstr "Outil Courbe"
+
+#: apps/koebi/src/actions.rs
+msgid "Pen, while drawing a curve"
+msgstr "Plume, pendant le tracé d'une courbe"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -619,22 +628,27 @@ msgid "Triangle"
 msgstr "Triangle"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Bézier"
 msgstr "Bézier"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Bézier Circle"
 msgstr "Cercle de Bézier"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "NURBS Path"
 msgstr "Chemin NURBS"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "NURBS Circle"
 msgstr "Cercle NURBS"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Poly Line"
 msgstr "Polyligne"
 
@@ -658,6 +672,7 @@ msgid "Add Bézier curve"
 msgstr "Ajouter une courbe de Bézier"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
 msgid "Add Bézier circle"
 msgstr "Ajouter un cercle de Bézier"
 
@@ -666,6 +681,7 @@ msgid "Add NURBS path"
 msgstr "Ajouter un chemin NURBS"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
 msgid "Add NURBS circle"
 msgstr "Ajouter un cercle NURBS"
 
@@ -3139,6 +3155,90 @@ msgstr ""
 #: apps/koebi/src/tools/cursor.rs
 msgid "2D Cursor"
 msgstr "Curseur 2D"
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"Clicks place the points of curves and drags pull their handles: "
+"the Curve tool."
+msgstr ""
+"Les clics placent les points des courbes et les glissers tirent "
+"leurs poignées : l'outil Courbe."
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Draw Curve"
+msgstr "Tracer une courbe"
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"Places a point of the curve where the pointer is, a drag pulling "
+"its handles; draws a circle across the box from the press to "
+"the pointer."
+msgstr ""
+"Place un point de la courbe sous le pointeur, un glisser tirant "
+"ses poignées ; trace un cercle dans le cadre allant de l'appui "
+"au pointeur."
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Asymmetric Handles"
+msgstr "Poignées asymétriques"
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"A drag pulls the handle ahead; the one behind keeps its line, "
+"a third of the way back to the previous point, as OpenOrienteering "
+"Mapper draws."
+msgstr ""
+"Un glisser tire la poignée de devant ; celle de derrière garde "
+"sa ligne, au tiers du chemin vers le point précédent, comme "
+"dans OpenOrienteering Mapper."
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve"
+msgstr "Courbe"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Remove Last Point"
+msgstr "Retirer le dernier point"
+
+#: apps/koebi/src/tools/pen.rs
+msgid ""
+"Takes the last point of the curve being drawn away, and the "
+"curve once none is left."
+msgstr ""
+"Retire le dernier point de la courbe en cours de tracé, et la "
+"courbe quand il n'en reste plus."
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Finish Curve"
+msgstr "Terminer la courbe"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Keeps the curve being drawn, as a double click does."
+msgstr "Garde la courbe en cours de tracé, comme un double clic."
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Cancel Curve"
+msgstr "Annuler la courbe"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Takes the curve being drawn away."
+msgstr "Retire la courbe en cours de tracé."
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Pen"
+msgstr "Plume"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw Bézier curve"
+msgstr "Tracer une courbe de Bézier"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw NURBS path"
+msgstr "Tracer un chemin NURBS"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw poly line"
+msgstr "Tracer une polyligne"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Clicks select objects: the Select tool."

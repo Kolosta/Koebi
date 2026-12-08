@@ -343,6 +343,8 @@ struct Style {
     zone: ZoneStyle,
     modal: ModalStyle,
     palette: PaletteStyle,
+    /// How the pen draws.
+    pen: tools::pen::PenStyle,
     /// How near an object's edge a click finds it, in logical pixels.
     reach: f32,
     /// How near a target a snapping transform lands on it, in logical pixels.
@@ -397,6 +399,7 @@ impl Style {
             frame_duration: design.get(component::VIEWPORT_FRAME_DURATION),
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
             palette: PaletteStyle::resolve(design),
+            pen: tools::pen::PenStyle::resolve(design),
             reach: design.get(component::VIEWPORT_SELECTION_REACH),
             snap_reach: design.get(component::VIEWPORT_SNAP_REACH),
             box_fill: design.get(component::VIEWPORT_BOX_FILL),
@@ -796,6 +799,9 @@ pub(crate) fn show(
         // The zone tool, while it runs, takes the canvas's gestures.
         let mut tool = core::mem::take(&mut view.zone);
         let mut chosen = None;
+        // A curve being drawn takes the right button and Shift+A's menu does nothing meanwhile:
+        // the canvas's menus wait for it to end.
+        let drawing = matches!(view.tools.drag, Some(tools::Drag::Pen(_)));
         // The canvas, where the mode's keys apply, and inside them the tool's.
         let mode = shown.session.mode();
         // A tool's shortcut, over the canvas in its mode, makes it the tool in use.
@@ -849,7 +855,8 @@ pub(crate) fn show(
                     handle_input(ui, rect, area, view, &style, framed);
                     snap(ui, area, palette_rect, view, &style, &mut shown);
                     // Shift+A opens the Add menu where the pointer is.
-                    if ui.triggered(&add::ADD)
+                    if !drawing
+                        && ui.triggered(&add::ADD)
                         && let Some(pointer) = ui
                             .pointer()
                             .filter(|point| area.contains(*point) && !palette_rect.contains(*point))
@@ -963,7 +970,9 @@ pub(crate) fn show(
                 palette: palette_rect,
                 names: &view.pages.names,
             };
-            view.context.open(ui, area, blocked, &tool);
+            if !drawing {
+                view.context.open(ui, area, blocked, &tool);
+            }
             chosen = context::show(ui, id, view, &mut tool, &style, &mut shown);
         }
         // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
@@ -1314,6 +1323,7 @@ fn use_tool(
             box_fill: style.box_fill,
             box_border: style.box_border,
             snap: style.modal.snap(),
+            pen: style.pen,
         },
         pages: shown.pages,
         snap: SnapView {
@@ -1327,6 +1337,7 @@ fn use_tool(
     if drawing {
         current.draw(ui, &canvas);
     } else {
+        tools::settle(current, canvas.memory, canvas.session, canvas.editor);
         current.canvas(ui, &mut canvas);
     }
 }

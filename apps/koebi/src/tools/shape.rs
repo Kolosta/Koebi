@@ -17,11 +17,15 @@
 //! - **Variants:** the palette's button shows the variant in use and lists the others on a
 //!   right click; the pointer over the canvas shows it beside a crosshair.
 //!
+//! The Curve tool draws its circles the same way ([`Drawing`]): a Bézier circle or an exact
+//! NURBS circle across the box, stroked and not filled.
+//!
 //! [`DefaultStyle`]: koebi_doc::session::DefaultStyle
 
 use koebi_core::Vec2;
 use koebi_core::input::{CursorShape, DrawGlyph, Key, MouseButton};
 use koebi_doc::ops::{self, OpError, Shape};
+use koebi_doc::session::DefaultStyle;
 use koebi_doc::{Mode, NodeId, Session};
 use koebi_geom::{Anchor, Path, Point, Spline, Subpath, Vector};
 use koebi_i18n::n_;
@@ -30,7 +34,7 @@ use koebi_input::{
 };
 use koebi_ui::{IconId, OperationEnd, PointerButton, Ui};
 
-use super::{CanvasInput, Drag, Tool, Variant, owner, variant_of};
+use super::{CanvasInput, Drag, Tool, Variant, owner, stroked, variant_of};
 use crate::editors::viewport::OBJECT_MODE;
 use crate::snap::Snapper;
 
@@ -76,7 +80,8 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     actions: &[&CHOOSE, &DRAW],
 };
 
-/// The shapes the tool draws, its variants in palette order.
+/// What a drag across a box draws: the Shape tool's variants in palette order, then the Curve
+/// tool's circles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     /// A rectangle node.
@@ -85,10 +90,14 @@ pub(crate) enum Kind {
     Ellipse,
     /// A path of three corners.
     Triangle,
+    /// A path of four Bézier quarters, stroked.
+    BezierCircle,
+    /// An exact NURBS circle, stroked.
+    NurbsCircle,
 }
 
 impl Kind {
-    /// Every kind, in the order of [`VARIANTS`].
+    /// The Shape tool's kinds, in the order of [`VARIANTS`].
     const ALL: [Self; 3] = [Self::Rectangle, Self::Ellipse, Self::Triangle];
 
     /// The name of the step that adds it.
@@ -97,15 +106,25 @@ impl Kind {
             Self::Rectangle => n_!("Add rectangle"),
             Self::Ellipse => n_!("Add ellipse"),
             Self::Triangle => n_!("Add triangle"),
+            Self::BezierCircle => n_!("Add Bézier circle"),
+            Self::NurbsCircle => n_!("Add NURBS circle"),
         }
     }
 
     /// The glyph beside the crosshair of the pointer drawing it.
-    const fn glyph(self) -> DrawGlyph {
+    pub(crate) const fn glyph(self) -> DrawGlyph {
         match self {
             Self::Rectangle => DrawGlyph::Rectangle,
-            Self::Ellipse => DrawGlyph::Ellipse,
+            Self::Ellipse | Self::BezierCircle | Self::NurbsCircle => DrawGlyph::Ellipse,
             Self::Triangle => DrawGlyph::Triangle,
+        }
+    }
+
+    /// How it is painted, from the style new objects take: circles are curves, stroked alone.
+    fn style(self, style: DefaultStyle) -> DefaultStyle {
+        match self {
+            Self::Rectangle | Self::Ellipse | Self::Triangle => style,
+            Self::BezierCircle | Self::NurbsCircle => stroked(style),
         }
     }
 
@@ -124,6 +143,8 @@ impl Kind {
             Self::Rectangle => Shape::Rectangle(size),
             Self::Ellipse => Shape::Ellipse(size * 0.5),
             Self::Triangle => Shape::Path(triangle(size)),
+            Self::BezierCircle => Shape::Path(Path::ellipse(Point::ORIGIN, size * 0.5)),
+            Self::NurbsCircle => Shape::Path(Path::exact_ellipse(Point::ORIGIN, size * 0.5)),
         }
     }
 }
@@ -203,17 +224,15 @@ impl Tool for ShapeTool {
                 .press_position()
                 .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())
         {
-            let drawing = Drawing::new(canvas, at, ui.input().modifiers().ctrl());
+            let kind = Kind::of(canvas.session);
+            let drawing = Drawing::new(canvas, at, ui.input().modifiers().ctrl(), kind);
             canvas.memory.drag = dragged(ui, canvas, Drag::Shape(Box::new(drawing)));
         }
     }
 
     fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>) {
         if let Some(Drag::Shape(drawing)) = &canvas.memory.drag {
-            let to_screen = |point| (canvas.to_screen)(point);
-            drawing
-                .snapper
-                .draw(ui.scene(), canvas.style.snap, &to_screen);
+            drawing.draw(ui, canvas);
         }
     }
 }
@@ -238,10 +257,10 @@ pub(crate) struct Drawing {
 }
 
 impl Drawing {
-    /// A drawing from a press at `at`, the magnet inverted when `invert`.
-    fn new(canvas: &CanvasInput<'_>, at: Vec2, invert: bool) -> Self {
+    /// A drawing of `kind` from a press at `at`, the magnet inverted when `invert`.
+    pub(crate) fn new(canvas: &CanvasInput<'_>, at: Vec2, invert: bool, kind: Kind) -> Self {
         let mut drawing = Self {
-            kind: Kind::of(canvas.session),
+            kind,
             at,
             from: Point::ORIGIN,
             dragged: false,
@@ -251,6 +270,12 @@ impl Drawing {
         };
         drawing.from = drawing.snap(canvas, (canvas.to_document)(at), invert);
         drawing
+    }
+
+    /// Draws its snapping marks over the canvas.
+    pub(crate) fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>) {
+        let to_screen = |point| (canvas.to_screen)(point);
+        self.snapper.draw(ui.scene(), canvas.style.snap, &to_screen);
     }
 
     /// `point` snapped as the session says, the magnet inverted when `invert`.
@@ -296,7 +321,7 @@ impl Drawing {
         size: Vector,
     ) -> Result<(), OpError> {
         let editor = owner(canvas.editor);
-        let style = canvas.session.context().style;
+        let style = self.kind.style(canvas.session.context().style);
         if canvas.session.begin(editor, self.kind.label()).is_err() {
             // Another editor's gesture keeps the document as it is.
             return Ok(());
@@ -360,7 +385,7 @@ impl Drawing {
 }
 
 /// Keeps `drag` going this frame; `None` once it ended.
-fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<Drag> {
+pub(crate) fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<Drag> {
     // Another tool's drags end when it is no longer the tool.
     let Drag::Shape(mut drawing) = drag else {
         return None;
@@ -495,5 +520,18 @@ mod tests {
             Kind::Rectangle.shape(Vector::new(4.0, 2.0)),
             Shape::Rectangle(Vector::new(4.0, 2.0))
         );
+        // The Curve tool's circles are paths, stroked alone.
+        assert_eq!(
+            Kind::BezierCircle.shape(Vector::new(4.0, 2.0)),
+            Shape::Path(Path::ellipse(Point::ORIGIN, Vector::new(2.0, 1.0)))
+        );
+        assert_eq!(
+            Kind::NurbsCircle.shape(Vector::new(4.0, 2.0)),
+            Shape::Path(Path::exact_ellipse(Point::ORIGIN, Vector::new(2.0, 1.0)))
+        );
+        let style = DefaultStyle::default();
+        assert_eq!(Kind::Triangle.style(style), style);
+        assert_eq!(Kind::NurbsCircle.style(style), stroked(style));
+        assert_eq!(stroked(style).fill, None);
     }
 }

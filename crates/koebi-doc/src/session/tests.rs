@@ -247,6 +247,13 @@ fn the_context_starts_as_carto_did_and_remembers_tools() {
     tools.set_variant("shape", "triangle");
     assert_eq!(tools.variant("shape"), Some("triangle"));
     assert_eq!(tools.variant("curve"), None);
+    // Options are off until turned on, each once.
+    assert!(!tools.option("curve.asymmetric"));
+    tools.set_option("curve.asymmetric", true);
+    tools.set_option("curve.asymmetric", true);
+    assert!(tools.option("curve.asymmetric"));
+    tools.set_option("curve.asymmetric", false);
+    assert!(!tools.option("curve.asymmetric"));
 }
 
 #[test]

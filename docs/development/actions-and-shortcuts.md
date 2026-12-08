@@ -120,6 +120,28 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   keeps it selected, as one step; Escape, Delete or the right button take it away. A
   rectangle and an ellipse stay nodes of their kind (`ops::add_styled_shape`,
   `ops::reshape`); a triangle is a path of three corners.
+- **The Curve tool** (C, `tools/curve.rs`): its Bézier, NURBS Path and Poly Line variants
+  draw with the pen (`tools/pen.rs`); its Bézier Circle and NURBS Circle variants are drawn
+  across a box as the Shape tool draws, stroked and not filled. The pen is a gesture of the
+  viewport, one step whatever it places:
+  - a click places a point, snapped (Ctrl inverts the magnet); a drag pulls the point's
+    handles out, symmetric by default;
+  - a rubber band runs from the last point to the pointer, as the curve would go, in
+    `viewport.pen.band`; a NURBS path shows its control polygon;
+  - Backspace takes the last point away, the last one taking the curve away;
+  - a click on the first point closes the curve and keeps it; a double click, Enter or a
+    click with another tool keeps it open; Escape or the right button take it away;
+  - the canvas still pans and zooms while drawing; the Add menu and the context menu wait for
+    the curve to end (the `pen` context holds its keys over the canvas);
+  - the curve keeps the style new objects take, stroked (the default stroke when that style
+    has none) and not filled, its origin at its bounds' middle.
+- **Tool options** (`Tool::options`) follow the variants in the palette's menu, each checked
+  or not and kept by the session (`koebi_doc::session::Tools::option`). The Curve tool's
+  *Asymmetric Handles* pulls only the handle going out and turns the one coming in along it,
+  a third of the chord long, as Mapper does; the previous point gets a handle going out a
+  third of the way, if it had none.
+- **A gesture ends with its editor**: an editor closed, or turned into another kind, cancels
+  the gesture it owned, so nothing waits for a viewport that is gone.
 - **The Add menu** (Shift+A, `editors/viewport/add.rs`) adds, at the 2D cursor once placed
   (the active page's middle otherwise), a rectangle, an ellipse or a triangle in the style new
   objects take, or a curve, stroked and not filled: Bézier, Bézier Circle, NURBS Path, NURBS
