@@ -139,6 +139,47 @@ fn elements_toggle_and_keep_an_active_one_as_objects_do() {
 }
 
 #[test]
+fn elements_follow_an_edit_of_their_object_and_others_stay() {
+    let element = |object, anchor, part| Element {
+        object: NodeId(object),
+        subpath: 0,
+        anchor,
+        part,
+    };
+    let mut selection = Selection::default();
+    for e in [
+        element(4, 0, Part::Point),
+        element(4, 2, Part::Out),
+        element(4, 3, Part::Point),
+        element(5, 0, Part::Point),
+    ] {
+        selection.toggle_element(e);
+    }
+    // Selected, not active: it becomes active.
+    selection.toggle_element(element(4, 3, Part::Point));
+    // Anchor 2 merged into 0, anchor 3 moved down to 1; the active element follows it.
+    selection.remap_elements(NodeId(4), |e| match e.anchor {
+        0 | 2 => Some(Element { anchor: 0, ..e }),
+        3 => Some(Element { anchor: 1, ..e }),
+        _ => None,
+    });
+    assert_eq!(
+        selection.elements(),
+        [
+            element(4, 0, Part::Point),
+            element(4, 0, Part::Out),
+            element(4, 1, Part::Point),
+            element(5, 0, Part::Point),
+        ]
+    );
+    assert_eq!(selection.active_element(), Some(element(4, 1, Part::Point)));
+    // Gone: deselected, and no longer active.
+    selection.remap_elements(NodeId(4), |e| (e.anchor == 0).then_some(e));
+    assert_eq!(selection.elements_of(NodeId(4)).len(), 2);
+    assert_eq!(selection.active_element(), None);
+}
+
+#[test]
 fn selection_and_mode_are_steps_that_change_nothing() {
     let (mut session, a, b) = session();
     let revision = session.document().focus_revision();

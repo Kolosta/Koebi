@@ -1,16 +1,31 @@
-//! Editing a path's parts: the points and handles Edit mode picks, moves, turns and scales,
-//! each anchor's handles kept as its [`HandleKind`] relates them ([ADR 0032]).
+//! Editing a path's parts: the points and handles Edit mode picks, moves, turns and scales, the
+//! kinds of their handles, and the edits that add, remove or join anchors ([ADR 0032]).
 //!
 //! - **A point carries its handles:** it goes where a map takes it, its handles turned and
-//!   scaled by the map's linear part (a move leaves them as they are).
+//!   scaled by the map's linear part (a move leaves them as they are). An anchor whose two
+//!   handles are both selected moves as its point does.
 //! - **A handle alone** has its tip mapped; the other handle of its anchor follows as the
 //!   anchor's kind says ([`Anchor::set_handle`]): a symmetric anchor mirrors it, a smooth one
-//!   keeps it opposite at its own length, a corner leaves it. Both handles of an anchor, without
-//!   its point, have their tips mapped each.
+//!   keeps it opposite at its own length, a corner leaves it. An automatic anchor moved by hand
+//!   gives way to the kind it looks like ([`HandleKind::freed`]).
 //! - **Maps apply to the path as it was** when an edit began ([`map_parts`]), so that nothing
 //!   drifts however often the edit updates.
+//! - **Automatic handles follow** ([`handles`]): every edit here ends by setting the handles of
+//!   the automatic anchors from their neighbours ([`Path::settle_handles`]).
+//! - **Edits that change the anchors** ([`topology`], [`spline`]) say where each anchor went
+//!   ([`Remap`]), for the selection to follow.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
+
+mod handles;
+mod spline;
+mod topology;
+
+pub use handles::{remove_handles, set_handle_kind};
+pub use spline::set_spline;
+pub use topology::{
+    Remap, delete_points, delete_segments, merge, merge_by_distance, toggle_cyclic,
+};
 
 use crate::path::{Anchor, HandleKind, Path};
 use crate::{Affine, Point, Vector};
@@ -53,7 +68,8 @@ impl Anchor {
 
     /// Gives the handle of `part` (`In` or `Out`) the value `handle`, the other following as the
     /// anchor's kind says: mirrored for a symmetric anchor, opposite at its own length for a
-    /// smooth one, left for a corner. A handle of no length, or none, leaves the other; so does
+    /// smooth one, left for a corner. An automatic anchor first takes the kind it looks like
+    /// ([`HandleKind::freed`]). A handle of no length, or none, leaves the other; so does
     /// [`Part::Point`], which has no handle to set.
     pub fn set_handle(&mut self, part: Part, handle: Option<Vector>) {
         let (own, other) = match part {
@@ -62,15 +78,17 @@ impl Anchor {
             Part::Out => (&mut self.handle_out, &mut self.handle_in),
         };
         *own = handle;
+        self.kind = self.kind.freed();
         let Some((handle, direction)) =
             handle.and_then(|handle| Some((handle, handle.normalized()?)))
         else {
             return;
         };
         match self.kind {
-            HandleKind::Corner => {}
+            // Automatic kinds were freed above.
+            HandleKind::Corner | HandleKind::Vector => {}
             HandleKind::Symmetric => *other = Some(-handle),
-            HandleKind::Smooth => {
+            HandleKind::Smooth | HandleKind::Auto => {
                 if let Some(length) = other.map(Vector::length) {
                     *other = Some(-direction * length);
                 }
@@ -82,6 +100,8 @@ impl Anchor {
 /// Writes into `path` the path `original` with its selected parts mapped. `selected` tells
 /// which parts are, by subpath and anchor index; `map` gives the map of an anchor's parts from
 /// where its point was in `original` (one map for all, or each anchor its own about its point).
+/// An anchor whose two handles are selected moves as its point; the automatic handles follow
+/// last.
 ///
 /// `path` takes `original`'s shape, reusing what it holds.
 pub fn map_parts(
@@ -98,7 +118,7 @@ pub fn map_parts(
                 continue;
             }
             let affine = map(was.position);
-            if point {
+            if point || (handle_in && handle_out) {
                 anchor.position = affine.apply(was.position);
                 anchor.handle_in = was.handle_in.map(|handle| affine.apply_vector(handle));
                 anchor.handle_out = was.handle_out.map(|handle| affine.apply_vector(handle));
@@ -108,17 +128,14 @@ pub fn map_parts(
             let tip = |handle: Option<Vector>| {
                 handle.map(|handle| affine.apply(was.position + handle) - was.position)
             };
-            match (handle_in, handle_out) {
-                (true, true) => {
-                    anchor.handle_in = tip(was.handle_in);
-                    anchor.handle_out = tip(was.handle_out);
-                }
-                (true, false) => anchor.set_handle(Part::In, tip(was.handle_in)),
-                (false, true) => anchor.set_handle(Part::Out, tip(was.handle_out)),
-                (false, false) => {}
+            if handle_in {
+                anchor.set_handle(Part::In, tip(was.handle_in));
+            } else {
+                anchor.set_handle(Part::Out, tip(was.handle_out));
             }
         }
     }
+    path.settle_handles();
 }
 
 #[cfg(test)]
@@ -243,7 +260,7 @@ mod tests {
     }
 
     #[test]
-    fn handles_alone_map_their_tips_the_other_following_unless_both_are_selected() {
+    fn a_handle_alone_maps_its_tip_the_other_following_and_both_move_the_point() {
         let original = wave();
         let mut path = Path::default();
         let lift = |_: Point| Affine::translate(Vector::new(0.0, -4.0));
@@ -258,7 +275,7 @@ mod tests {
         assert_eq!(middle.position, Point::new(10.0, 0.0));
         assert_eq!(middle.handle_out, Some(Vector::new(3.0, -4.0)));
         assert_eq!(middle.handle_in, Some(Vector::new(-3.0, 4.0)));
-        // Both handles: each tip lifted, neither mirrored.
+        // Both handles: the point moves with them, as if it were selected.
         map_parts(
             &mut path,
             &original,
@@ -266,8 +283,40 @@ mod tests {
             &lift,
         );
         let middle = path.subpaths[0].anchors[1];
-        assert_eq!(middle.handle_out, Some(Vector::new(3.0, -4.0)));
-        assert_eq!(middle.handle_in, Some(Vector::new(-3.0, -4.0)));
+        assert_eq!(middle.position, Point::new(10.0, -4.0));
+        assert_eq!(middle.handle_out, Some(Vector::new(3.0, 0.0)));
+        assert_eq!(middle.handle_in, Some(Vector::new(-3.0, 0.0)));
+    }
+
+    #[test]
+    fn automatic_anchors_follow_their_neighbours_and_give_way_when_moved_by_hand() {
+        let mut original = wave();
+        for anchor in &mut original.subpaths[0].anchors {
+            anchor.kind = HandleKind::Vector;
+        }
+        original.settle_handles();
+        let mut path = Path::default();
+        // The last point lifted: the middle one's out handle still points at it.
+        let lift = |_: Point| Affine::translate(Vector::new(0.0, -6.0));
+        map_parts(
+            &mut path,
+            &original,
+            &|_, a, part| a == 2 && part == Part::Point,
+            &lift,
+        );
+        let middle = path.subpaths[0].anchors[1];
+        assert!(close(middle.handle_out, Vector::new(10.0, -6.0) / 3.0));
+        assert_eq!(middle.kind, HandleKind::Vector);
+        // Its handle moved by hand: a corner, the other handle left.
+        map_parts(
+            &mut path,
+            &original,
+            &|_, a, part| a == 1 && part == Part::Out,
+            &lift,
+        );
+        let middle = path.subpaths[0].anchors[1];
+        assert_eq!(middle.kind, HandleKind::Corner);
+        assert!(close(middle.handle_in, Vector::new(-10.0, 0.0) / 3.0));
     }
 
     #[test]

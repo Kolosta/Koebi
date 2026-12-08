@@ -70,13 +70,13 @@ Operations that last (drags, previews) follow the same conventions:
 ## Operations
 
 Every change of the document goes through an operation ([ADR 0032](../adr/0032-editing-across-editors.md),
-`apps/koebi/src/operations.rs`):
+`apps/koebi/src/operations/`):
 
 - **An operation** has the action that runs it, a poll that says whether it can run now (menus
   grey it out otherwise) and what it does to the `koebi_doc::Session`. List it in
-  `OPERATIONS`: each window runs the operations whose actions the keymap triggered, and menus
-  ask for one by its action's id (`AppCommand::Operation`). What it reports shows in the Info
-  editor.
+  `OPERATIONS`, or Edit mode's in `edit::OPERATIONS` (`operations::all` reads both): each
+  window runs the operations whose actions the keymap triggered, and menus ask for one by its
+  action's id (`AppCommand::Operation`). What it reports shows in the Info editor.
 - **One-shot operations** change the document in one undo step, `Session::run`, committed or
   reverted as a whole.
 - **Modal operations** open a gesture's transaction for the editor that starts them
@@ -222,8 +222,9 @@ Tab over a Viewport's canvas edits the points and handles of the selected paths
   leaves Object mode as it is without any. The header's mode menu reads the same rule.
 - **What shows** in every Viewport: each point, and the handles of the Bézier anchors touched
   (one of their parts selected) in their kind's color (`edit-handle.free`, `.aligned`,
-  `.mirrored`); the control lines of NURBS curves (`edit-handle.nurbs-hull`). Selected points
-  and handle ends take `edit-handle.selected`, the active element `edit-handle.active`.
+  `.mirrored`, `.auto`, `.vector`); the control lines of NURBS curves
+  (`edit-handle.nurbs-hull`). Selected points and handle ends take `edit-handle.selected`, the
+  active element `edit-handle.active`.
 - **The Select tool** picks within `edit-handle.reach` pixels, the nearest handle shown first:
   a click selects a point or a handle alone and active, Shift+click toggles it as objects
   toggle (`Selection::toggle_element`), a click over nothing deselects every element; a drag
@@ -231,11 +232,33 @@ Tab over a Viewport's canvas edits the points and handles of the selected paths
   (Shift adds). The objects stay selected.
 - **G, R and S** (the `edit.*` actions, in the `viewport.edit-mode` context) and drags map the
   selected parts in their path's space (`koebi_geom::map_parts`): a point carries its
-  handles; a handle alone moves its end, and the other handle of its anchor follows its kind:
-  mirrored for a symmetric anchor, opposite at its own length for a smooth one, left for a
-  corner. Individual origins turn and scale each anchor about its own point; the bounding box
-  and the median are the selected parts'; the active element is the pivot of *Active Element*.
-  Moves snap the selected parts onto the drawing and onto the points left in place.
+  handles, and so do both handles of an anchor selected without it; a handle alone moves its
+  end, and the other handle of its anchor follows its kind: mirrored for a symmetric anchor,
+  opposite at its own length for a smooth one, left for a corner. Individual origins turn and
+  scale each anchor about its own point; the bounding box and the median are the selected
+  parts'; the active element is the pivot of *Active Element*. Moves snap the selected parts
+  onto the drawing and onto the points left in place.
+- **Handle kinds**: *corner*, *smooth* and *symmetric* handles are the person's; *automatic*
+  ones follow the neighbouring points along the curve (four on a square draw the closest
+  cubic circle), *vector* ones point a third of the way to them. Every edit sets the automatic
+  handles last (`Path::settle_handles`); a handle of an automatic point moved by hand makes it
+  smooth, of a vector point a corner.
+
+Edit mode's operations (`operations/edit.rs`) change the points with a part selected, each one
+undo step; the selection follows what became of the points (`koebi_geom::Remap`):
+
+| Key | Menu or action | Does |
+|---|---|---|
+| V | *Handles*: Corner, Smooth, Symmetric, Automatic, Vector, Remove Handles | the selected points' handle kind; points without handles get automatic ones first, a lone handle is mirrored; NURBS are left, polylines become Bézier |
+| M | *Merge*: at Center, at Cursor, at Active, by Distance | the selected points into one; neighbours become one point keeping the outer handles; exactly two open ends meeting close their subpath or join two subpaths of one spline kind; *by Distance* fuses points 0.1 mm apart or less |
+| X | *Delete*: Points, Segments | points, their subpaths staying whole; or the segments between selected points, splitting there (pieces of one point go) |
+| Delete | Delete Points | at once |
+| Alt+C | Toggle Cyclic | closes the open subpaths of the selected points, opens the closed ones |
+| | *Spline*: Make Bézier, Make Polyline, Make NURBS | Bézier and NURBS turn into each other keeping the curve (control points at the anchors and handle ends, Bézier knots; other NURBS become cubics within 10⁻⁴ of their size); polylines keep their points |
+
+V, M and X open their menu where the pointer is; the canvas's context menu in Edit mode, the
+*Path* menu, holds them as submenus with *Spline ▸*, *Toggle Cyclic* and the snap pie's
+*Selection to Cursor* and *Cursor to Selected*.
 
 ## Snapping
 
@@ -277,8 +300,10 @@ and whether it was placed. It is where things are added, a pivot point and an or
 
 ## The snap pie
 
-Shift+S over the canvas in Object mode opens the snap pie (`editors/viewport/snap_pie.rs`, the
-pie menu of `koebi-ui`) where the pointer is. Its items lie as in Blender:
+Shift+S over the canvas opens the snap pie (`editors/viewport/snap_pie.rs`, the pie menu of
+`koebi-ui`) where the pointer is. In Edit mode the selection is the selected points and
+handles' ends, each moved on its own (*Selection to Cursor* gathers them without merging), and
+the active element stands for the active object. Its items lie as in Blender:
 
 | Slot | Item | Does |
 |---|---|---|

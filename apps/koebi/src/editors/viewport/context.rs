@@ -1,11 +1,15 @@
-//! The canvas's context menu (the right button), as Blender's: what it lists follows the mode
-//! and the selection.
+//! The canvas's menus: its context menu (the right button), as Blender's, what it lists
+//! following the mode and the selection; and the menus Edit mode's keys open.
 //!
 //! - **Object mode, something selected:** the *Object* menu: *Add ▸*, *Select All*,
 //!   *Deselect All*, *Delete*, *Selection to Cursor*, *Cursor to Selected*, *Define Preview ▸*.
 //! - **Object mode, nothing selected:** the *Viewport* menu: *Add ▸*, *Select All*, *Cursor to
 //!   World Origin*, *Define Preview ▸*.
-//! - **Edit and Line Mark modes:** *Define Preview ▸*, until their own menus come with them.
+//! - **Edit mode:** the *Path* menu: *Handles ▸*, *Spline ▸*, *Toggle Cyclic*, *Merge ▸*,
+//!   *Delete ▸*, *Selection to Cursor*, *Cursor to Selected*, *Define Preview ▸*. V, M and X
+//!   open *Handles*, *Merge* and *Delete* on their own where the pointer is
+//!   ([`edit::MENUS`]).
+//! - **Line Mark mode:** *Define Preview ▸*, until its own menu comes with it.
 //!
 //! What cannot run now is dimmed. Shift and the right button place the 2D cursor instead; what
 //! lies over the canvas (the palette, the pages' names) has menus of its own.
@@ -25,6 +29,7 @@ use super::add;
 use super::snap_pie::Snap;
 use super::zone::ZoneTool;
 use super::{PLACE_CURSOR, Shown, Style, View, around};
+use crate::operations::edit::{self, Menu};
 use crate::operations::{self, DELETE, DESELECT_ALL, SELECT_ALL};
 use crate::tools::Blocked;
 
@@ -39,6 +44,8 @@ enum Entry {
     Add,
     /// The operation of an action.
     Operation(&'static ActionDef),
+    /// A submenu of operations.
+    Menu(&'static Menu),
     /// A move of the selection or of the 2D cursor.
     Snap(Snap),
     /// *Define Preview ▸ Whole Page / Zone…*.
@@ -72,19 +79,62 @@ static VIEWPORT: [Entry; 8] = [
     Entry::DefinePreview,
 ];
 
-/// The menu of the other modes.
+/// The Path menu: Edit mode.
+static PATH: [Entry; 12] = [
+    Entry::Title(n_!("Path")),
+    Entry::Menu(&edit::HANDLES),
+    Entry::Menu(&edit::SPLINE),
+    Entry::Operation(&edit::TOGGLE_CYCLIC),
+    Entry::Separator,
+    Entry::Menu(&edit::MERGE),
+    Entry::Menu(&edit::DELETE),
+    Entry::Separator,
+    Entry::Snap(Snap::SelectionToCursor),
+    Entry::Snap(Snap::CursorToSelected),
+    Entry::Separator,
+    Entry::DefinePreview,
+];
+
+/// The menu of Line Mark mode.
 static OTHER: [Entry; 1] = [Entry::DefinePreview];
 
-/// The most entries a context menu has.
-const MOST: usize = OBJECT.len();
+/// The most items a menu has.
+const MOST: usize = if OBJECT.len() > PATH.len() {
+    OBJECT.len()
+} else {
+    PATH.len()
+};
+
+/// The most submenus of operations a menu has.
+const MOST_MENUS: usize = 4;
+
+/// The most items a menu of operations has.
+const MOST_ITEMS: usize = 7;
 
 /// The entries of the context menu for `session`'s mode and selection.
 fn entries(session: &Session) -> &'static [Entry] {
     match session.mode() {
         Mode::Object if session.selection().objects().is_empty() => &VIEWPORT,
         Mode::Object => &OBJECT,
-        Mode::Edit | Mode::LineMark => &OTHER,
+        Mode::Edit => &PATH,
+        Mode::LineMark => &OTHER,
     }
+}
+
+/// The items of `menu` into `out`, each dimmed when its operation cannot run on `session`;
+/// how many.
+fn operations_into(menu: &Menu, session: &Session, out: &mut [MenuItem<'_>]) -> usize {
+    for (item, entry) in out.iter_mut().zip(menu.items) {
+        *item = entry.map_or(MenuItem::Separator, |action| {
+            MenuItem::action(tr(action.label)).enabled(polls(action, session))
+        });
+    }
+    menu.items.len().min(out.len())
+}
+
+/// Whether the operation of `action` can run on `session`.
+fn polls(action: &ActionDef, session: &Session) -> bool {
+    operations::find(action.id).is_some_and(|operation| operation.poll(session))
 }
 
 /// The *Define Preview* submenu's items.
@@ -92,10 +142,12 @@ const WHOLE_PAGE: usize = 0;
 /// *Zone…*.
 const ZONE: usize = 1;
 
-/// The canvas's context menu, kept between frames.
+/// The canvas's menus, kept between frames: one is open at a time.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ContextMenu {
     menu: MenuState,
+    /// The menu of [`edit::MENUS`] a key opened, while it is open; else the context menu.
+    keyed: Option<usize>,
 }
 
 impl ContextMenu {
@@ -124,7 +176,26 @@ impl ContextMenu {
                 .button_press_position(PointerButton::Secondary)
                 .filter(|point| area.contains(*point) && !blocked.contains(*point))
         {
+            self.keyed = None;
             self.menu.open_at_pointer(point);
+        }
+    }
+
+    /// Opens the menu of Edit mode whose key is pressed (V, M, X) where the pointer is, over
+    /// `area` away from what lies over it (`blocked`).
+    pub(super) fn open_keyed(&mut self, ui: &Ui<'_>, area: Rect, blocked: Blocked<'_>) {
+        let Some(index) = edit::MENUS
+            .iter()
+            .position(|(action, _)| ui.triggered(action))
+        else {
+            return;
+        };
+        if let Some(pointer) = ui
+            .pointer()
+            .filter(|point| area.contains(*point) && !blocked.contains(*point))
+        {
+            self.keyed = Some(index);
+            self.menu.open_at_pointer(pointer);
         }
     }
 }
@@ -144,29 +215,55 @@ pub(super) fn show(
         return None;
     }
     let session = &*shown.session;
-    let entries = entries(session);
+    let keyed = view.context.keyed.map(|index| edit::MENUS[index].1);
+    let entries = if keyed.is_some() {
+        &[][..]
+    } else {
+        entries(session)
+    };
     let adding = add::items();
     let define = [
         MenuItem::action(tr("Whole Page")),
         MenuItem::action(tr("Zone\u{2026}")).enabled(shown.page.is_some()),
     ];
     let free = session.owner().is_none();
-    let mut items = [MenuItem::Separator; MOST];
-    for (item, entry) in items.iter_mut().zip(entries) {
-        *item = match *entry {
-            Entry::Title(title) => MenuItem::Title(tr(title)),
-            Entry::Separator => MenuItem::Separator,
-            Entry::Add => MenuItem::submenu(tr("Add"), &adding).enabled(free),
-            Entry::Operation(action) => MenuItem::action(tr(action.label)).enabled(
-                operations::find(action.id).is_some_and(|operation| operation.poll(session)),
-            ),
-            Entry::Snap(snap) => {
-                MenuItem::action(tr(snap.action().label)).enabled(snap.poll(session))
-            }
-            Entry::DefinePreview => MenuItem::submenu(tr("Define Preview"), &define),
-        };
+    // The submenus of operations, before the items holding them.
+    let mut submenus = [[MenuItem::Separator; MOST_ITEMS]; MOST_MENUS];
+    let mut sizes = [0; MOST_MENUS];
+    let menus = entries.iter().filter_map(|entry| match *entry {
+        Entry::Menu(menu) => Some(menu),
+        _ => None,
+    });
+    for ((items, size), menu) in submenus.iter_mut().zip(&mut sizes).zip(menus) {
+        *size = operations_into(menu, session, items);
     }
-    let count = entries.len();
+    let mut items = [MenuItem::Separator; MOST];
+    let count = if let Some(menu) = keyed {
+        items[0] = MenuItem::Title(tr(menu.title));
+        1 + operations_into(menu, session, &mut items[1..])
+    } else {
+        let mut submenu = 0;
+        for (item, entry) in items.iter_mut().zip(entries) {
+            *item = match *entry {
+                Entry::Title(title) => MenuItem::Title(tr(title)),
+                Entry::Separator => MenuItem::Separator,
+                Entry::Add => MenuItem::submenu(tr("Add"), &adding).enabled(free),
+                Entry::Operation(action) => {
+                    MenuItem::action(tr(action.label)).enabled(polls(action, session))
+                }
+                Entry::Menu(menu) => {
+                    let items = &submenus[submenu][..sizes[submenu]];
+                    submenu += 1;
+                    MenuItem::submenu(tr(menu.title), items)
+                }
+                Entry::Snap(snap) => {
+                    MenuItem::action(tr(snap.action().label)).enabled(snap.poll(session))
+                }
+                Entry::DefinePreview => MenuItem::submenu(tr("Define Preview"), &define),
+            };
+        }
+        entries.len()
+    };
     let choice = ui.menu(
         id.with(300),
         &mut view.context.menu,
@@ -174,6 +271,16 @@ pub(super) fn show(
         shown.window,
     )?;
     let path = choice.path();
+    if let Some(menu) = keyed {
+        // Below the title.
+        let chosen = path[0]
+            .checked_sub(1)
+            .and_then(|index| menu.items.get(index));
+        if let Some(Some(action)) = chosen {
+            operations::run(action.id, shown.session);
+        }
+        return None;
+    }
     match (entries.get(path[0]).copied(), path.get(1).copied()) {
         (Some(Entry::Add), Some(index)) => {
             if let Some(chosen) = add::chosen(index) {
@@ -184,6 +291,12 @@ pub(super) fn show(
         }
         (Some(Entry::Operation(action)), None) => {
             operations::run(action.id, shown.session);
+            None
+        }
+        (Some(Entry::Menu(menu)), Some(index)) => {
+            if let Some(Some(action)) = menu.items.get(index) {
+                operations::run(action.id, shown.session);
+            }
             None
         }
         (Some(Entry::Snap(snap)), None) => {
@@ -224,11 +337,29 @@ mod tests {
         session.select(operations::APPLICATION, selection).unwrap();
         assert_eq!(entries(&session)[0], Entry::Title(n_!("Object")));
         session.set_mode(Mode::Edit).unwrap();
+        assert_eq!(entries(&session)[0], Entry::Title(n_!("Path")));
+        session.set_mode(Mode::LineMark).unwrap();
         assert_eq!(entries(&session), [Entry::DefinePreview]);
         // Every menu ends with Define Preview, and no group is empty.
-        for menu in [&OBJECT[..], &VIEWPORT[..], &OTHER[..]] {
+        for menu in [&OBJECT[..], &VIEWPORT[..], &PATH[..], &OTHER[..]] {
             assert_eq!(menu.last(), Some(&Entry::DefinePreview));
             assert!(menu.windows(2).all(|pair| pair != [Entry::Separator; 2]));
+        }
+    }
+
+    #[test]
+    fn the_menus_of_operations_fit_what_is_kept_for_them() {
+        let menus = PATH.iter().filter(|entry| matches!(entry, Entry::Menu(_)));
+        assert!(menus.count() <= MOST_MENUS);
+        for entry in PATH {
+            if let Entry::Menu(menu) = entry {
+                assert!(menu.items.len() <= MOST_ITEMS);
+            }
+        }
+        // A menu a key opens holds its title too.
+        for (_, menu) in &edit::MENUS {
+            assert!(menu.items.len() < MOST);
+            assert!(menu.items.len() <= MOST_ITEMS);
         }
     }
 }

@@ -11,7 +11,7 @@ use super::{Harness, Offscreen, assert_golden, click_at, drag_to};
 use crate::tools;
 
 /// The curve's points: a corner, a smooth point and a symmetric one.
-const POINTS: [Point; 3] = [
+pub(super) const POINTS: [Point; 3] = [
     Point::new(60.0, 100.0),
     Point::new(120.0, 60.0),
     Point::new(180.0, 100.0),
@@ -75,7 +75,7 @@ fn nurbs() -> Path {
 
 /// A viewport of `size` over the curve, the NURBS triangle and a rectangle, the curve selected
 /// in Object mode; nothing to undo.
-fn edited(size: koebi_core::Vec2) -> (Harness, [NodeId; 3]) {
+pub(super) fn edited(size: koebi_core::Vec2) -> (Harness, [NodeId; 3]) {
     let mut harness = Harness::sized(size);
     let (mut document, page) = ops::new_document().unwrap();
     let curve = ops::add_shape(&mut document, page.stack, Shape::Path(curve())).unwrap();
@@ -97,7 +97,7 @@ fn edited(size: koebi_core::Vec2) -> (Harness, [NodeId; 3]) {
 }
 
 /// Selects `objects`, the last active, as a step.
-fn select(harness: &mut Harness, objects: &[NodeId]) {
+pub(super) fn select(harness: &mut Harness, objects: &[NodeId]) {
     let mut selection = Selection::default();
     for &object in objects {
         selection.select(object);
@@ -113,18 +113,18 @@ fn select(harness: &mut Harness, objects: &[NodeId]) {
 }
 
 /// Tab, with the pointer over the canvas.
-fn tab(harness: &mut Harness) {
+pub(super) fn tab(harness: &mut Harness) {
     harness.move_to(harness.area().center());
     harness.press(Key::Tab);
     harness.frame();
 }
 
 /// The point of the area at document point `point`.
-fn at(harness: &Harness, point: Point) -> koebi_core::Vec2 {
+pub(super) fn at(harness: &Harness, point: Point) -> koebi_core::Vec2 {
     harness.view.to_screen_f32(harness.area(), point)
 }
 
-fn element(object: NodeId, anchor: u32, part: Part) -> Element {
+pub(super) fn element(object: NodeId, anchor: u32, part: Part) -> Element {
     Element {
         object,
         subpath: 0,
@@ -134,18 +134,18 @@ fn element(object: NodeId, anchor: u32, part: Part) -> Element {
 }
 
 /// The anchors of `object`'s path.
-fn anchors(harness: &Harness, object: NodeId) -> Vec<Anchor> {
+pub(super) fn anchors(harness: &Harness, object: NodeId) -> Vec<Anchor> {
     let path = ops::path_of(harness.session.document(), object).expect("a path");
     path.subpaths[0].anchors.clone()
 }
 
 /// Clicks the primary button at document point `point`.
-fn click_on(harness: &mut Harness, point: Point) {
+pub(super) fn click_on(harness: &mut Harness, point: Point) {
     let screen = at(harness, point);
     click_at(harness, screen, MouseButton::Left);
 }
 
-fn release(harness: &mut Harness) {
+pub(super) fn release(harness: &mut Harness) {
     harness.button(MouseButton::Left, false);
     harness.frame();
 }

@@ -23,6 +23,8 @@ koebi_design::tokens! {
     EDIT_HANDLE_MIRRORED = "edit-handle.mirrored": Color -> semantic::BORDER_COLOR_GREEN_DEFAULT;
     /// Edit handle: vector color.
     EDIT_HANDLE_VECTOR = "edit-handle.vector": Color -> semantic::BORDER_COLOR_PURPLE_DEFAULT;
+    /// Edit handle: the color of automatic handles, set from the neighbouring points.
+    EDIT_HANDLE_AUTO = "edit-handle.auto": Color -> semantic::BORDER_COLOR_YELLOW_DEFAULT;
     /// Edit handle: color.
     EDIT_HANDLE_DEFAULT = "edit-handle.default": Color -> semantic::BORDER_COLOR_BLUE_DEFAULT;
     /// Edit handle: the side of a point, and of a handle's end, in logical pixels.

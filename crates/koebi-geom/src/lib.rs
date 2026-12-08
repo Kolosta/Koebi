@@ -11,6 +11,11 @@
 //!   editable ellipse, an exact one, regular polygons.
 //! - [`map_parts`]: a path's selected points and handles ([`Part`]) mapped, each anchor's
 //!   handles kept as its kind relates them: what Edit mode's moves, turns and scales do.
+//!   Automatic handles follow their neighbours ([`Path::settle_handles`]).
+//! - Edit mode's other edits: [`set_handle_kind`], [`remove_handles`], [`merge`] and
+//!   [`merge_by_distance`] (ends joining), [`delete_points`], [`delete_segments`],
+//!   [`toggle_cyclic`], [`set_spline`] (Bézier and NURBS converted exactly); those that change
+//!   the anchors say where each went ([`Remap`]).
 //! - [`Contours`]: a path's segments, built once per edit, then measured (bounds, lengths,
 //!   points at a length, nearest points) and hit-tested ([`FillRule`]) without allocating.
 //! - [`fit`]: the points a pointer drew, as a few cubic Béziers within a tolerance of them,
@@ -70,11 +75,14 @@ pub use affine::{Affine, Decomposed, Transform};
 pub use boolean::{BooleanOp, boolean, offset_region, simplify};
 pub use cells::{Edge, FillCell, fill_cells};
 pub use contour::{Contour, Contours, FillRule, Nearest};
-pub use edit::{Part, map_parts};
+pub use edit::{
+    Part, Remap, delete_points, delete_segments, map_parts, merge, merge_by_distance,
+    remove_handles, set_handle_kind, set_spline, toggle_cyclic,
+};
 pub use fit::fit;
 pub use layout::{Rng, Spacing, lattice, scatter};
 pub use nurbs::NurbsKnots;
-pub use path::{Anchor, HandleKind, Path, Spline, Subpath};
+pub use path::{Anchor, HandleKind, Path, Spline, SplineKind, Subpath};
 pub use point::{Point, Vector};
 pub use prepare::{Cell, Octave, Quadratic, cells, prepare, quadratics};
 pub use rect::Rect;

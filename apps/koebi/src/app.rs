@@ -505,7 +505,6 @@ impl KoebiApp {
         }
     }
 
-    /// Shows `text` in the Info editors as an error.
     /// Runs the operation of the action `id`, when it can run: what it changed shows in every
     /// window, and what it says in the Info editor.
     fn operate(&mut self, id: &str) {
@@ -517,6 +516,7 @@ impl KoebiApp {
         }
     }
 
+    /// Shows `text` in the Info editors as an error.
     fn report(&mut self, text: &str) {
         self.report_with(Level::Error, text);
     }

@@ -6,8 +6,8 @@
 //! ([`Session::run`]). A modal one (a transform, a drag of points) opens the transaction of a
 //! gesture, owned by the editor that started it, and comes with the tools that start it.
 //!
-//! The registry ([`OPERATIONS`]) is what the window reads: an action triggered by the keymap or
-//! chosen in a menu runs its operation, which polls first.
+//! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
+//! in a menu runs its operation, which polls first. Edit mode's operations are in [`edit`].
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
@@ -20,6 +20,8 @@ use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use crate::actions::APP;
 use crate::editors::viewport::OBJECT_MODE;
+
+pub(crate) mod edit;
 
 /// The owner of the selections operations change, which no editor starts: they apply only while
 /// no gesture is in progress.
@@ -266,16 +268,17 @@ impl Operation for Delete {
     }
 }
 
+/// The operations of every mode, besides Edit mode's ([`edit::OPERATIONS`]).
+static OPERATIONS: [&dyn Operation; 5] = [&Undo, &Redo, &SelectAll, &DeselectAll, &Delete];
+
 /// Every operation the keymap and the menus run.
-pub(crate) static OPERATIONS: [&dyn Operation; 5] =
-    [&Undo, &Redo, &SelectAll, &DeselectAll, &Delete];
+pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
+    OPERATIONS.iter().chain(&edit::OPERATIONS).copied()
+}
 
 /// The operation of the action `id`.
 pub(crate) fn find(id: &str) -> Option<&'static dyn Operation> {
-    OPERATIONS
-        .iter()
-        .copied()
-        .find(|operation| operation.action().id == id)
+    all().find(|operation| operation.action().id == id)
 }
 
 /// Runs the operation of the action `id` on `session`, when it can run. `None` when there is no
@@ -398,14 +401,26 @@ mod tests {
 
     #[test]
     fn every_operation_is_found_by_its_action() {
-        for operation in OPERATIONS {
+        for operation in all() {
             let found = find(operation.action().id).expect("registered");
             assert_eq!(found.action().id, operation.action().id);
         }
         assert!(find("edit.nothing").is_none());
-        // Each action of the group runs an operation.
-        for action in ACTIONS.actions {
-            assert!(find(action.id).is_some(), "{}", action.id);
+        // Each action of the groups runs an operation, but those opening Edit mode's menus,
+        // whose items all do.
+        let menus: Vec<&str> = edit::MENUS.iter().map(|(action, _)| action.id).collect();
+        for action in ACTIONS.actions.iter().chain(edit::ACTIONS.actions) {
+            assert!(
+                find(action.id).is_some() || menus.contains(&action.id),
+                "{}",
+                action.id
+            );
+        }
+        let items = [&edit::HANDLES, &edit::SPLINE, &edit::MERGE, &edit::DELETE]
+            .into_iter()
+            .flat_map(|menu| menu.items.iter().flatten());
+        for item in items {
+            assert!(find(item.id).is_some(), "{}", item.id);
         }
     }
 }

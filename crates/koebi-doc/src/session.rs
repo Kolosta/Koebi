@@ -229,15 +229,34 @@ impl Selection {
         self.active_element = None;
     }
 
+    /// Moves the selected elements of `object` where `to` sends each, `None` deselecting it:
+    /// what an edit that added, removed or joined the object's anchors does to them. The active
+    /// element follows.
+    pub fn remap_elements(&mut self, object: NodeId, to: impl Fn(Element) -> Option<Element>) {
+        let range = self.range_of(object);
+        let moved: Vec<Element> = self.elements.drain(range).filter_map(&to).collect();
+        for element in moved {
+            self.select_element(element);
+        }
+        if let Some(active) = self.active_element.filter(|active| active.object == object) {
+            self.active_element = to(active);
+        }
+    }
+
     /// The selected elements of `object`, in order: by subpath, anchor and part.
     pub fn elements_of(&self, object: NodeId) -> &[Element] {
+        &self.elements[self.range_of(object)]
+    }
+
+    /// Where the selected elements of `object` lie among all of them.
+    fn range_of(&self, object: NodeId) -> core::ops::Range<usize> {
         let start = self
             .elements
             .partition_point(|element| element.object < object);
         let end = self
             .elements
             .partition_point(|element| element.object <= object);
-        &self.elements[start..end]
+        start..end
     }
 
     /// Whether `element` is selected.

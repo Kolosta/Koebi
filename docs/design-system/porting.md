@@ -389,7 +389,9 @@ point and of a handle's end, which `component.viewport.pen.point` now aliases (t
 its points as Edit mode does); `.reach` = 9 px, how near the pointer one is picked, as Carto
 did; `.selected` and `.active` alias `component.viewport.selection.selected` and `.active`, so
 that selected points match selected objects. The first component tokens aliasing other
-component tokens, which the tier rules allow.
+component tokens, which the tier rules allow. `component.edit-handle.auto` aliases the yellow
+border color: the handles of automatic points, which Carto did not have; vector points take
+`.vector`, which Carto had.
 
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
