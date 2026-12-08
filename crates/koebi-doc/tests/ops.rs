@@ -703,3 +703,99 @@ fn pages_line_up_move_with_their_content_resize_rename_and_clip() {
     // Nothing changed: the same program.
     assert_eq!(evaluator.programs(&doc)[1].revision(), clipped.revision());
 }
+
+#[test]
+fn a_styled_shape_takes_the_style_in_one_step_and_reshapes_within_its_kind() {
+    use koebi_core::LinearRgba;
+    use koebi_doc::kinds::{ellipse, path_data, polygon, rectangle};
+    use koebi_doc::session::{DefaultStroke, DefaultStyle};
+    use koebi_doc::{Settings, SocketRef};
+    use koebi_geom::{Anchor, Spline, Subpath};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let style = DefaultStyle {
+        fill: None,
+        stroke: Some(DefaultStroke {
+            color: LinearRgba::new(0.0, 0.0, 1.0, 1.0),
+            width: 2.0,
+        }),
+    };
+    let square = ops::add_styled_shape(
+        &mut doc,
+        stack,
+        Shape::Rectangle(Vector::new(20.0, 10.0)),
+        &style,
+    )
+    .unwrap();
+    round_trip(&mut doc);
+    assert_eq!(ops::style_of(&doc, square), Some(style));
+    assert_eq!(doc.undo_labels().last(), Some("Add rectangle"));
+    let steps = doc.undo_labels().count();
+    let source = |doc: &Document, object: NodeId| {
+        let graph = doc.graph();
+        let link = graph.links_into(SocketRef::new(object, o::GEOMETRY.index()))[0];
+        graph.link_of(link).unwrap().from.node
+    };
+    // Each kind takes its own measure, as one step.
+    ops::reshape(&mut doc, square, Shape::Rectangle(Vector::new(4.0, 6.0))).unwrap();
+    round_trip(&mut doc);
+    let graph = doc.graph();
+    let rect = graph
+        .typed::<rectangle::Rectangle>(source(&doc, square))
+        .unwrap();
+    assert_eq!(rect.get(rectangle::SIZE), Vector::new(4.0, 6.0));
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    let round = ops::add_styled_shape(
+        &mut doc,
+        stack,
+        Shape::Ellipse(Vector::new(1.0, 1.0)),
+        &DefaultStyle::default(),
+    )
+    .unwrap();
+    assert_eq!(ops::style_of(&doc, round), Some(DefaultStyle::default()));
+    ops::reshape(&mut doc, round, Shape::Ellipse(Vector::new(3.0, 2.0))).unwrap();
+    let graph = doc.graph();
+    let oval = graph
+        .typed::<ellipse::Ellipse>(source(&doc, round))
+        .unwrap();
+    assert_eq!(oval.get(ellipse::RADII), Vector::new(3.0, 2.0));
+    let tri = ops::add_shape(&mut doc, stack, Shape::Triangle(1.0)).unwrap();
+    ops::reshape(&mut doc, tri, Shape::Triangle(5.0)).unwrap();
+    let graph = doc.graph();
+    let poly = graph.typed::<polygon::Polygon>(source(&doc, tri)).unwrap();
+    assert!((poly.get(polygon::RADIUS) - 5.0).abs() < 1e-12);
+    let line = |x: f64| Path {
+        subpaths: vec![Subpath {
+            anchors: vec![
+                Anchor::corner(Point::new(0.0, 0.0)),
+                Anchor::corner(Point::new(x, 1.0)),
+            ],
+            closed: false,
+            spline: Spline::Bezier,
+        }],
+    };
+    let curve = ops::add_shape(&mut doc, stack, Shape::Path(line(1.0))).unwrap();
+    ops::reshape(&mut doc, curve, Shape::Path(line(7.0))).unwrap();
+    round_trip(&mut doc);
+    let graph = doc.graph();
+    let node = graph.node(source(&doc, curve)).unwrap();
+    assert_eq!(node.kind().id(), path_data::KIND.id);
+    assert!(matches!(&node.settings, Settings::Path(path) if **path == line(7.0)));
+    // Another kind, or no path object, changes nothing.
+    let before = doc.clone();
+    assert!(matches!(
+        ops::reshape(&mut doc, square, Shape::Ellipse(Vector::new(1.0, 1.0))),
+        Err(ops::OpError::Customized(_))
+    ));
+    assert!(matches!(
+        ops::reshape(&mut doc, stack, Shape::Triangle(1.0)),
+        Err(ops::OpError::WrongKind(_))
+    ));
+    assert!(matches!(
+        ops::add_styled_shape(&mut doc, square, Shape::Triangle(1.0), &style),
+        Err(ops::OpError::WrongKind(_))
+    ));
+    assert_eq!(doc.content(), before.content());
+    assert_eq!(doc.undo_labels().count(), before.undo_labels().count());
+}

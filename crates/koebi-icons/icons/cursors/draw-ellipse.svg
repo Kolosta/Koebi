@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <!-- The pointer drawing an ellipse: a crosshair whose middle, left open, is the point placed
+       (its hotspot, 11/32 of the side from the top left), and a glyph of an ellipse below right. -->
+  <path class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="48" d="M60 -630H270M390 -630H600M330 -900V-690M330 -570V-360"/>
+  <ellipse class="ds-primary" cx="738" cy="-240" rx="132" ry="114" fill="none" stroke="#e3e3e3" stroke-width="48"/>
+</svg>

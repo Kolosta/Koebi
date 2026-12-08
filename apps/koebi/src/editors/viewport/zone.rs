@@ -16,6 +16,7 @@ use koebi_render::RectPrimitive;
 use koebi_ui::{MenuItem, MenuState, PointerButton, Ui, WidgetId};
 
 use super::View;
+use crate::tools::Blocked;
 
 /// The zone tool, while it runs: its keys apply wherever the pointer is.
 pub(crate) const PREVIEW_ZONE: Context = Context::new("preview-zone");
@@ -177,8 +178,9 @@ impl ZoneTool {
         (1, 1),
     ];
 
-    /// The canvas's context menu: opened by a secondary press on `area` away from the pages'
-    /// `names` (which have their own), kept inside `window`. Returns the zone chosen: the whole
+    /// The canvas's context menu: opened by a secondary press on `area` away from what lies
+    /// over it (`blocked`: the palette and the pages' names, which have their own), kept inside
+    /// `window`. Returns the zone chosen: the whole
     /// page, at once; or a zone, once the tool keeps it ([`ZoneTool::edit`]).
     #[allow(
         clippy::too_many_arguments,
@@ -189,20 +191,19 @@ impl ZoneTool {
         ui: &mut Ui<'_>,
         id: WidgetId,
         area: Rect,
-        names: &[Rect],
+        blocked: Blocked<'_>,
         window: Rect,
         page: Option<koebi_geom::Rect>,
         current: PreviewZone,
     ) -> Option<PreviewZone> {
-        // Shift and the right button place the 2D cursor instead.
+        // Shift and the right button place the 2D cursor instead; what lies over the canvas
+        // (the palette, the pages' names) has menus of its own.
         if !self.is_editing()
             && ui.pointer_is_free()
             && !ui.triggered(&super::PLACE_CURSOR)
-            && let Some(point) =
-                ui.button_press_position(PointerButton::Secondary)
-                    .filter(|point| {
-                        area.contains(*point) && !names.iter().any(|name| name.contains(*point))
-                    })
+            && let Some(point) = ui
+                .button_press_position(PointerButton::Secondary)
+                .filter(|point| area.contains(*point) && !blocked.contains(*point))
         {
             self.menu.open_at_pointer(point);
         }

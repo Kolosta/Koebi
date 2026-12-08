@@ -125,11 +125,12 @@ pub(crate) static GROUP: ActionGroup = ActionGroup {
 };
 
 /// Every action group of the application, for the keymap.
-pub(crate) static GROUPS: [&ActionGroup; 17] = [
+pub(crate) static GROUPS: [&ActionGroup; 18] = [
     &GROUP,
     &crate::operations::ACTIONS,
     &crate::tools::select::ACTIONS,
     &crate::tools::cursor::ACTIONS,
+    &crate::tools::shape::ACTIONS,
     &crate::editors::viewport::modal::ACTIONS,
     &crate::editors::viewport::snap_pie::ACTIONS,
     &koebi_ui::MENU_ACTIONS,
@@ -148,7 +149,7 @@ pub(crate) static GROUPS: [&ActionGroup; 17] = [
 /// Where the contexts of the shortcuts lie, for the shortcut editor and its conflicts: the
 /// window holds the workspace, which holds the editors; lists lie in any zone. Menus, fields
 /// being edited and operations take the whole input while they last: they never meet a zone.
-pub(crate) static CONTEXTS: [ContextInfo; 19] = [
+pub(crate) static CONTEXTS: [ContextInfo; 20] = [
     ContextInfo {
         context: APP,
         label: n_!("Application"),
@@ -187,6 +188,11 @@ pub(crate) static CONTEXTS: [ContextInfo; 19] = [
     ContextInfo {
         context: crate::tools::cursor::CURSOR_CONTEXT,
         label: n_!("2D Cursor Tool"),
+        within: Within::Zone(crate::editors::viewport::OBJECT_MODE),
+    },
+    ContextInfo {
+        context: crate::tools::shape::SHAPE_CONTEXT,
+        label: n_!("Shape Tool"),
         within: Within::Zone(crate::editors::viewport::OBJECT_MODE),
     },
     ContextInfo {

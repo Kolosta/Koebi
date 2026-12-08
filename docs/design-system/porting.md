@@ -366,6 +366,10 @@ active page's frame when there are several; `component.viewport.page-name.color`
 `component.viewport.page-name.height` = 18 px high, `.gap` = 4 px above its page, with
 `.padding` = 4 px on its sides and `.radius` = 3 px corners behind it under the pointer.
 
+The tool palette's groups and variants (#306): `component.tool-palette.group.gap` = 6 px
+between groups of tools; `component.tool-palette.mark.color` aliases the secondary text color,
+the mark in the corner of a tool with variants.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,
