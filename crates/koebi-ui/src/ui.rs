@@ -893,6 +893,13 @@ impl<'a> Ui<'a> {
         self.register(rect, None, None, None);
     }
 
+    /// Shows `cursor` over `rect` where nothing drawn after it lies: a canvas's tool cursor,
+    /// which the components over the canvas do not show. Like [`Self::block`], it takes the
+    /// pointer from what lies under it, and the zones it lies in keep their keys.
+    pub fn cursor_over(&mut self, rect: Rect, cursor: CursorShape) {
+        self.register(rect, None, None, Some(cursor));
+    }
+
     /// Hit-tests `rect` for the widget `id` and tracks which widget holds the pointer: the
     /// building block of every interactive component.
     pub fn interact(&mut self, id: WidgetId, rect: Rect) -> Response {
@@ -1458,6 +1465,28 @@ mod tests {
         state.contexts_at(Vec2::new(75.0, 75.0), &mut chain);
         assert_eq!(chain, [Context::new("app")]);
         assert_eq!(state.cursor(), CursorShape::Crosshair);
+    }
+
+    #[test]
+    fn a_cursor_over_a_canvas_shows_under_nothing_drawn_after_it() {
+        let (mut state, mut input) = (UiState::new(), Input::new());
+        let mut draw = |ui: &mut Ui<'_>| {
+            ui.zone(rect(0.0, 0.0, 100.0, 100.0), Context::new("canvas"), |ui| {
+                ui.cursor_over(rect(0.0, 0.0, 100.0, 100.0), CursorShape::Crosshair);
+                vec![ui.interact(B, rect(30.0, 30.0, 10.0, 10.0))]
+            })
+        };
+        input.pointer_moved(Vec2::new(5.0, 5.0));
+        interact_twice(&mut state, &mut input, &mut draw);
+        assert_eq!(state.cursor(), CursorShape::Crosshair);
+        let mut chain = Vec::new();
+        state.contexts_at(Vec2::new(5.0, 5.0), &mut chain);
+        assert_eq!(chain, [Context::new("canvas")]);
+        // Over a button drawn after it: the button's cursor, which the button gets.
+        input.pointer_moved(Vec2::new(35.0, 35.0));
+        let responses = interact_twice(&mut state, &mut input, &mut draw);
+        assert_eq!(state.cursor(), CursorShape::Default);
+        assert!(responses[0].hovered);
     }
 
     #[test]

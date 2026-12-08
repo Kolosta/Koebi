@@ -946,6 +946,29 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     check(&mut harness, "the Page menu");
     harness.press(Key::Escape);
     harness.frame();
+    // The Shape tool: its pointer over the canvas, its menu of variants, a shape held still
+    // while it is drawn.
+    tools::choose(&mut harness.session, &tools::shape::SHAPE_TOOL);
+    harness.move_to(Vec2::new(300.0, 200.0));
+    check(&mut harness, "the Shape tool over the canvas");
+    let style = harness.style().palette;
+    let (_, button) = palette::buttons(harness.area(), Mode::Object, style)
+        .nth(2)
+        .expect("the Shape tool's button");
+    click_at(&mut harness, button.center(), MouseButton::Right);
+    assert!(harness.view.palette.is_menu_open());
+    check(&mut harness, "the palette's menu of variants");
+    harness.press(Key::Escape);
+    harness.frame();
+    drag_to(
+        &mut harness,
+        Vec2::new(300.0, 200.0),
+        Vec2::new(360.0, 240.0),
+        2,
+    );
+    check(&mut harness, "a shape held still while it is drawn");
+    harness.button(MouseButton::Left, false);
+    harness.frame();
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -1185,8 +1208,10 @@ fn a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it() {
     harness.frame();
     assert!(harness.session.selection().is_empty());
     // A click on the palette chooses its tool and selects nothing.
-    let palette = palette::rect(harness.area(), 1, harness.style().palette);
-    harness.move_to(palette.center());
+    let (_, select) = palette::buttons(harness.area(), Mode::Object, harness.style().palette)
+        .next()
+        .expect("the Select tool's button");
+    harness.move_to(select.center());
     harness.button(MouseButton::Left, true);
     harness.button(MouseButton::Left, false);
     offscreen.render(&mut harness);
@@ -2242,6 +2267,286 @@ fn pages_frames_names_and_menu_golden() {
         harness.frame();
     }
     assert_golden(&offscreen.settled(&mut harness), "viewport_page_menu");
+    harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
+}
+
+/// The path objects of `harness`'s document.
+fn path_objects(harness: &Harness) -> Vec<koebi_doc::NodeId> {
+    let graph = harness.session.document().graph();
+    graph
+        .nodes()
+        .filter(|node| node.kind().id() == koebi_doc::kinds::path_object::KIND.id)
+        .map(koebi_doc::Node::id)
+        .collect()
+}
+
+/// Presses the primary button at `from` and moves it to `to` in `steps`, a frame each, the
+/// button still held.
+fn drag_to(harness: &mut Harness, from: Vec2, to: Vec2, steps: u16) {
+    harness.move_to(from);
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    for step in 1..=steps {
+        harness.move_to(from + (to - from) * (f32::from(step) / f32::from(steps)));
+        harness.frame();
+    }
+}
+
+/// What the page of `harness` draws of `object`: the bounds of its outline.
+fn shape_bounds(harness: &mut Harness, object: koebi_doc::NodeId) -> koebi_geom::Rect {
+    let page = koebi_doc::ops::active_page(harness.session.document()).expect("a page");
+    drawn_bounds(&program_of(harness, page), object)
+}
+
+/// Whether `bounds` spans `min` to `max`, within a thousandth of a document unit.
+fn spans(bounds: koebi_geom::Rect, min: Point, max: Point) -> bool {
+    same_point(bounds.min, min) && same_point(bounds.max, max)
+}
+
+#[test]
+fn the_shape_tool_draws_a_rectangle_by_a_drag_in_the_default_style_as_one_step() {
+    use koebi_core::input::{CursorShape, DrawGlyph};
+    use koebi_doc::session::{DefaultStroke, DefaultStyle};
+
+    let mut harness = Harness::new();
+    let style = DefaultStyle {
+        fill: Some(koebi_core::LinearRgba::new(1.0, 0.0, 0.0, 1.0)),
+        stroke: Some(DefaultStroke {
+            color: koebi_core::LinearRgba::new(0.0, 0.0, 1.0, 1.0),
+            width: 1.5,
+        }),
+    };
+    harness.session.context_mut().style = style;
+    let from = harness.area().center() - Vec2::new(60.0, 40.0);
+    let to = from + Vec2::new(120.0, 50.0);
+    harness.move_to(from);
+    harness.frame();
+    harness.press(Key::B);
+    harness.frame();
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("shape")
+    );
+    // The pointer over the canvas shows a crosshair and the rectangle; over the palette, the
+    // arrow.
+    harness.frame();
+    assert_eq!(
+        harness.state.cursor(),
+        CursorShape::Draw(DrawGlyph::Rectangle)
+    );
+    let palette = palette::rect(harness.area(), Mode::Object, harness.style().palette);
+    harness.move_to(palette.center());
+    harness.frame();
+    harness.frame();
+    assert_eq!(harness.state.cursor(), CursorShape::Default);
+    // Drawn while the button is held, across the box from the press to the pointer.
+    drag_to(&mut harness, from, to, 4);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let (a, b) = (harness.under(from), harness.under(to));
+    assert!(spans(shape_bounds(&mut harness, objects[0]), a, b));
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    // Kept in the default style, selected alone and active, as one step.
+    let object = objects[0];
+    let document = harness.session.document();
+    assert_eq!(koebi_doc::ops::style_of(document, object), Some(style));
+    assert_eq!(document.selection().objects(), [object]);
+    assert_eq!(document.selection().active(), Some(object));
+    assert_eq!(
+        document.undo_labels().collect::<Vec<_>>(),
+        ["Add rectangle"]
+    );
+    let center = local_of(&harness, object).location;
+    let middle = Point::new(f64::midpoint(a.x, b.x), f64::midpoint(a.y, b.y));
+    assert!(same_point(Point::ORIGIN + center, middle), "{center:?}");
+    assert!(harness.session.undo().unwrap());
+    assert_eq!(path_objects(&harness).len(), 0);
+    assert!(harness.session.document().selection().is_empty());
+}
+
+#[test]
+fn shift_squares_alt_centers_and_escape_or_the_right_button_take_the_shape_away() {
+    let mut harness = Harness::new();
+    tools::choose_variant(&mut harness.session, &tools::shape::SHAPE_TOOL, 1);
+    let from = harness.area().center();
+    let to = from + Vec2::new(60.0, -20.0);
+    // Shift and Alt: a circle around the press, as wide as the longer side of the drag.
+    harness.hold(Modifiers::LEFT_SHIFT.union(Modifiers::LEFT_ALT));
+    drag_to(&mut harness, from, to, 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let (a, b) = (harness.under(from), harness.under(to));
+    let radius = (b.x - a.x).abs().max((b.y - a.y).abs());
+    let reach = Vector::new(radius, radius);
+    assert!(spans(
+        shape_bounds(&mut harness, objects[0]),
+        a - reach,
+        a + reach
+    ));
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Add ellipse"]
+    );
+    // Escape takes the shape being drawn away, the button still held.
+    let elsewhere = from + Vec2::new(-150.0, 60.0);
+    drag_to(
+        &mut harness,
+        elsewhere,
+        elsewhere + Vec2::new(40.0, 40.0),
+        2,
+    );
+    assert_eq!(path_objects(&harness).len(), 2);
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(path_objects(&harness), objects);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert_eq!(path_objects(&harness), objects);
+    // So does the right button.
+    drag_to(
+        &mut harness,
+        elsewhere,
+        elsewhere + Vec2::new(40.0, 40.0),
+        2,
+    );
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert_eq!(path_objects(&harness), objects);
+    assert!(!harness.view.pages.is_menu_open());
+    assert_eq!(harness.session.document().undo_labels().count(), 1);
+}
+
+#[test]
+fn a_click_adds_the_preset_shape_and_ctrl_snaps_the_drawing_to_increments() {
+    let mut harness = Harness::new();
+    tools::choose_variant(&mut harness.session, &tools::shape::SHAPE_TOOL, 2);
+    // A click: the preset triangle, to the right and down from the point.
+    let at = harness
+        .view
+        .to_screen_f32(harness.area(), Point::new(50.0, 40.0));
+    let corner = harness.under(at);
+    click_at(&mut harness, at, MouseButton::Left);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let preset = Vector::new(tools::shape::PRESET, tools::shape::PRESET);
+    assert!(spans(
+        shape_bounds(&mut harness, objects[0]),
+        corner,
+        corner + preset
+    ));
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Add triangle"]
+    );
+    assert!(harness.session.undo().unwrap());
+    // Ctrl turns the magnet on: the press and the pointer land on increments of the world.
+    let screen = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+    };
+    let (from, to) = (screen(&harness, 71.3, 52.2), screen(&harness, 118.9, 87.6));
+    harness.hold(Modifiers::LEFT_CTRL);
+    drag_to(&mut harness, from, to, 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let bounds = shape_bounds(&mut harness, objects[0]);
+    assert!(
+        spans(bounds, Point::new(70.0, 50.0), Point::new(120.0, 90.0)),
+        "{bounds:?}"
+    );
+}
+
+#[test]
+fn a_right_click_on_the_shape_tool_lists_its_variants() {
+    use koebi_core::input::{CursorShape, DrawGlyph};
+
+    let mut harness = Harness::new();
+    let style = harness.style().palette;
+    let (tool, button) = palette::buttons(harness.area(), Mode::Object, style)
+        .nth(2)
+        .expect("the Shape tool's button");
+    assert_eq!(tool.id(), "shape");
+    click_at(&mut harness, button.center(), MouseButton::Right);
+    assert!(harness.view.palette.is_menu_open());
+    // The canvas's context menu leaves the palette alone.
+    assert!(!harness.view.zone.is_menu_open());
+    // The menu opens on the variant in use; down to the ellipse.
+    for _ in 0..4 {
+        if harness.view.palette.menu_item() == Some(1) {
+            break;
+        }
+        harness.press(Key::Down);
+        harness.frame();
+    }
+    assert_eq!(harness.view.palette.menu_item(), Some(1));
+    harness.press(Key::Enter);
+    harness.frame();
+    assert!(!harness.view.palette.is_menu_open());
+    // It is the variant and the tool in use, as the pointer over the canvas shows.
+    let variant = tools::variant_of(&tools::shape::SHAPE_TOOL, &harness.session);
+    assert_eq!(variant.map(|variant| variant.id), Some("ellipse"));
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("shape")
+    );
+    harness.move_to(harness.area().center());
+    harness.frame();
+    harness.frame();
+    assert_eq!(
+        harness.state.cursor(),
+        CursorShape::Draw(DrawGlyph::Ellipse)
+    );
+    // A tool without variants opens nothing.
+    let (_, select) = palette::buttons(harness.area(), Mode::Object, style)
+        .next()
+        .expect("the Select tool's button");
+    click_at(&mut harness, select.center(), MouseButton::Right);
+    assert!(!harness.view.palette.is_menu_open());
+}
+
+#[test]
+fn the_shape_tool_drawing_and_its_palette_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_shape_tool_drawing_and_its_palette_golden")
+    else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    tools::choose(&mut harness.session, &tools::shape::SHAPE_TOOL);
+    // A rectangle drawn with the magnet (Ctrl), the button still held: its corners on
+    // increments of the world.
+    let screen = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+    };
+    let (from, to) = (screen(&harness, 60.0, 40.0), screen(&harness, 151.0, 109.0));
+    harness.hold(Modifiers::LEFT_CTRL);
+    drag_to(&mut harness, from, to, 3);
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_shape_drawing");
+    harness.hold(Modifiers::NONE);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    // The palette's menu of the Shape tool's variants.
+    let style = harness.style().palette;
+    let (_, button) = palette::buttons(harness.area(), Mode::Object, style)
+        .nth(2)
+        .expect("the Shape tool's button");
+    click_at(&mut harness, button.center(), MouseButton::Right);
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_shape_variants");
     harness.press(Key::Escape);
     harness.frame();
     gpu.assert_no_validation_errors();

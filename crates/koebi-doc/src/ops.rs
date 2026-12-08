@@ -402,6 +402,97 @@ pub enum Shape {
     Path(Path),
 }
 
+impl Shape {
+    /// The name of the step that adds it.
+    #[must_use]
+    pub const fn label(&self) -> &'static str {
+        match self {
+            Self::Rectangle(_) => "Add rectangle",
+            Self::Ellipse(_) => "Add ellipse",
+            Self::Triangle(_) => "Add triangle",
+            Self::Path(_) => "Add path",
+        }
+    }
+}
+
+/// Adds a path object of `shape` painted in `style`, as the drawing tools do: [`add_shape`],
+/// then [`set_fill`] and [`set_stroke`], in one step; returns the object.
+///
+/// # Errors
+///
+/// When `stack` is not a Merge, or an edit fails.
+pub fn add_styled_shape(
+    doc: &mut Document,
+    stack: NodeId,
+    shape: Shape,
+    style: &DefaultStyle,
+) -> Result<NodeId, OpError> {
+    transaction(doc, shape.label(), |doc| {
+        let object = add_shape(doc, stack, shape)?;
+        set_fill(doc, object, style.fill)?;
+        set_stroke(doc, object, style.stroke)?;
+        Ok(object)
+    })
+}
+
+/// Gives path object `object` the shape `shape` (the size of its rectangle, the radii of its
+/// ellipse, the radius of its triangle or its path), as a drawing tool does while the pointer
+/// moves. The object keeps its kind of geometry.
+///
+/// # Errors
+///
+/// When `object` is not a path object, [`OpError::Customized`] when its geometry is not a
+/// node of `shape`'s kind, or an edit fails.
+pub fn reshape(doc: &mut Document, object: NodeId, shape: Shape) -> Result<(), OpError> {
+    check_path_object(doc, object)?;
+    let graph = doc.graph();
+    let source = graph
+        .links_into(SocketRef::new(object, path_object::GEOMETRY.index()))
+        .first()
+        .and_then(|id| graph.link_of(*id))
+        .map(|link| link.from.node)
+        .ok_or(OpError::Customized("the object has no geometry"))?;
+    let (kind, edit) = match shape {
+        Shape::Rectangle(size) => (
+            rectangle::KIND,
+            Edit::SetInput {
+                node: source,
+                index: rectangle::SIZE.index(),
+                value: size.into_value(),
+            },
+        ),
+        Shape::Ellipse(radii) => (
+            ellipse::KIND,
+            Edit::SetInput {
+                node: source,
+                index: ellipse::RADII.index(),
+                value: radii.into_value(),
+            },
+        ),
+        Shape::Triangle(radius) => (
+            polygon::KIND,
+            Edit::SetInput {
+                node: source,
+                index: polygon::RADIUS.index(),
+                value: radius.into_value(),
+            },
+        ),
+        Shape::Path(path) => (
+            path_data::KIND,
+            Edit::SetSettings {
+                node: source,
+                settings: Box::new(Settings::Path(Arc::new(path))),
+            },
+        ),
+    };
+    if !is_kind(graph, source, kind.id) {
+        return Err(OpError::Customized(
+            "the object's geometry is of another kind",
+        ));
+    }
+    transaction(doc, "Reshape", |doc| Ok(doc.apply(edit)?))
+}
+
 /// Adds a path object of `shape` with a fill, on top of `stack`; returns the object.
 ///
 /// # Errors
@@ -411,13 +502,7 @@ pub fn add_shape(doc: &mut Document, stack: NodeId, shape: Shape) -> Result<Node
     if !is_kind(doc.graph(), stack, merge::KIND.id) {
         return Err(OpError::WrongKind(stack));
     }
-    let label = match shape {
-        Shape::Rectangle(_) => "Add rectangle",
-        Shape::Ellipse(_) => "Add ellipse",
-        Shape::Triangle(_) => "Add triangle",
-        Shape::Path(_) => "Add path",
-    };
-    transaction(doc, label, |doc| {
+    transaction(doc, shape.label(), |doc| {
         let (source, output) = match shape {
             Shape::Rectangle(size) => {
                 let node = add(doc, rectangle::KIND)?;

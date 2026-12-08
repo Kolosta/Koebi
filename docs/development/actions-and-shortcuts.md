@@ -98,6 +98,14 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
 - **Its context** is a zone over the canvas inside its mode's: its keys (the Select tool's
   click and Shift+click) apply only while it is the tool. Its action (W for Select) lies in
   the mode's context.
+- **The palette** stacks the tools in groups (`Tool::group`), a gap
+  (`component.tool-palette.group.gap`) between them.
+- **A multi-tool** lists its variants (`Tool::variants`); the session remembers the one chosen
+  (`koebi_doc::session::Tools::variant`). Its button shows the variant's icon and a mark in
+  its corner; a right click on it lists the variants.
+- **Its pointer** over the canvas (`Tool::cursor`) lies under the palette and the pages' names
+  (`Ui::cursor_over`): the drawing tools show a crosshair with what they draw
+  (`CursorShape::Draw`).
 - **Picking** asks the canvas what it drew at a pixel (`CanvasViews::pick`): the target answers
   before the next frame is drawn, and the tool reads the answer then (`CanvasViews::picked`).
 - **The Select tool** (W): a click selects (Shift toggles); a drag from an object moves the
@@ -105,6 +113,13 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   button putting everything back); a drag from nothing draws a box that selects what it crosses
   (Shift adds). What it draws (the box, the move's pointer) lies over its viewport alone
   (`Tool::draw`).
+- **The Shape tool** (B): a drag draws a rectangle, an ellipse or a triangle, its variants,
+  across the box from the press to the pointer, in the style new objects take, on the active
+  page (`tools/shape.rs`). Shift makes it a square, Alt draws it from its center, Ctrl inverts
+  the magnet; a click adds it at 160 × 160 px. The drawing is a gesture: the release or Enter
+  keeps it selected, as one step; Escape, Delete or the right button take it away. A
+  rectangle and an ellipse stay nodes of their kind (`ops::add_styled_shape`,
+  `ops::reshape`); a triangle is a path of three corners.
 - **The selection** shows in every Viewport: the document's program with the selected
   objects' contours on top (`selection.rs`), strokes whose widths count the view's pixels,
   which picking never finds; dots at their origins, dashed lines to their parents, and the

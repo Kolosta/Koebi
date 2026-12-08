@@ -6,7 +6,7 @@
 //! at start-up for the display's scale, white over a dark outline so that they read on any
 //! background. Text, links and resizing keep the system's cursors, which people know.
 
-use koebi_core::input::CursorShape;
+use koebi_core::input::{CursorShape, DrawGlyph};
 use koebi_icons::{IconId, cursors};
 use koebi_platform::{AppContext, Cursor, CursorId, CursorImage, SystemCursor};
 use koebi_svg::raster::{Colors, render};
@@ -16,64 +16,111 @@ const SIZE: f32 = 32.0;
 /// Width of the dark outline around the glyphs, in pixels at scale 1.
 const OUTLINE: f32 = 1.5;
 
-/// The shapes drawn from icons, the icon of each, and the system cursor standing in for it when
-/// it could not be created.
-const CUSTOM: [(CursorShape, IconId, SystemCursor); 12] = [
+/// Where a cursor's hotspot lies, as a share of its side from the top left: the middle.
+const MIDDLE: f32 = 0.5;
+
+/// Where a drawing cursor's hotspot lies: the middle of its crosshair, 11/32 of its side from
+/// the top left, the glyph of what is drawn below right of it.
+const CROSSHAIR: f32 = 11.0 / 32.0;
+
+/// The shapes drawn from icons, the icon of each, the system cursor standing in for it when
+/// it could not be created, and where its hotspot lies.
+const CUSTOM: [(CursorShape, IconId, SystemCursor, f32); 16] = [
     (
         CursorShape::ArrowLeft,
         cursors::JOIN_LEFT,
         SystemCursor::Move,
+        MIDDLE,
     ),
     (
         CursorShape::ArrowRight,
         cursors::JOIN_RIGHT,
         SystemCursor::Move,
+        MIDDLE,
     ),
-    (CursorShape::ArrowUp, cursors::JOIN_UP, SystemCursor::Move),
+    (
+        CursorShape::ArrowUp,
+        cursors::JOIN_UP,
+        SystemCursor::Move,
+        MIDDLE,
+    ),
     (
         CursorShape::ArrowDown,
         cursors::JOIN_DOWN,
         SystemCursor::Move,
+        MIDDLE,
     ),
     (
         CursorShape::NotAllowed,
         cursors::BLOCK,
         SystemCursor::NotAllowed,
+        MIDDLE,
     ),
     (
         CursorShape::Move,
         cursors::MOVE_ALL_DIRECTIONS,
         SystemCursor::Move,
+        MIDDLE,
     ),
     (
         CursorShape::CornerTopLeft,
         cursors::CORNER_ACTIONS_ADD_UP_LEFT,
         SystemCursor::Crosshair,
+        MIDDLE,
     ),
     (
         CursorShape::CornerTopRight,
         cursors::CORNER_ACTIONS_ADD_UP_RIGHT,
         SystemCursor::Crosshair,
+        MIDDLE,
     ),
     (
         CursorShape::CornerBottomLeft,
         cursors::CORNER_ACTIONS_ADD_DOWN_LEFT,
         SystemCursor::Crosshair,
+        MIDDLE,
     ),
     (
         CursorShape::CornerBottomRight,
         cursors::CORNER_ACTIONS_ADD_DOWN_RIGHT,
         SystemCursor::Crosshair,
+        MIDDLE,
     ),
     (
         CursorShape::SplitVertical,
         cursors::SPLIT_JOIN_VERTICAL,
         SystemCursor::ResizeHorizontal,
+        MIDDLE,
     ),
     (
         CursorShape::SplitHorizontal,
         cursors::SPLIT_JOIN_HORIZONTAL,
         SystemCursor::ResizeVertical,
+        MIDDLE,
+    ),
+    (
+        CursorShape::Draw(DrawGlyph::Rectangle),
+        cursors::DRAW_RECTANGLE,
+        SystemCursor::Crosshair,
+        CROSSHAIR,
+    ),
+    (
+        CursorShape::Draw(DrawGlyph::Ellipse),
+        cursors::DRAW_ELLIPSE,
+        SystemCursor::Crosshair,
+        CROSSHAIR,
+    ),
+    (
+        CursorShape::Draw(DrawGlyph::Triangle),
+        cursors::DRAW_TRIANGLE,
+        SystemCursor::Crosshair,
+        CROSSHAIR,
+    ),
+    (
+        CursorShape::Draw(DrawGlyph::Curve),
+        cursors::DRAW_CURVE,
+        SystemCursor::Crosshair,
+        CROSSHAIR,
     ),
 ];
 
@@ -95,13 +142,20 @@ impl AppCursors {
         )]
         let side = (SIZE * scale).round() as u32;
         let mut created = Self::default();
-        for (slot, (_, icon, _)) in created.custom.iter_mut().zip(CUSTOM) {
+        for (slot, (_, icon, _, hotspot)) in created.custom.iter_mut().zip(CUSTOM) {
             let pixels = cursor_pixels(icon, side, OUTLINE * scale);
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                clippy::cast_precision_loss,
+                reason = "a pixel of a cursor at most 128 wide"
+            )]
+            let hotspot = (side as f32 * hotspot).floor() as u32;
             let image = CursorImage {
                 width: side,
                 height: side,
                 pixels: &pixels,
-                hotspot: (side / 2, side / 2),
+                hotspot: (hotspot, hotspot),
             };
             match context.create_cursor(&image) {
                 Ok(id) => *slot = Some(id),
@@ -116,7 +170,7 @@ impl AppCursors {
     /// The platform cursor showing `shape`.
     pub(crate) fn cursor(&self, shape: CursorShape) -> Cursor {
         if let Some(index) = CUSTOM.iter().position(|(custom, ..)| *custom == shape) {
-            let (_, _, fallback) = CUSTOM[index];
+            let (_, _, fallback, _) = CUSTOM[index];
             return self.custom[index].map_or(Cursor::System(fallback), Cursor::Custom);
         }
         let system = match shape {
@@ -226,7 +280,7 @@ mod tests {
     #[test]
     fn every_shape_drawn_from_an_icon_falls_back_to_a_system_cursor() {
         let none = AppCursors::default();
-        for (shape, _, fallback) in CUSTOM {
+        for (shape, _, fallback, _) in CUSTOM {
             assert_eq!(none.cursor(shape), Cursor::System(fallback), "{shape:?}");
         }
         assert_eq!(
@@ -241,5 +295,62 @@ mod tests {
         for (index, (shape, ..)) in CUSTOM.iter().enumerate() {
             assert!(CUSTOM[index + 1..].iter().all(|(other, ..)| other != shape));
         }
+    }
+
+    #[test]
+    fn drawing_cursors_match_golden() {
+        // Each drawing cursor at scales 1 and 2, over a light and a dark background.
+        let glyphs = [
+            cursors::DRAW_RECTANGLE,
+            cursors::DRAW_ELLIPSE,
+            cursors::DRAW_TRIANGLE,
+            cursors::DRAW_CURVE,
+        ];
+        let (cell, rows) = (64_u32, [235_u8, 40]);
+        let width = cell * u32::try_from(glyphs.len()).unwrap();
+        let height = cell * u32::try_from(rows.len()).unwrap();
+        let mut image = koebi_testkit::Image::new(width, height);
+        let mut pixels = image.as_rgba8().to_vec();
+        for (row, background) in (0_u32..).zip(rows) {
+            for (column, icon) in (0_u32..).zip(glyphs) {
+                let side = if column % 2 == 0 { 32 } else { 64 };
+                let cursor = cursor_pixels(icon, side, OUTLINE * side as f32 / 32.0);
+                for y in 0..cell {
+                    for x in 0..cell {
+                        let ink = (x < side && y < side).then(|| pixel(&cursor, side, x, y));
+                        let [r, _, _, a] = ink.unwrap_or([0; 4]);
+                        let mix = |under: u8| {
+                            let (a, r, under) = (u32::from(a), u32::from(r), u32::from(under));
+                            u8::try_from((r * a + under * (255 - a)) / 255).unwrap_or(255)
+                        };
+                        let value = mix(background);
+                        let (px, py) = (column * cell + x, row * cell + y);
+                        let at = ((py * width + px) * 4) as usize;
+                        pixels[at..at + 4].copy_from_slice(&[value, value, value, 255]);
+                    }
+                }
+            }
+        }
+        image = koebi_testkit::Image::from_rgba8(width, height, pixels);
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        koebi_testkit::assert_golden_at(
+            &root.join("tests").join("golden"),
+            &std::env::temp_dir().join("koebi-golden-failures"),
+            "cursors_draw",
+            &image,
+            koebi_testkit::Tolerance::new(3, 8),
+        );
+        // The crosshair's middle, the hotspot, is left open; its arms are white.
+        let side = 32;
+        let cursor = cursor_pixels(cursors::DRAW_RECTANGLE, side, OUTLINE);
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "11"
+        )]
+        let hotspot = (side as f32 * CROSSHAIR).floor() as u32;
+        assert!(pixel(&cursor, side, hotspot, hotspot)[0] < 128);
+        let arm = pixel(&cursor, side, hotspot - 6, hotspot);
+        assert!(arm[0] > 200 && arm[3] > 200, "{arm:?}");
     }
 }

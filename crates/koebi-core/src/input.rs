@@ -573,8 +573,23 @@ pub enum CursorShape {
     SplitVertical,
     /// Splitting an area along a horizontal line: two areas one above the other.
     SplitHorizontal,
+    /// Drawing: a crosshair whose middle is the point placed, beside a glyph of what is drawn.
+    Draw(DrawGlyph),
     /// A cursor the application created, by its own number.
     Custom(u16),
+}
+
+/// What a drawing cursor ([`CursorShape::Draw`]) shows beside its crosshair.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DrawGlyph {
+    /// A rectangle.
+    Rectangle,
+    /// An ellipse.
+    Ellipse,
+    /// A triangle.
+    Triangle,
+    /// A curve.
+    Curve,
 }
 
 #[cfg(test)]

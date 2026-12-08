@@ -9,7 +9,12 @@
 //!   the session's last one for the mode ([`koebi_doc::session::Tools`]), the mode's first
 //!   otherwise.
 //! - **The palette** ([`palette`]) is a column of tool buttons over the canvas's top left
-//!   corner, the tool in use pressed, each with its name and shortcut in a tooltip.
+//!   corner, in groups, the tool in use pressed, each with its name and shortcut in a tooltip.
+//! - **A multi-tool** has variants ([`Tool::variants`]): the Shape tool draws rectangles,
+//!   ellipses or triangles. The session remembers the variant chosen; its palette button shows
+//!   it and lists the others on a right click.
+//! - **The pointer** over the canvas takes the tool's cursor ([`Tool::cursor`]): a crosshair
+//!   with the shape a drawing tool draws.
 //!
 //! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
 //! for the canvas's answer, the press it was asked for, the drag in progress. What a tool
@@ -21,9 +26,11 @@
 pub(crate) mod cursor;
 pub(crate) mod palette;
 pub(crate) mod select;
+pub(crate) mod shape;
 
 use std::sync::Arc;
 
+use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Program;
 use koebi_doc::session::Owner;
@@ -58,11 +65,37 @@ pub(crate) trait Tool: Sync {
     /// Its shortcut context, over the canvas inside its mode's while it is the tool.
     fn context(&self) -> Context;
 
+    /// Its group in the palette: a gap lies between groups.
+    fn group(&self) -> u8 {
+        0
+    }
+
+    /// Its variants, for a multi-tool; none otherwise.
+    fn variants(&self) -> &'static [Variant] {
+        &[]
+    }
+
+    /// The pointer's shape over the canvas while it is the tool, when it has one.
+    fn cursor(&self, _session: &Session) -> Option<CursorShape> {
+        None
+    }
+
     /// Answers the canvas's input this frame.
     fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>);
 
     /// Draws what the tool shows over the canvas of its viewport, after the canvas.
     fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>);
+}
+
+/// A variant of a multi-tool: one of the things it does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Variant {
+    /// Its id, which the session remembers.
+    pub(crate) id: &'static str,
+    /// Its name, as the palette shows it (a message to translate).
+    pub(crate) name: &'static str,
+    /// Its icon, on the palette's button while it is chosen.
+    pub(crate) icon: IconId,
 }
 
 /// How tools draw and reach, from the viewport's tokens.
@@ -186,10 +219,16 @@ pub(crate) enum Drag {
     },
     /// A turn of the 2D cursor.
     Turn(Turning),
+    /// A shape being drawn.
+    Shape(Box<shape::Drawing>),
 }
 
 /// Every tool, in palette order.
-pub(crate) static TOOLS: [&dyn Tool; 2] = [&select::SELECT_TOOL, &cursor::CURSOR_TOOL];
+pub(crate) static TOOLS: [&dyn Tool; 3] = [
+    &select::SELECT_TOOL,
+    &cursor::CURSOR_TOOL,
+    &shape::SHAPE_TOOL,
+];
 
 /// The tools of `mode`, in palette order.
 pub(crate) fn tools_of(mode: Mode) -> impl Iterator<Item = &'static dyn Tool> {
@@ -214,6 +253,28 @@ pub(crate) fn choose(session: &mut Session, tool: &'static dyn Tool) {
     if tool.modes().contains(&mode) {
         session.context_mut().tools.set_last(mode, tool.id());
     }
+}
+
+/// The variant of `tool` in use: the session's, or its first; `None` for a tool without
+/// variants.
+pub(crate) fn variant_of(tool: &dyn Tool, session: &Session) -> Option<&'static Variant> {
+    let chosen = session.context().tools.variant(tool.id());
+    let variants = tool.variants();
+    variants
+        .iter()
+        .find(|variant| Some(variant.id) == chosen)
+        .or_else(|| variants.first())
+}
+
+/// Makes `variant` (an index among `tool`'s variants) the one in use, and `tool` the tool.
+pub(crate) fn choose_variant(session: &mut Session, tool: &'static dyn Tool, variant: usize) {
+    if let Some(chosen) = tool.variants().get(variant) {
+        session
+            .context_mut()
+            .tools
+            .set_variant(tool.id(), chosen.id);
+    }
+    choose(session, tool);
 }
 
 /// The owner of the gestures and selections an editor starts: its id, past the application's.

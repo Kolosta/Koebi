@@ -39,7 +39,7 @@ use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
 use crate::selection::Mark;
-use crate::tools::palette::{self, PaletteStyle};
+use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
 use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_ui::NumberField;
@@ -527,6 +527,8 @@ pub(crate) struct View {
     last: Option<(Done, u64)>,
     /// What the tools remember in this viewport.
     tools: ToolMemory,
+    /// The tool palette's menu of variants.
+    palette: Palette,
     /// The snap pie (Shift+S).
     pie: PieState,
     /// A placement of the 2D cursor under any tool (Shift+right button) in progress.
@@ -555,6 +557,7 @@ impl Default for View {
             modal: None,
             last: None,
             tools: ToolMemory::default(),
+            palette: Palette::default(),
             pie: PieState::new(),
             placing: None,
             pages: Pages::default(),
@@ -789,7 +792,7 @@ pub(crate) fn show(
             }
         }
         let current = tools::current(shown.session);
-        let palette_rect = palette::rect(area, tools::tools_of(mode).count(), style.palette);
+        let palette_rect = palette::rect(area, mode, style.palette);
         ui.zone(area, mode_context(mode), |ui| {
             // Everything over the canvas lies in the tool's zone, so that its keys apply there:
             // its input, the canvas, what it draws over the canvas, the palette.
@@ -852,6 +855,10 @@ pub(crate) fn show(
                 }
                 let busy = view.placing.is_some() || view.pie.is_open();
                 let using = current.filter(|_| !tool.is_editing() && view.modal.is_none() && !busy);
+                // The tool's pointer over the canvas, under the names and the palette.
+                if let Some(cursor) = using.and_then(|current| current.cursor(shown.session)) {
+                    ui.cursor_over(area, cursor);
+                }
                 if let Some(current) = using {
                     use_tool(
                         ui,
@@ -894,7 +901,14 @@ pub(crate) fn show(
                         &mut shown,
                         true,
                     );
-                    palette::show(ui, id.with(1), area, shown.session, style.palette);
+                    palette::show(
+                        ui,
+                        id.with(1),
+                        (area, shown.window),
+                        shown.session,
+                        &mut view.palette,
+                        style.palette,
+                    );
                     redo_panel(ui, id.with(2), area, view, &mut shown);
                 }
             };
@@ -915,8 +929,11 @@ pub(crate) fn show(
             }
         }
         if chosen.is_none() {
-            let names = &view.pages.names;
-            chosen = tool.menu(ui, id, area, names, shown.window, shown.page, shown.zone);
+            let blocked = Blocked {
+                palette: palette_rect,
+                names: &view.pages.names,
+            };
+            chosen = tool.menu(ui, id, area, blocked, shown.window, shown.page, shown.zone);
         }
         // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
         if let Some(grip) = view.grip {
