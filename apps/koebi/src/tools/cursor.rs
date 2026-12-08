@@ -96,7 +96,7 @@ impl Tool for CursorTool {
     }
 
     fn modes(&self) -> &'static [Mode] {
-        &[Mode::Object]
+        &[Mode::Object, Mode::Edit]
     }
 
     fn context(&self) -> Context {

@@ -1,11 +1,12 @@
-//! Transforming objects in a gesture (ADR 0032): the Select tool's click-drag, and G, R and S
-//! over a Viewport's canvas.
+//! Transforming the selection in a gesture (ADR 0032): the Select tool's click-drag, and G, R
+//! and S over a Viewport's canvas.
 //!
-//! A [`Gesture`] opens its owner's transaction over the selected objects that no selected
-//! object carries already (a child moves with its selected parent, a member with its selected
-//! group). Each update applies a [`Change`] in the world to every object from where it was when
-//! the gesture began, so that nothing drifts; the session's document shows each update in every
-//! editor. Committed, the gesture is one undo step; cancelled, every object is back exactly.
+//! A [`Gesture`] opens its owner's transaction over what the mode selects: the selected objects
+//! that no selected object carries already (a child moves with its selected parent, a member
+//! with its selected group), or in Edit mode the selected points and handles of the paths
+//! edited. Each update applies a [`Change`] in the world from where everything was when the
+//! gesture began, so that nothing drifts; the session's document shows each update in every
+//! editor. Committed, the gesture is one undo step; cancelled, everything is back exactly.
 //!
 //! - **Moves** set locations alone, exactly.
 //! - **Rotations and scales** turn and scale each object's world placement about the pivot (the
@@ -13,11 +14,22 @@
 //!   session's orientation; the new placement is brought back into each object's space and
 //!   held as its location, rotation and scale. A non-uniform scale of a turned object through
 //!   a parent would shear: the shear is left out, as Blender does.
+//! - **Points and handles** are mapped in their path's space by the change brought there
+//!   ([`map_parts`]): a point carries its handles, a handle alone keeps its anchor's kind.
+//!   Individual origins turn and scale each anchor about its own point; the bounding box is the
+//!   selected parts'. Moves snap the selected parts, onto the drawing and the points left in
+//!   place.
 
-use koebi_doc::session::{Orientation, Owner, Pivot};
+use std::sync::Arc;
+
+use koebi_doc::eval::Program;
+use koebi_doc::ops::Shape;
+use koebi_doc::session::{Element, Orientation, Owner, Pivot};
 use koebi_doc::transforms;
-use koebi_doc::{NodeId, Session, ops};
-use koebi_geom::{Affine, Point, Transform, Vector};
+use koebi_doc::{Graph, Mode, NodeId, Session, ops};
+use koebi_geom::{Affine, Part, Path, Point, Transform, Vector, map_parts};
+
+use crate::snap::Snapper;
 
 /// What a gesture does, in the world, from where the objects were when it began.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,13 +47,13 @@ pub(crate) enum Change {
 pub(crate) enum Center {
     /// This point of the world.
     Point(Point),
-    /// Each object's own origin.
+    /// Each object's own origin, or each anchor's point.
     Individual,
 }
 
 /// An object a gesture holds: where it was, and what brings the world into its space.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Held {
+struct HeldObject {
     object: NodeId,
     /// Its location, rotation and scale when the gesture began.
     local: Transform,
@@ -53,53 +65,137 @@ struct Held {
     to_location: Affine,
 }
 
+/// A path whose points and handles a gesture holds.
+#[derive(Clone, Debug, PartialEq)]
+struct HeldPath {
+    object: NodeId,
+    /// Its path when the gesture began.
+    original: Arc<Path>,
+    /// Its selected elements, sorted.
+    parts: Vec<Element>,
+    /// Its world placement.
+    world: Affine,
+    /// The world into the path's space.
+    to_local: Affine,
+}
+
+impl HeldPath {
+    /// Whether the part `part` of anchor `anchor` of subpath `subpath` is held.
+    fn holds(&self, subpath: usize, anchor: usize, part: Part) -> bool {
+        let (Ok(subpath), Ok(anchor)) = (u32::try_from(subpath), u32::try_from(anchor)) else {
+            return false;
+        };
+        let element = Element {
+            object: self.object,
+            subpath,
+            anchor,
+            part,
+        };
+        self.parts.binary_search(&element).is_ok()
+    }
+}
+
+/// What a gesture holds.
+#[derive(Clone, Debug, PartialEq)]
+enum Holding {
+    /// Objects.
+    Objects(Vec<HeldObject>),
+    /// The selected points and handles of paths, and where they lay in the world.
+    Elements {
+        paths: Vec<HeldPath>,
+        points: Vec<Point>,
+    },
+}
+
 /// A transform in progress.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Gesture {
     owner: Owner,
-    objects: Vec<Held>,
+    holding: Holding,
     center: Center,
-    /// The median of the objects' origins: where the guides of individual origins start.
+    /// The median of the objects' origins, or of the parts held: where the guides of individual
+    /// origins start.
     median: Point,
-    /// The active object's origin, when it is selected.
+    /// The active object's origin, or the active element, when it is held.
     active: Option<Point>,
     /// The orientation's axes, as a rotation: its first column is x, its second y.
     basis: Affine,
+    /// The change applied last: the same again changes nothing, so a gesture held still edits
+    /// nothing.
+    last: Option<Change>,
 }
 
 impl Gesture {
-    /// Opens `owner`'s gesture named `label` over the selection, about the session's pivot
-    /// point in the session's orientation; `bounds` is the center of the selection's bounds,
-    /// when known. `None` when nothing selected can move, or another editor's gesture is in
-    /// progress.
+    /// Opens `owner`'s gesture named `label` over the selection of the session's mode, about the
+    /// session's pivot point in the session's orientation; `bounds` is the center of the
+    /// selected objects' bounds, when known (the selected parts' are worked out here). `None`
+    /// when nothing selected can move, or another editor's gesture is in progress.
     pub(crate) fn begin(
         session: &mut Session,
         owner: Owner,
         label: &str,
         bounds: Option<Point>,
     ) -> Option<Self> {
-        let objects = held(session);
-        let median = median_of(&objects)?;
         let graph = session.document().graph();
         let selection = session.selection();
         let context = session.context();
-        let active = selection.active().and_then(|active| {
-            graph.node(active)?;
-            Some(transforms::world(graph, active))
-        });
+        let (holding, median, bounds, active) = match session.mode() {
+            Mode::Edit => {
+                let (paths, points) = held_paths(session);
+                let median = mean(&points)?;
+                let bounds = points.iter().skip(1).fold(
+                    koebi_geom::Rect::new(points[0], points[0]),
+                    |rect, point| rect.including(*point),
+                );
+                let active = selection.active_element().and_then(|element| {
+                    let held = paths.iter().find(|held| held.object == element.object)?;
+                    let at = held
+                        .original
+                        .subpaths
+                        .get(element.subpath as usize)?
+                        .anchors
+                        .get(element.anchor as usize)?
+                        .at(element.part)?;
+                    Some(held.world * at)
+                });
+                let center = bounds.min.midpoint(bounds.max);
+                (Holding::Elements { paths, points }, median, center, active)
+            }
+            Mode::Object | Mode::LineMark => {
+                let objects = held(session);
+                let origins: Vec<Point> = objects
+                    .iter()
+                    .map(|held| held.world * Point::ORIGIN)
+                    .collect();
+                let median = mean(&origins)?;
+                let active = selection.active().and_then(|active| {
+                    graph.node(active)?;
+                    Some(transforms::world(graph, active) * Point::ORIGIN)
+                });
+                (
+                    Holding::Objects(objects),
+                    median,
+                    bounds.unwrap_or(median),
+                    active,
+                )
+            }
+        };
         let center = match context.pivot {
             Pivot::MedianPoint => Center::Point(median),
-            Pivot::BoundingBoxCenter => Center::Point(bounds.unwrap_or(median)),
+            Pivot::BoundingBoxCenter => Center::Point(bounds),
             Pivot::Cursor => Center::Point(context.cursor.position),
             Pivot::IndividualOrigins => Center::Individual,
-            Pivot::ActiveElement => {
-                Center::Point(active.map_or(median, |world| world * Point::ORIGIN))
-            }
+            Pivot::ActiveElement => Center::Point(active.unwrap_or(median)),
         };
         let turn = |affine: Affine| Affine::rotate(affine.decompose().transform.rotation);
         let basis = match context.orientation {
             Orientation::Global | Orientation::View => Affine::IDENTITY,
-            Orientation::Local => active.map_or(Affine::IDENTITY, turn),
+            Orientation::Local => selection
+                .active()
+                .filter(|&active| graph.node(active).is_some())
+                .map_or(Affine::IDENTITY, |active| {
+                    turn(transforms::world(graph, active))
+                }),
             Orientation::Cursor => Affine::rotate(context.cursor.rotation),
             Orientation::Parent => selection
                 .active()
@@ -111,11 +207,12 @@ impl Gesture {
         session.begin(owner, label).ok()?;
         Some(Self {
             owner,
-            objects,
+            holding,
             center,
             median,
-            active: active.map(|world| world * Point::ORIGIN),
+            active,
             basis,
+            last: None,
         })
     }
 
@@ -137,20 +234,48 @@ impl Gesture {
         }
     }
 
-    /// The median of the objects' origins.
+    /// The median of the objects' origins, or of the parts held.
     pub(crate) const fn median(&self) -> Point {
         self.median
     }
 
-    /// The active object's origin, when it is selected.
+    /// The active object's origin, or the active element, when it is held.
     pub(crate) const fn active(&self) -> Option<Point> {
         self.active
     }
 
-    /// Whether `object` moves with the gesture: it is held, or lies under one held.
-    pub(crate) fn moves(&self, graph: &koebi_doc::Graph, object: NodeId) -> bool {
-        let held = |id: NodeId| self.objects.iter().any(|held| held.object == id);
-        held(object) || transforms::ancestors(graph, object).any(held)
+    /// Whether `object` moves with the gesture: it is held, or lies under one held; or its
+    /// path's parts are held.
+    pub(crate) fn moves(&self, graph: &Graph, object: NodeId) -> bool {
+        match &self.holding {
+            Holding::Objects(objects) => {
+                let held = |id: NodeId| objects.iter().any(|held| held.object == id);
+                held(object) || transforms::ancestors(graph, object).any(held)
+            }
+            Holding::Elements { paths, .. } => paths.iter().any(|held| held.object == object),
+        }
+    }
+
+    /// What the gesture's moves snap with: what `pages` draw of what stays, and the points of
+    /// the paths edited left in place; the objects' points that move, or the parts held.
+    pub(crate) fn snapper(&self, pages: &[Arc<Program>], graph: &Graph) -> Snapper {
+        let moves = |object| self.moves(graph, object);
+        match &self.holding {
+            Holding::Objects(_) => Snapper::new(pages, &moves),
+            Holding::Elements { paths, points } => {
+                let still = paths.iter().flat_map(|held| {
+                    (0..)
+                        .zip(&held.original.subpaths)
+                        .flat_map(move |(s, subpath)| {
+                            (0..)
+                                .zip(&subpath.anchors)
+                                .filter(move |&(a, _)| !held.holds(s, a, Part::Point))
+                                .map(move |(_, anchor)| held.world * anchor.position)
+                        })
+                });
+                Snapper::with_moving(pages, &moves, points.clone(), still)
+            }
+        }
     }
 
     /// The orientation's axis `index` (0 for x, 1 for y), a unit vector in the world.
@@ -162,42 +287,68 @@ impl Gesture {
         })
     }
 
-    /// Applies `change` to every object from where it was when the gesture began.
-    pub(crate) fn update(&self, session: &mut Session, change: Change) {
+    /// The map of `change` in the world, about `pivot`.
+    fn about(&self, change: Change, pivot: Point) -> Affine {
+        let linear = match change {
+            Change::Move(motion) => return Affine::translate(motion),
+            Change::Rotate(angle) => Affine::rotate(angle),
+            Change::Scale(factors) => {
+                let inverse = self.basis.inverse().unwrap_or(Affine::IDENTITY);
+                self.basis * Affine::new([factors.x, 0.0, 0.0, factors.y, 0.0, 0.0]) * inverse
+            }
+        };
+        Affine::translate(pivot - Point::ORIGIN) * linear * Affine::translate(Point::ORIGIN - pivot)
+    }
+
+    /// Applies `change` to everything held from where it was when the gesture began; the
+    /// change applied last again does nothing.
+    pub(crate) fn update(&mut self, session: &mut Session, change: Change) {
+        if self.last == Some(change) {
+            return;
+        }
         let Some(document) = session.gesture(self.owner) else {
             return;
         };
-        for held in &self.objects {
-            let result = match change {
-                Change::Move(motion) => ops::set_location(
-                    document,
-                    held.object,
-                    held.local.location + held.to_location.apply_vector(motion),
-                ),
-                Change::Rotate(_) | Change::Scale(_) => {
-                    let pivot = match self.center {
-                        Center::Point(point) => point,
-                        Center::Individual => held.world * Point::ORIGIN,
-                    };
-                    let linear = match change {
-                        Change::Rotate(angle) => Affine::rotate(angle),
-                        Change::Scale(factors) => {
-                            let inverse = self.basis.inverse().unwrap_or(Affine::IDENTITY);
-                            self.basis
-                                * Affine::new([factors.x, 0.0, 0.0, factors.y, 0.0, 0.0])
-                                * inverse
+        self.last = Some(change);
+        let pivot = |own: Point| match self.center {
+            Center::Point(point) => point,
+            Center::Individual => own,
+        };
+        match &self.holding {
+            Holding::Objects(objects) => {
+                for held in objects {
+                    let result = match change {
+                        Change::Move(motion) => ops::set_location(
+                            document,
+                            held.object,
+                            held.local.location + held.to_location.apply_vector(motion),
+                        ),
+                        Change::Rotate(_) | Change::Scale(_) => {
+                            let about = self.about(change, pivot(held.world * Point::ORIGIN));
+                            let local = (held.to_local * about * held.world).decompose().transform;
+                            ops::set_transform(document, held.object, local)
                         }
-                        Change::Move(_) => Affine::IDENTITY,
                     };
-                    let about = Affine::translate(pivot - Point::ORIGIN)
-                        * linear
-                        * Affine::translate(Point::ORIGIN - pivot);
-                    let local = (held.to_local * about * held.world).decompose().transform;
-                    ops::set_transform(document, held.object, local)
+                    if let Err(error) = result {
+                        koebi_core::warn!("an object could not be transformed: {error:?}");
+                    }
                 }
-            };
-            if let Err(error) = result {
-                koebi_core::warn!("an object could not be transformed: {error:?}");
+            }
+            Holding::Elements { paths, .. } => {
+                for held in paths {
+                    let mut path = Path::default();
+                    map_parts(
+                        &mut path,
+                        &held.original,
+                        &|s, a, part| held.holds(s, a, part),
+                        &|at| {
+                            held.to_local * self.about(change, pivot(held.world * at)) * held.world
+                        },
+                    );
+                    if let Err(error) = ops::reshape(document, held.object, Shape::Path(path)) {
+                        koebi_core::warn!("a path could not be edited: {error:?}");
+                    }
+                }
             }
         }
     }
@@ -207,15 +358,55 @@ impl Gesture {
         session.commit(self.owner);
     }
 
-    /// Ends the gesture by putting every object back.
+    /// Ends the gesture by putting everything back.
     pub(crate) fn cancel(&self, session: &mut Session) {
         session.cancel(self.owner);
     }
 }
 
+/// The selected points and handles of the paths edited, by path, and where each lies in the
+/// world; paths without any left out.
+fn held_paths(session: &Session) -> (Vec<HeldPath>, Vec<Point>) {
+    let document = session.document();
+    let graph = document.graph();
+    let selection = session.selection();
+    let (mut paths, mut points) = (Vec::new(), Vec::new());
+    for object in ops::edited_paths(document) {
+        let (Some(original), parts) = (
+            ops::path_of(document, object),
+            selection.elements_of(object),
+        ) else {
+            continue;
+        };
+        let world = transforms::world(graph, object);
+        let Some(to_local) = world.inverse() else {
+            continue;
+        };
+        let before = points.len();
+        for element in parts {
+            let at = original
+                .subpaths
+                .get(element.subpath as usize)
+                .and_then(|subpath| subpath.anchors.get(element.anchor as usize))
+                .and_then(|anchor| anchor.at(element.part));
+            points.extend(at.map(|at| world * at));
+        }
+        if points.len() > before {
+            paths.push(HeldPath {
+                object,
+                original: Arc::clone(original),
+                parts: parts.to_vec(),
+                world,
+                to_local,
+            });
+        }
+    }
+    (paths, points)
+}
+
 /// The selected objects that no selected object carries (a child moves with its selected
 /// parent, a member with its selected group), as they are.
-fn held(session: &Session) -> Vec<Held> {
+fn held(session: &Session) -> Vec<HeldObject> {
     let graph = session.document().graph();
     let selection = session.selection();
     selection
@@ -231,7 +422,7 @@ fn held(session: &Session) -> Vec<Held> {
                 transforms::space(graph, object) * transforms::parent_inverse(graph, object);
             let to_local = around.inverse()?;
             let [a, b, c, d, _, _] = to_local.coefficients;
-            Some(Held {
+            Some(HeldObject {
                 object,
                 local,
                 world: transforms::world(graph, object),
@@ -242,23 +433,27 @@ fn held(session: &Session) -> Vec<Held> {
         .collect()
 }
 
-/// The median of the origins of `objects`; `None` without any.
-fn median_of(objects: &[Held]) -> Option<Point> {
-    if objects.is_empty() {
+/// The mean of `points`; `None` without any.
+fn mean(points: &[Point]) -> Option<Point> {
+    if points.is_empty() {
         return None;
     }
     #[allow(clippy::cast_precision_loss, reason = "a selection's size")]
-    let count = objects.len() as f64;
-    let sum = objects.iter().fold(Vector::ZERO, |sum, held| {
-        sum + ((held.world * Point::ORIGIN) - Point::ORIGIN)
-    });
+    let count = points.len() as f64;
+    let sum = points
+        .iter()
+        .fold(Vector::ZERO, |sum, point| sum + (*point - Point::ORIGIN));
     Some(Point::ORIGIN + sum * (1.0 / count))
 }
 
 /// The median of the origins of the selected objects that move together (see [`Gesture`]);
 /// `None` when nothing selected moves.
 pub(crate) fn median(session: &Session) -> Option<Point> {
-    median_of(&held(session))
+    let origins: Vec<Point> = held(session)
+        .iter()
+        .map(|held| held.world * Point::ORIGIN)
+        .collect();
+    mean(&origins)
 }
 
 /// Moves the selected objects that move together (see [`Gesture`]) so that each origin lands
@@ -297,7 +492,7 @@ pub(crate) fn redo(
     if session.undo() != Ok(true) {
         return false;
     }
-    let Some(gesture) = Gesture::begin(session, owner, label, bounds) else {
+    let Some(mut gesture) = Gesture::begin(session, owner, label, bounds) else {
         return false;
     };
     gesture.update(session, change);
@@ -358,9 +553,10 @@ mod tests {
         let (mut session, parent, child, other) = session();
         select(&mut session, &[parent, child, other]);
         let before = [parent, child, other].map(|object| origin(&session, object));
-        let moving = Gesture::begin(&mut session, OWNER, "Move", None).expect("something moves");
+        let mut moving =
+            Gesture::begin(&mut session, OWNER, "Move", None).expect("something moves");
         // The child moves with its parent: it is not moved twice.
-        assert_eq!(moving.objects.len(), 2);
+        assert!(matches!(&moving.holding, Holding::Objects(objects) if objects.len() == 2));
         for step in [
             Vector::new(5.0, 0.0),
             Vector::new(12.0, -3.0),
@@ -387,7 +583,7 @@ mod tests {
         // At (0, 0) and (100, 50): their median point is (50, 25).
         select(&mut session, &[parent, other]);
         let child_before = origin(&session, child);
-        let turning = Gesture::begin(&mut session, OWNER, "Rotate", None).unwrap();
+        let mut turning = Gesture::begin(&mut session, OWNER, "Rotate", None).unwrap();
         assert_eq!(turning.pivot(), Some(Point::new(50.0, 25.0)));
         turning.update(&mut session, Change::Rotate(core::f64::consts::PI));
         // A half turn swaps them about the median, and turns each; the child turns with its
@@ -402,7 +598,7 @@ mod tests {
         assert!(near(origin(&session, other), Point::new(100.0, 50.0)));
         // Scaled about each origin: they stay, and grow.
         session.context_mut().pivot = Pivot::IndividualOrigins;
-        let scaling = Gesture::begin(&mut session, OWNER, "Scale", None).unwrap();
+        let mut scaling = Gesture::begin(&mut session, OWNER, "Scale", None).unwrap();
         assert_eq!(scaling.pivot(), None);
         scaling.update(&mut session, Change::Scale(Vector::new(3.0, 0.5)));
         assert!(near(origin(&session, other), Point::new(100.0, 50.0)));
@@ -416,7 +612,7 @@ mod tests {
         context.cursor.position = Point::new(100.0, 0.0);
         context.orientation = Orientation::Cursor;
         context.cursor.rotation = core::f64::consts::FRAC_PI_2;
-        let along = Gesture::begin(&mut session, OWNER, "Scale", None).unwrap();
+        let mut along = Gesture::begin(&mut session, OWNER, "Scale", None).unwrap();
         assert!((along.axis(0) - Vector::new(0.0, 1.0)).length() < 1e-9);
         along.update(&mut session, Change::Scale(Vector::new(2.0, 1.0)));
         assert!(near(origin(&session, other), Point::new(100.0, 100.0)));
@@ -427,7 +623,7 @@ mod tests {
     fn a_redo_does_the_change_again_in_place_of_the_last_step() {
         let (mut session, _, _, other) = session();
         select(&mut session, &[other]);
-        let moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
+        let mut moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
         moving.update(&mut session, Change::Move(Vector::new(5.0, 5.0)));
         moving.commit(&mut session);
         assert!(redo(
@@ -459,7 +655,7 @@ mod tests {
         let (mut session, parent, _, other) = session();
         select(&mut session, &[other, parent]);
         let before = session.document().content().0.clone();
-        let moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
+        let mut moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
         moving.update(&mut session, Change::Move(Vector::new(30.0, 30.0)));
         moving.cancel(&mut session);
         assert_eq!(session.document().content().0, &before);

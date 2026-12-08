@@ -33,16 +33,8 @@ pub enum Mode {
     LineMark,
 }
 
-/// A part of an anchor of a path, in Edit mode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Part {
-    /// The anchor's point.
-    Point,
-    /// Its incoming handle.
-    In,
-    /// Its outgoing handle.
-    Out,
-}
+/// A part of an anchor of a path, in Edit mode: its point or a handle.
+pub use koebi_geom::Part;
 
 /// An element of a path selected in Edit mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -81,6 +73,8 @@ pub struct Selection {
     last_active: Option<NodeId>,
     /// Edit mode's selected elements, sorted, each once.
     elements: Vec<Element>,
+    /// The active element, among the selected ones: the last one clicked.
+    active_element: Option<Element>,
     /// Line Mark mode's selected marks, sorted, each once.
     marks: Vec<MarkRef>,
     /// The active page, where new objects go; `None` for the document's first.
@@ -111,6 +105,11 @@ impl Selection {
     /// Edit mode's selected elements.
     pub fn elements(&self) -> &[Element] {
         &self.elements
+    }
+
+    /// The active element, if one is selected and active.
+    pub const fn active_element(&self) -> Option<Element> {
+        self.active_element
     }
 
     /// Line Mark mode's selected marks.
@@ -186,22 +185,59 @@ impl Selection {
     pub fn clear(&mut self) {
         self.objects.clear();
         self.active = None;
-        self.elements.clear();
+        self.clear_elements();
         self.marks.clear();
     }
 
-    /// Selects `element`, unless it is.
+    /// Selects `element`, unless it is; the active element stays.
     pub fn select_element(&mut self, element: Element) {
         if let Err(at) = self.elements.binary_search(&element) {
             self.elements.insert(at, element);
         }
     }
 
-    /// Deselects `element`.
+    /// Deselects `element`, and makes no element active when it was.
     pub fn deselect_element(&mut self, element: Element) {
         if let Ok(at) = self.elements.binary_search(&element) {
             self.elements.remove(at);
         }
+        if self.active_element == Some(element) {
+            self.active_element = None;
+        }
+    }
+
+    /// Makes `element` the active one; it must be selected (or `None`).
+    pub fn set_active_element(&mut self, element: Option<Element>) {
+        self.active_element = element.filter(|&element| self.contains_element(element));
+    }
+
+    /// Selects `element` and makes it active, or deselects it when it is the active one: a
+    /// selected element that is not active becomes active instead, as objects do
+    /// ([`Self::toggle`]).
+    pub fn toggle_element(&mut self, element: Element) {
+        if self.active_element == Some(element) {
+            self.deselect_element(element);
+        } else {
+            self.select_element(element);
+            self.active_element = Some(element);
+        }
+    }
+
+    /// Deselects every element; the objects stay selected.
+    pub fn clear_elements(&mut self) {
+        self.elements.clear();
+        self.active_element = None;
+    }
+
+    /// The selected elements of `object`, in order: by subpath, anchor and part.
+    pub fn elements_of(&self, object: NodeId) -> &[Element] {
+        let start = self
+            .elements
+            .partition_point(|element| element.object < object);
+        let end = self
+            .elements
+            .partition_point(|element| element.object <= object);
+        &self.elements[start..end]
     }
 
     /// Whether `element` is selected.

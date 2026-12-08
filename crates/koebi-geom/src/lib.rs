@@ -9,6 +9,8 @@
 //! - [`Path`]: what the user draws and edits: [`Subpath`]s of [`Anchor`]s with handles
 //!   ([`HandleKind`]), as Bézier, NURBS or polyline [`Spline`]s. Builders give rectangles, an
 //!   editable ellipse, an exact one, regular polygons.
+//! - [`map_parts`]: a path's selected points and handles ([`Part`]) mapped, each anchor's
+//!   handles kept as its kind relates them: what Edit mode's moves, turns and scales do.
 //! - [`Contours`]: a path's segments, built once per edit, then measured (bounds, lengths,
 //!   points at a length, nearest points) and hit-tested ([`FillRule`]) without allocating.
 //! - [`fit`]: the points a pointer drew, as a few cubic Béziers within a tolerance of them,
@@ -52,6 +54,7 @@ mod affine;
 mod boolean;
 mod cells;
 mod contour;
+mod edit;
 mod fit;
 mod layout;
 mod nurbs;
@@ -67,6 +70,7 @@ pub use affine::{Affine, Decomposed, Transform};
 pub use boolean::{BooleanOp, boolean, offset_region, simplify};
 pub use cells::{Edge, FillCell, fill_cells};
 pub use contour::{Contour, Contours, FillRule, Nearest};
+pub use edit::{Part, map_parts};
 pub use fit::fit;
 pub use layout::{Rng, Spacing, lattice, scatter};
 pub use nurbs::NurbsKnots;

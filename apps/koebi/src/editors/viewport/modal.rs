@@ -1,8 +1,9 @@
 //! G, R and S over a Viewport's canvas: modal Move, Rotate and Scale of the selection, as in
 //! Blender ([ADR 0032]).
 //!
-//! - **G, R, S** start the operation where the pointer is; the selection follows the pointer
-//!   live, in every editor, while only this viewport receives the operation's keys and draws its
+//! - **G, R, S** start the operation where the pointer is, over the selected objects or, in
+//!   Edit mode, the selected points and handles; the selection follows the pointer live, in
+//!   every editor, while only this viewport receives the operation's keys and draws its
 //!   guides.
 //! - **X, Y** constrain a move or a scale to an axis of the session's orientation, pressed again
 //!   to free it.
@@ -37,7 +38,7 @@ use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
 use koebi_render::{LinePrimitive, Scene};
 use koebi_ui::{Align, CursorGlyph, OperationEnd, PanelLevel, PointerButton, Ui, VirtualCursor};
 
-use super::OBJECT_MODE;
+use super::{EDIT_MODE, OBJECT_MODE};
 use crate::snap::{self, Bases, SnapStyle, SnapView, Snapper};
 use crate::transform::{Change, Gesture};
 
@@ -82,6 +83,49 @@ pub(crate) static SCALE: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Edit, 5)),
 };
 
+/// Moves the selected points and handles with the pointer, in Edit mode.
+pub(crate) static EDIT_MOVE: ActionDef = ActionDef {
+    id: "edit.move",
+    label: n_!("Move"),
+    description: n_!(
+        "Moves the selected points and handles with the pointer, until a click confirms."
+    ),
+    context: EDIT_MODE,
+    defaults: &[Shortcut::key(Key::G)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 3)),
+};
+
+/// Turns the selected points and handles about the pivot with the pointer, in Edit mode.
+pub(crate) static EDIT_ROTATE: ActionDef = ActionDef {
+    id: "edit.rotate",
+    label: n_!("Rotate"),
+    description: n_!(
+        "Turns the selected points and handles about the pivot point with the pointer."
+    ),
+    context: EDIT_MODE,
+    defaults: &[Shortcut::key(Key::R)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 4)),
+};
+
+/// Scales the selected points and handles about the pivot with the pointer, in Edit mode.
+pub(crate) static EDIT_SCALE: ActionDef = ActionDef {
+    id: "edit.scale",
+    label: n_!("Scale"),
+    description: n_!(
+        "Scales the selected points and handles about the pivot point, by the pointer's \
+        distance to it."
+    ),
+    context: EDIT_MODE,
+    defaults: &[Shortcut::key(Key::S)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 5)),
+};
+
 /// Constrains the transform to the orientation's x axis, or frees it.
 pub(crate) static AXIS_X: ActionDef = ActionDef {
     id: "transform.axis-x",
@@ -109,7 +153,16 @@ pub(crate) static AXIS_Y: ActionDef = ActionDef {
 /// The modal transforms' actions, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Transform"),
-    actions: &[&MOVE, &ROTATE, &SCALE, &AXIS_X, &AXIS_Y],
+    actions: &[
+        &MOVE,
+        &ROTATE,
+        &SCALE,
+        &EDIT_MOVE,
+        &EDIT_ROTATE,
+        &EDIT_SCALE,
+        &AXIS_X,
+        &AXIS_Y,
+    ],
 };
 
 /// Which transform.
@@ -306,7 +359,7 @@ impl Modal {
     ) -> Option<Self> {
         let gesture = Gesture::begin(session, owner, kind.label(), bounds)?;
         let graph = session.document().graph();
-        let snapper = Snapper::new(pages, &|object| gesture.moves(graph, object));
+        let snapper = gesture.snapper(pages, graph);
         Some(Self {
             kind,
             gesture,

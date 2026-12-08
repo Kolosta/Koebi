@@ -42,6 +42,7 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
+use crate::elements::{AnchorStyle, Edited};
 use crate::selection::Mark;
 use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
@@ -97,6 +98,20 @@ pub(crate) const fn mode_context(mode: Mode) -> Context {
 const fn wheel(direction: WheelDirection) -> Shortcut {
     Shortcut::new(Trigger::Wheel(direction))
 }
+
+/// Edits the points and handles of the selected paths, or goes back to Object mode.
+pub(crate) static TOGGLE_EDIT_MODE: ActionDef = ActionDef {
+    id: "viewport.toggle-edit-mode",
+    label: n_!("Toggle Edit Mode"),
+    description: n_!(
+        "Edits the points and handles of the selected paths, or goes back to Object mode."
+    ),
+    context: VIEWPORT,
+    defaults: &[Shortcut::key(Key::Tab)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 1)),
+};
 
 /// Frames the whole document.
 pub(crate) static FIT_DOCUMENT: ActionDef = ActionDef {
@@ -301,6 +316,7 @@ pub(crate) static PLACE_CURSOR: ActionDef = ActionDef {
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Viewport"),
     actions: &[
+        &TOGGLE_EDIT_MODE,
         &FIT_DOCUMENT,
         &FRAME_SELECTED,
         &RESET_VIEW,
@@ -345,6 +361,8 @@ struct Style {
     palette: PaletteStyle,
     /// How the pen draws.
     pen: tools::pen::PenStyle,
+    /// How Edit mode draws and picks points and handles.
+    anchors: AnchorStyle,
     /// How near an object's edge a click finds it, in logical pixels.
     reach: f32,
     /// How near a target a snapping transform lands on it, in logical pixels.
@@ -400,6 +418,7 @@ impl Style {
             frame_easing: design.get(component::VIEWPORT_FRAME_EASING),
             palette: PaletteStyle::resolve(design),
             pen: tools::pen::PenStyle::resolve(design),
+            anchors: AnchorStyle::resolve(design),
             reach: design.get(component::VIEWPORT_SELECTION_REACH),
             snap_reach: design.get(component::VIEWPORT_SNAP_REACH),
             box_fill: design.get(component::VIEWPORT_BOX_FILL),
@@ -537,6 +556,8 @@ pub(crate) struct View {
     last: Option<(Done, u64)>,
     /// What the tools remember in this viewport.
     tools: ToolMemory,
+    /// The paths Edit mode edits, and their points and handles.
+    elements: Edited,
     /// The tool palette's menu of variants.
     palette: Palette,
     /// The snap pie (Shift+S).
@@ -571,6 +592,7 @@ impl Default for View {
             modal: None,
             last: None,
             tools: ToolMemory::default(),
+            elements: Edited::default(),
             palette: Palette::default(),
             pie: PieState::new(),
             placing: None,
@@ -805,8 +827,13 @@ pub(crate) fn show(
             view.tools.drag,
             Some(tools::Drag::Pen(_) | tools::Drag::Freehand(_))
         );
+        // Tab: Edit mode over the selected paths, or back to Object mode.
+        if ui.triggered(&TOGGLE_EDIT_MODE) {
+            toggle_edit_mode(shown.session);
+        }
         // The canvas, where the mode's keys apply, and inside them the tool's.
         let mode = shown.session.mode();
+        view.elements.refresh(shown.session, shown.generation);
         // A tool's shortcut, over the canvas in its mode, makes it the tool in use.
         for candidate in tools::tools_of(mode) {
             if ui.triggered(candidate.action()) {
@@ -904,6 +931,12 @@ pub(crate) fn show(
                 }
                 draw_canvas(ui, area, view, &style, &mut shown);
                 draw_marks(ui, area, view, &style, shown.marks);
+                if mode == Mode::Edit {
+                    let to_screen = |point| view.to_screen_f32(area, point);
+                    let selection = shown.session.selection();
+                    view.elements
+                        .draw(ui.scene(), selection, &to_screen, &style.anchors);
+                }
                 if view.overlays.cursor {
                     let cursor = shown.session.context().cursor;
                     let center = view.to_screen_f32(area, cursor.position);
@@ -1262,6 +1295,9 @@ fn start_transform(
         (&modal::MOVE, Kind::Move),
         (&modal::ROTATE, Kind::Rotate),
         (&modal::SCALE, Kind::Scale),
+        (&modal::EDIT_MOVE, Kind::Move),
+        (&modal::EDIT_ROTATE, Kind::Rotate),
+        (&modal::EDIT_SCALE, Kind::Scale),
     ]
     .into_iter()
     .find_map(|(action, kind)| ui.triggered(action).then_some(kind))?;
@@ -1278,6 +1314,25 @@ fn start_transform(
         bounds,
         shown.pages,
     )
+}
+
+/// Tab: Edit mode when a selected path can be edited, Object mode from Edit mode. Refused, the
+/// mode staying, while a gesture is in progress.
+fn toggle_edit_mode(session: &mut Session) {
+    let mode = match session.mode() {
+        Mode::Edit => Mode::Object,
+        Mode::Object | Mode::LineMark
+            if koebi_doc::ops::edited_paths(session.document())
+                .next()
+                .is_some() =>
+        {
+            Mode::Edit
+        }
+        Mode::Object | Mode::LineMark => return,
+    };
+    if session.set_mode(mode).is_err() {
+        koebi_core::debug!("the mode waits for a gesture to end");
+    }
 }
 
 /// Lets the tool in use answer the canvas's input, or draw over it once it is drawn.
@@ -1325,6 +1380,7 @@ fn use_tool(
             box_border: style.box_border,
             snap: style.modal.snap(),
             pen: style.pen,
+            anchors: style.anchors,
         },
         pages: shown.pages,
         snap: SnapView {
@@ -1333,6 +1389,7 @@ fn use_tool(
         },
         views: shown.views,
         session: shown.session,
+        elements: &view.elements,
         memory: &mut view.tools,
     };
     if drawing {

@@ -384,6 +384,13 @@ Tracing along a curve with the pen (#308): Shift aims the pen at the curves of t
 `component.viewport.pen.trace`, which aliases the magenta border color (orange marks smooth handles
 in Edit mode), as does the part traced, `.trace-width` = 3 px wide.
 
+Edit mode's points and handles (#309): `component.edit-handle.point` = 6 px, the side of a
+point and of a handle's end, which `component.viewport.pen.point` now aliases (the pen draws
+its points as Edit mode does); `.reach` = 9 px, how near the pointer one is picked, as Carto
+did; `.selected` and `.active` alias `component.viewport.selection.selected` and `.active`, so
+that selected points match selected objects. The first component tokens aliasing other
+component tokens, which the tier rules allow.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

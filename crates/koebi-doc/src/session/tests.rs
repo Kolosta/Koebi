@@ -92,6 +92,53 @@ fn elements_and_marks_are_kept_sorted_and_once() {
 }
 
 #[test]
+fn elements_toggle_and_keep_an_active_one_as_objects_do() {
+    let element = |object, anchor, part| Element {
+        object: NodeId(object),
+        subpath: 0,
+        anchor,
+        part,
+    };
+    let (a, b, c) = (
+        element(4, 1, Part::Point),
+        element(4, 1, Part::In),
+        element(5, 0, Part::Point),
+    );
+    let mut selection = Selection::default();
+    selection.select(NodeId(4));
+    // A toggle selects an element and makes it active; another becomes active in its turn.
+    selection.toggle_element(a);
+    selection.toggle_element(c);
+    assert_eq!(selection.active_element(), Some(c));
+    // A selected element not active becomes active; the active one is deselected.
+    selection.toggle_element(a);
+    assert_eq!(selection.active_element(), Some(a));
+    selection.toggle_element(a);
+    assert_eq!(
+        (selection.elements(), selection.active_element()),
+        (&[c][..], None)
+    );
+    // Selecting leaves the active element; only a selected one can be active.
+    selection.select_element(b);
+    selection.set_active_element(Some(a));
+    assert_eq!(selection.active_element(), None);
+    selection.set_active_element(Some(b));
+    assert_eq!(selection.active_element(), Some(b));
+    // Each object's elements, in order.
+    selection.select_element(a);
+    assert_eq!(selection.elements_of(NodeId(4)), [a, b]);
+    assert_eq!(selection.elements_of(NodeId(5)), [c]);
+    assert_eq!(selection.elements_of(NodeId(6)), []);
+    // Deselecting the active element leaves none active; clearing the elements keeps objects.
+    selection.deselect_element(b);
+    assert_eq!(selection.active_element(), None);
+    selection.toggle_element(c);
+    selection.clear_elements();
+    assert!(selection.elements().is_empty() && selection.active_element().is_none());
+    assert_eq!(selection.objects(), [NodeId(4)]);
+}
+
+#[test]
 fn selection_and_mode_are_steps_that_change_nothing() {
     let (mut session, a, b) = session();
     let revision = session.document().focus_revision();

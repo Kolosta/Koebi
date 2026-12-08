@@ -24,7 +24,7 @@ fn editor() -> EditorId {
 }
 
 /// A viewport's header in the top bar of a window, its input one frame at a time, over a
-/// document of two squares.
+/// document of two squares and a curve.
 struct Harness {
     design: DesignSystem,
     styles: Styles,
@@ -35,6 +35,8 @@ struct Harness {
     window: Rect,
     /// The squares: the first at (20, 20), the second at (120, 60).
     squares: [NodeId; 2],
+    /// A curve, which Edit mode edits.
+    curve: NodeId,
 }
 
 impl Harness {
@@ -53,6 +55,17 @@ impl Harness {
             ops::set_location(&mut document, object, Vector::new(x, y)).unwrap();
             object
         });
+        let line = koebi_geom::Path {
+            subpaths: vec![koebi_geom::Subpath {
+                anchors: vec![
+                    koebi_geom::Anchor::corner(Point::new(0.0, 100.0)),
+                    koebi_geom::Anchor::corner(Point::new(60.0, 120.0)),
+                ],
+                closed: false,
+                spline: koebi_geom::Spline::Bezier,
+            }],
+        };
+        let curve = ops::add_shape(&mut document, page.stack, Shape::Path(line)).unwrap();
         let mut shown = DocumentState::new();
         shown.session_mut().replace(document);
         let mut harness = Self {
@@ -64,6 +77,7 @@ impl Harness {
             document: shown,
             window: Rect::from_origin_size(Vec2::ZERO, size),
             squares,
+            curve,
         };
         harness.frame();
         harness
@@ -199,8 +213,13 @@ fn the_mode_dropdown_switches_modes_edit_mode_with_a_path_selected() {
     // Line Mark mode has no chips.
     harness.frame();
     assert_eq!(harness.rects().fill, Rect::ZERO);
+    // A square is no path Edit mode edits; a curve is.
     let squares = harness.squares;
     harness.select(&squares[..1]);
+    harness.click(harness.rects().mode.center());
+    harness.choose(1);
+    assert_eq!(harness.session().mode(), Mode::LineMark);
+    harness.select(&[harness.curve]);
     harness.click(harness.rects().mode.center());
     harness.choose(1);
     assert_eq!(harness.session().mode(), Mode::Edit);
@@ -475,8 +494,8 @@ fn the_header_in_each_mode_and_its_menus_golden() {
     };
     let mut offscreen = Offscreen::new(&gpu);
     let mut harness = Harness::new();
-    let squares = harness.squares;
-    harness.select(&squares);
+    let [first, second] = harness.squares;
+    harness.select(&[harness.curve, first, second]);
     let bar = harness.bar().height();
     // The header in each mode: the chips show the active square's black fill and no stroke.
     for (mode, name) in [

@@ -321,6 +321,25 @@ impl Snapper {
         }
     }
 
+    /// The snapper of points and handles moving: `moving`, where they lie in the world; the
+    /// targets are what `pages` draw but the objects `moves` says move, and the points `still`
+    /// left in place.
+    pub(crate) fn with_moving(
+        pages: &[Arc<Program>],
+        moves: &dyn Fn(NodeId) -> bool,
+        moving: Vec<Point>,
+        still: impl IntoIterator<Item = Point>,
+    ) -> Self {
+        let mut targets = Targets::gather(pages, moves);
+        targets.vertices.extend(still);
+        Self {
+            targets,
+            moving,
+            snapped: None,
+            candidates: Vec::with_capacity(CANDIDATES),
+        }
+    }
+
     /// Forgets what the last move engaged: nothing is marked.
     pub(crate) fn unmark(&mut self) {
         self.snapped = None;

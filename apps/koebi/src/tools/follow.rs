@@ -335,7 +335,7 @@ pub(crate) fn diamond(scene: &mut Scene, at: Vec2, style: &PenStyle) {
     scene.push_icon(&IconPrimitive {
         rect: Rect::from_center_size(at, Vec2::splat(style.diamond)),
         icon: koebi_icons::curves::FOLLOW.index(),
-        colors: IconColors::zones(&[style.vertex, style.trace]),
+        colors: IconColors::zones(&[style.anchors.vertex, style.trace]),
         opacity: 1.0,
         rotation: 0.0,
     });

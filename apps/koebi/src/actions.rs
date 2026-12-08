@@ -185,12 +185,12 @@ pub(crate) static CONTEXTS: [ContextInfo; 22] = [
     ContextInfo {
         context: crate::tools::select::SELECT_CONTEXT,
         label: n_!("Select Tool"),
-        within: Within::Zone(crate::editors::viewport::OBJECT_MODE),
+        within: Within::Zone(crate::editors::viewport::VIEWPORT),
     },
     ContextInfo {
         context: crate::tools::cursor::CURSOR_CONTEXT,
         label: n_!("2D Cursor Tool"),
-        within: Within::Zone(crate::editors::viewport::OBJECT_MODE),
+        within: Within::Zone(crate::editors::viewport::VIEWPORT),
     },
     ContextInfo {
         context: crate::tools::shape::SHAPE_CONTEXT,
