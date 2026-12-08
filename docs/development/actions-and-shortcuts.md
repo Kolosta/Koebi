@@ -119,11 +119,14 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   the magnet; a click adds it at 160 × 160 px. The drawing is a gesture: the release or Enter
   keeps it selected, as one step; Escape, Delete or the right button take it away. A
   rectangle and an ellipse stay nodes of their kind (`ops::add_styled_shape`,
-  `ops::reshape`); a triangle is a path of three corners.
+  `ops::reshape`); a triangle is a path of three corners. Its Free variant draws an area with
+  the pen, as below: a Bézier path closed from its second point on, filled and stroked as new
+  objects are (*Draw free shape*), the band running on to the pointer and back to the first
+  point.
 - **The Curve tool** (C, `tools/curve.rs`): its Bézier, NURBS Path and Poly Line variants
   draw with the pen (`tools/pen.rs`); its Bézier Circle and NURBS Circle variants are drawn
-  across a box as the Shape tool draws, stroked and not filled. The pen is a gesture of the
-  viewport, one step whatever it places:
+  across a box as the Shape tool draws, stroked and not filled; its Free variant draws by hand
+  (below). The pen is a gesture of the viewport, one step whatever it places:
   - a click places a point, snapped (Ctrl inverts the magnet); a drag pulls the point's
     handles out, symmetric by default;
   - a rubber band runs from the last point to the pointer, as the curve would go, in
@@ -135,6 +138,14 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
     the curve to end (the `pen` context holds its keys over the canvas);
   - the curve keeps the style new objects take, stroked (the default stroke when that style
     has none) and not filled, its origin at its bounds' middle.
+- **Drawing by hand** (the Curve tool's Free, `tools/freehand.rs`): while the button is down,
+  the pointer's path is fitted with a few Bézier cubics within
+  `viewport.freehand.tolerance` of it on screen (`koebi_geom::fit`: Schneider's fitting, with
+  free handles at the ends and corners and tangent distance steps, corners kept sharp), the
+  curve fitted again as the drawing goes. The release keeps it (*Draw free curve*); released
+  within `viewport.pen.close-reach` of its start after going farther than twice that away, it
+  closes, a ring saying so beforehand. Enter keeps it; Escape, Delete or the right button take
+  it away; a click draws nothing; nothing snaps.
 - **Tool options** (`Tool::options`) follow the variants in the palette's menu, each checked
   or not and kept by the session (`koebi_doc::session::Tools::option`). The Curve tool's
   *Asymmetric Handles* pulls only the handle going out and turns the one coming in along it,
@@ -145,7 +156,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
 - **The Add menu** (Shift+A, `editors/viewport/add.rs`) adds, at the 2D cursor once placed
   (the active page's middle otherwise), a rectangle, an ellipse or a triangle in the style new
   objects take, or a curve, stroked and not filled: Bézier, Bézier Circle, NURBS Path, NURBS
-  Circle, Poly Line. Each is 160 × 160 px, selected alone, one step.
+  Circle, Poly Line. Each is 160 × 160 px, selected alone, one step. *Free*, last of each
+  group, adds nothing: it chooses the Shape tool's or the Curve tool's Free variant, to draw.
 - **The canvas's context menu** (the right button, `editors/viewport/context.rs`) follows the
   mode and the selection: in Object mode the *Object* menu when something is selected (*Add ▸*,
   *Select All*, *Deselect All*, *Delete*, *Selection to Cursor*, *Cursor to Selected*), the

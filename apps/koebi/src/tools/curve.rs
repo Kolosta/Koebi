@@ -1,5 +1,5 @@
-//! The Curve tool (C): curves drawn point by point with the pen, or circles across a box, its
-//! variants, as Carto's curve tools did.
+//! The Curve tool (C): curves drawn point by point with the pen, circles across a box, or
+//! curves drawn by hand, its variants; the first five as Carto's curve tools did.
 //!
 //! - **Bézier, NURBS Path, Poly Line** draw with the pen ([`super::pen`]): a click places a
 //!   point, a drag pulls a Bézier point's handles, Backspace takes the last point away, Enter or
@@ -8,10 +8,12 @@
 //! - **Bézier Circle, NURBS Circle** are drawn across the box from the press to the pointer, as
 //!   the Shape tool draws ([`super::shape::Drawing`]): Shift makes a circle, Alt draws it from
 //!   its center, a click adds it at its preset size.
+//! - **Free** draws by hand ([`super::freehand`]): the pointer's path while the button is down,
+//!   fitted with a few Bézier cubics, closed when released where it started.
 //! - **Asymmetric Handles**, an option of the tool, pulls a Bézier point's handles as
 //!   OpenOrienteering Mapper does.
 //! - **Curves are stroked**, with the stroke new objects take (the default one when they take
-//!   none), and not filled; points and corners snap as the session says.
+//!   none), and not filled; points and corners snap as the session says, except by hand.
 
 use koebi_core::input::{CursorShape, DrawGlyph, Key, MouseButton};
 use koebi_doc::{Mode, Session};
@@ -21,6 +23,7 @@ use koebi_input::{
 };
 use koebi_ui::{IconId, Ui};
 
+use super::freehand::{self, Freehand};
 use super::pen::{self, Line, Pen};
 use super::shape::{self, Drawing};
 use super::{CanvasInput, Drag, Tool, ToolOption, Variant, option, variant_of};
@@ -34,7 +37,8 @@ pub(crate) static CHOOSE: ActionDef = ActionDef {
     id: "tool.curve",
     label: n_!("Curve Tool"),
     description: n_!(
-        "Clicks place the points of curves and drags pull their handles: the Curve tool."
+        "Clicks place the points of curves and drags pull their handles, or draw by hand: the \
+        Curve tool."
     ),
     context: OBJECT_MODE,
     defaults: &[Shortcut::key(Key::C)],
@@ -43,13 +47,13 @@ pub(crate) static CHOOSE: ActionDef = ActionDef {
     hint: None,
 };
 
-/// Places a point of the curve, or starts drawing a circle.
+/// Places a point of the curve, or starts drawing a circle or a curve by hand.
 pub(crate) static DRAW: ActionDef = ActionDef {
     id: "tool.curve.draw",
     label: n_!("Draw Curve"),
     description: n_!(
         "Places a point of the curve where the pointer is, a drag pulling its handles; draws a \
-        circle across the box from the press to the pointer."
+        circle across the box from the press to the pointer, or a curve by hand."
     ),
     context: CURVE_CONTEXT,
     // Ctrl inverts the magnet, Shift and Alt shape circles: they may be held from the press on.
@@ -80,16 +84,30 @@ pub(crate) enum Kind {
     NurbsCircle,
     /// Straight lines, with the pen.
     PolyLine,
+    /// A curve drawn by hand.
+    Free,
+}
+
+/// How a curve is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Drawn {
+    /// Point by point, with the pen.
+    Pen(Line),
+    /// Across a box, as the Shape tool draws.
+    Box(shape::Kind),
+    /// By hand.
+    Hand,
 }
 
 impl Kind {
     /// Every kind, in the order of [`VARIANTS`].
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Bezier,
         Self::BezierCircle,
         Self::NurbsPath,
         Self::NurbsCircle,
         Self::PolyLine,
+        Self::Free,
     ];
 
     /// The kind of the session's variant of the tool.
@@ -101,20 +119,21 @@ impl Kind {
             .map_or(Self::Bezier, |index| Self::ALL[index])
     }
 
-    /// What draws it: the pen and its line, or a box and its shape.
-    const fn drawn(self) -> Result<Line, shape::Kind> {
+    /// How it is drawn.
+    const fn drawn(self) -> Drawn {
         match self {
-            Self::Bezier => Ok(Line::Bezier),
-            Self::NurbsPath => Ok(Line::Nurbs),
-            Self::PolyLine => Ok(Line::Poly),
-            Self::BezierCircle => Err(shape::Kind::BezierCircle),
-            Self::NurbsCircle => Err(shape::Kind::NurbsCircle),
+            Self::Bezier => Drawn::Pen(Line::Bezier),
+            Self::NurbsPath => Drawn::Pen(Line::Nurbs),
+            Self::PolyLine => Drawn::Pen(Line::Poly),
+            Self::BezierCircle => Drawn::Box(shape::Kind::BezierCircle),
+            Self::NurbsCircle => Drawn::Box(shape::Kind::NurbsCircle),
+            Self::Free => Drawn::Hand,
         }
     }
 }
 
 /// The Curve tool's variants.
-static VARIANTS: [Variant; 5] = [
+static VARIANTS: [Variant; 6] = [
     Variant {
         id: "bezier",
         name: n_!("Bézier"),
@@ -140,7 +159,15 @@ static VARIANTS: [Variant; 5] = [
         name: n_!("Poly Line"),
         icon: koebi_icons::curves::POLY_LINE,
     },
+    Variant {
+        id: "free",
+        name: n_!("Free"),
+        icon: koebi_icons::curves::FREE,
+    },
 ];
+
+/// The variant drawing by hand, as the Add menu chooses it.
+pub(crate) const FREE: usize = 5;
 
 /// Pulls a Bézier point's handles as OpenOrienteering Mapper does.
 pub(crate) static ASYMMETRIC: ToolOption = ToolOption {
@@ -152,8 +179,8 @@ pub(crate) static ASYMMETRIC: ToolOption = ToolOption {
     ),
 };
 
-/// The Curve tool's options.
-static OPTIONS: [ToolOption; 1] = [ASYMMETRIC];
+/// The Curve tool's options, the Shape tool's too: its Free draws with the pen.
+pub(crate) static OPTIONS: [ToolOption; 1] = [ASYMMETRIC];
 
 /// The Curve tool.
 #[derive(Debug)]
@@ -201,8 +228,9 @@ impl Tool for CurveTool {
 
     fn cursor(&self, session: &Session) -> Option<CursorShape> {
         Some(CursorShape::Draw(match Kind::of(session).drawn() {
-            Ok(_) => DrawGlyph::Curve,
-            Err(circle) => circle.glyph(),
+            Drawn::Pen(_) => DrawGlyph::Curve,
+            Drawn::Box(circle) => circle.glyph(),
+            Drawn::Hand => DrawGlyph::Freehand,
         }))
     }
 
@@ -220,6 +248,10 @@ impl Tool for CurveTool {
                 canvas.memory.drag = shape::dragged(ui, canvas, drag);
                 return;
             }
+            Some(Drag::Freehand(free)) => {
+                canvas.memory.drag = freehand::going(ui, canvas, free);
+                return;
+            }
             // Another tool's drags end when it is no longer the tool.
             Some(_) | None => {}
         }
@@ -233,16 +265,18 @@ impl Tool for CurveTool {
         };
         let invert = ui.input().modifiers().ctrl();
         canvas.memory.drag = match Kind::of(canvas.session).drawn() {
-            Ok(line) => {
+            Drawn::Pen(line) => {
                 let asymmetric = option(canvas.session, &ASYMMETRIC);
                 let press = (at, ui.input().time());
                 Pen::start(canvas, (self.id(), &DRAW), line, press, asymmetric, invert)
                     .and_then(|pen| pen::going(ui, canvas, Box::new(pen), cursor, true))
             }
-            Err(circle) => {
+            Drawn::Box(circle) => {
                 let drawing = Drawing::new(canvas, at, invert, circle);
                 shape::dragged(ui, canvas, Drag::Shape(Box::new(drawing)))
             }
+            Drawn::Hand => Freehand::start(canvas, self.id(), at)
+                .and_then(|free| freehand::going(ui, canvas, Box::new(free))),
         };
     }
 
@@ -250,6 +284,7 @@ impl Tool for CurveTool {
         match &canvas.memory.drag {
             Some(Drag::Pen(pen)) => pen.draw(ui.scene(), canvas),
             Some(Drag::Shape(drawing)) => drawing.draw(ui, canvas),
+            Some(Drag::Freehand(free)) => free.draw(ui.scene(), canvas),
             _ => {}
         }
     }
@@ -263,7 +298,7 @@ mod tests {
     use crate::tools::choose_variant;
 
     #[test]
-    fn each_variant_draws_with_the_pen_or_across_a_box() {
+    fn each_variant_draws_with_the_pen_across_a_box_or_by_hand() {
         let (document, _) = ops::new_document().unwrap();
         let mut session = Session::new(document);
         let drawn: Vec<_> = (0..VARIANTS.len())
@@ -275,14 +310,17 @@ mod tests {
         assert_eq!(
             drawn,
             [
-                Ok(Line::Bezier),
-                Err(shape::Kind::BezierCircle),
-                Ok(Line::Nurbs),
-                Err(shape::Kind::NurbsCircle),
-                Ok(Line::Poly),
+                Drawn::Pen(Line::Bezier),
+                Drawn::Box(shape::Kind::BezierCircle),
+                Drawn::Pen(Line::Nurbs),
+                Drawn::Box(shape::Kind::NurbsCircle),
+                Drawn::Pen(Line::Poly),
+                Drawn::Hand,
             ]
         );
-        // The pointer shows a curve, or the circle drawn across a box.
+        assert_eq!(VARIANTS[FREE].id, "free");
+        // The pointer shows a curve, the circle drawn across a box, or a hand's loop.
+        choose_variant(&mut session, &CURVE_TOOL, 4);
         assert_eq!(
             CURVE_TOOL.cursor(&session),
             Some(CursorShape::Draw(DrawGlyph::Curve))
@@ -291,6 +329,11 @@ mod tests {
         assert_eq!(
             CURVE_TOOL.cursor(&session),
             Some(CursorShape::Draw(DrawGlyph::Ellipse))
+        );
+        choose_variant(&mut session, &CURVE_TOOL, FREE);
+        assert_eq!(
+            CURVE_TOOL.cursor(&session),
+            Some(CursorShape::Draw(DrawGlyph::Freehand))
         );
         // Asymmetric handles are off until turned on.
         assert!(!option(&session, &ASYMMETRIC));

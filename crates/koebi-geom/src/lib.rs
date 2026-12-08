@@ -11,6 +11,8 @@
 //!   editable ellipse, an exact one, regular polygons.
 //! - [`Contours`]: a path's segments, built once per edit, then measured (bounds, lengths,
 //!   points at a length, nearest points) and hit-tested ([`FillRule`]) without allocating.
+//! - [`fit`]: the points a pointer drew, as a few cubic Béziers within a tolerance of them,
+//!   corners kept sharp.
 //! - [`outline`] and [`Stroker`]: a stroke ([`StrokeStyle`]) turned into contours to fill, so
 //!   that strokes are drawn with the coverage of fills. Every align, cap, join and dash, and
 //!   a stroke over itself united rather than darkened.
@@ -50,6 +52,7 @@ mod affine;
 mod boolean;
 mod cells;
 mod contour;
+mod fit;
 mod layout;
 mod nurbs;
 mod path;
@@ -64,6 +67,7 @@ pub use affine::{Affine, Decomposed, Transform};
 pub use boolean::{BooleanOp, boolean, offset_region, simplify};
 pub use cells::{Edge, FillCell, fill_cells};
 pub use contour::{Contour, Contours, FillRule, Nearest};
+pub use fit::fit;
 pub use layout::{Rng, Spacing, lattice, scatter};
 pub use nurbs::NurbsKnots;
 pub use path::{Anchor, HandleKind, Path, Spline, Subpath};

@@ -590,6 +590,8 @@ pub enum DrawGlyph {
     Triangle,
     /// A curve.
     Curve,
+    /// A line drawn by hand.
+    Freehand,
 }
 
 #[cfg(test)]

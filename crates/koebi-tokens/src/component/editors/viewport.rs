@@ -122,6 +122,10 @@ koebi_design::tokens! {
         range(2.0, 32.0);
     /// Viewport: the side of the points the pen placed, and of its handles' ends.
     VIEWPORT_PEN_POINT = "viewport.pen.point": Dimension = px(6.0), range(2.0, 16.0);
+    /// Viewport: how far a curve drawn by hand may stray from the pointer's path, in logical
+    /// pixels: farther, fewer and smoother cubics.
+    VIEWPORT_FREEHAND_TOLERANCE = "viewport.freehand.tolerance": Dimension = px(2.0),
+        range(0.25, 16.0);
     /// Viewport: space between the groups of the header's controls.
     VIEWPORT_HEADER_GAP = "viewport.header.gap": Dimension = px(12.0), range(0.0, 48.0);
     /// Viewport: width of the stroke chip's ring in the header.

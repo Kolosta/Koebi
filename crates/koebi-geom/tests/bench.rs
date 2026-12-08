@@ -13,7 +13,8 @@
 use std::time::{Duration, Instant};
 
 use koebi_geom::{
-    Align, Cap, Contour, Contours, Dashes, Join, Path, Point, Segment, StrokeStyle, Stroker, Vector,
+    Align, Cap, Contour, Contours, Dashes, Join, Path, Point, Segment, StrokeStyle, Stroker,
+    Vector, fit,
 };
 
 /// Runs of each measure, after one to warm up.
@@ -253,6 +254,24 @@ fn baseline() {
         "outline, round caps",
         times,
         &output,
+    );
+
+    // A drawing by hand: 2000 points a unit apart along a wave, shaking by up to a fifth of a
+    // unit, fitted within half a unit, as the Curve tool's Free fits it on each point drawn.
+    let drawn: Vec<Point> = (0..2000)
+        .map(|index| {
+            let x = f64::from(index);
+            let shake = Vector::new(random.next() - 0.5, random.next() - 0.5) * 0.4;
+            Point::new(x, 40.0 * (x / 60.0).sin()) + shake
+        })
+        .collect();
+    let mut anchors = 0;
+    let times = measure(|| anchors = fit(&drawn, 0.5, false).anchors.len());
+    row(
+        "A drawing by hand, 2000 points",
+        "fit within 0.5",
+        times,
+        &format!("{anchors} anchors"),
     );
     println!("BENCH-END");
 }

@@ -190,6 +190,10 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             turning.follow(canvas.session, center, snapped, modifiers.shift());
             Some(Drag::Turn(turning))
         }
-        Drag::Box { .. } | Drag::Move { .. } | Drag::Shape(_) | Drag::Pen(_) => None,
+        Drag::Box { .. }
+        | Drag::Move { .. }
+        | Drag::Shape(_)
+        | Drag::Pen(_)
+        | Drag::Freehand(_) => None,
     }
 }

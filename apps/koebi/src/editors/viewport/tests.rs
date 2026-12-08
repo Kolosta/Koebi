@@ -1008,6 +1008,34 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     check(&mut harness, "a NURBS path drawn, the pointer still");
     harness.press(Key::Escape);
     harness.frame();
+    // A curve drawn by hand, held still; then a free shape between clicks.
+    tools::choose_variant(
+        &mut harness.session,
+        &tools::curve::CURVE_TOOL,
+        tools::curve::FREE,
+    );
+    drag_to(
+        &mut harness,
+        Vec2::new(260.0, 220.0),
+        Vec2::new(360.0, 180.0),
+        4,
+    );
+    check(&mut harness, "a curve drawn by hand, held still");
+    harness.press(Key::Escape);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    tools::choose_variant(
+        &mut harness.session,
+        &tools::shape::SHAPE_TOOL,
+        tools::shape::FREE,
+    );
+    click_at(&mut harness, Vec2::new(260.0, 220.0), MouseButton::Left);
+    click_at(&mut harness, Vec2::new(320.0, 180.0), MouseButton::Left);
+    harness.move_to(Vec2::new(360.0, 240.0));
+    check(&mut harness, "a free shape drawn, the pointer still");
+    harness.press(Key::Escape);
+    harness.frame();
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -1207,7 +1235,7 @@ fn the_add_menu_adds_shapes_and_curves_at_the_2d_cursor() {
     harness.frame();
     harness.hold(Modifiers::NONE);
     assert!(harness.view.adding.is_open());
-    choose_in(&mut harness, |view| view.adding.highlighted(), &[6]);
+    choose_in(&mut harness, |view| view.adding.highlighted(), &[7]);
     assert!(!harness.view.adding.is_open());
     // A Bézier circle on the cursor, stroked and not filled, selected alone, one step.
     let objects = path_objects(&harness);
@@ -2941,13 +2969,13 @@ fn a_click_on_the_first_point_closes_the_curve_and_a_double_click_ends_it() {
 fn asymmetric_handles_from_the_palettes_menu_pull_as_mapper_does() {
     let mut harness = Harness::new();
     tools::choose(&mut harness.session, &tools::curve::CURVE_TOOL);
-    // The option, from the menu of the Curve tool's variants: five variants, a line, then it.
+    // The option, from the menu of the Curve tool's variants: six variants, a line, then it.
     let style = harness.style().palette;
     let (_, button) = palette::buttons(harness.area(), Mode::Object, style)
         .nth(3)
         .expect("the Curve tool's button");
     click_at(&mut harness, button.center(), MouseButton::Right);
-    choose_in(&mut harness, |view| view.palette.menu_item(), &[6]);
+    choose_in(&mut harness, |view| view.palette.menu_item(), &[7]);
     assert!(tools::option(&harness.session, &tools::curve::ASYMMETRIC));
     let center = harness.area().center();
     let (a, b) = (
@@ -3136,6 +3164,297 @@ fn the_pens_rubber_band_golden() {
     offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
     assert_golden(&offscreen.settled(&mut harness), "viewport_curve_variants");
     harness.press(Key::Escape);
+    harness.frame();
+    gpu.assert_no_validation_errors();
+}
+
+/// Draws by hand through `points`, a frame each: the button pressed on the first, released on
+/// the last.
+fn draw_by_hand(harness: &mut Harness, points: &[Vec2]) {
+    harness.move_to(points[0]);
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    for &at in &points[1..] {
+        harness.move_to(at);
+        harness.frame();
+    }
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+}
+
+/// `count + 1` points along the arc of `radius` around `center` on screen, from the angle `from`
+/// to `to` (radians, clockwise on screen). The same to the last bit on every platform
+/// ([`cos_sin`]): a drawing by hand is sampled and fitted the same way everywhere.
+fn arc(center: Vec2, radius: f32, (from, to): (f32, f32), count: u16) -> Vec<Vec2> {
+    let (from, to) = (f64::from(from), f64::from(to));
+    (0..=count)
+        .map(|step| {
+            let (cos, sin) = cos_sin(from + (to - from) * f64::from(step) / f64::from(count));
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "a point on the screen, in its own precision"
+            )]
+            let direction = Vec2::new(cos as f32, sin as f32);
+            center + direction * radius
+        })
+        .collect()
+}
+
+/// The cosine and the sine of `angle` (radians, a turn or two at most), summed from their
+/// series: operations rounded the same way on every platform, where the platform's own `cos`
+/// and `sin` may differ in their last bit.
+fn cos_sin(angle: f64) -> (f64, f64) {
+    let (mut cos, mut sin) = (0.0, 0.0);
+    // angle^k / k!
+    let mut term = 1.0;
+    for k in 0..48_u8 {
+        match k % 4 {
+            0 => cos += term,
+            1 => sin += term,
+            2 => cos -= term,
+            _ => sin -= term,
+        }
+        term *= angle / f64::from(k + 1);
+    }
+    (cos, sin)
+}
+
+#[test]
+fn a_curve_drawn_by_hand_is_fitted_within_the_tolerance_and_kept_as_one_step() {
+    use koebi_core::input::{CursorShape, DrawGlyph};
+
+    let mut harness = Harness::new();
+    tools::choose_variant(
+        &mut harness.session,
+        &tools::curve::CURVE_TOOL,
+        tools::curve::FREE,
+    );
+    let center = harness.area().center();
+    harness.move_to(center);
+    harness.frame();
+    harness.frame();
+    assert_eq!(
+        harness.state.cursor(),
+        CursorShape::Draw(DrawGlyph::Freehand)
+    );
+    // Half a circle, a point every 3 pixels; then a straight line on from its end, a corner.
+    let mut points = arc(center, 100.0, (core::f32::consts::PI, 0.0), 105);
+    let end = points[points.len() - 1];
+    points.extend((1..=20_u8).map(|step| end + Vec2::new(0.0, 3.0 * f32::from(step))));
+    draw_by_hand(&mut harness, &points);
+    let objects = path_objects(&harness);
+    assert_eq!(objects.len(), 1);
+    let object = objects[0];
+    // A few cubics, a corner where the line turns, every point within the tolerance.
+    let anchors = drawn_points(&harness, object);
+    assert!((3..=8).contains(&anchors.len()), "{anchors:#?}");
+    let corners: Vec<_> = anchors
+        .iter()
+        .filter(|anchor| anchor.kind == koebi_geom::HandleKind::Corner)
+        .collect();
+    assert_eq!(corners.len(), 3, "the ends and the turn: {anchors:#?}");
+    assert!(same_point(corners[1].position, harness.under(end)));
+    let location = local_of(&harness, object).location;
+    let path = koebi_doc::ops::path_of(harness.session.document(), object).unwrap();
+    let contours = path.contours();
+    let unit = (harness.under(center + Vec2::new(1.0, 0.0)) - harness.under(center)).length();
+    let tolerance = f64::from(harness.style().pen.freehand_tolerance) * unit;
+    for &at in &points {
+        let distance = contours.distance(harness.under(at) - location);
+        assert!(
+            distance <= tolerance * 1.001,
+            "{at:?}: {distance} > {tolerance}"
+        );
+    }
+    // Open, stroked, its origin in the middle of its bounds, selected alone: one step.
+    assert!(!path.subpaths[0].closed);
+    assert!(same_point(contours.bounds().center(), Point::ORIGIN));
+    let document = harness.session.document();
+    let style = tools::stroked(koebi_doc::session::DefaultStyle::default());
+    assert_eq!(koebi_doc::ops::style_of(document, object), Some(style));
+    assert_eq!(document.selection().objects(), [object]);
+    assert_eq!(
+        document.undo_labels().collect::<Vec<_>>(),
+        ["Draw free curve"]
+    );
+    assert!(harness.session.may_edit(crate::operations::APPLICATION));
+}
+
+#[test]
+fn a_curve_drawn_by_hand_back_to_its_start_closes_and_a_click_or_escape_draw_nothing() {
+    let mut harness = Harness::new();
+    tools::choose_variant(
+        &mut harness.session,
+        &tools::curve::CURVE_TOOL,
+        tools::curve::FREE,
+    );
+    let center = harness.area().center();
+    // Around a circle and back where it started: closed, smooth all round.
+    let around = arc(center, 80.0, (0.0, core::f32::consts::TAU), 160);
+    draw_by_hand(&mut harness, &around);
+    let object = path_objects(&harness)[0];
+    let path = koebi_doc::ops::path_of(harness.session.document(), object).unwrap();
+    assert!(path.subpaths[0].closed);
+    assert!(
+        path.subpaths[0]
+            .anchors
+            .iter()
+            .all(|anchor| anchor.kind == koebi_geom::HandleKind::Smooth)
+    );
+    // A click draws nothing.
+    click_at(
+        &mut harness,
+        center + Vec2::new(150.0, 0.0),
+        MouseButton::Left,
+    );
+    assert_eq!(path_objects(&harness), [object]);
+    // Escape takes the curve being drawn away; the release then does nothing.
+    drag_to(
+        &mut harness,
+        center + Vec2::new(150.0, 0.0),
+        center + Vec2::new(200.0, 60.0),
+        5,
+    );
+    assert_eq!(path_objects(&harness).len(), 2);
+    harness.press(Key::Escape);
+    harness.frame();
+    assert_eq!(path_objects(&harness), [object]);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert_eq!(path_objects(&harness), [object]);
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Draw free curve"]
+    );
+}
+
+#[test]
+fn the_add_menus_free_shape_is_drawn_point_by_point_closed_and_filled() {
+    let mut harness = Harness::new();
+    let center = harness.area().center();
+    harness.move_to(center);
+    harness.frame();
+    // Shift+A, Shapes ▸ Free: the Shape tool's Free variant, nothing added.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    choose_in(&mut harness, |view| view.adding.highlighted(), &[4]);
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("shape")
+    );
+    assert_eq!(
+        harness.session.context().tools.variant("shape"),
+        Some("free")
+    );
+    assert_eq!(path_objects(&harness).len(), 0);
+    // Three clicks: an area, closed from its second point on.
+    let corners = [
+        center + Vec2::new(-80.0, 40.0),
+        center + Vec2::new(0.0, -60.0),
+        center + Vec2::new(80.0, 40.0),
+    ];
+    click_at(&mut harness, corners[0], MouseButton::Left);
+    click_at(&mut harness, corners[1], MouseButton::Left);
+    let object = path_objects(&harness)[0];
+    let closed = |harness: &Harness| {
+        koebi_doc::ops::path_of(harness.session.document(), object)
+            .unwrap()
+            .subpaths[0]
+            .closed
+    };
+    assert!(closed(&harness));
+    click_at(&mut harness, corners[2], MouseButton::Left);
+    // Enter keeps it, filled and stroked as new objects are, one step.
+    harness.press(Key::Enter);
+    harness.frame();
+    let points = drawn_points(&harness, object);
+    assert_eq!(points.len(), 3);
+    for (point, at) in points.iter().zip(corners) {
+        assert!(same_point(point.position, harness.under(at)), "{point:?}");
+    }
+    assert!(closed(&harness));
+    let document = harness.session.document();
+    assert_eq!(
+        koebi_doc::ops::style_of(document, object),
+        Some(koebi_doc::session::DefaultStyle::default())
+    );
+    assert_eq!(document.selection().objects(), [object]);
+    assert_eq!(
+        document.undo_labels().collect::<Vec<_>>(),
+        ["Draw free shape"]
+    );
+    // Shift+A, Curves ▸ Free: the Curve tool's Free variant.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.press(Key::A);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
+    choose_in(&mut harness, |view| view.adding.highlighted(), &[11]);
+    assert_eq!(
+        tools::current(&harness.session).map(Tool::id),
+        Some("curve")
+    );
+    assert_eq!(
+        harness.session.context().tools.variant("curve"),
+        Some("free")
+    );
+}
+
+#[test]
+fn free_shapes_and_curves_drawn_by_hand_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("free_shapes_and_curves_drawn_by_hand_golden")
+    else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    let screen = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+    };
+    // A free shape: filled, closed, the band on to the pointer and back to the first point.
+    tools::choose_variant(
+        &mut harness.session,
+        &tools::shape::SHAPE_TOOL,
+        tools::shape::FREE,
+    );
+    for (x, y) in [(50.0, 140.0), (90.0, 50.0)] {
+        let at = screen(&harness, x, y);
+        click_at(&mut harness, at, MouseButton::Left);
+    }
+    let pulled = screen(&harness, 160.0, 70.0);
+    drag_to(&mut harness, pulled, pulled + Vec2::new(10.0, 40.0), 3);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    harness.move_to(screen(&harness, 150.0, 150.0));
+    harness.frame();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_pen_area");
+    harness.press(Key::Escape);
+    harness.frame();
+    // A curve drawn by hand, held where it started: the ring says the release would close it.
+    tools::choose_variant(
+        &mut harness.session,
+        &tools::curve::CURVE_TOOL,
+        tools::curve::FREE,
+    );
+    let center = screen(&harness, 120.0, 100.0);
+    let around = arc(center, 90.0, (0.0, core::f32::consts::TAU * 0.99), 120);
+    harness.move_to(around[0]);
+    harness.frame();
+    harness.button(MouseButton::Left, true);
+    harness.frame();
+    for &at in &around[1..] {
+        harness.move_to(at);
+        harness.frame();
+    }
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_freehand");
+    harness.press(Key::Escape);
+    harness.frame();
+    harness.button(MouseButton::Left, false);
     harness.frame();
     gpu.assert_no_validation_errors();
 }

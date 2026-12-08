@@ -801,7 +801,10 @@ pub(crate) fn show(
         let mut chosen = None;
         // A curve being drawn takes the right button and Shift+A's menu does nothing meanwhile:
         // the canvas's menus wait for it to end.
-        let drawing = matches!(view.tools.drag, Some(tools::Drag::Pen(_)));
+        let drawing = matches!(
+            view.tools.drag,
+            Some(tools::Drag::Pen(_) | tools::Drag::Freehand(_))
+        );
         // The canvas, where the mode's keys apply, and inside them the tool's.
         let mode = shown.session.mode();
         // A tool's shortcut, over the canvas in its mode, makes it the tool in use.
@@ -958,12 +961,10 @@ pub(crate) fn show(
         }
         // The Add menu, once Shift+A opened it.
         if let Some(choice) = ui.menu(id.with(7), &mut view.adding, &add::items(), shown.window)
-            && let Some(added) = add::chosen(choice.index())
+            && let Some(chosen) = add::chosen(choice.index())
         {
             let middle = shown.page.map_or(Point::ORIGIN, koebi_geom::Rect::center);
-            if let Err(error) = add::add(shown.session, added, middle) {
-                koebi_core::warn!("the Add menu could not add {added:?}: {error:?}");
-            }
+            add::pick(shown.session, chosen, middle);
         }
         if chosen.is_none() {
             let blocked = Blocked {
