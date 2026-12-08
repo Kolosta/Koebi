@@ -678,9 +678,23 @@ msgid "Shapes"
 msgstr "シェイプ"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Free"
+msgstr "フリー"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Chooses the Shape tool, to draw a shape point by point."
+msgstr "図形ツールを選び、図形を点ごとに描きます。"
+
+#: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Curves"
 msgstr "カーブ"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Chooses the Curve tool, to draw a curve by hand."
+msgstr "カーブツールを選び、カーブをフリーハンドで描きます。"
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations.rs
@@ -3006,9 +3020,9 @@ msgstr "2Dカーソル"
 
 #: apps/koebi/src/tools/curve.rs
 msgid ""
-"Clicks place the points of curves and drags pull their handles: "
-"the Curve tool."
-msgstr "クリックでカーブの点を置き、ドラッグでハンドルを引き出します：カーブツール。"
+"Clicks place the points of curves and drags pull their handles, "
+"or draw by hand: the Curve tool."
+msgstr "クリックでカーブの点を置き、ドラッグでハンドルを引くか、フリーハンドで描きます：カーブツール。"
 
 #: apps/koebi/src/tools/curve.rs
 msgid "Draw Curve"
@@ -3018,8 +3032,9 @@ msgstr "カーブを描く"
 msgid ""
 "Places a point of the curve where the pointer is, a drag pulling "
 "its handles; draws a circle across the box from the press to "
-"the pointer."
-msgstr "ポインターの位置にカーブの点を置き、ドラッグでハンドルを引き出します。円は押した位置からポインターまでの枠に描きます。"
+"the pointer, or a curve by hand."
+msgstr ""
+"ポインターの位置にカーブの点を置き、ドラッグでハンドルを引きます。押した位置からポインターまでの枠に円を描くか、フリーハンドでカーブを描きます。"
 
 #: apps/koebi/src/tools/curve.rs
 msgid "Asymmetric Handles"
@@ -3037,6 +3052,10 @@ msgstr ""
 #: apps/koebi/src/tools/curve.rs
 msgid "Curve"
 msgstr "カーブ"
+
+#: apps/koebi/src/tools/freehand.rs
+msgid "Draw free curve"
+msgstr "フリーハンドのカーブを描く"
 
 #: apps/koebi/src/tools/pen.rs
 msgid "Remove Last Point"
@@ -3080,6 +3099,10 @@ msgstr "NURBSパスを描く"
 msgid "Draw poly line"
 msgstr "ポリラインを描く"
 
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw free shape"
+msgstr "自由な図形を描く"
+
 #: apps/koebi/src/tools/select.rs
 msgid "Clicks select objects: the Select tool."
 msgstr "クリックでオブジェクトを選択します：選択ツール。"
@@ -3119,8 +3142,10 @@ msgid "Draws a box that adds the objects it crosses to the selection."
 msgstr "交差するオブジェクトを選択に追加するボックスを描きます。"
 
 #: apps/koebi/src/tools/shape.rs
-msgid "Drags draw rectangles, ellipses or triangles: the Shape tool."
-msgstr "ドラッグで長方形、楕円、三角形を描きます：図形ツール。"
+msgid ""
+"Drags draw rectangles, ellipses or triangles, and clicks the "
+"points of free shapes: the Shape tool."
+msgstr "ドラッグで長方形、楕円、三角形を描き、クリックで自由な図形の点を置きます：図形ツール。"
 
 #: apps/koebi/src/tools/shape.rs
 msgid "Draw Shape"
@@ -3130,8 +3155,9 @@ msgstr "図形を描く"
 msgid ""
 "Draws the shape across the box from the press to the pointer: "
 "Shift makes it a square, Alt draws it from its center. A click "
-"adds it at its preset size."
-msgstr "押した位置からポインターまでの枠に図形を描きます：Shift で正方形に、Alt で中心から描きます。クリックすると既定のサイズで追加します。"
+"adds it at its preset size, or places a point of a free shape."
+msgstr ""
+"押した位置からポインターまでの枠に図形を描きます：Shift で正方形に、Alt で中心から描きます。クリックすると既定のサイズで追加するか、自由な図形の点を置きます。"
 
 #: apps/koebi/src/tools/shape.rs
 #: crates/koebi-ui/src/widgets/theme_card.rs
@@ -4019,6 +4045,27 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "Places a point of the curve where the pointer is, a drag pulling "
+#~ "its handles; draws a circle across the box from the press to "
+#~ "the pointer."
+#~ msgstr "ポインターの位置にカーブの点を置き、ドラッグでハンドルを引き出します。円は押した位置からポインターまでの枠に描きます。"
+
+#~ msgid ""
+#~ "Clicks place the points of curves and drags pull their handles: "
+#~ "the Curve tool."
+#~ msgstr "クリックでカーブの点を置き、ドラッグでハンドルを引き出します：カーブツール。"
+
+#~ msgid "Drags draw rectangles, ellipses or triangles: the Shape tool."
+#~ msgstr "ドラッグで長方形、楕円、三角形を描きます：図形ツール。"
+
+#~ msgid ""
+#~ "Draws the shape across the box from the press to the pointer: "
+#~ "Shift makes it a square, Alt draws it from its center. A click "
+#~ "adds it at its preset size."
+#~ msgstr ""
+#~ "押した位置からポインターまでの枠に図形を描きます：Shift で正方形に、Alt で中心から描きます。クリックすると既定のサイズで追加します。"
 
 #~ msgid "Rulers"
 #~ msgstr "ルーラー"

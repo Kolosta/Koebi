@@ -25,7 +25,7 @@ const CROSSHAIR: f32 = 11.0 / 32.0;
 
 /// The shapes drawn from icons, the icon of each, the system cursor standing in for it when
 /// it could not be created, and where its hotspot lies.
-const CUSTOM: [(CursorShape, IconId, SystemCursor, f32); 16] = [
+const CUSTOM: [(CursorShape, IconId, SystemCursor, f32); 17] = [
     (
         CursorShape::ArrowLeft,
         cursors::JOIN_LEFT,
@@ -119,6 +119,12 @@ const CUSTOM: [(CursorShape, IconId, SystemCursor, f32); 16] = [
     (
         CursorShape::Draw(DrawGlyph::Curve),
         cursors::DRAW_CURVE,
+        SystemCursor::Crosshair,
+        CROSSHAIR,
+    ),
+    (
+        CursorShape::Draw(DrawGlyph::Freehand),
+        cursors::DRAW_FREEHAND,
         SystemCursor::Crosshair,
         CROSSHAIR,
     ),
@@ -305,6 +311,7 @@ mod tests {
             cursors::DRAW_ELLIPSE,
             cursors::DRAW_TRIANGLE,
             cursors::DRAW_CURVE,
+            cursors::DRAW_FREEHAND,
         ];
         let (cell, rows) = (64_u32, [235_u8, 40]);
         let width = cell * u32::try_from(glyphs.len()).unwrap();

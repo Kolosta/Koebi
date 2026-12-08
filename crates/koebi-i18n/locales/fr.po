@@ -695,9 +695,23 @@ msgid "Shapes"
 msgstr "Formes"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Free"
+msgstr "Libre"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Chooses the Shape tool, to draw a shape point by point."
+msgstr "Choisit l'outil Forme, pour tracer une forme point par point."
+
+#: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Curves"
 msgstr "Courbes"
+
+#: apps/koebi/src/editors/viewport/add.rs
+msgid "Chooses the Curve tool, to draw a curve by hand."
+msgstr "Choisit l'outil Courbe, pour tracer une courbe à main levée."
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations.rs
@@ -3158,11 +3172,11 @@ msgstr "Curseur 2D"
 
 #: apps/koebi/src/tools/curve.rs
 msgid ""
-"Clicks place the points of curves and drags pull their handles: "
-"the Curve tool."
+"Clicks place the points of curves and drags pull their handles, "
+"or draw by hand: the Curve tool."
 msgstr ""
 "Les clics placent les points des courbes et les glissers tirent "
-"leurs poignées : l'outil Courbe."
+"leurs poignées, ou tracent à main levée : l'outil Courbe."
 
 #: apps/koebi/src/tools/curve.rs
 msgid "Draw Curve"
@@ -3172,11 +3186,11 @@ msgstr "Tracer une courbe"
 msgid ""
 "Places a point of the curve where the pointer is, a drag pulling "
 "its handles; draws a circle across the box from the press to "
-"the pointer."
+"the pointer, or a curve by hand."
 msgstr ""
 "Place un point de la courbe sous le pointeur, un glisser tirant "
 "ses poignées ; trace un cercle dans le cadre allant de l'appui "
-"au pointeur."
+"au pointeur, ou une courbe à main levée."
 
 #: apps/koebi/src/tools/curve.rs
 msgid "Asymmetric Handles"
@@ -3195,6 +3209,10 @@ msgstr ""
 #: apps/koebi/src/tools/curve.rs
 msgid "Curve"
 msgstr "Courbe"
+
+#: apps/koebi/src/tools/freehand.rs
+msgid "Draw free curve"
+msgstr "Tracer une courbe à main levée"
 
 #: apps/koebi/src/tools/pen.rs
 msgid "Remove Last Point"
@@ -3239,6 +3257,10 @@ msgstr "Tracer un chemin NURBS"
 #: apps/koebi/src/tools/pen.rs
 msgid "Draw poly line"
 msgstr "Tracer une polyligne"
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw free shape"
+msgstr "Tracer une forme libre"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Clicks select objects: the Select tool."
@@ -3285,10 +3307,13 @@ msgid "Draws a box that adds the objects it crosses to the selection."
 msgstr "Trace un cadre qui ajoute à la sélection les objets qu'il croise."
 
 #: apps/koebi/src/tools/shape.rs
-msgid "Drags draw rectangles, ellipses or triangles: the Shape tool."
+msgid ""
+"Drags draw rectangles, ellipses or triangles, and clicks the "
+"points of free shapes: the Shape tool."
 msgstr ""
-"Les glissers tracent des rectangles, des ellipses ou des triangles "
-": l'outil Forme."
+"Les glissers tracent des rectangles, des ellipses ou des triangles, "
+"et les clics placent les points des formes libres : l'outil "
+"Forme."
 
 #: apps/koebi/src/tools/shape.rs
 msgid "Draw Shape"
@@ -3298,11 +3323,12 @@ msgstr "Tracer une forme"
 msgid ""
 "Draws the shape across the box from the press to the pointer: "
 "Shift makes it a square, Alt draws it from its center. A click "
-"adds it at its preset size."
+"adds it at its preset size, or places a point of a free shape."
 msgstr ""
 "Trace la forme dans le cadre allant de l'appui au pointeur : "
 "Maj en fait un carré, Alt la trace depuis son centre. Un clic "
-"l'ajoute à sa taille prédéfinie."
+"l'ajoute à sa taille prédéfinie, ou place un point d'une forme "
+"libre."
 
 #: apps/koebi/src/tools/shape.rs
 #: crates/koebi-ui/src/widgets/theme_card.rs
@@ -4207,6 +4233,36 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid ""
+#~ "Places a point of the curve where the pointer is, a drag pulling "
+#~ "its handles; draws a circle across the box from the press to "
+#~ "the pointer."
+#~ msgstr ""
+#~ "Place un point de la courbe sous le pointeur, un glisser tirant "
+#~ "ses poignées ; trace un cercle dans le cadre allant de l'appui "
+#~ "au pointeur."
+
+#~ msgid ""
+#~ "Clicks place the points of curves and drags pull their handles: "
+#~ "the Curve tool."
+#~ msgstr ""
+#~ "Les clics placent les points des courbes et les glissers tirent "
+#~ "leurs poignées : l'outil Courbe."
+
+#~ msgid "Drags draw rectangles, ellipses or triangles: the Shape tool."
+#~ msgstr ""
+#~ "Les glissers tracent des rectangles, des ellipses ou des triangles "
+#~ ": l'outil Forme."
+
+#~ msgid ""
+#~ "Draws the shape across the box from the press to the pointer: "
+#~ "Shift makes it a square, Alt draws it from its center. A click "
+#~ "adds it at its preset size."
+#~ msgstr ""
+#~ "Trace la forme dans le cadre allant de l'appui au pointeur : "
+#~ "Maj en fait un carré, Alt la trace depuis son centre. Un clic "
+#~ "l'ajoute à sa taille prédéfinie."
 
 #~ msgid "Rulers"
 #~ msgstr "Règles"

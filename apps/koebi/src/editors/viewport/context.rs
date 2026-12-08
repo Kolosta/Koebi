@@ -176,11 +176,9 @@ pub(super) fn show(
     let path = choice.path();
     match (entries.get(path[0]).copied(), path.get(1).copied()) {
         (Some(Entry::Add), Some(index)) => {
-            if let Some(added) = add::chosen(index) {
+            if let Some(chosen) = add::chosen(index) {
                 let middle = shown.page.map_or(Point::ORIGIN, koebi_geom::Rect::center);
-                if let Err(error) = add::add(shown.session, added, middle) {
-                    koebi_core::warn!("the Add menu could not add {added:?}: {error:?}");
-                }
+                add::pick(shown.session, chosen, middle);
             }
             None
         }

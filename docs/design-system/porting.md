@@ -374,7 +374,9 @@ The Curve tool's pen (#307): `component.viewport.pen.band` aliases the blue bord
 rubber band from the last point placed to the pointer, `.band-width` = 1.5 px wide; a click
 within `component.viewport.pen.close-reach` = 9 px of the first point closes the curve; the
 points placed and the handles' ends are `component.viewport.pen.point` = 6 px squares. The
-handles and the NURBS control polygon reuse the Edit mode's colors.
+handles and the NURBS control polygon reuse the Edit mode's colors. A curve drawn by hand
+strays no farther than `component.viewport.freehand.tolerance` = 2 px from the pointer's path,
+which is sampled as often.
 
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,

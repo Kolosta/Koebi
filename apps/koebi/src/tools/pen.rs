@@ -1,5 +1,7 @@
 //! The pen ([ADR 0032]): curves drawn point by point over a Viewport's canvas, as in Carto and
-//! OpenOrienteering Mapper. The Curve tool's Bézier, NURBS Path and Poly Line draw with it.
+//! OpenOrienteering Mapper. The Curve tool's Bézier, NURBS Path and Poly Line draw with it, and
+//! the Shape tool's Free: a Bézier area, closed from its second point on and filled as new
+//! objects are.
 //!
 //! - **The curve is the document's geometry** from the first press on: a path object on the
 //!   active page, added as the gesture of the viewport drawing it ([`Session::begin`]), its
@@ -18,6 +20,8 @@
 //!   another tool keeps it.
 //! - **Kept**, a curve of two points or more moves its origin to the middle of its bounds and
 //!   is selected alone and active: one undo step with its drawing (*Draw Bézier curve*...).
+//!   Curves drawn by hand ([`super::freehand`]) are added and kept the same way ([`add_curve`],
+//!   [`keep`]).
 //! - **Between clicks** the canvas still pans and zooms: the pen holds the pointer only while a
 //!   handle is pulled, the operation's keys applying meanwhile. Its own keys ([`PEN`]) apply
 //!   over the canvas while it draws.
@@ -30,6 +34,7 @@ use koebi_core::input::{CursorShape, Key, MouseButton};
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::ops::{self, OpError, Shape};
+use koebi_doc::session::DefaultStyle;
 use koebi_doc::{NodeId, Session};
 use koebi_geom::{Anchor, HandleKind, NurbsKnots, Path, Point, Segment, Spline, Subpath, Vector};
 use koebi_i18n::n_;
@@ -124,6 +129,8 @@ pub(crate) struct PenStyle {
     pub(crate) handles: [Color; 3],
     /// The lines between the control points of a NURBS curve.
     pub(crate) hull: Color,
+    /// How far a curve drawn by hand may stray from the pointer's path, in logical pixels.
+    pub(crate) freehand_tolerance: f32,
 }
 
 impl PenStyle {
@@ -142,6 +149,7 @@ impl PenStyle {
                 design.get(component::EDIT_HANDLE_MIRRORED),
             ],
             hull: design.get(component::EDIT_HANDLE_NURBS_HULL),
+            freehand_tolerance: design.get(component::VIEWPORT_FREEHAND_TOLERANCE),
         }
     }
 
@@ -164,13 +172,15 @@ pub(crate) enum Line {
     Nurbs,
     /// Straight lines.
     Poly,
+    /// A Bézier area, closed and filled: the Shape tool's Free.
+    Area,
 }
 
 impl Line {
     /// The spline of its subpath.
     const fn spline(self) -> Spline {
         match self {
-            Self::Bezier => Spline::Bezier,
+            Self::Bezier | Self::Area => Spline::Bezier,
             Self::Nurbs => NURBS_PATH,
             Self::Poly => Spline::Poly,
         }
@@ -182,6 +192,21 @@ impl Line {
             Self::Bezier => n_!("Draw Bézier curve"),
             Self::Nurbs => n_!("Draw NURBS path"),
             Self::Poly => n_!("Draw poly line"),
+            Self::Area => n_!("Draw free shape"),
+        }
+    }
+
+    /// Whether a drag from a press pulls the point's handles.
+    const fn pulls(self) -> bool {
+        matches!(self, Self::Bezier | Self::Area)
+    }
+
+    /// How it is painted, from the style new objects take: an area as they are, a curve
+    /// stroked alone.
+    fn style(self, style: DefaultStyle) -> DefaultStyle {
+        match self {
+            Self::Area => style,
+            Self::Bezier | Self::Nurbs | Self::Poly => stroked(style),
         }
     }
 }
@@ -257,29 +282,8 @@ impl Pen {
     ) -> Option<Self> {
         let mut snapper = Box::new(Snapper::new(canvas.pages, &|_| false));
         let point = snap(&mut snapper, canvas, (canvas.to_document)(at), invert);
-        let editor = owner(canvas.editor);
-        canvas.session.begin(editor, line.label()).ok()?;
-        let style = stroked(canvas.session.context().style);
-        let Some(document) = canvas.session.gesture(editor) else {
-            canvas.session.cancel(editor);
-            return None;
-        };
-        let first = path(&[Anchor::corner(Point::ORIGIN)], false, line.spline());
-        let added = ops::active_page(document)
-            .and_then(|page| ops::page_stack(document, page))
-            .ok_or(OpError::Customized("the document has no page"))
-            .and_then(|stack| ops::add_styled_shape(document, stack, Shape::Path(first), &style))
-            .and_then(|object| {
-                ops::set_location(document, object, point - Point::ORIGIN).map(|()| object)
-            });
-        let object = match added {
-            Ok(object) => object,
-            Err(error) => {
-                koebi_core::warn!("the pen could not start a curve: {error:?}");
-                canvas.session.cancel(editor);
-                return None;
-            }
-        };
+        let style = line.style(canvas.session.context().style);
+        let object = add_curve(canvas, line.label(), point, &style, line.spline())?;
         Some(Self {
             tool,
             place,
@@ -288,8 +292,8 @@ impl Pen {
             object,
             origin: point,
             anchors: vec![Anchor::corner(point)],
-            closed: false,
-            pull: (line == Line::Bezier).then_some(Pull {
+            closed: line == Line::Area,
+            pull: line.pulls().then_some(Pull {
                 at,
                 dragged: false,
                 previous: None,
@@ -354,11 +358,16 @@ impl Pen {
 
     /// The path of the points placed, relative to `origin`.
     fn path(&self, origin: Point) -> Path {
-        let mut path = path(&self.anchors, self.closed, self.line.spline());
-        for anchor in &mut path.subpaths[0].anchors {
-            anchor.position = Point::ORIGIN + (anchor.position - origin);
+        placed(self.subpath(), origin)
+    }
+
+    /// The subpath of the points placed, in document units.
+    fn subpath(&self) -> Subpath {
+        Subpath {
+            anchors: self.anchors.clone(),
+            closed: self.closed,
+            spline: self.line.spline(),
         }
-        path
     }
 
     /// Pulls the last point's handles toward `tip`, from what they were at the press.
@@ -384,7 +393,7 @@ impl Pen {
         let previous = self.anchors.last().copied();
         self.anchors.push(Anchor::corner(point));
         self.press = (now, at);
-        if self.line == Line::Bezier {
+        if self.line.pulls() {
             self.pull = Some(Pull {
                 at,
                 dragged: false,
@@ -405,30 +414,13 @@ impl Pen {
         true
     }
 
-    /// Keeps the curve: its origin in the middle of its bounds, selected alone and active, as
-    /// one step with its drawing. A curve of fewer than two points is taken away.
+    /// Keeps the curve ([`keep`]); a curve of fewer than two points is taken away.
     pub(crate) fn finish(&self, session: &mut Session, editor: EditorId) {
-        let gesture = owner(editor);
         if self.anchors.len() < 2 {
-            session.cancel(gesture);
+            session.cancel(owner(editor));
             return;
         }
-        let Some(document) = session.gesture(gesture) else {
-            return;
-        };
-        let middle = self.path(Point::ORIGIN).contours().bounds().center();
-        let rebased = ops::reshape(document, self.object, Shape::Path(self.path(middle)))
-            .and_then(|()| ops::set_location(document, self.object, middle - Point::ORIGIN));
-        if let Err(error) = rebased {
-            koebi_core::warn!("the pen could not center its curve: {error:?}");
-        }
-        let mut selection = session.selection().clone();
-        selection.clear();
-        selection.select(self.object);
-        if session.select(gesture, selection).is_err() {
-            koebi_core::debug!("the curve drawn waits for another editor's change");
-        }
-        session.commit(gesture);
+        keep(session, editor, self.object, self.subpath());
     }
 
     /// Works the rubber band out again when what it shows changed: from the last point to
@@ -451,24 +443,31 @@ impl Pen {
         let (Some(first), Some(last)) = (self.anchors.first(), self.anchors.last()) else {
             return;
         };
+        let joint =
+            |from: Point, out: Option<Vector>, to: Point, back: Option<Vector>| match (out, back) {
+                (None, None) => Segment::line(from, to),
+                (out, back) => Segment::cubic(
+                    from,
+                    from + out.unwrap_or(Vector::ZERO),
+                    to + back.unwrap_or(Vector::ZERO),
+                    to,
+                ),
+            };
         match self.line {
-            Line::Bezier | Line::Poly => {
+            Line::Bezier | Line::Poly | Line::Area => {
                 let (end, end_in) = if self.closing {
                     (first.position, first.handle_in)
                 } else {
                     (next, None)
                 };
-                let out = last.handle_out.filter(|_| self.line == Line::Bezier);
+                let out = last.handle_out.filter(|_| self.line.pulls());
                 self.band.push(last.position);
-                self.segments.push(match (out, end_in) {
-                    (None, None) => Segment::line(last.position, end),
-                    (out, end_in) => Segment::cubic(
-                        last.position,
-                        last.position + out.unwrap_or(Vector::ZERO),
-                        end + end_in.unwrap_or(Vector::ZERO),
-                        end,
-                    ),
-                });
+                self.segments.push(joint(last.position, out, end, end_in));
+                // An area closes: on from the next point back to the first.
+                if self.line == Line::Area && !self.closing {
+                    let segment = joint(next, None, first.position, first.handle_in);
+                    self.segments.push(segment);
+                }
             }
             Line::Nurbs => {
                 self.scratch.anchors.clear();
@@ -483,7 +482,7 @@ impl Pen {
                 }
             }
         }
-        let tolerance = BAND_TOLERANCE / scale.max(f64::MIN_POSITIVE);
+        let tolerance = BAND_TOLERANCE / scale;
         for segment in &self.segments {
             segment.flatten(tolerance, &mut self.band);
         }
@@ -516,7 +515,7 @@ impl Pen {
             style.band_width,
             style.band,
         );
-        if self.line == Line::Bezier {
+        if self.line.pulls() {
             let count = self.anchors.len();
             for (index, anchor) in self
                 .anchors
@@ -547,13 +546,7 @@ impl Pen {
         if self.closing
             && let Some(first) = self.anchors.first()
         {
-            let ring =
-                Rect::from_center_size(to_screen(first.position), Vec2::splat(style.point * 2.5));
-            scene.push_rect(
-                &RectPrimitive::new(ring, Color::TRANSPARENT)
-                    .with_corner_radius(style.point * 1.25)
-                    .with_border(2.0, style.band),
-            );
+            ring(scene, to_screen(first.position), &style);
         }
         self.snapper.draw(scene, canvas.style.snap, to_screen);
     }
@@ -588,11 +581,10 @@ pub(crate) fn going(
         return pulling(ui, canvas, pen);
     }
     pen.pull = None;
-    let scale = pen.anchors.last().map_or(1.0, |last| {
-        let from = (canvas.to_screen)(last.position);
-        let to = (canvas.to_screen)(last.position + Vector::new(1.0, 0.0));
-        f64::from((to - from).length())
-    });
+    let scale = pen
+        .anchors
+        .last()
+        .map_or(1.0, |last| pixels_per_unit(canvas, last.position));
     pen.band(scale);
     Some(Drag::Pen(pen))
 }
@@ -630,8 +622,9 @@ fn between(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, pen: &mut Pen) -> bool
     let double = now.saturating_sub(pen.press.0) <= input.double_click
         && (at - pen.press.1).length() <= input.drag_threshold;
     if double || pen.closing {
-        pen.closed = pen.closing && !double;
-        if pen.closed {
+        let closing = pen.closing && !double;
+        if closing && !pen.closed {
+            pen.closed = true;
             pen.update(canvas.session, editor);
         }
         pen.finish(canvas.session, editor);
@@ -717,15 +710,107 @@ pub(crate) fn pull_handles(
     }
 }
 
-/// An open or `closed` path of one subpath through `anchors`, drawn as `spline` says.
-fn path(anchors: &[Anchor], closed: bool, spline: Spline) -> Path {
-    Path {
-        subpaths: vec![Subpath {
-            anchors: anchors.to_vec(),
-            closed,
-            spline,
-        }],
+/// How many pixels of the view a document unit at `point` takes.
+pub(crate) fn pixels_per_unit(canvas: &CanvasInput<'_>, point: Point) -> f64 {
+    let from = (canvas.to_screen)(point);
+    let to = (canvas.to_screen)(point + Vector::new(1.0, 0.0));
+    f64::from((to - from).length()).max(f64::MIN_POSITIVE)
+}
+
+/// Draws the ring around the first point of a curve, at `at` on screen, while a click or a
+/// release would close it.
+pub(crate) fn ring(scene: &mut Scene, at: Vec2, style: &PenStyle) {
+    let ring = Rect::from_center_size(at, Vec2::splat(style.point * 2.5));
+    scene.push_rect(
+        &RectPrimitive::new(ring, Color::TRANSPARENT)
+            .with_corner_radius(style.point * 1.25)
+            .with_border(2.0, style.band),
+    );
+}
+
+/// The path of `subpath` (document units) relative to `origin`.
+pub(crate) fn placed(mut subpath: Subpath, origin: Point) -> Path {
+    for anchor in &mut subpath.anchors {
+        anchor.position = Point::ORIGIN + (anchor.position - origin);
     }
+    Path {
+        subpaths: vec![subpath],
+    }
+}
+
+/// Starts a curve as the gesture of the viewport, for the step `label`: a path object of one
+/// point at `point`, drawn as `spline` says, in `style`, on the active page; its location is
+/// `point`. `None` when another editor's gesture keeps the document as it is, or the document
+/// has no page.
+pub(crate) fn add_curve(
+    canvas: &mut CanvasInput<'_>,
+    label: &'static str,
+    point: Point,
+    style: &DefaultStyle,
+    spline: Spline,
+) -> Option<NodeId> {
+    let editor = owner(canvas.editor);
+    canvas.session.begin(editor, label).ok()?;
+    let Some(document) = canvas.session.gesture(editor) else {
+        canvas.session.cancel(editor);
+        return None;
+    };
+    let first = Subpath {
+        anchors: vec![Anchor::corner(point)],
+        closed: false,
+        spline,
+    };
+    let added = ops::active_page(document)
+        .and_then(|page| ops::page_stack(document, page))
+        .ok_or(OpError::Customized("the document has no page"))
+        .and_then(|stack| {
+            let shape = Shape::Path(placed(first, point));
+            ops::add_styled_shape(document, stack, shape, style)
+        })
+        .and_then(|object| {
+            ops::set_location(document, object, point - Point::ORIGIN).map(|()| object)
+        });
+    match added {
+        Ok(object) => Some(object),
+        Err(error) => {
+            koebi_core::warn!("could not start a curve: {error:?}");
+            canvas.session.cancel(editor);
+            None
+        }
+    }
+}
+
+/// Keeps the curve `object`, drawn as `subpath` (document units), and ends the viewport's
+/// gesture: the curve's origin moves to the middle of its bounds, and it is selected alone and
+/// active, as one step with its drawing.
+pub(crate) fn keep(session: &mut Session, editor: EditorId, object: NodeId, subpath: Subpath) {
+    let gesture = owner(editor);
+    let Some(document) = session.gesture(gesture) else {
+        return;
+    };
+    let mut path = Path {
+        subpaths: vec![subpath],
+    };
+    let middle = path.contours().bounds().center();
+    for anchor in path
+        .subpaths
+        .iter_mut()
+        .flat_map(|subpath| &mut subpath.anchors)
+    {
+        anchor.position = Point::ORIGIN + (anchor.position - middle);
+    }
+    let rebased = ops::reshape(document, object, Shape::Path(path))
+        .and_then(|()| ops::set_location(document, object, middle - Point::ORIGIN));
+    if let Err(error) = rebased {
+        koebi_core::warn!("could not center the curve drawn: {error:?}");
+    }
+    let mut selection = session.selection().clone();
+    selection.clear();
+    selection.select(object);
+    if session.select(gesture, selection).is_err() {
+        koebi_core::debug!("the curve drawn waits for another editor's change");
+    }
+    session.commit(gesture);
 }
 
 /// Strokes the line through `points`, `width` wide, in `color`: two segments a primitive.
@@ -803,6 +888,16 @@ mod tests {
     fn each_line_draws_its_spline() {
         assert_eq!(Line::Bezier.spline(), Spline::Bezier);
         assert_eq!(Line::Poly.spline(), Spline::Poly);
+        assert_eq!(Line::Area.spline(), Spline::Bezier);
+        assert!(Line::Bezier.pulls() && Line::Area.pulls());
+        assert!(!Line::Nurbs.pulls() && !Line::Poly.pulls());
+        // An area is filled as new objects are; curves are stroked alone.
+        let style = DefaultStyle {
+            fill: Some(koebi_core::LinearRgba::new(1.0, 0.0, 0.0, 1.0)),
+            stroke: None,
+        };
+        assert_eq!(Line::Area.style(style), style);
+        assert_eq!(Line::Poly.style(style), stroked(style));
         assert!(matches!(
             Line::Nurbs.spline(),
             Spline::Nurbs {
@@ -810,10 +905,18 @@ mod tests {
                 knots: NurbsKnots { endpoint: true, .. }
             }
         ));
-        let drawn = path(&[corner(0.0, 0.0), corner(1.0, 2.0)], true, Spline::Poly);
+        let subpath = Subpath {
+            anchors: vec![corner(0.0, 0.0), corner(1.0, 2.0)],
+            closed: true,
+            spline: Spline::Poly,
+        };
+        let drawn = placed(subpath, Point::new(1.0, 2.0));
         assert_eq!(drawn.subpaths.len(), 1);
         assert!(drawn.subpaths[0].closed);
-        assert_eq!(drawn.subpaths[0].anchors.len(), 2);
+        assert_eq!(
+            drawn.subpaths[0].anchors,
+            [corner(-1.0, -2.0), corner(0.0, 0.0)]
+        );
     }
 
     #[test]

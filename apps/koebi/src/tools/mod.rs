@@ -11,14 +11,14 @@
 //! - **The palette** ([`palette`]) is a column of tool buttons over the canvas's top left
 //!   corner, in groups, the tool in use pressed, each with its name and shortcut in a tooltip.
 //! - **A multi-tool** has variants ([`Tool::variants`]): the Shape tool draws rectangles,
-//!   ellipses or triangles. The session remembers the variant chosen; its palette button shows
+//!   ellipses, triangles or free shapes. The session remembers the variant chosen; its palette button shows
 //!   it and lists the others on a right click, with the tool's options ([`Tool::options`]).
 //! - **The pointer** over the canvas takes the tool's cursor ([`Tool::cursor`]): a crosshair
 //!   with the shape a drawing tool draws.
 //!
 //! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
 //! for the canvas's answer, the press it was asked for, the drag in progress, the curve the
-//! pen draws. What a tool draws ([`Tool::draw`]) lies over the canvas of its viewport alone:
+//! pen or a hand ([`freehand`]) draws. What a tool draws ([`Tool::draw`]) lies over the canvas of its viewport alone:
 //! the box of a box selection, the pointer of a move, the snapping marks of a placement, the
 //! pen's rubber band. A curve being drawn when another tool is chosen is kept ([`settle`]).
 //!
@@ -26,6 +26,7 @@
 
 pub(crate) mod cursor;
 pub(crate) mod curve;
+pub(crate) mod freehand;
 pub(crate) mod palette;
 pub(crate) mod pen;
 pub(crate) mod select;
@@ -244,6 +245,8 @@ pub(crate) enum Drag {
     Shape(Box<shape::Drawing>),
     /// A curve being drawn point by point.
     Pen(Box<pen::Pen>),
+    /// A curve being drawn by hand.
+    Freehand(Box<freehand::Freehand>),
 }
 
 /// Every tool, in palette order.
@@ -319,11 +322,22 @@ pub(crate) fn settle(
     session: &mut Session,
     editor: EditorId,
 ) {
-    if let Some(Drag::Pen(pen)) = &memory.drag
-        && pen.tool() != current.id()
-        && let Some(Drag::Pen(pen)) = memory.drag.take()
-    {
-        pen.finish(session, editor);
+    let tool = match &memory.drag {
+        Some(Drag::Pen(pen)) => pen.tool(),
+        Some(Drag::Freehand(free)) => free.tool(),
+        _ => return,
+    };
+    if tool == current.id() {
+        return;
+    }
+    match memory.drag.take() {
+        Some(Drag::Pen(pen)) => pen.finish(session, editor),
+        // A hand drawing holds the pointer: no other tool is chosen meanwhile, but if one were,
+        // the curve would not be kept half drawn.
+        Some(Drag::Freehand(_)) => {
+            session.cancel(owner(editor));
+        }
+        _ => {}
     }
 }
 

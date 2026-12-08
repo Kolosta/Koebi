@@ -8,6 +8,9 @@
 //!   filled: curves to reshape in Edit mode.
 //! - **Where:** centered on the 2D cursor once it was placed, on the middle of the active page
 //!   otherwise. The object is selected alone and active, one undo step with its adding.
+//! - **Free**, last of each group, adds nothing: it chooses the Shape tool's Free variant, to
+//!   draw a shape point by point, or the Curve tool's, to draw a curve by hand, as Carto's Add
+//!   menu started its pen.
 
 use koebi_core::input::{Key, ModifierKey};
 use koebi_doc::ops::{self, OpError, Shape};
@@ -20,6 +23,7 @@ use koebi_ui::{IconId, MenuItem};
 
 use super::OBJECT_MODE;
 use crate::tools::shape::{PRESET, triangle};
+use crate::tools::{self, curve, shape};
 
 /// Opens the Add menu where the pointer is.
 pub(crate) static ADD: ActionDef = ActionDef {
@@ -166,7 +170,7 @@ impl Added {
     /// default one when the style has none.
     pub(crate) fn style(self, style: DefaultStyle) -> DefaultStyle {
         if self.is_curve() {
-            crate::tools::stroked(style)
+            tools::stroked(style)
         } else {
             style
         }
@@ -184,10 +188,28 @@ fn open<const N: usize>(anchors: [Anchor; N], spline: Spline) -> Path {
     }
 }
 
-/// How many items the Add menu has.
-pub(crate) const ITEMS: usize = 2 + Added::SHAPES.len() + Added::CURVES.len();
+/// What an item of the Add menu does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Choice {
+    /// Adds an object.
+    Add(Added),
+    /// Chooses the Shape tool's Free variant, to draw a shape point by point.
+    FreeShape,
+    /// Chooses the Curve tool's Free variant, to draw a curve by hand.
+    FreeCurve,
+}
 
-/// The Add menu's items: the shapes, then the curves, each group under its title.
+/// Where the shapes start in the Add menu, after their title.
+const SHAPES_AT: usize = 1;
+
+/// Where the curves start, after the shapes, their Free and the curves' title.
+const CURVES_AT: usize = SHAPES_AT + Added::SHAPES.len() + 2;
+
+/// How many items the Add menu has.
+pub(crate) const ITEMS: usize = CURVES_AT + Added::CURVES.len() + 1;
+
+/// The Add menu's items: the shapes, then the curves, each group under its title and ending
+/// with its Free.
 pub(crate) fn items() -> [MenuItem<'static>; ITEMS] {
     let item = |added: Added| MenuItem::action(tr(added.name())).icon(added.icon());
     let [rectangle, ellipse, triangle] = Added::SHAPES.map(item);
@@ -197,22 +219,51 @@ pub(crate) fn items() -> [MenuItem<'static>; ITEMS] {
         rectangle,
         ellipse,
         triangle,
+        MenuItem::action(tr("Free"))
+            .icon(koebi_icons::shapes::FREE)
+            .tooltip(tr(
+                "Chooses the Shape tool, to draw a shape point by point.",
+            )),
         MenuItem::Title(tr("Curves")),
         bezier,
         circle,
         nurbs,
         nurbs_circle,
         poly,
+        MenuItem::action(tr("Free"))
+            .icon(koebi_icons::curves::FREE)
+            .tooltip(tr("Chooses the Curve tool, to draw a curve by hand.")),
     ]
 }
 
-/// What the Add menu's item `index` adds.
-pub(crate) fn chosen(index: usize) -> Option<Added> {
-    let curves = 2 + Added::SHAPES.len();
-    match index {
-        1..=3 => Added::SHAPES.get(index - 1).copied(),
-        _ if index > curves - 1 => Added::CURVES.get(index - curves).copied(),
-        _ => None,
+/// What the Add menu's item `index` does.
+pub(crate) fn chosen(index: usize) -> Option<Choice> {
+    let shapes = SHAPES_AT..SHAPES_AT + Added::SHAPES.len();
+    let curves = CURVES_AT..CURVES_AT + Added::CURVES.len();
+    if shapes.contains(&index) {
+        Some(Choice::Add(Added::SHAPES[index - SHAPES_AT]))
+    } else if index == shapes.end {
+        Some(Choice::FreeShape)
+    } else if curves.contains(&index) {
+        Some(Choice::Add(Added::CURVES[index - CURVES_AT]))
+    } else if index == curves.end {
+        Some(Choice::FreeCurve)
+    } else {
+        None
+    }
+}
+
+/// Does what the Add menu's `choice` says: adds its object ([`add`]), at `middle` when the 2D
+/// cursor was not placed, or chooses a tool's Free variant.
+pub(crate) fn pick(session: &mut Session, choice: Choice, middle: Point) {
+    match choice {
+        Choice::Add(added) => {
+            if let Err(error) = add(session, added, middle) {
+                koebi_core::warn!("the Add menu could not add {added:?}: {error:?}");
+            }
+        }
+        Choice::FreeShape => tools::choose_variant(session, &shape::SHAPE_TOOL, shape::FREE),
+        Choice::FreeCurve => tools::choose_variant(session, &curve::CURVE_TOOL, curve::FREE),
     }
 }
 
@@ -255,24 +306,43 @@ mod tests {
     fn the_menu_lists_the_shapes_then_the_curves_under_their_titles() {
         let items = items();
         assert!(matches!(items[0], MenuItem::Title(_)));
-        assert!(matches!(items[4], MenuItem::Title(_)));
-        let all: Vec<Option<Added>> = (0..ITEMS).map(chosen).collect();
+        assert!(matches!(items[5], MenuItem::Title(_)));
+        let all: Vec<Option<Choice>> = (0..ITEMS).map(chosen).collect();
         assert_eq!(
             all,
             [
                 None,
-                Some(Added::Rectangle),
-                Some(Added::Ellipse),
-                Some(Added::Triangle),
+                Some(Choice::Add(Added::Rectangle)),
+                Some(Choice::Add(Added::Ellipse)),
+                Some(Choice::Add(Added::Triangle)),
+                Some(Choice::FreeShape),
                 None,
-                Some(Added::Bezier),
-                Some(Added::BezierCircle),
-                Some(Added::NurbsPath),
-                Some(Added::NurbsCircle),
-                Some(Added::PolyLine),
+                Some(Choice::Add(Added::Bezier)),
+                Some(Choice::Add(Added::BezierCircle)),
+                Some(Choice::Add(Added::NurbsPath)),
+                Some(Choice::Add(Added::NurbsCircle)),
+                Some(Choice::Add(Added::PolyLine)),
+                Some(Choice::FreeCurve),
             ]
         );
         assert_eq!(chosen(ITEMS), None);
+    }
+
+    #[test]
+    fn free_chooses_the_shape_or_curve_tools_free_variant() {
+        let (document, _) = ops::new_document().unwrap();
+        let mut session = Session::new(document);
+        let objects = session.document().graph().nodes().count();
+        let current = |session: &Session| tools::current(session).map(tools::Tool::id);
+        pick(&mut session, Choice::FreeShape, Point::ORIGIN);
+        assert_eq!(current(&session), Some("shape"));
+        assert_eq!(session.context().tools.variant("shape"), Some("free"));
+        pick(&mut session, Choice::FreeCurve, Point::ORIGIN);
+        assert_eq!(current(&session), Some("curve"));
+        assert_eq!(session.context().tools.variant("curve"), Some("free"));
+        // Nothing was added, and nothing can be undone.
+        assert_eq!(session.document().graph().nodes().count(), objects);
+        assert_eq!(session.document().undo_labels().count(), 0);
     }
 
     /// The bounds of `shape`, centered on the origin.

@@ -1,5 +1,5 @@
-//! The Shape tool (B): drags draw rectangles, ellipses and triangles, its three variants, as
-//! Carto's shape tools did.
+//! The Shape tool (B): drags draw rectangles, ellipses and triangles, and the pen draws free
+//! shapes: its four variants, as Carto's shape tools did.
 //!
 //! - **A drag** draws the shape across the box from the press to the pointer: a path object on
 //!   the active page, in the style new objects take ([`DefaultStyle`]), selected and active once
@@ -14,6 +14,9 @@
 //!   and down, around it with Alt.
 //! - **Escape**, Delete or the right button take the shape away; Enter or the release keep
 //!   it. The whole drawing is one undo step (*Add rectangle*...).
+//! - **Free** draws an area point by point with the pen ([`super::pen`]): a Bézier path, closed
+//!   from its second point on, filled and stroked as new objects are. Its handles are pulled
+//!   as the Curve tool's option *Asymmetric Handles* says.
 //! - **Variants:** the palette's button shows the variant in use and lists the others on a
 //!   right click; the pointer over the canvas shows it beside a crosshair.
 //!
@@ -34,7 +37,10 @@ use koebi_input::{
 };
 use koebi_ui::{IconId, OperationEnd, PointerButton, Ui};
 
-use super::{CanvasInput, Drag, Tool, Variant, owner, stroked, variant_of};
+use super::pen::{self, Line, Pen};
+use super::{
+    CanvasInput, Drag, Tool, ToolOption, Variant, curve, option, owner, stroked, variant_of,
+};
 use crate::editors::viewport::OBJECT_MODE;
 use crate::snap::Snapper;
 
@@ -48,7 +54,10 @@ pub(crate) const PRESET: f64 = 160.0 * 25.4 / 96.0;
 pub(crate) static CHOOSE: ActionDef = ActionDef {
     id: "tool.shape",
     label: n_!("Shape Tool"),
-    description: n_!("Drags draw rectangles, ellipses or triangles: the Shape tool."),
+    description: n_!(
+        "Drags draw rectangles, ellipses or triangles, and clicks the points of free shapes: \
+        the Shape tool."
+    ),
     context: OBJECT_MODE,
     defaults: &[Shortcut::key(Key::B)],
     repeats: false,
@@ -56,13 +65,15 @@ pub(crate) static CHOOSE: ActionDef = ActionDef {
     hint: None,
 };
 
-/// Draws the shape from the press; a click adds it at its preset size.
+/// Draws the shape from the press; a click adds it at its preset size, or places a point of a
+/// free shape.
 pub(crate) static DRAW: ActionDef = ActionDef {
     id: "tool.shape.draw",
     label: n_!("Draw Shape"),
     description: n_!(
         "Draws the shape across the box from the press to the pointer: Shift makes it a square, \
-        Alt draws it from its center. A click adds it at its preset size."
+        Alt draws it from its center. A click adds it at its preset size, or places a point of \
+        a free shape."
     ),
     context: SHAPE_CONTEXT,
     // Shift, Alt and Ctrl change the drawing: they may be held from the press on.
@@ -128,13 +139,15 @@ impl Kind {
         }
     }
 
-    /// The kind of the session's variant of the tool.
-    fn of(session: &Session) -> Self {
+    /// The kind of the session's variant of the tool; `None` for a free shape, drawn with the
+    /// pen.
+    fn of(session: &Session) -> Option<Self> {
         let chosen = variant_of(&SHAPE_TOOL, session);
-        VARIANTS
+        let index = VARIANTS
             .iter()
             .position(|variant| Some(variant) == chosen)
-            .map_or(Self::Rectangle, |index| Self::ALL[index])
+            .unwrap_or(0);
+        Self::ALL.get(index).copied()
     }
 
     /// The shape of this kind filling a box of `size`, centered on its origin.
@@ -149,8 +162,8 @@ impl Kind {
     }
 }
 
-/// The Shape tool's variants.
-static VARIANTS: [Variant; 3] = [
+/// The Shape tool's variants: its kinds, then free shapes.
+static VARIANTS: [Variant; 4] = [
     Variant {
         id: "rectangle",
         name: n_!("Rectangle"),
@@ -166,7 +179,15 @@ static VARIANTS: [Variant; 3] = [
         name: n_!("Triangle"),
         icon: koebi_icons::shapes::TRIANGLE,
     },
+    Variant {
+        id: "free",
+        name: n_!("Free"),
+        icon: koebi_icons::shapes::FREE,
+    },
 ];
+
+/// The variant drawing free shapes, as the Add menu chooses it.
+pub(crate) const FREE: usize = 3;
 
 /// The Shape tool.
 #[derive(Debug)]
@@ -208,31 +229,65 @@ impl Tool for ShapeTool {
         &VARIANTS
     }
 
+    fn options(&self) -> &'static [ToolOption] {
+        &curve::OPTIONS
+    }
+
     fn cursor(&self, session: &Session) -> Option<CursorShape> {
-        Some(CursorShape::Draw(Kind::of(session).glyph()))
+        Some(CursorShape::Draw(
+            Kind::of(session).map_or(DrawGlyph::Curve, Kind::glyph),
+        ))
     }
 
     fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>) {
-        // A drawing in progress takes the pointer until it ends.
-        if let Some(drag) = canvas.memory.drag.take() {
-            canvas.memory.drag = dragged(ui, canvas, drag);
-            return;
+        // A drawing in progress takes the canvas's input until it ends.
+        match canvas.memory.drag.take() {
+            Some(Drag::Pen(pen)) => {
+                let cursor = self
+                    .cursor(canvas.session)
+                    .unwrap_or(CursorShape::Crosshair);
+                canvas.memory.drag = pen::going(ui, canvas, pen, cursor, false);
+                return;
+            }
+            Some(drag) => {
+                canvas.memory.drag = dragged(ui, canvas, drag);
+                return;
+            }
+            None => {}
         }
         let (area, blocked) = (canvas.area, canvas.blocked);
-        if ui.triggered(&DRAW)
-            && let Some(at) = ui
-                .press_position()
-                .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())
-        {
-            let kind = Kind::of(canvas.session);
-            let drawing = Drawing::new(canvas, at, ui.input().modifiers().ctrl(), kind);
-            canvas.memory.drag = dragged(ui, canvas, Drag::Shape(Box::new(drawing)));
-        }
+        let Some(at) = ui
+            .press_position()
+            .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())
+            .filter(|_| ui.triggered(&DRAW))
+        else {
+            return;
+        };
+        let invert = ui.input().modifiers().ctrl();
+        canvas.memory.drag = if let Some(kind) = Kind::of(canvas.session) {
+            let drawing = Drawing::new(canvas, at, invert, kind);
+            dragged(ui, canvas, Drag::Shape(Box::new(drawing)))
+        } else {
+            let cursor = CursorShape::Draw(DrawGlyph::Curve);
+            let asymmetric = option(canvas.session, &curve::ASYMMETRIC);
+            let press = (at, ui.input().time());
+            Pen::start(
+                canvas,
+                (self.id(), &DRAW),
+                Line::Area,
+                press,
+                asymmetric,
+                invert,
+            )
+            .and_then(|pen| pen::going(ui, canvas, Box::new(pen), cursor, true))
+        };
     }
 
     fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>) {
-        if let Some(Drag::Shape(drawing)) = &canvas.memory.drag {
-            drawing.draw(ui, canvas);
+        match &canvas.memory.drag {
+            Some(Drag::Shape(drawing)) => drawing.draw(ui, canvas),
+            Some(Drag::Pen(pen)) => pen.draw(ui.scene(), canvas),
+            _ => {}
         }
     }
 }
@@ -460,6 +515,35 @@ pub(crate) fn triangle(size: Vector) -> Path {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::choose_variant;
+
+    #[test]
+    fn the_variants_draw_their_kind_or_a_free_shape_with_the_pen() {
+        let (document, _) = ops::new_document().unwrap();
+        let mut session = Session::new(document);
+        let kinds: Vec<Option<Kind>> = (0..VARIANTS.len())
+            .map(|index| {
+                choose_variant(&mut session, &SHAPE_TOOL, index);
+                Kind::of(&session)
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                Some(Kind::Rectangle),
+                Some(Kind::Ellipse),
+                Some(Kind::Triangle),
+                None
+            ]
+        );
+        assert_eq!(VARIANTS[FREE].id, "free");
+        // A free shape is drawn as a curve is, with the Curve tool's option.
+        assert_eq!(
+            SHAPE_TOOL.cursor(&session),
+            Some(CursorShape::Draw(DrawGlyph::Curve))
+        );
+        assert_eq!(SHAPE_TOOL.options(), [curve::ASYMMETRIC]);
+    }
 
     #[test]
     fn a_drag_frames_its_box_square_with_shift_and_centered_with_alt() {
