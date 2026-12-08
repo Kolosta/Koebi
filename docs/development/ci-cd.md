@@ -105,4 +105,6 @@ locally with `cargo xtask ci`, or with the platform commands in [platforms.md](p
 - Workflow-level `permissions: contents: read`; jobs widen only what they need.
 - Untrusted values (branch names, PR titles, comments) reach scripts through `env:`, never
   through `${{ }}` interpolation inside `run:`.
-- `pull_request_target` is used only by the labeler, which never checks out pull request code.
+- No workflow runs on `pull_request_target`, which GitHub restricts on public repositories by
+  default. The labeler runs on `pull_request` and labels the pull requests of this repository's
+  branches; a fork's pull request, whose token is read-only, is skipped.
