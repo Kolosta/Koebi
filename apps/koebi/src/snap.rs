@@ -4,7 +4,8 @@
 //! - **Targets** ([`Targets`]), gathered once when a gesture begins from what the canvas draws,
 //!   leaving out what moves: the ends of every segment (*Vertex*), their middles (*Edge
 //!   Center*), the outlines themselves (*Edge*), the inside of filled outlines (*Face*: the
-//!   pointer's own point, held while over a face). The grid's dots come from the view's zoom.
+//!   pointer's own point, held while over a face). A stroke counts by its line, not by the
+//!   edges of its outline. The grid's dots come from the view's zoom.
 //! - **Finding** ([`Targets::find`]): the nearest target within a reach in the view's pixels,
 //!   vertices first, then edge centers, then edges, then the grid, then faces: a corner beats
 //!   the edge it lies on.
@@ -69,7 +70,11 @@ impl Targets {
         let mut targets = Self::default();
         for step in pages.iter().flat_map(|page| page.steps()) {
             let (object, geometry, filled) = match step {
-                Step::Draw(draw) => (draw.object, &draw.outline, true),
+                // A stroke snaps on its line, not on the edges of its outline.
+                Step::Draw(draw) => match &draw.line {
+                    Some(line) => (draw.object, line, false),
+                    None => (draw.object, &draw.outline, true),
+                },
                 Step::ViewStroke(stroke) => (stroke.object, &stroke.geometry, false),
                 _ => continue,
             };
@@ -104,7 +109,7 @@ impl Targets {
         let mut points = Vec::new();
         for step in pages.iter().flat_map(|page| page.steps()) {
             let (object, geometry) = match step {
-                Step::Draw(draw) => (draw.object, &draw.outline),
+                Step::Draw(draw) => (draw.object, draw.line.as_ref().unwrap_or(&draw.outline)),
                 Step::ViewStroke(stroke) => (stroke.object, &stroke.geometry),
                 _ => continue,
             };
@@ -462,6 +467,7 @@ pub(crate) fn increment_along(motion: Vector, step: f64, axes: [Vector; 2]) -> V
 mod tests {
     use koebi_doc::eval::Evaluator;
     use koebi_doc::ops::{self, Shape};
+    use koebi_doc::session::{DefaultStroke, DefaultStyle};
 
     use super::*;
 
@@ -549,6 +555,49 @@ mod tests {
         assert!(moving.contains(&Point::new(-5.0, -5.0)));
         assert!(!moving.contains(&corner));
         let _ = b;
+    }
+
+    #[test]
+    fn a_stroke_snaps_on_its_line_not_on_the_edges_of_its_outline() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let line = koebi_geom::Path {
+            subpaths: vec![koebi_geom::Subpath {
+                anchors: vec![
+                    koebi_geom::Anchor::corner(Point::new(0.0, 0.0)),
+                    koebi_geom::Anchor::corner(Point::new(20.0, 0.0)),
+                ],
+                closed: false,
+                spline: koebi_geom::Spline::Bezier,
+            }],
+        };
+        let style = DefaultStyle {
+            fill: None,
+            stroke: Some(DefaultStroke {
+                color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+                width: 4.0,
+            }),
+        };
+        let object =
+            ops::add_styled_shape(&mut document, page.stack, Shape::Path(line), &style).unwrap();
+        let program = Arc::clone(&Evaluator::new().programs(&document)[0]);
+        let pages = core::slice::from_ref(&program);
+        let targets = Targets::gather(pages, &|_| false);
+        // The end of the line, not the corner of the stroke's outline 2 units above it.
+        let found = targets
+            .find(Point::new(20.5, 1.5), 3.0, all(), None)
+            .unwrap();
+        assert_eq!(
+            (found.point, found.kind),
+            (Point::new(20.0, 0.0), Kind::Vertex)
+        );
+        // Beside the line, within the stroke: its edge, not a face.
+        let found = targets
+            .find(Point::new(13.0, 1.0), 1.5, all(), None)
+            .unwrap();
+        assert_eq!(found.kind, Kind::Edge);
+        assert!((found.point - Point::new(13.0, 0.0)).length() < 1e-9);
+        let moving = Targets::moving_vertices(pages, &|moved| moved == object);
+        assert_eq!(moving, [Point::new(0.0, 0.0)]);
     }
 
     #[test]

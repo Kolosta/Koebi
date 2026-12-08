@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- The point of a curve the pen aims at to trace along it: a diamond, its edge apart. -->
+  <path class="ds-secondary" fill="#5f5f5f" d="M12 0.5L23.5 12 12 23.5 0.5 12z"/>
+  <path class="ds-primary" fill="#e3e3e3" d="M12 4L20 12 12 20 4 12z"/>
+</svg>

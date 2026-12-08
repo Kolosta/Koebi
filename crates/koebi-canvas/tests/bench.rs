@@ -185,6 +185,7 @@ fn blended_groups() -> Program {
         Step::Draw(Draw {
             object: None,
             outline,
+            line: None,
             rule: FillRule::NonZero,
             color,
             opacity: 1.0,

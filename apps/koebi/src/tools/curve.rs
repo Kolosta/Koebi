@@ -23,6 +23,7 @@ use koebi_input::{
 };
 use koebi_ui::{IconId, Ui};
 
+use super::follow;
 use super::freehand::{self, Freehand};
 use super::pen::{self, Line, Pen};
 use super::shape::{self, Drawing};
@@ -255,6 +256,11 @@ impl Tool for CurveTool {
             // Another tool's drags end when it is no longer the tool.
             Some(_) | None => {}
         }
+        // Shift aims the pen at the drawing's curves from its first point on.
+        canvas.memory.aimed = match Kind::of(canvas.session).drawn() {
+            Drawn::Pen(line) if line.follows() => follow::aimed(ui, canvas, None),
+            Drawn::Pen(_) | Drawn::Box(_) | Drawn::Hand => None,
+        };
         let (area, blocked) = (canvas.area, canvas.blocked);
         let Some(at) = ui
             .press_position()
@@ -285,7 +291,13 @@ impl Tool for CurveTool {
             Some(Drag::Pen(pen)) => pen.draw(ui.scene(), canvas),
             Some(Drag::Shape(drawing)) => drawing.draw(ui, canvas),
             Some(Drag::Freehand(free)) => free.draw(ui.scene(), canvas),
-            _ => {}
+            Some(_) => {}
+            None => {
+                if let Some(hit) = &canvas.memory.aimed {
+                    let at = (canvas.to_screen)(hit.point);
+                    follow::diamond(ui.scene(), at, &canvas.style.pen);
+                }
+            }
         }
     }
 }

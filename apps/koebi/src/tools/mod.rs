@@ -26,6 +26,7 @@
 
 pub(crate) mod cursor;
 pub(crate) mod curve;
+pub(crate) mod follow;
 pub(crate) mod freehand;
 pub(crate) mod palette;
 pub(crate) mod pen;
@@ -186,6 +187,9 @@ pub(crate) struct ToolMemory {
     pub(crate) press: Option<Press>,
     /// The drag in progress.
     pub(crate) drag: Option<Drag>,
+    /// The point of a curve of the drawing the pen aims at with Shift before its first point:
+    /// where that point would go ([`follow`]).
+    pub(crate) aimed: Option<follow::Hit>,
 }
 
 /// What a pick is for.

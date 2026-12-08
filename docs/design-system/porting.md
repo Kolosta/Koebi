@@ -378,6 +378,12 @@ handles and the NURBS control polygon reuse the Edit mode's colors. A curve draw
 strays no farther than `component.viewport.freehand.tolerance` = 2 px from the pointer's path,
 which is sampled as often.
 
+Tracing along a curve with the pen (#308): Shift aims the pen at the curves of the drawing within
+`component.viewport.pen.follow-reach` = 24 px, as Carto did; a
+`component.viewport.pen.diamond` = 13 px diamond marks the point aimed at, in
+`component.viewport.pen.trace`, which aliases the magenta border color (orange marks smooth handles
+in Edit mode), as does the part traced, `.trace-width` = 3 px wide.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

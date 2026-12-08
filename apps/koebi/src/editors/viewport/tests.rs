@@ -1036,6 +1036,33 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     check(&mut harness, "a free shape drawn, the pointer still");
     harness.press(Key::Escape);
     harness.frame();
+    // The pen aiming with Shift at the rectangle's right side, then tracing along it; the view
+    // framing the pages first.
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 0);
+    harness.move_to(harness.area().center());
+    harness.press(Key::Home);
+    harness.frame();
+    harness.settle();
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    let program = std::sync::Arc::clone(&harness.evaluator.programs(harness.session.document())[0]);
+    let bounds = drawn_bounds(&program, rectangle);
+    let side =
+        (harness.view).to_screen_f32(harness.area(), Point::new(bounds.max.x, bounds.center().y));
+    harness.move_to(side + Vec2::new(4.0, 0.0));
+    harness.frame();
+    assert!(harness.view.tools.aimed.is_some());
+    check(&mut harness, "the pen aiming at a curve");
+    click_at(&mut harness, side + Vec2::new(4.0, 0.0), MouseButton::Left);
+    harness.move_to(side + Vec2::new(30.0, 60.0));
+    assert!(matches!(harness.view.tools.drag, Some(tools::Drag::Pen(_))));
+    check(
+        &mut harness,
+        "a curve traced along another, the pointer still",
+    );
+    harness.press(Key::Escape);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"
@@ -3221,6 +3248,102 @@ fn cos_sin(angle: f64) -> (f64, f64) {
 }
 
 #[test]
+fn shift_traces_the_pen_along_a_curve_and_a_click_keeps_the_part_traced() {
+    let mut harness = Harness::new();
+    // A 100 × 60 rectangle centered on (150, 100): its right side runs from (200, 70) down to
+    // (200, 130), its bottom side on y = 130.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    let rectangle = koebi_doc::ops::add_shape(
+        &mut document,
+        page.stack,
+        koebi_doc::ops::Shape::Rectangle(Vector::new(100.0, 60.0)),
+    )
+    .unwrap();
+    koebi_doc::ops::set_location(&mut document, rectangle, Vector::new(150.0, 100.0)).unwrap();
+    document.reset_history();
+    harness.session = Session::new(document);
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 0);
+    harness.frame();
+    let screen = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+    };
+    // Without Shift, nothing is aimed at.
+    let near = screen(&harness, 200.0, 90.0) + Vec2::new(6.0, 0.0);
+    harness.move_to(near);
+    harness.frame();
+    assert_eq!(harness.view.tools.aimed, None);
+    // With Shift, before the first point: the side's point nearest the pointer.
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.frame();
+    let aimed = harness
+        .view
+        .tools
+        .aimed
+        .clone()
+        .expect("a point of the side");
+    assert!(same_point(
+        aimed.point,
+        Point::new(200.0, harness.under(near).y)
+    ));
+    // Farther than the reach (24 px): nothing.
+    harness.move_to(near + Vec2::new(30.0, 0.0));
+    harness.frame();
+    assert_eq!(harness.view.tools.aimed, None);
+    // A click on it: the first point on the side, locked onto the rectangle.
+    click_at(&mut harness, near, MouseButton::Left);
+    // Down past the corner and along under the bottom side: the trace follows the outline.
+    for (x, y) in [
+        (215.0, 120.0),
+        (215.0, 140.0),
+        (190.0, 150.0),
+        (170.0, 160.0),
+    ] {
+        harness.move_to(screen(&harness, x, y));
+        harness.frame();
+    }
+    // A click keeps the part traced: the corner, and where the pointer projects on the bottom.
+    let below = screen(&harness, 170.0, 160.0);
+    click_at(&mut harness, below, MouseButton::Left);
+    // Shift released, a click places a point as usual; Enter keeps the curve.
+    harness.hold(Modifiers::NONE);
+    let plain = screen(&harness, 120.0, 180.0);
+    click_at(&mut harness, plain, MouseButton::Left);
+    harness.press(Key::Enter);
+    harness.frame();
+    let objects: Vec<_> = path_objects(&harness)
+        .into_iter()
+        .filter(|object| *object != rectangle)
+        .collect();
+    let [curve] = objects[..] else {
+        panic!("one curve drawn: {objects:?}");
+    };
+    let anchors = drawn_points(&harness, curve);
+    let positions: Vec<Point> = anchors.iter().map(|anchor| anchor.position).collect();
+    let want = [
+        Point::new(200.0, harness.under(near).y),
+        Point::new(200.0, 130.0),
+        Point::new(harness.under(below).x, 130.0),
+        harness.under(plain),
+    ];
+    assert_eq!(positions.len(), want.len(), "{positions:?}");
+    for (got, want) in positions.iter().zip(want) {
+        assert!(same_point(*got, want), "{positions:?}");
+    }
+    // The rectangle's straight sides, kept exactly: corners without handles.
+    assert!(
+        anchors
+            .iter()
+            .all(|anchor| anchor.kind == koebi_geom::HandleKind::Corner
+                && anchor.handle_in.is_none()
+                && anchor.handle_out.is_none())
+    );
+    assert_eq!(
+        harness.session.document().undo_labels().collect::<Vec<_>>(),
+        ["Draw Bézier curve"]
+    );
+}
+
+#[test]
 fn a_curve_drawn_by_hand_is_fitted_within_the_tolerance_and_kept_as_one_step() {
     use koebi_core::input::{CursorShape, DrawGlyph};
 
@@ -3456,5 +3579,63 @@ fn free_shapes_and_curves_drawn_by_hand_golden() {
     harness.frame();
     harness.button(MouseButton::Left, false);
     harness.frame();
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn a_curve_traced_along_another_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("a_curve_traced_along_another_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(Vec2::new(480.0, 320.0));
+    // An ellipse, and a rectangle beside it.
+    let (mut document, page) = koebi_doc::ops::new_document().unwrap();
+    for (shape, location) in [
+        (
+            koebi_doc::ops::Shape::Ellipse(Vector::new(50.0, 35.0)),
+            Vector::new(110.0, 100.0),
+        ),
+        (
+            koebi_doc::ops::Shape::Rectangle(Vector::new(60.0, 50.0)),
+            Vector::new(220.0, 110.0),
+        ),
+    ] {
+        let object = koebi_doc::ops::add_shape(&mut document, page.stack, shape).unwrap();
+        koebi_doc::ops::set_location(&mut document, object, location).unwrap();
+    }
+    document.reset_history();
+    harness.session = Session::new(document);
+    tools::choose_variant(&mut harness.session, &tools::curve::CURVE_TOOL, 0);
+    harness.frame();
+    let screen = |harness: &Harness, x: f64, y: f64| {
+        harness.view.to_screen_f32(harness.area(), Point::new(x, y))
+    };
+    // A point placed, then Shift: locked onto the ellipse at its right, traced down round it,
+    // the part traced and the diamond where it ends.
+    let first = screen(&harness, 170.0, 40.0);
+    click_at(&mut harness, first, MouseButton::Left);
+    harness.hold(Modifiers::LEFT_SHIFT);
+    let right = screen(&harness, 166.0, 100.0);
+    click_at(&mut harness, right, MouseButton::Left);
+    for (x, y) in [(170.0, 120.0), (150.0, 145.0), (110.0, 150.0)] {
+        harness.move_to(screen(&harness, x, y));
+        harness.frame();
+    }
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_follow");
+    // Shift released, the pointer near the rectangle: no trace, no diamond. Shift again: the
+    // diamond on the rectangle's side.
+    harness.hold(Modifiers::NONE);
+    harness.move_to(screen(&harness, 256.0, 95.0));
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    harness.frame();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_follow_aim");
+    harness.press(Key::Escape);
+    harness.frame();
+    harness.hold(Modifiers::NONE);
     gpu.assert_no_validation_errors();
 }

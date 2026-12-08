@@ -61,6 +61,10 @@ pub struct Draw {
     pub object: Option<NodeId>,
     /// The outline.
     pub outline: Arc<Contours>,
+    /// The line it outlines, in world coordinates, when it strokes one: what snapping and the
+    /// pen's tracing read of a stroke, as of a [`ViewStroke`]'s geometry. `None` for a fill,
+    /// whose outline is the geometry itself.
+    pub line: Option<Arc<Contours>>,
     /// Its fill rule.
     pub rule: FillRule,
     /// Its color, linear with straight alpha.
@@ -1366,6 +1370,7 @@ impl Evaluator {
                     LayerValue::Draw(Draw {
                         object: Some(node),
                         outline: geometry.clone(),
+                        line: None,
                         rule: *rule,
                         color: *color,
                         opacity: *opacity,
@@ -1500,17 +1505,18 @@ impl Evaluator {
     fn decorated(
         &self,
         node: NodeId,
-        geometry: &Contours,
+        geometry: &Arc<Contours>,
         style: &StrokeStyle,
         marks: &crate::marks::StrokeSettings,
         outline: Arc<Contours>,
         color: LinearRgba,
         opacity: f64,
     ) -> LayerValue {
-        let draw = |outline: Arc<Contours>, color: LinearRgba, opacity: f64| {
+        let draw = |outline: Arc<Contours>, line, color: LinearRgba, opacity: f64| {
             Arc::new(LayerValue::Draw(Draw {
                 object: Some(node),
                 outline,
+                line,
                 rule: FillRule::NonZero,
                 color,
                 opacity,
@@ -1520,6 +1526,7 @@ impl Evaluator {
             return LayerValue::Draw(Draw {
                 object: Some(node),
                 outline,
+                line: Some(Arc::clone(geometry)),
                 rule: FillRule::NonZero,
                 color,
                 opacity,
@@ -1545,17 +1552,22 @@ impl Evaluator {
         let objects = |front: bool, layers: &mut Vec<(Arc<LayerValue>, MergeEntry)>| {
             for (shape, paint, alpha, blend, ahead) in &made.drawn {
                 if *ahead == front {
-                    layers.push((draw(Arc::new(shape.clone()), *paint, *alpha), entry(*blend)));
+                    let shape = Arc::new(shape.clone());
+                    layers.push((draw(shape, None, *paint, *alpha), entry(*blend)));
                 }
             }
         };
         objects(false, &mut layers);
-        layers.push((draw(outline, color, opacity), entry(BlendMode::Normal)));
+        let line = Some(Arc::clone(geometry));
+        layers.push((
+            draw(outline, line, color, opacity),
+            entry(BlendMode::Normal),
+        ));
         objects(true, &mut layers);
         for (shape, strength) in &made.cut {
             let eraser = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
             layers.push((
-                draw(Arc::new(shape.clone()), eraser, *strength),
+                draw(Arc::new(shape.clone()), None, eraser, *strength),
                 entry(BlendMode::Erase),
             ));
         }
@@ -1859,6 +1871,7 @@ fn transformed(
         LayerValue::Draw(draw) => LayerValue::Draw(Draw {
             object: object.or(draw.object),
             outline: placed.get(&draw.outline, transform),
+            line: draw.line.as_ref().map(|line| placed.get(line, transform)),
             ..draw.clone()
         }),
         // The geometry moves; the style's pixels stay pixels.

@@ -138,6 +138,16 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
     the curve to end (the `pen` context holds its keys over the canvas);
   - the curve keeps the style new objects take, stroked (the default stroke when that style
     has none) and not filled, its origin at its bounds' middle.
+- **Tracing along a curve** (`tools/follow.rs`), with the pen of a Bézier path or a free shape,
+  from its first point on: while Shift is held, a diamond in `viewport.pen.trace` marks the
+  point of the drawing's curves nearest the pointer within `viewport.pen.follow-reach` (a
+  stroke's line, a fill's outline; the curve being drawn left out). A click places a point
+  there and locks onto that curve: the part traced runs along it to where the pointer
+  projects, however far, across the seam of a closed curve the way the pointer went round. A
+  click keeps the part traced exactly, the curve's pieces cut at both ends becoming the next
+  points and handles (a conic or NURBS span fitted within 0.1 px), and tracing goes on from
+  there; releasing Shift lets the curve go. Snapping reads a stroke's line too
+  (`Draw::line`), not the edges of its outline.
 - **Drawing by hand** (the Curve tool's Free, `tools/freehand.rs`): while the button is down,
   the pointer's path is fitted with a few Bézier cubics within
   `viewport.freehand.tolerance` of it on screen (`koebi_geom::fit`: Schneider's fitting, with

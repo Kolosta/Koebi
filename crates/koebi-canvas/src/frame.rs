@@ -886,6 +886,7 @@ impl Walk<'_> {
                 rule,
                 color,
                 opacity: own,
+                ..
             }) => Layer::Fill {
                 outline: Arc::clone(outline),
                 rule: *rule,
@@ -923,6 +924,7 @@ mod tests {
         Step::Draw(Draw {
             object: None,
             outline: Arc::new(Contours::default()),
+            line: None,
             rule: FillRule::NonZero,
             color: LinearRgba::new(1.0, 0.5, 0.25, alpha),
             opacity: 0.5,

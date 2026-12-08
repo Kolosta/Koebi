@@ -396,6 +396,7 @@ pub fn generate(
             Arc::new(LayerValue::Draw(Draw {
                 object,
                 outline: Arc::new(outline),
+                line: None,
                 rule: FillRule::NonZero,
                 color: paint(element.fill_color, element.color),
                 opacity: element.opacity,
@@ -494,6 +495,7 @@ fn lines(
         Arc::new(LayerValue::Draw(Draw {
             object,
             outline: Arc::new(outline.transformed(frame)),
+            line: None,
             rule: FillRule::NonZero,
             color,
             opacity: 1.0,
