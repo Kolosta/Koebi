@@ -446,12 +446,8 @@ pub fn add_styled_shape(
 pub fn reshape(doc: &mut Document, object: NodeId, shape: Shape) -> Result<(), OpError> {
     check_path_object(doc, object)?;
     let graph = doc.graph();
-    let source = graph
-        .links_into(SocketRef::new(object, path_object::GEOMETRY.index()))
-        .first()
-        .and_then(|id| graph.link_of(*id))
-        .map(|link| link.from.node)
-        .ok_or(OpError::Customized("the object has no geometry"))?;
+    let source =
+        geometry_of(doc, object).ok_or(OpError::Customized("the object has no geometry"))?;
     let (kind, edit) = match shape {
         Shape::Rectangle(size) => (
             rectangle::KIND,
@@ -491,6 +487,30 @@ pub fn reshape(doc: &mut Document, object: NodeId, shape: Shape) -> Result<(), O
         ));
     }
     transaction(doc, "Reshape", |doc| Ok(doc.apply(edit)?))
+}
+
+/// The path of path object `object`, when its geometry is a path node: what the pen draws and
+/// Edit mode edits. `None` for another object or another kind of geometry.
+#[must_use]
+pub fn path_of(doc: &Document, object: NodeId) -> Option<&Path> {
+    if !is_kind(doc.graph(), object, path_object::KIND.id) {
+        return None;
+    }
+    let source = geometry_of(doc, object)?;
+    match &doc.graph().node(source)?.settings {
+        Settings::Path(path) if is_kind(doc.graph(), source, path_data::KIND.id) => Some(path),
+        _ => None,
+    }
+}
+
+/// The node linked into the geometry of `object`.
+fn geometry_of(doc: &Document, object: NodeId) -> Option<NodeId> {
+    let graph = doc.graph();
+    graph
+        .links_into(SocketRef::new(object, path_object::GEOMETRY.index()))
+        .first()
+        .and_then(|id| graph.link_of(*id))
+        .map(|link| link.from.node)
 }
 
 /// Adds a path object of `shape` with a fill, on top of `stack`; returns the object.

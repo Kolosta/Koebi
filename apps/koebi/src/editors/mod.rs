@@ -319,6 +319,13 @@ impl EditorHost for Host<'_> {
 
     fn set_kind(&mut self, editor: EditorId, kind: usize) {
         if let Some(kind) = EditorKind::ALL.get(kind) {
+            if self.editors.kind(editor) != *kind {
+                // What it was drawing or moving ends with what it showed.
+                self.content
+                    .document
+                    .session_mut()
+                    .cancel(crate::tools::owner(editor));
+            }
             self.editors.set(editor, *kind);
         }
     }
@@ -417,6 +424,11 @@ impl EditorHost for Host<'_> {
     }
 
     fn removed(&mut self, editors: &[EditorId]) {
+        // What they were drawing or moving ends with them: the others may edit again.
+        let session = self.content.document.session_mut();
+        for editor in editors {
+            session.cancel(crate::tools::owner(*editor));
+        }
         self.editors.remove(editors);
     }
 }
@@ -487,6 +499,40 @@ mod tests {
         host.removed(&[a]);
         assert_eq!(editors.kind(b), EditorKind::Timeline);
         assert_eq!(editors.entries.len(), 1);
+    }
+
+    #[test]
+    fn an_editor_removed_or_showing_another_kind_ends_its_gesture() {
+        let mut editors = Editors::default();
+        let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
+        let mut content = Content::new();
+        let mut views = CanvasViews::default();
+        let mut design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
+        let mut host = Host {
+            editors: &mut editors,
+            content: &mut content,
+            views: &mut views,
+            design: &mut design,
+            window: Rect::ZERO,
+            titles: EditorKind::titles(),
+        };
+        // A curve being drawn in viewport a, which then shows the Outliner: its gesture ends,
+        // and the other editors may edit again.
+        let session = host.content.document.session_mut();
+        session.begin(crate::tools::owner(a), "Draw").unwrap();
+        host.set_kind(a, 2);
+        let session = host.content.document.session_mut();
+        assert!(session.may_edit(crate::tools::owner(b)));
+        // Viewport b, removed while it draws.
+        session.begin(crate::tools::owner(b), "Draw").unwrap();
+        host.removed(&[b]);
+        let session = host.content.document.session_mut();
+        assert!(session.may_edit(crate::tools::owner(a)));
+        // Another editor's gesture goes on when one is removed.
+        session.begin(crate::tools::owner(a), "Draw").unwrap();
+        host.removed(&[b]);
+        let session = host.content.document.session_mut();
+        assert!(!session.may_edit(crate::tools::owner(b)));
     }
 
     #[test]

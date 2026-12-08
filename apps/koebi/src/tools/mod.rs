@@ -12,19 +12,22 @@
 //!   corner, in groups, the tool in use pressed, each with its name and shortcut in a tooltip.
 //! - **A multi-tool** has variants ([`Tool::variants`]): the Shape tool draws rectangles,
 //!   ellipses or triangles. The session remembers the variant chosen; its palette button shows
-//!   it and lists the others on a right click.
+//!   it and lists the others on a right click, with the tool's options ([`Tool::options`]).
 //! - **The pointer** over the canvas takes the tool's cursor ([`Tool::cursor`]): a crosshair
 //!   with the shape a drawing tool draws.
 //!
 //! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
-//! for the canvas's answer, the press it was asked for, the drag in progress. What a tool
-//! draws ([`Tool::draw`]) lies over the canvas of its viewport alone: the box of a box
-//! selection, the pointer of a move, the snapping marks of a placement.
+//! for the canvas's answer, the press it was asked for, the drag in progress, the curve the
+//! pen draws. What a tool draws ([`Tool::draw`]) lies over the canvas of its viewport alone:
+//! the box of a box selection, the pointer of a move, the snapping marks of a placement, the
+//! pen's rubber band. A curve being drawn when another tool is chosen is kept ([`settle`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 pub(crate) mod cursor;
+pub(crate) mod curve;
 pub(crate) mod palette;
+pub(crate) mod pen;
 pub(crate) mod select;
 pub(crate) mod shape;
 
@@ -33,7 +36,7 @@ use std::sync::Arc;
 use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Program;
-use koebi_doc::session::Owner;
+use koebi_doc::session::{DefaultStyle, Owner};
 use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
 use koebi_input::{ActionDef, Context};
@@ -75,6 +78,11 @@ pub(crate) trait Tool: Sync {
         &[]
     }
 
+    /// Its options, on or off, listed after its variants.
+    fn options(&self) -> &'static [ToolOption] {
+        &[]
+    }
+
     /// The pointer's shape over the canvas while it is the tool, when it has one.
     fn cursor(&self, _session: &Session) -> Option<CursorShape> {
         None
@@ -98,6 +106,17 @@ pub(crate) struct Variant {
     pub(crate) icon: IconId,
 }
 
+/// An option of a tool, on or off, which the session remembers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ToolOption {
+    /// Its id, `tool.option`.
+    pub(crate) id: &'static str,
+    /// Its name, as the palette's menu shows it (a message to translate).
+    pub(crate) name: &'static str,
+    /// What it does, in one sentence (a message to translate).
+    pub(crate) description: &'static str,
+}
+
 /// How tools draw and reach, from the viewport's tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ToolStyle {
@@ -109,6 +128,8 @@ pub(crate) struct ToolStyle {
     pub(crate) box_border: Color,
     /// How snapping's marks look.
     pub(crate) snap: SnapStyle,
+    /// How the pen draws.
+    pub(crate) pen: pen::PenStyle,
 }
 
 /// What a tool works with: the viewport's canvas, its view, and the session.
@@ -221,13 +242,16 @@ pub(crate) enum Drag {
     Turn(Turning),
     /// A shape being drawn.
     Shape(Box<shape::Drawing>),
+    /// A curve being drawn point by point.
+    Pen(Box<pen::Pen>),
 }
 
 /// Every tool, in palette order.
-pub(crate) static TOOLS: [&dyn Tool; 3] = [
+pub(crate) static TOOLS: [&dyn Tool; 4] = [
     &select::SELECT_TOOL,
     &cursor::CURSOR_TOOL,
     &shape::SHAPE_TOOL,
+    &curve::CURVE_TOOL,
 ];
 
 /// The tools of `mode`, in palette order.
@@ -275,6 +299,41 @@ pub(crate) fn choose_variant(session: &mut Session, tool: &'static dyn Tool, var
             .set_variant(tool.id(), chosen.id);
     }
     choose(session, tool);
+}
+
+/// Whether `option` of the session's tools is on.
+pub(crate) fn option(session: &Session, option: &ToolOption) -> bool {
+    session.context().tools.option(option.id)
+}
+
+/// Turns `option` of the session's tools on or off.
+pub(crate) fn set_option(session: &mut Session, option: &ToolOption, on: bool) {
+    session.context_mut().tools.set_option(option.id, on);
+}
+
+/// Ends what another tool than `current` left in `memory`: a curve its pen was drawing is kept,
+/// as Enter keeps it. Other drags hold the pointer, so the tool cannot change during them.
+pub(crate) fn settle(
+    current: &dyn Tool,
+    memory: &mut ToolMemory,
+    session: &mut Session,
+    editor: EditorId,
+) {
+    if let Some(Drag::Pen(pen)) = &memory.drag
+        && pen.tool() != current.id()
+        && let Some(Drag::Pen(pen)) = memory.drag.take()
+    {
+        pen.finish(session, editor);
+    }
+}
+
+/// How curves are painted: the stroke new objects take, the default one when they take none,
+/// and no fill.
+pub(crate) fn stroked(style: DefaultStyle) -> DefaultStyle {
+    DefaultStyle {
+        fill: None,
+        stroke: style.stroke.or(DefaultStyle::default().stroke),
+    }
 }
 
 /// The owner of the gestures and selections an editor starts: its id, past the application's.

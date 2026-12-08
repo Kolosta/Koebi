@@ -227,7 +227,7 @@ impl Tool for SelectTool {
                 ui.cursor_glyph(CursorGlyph::Move, *cursor, canvas.area);
             }
             // Another tool's drags.
-            Some(Drag::Place { .. } | Drag::Turn(_) | Drag::Shape(_)) | None => {}
+            Some(Drag::Place { .. } | Drag::Turn(_) | Drag::Shape(_) | Drag::Pen(_)) | None => {}
         }
     }
 }
@@ -374,7 +374,7 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             })
         }
         // Another tool's drags end when it is no longer the tool.
-        Drag::Place { .. } | Drag::Turn(_) | Drag::Shape(_) => None,
+        Drag::Place { .. } | Drag::Turn(_) | Drag::Shape(_) | Drag::Pen(_) => None,
     }
 }
 

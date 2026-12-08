@@ -782,6 +782,10 @@ fn a_styled_shape_takes_the_style_in_one_step_and_reshapes_within_its_kind() {
     let node = graph.node(source(&doc, curve)).unwrap();
     assert_eq!(node.kind().id(), path_data::KIND.id);
     assert!(matches!(&node.settings, Settings::Path(path) if **path == line(7.0)));
+    // A path object's path reads back; another geometry, or another node, has none.
+    assert_eq!(ops::path_of(&doc, curve), Some(&line(7.0)));
+    assert_eq!(ops::path_of(&doc, square), None);
+    assert_eq!(ops::path_of(&doc, stack), None);
     // Another kind, or no path object, changes nothing.
     let before = doc.clone();
     assert!(matches!(

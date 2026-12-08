@@ -111,6 +111,17 @@ koebi_design::tokens! {
     VIEWPORT_BOX_BORDER = "viewport.box.border": Color = hex("#FFFFFFB0");
     /// Viewport: how near a target a snapping transform lands on it, in logical pixels.
     VIEWPORT_SNAP_REACH = "viewport.snap.reach": Dimension = px(12.0), range(2.0, 48.0);
+    /// Viewport: the pen's rubber band, from the last point placed to the pointer, in the
+    /// viewport drawing alone.
+    VIEWPORT_PEN_BAND = "viewport.pen.band": Color -> semantic::BORDER_COLOR_BLUE_DEFAULT;
+    /// Viewport: width of the pen's rubber band.
+    VIEWPORT_PEN_BAND_WIDTH = "viewport.pen.band-width": Dimension = px(1.5), range(0.5, 6.0);
+    /// Viewport: how near the first point a click of the pen closes the curve, in logical
+    /// pixels.
+    VIEWPORT_PEN_CLOSE_REACH = "viewport.pen.close-reach": Dimension = px(9.0),
+        range(2.0, 32.0);
+    /// Viewport: the side of the points the pen placed, and of its handles' ends.
+    VIEWPORT_PEN_POINT = "viewport.pen.point": Dimension = px(6.0), range(2.0, 16.0);
     /// Viewport: space between the groups of the header's controls.
     VIEWPORT_HEADER_GAP = "viewport.header.gap": Dimension = px(12.0), range(0.0, 48.0);
     /// Viewport: width of the stroke chip's ring in the header.

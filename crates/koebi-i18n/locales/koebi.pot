@@ -129,6 +129,15 @@ msgid "Shape Tool"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve Tool"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
+msgid "Pen, while drawing a curve"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner.rs
 msgid "Outliner"
@@ -603,22 +612,27 @@ msgid "Triangle"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Bézier"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Bézier Circle"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "NURBS Path"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "NURBS Circle"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
 msgid "Poly Line"
 msgstr ""
 
@@ -642,6 +656,7 @@ msgid "Add Bézier curve"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
 msgid "Add Bézier circle"
 msgstr ""
 
@@ -650,6 +665,7 @@ msgid "Add NURBS path"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
 msgid "Add NURBS circle"
 msgstr ""
 
@@ -2975,6 +2991,80 @@ msgstr ""
 
 #: apps/koebi/src/tools/cursor.rs
 msgid "2D Cursor"
+msgstr ""
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"Clicks place the points of curves and drags pull their handles: "
+"the Curve tool."
+msgstr ""
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Draw Curve"
+msgstr ""
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"Places a point of the curve where the pointer is, a drag pulling "
+"its handles; draws a circle across the box from the press to "
+"the pointer."
+msgstr ""
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Asymmetric Handles"
+msgstr ""
+
+#: apps/koebi/src/tools/curve.rs
+msgid ""
+"A drag pulls the handle ahead; the one behind keeps its line, "
+"a third of the way back to the previous point, as OpenOrienteering "
+"Mapper draws."
+msgstr ""
+
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Remove Last Point"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid ""
+"Takes the last point of the curve being drawn away, and the "
+"curve once none is left."
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Finish Curve"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Keeps the curve being drawn, as a double click does."
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Cancel Curve"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Takes the curve being drawn away."
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Pen"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw Bézier curve"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw NURBS path"
+msgstr ""
+
+#: apps/koebi/src/tools/pen.rs
+msgid "Draw poly line"
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
