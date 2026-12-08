@@ -20,9 +20,11 @@
 use crate::path::{Anchor, HandleKind, Spline, Subpath};
 use crate::{Point, Vector};
 
-/// How sharply a drawing turns between the points [`REACH`] away on each side, in radians, for
-/// the turn to be a corner: 60°.
-const CORNER_ANGLE: f64 = core::f64::consts::FRAC_PI_3;
+/// How sharply a drawing turns between the points [`REACH`] away on each side for the turn to be
+/// a corner: more than 60°, whose cosine this is. Turns are compared by their cosines, worked out
+/// with operations rounded the same way on every platform, so that a drawing finds the same
+/// corners everywhere (an `atan2` of the platform's library may differ in its last bit).
+const CORNER_COSINE: f64 = 0.5;
 
 /// How far on each side of a point its turn and its tangent are measured, in tolerances: a hand
 /// shaking less than that makes no corner.
@@ -531,9 +533,10 @@ fn loop_tangent(points: &[Point], reach: f64) -> Vector {
         .unwrap_or_else(|| Vector::new(1.0, 0.0))
 }
 
-/// The indices of `points` where the drawing turns by more than [`CORNER_ANGLE`] between the
-/// points at least `reach` away on each side, in order. Of turns less than `reach` apart along
-/// the drawing, the sharpest is kept; an open drawing has no corner nearer an end than `reach`.
+/// The indices of `points` where the drawing turns by more than 60° ([`CORNER_COSINE`]) between
+/// the points at least `reach` away on each side, in order. Of turns less than `reach` apart
+/// along the drawing, the sharpest is kept; an open drawing has no corner nearer an end than
+/// `reach`.
 fn corners(points: &[Point], closed: bool, reach: f64) -> Vec<usize> {
     let count = points.len();
     let mut along = Vec::with_capacity(count);
@@ -573,12 +576,13 @@ fn corners(points: &[Point], closed: bool, reach: f64) -> Vec<usize> {
             continue;
         };
         let (coming, going) = (here - before, after - here);
-        let turn = coming.cross(going).atan2(coming.dot(going)).abs();
-        if turn > CORNER_ANGLE {
-            turns.push((turn, index));
+        // The cosine of the turn: the sharper, the smaller.
+        let cosine = coming.dot(going) / (coming.length() * going.length());
+        if cosine < CORNER_COSINE {
+            turns.push((cosine, index));
         }
     }
-    turns.sort_by(|a, b| b.0.total_cmp(&a.0));
+    turns.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut kept: Vec<usize> = Vec::new();
     for (_, index) in turns {
         let apart = |other: &usize| {

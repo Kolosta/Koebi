@@ -3184,14 +3184,40 @@ fn draw_by_hand(harness: &mut Harness, points: &[Vec2]) {
 }
 
 /// `count + 1` points along the arc of `radius` around `center` on screen, from the angle `from`
-/// to `to` (radians, clockwise on screen).
+/// to `to` (radians, clockwise on screen). The same to the last bit on every platform
+/// ([`cos_sin`]): a drawing by hand is sampled and fitted the same way everywhere.
 fn arc(center: Vec2, radius: f32, (from, to): (f32, f32), count: u16) -> Vec<Vec2> {
+    let (from, to) = (f64::from(from), f64::from(to));
     (0..=count)
         .map(|step| {
-            let angle = from + (to - from) * f32::from(step) / f32::from(count);
-            center + Vec2::new(angle.cos(), angle.sin()) * radius
+            let (cos, sin) = cos_sin(from + (to - from) * f64::from(step) / f64::from(count));
+            #[allow(
+                clippy::cast_possible_truncation,
+                reason = "a point on the screen, in its own precision"
+            )]
+            let direction = Vec2::new(cos as f32, sin as f32);
+            center + direction * radius
         })
         .collect()
+}
+
+/// The cosine and the sine of `angle` (radians, a turn or two at most), summed from their
+/// series: operations rounded the same way on every platform, where the platform's own `cos`
+/// and `sin` may differ in their last bit.
+fn cos_sin(angle: f64) -> (f64, f64) {
+    let (mut cos, mut sin) = (0.0, 0.0);
+    // angle^k / k!
+    let mut term = 1.0;
+    for k in 0..48_u8 {
+        match k % 4 {
+            0 => cos += term,
+            1 => sin += term,
+            2 => cos -= term,
+            _ => sin -= term,
+        }
+        term *= angle / f64::from(k + 1);
+    }
+    (cos, sin)
 }
 
 #[test]
