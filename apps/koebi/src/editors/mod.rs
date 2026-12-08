@@ -360,13 +360,13 @@ impl EditorHost for Host<'_> {
                     content.document.generation(),
                     content.document.zone(),
                 );
-                let (session, program, marks) = content.document.editing();
+                let (session, pages, marks) = content.document.editing();
                 let shown = viewport::Shown {
                     editor,
                     page,
                     generation,
                     session,
-                    program,
+                    pages,
                     marks,
                     zone,
                     window: self.window,

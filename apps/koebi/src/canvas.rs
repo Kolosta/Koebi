@@ -11,6 +11,8 @@
 //! the person clicked on; the viewport reads the answer the frame after
 //! ([`CanvasViews::picked`]).
 
+use std::sync::Arc;
+
 use koebi_canvas::{Canvas, View, ViewTarget};
 use koebi_doc::NodeId;
 use koebi_doc::eval::Program;
@@ -168,12 +170,12 @@ impl CanvasTargets {
         canvas: &mut Canvas,
         renderer: &mut Renderer2D,
         views: &mut CanvasViews,
-        program: Option<&Program>,
+        pages: &[Arc<Program>],
     ) -> koebi_gpu::Result<bool> {
+        let drawn = !pages.is_empty();
         // The views no longer asked for, or with nothing to draw, give back their targets.
         self.targets.retain(|shown| {
-            let kept =
-                program.is_some() && views.wanted().any(|(editor, _)| editor == shown.editor);
+            let kept = drawn && views.wanted().any(|(editor, _)| editor == shown.editor);
             if !kept {
                 renderer.remove_image(shown.image);
             }
@@ -181,15 +183,15 @@ impl CanvasTargets {
         });
         views
             .views
-            .retain(|view| view.wanted && (program.is_some() || view.image.is_none()));
+            .retain(|view| view.wanted && (drawn || view.image.is_none()));
         for view in &mut views.views {
-            if program.is_none() {
+            if !drawn {
                 view.image = None;
             }
         }
-        let Some(program) = program else {
+        if !drawn {
             return Ok(false);
-        };
+        }
         let mut appeared = false;
         for index in 0..views.views.len() {
             let CanvasView {
@@ -235,7 +237,7 @@ impl CanvasTargets {
                         .map_or(Picked::Nothing, Picked::Object),
                 );
             }
-            canvas.render(encoder, &mut shown.target, program, &view)?;
+            canvas.render_pages(encoder, &mut shown.target, pages, &view)?;
         }
         Ok(appeared)
     }

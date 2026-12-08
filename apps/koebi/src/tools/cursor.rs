@@ -16,7 +16,7 @@ use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
 use koebi_ui::{CursorGlyph, IconId, OperationEnd, PointerButton, Ui};
 
-use super::{CanvasInput, Drag, Tool};
+use super::{Blocked, CanvasInput, Drag, Tool};
 use crate::cursor_2d::{Placing, Turning};
 use crate::editors::viewport::OBJECT_MODE;
 
@@ -123,7 +123,7 @@ impl Tool for CursorTool {
                 .press_position()
                 .filter(|at| over(*at) && ui.pointer_is_free())
         {
-            let placing = Placing::new(canvas.program);
+            let placing = Placing::new(canvas.pages);
             canvas.memory.drag = dragged(ui, canvas, Drag::Place { placing, at });
         }
     }
@@ -147,8 +147,8 @@ impl Tool for CursorTool {
     }
 }
 
-/// Whether a point lies over the canvas, not over what blocks it (the palette).
-fn over(area: Rect, blocked: Rect) -> impl Fn(Vec2) -> bool {
+/// Whether a point lies over the canvas, not over what blocks it (the palette, a page's name).
+fn over(area: Rect, blocked: Blocked<'_>) -> impl Fn(Vec2) -> bool + '_ {
     move |point| area.contains(point) && !blocked.contains(point)
 }
 

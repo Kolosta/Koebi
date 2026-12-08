@@ -19,6 +19,8 @@
 //!
 //! [`CanvasViews::pick`]: crate::canvas::CanvasViews::pick
 
+use std::sync::Arc;
+
 use core::time::Duration;
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
@@ -276,7 +278,7 @@ fn start(
             let translate =
                 Gesture::begin(canvas.session, owner(canvas.editor), n_!("Move"), None)?;
             let graph = canvas.session.document().graph();
-            let snapper = Box::new(Snapper::new(canvas.program, &|object| {
+            let snapper = Box::new(Snapper::new(canvas.pages, &|object| {
                 translate.moves(graph, object)
             }));
             Some(Drag::Move {
@@ -309,10 +311,7 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
                 return Some(Drag::Box { from, to, extend });
             }
             let corners = [(canvas.to_document)(from), (canvas.to_document)(to)];
-            let crossed = canvas
-                .program
-                .map(|program| crossed(program, corners))
-                .unwrap_or_default();
+            let crossed = crossed(canvas.pages, corners);
             let mut selection = canvas.session.selection().clone();
             boxed(&mut selection, &crossed, extend);
             change(canvas, selection);
@@ -377,9 +376,9 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
     }
 }
 
-/// The objects `program` draws across the rect of `corners` (document units), in drawing order,
+/// The objects `pages` draw across the rect of `corners` (document units), in drawing order,
 /// each once.
-fn crossed(program: &Program, corners: [koebi_geom::Point; 2]) -> Vec<NodeId> {
+fn crossed(pages: &[Arc<Program>], corners: [koebi_geom::Point; 2]) -> Vec<NodeId> {
     let rect = koebi_geom::Rect::new(
         koebi_geom::Point::new(
             corners[0].x.min(corners[1].x),
@@ -391,7 +390,7 @@ fn crossed(program: &Program, corners: [koebi_geom::Point; 2]) -> Vec<NodeId> {
         ),
     );
     let mut found: Vec<NodeId> = Vec::new();
-    for step in program.steps() {
+    for step in pages.iter().flat_map(|page| page.steps()) {
         let (object, bounds) = match step {
             Step::Draw(draw) => (draw.object, draw.outline.bounds()),
             Step::ViewStroke(stroke) => (stroke.object, stroke.geometry.bounds()),

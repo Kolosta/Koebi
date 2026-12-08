@@ -178,15 +178,37 @@ pub fn new_document() -> Result<(Document, NewPage), OpError> {
     Ok((doc, page))
 }
 
-/// Adds a page (A4 landscape on white) after the others, with its stack.
+/// The room left between a page and the next one [`add_page`] makes, in document units.
+pub const PAGE_GAP: f64 = 20.0;
+
+/// Adds a page (A4 landscape on white) after the others, with its stack: at the origin for the
+/// first, [`PAGE_GAP`] to the right of the last one otherwise, their tops aligned. It is named
+/// *Page* and its number, the first that no page has.
 ///
 /// # Errors
 ///
 /// When an edit fails.
 pub fn add_page(doc: &mut Document) -> Result<NewPage, OpError> {
+    let after = pages(doc)
+        .last()
+        .and_then(|last| page_bounds(doc, last))
+        .map(|(position, size)| Vector::new(position.x + size.x + PAGE_GAP, position.y));
+    let graph = doc.graph();
+    let taken =
+        |name: &str| pages(doc).any(|page| graph.node(page).is_some_and(|node| node.name == name));
+    // The pages hold at most `count` of the `count + 1` names from their count on.
+    let count = pages(doc).count();
+    let number = (count + 1..=2 * count + 1)
+        .find(|number| !taken(&format!("Page {number}")))
+        .unwrap_or(2 * count + 1);
+    let name = format!("Page {number}");
     transaction(doc, "Add page", |doc| {
         let out = output(doc)?;
         let page = add(doc, page::KIND)?;
+        doc.apply(Edit::Rename { node: page, name })?;
+        if let Some(position) = after {
+            set_input(doc, page, page::POSITION.index(), Value::Vector(position))?;
+        }
         let stack = add(doc, merge::KIND)?;
         link(
             doc,
@@ -203,6 +225,167 @@ pub fn add_page(doc: &mut Document) -> Result<NewPage, OpError> {
             None,
         )?;
         Ok(NewPage { page, stack })
+    })
+}
+
+/// The document's pages, in its order: the pages linked into its output.
+pub fn pages(doc: &Document) -> impl Iterator<Item = NodeId> + '_ {
+    let graph = doc.graph();
+    let output = graph
+        .nodes()
+        .find(|node| node.kind().id() == document::KIND.id)
+        .map(crate::Node::id);
+    output
+        .into_iter()
+        .flat_map(move |output| {
+            graph
+                .links_into(SocketRef::new(output, document::PAGES.index()))
+                .iter()
+        })
+        .filter_map(move |&id| graph.link_of(id))
+        .map(|link| link.from.node)
+        .filter(move |&node| is_kind(graph, node, page::KIND.id))
+}
+
+/// The active page: the selection's while the document holds it among its pages, else the
+/// first page.
+pub fn active_page(doc: &Document) -> Option<NodeId> {
+    let chosen = doc.selection().page();
+    let mut first = None;
+    for page in pages(doc) {
+        if Some(page) == chosen {
+            return Some(page);
+        }
+        first = first.or(Some(page));
+    }
+    first
+}
+
+/// The stack of `page`: the Merge linked into its content, where its objects go.
+pub fn page_stack(doc: &Document, page: NodeId) -> Option<NodeId> {
+    let graph = doc.graph();
+    graph
+        .links_into(SocketRef::new(page, page::CONTENT.index()))
+        .iter()
+        .filter_map(|&id| graph.link_of(id))
+        .map(|link| link.from.node)
+        .find(|&node| is_kind(graph, node, merge::KIND.id))
+}
+
+/// The position and size `page` holds (its own values, whatever links into them).
+fn page_bounds(doc: &Document, page: NodeId) -> Option<(Vector, Vector)> {
+    let node = doc.graph().typed::<page::Page>(page)?;
+    Some((node.get(page::POSITION), node.get(page::SIZE)))
+}
+
+/// `page`, checked: a page whose input `input` is its own value, not a link's.
+fn own_page_input(doc: &Document, page: NodeId, input: usize) -> Result<(), OpError> {
+    let graph = doc.graph();
+    if graph.node(page).is_none() {
+        return Err(OpError::NoNode(page));
+    }
+    if !is_kind(graph, page, page::KIND.id) {
+        return Err(OpError::WrongKind(page));
+    }
+    if graph.links_into(SocketRef::new(page, input)).is_empty() {
+        Ok(())
+    } else {
+        Err(OpError::Customized("the page's input is linked"))
+    }
+}
+
+/// Renames `node`: a page, an object.
+///
+/// # Errors
+///
+/// When there is no such node, or the edit fails.
+pub fn rename(doc: &mut Document, node: NodeId, name: &str) -> Result<(), OpError> {
+    let current = doc.graph().node(node).ok_or(OpError::NoNode(node))?;
+    if current.name == name {
+        return Ok(());
+    }
+    transaction(doc, "Rename", |doc| {
+        doc.apply(Edit::Rename {
+            node,
+            name: name.to_owned(),
+        })?;
+        Ok(())
+    })
+}
+
+/// Sets the size of `page`, its top left corner staying where it is.
+///
+/// # Errors
+///
+/// When `page` is not a page, its size is linked, `size` is not positive both ways
+/// ([`OpError::Degenerate`]), or the edit fails.
+pub fn resize_page(doc: &mut Document, page: NodeId, size: Vector) -> Result<(), OpError> {
+    own_page_input(doc, page, page::SIZE.index())?;
+    if !(size.x > 0.0 && size.y > 0.0 && size.x.is_finite() && size.y.is_finite()) {
+        return Err(OpError::Degenerate);
+    }
+    transaction(doc, "Resize page", |doc| {
+        set_input(doc, page, page::SIZE.index(), Value::Vector(size))
+    })
+}
+
+/// Shows `page`'s content only inside it, or everywhere.
+///
+/// # Errors
+///
+/// When `page` is not a page, its clipping is linked, or the edit fails.
+pub fn set_page_clip(doc: &mut Document, page: NodeId, clip: bool) -> Result<(), OpError> {
+    own_page_input(doc, page, page::CLIP.index())?;
+    transaction(doc, "Clip contents to page", |doc| {
+        set_input(doc, page, page::CLIP.index(), Value::Bool(clip))
+    })
+}
+
+/// Moves `page`'s top left corner to `position`, with what its stack holds: each object whose
+/// layer enters the stack moves by the same motion in the world, unless one of its ancestors
+/// does (it follows). An object whose space cannot be inverted (a scale of zero) stays. Within
+/// a gesture's transaction, moving it again keeps one step.
+///
+/// # Errors
+///
+/// When `page` is not a page, its position is linked, or an edit fails.
+pub fn move_page(doc: &mut Document, page: NodeId, position: Vector) -> Result<(), OpError> {
+    own_page_input(doc, page, page::POSITION.index())?;
+    let Some((current, _)) = page_bounds(doc, page) else {
+        return Err(OpError::WrongKind(page));
+    };
+    let motion = position - current;
+    let graph = doc.graph();
+    let held: Vec<NodeId> = page_stack(doc, page)
+        .map(|stack| {
+            graph
+                .links_into(SocketRef::new(stack, merge::LAYERS.index()))
+                .iter()
+                .filter_map(|&id| graph.link_of(id))
+                .map(|link| link.from.node)
+                .filter(|&node| placement(graph, node).is_some())
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut moves = Vec::with_capacity(held.len());
+    for &object in &held {
+        let follows = transforms::ancestors(graph, object).any(|ancestor| held.contains(&ancestor));
+        if follows || moves.iter().any(|(moved, _)| *moved == object) {
+            continue;
+        }
+        let (Some(local), Some(to_location)) = (
+            transforms::local(graph, object),
+            transforms::world_to_location(graph, object),
+        ) else {
+            continue;
+        };
+        moves.push((object, local.location + to_location.apply_vector(motion)));
+    }
+    transaction(doc, "Move page", |doc| {
+        set_input(doc, page, page::POSITION.index(), Value::Vector(position))?;
+        moves
+            .iter()
+            .try_for_each(|&(object, location)| set_location(doc, object, location))
     })
 }
 

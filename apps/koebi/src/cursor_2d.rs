@@ -21,6 +21,8 @@
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+use std::sync::Arc;
+
 use core::f32::consts::TAU;
 use core::f64::consts::{FRAC_PI_2, TAU as TAU_64};
 
@@ -157,10 +159,10 @@ pub(crate) struct Placing {
 }
 
 impl Placing {
-    /// A placement over what `program` draws.
-    pub(crate) fn new(program: Option<&Program>) -> Self {
+    /// A placement over what `pages` draw.
+    pub(crate) fn new(pages: &[Arc<Program>]) -> Self {
         Self {
-            snapper: Box::new(Snapper::new(program, &|_| false)),
+            snapper: Box::new(Snapper::new(pages, &|_| false)),
         }
     }
 
@@ -288,7 +290,7 @@ mod tests {
             reach: 2.0,
             grid: None,
         };
-        let mut placing = Placing::new(None);
+        let mut placing = Placing::new(&[]);
         // The magnet off: where the pointer is.
         placing.follow(&mut session, Point::new(12.3, 45.6), view, false, false);
         let cursor = session.context().cursor;

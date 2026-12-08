@@ -5,12 +5,12 @@
 //! to its parent's, and the bounds of selected groups and instances ([`SelectionMarks`]),
 //! worked out again only when the document or the selection changes.
 //!
-//! The contours are strokes whose widths count the view's pixels, drawn by the canvas over the
-//! document's program: the program the viewports show is the document's with these strokes
-//! merged on top ([`SelectionOverlay::program`]). They reuse the geometry the document's steps
-//! already hold, so the canvas reuses what it prepared for them, and they carry no object, so
-//! picking never finds them. The program is made again only when the document's program, the
-//! selection or the style changes.
+//! The contours are strokes whose widths count the view's pixels, drawn by the canvas over each
+//! page's program: the programs the viewports show are the pages' with these strokes merged on
+//! top ([`SelectionOverlay::pages`]), outside the mask of a page that clips its content. They
+//! reuse the geometry the document's steps already hold, so the canvas reuses what it prepared
+//! for them, and they carry no object, so picking never finds them. A page's program is made
+//! again only when the page's program, the selection or the style changes.
 
 use std::sync::Arc;
 
@@ -50,35 +50,50 @@ impl SelectionStyle {
     }
 }
 
-/// The document's program with the selection's contours, kept until something it shows
-/// changes.
+/// The pages' programs with the selection's contours, each kept until something it shows
+/// changes. Its storage stays: a steady frame allocates nothing.
 #[derive(Debug, Default)]
 pub(crate) struct SelectionOverlay {
-    /// The program's revision, the selection's revision and the style it was made for.
-    made_for: Option<(u64, u64, SelectionStyle)>,
-    /// What it made.
-    program: Option<Arc<Program>>,
+    /// What it made for each page shown: the page program's revision, the selection's revision
+    /// and the style, and the program.
+    made: Vec<((u64, u64, SelectionStyle), Arc<Program>)>,
+    /// The programs the viewports show, page after page.
+    shown: Vec<Arc<Program>>,
 }
 
 impl SelectionOverlay {
-    /// The program the viewports show: `program` with the contours of `selection` (whose
-    /// revision is `revision`) on top, in `style`; `program` itself when nothing is selected.
-    pub(crate) fn program(
+    /// The programs the viewports show: each of `pages` with the contours of the objects of
+    /// `selection` (whose revision is `revision`) it draws on top, in `style`; a page that draws
+    /// none of them as it is.
+    pub(crate) fn pages(
         &mut self,
-        program: &Arc<Program>,
+        pages: &[Arc<Program>],
         selection: &Selection,
         revision: u64,
         style: SelectionStyle,
-    ) -> Arc<Program> {
-        if selection.objects().is_empty() {
-            return Arc::clone(program);
+    ) -> &[Arc<Program>] {
+        let Self { made, shown } = self;
+        shown.clear();
+        for page in pages {
+            if selection.objects().is_empty() {
+                shown.push(Arc::clone(page));
+                continue;
+            }
+            let key = (page.revision(), revision, style);
+            let kept = made.iter().find(|(made_for, _)| *made_for == key);
+            let program = if let Some((_, program)) = kept {
+                Arc::clone(program)
+            } else {
+                let program =
+                    overlaid(page, selection, style).map_or_else(|| Arc::clone(page), Arc::new);
+                made.push((key, Arc::clone(&program)));
+                program
+            };
+            shown.push(program);
         }
-        let key = (program.revision(), revision, style);
-        if self.made_for != Some(key) || self.program.is_none() {
-            self.program = Some(Arc::new(overlaid(program, selection, style)));
-            self.made_for = Some(key);
-        }
-        Arc::clone(self.program.as_ref().expect("just made"))
+        // What no page shows any more goes.
+        made.retain(|(_, program)| shown.iter().any(|kept| Arc::ptr_eq(kept, program)));
+        shown
     }
 }
 
@@ -105,8 +120,8 @@ pub(crate) struct SelectionMarks {
 }
 
 impl SelectionMarks {
-    /// The marks of `document`'s selection, drawn by `program`.
-    pub(crate) fn of(&mut self, document: &Document, program: Option<&Program>) -> &[Mark] {
+    /// The marks of `document`'s selection, drawn by `pages`.
+    pub(crate) fn of(&mut self, document: &Document, pages: &[Arc<Program>]) -> &[Mark] {
         if self.made_for != Some(document.revision()) {
             self.made_for = Some(document.revision());
             self.marks.clear();
@@ -123,7 +138,7 @@ impl SelectionMarks {
                 let container =
                     kind == Some(group_object::KIND.id) || kind == Some(instance_object::KIND.id);
                 let bounds = container
-                    .then(|| program.and_then(|program| drawn_bounds(document, program, object)))
+                    .then(|| drawn_bounds(document, pages, object))
                     .flatten();
                 self.marks.push(Mark {
                     origin,
@@ -137,13 +152,13 @@ impl SelectionMarks {
     }
 }
 
-/// The world bounds of what `program` draws for the objects of `document`'s selection.
-pub(crate) fn selected_bounds(document: &Document, program: &Program) -> Option<Rect> {
+/// The world bounds of what `pages` draw for the objects of `document`'s selection.
+pub(crate) fn selected_bounds(document: &Document, pages: &[Arc<Program>]) -> Option<Rect> {
     document
         .selection()
         .objects()
         .iter()
-        .filter_map(|&object| drawn_bounds(document, program, object))
+        .filter_map(|&object| drawn_bounds(document, pages, object))
         .reduce(|a, b| {
             Rect::new(
                 Point::new(a.min.x.min(b.min.x), a.min.y.min(b.min.y)),
@@ -152,12 +167,12 @@ pub(crate) fn selected_bounds(document: &Document, program: &Program) -> Option<
         })
 }
 
-/// The world bounds of what `program` draws for `object`: its own draws (an instance's), and
+/// The world bounds of what `pages` draw for `object`: its own draws (an instance's), and
 /// those of the objects it holds (a group's members).
-fn drawn_bounds(document: &Document, program: &Program, object: NodeId) -> Option<Rect> {
+fn drawn_bounds(document: &Document, pages: &[Arc<Program>], object: NodeId) -> Option<Rect> {
     let graph = document.graph();
     let mut union: Option<Rect> = None;
-    for step in program.steps() {
+    for step in pages.iter().flat_map(|page| page.steps()) {
         let (drawn, bounds) = match step {
             Step::Draw(draw) => (draw.object, draw.outline.bounds()),
             Step::ViewStroke(stroke) => (stroke.object, stroke.geometry.bounds()),
@@ -191,8 +206,13 @@ fn contour(program: &Program, object: NodeId) -> Option<Arc<Contours>> {
     })
 }
 
-/// `program` with the contours of `selection` merged over its root.
-fn overlaid(program: &Program, selection: &Selection, style: SelectionStyle) -> Program {
+/// `program` with the contours of the objects of `selection` it draws merged over its root;
+/// `None` when it draws none of them.
+fn overlaid(program: &Program, selection: &Selection, style: SelectionStyle) -> Option<Program> {
+    let drawn = |object: &NodeId| contour(program, *object).is_some();
+    if !selection.objects().iter().any(drawn) {
+        return None;
+    }
     let mut steps = program.steps().to_vec();
     let mut layers = Vec::with_capacity(selection.objects().len() + 1);
     if let Some(root) = program.root() {
@@ -236,12 +256,15 @@ fn overlaid(program: &Program, selection: &Selection, style: SelectionStyle) -> 
         steps.push(Step::Merge(layers));
         Some(StepId(steps.len() - 1))
     };
-    Program::new(
-        program.page(),
-        program.size(),
-        program.background(),
-        steps,
-        root,
+    Some(
+        Program::new(
+            program.page(),
+            program.size(),
+            program.background(),
+            steps,
+            root,
+        )
+        .placed(program.position(), program.clip().is_some()),
     )
 }
 
@@ -302,11 +325,23 @@ mod tests {
             .collect()
     }
 
+    /// The page `program` as `overlay` shows it.
+    fn shown(
+        overlay: &mut SelectionOverlay,
+        program: &Arc<Program>,
+        selection: &Selection,
+        revision: u64,
+        style: SelectionStyle,
+    ) -> Arc<Program> {
+        let pages = overlay.pages(core::slice::from_ref(program), selection, revision, style);
+        Arc::clone(&pages[0])
+    }
+
     #[test]
     fn nothing_selected_shows_the_document_as_it_is() {
         let (program, _, _) = program();
         let mut overlay = SelectionOverlay::default();
-        let shown = overlay.program(&program, &Selection::default(), 0, style());
+        let shown = shown(&mut overlay, &program, &Selection::default(), 0, style());
         assert!(Arc::ptr_eq(&shown, &program));
     }
 
@@ -317,7 +352,7 @@ mod tests {
         selection.select(b);
         selection.select(a);
         let mut overlay = SelectionOverlay::default();
-        let shown = overlay.program(&program, &selection, 1, style());
+        let shown = shown(&mut overlay, &program, &selection, 1, style());
         let contours = strokes(&shown);
         assert_eq!(contours.len(), 2);
         // b first, thin and darker; a, active, on top.
@@ -349,13 +384,14 @@ mod tests {
         let mut selection = Selection::default();
         selection.select(a);
         let mut overlay = SelectionOverlay::default();
-        let first = overlay.program(&program, &selection, 1, style());
-        let again = overlay.program(&program, &selection, 1, style());
+        let first = shown(&mut overlay, &program, &selection, 1, style());
+        let again = shown(&mut overlay, &program, &selection, 1, style());
         assert!(Arc::ptr_eq(&first, &again));
         selection.select(b);
-        let other = overlay.program(&program, &selection, 2, style());
+        let other = shown(&mut overlay, &program, &selection, 2, style());
         assert!(!Arc::ptr_eq(&first, &other));
-        let restyled = overlay.program(
+        let restyled = shown(
+            &mut overlay,
             &program,
             &selection,
             2,
@@ -365,6 +401,8 @@ mod tests {
             },
         );
         assert!(!Arc::ptr_eq(&other, &restyled));
+        // Only what the page shows is kept.
+        assert_eq!(overlay.made.len(), 1);
     }
 
     #[test]
@@ -386,7 +424,9 @@ mod tests {
         let mut evaluator = Evaluator::new();
         let program = Arc::clone(&evaluator.programs(&document)[0]);
         let mut marks = SelectionMarks::default();
-        let made = marks.of(&document, Some(&program)).to_vec();
+        let made = marks
+            .of(&document, core::slice::from_ref(&program))
+            .to_vec();
         assert_eq!(made.len(), 2);
         // The child: at its place, a line to its parent, no bounds.
         assert!((made[0].origin - Point::new(80.0, 60.0)).length() < 1e-9);
@@ -401,7 +441,7 @@ mod tests {
         );
         // Made again only when the document changes.
         let revision = document.revision();
-        marks.of(&document, Some(&program));
+        marks.of(&document, core::slice::from_ref(&program));
         assert_eq!(marks.made_for, Some(revision));
     }
 
@@ -413,8 +453,13 @@ mod tests {
         selection.select(a);
         let mut overlay = SelectionOverlay::default();
         assert_eq!(
-            strokes(&overlay.program(&program, &selection, 1, style())).len(),
+            strokes(&shown(&mut overlay, &program, &selection, 1, style())).len(),
             1
         );
+        // A page that draws none of the selected objects is shown as it is.
+        let mut elsewhere = Selection::default();
+        elsewhere.select(NodeId(u64::MAX));
+        let shown = shown(&mut overlay, &program, &elsewhere, 2, style());
+        assert!(Arc::ptr_eq(&shown, &program));
     }
 }

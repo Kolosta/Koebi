@@ -29,12 +29,16 @@ pub(crate) struct Drawn {
     pub(crate) bounds: Rect,
     /// The object it paints.
     pub(crate) object: NodeId,
+    /// The bounds of the page that clips it: outside, it shows nothing.
+    pub(crate) clip: Option<Rect>,
 }
 
 impl Drawn {
-    /// Whether `point` lies in the outline, or within `reach` of its edges (document units).
+    /// Whether `point` lies in the outline, or within `reach` of its edges (document units),
+    /// inside the page that clips it.
     fn hit(&self, point: Point, reach: f64) -> bool {
         self.bounds.inflated(reach).contains(point)
+            && self.clip.is_none_or(|clip| clip.contains(point))
             && (self.outline.contains(point, self.rule)
                 || (reach > 0.0
                     && self
@@ -190,6 +194,7 @@ mod tests {
             rule: FillRule::NonZero,
             bounds,
             object: NodeId(object),
+            clip: None,
         }
     }
 
@@ -210,6 +215,7 @@ mod tests {
                 rule: FillRule::EvenOdd,
                 bounds: Rect::new(Point::new(10.0, 70.0), Point::new(30.0, 90.0)),
                 object: NodeId(4),
+                clip: None,
             }
         };
         let drawn = vec![

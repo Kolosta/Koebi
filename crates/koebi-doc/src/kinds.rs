@@ -122,7 +122,7 @@ pub mod document {
     };
 }
 
-/// A page: a size, a background, and its content.
+/// A page: a size, a background, and its content, at a place in the world.
 pub mod page {
     use super::*;
     kind!(Page);
@@ -132,6 +132,10 @@ pub mod page {
     pub const BACKGROUND: In<Page, LinearRgba> = In::new(1);
     /// Its content: its stack, a Merge.
     pub const CONTENT: In<Page, Layer> = In::new(2);
+    /// Its top left corner in the world: the origin when made.
+    pub const POSITION: In<Page, Vector> = In::new(3);
+    /// Whether its content shows only inside it.
+    pub const CLIP: In<Page, bool> = In::new(4);
     /// The page, for the document.
     pub const PAGE: Out<Page, Layer> = Out::new(0);
     /// Its definition.
@@ -146,6 +150,12 @@ pub mod page {
                 .pass_through(),
             BACKGROUND.decl("Background").initial(WHITE).pass_through(),
             CONTENT.decl("Content"),
+            POSITION
+                .decl("Position")
+                .quantity(Quantity::Length)
+                .initial(Initial::Vector(0.0, 0.0))
+                .pass_through(),
+            CLIP.decl("Clip").initial(Initial::Bool(false)),
         ],
         outputs: &[PAGE.decl("Page")],
     };

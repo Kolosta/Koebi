@@ -31,8 +31,12 @@ use crate::value::{BlendMode, Socket, SocketType, SocketValue};
 use crate::{Graph, kinds};
 
 /// The version of the graph's records this code writes. Older records are migrated as they are
-/// read (none yet: version 1 is the first).
-pub(super) const GRAPH_FORMAT: u64 = 1;
+/// read.
+///
+/// - **1:** the first.
+/// - **2:** pages have a `Position` and a `Clip` input. A page of format 1 lacks them and takes
+///   their initial values, the origin and no clipping, which is what it meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 2;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -45,7 +49,7 @@ pub(super) struct Migration {
     pub(super) apply: fn(&Record<'_>) -> RecordWriter,
 }
 
-/// Every migration, in format order. None yet: format 1 is the first.
+/// Every migration, in format order. None yet: format 2 only added inputs.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by

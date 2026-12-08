@@ -592,6 +592,7 @@ msgid "No stroke"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/gallery/typography.rs
 msgid "Width"
@@ -710,6 +711,77 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Keeps the transform along the y axis of the orientation, or frees it."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "A4 Landscape"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "A4 Portrait"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1920 × 1080 px"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1280 × 720 px"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Square, 1080 × 1080 px"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1080 × 1350 px"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Move page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Whole Page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Zone…"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Custom…"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Define Preview"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Clip Contents to Page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "New Page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize page"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Height"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
@@ -844,18 +916,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/zone.rs
 msgid "Preview zone"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Whole Page"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Zone…"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Define Preview"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs

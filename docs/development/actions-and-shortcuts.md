@@ -228,6 +228,31 @@ A Viewport's top bar holds, after the editor type (`editors/viewport/header.rs`)
 The mode, the chips, the orientation, the pivot and snapping change the session, which every
 Viewport shares; the overlays belong to this Viewport.
 
+## Pages in the Viewport
+
+Pages lie side by side in the world (`koebi_doc::ops::add_page` places a new one right of the
+last, `PAGE_GAP` apart, named *Page N*). A Viewport draws each page's frame
+(`viewport.page.border`) and, with several pages, the active one's in its own color
+(`viewport.page.border-active`) with its name brighter (`viewport.page-name.color-active`).
+Each name lies above its page's top left corner (`editors/viewport/pages.rs`):
+
+- **A press** makes its page the active one, where new objects go: a step of the history,
+  like a selection (*Activate page*).
+- **A drag** moves the page with what its stack holds (`ops::move_page`, *Move page*, one undo
+  step). It is an operation: Escape, Delete or the right button put the page back.
+- **A double click** turns the name into a field: Enter renames the page (*Rename*), Escape
+  leaves it.
+- **A right click** opens the Page menu: *Define Preview* ▸ *Whole Page* (this page) or
+  *Zone…* (the zone tool, from this page's middle); *Rename*; *Resize* ▸ A4 landscape and
+  portrait, 1920 × 1080, 1280 × 720, 1080 × 1080 and 1080 × 1350 px, or *Custom…*, a popup
+  of the width and height whose changes are one undo step until it closes; *Clip Contents to
+  Page* (`ops::set_page_clip`: what lies outside the page is hidden and cannot be picked);
+  *New Page*, which becomes the active page.
+
+Names take the presses over them: the tools, the transforms, the 2D cursor, the snap pie and
+the canvas's context menu leave them alone (`tools::Blocked`). Fit Document and the first
+frame show every page with room for the names above them; Reset View shows the active page.
+
 ## Wrapped drags
 
 A drag that must not stop at an edge (a pan, a transform, a drag of handles) wraps its cursor

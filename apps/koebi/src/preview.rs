@@ -77,14 +77,14 @@ pub(crate) fn rgba8(texels: &[[u16; 4]]) -> Vec<u8> {
     out
 }
 
-/// A preview a window's next frame draws: the view of the zone, the page's program, and the
-/// readback once recorded.
+/// A preview a window's next frame draws: the view of the zone, the programs of the pages it
+/// shows, and the readback once recorded.
 #[derive(Debug)]
 pub(crate) struct PreviewRequest {
     /// The zone's view.
     pub(crate) view: View,
-    /// The program of the page it shows.
-    pub(crate) program: std::sync::Arc<Program>,
+    /// The programs of the pages it shows.
+    pub(crate) pages: Vec<std::sync::Arc<Program>>,
     /// The drawing and its copy, once a frame recorded them.
     pub(crate) readback: Option<Readback>,
     /// The drawing could not be recorded: the file is saved without a new preview.
@@ -111,8 +111,8 @@ impl std::fmt::Debug for Readback {
 }
 
 impl Readback {
-    /// Records into `encoder` the drawing of `program` through `view` and the copy of its
-    /// pixels to the host.
+    /// Records into `encoder` the drawing of `pages` through `view` and the copy of its pixels
+    /// to the host.
     ///
     /// # Errors
     ///
@@ -121,11 +121,11 @@ impl Readback {
         device: &Device,
         encoder: &mut CommandEncoder<'_>,
         canvas: &mut Canvas,
-        program: &Program,
+        pages: &[std::sync::Arc<Program>],
         view: &View,
     ) -> koebi_gpu::Result<Self> {
         let mut target = ViewTarget::new(device, view.extent)?;
-        canvas.render(encoder, &mut target, program, view)?;
+        canvas.render_pages(encoder, &mut target, pages, view)?;
         let texels = u64::from(view.extent.width) * u64::from(view.extent.height);
         let buffer = device.create_buffer(&BufferDesc {
             label: "preview readback",
@@ -222,13 +222,13 @@ mod tests {
             return;
         };
         let mut document = crate::document::DocumentState::new();
-        let (zone, program) = document.preview_zone().expect("the first page");
+        let (zone, pages) = document.preview_zone().expect("the first page");
         let view = view_of(zone).expect("a view");
         let mut canvas = Canvas::new(&gpu.device).expect("a canvas");
         let readback = gpu
             .device
             .submit_and_wait(|encoder| {
-                Readback::record(&gpu.device, encoder, &mut canvas, &program, &view)
+                Readback::record(&gpu.device, encoder, &mut canvas, &pages, &view)
             })
             .expect("submitted")
             .expect("recorded");

@@ -15,6 +15,8 @@
 //! - **The header** ([`header`]): the mode, the fill and stroke chips, Transform Orientation,
 //!   Pivot Point, snapping, and the overlays (the grid, the selection's origins and lines,
 //!   each ruler ([`rulers`]) and their unit, the 2D cursor).
+//! - **The pages** ([`pages`]): each one's frame and name, the active page's in their own
+//!   color; a name activates, moves, renames its page and opens the Page menu.
 
 use std::time::Duration;
 
@@ -38,7 +40,7 @@ use koebi_workspace::EditorId;
 use crate::canvas::CanvasViews;
 use crate::selection::Mark;
 use crate::tools::palette::{self, PaletteStyle};
-use crate::tools::{self, CanvasInput, Tool, ToolMemory, ToolStyle};
+use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
 use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_ui::NumberField;
 use modal::{Done, End, Kind, Modal, ModalStyle};
@@ -51,12 +53,14 @@ use crate::transform::{self, Change};
 
 pub(crate) mod header;
 pub(crate) mod modal;
+mod pages;
 mod rulers;
 pub(crate) mod snap_pie;
 mod zone;
 
 use koebi_doc::file::PreviewZone;
 use koebi_doc::{Mode, Session};
+use pages::{PageStyle, Pages};
 use rulers::{RulerStyle, Units};
 pub(crate) use zone::{ACTIONS as ZONE_ACTIONS, PREVIEW_ZONE};
 use zone::{ZoneStyle, ZoneTool};
@@ -321,7 +325,8 @@ struct Style {
     canvas: Color,
     /// The dots of the canvas grid.
     dots: DotGrid,
-    page_border: Color,
+    /// The pages' frames and names.
+    pages: PageStyle,
     origin: Color,
     rulers: RulerStyle,
     zoom_step: f64,
@@ -368,7 +373,7 @@ impl Style {
                 size: design.get(component::VIEWPORT_GRID_DOT_SIZE).max(1.0),
                 color: design.get(component::VIEWPORT_GRID_COLOR),
             },
-            page_border: design.get(component::VIEWPORT_PAGE_BORDER),
+            pages: PageStyle::resolve(design),
             origin: design.get(component::VIEWPORT_ORIGIN_OUTLINE),
             rulers: RulerStyle {
                 size: design.get(component::VIEWPORT_RULER_SIZE),
@@ -526,6 +531,8 @@ pub(crate) struct View {
     pie: PieState,
     /// A placement of the 2D cursor under any tool (Shift+right button) in progress.
     placing: Option<Placing>,
+    /// The pages' names, their menu and what they do.
+    pages: Pages,
 }
 
 impl Default for View {
@@ -550,6 +557,7 @@ impl Default for View {
             tools: ToolMemory::default(),
             pie: PieState::new(),
             placing: None,
+            pages: Pages::default(),
         }
     }
 }
@@ -605,6 +613,22 @@ impl View {
         (fit.is_finite() && fit > 0.0).then(|| Camera {
             center: bounds.center(),
             zoom: fit.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1),
+        })
+    }
+
+    /// The camera fitting pages of `bounds` in `area` with a margin, and `room` logical pixels
+    /// more above them, for their names.
+    fn fitted_pages(area: Rect, bounds: koebi_geom::Rect, room: f32) -> Option<Camera> {
+        let below = Rect::from_min_max(
+            Vec2::new(area.min.x, (area.min.y + room).min(area.max.y)),
+            area.max,
+        );
+        let camera = Self::fitted(below, bounds)?;
+        // The pages lie in the middle of the area below the names.
+        let shift = Vector::new(0.0, f64::from(room) * 0.5) * (1.0 / camera.zoom);
+        Some(Camera {
+            center: camera.center - shift,
+            ..camera
         })
     }
 
@@ -698,18 +722,19 @@ pub(crate) fn top_bar(
     header::show(ui, id, view, bar, edited);
 }
 
-/// What a viewport shows besides its own state: the document's page, and the window's views.
+/// What a viewport shows besides its own state: the document's pages, and the window's views.
 pub(crate) struct Shown<'a> {
     /// The viewport.
     pub(crate) editor: EditorId,
-    /// The document's first page, in document units, if it has one.
+    /// The document's active page, in document units, if it has one.
     pub(crate) page: Option<koebi_geom::Rect>,
     /// The document's generation: another document is framed anew.
     pub(crate) generation: u64,
     /// The session: its mode's and tool's keys apply over the canvas, and tools edit it.
     pub(crate) session: &'a mut Session,
-    /// The document's program, without the selection: what box selections test.
-    pub(crate) program: Option<std::sync::Arc<koebi_doc::eval::Program>>,
+    /// The programs of the document's pages, without the selection: what box selections and
+    /// snapping test, and where the pages' frames lie.
+    pub(crate) pages: &'a [std::sync::Arc<koebi_doc::eval::Program>],
     /// The selection's origins, parent lines and bounds, drawn in every viewport.
     pub(crate) marks: &'a [Mark],
     /// What the document's preview shows.
@@ -742,7 +767,8 @@ pub(crate) fn show(
         view.motion = None;
     }
     if !view.framed
-        && let Some(camera) = shown.page.and_then(|page| View::fitted(area, page))
+        && let Some(camera) = all_pages(shown.pages)
+            .and_then(|pages| View::fitted_pages(area, pages, style.pages.room()))
     {
         view.camera = camera;
         view.framed = true;
@@ -768,6 +794,11 @@ pub(crate) fn show(
             // Everything over the canvas lies in the tool's zone, so that its keys apply there:
             // its input, the canvas, what it draws over the canvas, the palette.
             let mut content = |ui: &mut Ui<'_>| {
+                // What the pages' names may do: nothing while another gesture holds the canvas.
+                let idle = !tool.is_editing()
+                    && view.modal.is_none()
+                    && view.placing.is_none()
+                    && !view.pie.is_open();
                 let camera = view.camera;
                 let to_document = move |point: Vec2| camera.document(area, point);
                 let to_screen = move |point: Point| camera.screen(area, point);
@@ -798,10 +829,15 @@ pub(crate) fn show(
                         modal.update(ui, shown.session, area, &to_document, &to_screen, snap_view);
                     ended(view, end, shown.session);
                 } else {
-                    handle_input(ui, rect, area, view, &style, shown.page);
+                    let framed = (shown.page, all_pages(shown.pages));
+                    handle_input(ui, rect, area, view, &style, framed);
                     snap(ui, area, palette_rect, view, &style, &mut shown);
                     // A transform takes its keys from the frame it starts.
-                    view.modal = start_transform(ui, area, palette_rect, &mut shown);
+                    let blocked = Blocked {
+                        palette: palette_rect,
+                        names: &view.pages.names,
+                    };
+                    view.modal = start_transform(ui, area, blocked, &mut shown);
                     if let Some(modal) = &mut view.modal {
                         let end = modal.update(
                             ui,
@@ -834,6 +870,11 @@ pub(crate) fn show(
                     let cursor = shown.session.context().cursor;
                     let center = view.to_screen_f32(area, cursor.position);
                     cursor_2d::draw(ui.scene(), style.cursor, &cursor, center);
+                }
+                match pages::show(ui, id, area, view, &style.pages, &mut shown, idle) {
+                    Some(pages::Defined::Preview(zone)) => chosen = Some(zone),
+                    Some(pages::Defined::Zone(page)) => tool.start_on(shown.zone, page),
+                    None => {}
                 }
                 if let Some(placing) = &view.placing {
                     placing.draw(ui.scene(), style.modal.snap(), &to_screen);
@@ -874,7 +915,8 @@ pub(crate) fn show(
             }
         }
         if chosen.is_none() {
-            chosen = tool.menu(ui, id, area, shown.window, shown.page, shown.zone);
+            let names = &view.pages.names;
+            chosen = tool.menu(ui, id, area, names, shown.window, shown.page, shown.zone);
         }
         // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
         if let Some(grip) = view.grip {
@@ -891,12 +933,7 @@ fn around(view: &View, style: &Style, shown: &Shown<'_>) -> Around {
     let increment = shown.session.context().snapping.move_increment;
     Around {
         grid: grid_spacing(&style.dots, view.camera.zoom).unwrap_or(increment),
-        bounds: shown
-            .program
-            .as_deref()
-            .and_then(|program| {
-                crate::selection::selected_bounds(shown.session.document(), program)
-            })
+        bounds: crate::selection::selected_bounds(shown.session.document(), shown.pages)
             .map(|bounds| bounds.min.midpoint(bounds.max)),
         page: shown.page.map_or(Point::ORIGIN, |page| page.min),
     }
@@ -907,7 +944,7 @@ fn around(view: &View, style: &Style, shown: &Shown<'_>) -> Around {
 fn snap(
     ui: &mut Ui<'_>,
     area: Rect,
-    blocked: Rect,
+    palette: Rect,
     view: &mut View,
     style: &Style,
     shown: &mut Shown<'_>,
@@ -918,6 +955,10 @@ fn snap(
             snap.run(shown.session, around);
         }
     }
+    let blocked = Blocked {
+        palette,
+        names: &view.pages.names,
+    };
     if ui.triggered(&SNAP_PIE)
         && let Some(pointer) = ui
             .pointer()
@@ -933,12 +974,16 @@ fn snap(
 fn place_cursor(
     ui: &mut Ui<'_>,
     area: Rect,
-    blocked: Rect,
+    palette: Rect,
     view: &mut View,
     shown: &mut Shown<'_>,
     to_document: &dyn Fn(Vec2) -> Point,
     snap_view: SnapView,
 ) {
+    let blocked = Blocked {
+        palette,
+        names: &view.pages.names,
+    };
     if view.placing.is_none()
         && view.modal.is_none()
         && !view.pie.is_open()
@@ -947,7 +992,7 @@ fn place_cursor(
             .button_press_position(PointerButton::Secondary)
             .is_some_and(|at| area.contains(at) && !blocked.contains(at))
     {
-        view.placing = Some(Placing::new(shown.program.as_deref()));
+        view.placing = Some(Placing::new(shown.pages));
     }
     let Some(placing) = &mut view.placing else {
         return;
@@ -1152,7 +1197,7 @@ fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
 fn start_transform(
     ui: &mut Ui<'_>,
     area: Rect,
-    palette: Rect,
+    blocked: Blocked<'_>,
     shown: &mut Shown<'_>,
 ) -> Option<Modal> {
     let kind = [
@@ -1164,11 +1209,8 @@ fn start_transform(
     .find_map(|(action, kind)| ui.triggered(action).then_some(kind))?;
     let at = ui
         .pointer()
-        .filter(|at| area.contains(*at) && !palette.contains(*at) && ui.pointer_is_free())?;
-    let bounds = shown
-        .program
-        .as_deref()
-        .and_then(|program| crate::selection::selected_bounds(shown.session.document(), program))
+        .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())?;
+    let bounds = crate::selection::selected_bounds(shown.session.document(), shown.pages)
         .map(|bounds| bounds.min.midpoint(bounds.max));
     Modal::begin(
         kind,
@@ -1176,7 +1218,7 @@ fn start_transform(
         tools::owner(shown.editor),
         at,
         bounds,
-        shown.program.as_deref(),
+        shown.pages,
     )
 }
 
@@ -1212,7 +1254,10 @@ fn use_tool(
     let mut canvas = CanvasInput {
         editor: shown.editor,
         area,
-        blocked: palette,
+        blocked: Blocked {
+            palette,
+            names: &view.pages.names,
+        },
         pixel_at: &pixel_at,
         to_document: &to_document,
         to_screen: &to_screen,
@@ -1222,7 +1267,7 @@ fn use_tool(
             box_border: style.box_border,
             snap: style.modal.snap(),
         },
-        program: shown.program.as_deref(),
+        pages: shown.pages,
         snap: SnapView {
             reach: f64::from(style.snap_reach) / camera.zoom,
             grid: grid_spacing(&style.dots, camera.zoom),
@@ -1257,14 +1302,17 @@ fn pan_length(amount: Amount, step: f64) -> f64 {
     }
 }
 
+/// The canvas's navigation and view actions. `framed` holds the active page and the bounds of
+/// all pages, in document units: what Reset View and Fit Document show.
 fn handle_input(
     ui: &mut Ui<'_>,
     rect: Rect,
     area: Rect,
     view: &mut View,
     style: &Style,
-    page: Option<koebi_geom::Rect>,
+    framed: (Option<koebi_geom::Rect>, Option<koebi_geom::Rect>),
 ) {
+    let (page, all) = framed;
     let input = ui.input();
     let pointer = ui.pointer();
     let now = input.time();
@@ -1346,7 +1394,7 @@ fn handle_input(
     }
     if (ui.triggered(&FIT_DOCUMENT) || ui.triggered(&FRAME_SELECTED))
         // Without a selection yet, Frame Selected frames the document.
-        && let Some(camera) = page.and_then(|page| View::fitted(area, page))
+        && let Some(camera) = all.and_then(|all| View::fitted_pages(area, all, style.pages.room()))
     {
         view.move_to(camera, now);
     }
@@ -1392,18 +1440,11 @@ fn draw_canvas(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, shown: &
     {
         scene.push_image(&ImagePrimitive::new(image, snapped));
     }
-    // The page's edge, and a mark at the origin.
-    if let Some(page) = shown.page {
-        let page = Rect::from_min_max(
-            view.to_screen_f32(area, page.min),
-            view.to_screen_f32(area, page.max),
-        );
-        scene.push_rect(
-            &RectPrimitive::new(page, Color::TRANSPARENT).with_border(1.0, style.page_border),
-        );
-    }
+    // The pages' frames, and a mark at the origin.
+    let active = pages::active(&*shown);
+    pages::draw_frames(ui, area, view.camera, &style.pages, shown.pages, active);
     let origin = view.to_screen_f32(area, Point::ORIGIN);
-    scene.push_rect(
+    ui.scene().push_rect(
         &RectPrimitive::new(
             Rect::from_center_size(origin, Vec2::splat(9.0)),
             Color::TRANSPARENT,
@@ -1411,6 +1452,14 @@ fn draw_canvas(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, shown: &
         .with_corner_radius(4.5)
         .with_border(1.5, style.origin),
     );
+}
+
+/// The bounds of all `pages`, in document units: what Fit Document shows.
+fn all_pages(pages: &[std::sync::Arc<koebi_doc::eval::Program>]) -> Option<koebi_geom::Rect> {
+    pages
+        .iter()
+        .map(|page| page.bounds())
+        .reduce(koebi_geom::Rect::union)
 }
 
 #[cfg(test)]

@@ -27,6 +27,8 @@ fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
 /// group, a collection.
 fn version_1() -> DocumentFile {
     let (mut doc, page) = ops::new_document().expect("a document");
+    // Pages were named after their kind then.
+    ops::rename(&mut doc, page.page, "Page").expect("renamed");
     let square = ops::add_shape(
         &mut doc,
         page.stack,
@@ -75,19 +77,52 @@ fn version_1() -> DocumentFile {
     }
 }
 
+/// The document of the version 2 sample: version 1's, and a second page, renamed, moved below
+/// the first with a shape, its content clipped, which the preview shows.
+fn version_2() -> DocumentFile {
+    let mut sample = version_1();
+    let doc = &mut sample.document;
+    let page = ops::add_page(doc).expect("a page");
+    ops::add_shape(doc, page.stack, Shape::Ellipse(Vector::new(30.0, 30.0))).expect("a shape");
+    ops::rename(doc, page.page, "Back").expect("renamed");
+    ops::move_page(doc, page.page, Vector::new(0.0, 250.0)).expect("moved");
+    ops::set_page_clip(doc, page.page, true).expect("clipped");
+    doc.reset_history();
+    sample.meta.name = "Version 2".into();
+    sample.zone = PreviewZone::Page(page.page);
+    sample
+}
+
+/// Each kept sample, the document it holds, and whether it is the current version's.
+fn kept() -> [(&'static str, DocumentFile, bool); 2] {
+    [
+        ("version-1.koebi", version_1(), false),
+        ("version-2.koebi", version_2(), true),
+    ]
+}
+
 #[test]
 fn every_kept_version_opens_to_its_document() {
-    let path = sample("version-1.koebi");
-    let expected = version_1();
-    if !path.exists() && std::env::var_os("KOEBI_BLESS").is_some() {
-        std::fs::write(&path, file::write(&expected)).expect("the sample written");
+    for (name, expected, current) in kept() {
+        let path = sample(name);
+        if current && !path.exists() && std::env::var_os("KOEBI_BLESS").is_some() {
+            std::fs::write(&path, file::write(&expected)).expect("the sample written");
+        }
+        let bytes = std::fs::read(&path).unwrap_or_else(|_| {
+            panic!("tests/files/{name} (KOEBI_BLESS=1 writes the current one)")
+        });
+        let (opened, issues) = file::read(&bytes).expect("the sample opens");
+        assert_eq!(issues, [], "{name}: {issues:?}");
+        assert_eq!(
+            opened.document.content(),
+            expected.document.content(),
+            "{name}"
+        );
+        assert_eq!(opened.meta, expected.meta, "{name}");
+        assert_eq!(opened.zone, expected.zone, "{name}");
+        if current {
+            // The current format's sample, written again, gives the same bytes.
+            assert_eq!(file::write(&opened), bytes, "{name}");
+        }
     }
-    let bytes =
-        std::fs::read(&path).expect("tests/files/version-1.koebi (KOEBI_BLESS=1 writes it)");
-    let (opened, issues) = file::read(&bytes).expect("the sample opens");
-    assert_eq!(issues, [], "{issues:?}");
-    assert_eq!(opened.document.content(), expected.document.content());
-    assert_eq!(opened.meta, expected.meta);
-    // While version 1 is the current format, writing it again gives the same bytes.
-    assert_eq!(file::write(&opened), bytes);
 }

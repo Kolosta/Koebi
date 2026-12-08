@@ -221,14 +221,23 @@ fn draw(
     }
 }
 
-/// What [`crate::Canvas::render`] draws for `program` seen by `view`, computed on the CPU from
-/// cells prepared anew: the view's pixels, row by row from the top left, in linear light,
+/// What [`crate::Canvas::render`] draws for `program` seen by `view`, as [`render_pages`] does
+/// for one page.
+pub fn render(program: &koebi_doc::eval::Program, view: &crate::View) -> Vec<[f32; 4]> {
+    render_pages(core::slice::from_ref(program), view)
+}
+
+/// What [`crate::Canvas::render_pages`] draws for `pages` seen by `view`, computed on the CPU
+/// from cells prepared anew: the view's pixels, row by row from the top left, in linear light,
 /// premultiplied, each store rounded to half precision as the GPU's targets are. The frame's
 /// script runs on a stack of images: layers drawn over the top one, each pixel covered by
 /// [`coverage`], groups composited onto the one below by the W3C formulas the shader uses
 /// (`blend.rs`). A view showing more than a canvas holds
 /// draws what fits.
-pub fn render(program: &koebi_doc::eval::Program, view: &crate::View) -> Vec<[f32; 4]> {
+pub fn render_pages<P: std::borrow::Borrow<koebi_doc::eval::Program>>(
+    pages: &[P],
+    view: &crate::View,
+) -> Vec<[f32; 4]> {
     use crate::frame::Op;
     let mut store = crate::store::CellStore::default();
     store.begin();
@@ -236,7 +245,7 @@ pub fn render(program: &koebi_doc::eval::Program, view: &crate::View) -> Vec<[f3
     strokes.begin();
     let mut frame = crate::frame::Frame::default();
     // What fits is drawn: the canvas fails instead, which tests see.
-    let _ = frame.build(program, view, &mut store, &mut strokes);
+    let _ = frame.build(pages, view, &mut store, &mut strokes);
     let data = store.data();
     let (width, height) = (view.extent.width, view.extent.height);
     let pixels = (width as usize) * (height as usize);

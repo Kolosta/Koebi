@@ -606,6 +606,7 @@ msgid "No stroke"
 msgstr "Sans contour"
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/gallery/typography.rs
 msgid "Width"
@@ -735,6 +736,77 @@ msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr ""
 "Garde la transformation le long de l'axe y de l'orientation, "
 "ou la libère."
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "A4 Landscape"
+msgstr "A4 paysage"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "A4 Portrait"
+msgstr "A4 portrait"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1920 × 1080 px"
+msgstr "1920 × 1080 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1280 × 720 px"
+msgstr "1280 × 720 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Square, 1080 × 1080 px"
+msgstr "Carré, 1080 × 1080 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "1080 × 1350 px"
+msgstr "1080 × 1350 px"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Move page"
+msgstr "Déplacer la page"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr "Renommer"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Whole Page"
+msgstr "Page entière"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Zone…"
+msgstr "Zone…"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Custom…"
+msgstr "Personnalisée…"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/editors/viewport/zone.rs
+msgid "Define Preview"
+msgstr "Définir l'aperçu"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize"
+msgstr "Redimensionner"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Clip Contents to Page"
+msgstr "Rogner le contenu à la page"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "New Page"
+msgstr "Nouvelle page"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize page"
+msgstr "Redimensionner la page"
+
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Height"
+msgstr "Hauteur"
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Follow Document"
@@ -879,18 +951,6 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/zone.rs
 msgid "Preview zone"
 msgstr "Zone d'aperçu"
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Whole Page"
-msgstr "Page entière"
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Zone…"
-msgstr "Zone…"
-
-#: apps/koebi/src/editors/viewport/zone.rs
-msgid "Define Preview"
-msgstr "Définir l'aperçu"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"

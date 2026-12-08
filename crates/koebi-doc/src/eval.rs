@@ -16,9 +16,12 @@
 //! - **Layers** are a tree of draws, merges, blends and masks in world coordinates; a page's
 //!   program flattens it into a DAG of steps, a layer shared by two consumers (an object used as
 //!   a mask elsewhere) becoming one step.
-//! - **Programs** are shared ([`Arc`]) and named by a revision: a page whose layers, size and
-//!   background did not change keeps its program, revision included, without flattening it
-//!   again, so the canvas sees at once that it has nothing to draw again.
+//! - **Programs** are shared ([`Arc`]) and named by a revision: a page whose layers, size,
+//!   background, position and clipping did not change keeps its program, revision included,
+//!   without flattening it again, so the canvas sees at once that it has nothing to draw again.
+//! - **Pages** lie at their position in the world, where their content is too: moving a page
+//!   moves its objects ([`crate::ops::move_page`]). A page that clips its content shows it
+//!   through a mask of its bounds.
 //! - **Visibility:** an object hidden by itself or by a collection draws nothing.
 //! - **Strokes in pixels** ([`StrokeUnits::Viewport`]) are not outlined here: their step,
 //!   [`ViewStroke`], carries the geometry placed in the world and the style in pixels, and the
@@ -351,6 +354,8 @@ pub struct Program {
     page: NodeId,
     size: Vector,
     background: LinearRgba,
+    position: Vector,
+    clip: bool,
     steps: Vec<Step>,
     root: Option<StepId>,
 }
@@ -361,7 +366,8 @@ static REVISIONS: AtomicU64 = AtomicU64::new(1);
 impl Program {
     /// The program of page `page` of `size` over `background`: `steps`, each after those it
     /// reads, and the step of the whole page (`None` when it draws nothing). It takes a new
-    /// revision.
+    /// revision. The page lies at the origin and does not clip; [`Program::placed`] says
+    /// otherwise.
     pub fn new(
         page: NodeId,
         size: Vector,
@@ -374,9 +380,21 @@ impl Program {
             page,
             size,
             background,
+            position: Vector::ZERO,
+            clip: false,
             steps,
             root,
         }
+    }
+
+    /// The same program, its page's top left corner at `position` in the world, its content
+    /// shown only inside the page when `clip` is on (the steps already mask it: this says
+    /// where, for picking).
+    #[must_use]
+    pub const fn placed(mut self, position: Vector, clip: bool) -> Self {
+        self.position = position;
+        self.clip = clip;
+        self
     }
 
     /// What names this program: no other program made in the process shares it.
@@ -399,6 +417,21 @@ impl Program {
         self.background
     }
 
+    /// The page's top left corner in the world.
+    pub fn position(&self) -> Vector {
+        self.position
+    }
+
+    /// The page in the world: its position and size.
+    pub fn bounds(&self) -> Rect {
+        page_bounds(self.position, self.size)
+    }
+
+    /// The page's bounds when its content shows only inside them.
+    pub fn clip(&self) -> Option<Rect> {
+        self.clip.then(|| self.bounds())
+    }
+
     /// The steps, each after those it reads.
     pub fn steps(&self) -> &[Step] {
         &self.steps
@@ -415,6 +448,8 @@ impl PartialEq for Program {
         self.page == other.page
             && self.size == other.size
             && self.background == other.background
+            && self.position == other.position
+            && self.clip == other.clip
             && self.steps == other.steps
             && self.root == other.root
     }
@@ -664,6 +699,14 @@ impl Evaluator {
             Out::Value(Value::Color(color)) => color,
             _ => LinearRgba::new(1.0, 1.0, 1.0, 1.0),
         };
+        let position = match self.input(context, node, page::POSITION.index()) {
+            Out::Value(Value::Vector(position)) => position,
+            _ => Vector::ZERO,
+        };
+        let clip = matches!(
+            self.input(context, node, page::CLIP.index()),
+            Out::Value(Value::Bool(true))
+        );
         let layer = match self.pull(context, node, page::PAGE.index()).0 {
             Out::Layer(layer) => Some(layer),
             _ => None,
@@ -671,6 +714,8 @@ impl Evaluator {
         if let Some(last) = self.pages.get(&node)
             && last.size == size
             && last.background == background
+            && last.position == position
+            && last.clip == clip
             && match (&last.layer, &layer) {
                 (Some(old), Some(new)) => Arc::ptr_eq(old, new),
                 (None, None) => true,
@@ -683,17 +728,32 @@ impl Evaluator {
         let mut steps = Vec::with_capacity(self.steps_hint);
         let mut seen = IdMap::default();
         seen.reserve(self.steps_hint * 2);
-        let root = layer
+        let mut root = layer
             .as_ref()
             .and_then(|layer| flatten(layer, &mut steps, &mut seen, &mut self.generated));
+        if clip && let Some(content) = root {
+            // Shown only inside the page.
+            steps.push(Step::Mask {
+                content,
+                coverage: StepCoverage::Outline {
+                    outline: Arc::new(Path::rectangle(page_bounds(position, size)).contours()),
+                    rule: FillRule::NonZero,
+                },
+                invert: false,
+            });
+            root = Some(StepId(steps.len() - 1));
+        }
         self.steps_hint = steps.len();
-        let program = Arc::new(Program::new(node, size, background, steps, root));
+        let program =
+            Arc::new(Program::new(node, size, background, steps, root).placed(position, clip));
         self.pages.insert(
             node,
             PageProgram {
                 layer,
                 size,
                 background,
+                position,
+                clip,
                 program: Arc::clone(&program),
             },
         );
@@ -1768,7 +1828,17 @@ struct PageProgram {
     layer: Option<Arc<LayerValue>>,
     size: Vector,
     background: LinearRgba,
+    position: Vector,
+    clip: bool,
     program: Arc<Program>,
+}
+
+/// A page of `size` whose top left corner is at `position`.
+fn page_bounds(position: Vector, size: Vector) -> Rect {
+    Rect::new(
+        Point::new(position.x, position.y),
+        Point::new(position.x + size.x, position.y + size.y),
+    )
 }
 
 /// `layer` with every outline moved by `transform`, through `placed`, its draws given to
