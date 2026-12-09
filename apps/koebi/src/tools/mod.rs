@@ -28,6 +28,7 @@ pub(crate) mod cursor;
 pub(crate) mod curve;
 pub(crate) mod follow;
 pub(crate) mod freehand;
+pub(crate) mod host;
 pub(crate) mod palette;
 pub(crate) mod pen;
 pub(crate) mod select;

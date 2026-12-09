@@ -21,11 +21,10 @@ pub(super) const POINTS: [Point; 3] = [
 /// point's handles of two lengths along x, the symmetric point's along a diagonal.
 fn curve() -> Path {
     let anchor = |position, kind, handle_in, handle_out| Anchor {
-        position,
         handle_in: Some(handle_in),
         handle_out: Some(handle_out),
         kind,
-        weight: 1.0,
+        ..Anchor::corner(position)
     };
     let anchors = vec![
         anchor(

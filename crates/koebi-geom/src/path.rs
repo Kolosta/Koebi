@@ -5,12 +5,14 @@
 //! measures, hit tests and the renderer read. The conversion allocates and is done once per
 //! edit; what reads contours does not allocate.
 
+use core::num::NonZeroU32;
+
 use crate::contour::{Contour, Contours};
 use crate::nurbs::{self, NurbsKnots};
 use crate::{Point, Rect, Segment, Vector};
 
 /// How an anchor's two handles relate: three kinds the person shapes, and two whose handles the
-/// neighbouring anchors set whenever an edit moves them ([`Path::settle_handles`]).
+/// neighbouring anchors set whenever an edit moves them ([`Path::settle`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum HandleKind {
     /// Independent handles: a sharp corner is possible.
@@ -57,6 +59,12 @@ impl HandleKind {
     }
 }
 
+/// A junction: anchors of a path's subpaths that are one point, where a branch grows from a
+/// curve. Its members lie at one position, each with its own handles; an edit of the point
+/// moves them all, and [`Path::settle`] keeps them together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Junction(pub NonZeroU32);
+
 /// A point of a subpath, with its handles relative to it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Anchor {
@@ -70,6 +78,8 @@ pub struct Anchor {
     pub kind: HandleKind,
     /// The NURBS weight (1 for every other spline).
     pub weight: f64,
+    /// The junction the anchor is a member of, if any.
+    pub junction: Option<Junction>,
 }
 
 impl Anchor {
@@ -81,6 +91,7 @@ impl Anchor {
             handle_out: None,
             kind: HandleKind::Corner,
             weight: 1.0,
+            junction: None,
         }
     }
 
@@ -92,6 +103,7 @@ impl Anchor {
             handle_out: Some(handle_out),
             kind: HandleKind::Symmetric,
             weight: 1.0,
+            junction: None,
         }
     }
 }

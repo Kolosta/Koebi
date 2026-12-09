@@ -9,10 +9,13 @@
 //! - **To and from polylines keeps the points:** the anchors or control points stay, a polyline
 //!   drawing straight between them, a NURBS made from one smoothing them, a Bézier subpath made
 //!   from one straight until handles grow.
+//! - **Junctions stay** where their points stay: an anchor or control point kept, or an end of
+//!   the curve made where it was. The subpaths changed are those of the anchors selected
+//!   themselves, not those of the junctions they belong to: a branch keeps its spline.
 
 use super::topology::Remap;
 use crate::nurbs::NurbsKnots;
-use crate::path::{Anchor, HandleKind, Path, Spline, SplineKind, Subpath};
+use crate::path::{Anchor, HandleKind, Junction, Path, Spline, SplineKind, Subpath};
 use crate::{Point, Segment, Vector};
 
 /// The spline of a NURBS made from a Bézier subpath: cubic, its knots laying out Bézier spans.
@@ -44,10 +47,16 @@ pub fn set_spline(
         if subpath.spline.kind() == kind || !(0..count).any(|a| selected(s, a)) {
             continue;
         }
+        let junctions: Vec<(usize, Junction, Point)> = (subpath.anchors.iter().enumerate())
+            .filter_map(|(a, anchor)| Some((a, anchor.junction?, anchor.position)))
+            .collect();
         match (subpath.spline.kind(), kind) {
             (_, SplineKind::Poly) => {
                 for anchor in &mut subpath.anchors {
-                    *anchor = Anchor::corner(anchor.position);
+                    *anchor = Anchor {
+                        junction: anchor.junction,
+                        ..Anchor::corner(anchor.position)
+                    };
                 }
                 subpath.spline = Spline::Poly;
             }
@@ -69,9 +78,35 @@ pub fn set_spline(
             }
             (SplineKind::Bezier, SplineKind::Bezier) | (SplineKind::Nurbs, SplineKind::Nurbs) => {}
         }
+        keep_junctions(subpath, s, &junctions, &remap);
     }
-    path.settle_handles();
+    path.settle();
     remap
+}
+
+/// Gives the junctions of the anchors `junctions` (index, junction, position) of the subpath
+/// `s` before back to the anchors of `subpath` they became, as `remap` says, or else to an
+/// anchor made where they were: an end of a curve made anew. A junction on a point that left
+/// the curve, as a NURBS control point does, lets that member go.
+fn keep_junctions(
+    subpath: &mut Subpath,
+    s: usize,
+    junctions: &[(usize, Junction, Point)],
+    remap: &Remap,
+) {
+    for &(a, junction, position) in junctions {
+        let near = |anchor: &Anchor| {
+            let scale = position.x.abs().max(position.y.abs()).max(1.0);
+            anchor.position.distance(position) <= 1e-9 * scale
+        };
+        let made = match remap.get(s, a) {
+            Some((_, b)) => subpath.anchors.get_mut(b),
+            None => subpath.anchors.iter_mut().find(|anchor| near(anchor)),
+        };
+        if let Some(anchor) = made {
+            anchor.junction = Some(junction);
+        }
+    }
 }
 
 /// The cubic NURBS with Bézier knots drawing what the Bézier `subpath` draws.

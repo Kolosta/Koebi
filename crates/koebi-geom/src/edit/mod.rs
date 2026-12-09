@@ -10,18 +10,24 @@
 //!   gives way to the kind it looks like ([`HandleKind::freed`]).
 //! - **Maps apply to the path as it was** when an edit began ([`map_parts`]), so that nothing
 //!   drifts however often the edit updates.
+//! - **Junctions hold** ([`junctions`]): the members of a junction are one point, selected,
+//!   moved and deleted together, put back together after every edit.
 //! - **Automatic handles follow** ([`handles`]): every edit here ends by setting the handles of
-//!   the automatic anchors from their neighbours ([`Path::settle_handles`]).
+//!   the automatic anchors from their neighbours ([`Path::settle`]).
 //! - **Edits that change the anchors** ([`topology`], [`spline`]) say where each anchor went
 //!   ([`Remap`]), for the selection to follow.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+mod extrude;
 mod handles;
+mod junctions;
 mod spline;
 mod topology;
 
+pub use extrude::{Extrusion, extrude, extrusions};
 pub use handles::{remove_handles, set_handle_kind};
+pub use junctions::joined;
 pub use spline::set_spline;
 pub use topology::{
     Remap, delete_points, delete_segments, merge, merge_by_distance, toggle_cyclic,
@@ -100,8 +106,8 @@ impl Anchor {
 /// Writes into `path` the path `original` with its selected parts mapped. `selected` tells
 /// which parts are, by subpath and anchor index; `map` gives the map of an anchor's parts from
 /// where its point was in `original` (one map for all, or each anchor its own about its point).
-/// An anchor whose two handles are selected moves as its point; the automatic handles follow
-/// last.
+/// An anchor whose two handles are selected moves as its point, a junction's members with any
+/// of their points; the automatic handles follow last.
 ///
 /// `path` takes `original`'s shape, reusing what it holds.
 pub fn map_parts(
@@ -111,9 +117,13 @@ pub fn map_parts(
     map: &dyn Fn(Point) -> Affine,
 ) {
     path.clone_from(original);
+    // A junction's members move as one point.
+    let points = |s: usize, a: usize| selected(s, a, Part::Point);
+    let carried = joined(original, &points);
     for (s, (subpath, from)) in path.subpaths.iter_mut().zip(&original.subpaths).enumerate() {
         for (a, (anchor, was)) in subpath.anchors.iter_mut().zip(&from.anchors).enumerate() {
             let [point, handle_in, handle_out] = Part::ALL.map(|part| selected(s, a, part));
+            let point = point || carried(s, a);
             if !(point || handle_in || handle_out) {
                 continue;
             }
@@ -135,7 +145,7 @@ pub fn map_parts(
             }
         }
     }
-    path.settle_handles();
+    path.settle();
 }
 
 #[cfg(test)]
@@ -145,11 +155,10 @@ mod tests {
 
     fn anchor(kind: HandleKind, handle_in: Vector, handle_out: Vector) -> Anchor {
         Anchor {
-            position: Point::new(10.0, 0.0),
             handle_in: Some(handle_in),
             handle_out: Some(handle_out),
             kind,
-            weight: 1.0,
+            ..Anchor::corner(Point::new(10.0, 0.0))
         }
     }
 
@@ -294,7 +303,7 @@ mod tests {
         for anchor in &mut original.subpaths[0].anchors {
             anchor.kind = HandleKind::Vector;
         }
-        original.settle_handles();
+        original.settle();
         let mut path = Path::default();
         // The last point lifted: the middle one's out handle still points at it.
         let lift = |_: Point| Affine::translate(Vector::new(0.0, -6.0));

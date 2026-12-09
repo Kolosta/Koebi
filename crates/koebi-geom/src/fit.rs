@@ -146,11 +146,9 @@ pub fn fit(points: &[Point], tolerance: f64, closed: bool) -> Subpath {
                 last.handle_out = Some(cubic[1] - cubic[0]);
             }
             subpath.anchors.push(Anchor {
-                position: cubic[3],
                 handle_in: Some(cubic[2] - cubic[3]),
-                handle_out: None,
                 kind: HandleKind::Smooth,
-                weight: 1.0,
+                ..Anchor::corner(cubic[3])
             });
         }
         // The run ends at a corner, or where the drawing ends.

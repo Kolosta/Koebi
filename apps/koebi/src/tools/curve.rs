@@ -14,6 +14,9 @@
 //!   OpenOrienteering Mapper does.
 //! - **Curves are stroked**, with the stroke new objects take (the default one when they take
 //!   none), and not filled; points and corners snap as the session says, except by hand.
+//! - **In Edit mode** every variant draws into the paths edited ([`super::host`]): the pen,
+//!   pressed on a point of one, goes on from it or branches from it; a curve started elsewhere,
+//!   a circle or a curve by hand is a new subpath.
 
 use koebi_core::input::{CursorShape, DrawGlyph, Key, MouseButton};
 use koebi_doc::{Mode, Session};
@@ -28,7 +31,7 @@ use super::freehand::{self, Freehand};
 use super::pen::{self, Line, Pen};
 use super::shape::{self, Drawing};
 use super::{CanvasInput, Drag, Tool, ToolOption, Variant, option, variant_of};
-use crate::editors::viewport::OBJECT_MODE;
+use crate::editors::viewport::VIEWPORT;
 
 /// The Curve tool's canvas: its keys apply while it is the tool.
 pub(crate) const CURVE_CONTEXT: Context = Context::new("tool.curve");
@@ -41,7 +44,7 @@ pub(crate) static CHOOSE: ActionDef = ActionDef {
         "Clicks place the points of curves and drags pull their handles, or draw by hand: the \
         Curve tool."
     ),
-    context: OBJECT_MODE,
+    context: VIEWPORT,
     defaults: &[Shortcut::key(Key::C)],
     repeats: false,
     when: None,
@@ -208,7 +211,7 @@ impl Tool for CurveTool {
     }
 
     fn modes(&self) -> &'static [Mode] {
-        &[Mode::Object]
+        &[Mode::Object, Mode::Edit]
     }
 
     fn context(&self) -> Context {
@@ -273,7 +276,17 @@ impl Tool for CurveTool {
         canvas.memory.drag = match Kind::of(canvas.session).drawn() {
             Drawn::Pen(line) => {
                 let asymmetric = option(canvas.session, &ASYMMETRIC);
-                let press = (at, ui.input().time());
+                // In Edit mode, a press on a point of a path edited goes on or branches from it.
+                let from = (canvas.session.mode() == Mode::Edit && canvas.memory.aimed.is_none())
+                    .then(|| {
+                        let reach = canvas.style.anchors.reach;
+                        let selection = canvas.session.selection();
+                        canvas
+                            .elements
+                            .pick_point(selection, canvas.to_screen, at, reach)
+                    })
+                    .flatten();
+                let press = (at, ui.input().time(), from);
                 Pen::start(canvas, (self.id(), &DRAW), line, press, asymmetric, invert)
                     .and_then(|pen| pen::going(ui, canvas, Box::new(pen), cursor, true))
             }

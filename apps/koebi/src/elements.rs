@@ -8,7 +8,8 @@
 //! - **What shows:** every point, and the handles of the Bézier anchors touched (one of their
 //!   parts selected), in their kind's color as Blender shows them; the control lines of NURBS
 //!   curves. A selected point or handle end takes the selection's color, the active element
-//!   the active object's.
+//!   the active object's. A junction shows one point, its lead's: the other members show
+//!   their handles when the lead is touched, and no point of their own.
 //! - **Picking** within `edit-handle.reach` pixels takes the nearest handle shown first, then
 //!   the nearest point. **A box** holds the points and the handles shown inside it.
 //!
@@ -132,6 +133,18 @@ pub(crate) struct EditedPath {
     pub(crate) path: Arc<Path>,
     /// Its world placement.
     pub(crate) world: Affine,
+    /// The members of its junctions that follow a lead, with it ([`Path::followers`]).
+    followers: Vec<((usize, usize), (usize, usize))>,
+}
+
+impl EditedPath {
+    /// The lead of the anchor `anchor` of subpath `subpath`, when it follows one.
+    fn lead(&self, subpath: u32, anchor: u32) -> Option<(u32, u32)> {
+        let at = (subpath as usize, anchor as usize);
+        let found = self.followers.binary_search_by_key(&at, |&(at, _)| at);
+        let (_, (s, a)) = self.followers[found.ok()?];
+        Some((u32::try_from(s).ok()?, u32::try_from(a).ok()?))
+    }
 }
 
 /// A part shown: its element, where it lies in the world, and its anchor's point and kind.
@@ -174,16 +187,27 @@ impl Edited {
                     object,
                     path: Arc::clone(path),
                     world: transforms::world(graph, object),
+                    followers: path.followers(),
                 });
             }
         }
     }
 
-    /// Calls `visit` with each part shown under `selection`: every point, and the handles of
-    /// the Bézier anchors touched.
+    /// Calls `visit` with each part shown under `selection`: every point but a junction
+    /// follower's, and the handles of the Bézier anchors touched (a follower's when its lead
+    /// is).
     fn each(&self, selection: &Selection, mut visit: impl FnMut(Shown)) {
         for edited in &self.paths {
             let selected = selection.elements_of(edited.object);
+            let has = |subpath, anchor, part| {
+                let element = Element {
+                    object: edited.object,
+                    subpath,
+                    anchor,
+                    part,
+                };
+                selected.binary_search(&element).is_ok()
+            };
             for (s, subpath) in (0..).zip(&edited.path.subpaths) {
                 let bezier = subpath.spline == Spline::Bezier;
                 for (a, anchor) in (0..).zip(&subpath.anchors) {
@@ -193,13 +217,17 @@ impl Edited {
                         anchor: a,
                         part,
                     };
+                    let lead = edited.lead(s, a);
                     let touched = bezier
-                        && Part::ALL
-                            .into_iter()
-                            .any(|part| selected.binary_search(&element(part)).is_ok());
+                        && (Part::ALL.into_iter().any(|part| has(s, a, part))
+                            || lead.is_some_and(|(s, a)| has(s, a, Part::Point)));
                     let point = edited.world * anchor.position;
                     for part in Part::ALL {
-                        if part != Part::Point && !touched {
+                        let shown = match part {
+                            Part::Point => lead.is_none(),
+                            Part::In | Part::Out => touched,
+                        };
+                        if !shown {
                             continue;
                         }
                         if let Some(at) = anchor.at(part) {
@@ -225,7 +253,31 @@ impl Edited {
         pointer: Vec2,
         reach: f32,
     ) -> Option<Element> {
-        // The nearest handle, and the nearest point.
+        let [handle, point] = self.nearest(selection, to_screen, pointer, reach);
+        handle.or(point)
+    }
+
+    /// The point shown under `pointer` within `reach`, handles left aside: where the pen goes
+    /// on from.
+    pub(crate) fn pick_point(
+        &self,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        pointer: Vec2,
+        reach: f32,
+    ) -> Option<Element> {
+        let [_, point] = self.nearest(selection, to_screen, pointer, reach);
+        point
+    }
+
+    /// The nearest handle's end shown under `pointer` within `reach`, and the nearest point.
+    fn nearest(
+        &self,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        pointer: Vec2,
+        reach: f32,
+    ) -> [Option<Element>; 2] {
         let mut nearest: [Option<(f32, Element)>; 2] = [None, None];
         self.each(selection, |shown| {
             let distance = (to_screen(shown.at) - pointer).length();
@@ -234,7 +286,7 @@ impl Edited {
                 *slot = Some((distance, shown.element));
             }
         });
-        nearest[0].or(nearest[1]).map(|(_, element)| element)
+        nearest.map(|nearest| nearest.map(|(_, element)| element))
     }
 
     /// Appends to `out` the elements shown inside `rect` (of the area), in order.
@@ -340,13 +392,19 @@ mod tests {
                 knots: koebi_geom::NurbsKnots::default(),
             },
         };
+        edited_path(Path {
+            subpaths: vec![bezier, nurbs],
+        })
+    }
+
+    /// `path` edited, placed 10 to the right.
+    fn edited_path(path: Path) -> Edited {
         Edited {
             made: Some((0, 0)),
             paths: vec![EditedPath {
                 object: OBJECT,
-                path: Arc::new(Path {
-                    subpaths: vec![bezier, nurbs],
-                }),
+                followers: path.followers(),
+                path: Arc::new(path),
                 world: Affine::translate(Vector::new(10.0, 0.0)),
             }],
         }
@@ -389,6 +447,40 @@ mod tests {
         assert_eq!(
             edited.pick(&selection, &screen, Vec2::new(29.0, 50.0), 9.0),
             None
+        );
+    }
+
+    #[test]
+    fn a_junction_shows_its_leads_point_and_every_members_handles() {
+        // A branch from the second point of the Bézier subpath, its start leaving with a
+        // handle up.
+        let mut path = Arc::unwrap_or_clone(edited().paths.swap_remove(0).path);
+        let junction = Some(path.new_junction());
+        path.subpaths[0].anchors[1].junction = junction;
+        path.subpaths.push(Subpath {
+            anchors: vec![
+                Anchor {
+                    handle_out: Some(Vector::new(0.0, -20.0)),
+                    junction,
+                    ..Anchor::corner(Point::new(100.0, 0.0))
+                },
+                Anchor::corner(Point::new(100.0, -50.0)),
+            ],
+            closed: false,
+            spline: Spline::Bezier,
+        });
+        let edited = edited_path(path);
+        let mut selection = Selection::default();
+        // One point at the junction, the lead's.
+        let rect = Rect::from_min_max(Vec2::new(105.0, -5.0), Vec2::new(115.0, 5.0));
+        let mut out = Vec::new();
+        edited.boxed(&selection, &screen, rect, &mut out);
+        assert_eq!(out, [element(0, 1, Part::Point)]);
+        // The lead selected: the branch start's handle shows too.
+        selection.select_element(element(0, 1, Part::Point));
+        assert_eq!(
+            edited.pick(&selection, &screen, Vec2::new(110.0, -18.0), 9.0),
+            Some(element(2, 0, Part::Out))
         );
     }
 

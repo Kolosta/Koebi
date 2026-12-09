@@ -872,6 +872,28 @@ msgid ""
 msgstr "選択した点とハンドルを、ピボットポイントからのポインターの距離に応じて拡大縮小します。"
 
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Extrude"
+msgstr "押し出し"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Adds a point from the active point that follows the pointer, "
+"until a click confirms: beyond an end, into a segment, or on "
+"a new branch."
+msgstr "クリックで確定するまで、ポインターに従う点をアクティブな点から追加します：端の先、セグメントの中、または新しい枝に。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Next Extrusion"
+msgstr "次の押し出し"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Adds the point another way while it follows the pointer: beyond "
+"the end or into its segment, into a segment or on a new branch."
+msgstr "ポインターに従っている間、点を別の方法で追加します：端の先またはそのセグメントの中、セグメントの中または新しい枝に。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Constrain to X"
 msgstr "X に制限"
 
