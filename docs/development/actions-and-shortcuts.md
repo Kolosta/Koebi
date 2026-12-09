@@ -280,8 +280,29 @@ undo step; the selection follows what became of the points (`koebi_geom::Remap`)
 | | *Spline*: Make Bézier, Make Polyline, Make NURBS | Bézier and NURBS turn into each other keeping the curve (control points at the anchors and handle ends, Bézier knots; other NURBS become cubics within 10⁻⁴ of their size); polylines keep their points |
 
 V, M and X open their menu where the pointer is; the canvas's context menu in Edit mode, the
-*Path* menu, holds them as submenus with *Spline ▸*, *Toggle Cyclic* and the snap pie's
-*Selection to Cursor* and *Cursor to Selected*.
+*Path* menu, holds them as submenus with *Select ▸*, *Show/Hide ▸*, *Spline ▸*, *Toggle
+Cyclic* and the snap pie's *Selection to Cursor* and *Cursor to Selected*.
+
+Edit mode's selection (`operations/edit/select.rs`, `koebi_geom::select_more` and the others)
+chooses among the points shown: a hidden point is never selected, and a junction is its first
+member. A point chosen is selected whole, the parts of it already selected staying; selecting
+is a step of the history, as in Object mode.
+
+| Key | Action | Does |
+|---|---|---|
+| A | Select All | every point shown of the paths edited |
+| Alt+A | Deselect All | no point or handle |
+| Ctrl+I | Invert Selection | the points shown not selected; those selected are not |
+| Ctrl+Keypad + | Select More | the selected points' neighbours along their subpaths, around closed ones and through junctions |
+| Ctrl+Keypad − | Select Less | the selected points but those beside a point shown and not selected |
+| Ctrl+L | Select Linked | every point of the subpaths of the selected points, and of the subpaths joined to them through junctions |
+| H | Hide | the selected points: their curves draw as before, but Edit mode neither shows nor picks them |
+| Shift+H | Hide Unselected | every point shown not selected |
+| Alt+H | Reveal Hidden | the hidden points shown again, selected, as Blender does |
+
+Hiding is kept by the anchors (`Anchor::hidden`, in the `.koebi` file too, a junction's members
+sharing their lead's): hiding and revealing are undo steps of the paths, and every edit carries
+the hidden points along. A NURBS control polygon breaks where a point is hidden.
 
 ## Snapping
 

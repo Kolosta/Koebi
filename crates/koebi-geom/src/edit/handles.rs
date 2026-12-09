@@ -195,6 +195,7 @@ pub fn remove_handles(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool) 
                 *anchor = Anchor {
                     weight: anchor.weight,
                     junction: anchor.junction,
+                    hidden: anchor.hidden,
                     ..Anchor::corner(anchor.position)
                 };
             }

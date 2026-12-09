@@ -5,9 +5,9 @@
 //!   each with its path and its world placement. They are gathered again only when the document
 //!   changes (its revision counts the selection and the mode), so a steady frame allocates
 //!   nothing.
-//! - **What shows:** every point, and the handles of the Bézier anchors touched (one of their
-//!   parts selected), in their kind's color as Blender shows them; the control lines of NURBS
-//!   curves. A selected point or handle end takes the selection's color, the active element
+//! - **What shows:** every point but the hidden ones ([`koebi_geom::hide_points`]), and the
+//!   handles of the Bézier anchors touched (one of their parts selected), in their kind's color
+//!   as Blender shows them; the control lines of NURBS curves, broken at hidden points. A selected point or handle end takes the selection's color, the active element
 //!   the active object's. A junction shows one point, its lead's: the other members show
 //!   their handles when the lead is touched, and no point of their own.
 //! - **Picking** within `edit-handle.reach` pixels takes the nearest handle shown first, then
@@ -193,9 +193,9 @@ impl Edited {
         }
     }
 
-    /// Calls `visit` with each part shown under `selection`: every point but a junction
-    /// follower's, and the handles of the Bézier anchors touched (a follower's when its lead
-    /// is).
+    /// Calls `visit` with each part shown under `selection`: every point but a hidden one and a
+    /// junction follower's, and the handles of the Bézier anchors touched (a follower's when
+    /// its lead is).
     fn each(&self, selection: &Selection, mut visit: impl FnMut(Shown)) {
         for edited in &self.paths {
             let selected = selection.elements_of(edited.object);
@@ -211,6 +211,9 @@ impl Edited {
             for (s, subpath) in (0..).zip(&edited.path.subpaths) {
                 let bezier = subpath.spline == Spline::Bezier;
                 for (a, anchor) in (0..).zip(&subpath.anchors) {
+                    if anchor.hidden {
+                        continue;
+                    }
                     let element = |part| Element {
                         object: edited.object,
                         subpath: s,
@@ -318,10 +321,21 @@ impl Edited {
                 if !matches!(subpath.spline, Spline::Nurbs { .. }) {
                     continue;
                 }
+                // The control polygon, broken where a point is hidden.
                 let back = subpath.anchors.first().filter(|_| subpath.closed);
-                let points = subpath.anchors.iter().chain(back);
-                let points = points.map(|anchor| to_screen(edited.world * anchor.position));
-                polyline(scene, points, 1.0, style.hull);
+                let mut points = subpath.anchors.iter().chain(back);
+                loop {
+                    let mut run = points
+                        .by_ref()
+                        .skip_while(|anchor| anchor.hidden)
+                        .take_while(|anchor| !anchor.hidden)
+                        .peekable();
+                    if run.peek().is_none() {
+                        break;
+                    }
+                    let run = run.map(|anchor| to_screen(edited.world * anchor.position));
+                    polyline(scene, run, 1.0, style.hull);
+                }
             }
         }
         let fill = |element: Element, otherwise: Color| {
@@ -481,6 +495,23 @@ mod tests {
         assert_eq!(
             edited.pick(&selection, &screen, Vec2::new(110.0, -18.0), 9.0),
             Some(element(2, 0, Part::Out))
+        );
+    }
+
+    #[test]
+    fn hidden_points_show_nothing_and_are_not_picked() {
+        let mut path = Arc::unwrap_or_clone(edited().paths.swap_remove(0).path);
+        path.subpaths[0].anchors[1].hidden = true;
+        let edited = edited_path(path);
+        let mut selection = Selection::default();
+        selection.select_element(element(0, 1, Part::Out));
+        let rect = Rect::from_min_max(Vec2::new(-20.0, -5.0), Vec2::new(200.0, 5.0));
+        let mut out = Vec::new();
+        edited.boxed(&selection, &screen, rect, &mut out);
+        assert_eq!(out, [element(0, 0, Part::Point)]);
+        assert_eq!(
+            edited.pick(&selection, &screen, Vec2::new(110.0, 0.0), 9.0),
+            None
         );
     }
 

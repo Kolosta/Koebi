@@ -180,6 +180,9 @@ pub(super) fn write_path(path: &Path) -> RecordWriter {
                     if let Some(junction) = anchor.junction {
                         record.uint("junction", u64::from(junction.0.get()));
                     }
+                    if anchor.hidden {
+                        record.bool("hidden", true);
+                    }
                     record
                 }),
             );
@@ -242,6 +245,7 @@ pub(super) fn read_path(
                     field: "junction".to_owned(),
                 });
             }
+            made.hidden = anchor.bool("hidden")?.unwrap_or(false);
             skipped(&anchor, &format!("{at}.anchor"), issues);
             anchors.push(made);
         }
@@ -824,6 +828,7 @@ mod tests {
                 Anchor::symmetric(Point::new(1.0, 2.0), Vector::new(0.5, -0.25)),
                 Anchor {
                     weight: 0.75,
+                    hidden: true,
                     ..Anchor::corner(Point::new(-1.0, 1e-9))
                 },
                 Anchor::corner(Point::new(3.0, 3.0)),

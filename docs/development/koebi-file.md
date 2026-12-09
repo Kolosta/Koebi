@@ -112,12 +112,12 @@ a `type` and a `quantity`), and its own `graph`, with the same three lists.
 
 **A path:** `subpaths`, each with `closed`, `spline` (`bezier`, `poly` or `nurbs`, with `order`,
 `endpoint` and `bezier` knots), and `anchors`: `position`, the handles `in` and `out` relative to
-it (absent for none), `kind` (`corner`, `smooth`, `symmetric`, `auto`, `vector`), `weight`, and
+it (absent for none), `kind` (`corner`, `smooth`, `symmetric`, `auto`, `vector`), `weight`,
 `junction` (absent for none): anchors of one path with the same junction number are one point,
-where a branch grows from a curve. The handles of `auto` and `vector` anchors follow from their
-neighbours; they are written as they are, so that a reader that does not know these kinds draws
-the same curve. A reader that does not know junctions draws the same too: their members are
-written where they lie.
+where a branch grows from a curve; and `hidden` (absent when shown), what Edit mode hides. The
+handles of `auto` and `vector` anchors follow from their neighbours; they are written as they
+are, so that a reader that does not know these kinds draws the same curve. A reader that does
+not know junctions draws the same too: their members are written where they lie.
 
 ### `COLL`
 

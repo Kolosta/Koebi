@@ -9,6 +9,7 @@
 //!   canvas, and as submenus of its context menu. Alt+C toggles cyclic, Delete deletes points.
 //! - **Merging by distance** fuses selected points a tenth of a millimetre apart at most, or
 //!   chains of such: doubled points, as drawing or merging leaves them.
+//! - **Choosing and hiding points** are in [`select`].
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
@@ -22,6 +23,8 @@ use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use super::{Operation, Outcome};
 use crate::editors::viewport::EDIT_MODE;
+
+pub(crate) mod select;
 
 /// An action of Edit mode, `defaults` its shortcuts.
 const fn action(

@@ -78,8 +78,9 @@ pub use boolean::{BooleanOp, boolean, offset_region, simplify};
 pub use cells::{Edge, FillCell, fill_cells};
 pub use contour::{Contour, Contours, FillRule, Nearest};
 pub use edit::{
-    Extrusion, Part, Remap, delete_points, delete_segments, extrude, extrusions, joined, map_parts,
-    merge, merge_by_distance, remove_handles, set_handle_kind, set_spline, toggle_cyclic,
+    Extrusion, Part, Remap, delete_points, delete_segments, extrude, extrusions, hide_points,
+    joined, map_parts, merge, merge_by_distance, remove_handles, reveal_points, select_less,
+    select_linked, select_more, set_handle_kind, set_spline, shown_points, toggle_cyclic,
 };
 pub use fit::fit;
 pub use layout::{Rng, Spacing, lattice, scatter};

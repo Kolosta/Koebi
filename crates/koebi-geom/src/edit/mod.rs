@@ -14,6 +14,8 @@
 //!   moved and deleted together, put back together after every edit.
 //! - **Automatic handles follow** ([`handles`]): every edit here ends by setting the handles of
 //!   the automatic anchors from their neighbours ([`Path::settle`]).
+//! - **Points are chosen and hidden by the path's shape** ([`select`]): neighbours along the
+//!   subpaths, subpaths joined through junctions; hidden anchors stay out of Edit mode.
 //! - **Edits that change the anchors** ([`topology`], [`spline`]) say where each anchor went
 //!   ([`Remap`]), for the selection to follow.
 //!
@@ -22,12 +24,16 @@
 mod extrude;
 mod handles;
 mod junctions;
+mod select;
 mod spline;
 mod topology;
 
 pub use extrude::{Extrusion, extrude, extrusions};
 pub use handles::{remove_handles, set_handle_kind};
 pub use junctions::joined;
+pub use select::{
+    hide_points, reveal_points, select_less, select_linked, select_more, shown_points,
+};
 pub use spline::set_spline;
 pub use topology::{
     Remap, delete_points, delete_segments, merge, merge_by_distance, toggle_cyclic,

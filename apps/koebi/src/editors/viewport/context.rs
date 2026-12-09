@@ -5,8 +5,9 @@
 //!   *Deselect All*, *Delete*, *Selection to Cursor*, *Cursor to Selected*, *Define Preview ▸*.
 //! - **Object mode, nothing selected:** the *Viewport* menu: *Add ▸*, *Select All*, *Cursor to
 //!   World Origin*, *Define Preview ▸*.
-//! - **Edit mode:** the *Path* menu: *Handles ▸*, *Spline ▸*, *Toggle Cyclic*, *Merge ▸*,
-//!   *Delete ▸*, *Selection to Cursor*, *Cursor to Selected*, *Define Preview ▸*. V, M and X
+//! - **Edit mode:** the *Path* menu: *Select ▸*, *Show/Hide ▸*, *Handles ▸*, *Spline ▸*,
+//!   *Toggle Cyclic*, *Merge ▸*, *Delete ▸*, *Selection to Cursor*, *Cursor to Selected*,
+//!   *Define Preview ▸*. V, M and X
 //!   open *Handles*, *Merge* and *Delete* on their own where the pointer is
 //!   ([`edit::MENUS`]).
 //! - **Line Mark mode:** *Define Preview ▸*, until its own menu comes with it.
@@ -80,8 +81,11 @@ static VIEWPORT: [Entry; 8] = [
 ];
 
 /// The Path menu: Edit mode.
-static PATH: [Entry; 12] = [
+static PATH: [Entry; 15] = [
     Entry::Title(n_!("Path")),
+    Entry::Menu(&edit::select::SELECT),
+    Entry::Menu(&edit::select::SHOW_HIDE),
+    Entry::Separator,
     Entry::Menu(&edit::HANDLES),
     Entry::Menu(&edit::SPLINE),
     Entry::Operation(&edit::TOGGLE_CYCLIC),
@@ -106,7 +110,7 @@ const MOST: usize = if OBJECT.len() > PATH.len() {
 };
 
 /// The most submenus of operations a menu has.
-const MOST_MENUS: usize = 4;
+const MOST_MENUS: usize = 6;
 
 /// The most items a menu of operations has.
 const MOST_ITEMS: usize = 7;

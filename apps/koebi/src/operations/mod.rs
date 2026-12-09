@@ -7,7 +7,8 @@
 //! gesture, owned by the editor that started it, and comes with the tools that start it.
 //!
 //! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
-//! in a menu runs its operation, which polls first. Edit mode's operations are in [`edit`].
+//! in a menu runs its operation, which polls first. Edit mode's operations are in [`edit`], its
+//! selection's in [`edit::select`].
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
@@ -273,7 +274,11 @@ static OPERATIONS: [&dyn Operation; 5] = [&Undo, &Redo, &SelectAll, &DeselectAll
 
 /// Every operation the keymap and the menus run.
 pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
-    OPERATIONS.iter().chain(&edit::OPERATIONS).copied()
+    OPERATIONS
+        .iter()
+        .chain(&edit::OPERATIONS)
+        .chain(&edit::select::OPERATIONS)
+        .copied()
 }
 
 /// The operation of the action `id`.
@@ -409,14 +414,23 @@ mod tests {
         // Each action of the groups runs an operation, but those opening Edit mode's menus,
         // whose items all do.
         let menus: Vec<&str> = edit::MENUS.iter().map(|(action, _)| action.id).collect();
-        for action in ACTIONS.actions.iter().chain(edit::ACTIONS.actions) {
+        let groups = [&ACTIONS, &edit::ACTIONS, &edit::select::ACTIONS];
+        for action in groups.iter().flat_map(|group| group.actions) {
             assert!(
                 find(action.id).is_some() || menus.contains(&action.id),
                 "{}",
                 action.id
             );
         }
-        let items = [&edit::HANDLES, &edit::SPLINE, &edit::MERGE, &edit::DELETE]
+        let menus = [
+            &edit::HANDLES,
+            &edit::SPLINE,
+            &edit::MERGE,
+            &edit::DELETE,
+            &edit::select::SELECT,
+            &edit::select::SHOW_HIDE,
+        ];
+        let items = menus
             .into_iter()
             .flat_map(|menu| menu.items.iter().flatten());
         for item in items {

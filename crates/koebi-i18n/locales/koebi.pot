@@ -700,6 +700,7 @@ msgid "Chooses the Curve tool, to draw a curve by hand."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/mod.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -1723,6 +1724,96 @@ msgstr ""
 msgid "{document} (changed)"
 msgstr ""
 
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/mod.rs
+msgid "Select All"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Selects every point shown of the paths edited."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/mod.rs
+msgid "Deselect All"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Deselects every point and handle."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Invert Selection"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Selects the points shown that are not selected, and deselects "
+"those that are."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Select More"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Selects the points beside the selected ones along their subpaths."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Select Less"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Deselects the selected points at the edge of the selection: "
+"those beside a point that is not selected."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Select Linked"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Selects every point of the subpaths of the selected points, "
+"and of the subpaths joined to them by a shared point."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Hides the selected points: their curves draw as before, but "
+"they are neither shown nor picked."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide Unselected"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hides every point shown that is not selected."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Reveal Hidden"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Shows the hidden points of the paths edited again, and selects them."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Edit Mode Selection"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Show/Hide"
+msgstr ""
+
 #: apps/koebi/src/operations/edit.rs
 msgid "Handles"
 msgstr ""
@@ -1913,15 +2004,7 @@ msgid "Redoes the last change undone."
 msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
-msgid "Select All"
-msgstr ""
-
-#: apps/koebi/src/operations/mod.rs
 msgid "Selects every object of the document; the active one stays."
-msgstr ""
-
-#: apps/koebi/src/operations/mod.rs
-msgid "Deselect All"
 msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
