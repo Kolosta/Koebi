@@ -1726,6 +1726,40 @@ msgstr ""
 msgid "{document} (changed)"
 msgstr ""
 
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Point Mode"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Clicks and boxes pick the points and the handles of the paths edited."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Segment Mode"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid ""
+"Clicks and boxes pick the segments between points, and select "
+"their two points; the selection keeps the points of whole segments."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Face Mode"
+msgstr ""
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid ""
+"Clicks and boxes pick the closed subpaths, by their dot or inside, "
+"and select all their points; the selection keeps the points "
+"of whole faces."
+msgstr ""
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Edit Mode Elements"
+msgstr ""
+
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Select All"
@@ -3504,9 +3538,9 @@ msgstr ""
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Selects the object, or in Edit mode the point or handle, under "
-"the pointer alone, or makes a selected object active; over nothing, "
-"deselects everything."
+"Selects the object, or in Edit mode the point, handle, segment "
+"or face, under the pointer alone, or makes a selected object "
+"active; over nothing, deselects everything."
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
@@ -3515,9 +3549,9 @@ msgstr ""
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Selects the object, or the point or handle, under the pointer "
-"too, makes it active when it is selected, or deselects it when "
-"it is the active one."
+"Selects the object, or the point, handle, segment or face, under "
+"the pointer too, makes it active when it is selected, or deselects "
+"it when it is the active one."
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
@@ -3526,9 +3560,9 @@ msgstr ""
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"From an object, or a point or handle, moves the selection with "
-"it; from nothing, draws a box that selects the objects it crosses, "
-"or the points and handles inside it."
+"From an object, or a point, handle, segment or face, moves the "
+"selection with it; from nothing, draws a box that selects the "
+"objects it crosses, or the elements inside it."
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
@@ -3537,8 +3571,8 @@ msgstr ""
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Draws a box that adds the objects it crosses, or the points "
-"and handles inside it, to the selection."
+"Draws a box that adds the objects it crosses, or the elements "
+"inside it, to the selection."
 msgstr ""
 
 #: apps/koebi/src/tools/shape.rs

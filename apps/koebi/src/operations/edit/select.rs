@@ -215,14 +215,14 @@ pub(crate) static OPERATIONS: [&dyn Operation; 9] = [
 ];
 
 /// The paths edited, each with its path.
-fn edited(session: &Session) -> impl Iterator<Item = (NodeId, &Path)> + '_ {
+pub(super) fn edited(session: &Session) -> impl Iterator<Item = (NodeId, &Path)> + '_ {
     let document = session.document();
     ops::edited_paths(document)
         .filter_map(move |object| ops::path_of(document, object).map(|path| (object, &**path)))
 }
 
 /// The point `(subpath, anchor)` of `object`.
-fn point(object: NodeId, (subpath, anchor): (usize, usize)) -> Option<Element> {
+pub(super) fn point(object: NodeId, (subpath, anchor): (usize, usize)) -> Option<Element> {
     Some(Element {
         object,
         subpath: u32::try_from(subpath).ok()?,

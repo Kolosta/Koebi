@@ -16,11 +16,14 @@
 //!   the automatic anchors from their neighbours ([`Path::settle`]).
 //! - **Points are chosen and hidden by the path's shape** ([`select`]): neighbours along the
 //!   subpaths, subpaths joined through junctions; hidden anchors stay out of Edit mode.
+//! - **Segments and faces are made of points** ([`elements`]): what Edit mode's Segment and
+//!   Face modes pick and show, selected when their points are.
 //! - **Edits that change the anchors** ([`topology`], [`spline`]) say where each anchor went
 //!   ([`Remap`]), for the selection to follow.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+mod elements;
 mod extrude;
 mod handles;
 mod junctions;
@@ -28,6 +31,7 @@ mod select;
 mod spline;
 mod topology;
 
+pub use elements::{SegmentAt, select_faces, select_segments, shown_faces, shown_segments};
 pub use extrude::{Extrusion, extrude, extrusions};
 pub use handles::{remove_handles, set_handle_kind};
 pub use junctions::joined;

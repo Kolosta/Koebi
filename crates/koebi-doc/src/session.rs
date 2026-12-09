@@ -5,8 +5,8 @@
 //!   and Blender do ([ADR 0028]). Their revision ([`Document::focus_revision`]) tells caches
 //!   when to refresh.
 //! - **The edit context** ([`EditContext`]): pivot point, transform orientation, snapping, the
-//!   2D cursor, the default style of new objects, and the tools last used. Settings, outside the
-//!   history.
+//!   2D cursor, the default style of new objects, the tools last used, and what Edit mode picks
+//!   ([`ElementMode`]). Settings, outside the history.
 //! - **The session** ([`Session`]) holds the document and the context, and who owns the
 //!   transaction of a gesture in progress: only that editor ([`Owner`]) edits until it
 //!   commits or cancels. Every other change waits, so that another editor's keys or clicks
@@ -294,6 +294,20 @@ pub(crate) struct Focus {
     pub(crate) selection: Selection,
     /// Advanced whenever the mode or the selection changes.
     pub(crate) revision: u64,
+}
+
+/// What Edit mode picks, shows and selects whole (1, 2, 3). Its selection is of points
+/// either way: a segment is selected when its two points are, a face when all its points are.
+/// Ordered from points up: what a mode shows whole holds what the modes below it show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ElementMode {
+    /// Points and their handles.
+    #[default]
+    Point,
+    /// The segments between points.
+    Segment,
+    /// Closed subpaths.
+    Face,
 }
 
 /// Around what transforms turn and scale.
@@ -587,6 +601,8 @@ pub struct EditContext {
     pub style: DefaultStyle,
     /// The tools last used.
     pub tools: Tools,
+    /// What Edit mode picks and shows: points, segments or faces.
+    pub element_mode: ElementMode,
 }
 
 /// An editor owning a gesture's transaction: an id the application gives each editor.

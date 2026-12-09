@@ -15,16 +15,16 @@ use super::junctions::joined;
 use crate::path::Path;
 
 /// An anchor of a path: its subpath's index, and its own in it.
-type At = (usize, usize);
+pub(super) type At = (usize, usize);
 
 /// What stands for each anchor of a path in Edit mode: its junction's lead, or itself.
-struct Leads {
+pub(super) struct Leads {
     /// The members of junctions that follow a lead, with it, sorted.
     followers: Vec<(At, At)>,
 }
 
 impl Leads {
-    fn new(path: &Path) -> Self {
+    pub(super) fn new(path: &Path) -> Self {
         Self {
             followers: path.followers(),
         }
@@ -51,7 +51,7 @@ fn anchors(path: &Path) -> impl Iterator<Item = At> + '_ {
 }
 
 /// Whether the anchor `at` of `path` is hidden.
-fn hidden(path: &Path, (s, a): At) -> bool {
+pub(super) fn hidden(path: &Path, (s, a): At) -> bool {
     path.subpaths[s].anchors[a].hidden
 }
 
@@ -74,7 +74,7 @@ fn neighbours(path: &Path, (s, a): At) -> [Option<At>; 2] {
 }
 
 /// The points shown of the anchors `ats`: each as its lead, hidden ones left out; sorted, once.
-fn points(path: &Path, leads: &Leads, ats: impl Iterator<Item = At>) -> Vec<At> {
+pub(super) fn points(path: &Path, leads: &Leads, ats: impl Iterator<Item = At>) -> Vec<At> {
     let mut points: Vec<At> = ats
         .map(|at| leads.of(at))
         .filter(|&at| !hidden(path, at))

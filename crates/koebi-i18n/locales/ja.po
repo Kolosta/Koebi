@@ -1726,6 +1726,40 @@ msgstr "グリフのカーブから描画します。どのサイズでも、ど
 msgid "{document} (changed)"
 msgstr "{document}（変更あり）"
 
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Point Mode"
+msgstr "点モード"
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Clicks and boxes pick the points and the handles of the paths edited."
+msgstr "クリックと矩形で、編集中のパスの点とハンドルを選びます。"
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Segment Mode"
+msgstr "セグメントモード"
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid ""
+"Clicks and boxes pick the segments between points, and select "
+"their two points; the selection keeps the points of whole segments."
+msgstr "クリックと矩形で点の間のセグメントを選び、その両端の点を選択します。選択には、セグメント全体の点が残ります。"
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid "Face Mode"
+msgstr "面モード"
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+msgid ""
+"Clicks and boxes pick the closed subpaths, by their dot or inside, "
+"and select all their points; the selection keeps the points "
+"of whole faces."
+msgstr "クリックと矩形で、中心の点または内側から閉じたサブパスを選び、そのすべての点を選択します。選択には、面全体の点が残ります。"
+
+#: apps/koebi/src/operations/edit/element_mode.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Edit Mode Elements"
+msgstr "編集モードの要素"
+
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Select All"
@@ -3518,11 +3552,11 @@ msgstr "クリックでオブジェクト、または点とハンドルを選択
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Selects the object, or in Edit mode the point or handle, under "
-"the pointer alone, or makes a selected object active; over nothing, "
-"deselects everything."
+"Selects the object, or in Edit mode the point, handle, segment "
+"or face, under the pointer alone, or makes a selected object "
+"active; over nothing, deselects everything."
 msgstr ""
-"ポインターの下のオブジェクト（編集モードでは点またはハンドル）だけを選択します。選択済みのオブジェクトはアクティブにします。何もない所ではすべての選択を解除します。"
+"ポインターの下のオブジェクト（編集モードでは点、ハンドル、セグメント、または面）だけを選択します。選択済みのオブジェクトはアクティブにします。何もない所ではすべての選択を解除します。"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Extend Selection"
@@ -3530,10 +3564,10 @@ msgstr "選択を拡張"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Selects the object, or the point or handle, under the pointer "
-"too, makes it active when it is selected, or deselects it when "
-"it is the active one."
-msgstr "ポインターの下のオブジェクト、または点やハンドルも選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
+"Selects the object, or the point, handle, segment or face, under "
+"the pointer too, makes it active when it is selected, or deselects "
+"it when it is the active one."
+msgstr "ポインターの下のオブジェクト、または点、ハンドル、セグメント、面も選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Move or Box Select"
@@ -3541,11 +3575,11 @@ msgstr "移動またはボックス選択"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"From an object, or a point or handle, moves the selection with "
-"it; from nothing, draws a box that selects the objects it crosses, "
-"or the points and handles inside it."
+"From an object, or a point, handle, segment or face, moves the "
+"selection with it; from nothing, draws a box that selects the "
+"objects it crosses, or the elements inside it."
 msgstr ""
-"オブジェクト、または点やハンドルからは選択を一緒に移動し、何もない所からは交差するオブジェクト、または内側の点とハンドルを選択するボックスを描きます。"
+"オブジェクト、または点、ハンドル、セグメント、面からは選択を一緒に移動し、何もない所からは交差するオブジェクト、または内側の要素を選択するボックスを描きます。"
 
 #: apps/koebi/src/tools/select.rs
 msgid "Extend with a Box"
@@ -3553,9 +3587,9 @@ msgstr "ボックスで拡張"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
-"Draws a box that adds the objects it crosses, or the points "
-"and handles inside it, to the selection."
-msgstr "交差するオブジェクト、または内側の点とハンドルを選択に追加するボックスを描きます。"
+"Draws a box that adds the objects it crosses, or the elements "
+"inside it, to the selection."
+msgstr "交差するオブジェクト、または内側の要素を選択に追加するボックスを描きます。"
 
 #: apps/koebi/src/tools/shape.rs
 msgid ""
@@ -4461,6 +4495,31 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "Selects the object, or in Edit mode the point or handle, under "
+#~ "the pointer alone, or makes a selected object active; over nothing, "
+#~ "deselects everything."
+#~ msgstr ""
+#~ "ポインターの下のオブジェクト（編集モードでは点またはハンドル）だけを選択します。選択済みのオブジェクトはアクティブにします。何もない所ではすべての選択を解除します。"
+
+#~ msgid ""
+#~ "Selects the object, or the point or handle, under the pointer "
+#~ "too, makes it active when it is selected, or deselects it when "
+#~ "it is the active one."
+#~ msgstr "ポインターの下のオブジェクト、または点やハンドルも選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
+
+#~ msgid ""
+#~ "From an object, or a point or handle, moves the selection with "
+#~ "it; from nothing, draws a box that selects the objects it crosses, "
+#~ "or the points and handles inside it."
+#~ msgstr ""
+#~ "オブジェクト、または点やハンドルからは選択を一緒に移動し、何もない所からは交差するオブジェクト、または内側の点とハンドルを選択するボックスを描きます。"
+
+#~ msgid ""
+#~ "Draws a box that adds the objects it crosses, or the points "
+#~ "and handles inside it, to the selection."
+#~ msgstr "交差するオブジェクト、または内側の点とハンドルを選択に追加するボックスを描きます。"
 
 #~ msgid "Clicks select objects: the Select tool."
 #~ msgstr "クリックでオブジェクトを選択します：選択ツール。"

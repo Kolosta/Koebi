@@ -17,6 +17,10 @@
 //!   selects one alone and active, Shift+click toggles it ([`Selection::toggle_element`]), a drag
 //!   from one moves the selected ones, a box selects the points and the handles shown inside
 //!   it. The objects stay selected.
+//! - **In Segment and Face modes** they pick segments and faces, and select their points: a
+//!   click selects those alone, the first active; Shift+click adds them, or, when all were,
+//!   deselects those no other selected segment or face holds; a box selects the segments inside
+//!   it, or the faces whose dot is.
 //!
 //! The canvas finds what lies under a press from what it drew ([`CanvasViews::pick`]): the press
 //! asks, the answer comes the next frame, before a click or a drag uses it; a click quicker than
@@ -33,6 +37,7 @@ use koebi_core::{Rect, Vec2};
 use koebi_doc::eval::{Program, Step};
 use koebi_doc::session::Element;
 use koebi_doc::{Mode, NodeId, Selection};
+use koebi_geom::Point;
 use koebi_i18n::n_;
 use koebi_input::{
     ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Drag as DragTrigger, Hint, Shortcut,
@@ -42,6 +47,7 @@ use koebi_ui::{CursorGlyph, IconId, OperationEnd, PointerButton, Ui, VirtualCurs
 
 use super::{CanvasInput, Drag, PickFor, Press, Tool, owner};
 use crate::editors::viewport::VIEWPORT;
+use crate::elements::Target;
 use crate::snap::Bases;
 use crate::transform::{Change, Gesture};
 
@@ -65,8 +71,8 @@ pub(crate) static CLICK: ActionDef = ActionDef {
     id: "tool.select.click",
     label: n_!("Select"),
     description: n_!(
-        "Selects the object, or in Edit mode the point or handle, under the pointer alone, or \
-        makes a selected object active; over nothing, deselects everything."
+        "Selects the object, or in Edit mode the point, handle, segment or face, under the pointer \
+        alone, or makes a selected object active; over nothing, deselects everything."
     ),
     context: SELECT_CONTEXT,
     defaults: &[Shortcut::button(MouseButton::Left, ButtonTrigger::Click)],
@@ -80,8 +86,8 @@ pub(crate) static EXTEND: ActionDef = ActionDef {
     id: "tool.select.extend",
     label: n_!("Extend Selection"),
     description: n_!(
-        "Selects the object, or the point or handle, under the pointer too, makes it active \
-        when it is selected, or deselects it when it is the active one."
+        "Selects the object, or the point, handle, segment or face, under the pointer too, makes \
+        it active when it is selected, or deselects it when it is the active one."
     ),
     context: SELECT_CONTEXT,
     defaults: &[Shortcut::button(MouseButton::Left, ButtonTrigger::Click).with(ModifierKey::Shift)],
@@ -95,8 +101,8 @@ pub(crate) static DRAG: ActionDef = ActionDef {
     id: "tool.select.drag",
     label: n_!("Move or Box Select"),
     description: n_!(
-        "From an object, or a point or handle, moves the selection with it; from nothing, draws \
-        a box that selects the objects it crosses, or the points and handles inside it."
+        "From an object, or a point, handle, segment or face, moves the selection with it; from \
+        nothing, draws a box that selects the objects it crosses, or the elements inside it."
     ),
     context: SELECT_CONTEXT,
     defaults: &[Shortcut::button(
@@ -113,8 +119,8 @@ pub(crate) static DRAG_EXTEND: ActionDef = ActionDef {
     id: "tool.select.drag-extend",
     label: n_!("Extend with a Box"),
     description: n_!(
-        "Draws a box that adds the objects it crosses, or the points and handles inside it, to \
-        the selection."
+        "Draws a box that adds the objects it crosses, or the elements inside it, to the \
+        selection."
     ),
     context: SELECT_CONTEXT,
     defaults: &[
@@ -192,11 +198,11 @@ impl Tool for SelectTool {
             .press_position()
             .filter(|at| over(*at) && ui.pointer_is_free())
         {
-            let element = if edit { element_at(canvas, at) } else { None };
+            let target = if edit { target_at(canvas, at) } else { None };
             canvas.memory.press = Some(Press {
                 at,
                 found: None,
-                element,
+                target,
             });
             if !edit {
                 ask(ui, canvas, at, PickFor::Press);
@@ -218,16 +224,14 @@ impl Tool for SelectTool {
             return;
         }
         if edit {
-            let element = match canvas.memory.press.take() {
-                Some(press) => press.element,
+            let target = match canvas.memory.press.take() {
+                Some(press) => press.target,
                 None => ui
                     .pointer()
                     .filter(|point| over(*point))
-                    .and_then(|point| element_at(canvas, point)),
+                    .and_then(|point| target_at(canvas, point)),
             };
-            let mut selection = canvas.session.selection().clone();
-            clicked_element(&mut selection, element, extend);
-            change(canvas, selection);
+            click_target(canvas, target, extend);
             return;
         }
         match canvas.memory.press.take().and_then(|press| press.found) {
@@ -298,11 +302,28 @@ fn change(canvas: &mut CanvasInput<'_>, selection: Selection) {
     }
 }
 
-/// The point or handle of the paths edited under `at`, in Edit mode.
-fn element_at(canvas: &CanvasInput<'_>, at: Vec2) -> Option<Element> {
+/// The point, handle, segment or face of the paths edited under `at`, in Edit mode.
+fn target_at(canvas: &CanvasInput<'_>, at: Vec2) -> Option<Target> {
     let selection = canvas.session.selection();
     let reach = canvas.style.anchors.reach;
-    canvas.elements.pick(selection, canvas.to_screen, at, reach)
+    canvas
+        .elements
+        .find(selection, (canvas.to_screen, canvas.to_document), at, reach)
+}
+
+/// Applies a click on `target` (or on nothing) in Edit mode, Shift held when `extend`.
+fn click_target(canvas: &mut CanvasInput<'_>, target: Option<Target>, extend: bool) {
+    let mut selection = canvas.session.selection().clone();
+    match target {
+        None => clicked_element(&mut selection, None, extend),
+        Some(Target::Part(element)) => clicked_element(&mut selection, Some(element), extend),
+        Some(target) => {
+            let parts = canvas.elements.parts(target);
+            let released = canvas.elements.released(&selection, target);
+            clicked_parts(&mut selection, &parts, &released, extend);
+        }
+    }
+    change(canvas, selection);
 }
 
 /// What a drag from `press` starts: a move of the selection from the object, or the point or
@@ -324,13 +345,12 @@ fn start(
     // What is dragged is selected first, alone when it was not.
     let selection = canvas.session.selection();
     if canvas.session.mode() == Mode::Edit {
-        let Some(element) = press.element else {
+        let Some(target) = press.target else {
             return Some(boxed);
         };
-        if !selection.contains_element(element) {
-            let mut selection = selection.clone();
-            clicked_element(&mut selection, Some(element), false);
-            change(canvas, selection);
+        let parts = canvas.elements.parts(target);
+        if !parts.iter().all(|&part| selection.contains_element(part)) {
+            click_target(canvas, Some(target), false);
         }
     } else {
         let Some(object) = press.found.and_then(crate::canvas::Picked::object) else {
@@ -445,13 +465,13 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
 
 /// The objects `pages` draw across the rect of `corners` (document units), in drawing order,
 /// each once.
-fn crossed(pages: &[Arc<Program>], corners: [koebi_geom::Point; 2]) -> Vec<NodeId> {
+fn crossed(pages: &[Arc<Program>], corners: [Point; 2]) -> Vec<NodeId> {
     let rect = koebi_geom::Rect::new(
-        koebi_geom::Point::new(
+        Point::new(
             corners[0].x.min(corners[1].x),
             corners[0].y.min(corners[1].y),
         ),
-        koebi_geom::Point::new(
+        Point::new(
             corners[0].x.max(corners[1].x),
             corners[0].y.max(corners[1].y),
         ),
@@ -515,6 +535,31 @@ pub(crate) fn clicked_element(selection: &mut Selection, found: Option<Element>,
         (None, false) => selection.clear_elements(),
         (None, true) => {}
     }
+}
+
+/// What a click on the points of a segment or a face, `parts`, does to `selection`, Shift held
+/// when `extend`: they alone selected, the first active; or added, unless all of them were
+/// selected already, which deselects those it `released` (those no other selected segment or
+/// face holds). The objects stay.
+pub(crate) fn clicked_parts(
+    selection: &mut Selection,
+    parts: &[Element],
+    released: &[Element],
+    extend: bool,
+) {
+    if extend && parts.iter().all(|&part| selection.contains_element(part)) {
+        for &part in released {
+            selection.deselect_element(part);
+        }
+        return;
+    }
+    if !extend {
+        selection.clear_elements();
+    }
+    for &part in parts {
+        selection.select_element(part);
+    }
+    selection.set_active_element(parts.first().copied());
 }
 
 /// What a click on `found` (or on nothing) does to `selection`, Shift held when `extend`.
@@ -598,6 +643,39 @@ mod tests {
         assert_eq!(
             (selection.elements(), selection.active_element()),
             (&[b][..], None)
+        );
+        assert_eq!(selection.objects(), [NodeId(1)]);
+    }
+
+    #[test]
+    fn segments_and_faces_select_their_points_together() {
+        let point = |anchor| Element {
+            object: NodeId(1),
+            subpath: 0,
+            anchor,
+            part: koebi_doc::session::Part::Point,
+        };
+        let (a, b, c) = (point(0), point(1), point(2));
+        let mut selection = Selection::default();
+        selection.select(NodeId(1));
+        selection.select_element(c);
+        // A click selects the points alone, the first active.
+        clicked_parts(&mut selection, &[a, b], &[a, b], false);
+        assert_eq!(
+            (selection.elements(), selection.active_element()),
+            (&[a, b][..], Some(a))
+        );
+        // Shift adds those of another, active; on one all selected, it deselects the points it
+        // releases, b staying for the other.
+        clicked_parts(&mut selection, &[b, c], &[b, c], true);
+        assert_eq!(
+            (selection.elements(), selection.active_element()),
+            (&[a, b, c][..], Some(b))
+        );
+        clicked_parts(&mut selection, &[a, b], &[a], true);
+        assert_eq!(
+            (selection.elements(), selection.active_element()),
+            (&[b, c][..], Some(b))
         );
         assert_eq!(selection.objects(), [NodeId(1)]);
     }

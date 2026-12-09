@@ -1,5 +1,6 @@
-//! Edit mode's points and handles over a viewport ([ADR 0032]): the paths edited, what the
-//! pointer picks and what a box holds among their parts, and how they are drawn.
+//! Edit mode's points, handles, segments and faces over a viewport ([ADR 0032]): the paths
+//! edited, what the pointer picks and what a box holds among them, and how they are drawn, in
+//! the element mode chosen ([`ElementMode`]).
 //!
 //! - **The paths edited** ([`Edited`]) are the selected path objects ([`ops::edited_paths`]),
 //!   each with its path and its world placement. They are gathered again only when the document
@@ -7,11 +8,21 @@
 //!   nothing.
 //! - **What shows:** every point but the hidden ones ([`koebi_geom::hide_points`]), and the
 //!   handles of the Bézier anchors touched (one of their parts selected), in their kind's color
-//!   as Blender shows them; the control lines of NURBS curves, broken at hidden points. A selected point or handle end takes the selection's color, the active element
-//!   the active object's. A junction shows one point, its lead's: the other members show
-//!   their handles when the lead is touched, and no point of their own.
+//!   as Blender shows them; the control lines of NURBS curves, broken at hidden points. A
+//!   selected point or handle end takes the selection's color, the active element the active
+//!   object's. A junction shows one point, its lead's: the other members show their handles
+//!   when the lead is touched, and no point of their own.
 //! - **Picking** within `edit-handle.reach` pixels takes the nearest handle shown first, then
 //!   the nearest point. **A box** holds the points and the handles shown inside it.
+//! - **Segment mode** shows the segments between points shown, the selected ones (both points
+//!   selected) wider in the selection's color; it picks the nearest segment within reach, and a
+//!   box holds the segments wholly inside it. **Face mode** shows them with a dot at the center
+//!   of each closed subpath, a face; it picks a dot within reach, else the face around the
+//!   pointer, and a box holds the faces whose dot it holds. Both select points ([`Target`],
+//!   [`Edited::parts`]); deselecting one lets go only of the points no other selected one
+//!   holds ([`Edited::released`]). The selected points and handles no selected segment or face
+//!   holds (an undo, Select Less or a merge leaves such) show as in Point mode, so that nothing
+//!   selected goes unseen.
 //!
 //! The pen draws the points and handles of the curve it draws with the same marks ([`point`],
 //! [`handle`]).
@@ -22,9 +33,9 @@ use std::sync::Arc;
 
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
-use koebi_doc::session::{Element, Part};
+use koebi_doc::session::{Element, ElementMode, Part};
 use koebi_doc::{Mode, NodeId, Selection, Session, ops, transforms};
-use koebi_geom::{Affine, HandleKind, Path, Point, Spline};
+use koebi_geom::{Affine, HandleKind, Path, Point, Segment, SegmentAt, Spline};
 use koebi_render::{LinePrimitive, RectPrimitive, Scene};
 use koebi_tokens::component;
 
@@ -47,6 +58,12 @@ pub(crate) struct AnchorStyle {
     pub(crate) active: Color,
     /// How near the pointer a point or a handle's end is picked, in logical pixels.
     pub(crate) reach: f32,
+    /// The segments of Segment and Face modes.
+    pub(crate) edge: Color,
+    /// How wide a selected segment is drawn.
+    pub(crate) segment_width: f32,
+    /// The side of a face's dot.
+    pub(crate) face_dot: f32,
 }
 
 impl AnchorStyle {
@@ -67,6 +84,9 @@ impl AnchorStyle {
             selected: design.get(component::EDIT_HANDLE_SELECTED),
             active: design.get(component::EDIT_HANDLE_ACTIVE),
             reach: design.get(component::EDIT_HANDLE_REACH),
+            edge: design.get(component::EDIT_HANDLE_EDGE),
+            segment_width: design.get(component::EDIT_HANDLE_SEGMENT_WIDTH),
+            face_dot: design.get(component::EDIT_HANDLE_FACE_DOT),
         }
     }
 
@@ -145,6 +165,156 @@ impl EditedPath {
         let (_, (s, a)) = self.followers[found.ok()?];
         Some((u32::try_from(s).ok()?, u32::try_from(a).ok()?))
     }
+
+    /// The point Edit mode selects for the anchor `(subpath, anchor)`: its junction's lead's,
+    /// or its own.
+    fn point(&self, (subpath, anchor): (usize, usize)) -> Option<Element> {
+        let (subpath, anchor) = (u32::try_from(subpath).ok()?, u32::try_from(anchor).ok()?);
+        let (subpath, anchor) = self.lead(subpath, anchor).unwrap_or((subpath, anchor));
+        Some(Element {
+            object: self.object,
+            subpath,
+            anchor,
+            part: Part::Point,
+        })
+    }
+
+    /// Whether the point of the anchor `at` is among `selected` (this object's elements,
+    /// sorted).
+    fn selected(&self, selected: &[Element], at: (usize, usize)) -> bool {
+        self.point(at)
+            .is_some_and(|point| selected.binary_search(&point).is_ok())
+    }
+
+    /// Whether the segment `at` is selected: its two points are.
+    fn segment_selected(&self, selected: &[Element], at: SegmentAt) -> bool {
+        at.ends().iter().all(|&end| self.selected(selected, end))
+    }
+
+    /// Whether face `subpath` is selected: all its points are.
+    fn face_selected(&self, selected: &[Element], subpath: usize) -> bool {
+        self.path.subpaths.get(subpath).is_some_and(|face| {
+            (0..face.anchors.len()).all(|anchor| self.selected(selected, (subpath, anchor)))
+        })
+    }
+
+    /// The points of face `subpath`, each as its junction's lead.
+    fn face_points(&self, subpath: usize) -> impl Iterator<Item = Element> + '_ {
+        let count = self
+            .path
+            .subpaths
+            .get(subpath)
+            .map_or(0, |face| face.anchors.len());
+        (0..count).filter_map(move |anchor| self.point((subpath, anchor)))
+    }
+
+    /// Whether a selected segment but `except` ends at `point`.
+    fn segment_holds(&self, selected: &[Element], point: Element, except: SegmentAt) -> bool {
+        koebi_geom::shown_segments(&self.path).any(|other| {
+            other != except
+                && self.segment_selected(selected, other)
+                && other
+                    .ends()
+                    .into_iter()
+                    .any(|end| self.point(end) == Some(point))
+        })
+    }
+
+    /// Whether a selected face but `except` holds `point`.
+    fn face_holds(&self, selected: &[Element], point: Element, except: usize) -> bool {
+        koebi_geom::shown_faces(&self.path).any(|other| {
+            other != except
+                && self.face_selected(selected, other)
+                && self.face_points(other).any(|held| held == point)
+        })
+    }
+
+    /// Appends to `out` the elements among `selected` (this object's, sorted) that no selected
+    /// segment, or face, of `mode` holds: what it would not show.
+    fn loose(&self, selected: &[Element], mode: ElementMode, out: &mut Vec<Element>) {
+        let mut held = Vec::new();
+        match mode {
+            ElementMode::Point => return,
+            ElementMode::Segment => {
+                for at in koebi_geom::shown_segments(&self.path) {
+                    if self.segment_selected(selected, at) {
+                        held.extend(at.ends().into_iter().filter_map(|end| self.point(end)));
+                    }
+                }
+            }
+            ElementMode::Face => {
+                for face in koebi_geom::shown_faces(&self.path) {
+                    if self.face_selected(selected, face) {
+                        held.extend(self.face_points(face));
+                    }
+                }
+            }
+        }
+        held.sort_unstable();
+        out.extend(
+            selected
+                .iter()
+                .filter(|element| held.binary_search(element).is_err()),
+        );
+    }
+
+    /// The segment `at` on screen: points along it, its ends included.
+    fn segment_on_screen<'a>(
+        &'a self,
+        at: SegmentAt,
+        to_screen: &'a dyn Fn(Point) -> Vec2,
+    ) -> impl Iterator<Item = Vec2> + 'a {
+        let segment = self.path.edit_segment(at);
+        let steps = match segment {
+            Some(Segment::Line(_)) => 1,
+            Some(_) => CURVE_STEPS,
+            None => 0,
+        };
+        let world = self.world;
+        segment.into_iter().flat_map(move |segment| {
+            (0..=steps).map(move |step| {
+                to_screen(world * segment.eval(f64::from(step) / f64::from(steps)))
+            })
+        })
+    }
+}
+
+/// How many straight steps follow a curved segment on screen, to pick and draw it.
+const CURVE_STEPS: u32 = 24;
+
+/// The distance from `pointer` to the line through `points`.
+fn distance_along(points: impl Iterator<Item = Vec2>, pointer: Vec2) -> f32 {
+    let mut best = f32::INFINITY;
+    let mut previous: Option<Vec2> = None;
+    for point in points {
+        let distance = match previous {
+            Some(from) => {
+                let along = point - from;
+                let length = along.dot(along);
+                let t = if length > 0.0 {
+                    ((pointer - from).dot(along) / length).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (from + along * t - pointer).length()
+            }
+            None => (point - pointer).length(),
+        };
+        best = best.min(distance);
+        previous = Some(point);
+    }
+    best
+}
+
+/// What Edit mode finds under the pointer, in its element mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// A point or the end of a handle (Point mode).
+    Part(Element),
+    /// A segment of a path object (Segment mode).
+    Segment(NodeId, SegmentAt),
+    /// A face of a path object, by subpath (Face mode).
+    Face(NodeId, usize),
 }
 
 /// A part shown: its element, where it lies in the world, and its anchor's point and kind.
@@ -160,23 +330,31 @@ struct Shown {
 /// stays: a steady frame allocates nothing.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Edited {
-    /// The document's generation and revision they were gathered at; `None` outside Edit mode.
-    made: Option<(u64, u64)>,
+    /// The document's generation and revision they were gathered at, and the element mode;
+    /// `None` outside Edit mode.
+    made: Option<(u64, u64, ElementMode)>,
     paths: Vec<EditedPath>,
+    /// What is picked and shown: points, segments or faces.
+    mode: ElementMode,
+    /// The selected elements no selected segment or face holds, in Segment and Face modes.
+    loose: Vec<Element>,
 }
 
 impl Edited {
-    /// Gathers the paths `session` edits again when its document changed since; none outside
-    /// Edit mode. `generation` tells documents apart: a new or opened one's revisions start
-    /// over.
+    /// Gathers the paths `session` edits again when its document or the element mode changed
+    /// since; none outside Edit mode. `generation` tells documents apart: a new or opened
+    /// one's revisions start over.
     pub(crate) fn refresh(&mut self, session: &Session, generation: u64) {
+        self.mode = session.context().element_mode;
         let document = session.document();
-        let made = (session.mode() == Mode::Edit).then(|| (generation, document.revision()));
+        let made =
+            (session.mode() == Mode::Edit).then(|| (generation, document.revision(), self.mode));
         if made == self.made {
             return;
         }
         self.made = made;
         self.paths.clear();
+        self.loose.clear();
         if made.is_none() {
             return;
         }
@@ -190,6 +368,11 @@ impl Edited {
                     followers: path.followers(),
                 });
             }
+        }
+        let selection = session.selection();
+        for edited in &self.paths {
+            let selected = selection.elements_of(edited.object);
+            edited.loose(selected, self.mode, &mut self.loose);
         }
     }
 
@@ -247,6 +430,112 @@ impl Edited {
         }
     }
 
+    /// What lies under `pointer` (a point of the area) in the element mode: a part
+    /// ([`Self::pick`]), the nearest segment within `reach`, or a face, its dot within `reach`
+    /// first, else the last one around the pointer. `to_screen` maps the world into the area,
+    /// `to_world` back.
+    pub(crate) fn find(
+        &self,
+        selection: &Selection,
+        (to_screen, to_world): (&dyn Fn(Point) -> Vec2, &dyn Fn(Vec2) -> Point),
+        pointer: Vec2,
+        reach: f32,
+    ) -> Option<Target> {
+        match self.mode {
+            ElementMode::Point => self
+                .pick(selection, to_screen, pointer, reach)
+                .map(Target::Part),
+            ElementMode::Segment => {
+                let mut nearest: Option<(f32, Target)> = None;
+                for edited in &self.paths {
+                    for at in koebi_geom::shown_segments(&edited.path) {
+                        let distance =
+                            distance_along(edited.segment_on_screen(at, to_screen), pointer);
+                        if distance <= reach && nearest.is_none_or(|(best, _)| distance < best) {
+                            nearest = Some((distance, Target::Segment(edited.object, at)));
+                        }
+                    }
+                }
+                nearest.map(|(_, picked)| picked)
+            }
+            ElementMode::Face => {
+                let mut nearest: Option<(f32, Target)> = None;
+                for edited in &self.paths {
+                    for face in koebi_geom::shown_faces(&edited.path) {
+                        if let Some(center) = edited.path.face_center(face) {
+                            let distance = (to_screen(edited.world * center) - pointer).length();
+                            if distance <= reach && nearest.is_none_or(|(best, _)| distance < best)
+                            {
+                                nearest = Some((distance, Target::Face(edited.object, face)));
+                            }
+                        }
+                    }
+                }
+                if let Some((_, dot)) = nearest {
+                    return Some(dot);
+                }
+                // The last face around the pointer, the one drawn over the others.
+                let mut around = None;
+                for edited in &self.paths {
+                    let Some(to_local) = edited.world.inverse() else {
+                        continue;
+                    };
+                    let inside = to_local * to_world(pointer);
+                    for face in koebi_geom::shown_faces(&edited.path) {
+                        if edited.path.face_winding(face, inside) != 0 {
+                            around = Some(Target::Face(edited.object, face));
+                        }
+                    }
+                }
+                around
+            }
+        }
+    }
+
+    /// The points and handles `target` stands for: a part, the two points of a segment, the
+    /// points of a face; each as its junction's lead, once.
+    pub(crate) fn parts(&self, target: Target) -> Vec<Element> {
+        let mut parts: Vec<Element> = match target {
+            Target::Part(element) => return vec![element],
+            Target::Segment(object, at) => self.path_of(object).map_or_else(Vec::new, |edited| {
+                at.ends()
+                    .into_iter()
+                    .filter_map(|end| edited.point(end))
+                    .collect()
+            }),
+            Target::Face(object, face) => self
+                .path_of(object)
+                .map_or_else(Vec::new, |edited| edited.face_points(face).collect()),
+        };
+        parts.sort_unstable();
+        parts.dedup();
+        parts
+    }
+
+    /// The points of `target`, a segment or a face, that deselecting it under `selection` lets
+    /// go of: those no other selected segment, or face, holds. A part lets go of itself.
+    pub(crate) fn released(&self, selection: &Selection, target: Target) -> Vec<Element> {
+        let mut parts = self.parts(target);
+        let (Target::Segment(object, _) | Target::Face(object, _)) = target else {
+            return parts;
+        };
+        let Some(edited) = self.path_of(object) else {
+            return parts;
+        };
+        let selected = selection.elements_of(object);
+        parts.retain(|&point| match target {
+            Target::Part(_) => true,
+            Target::Segment(_, at) => !edited.segment_holds(selected, point, at),
+            Target::Face(_, face) => !edited.face_holds(selected, point, face),
+        });
+        parts
+    }
+
+    /// The path edited of `object`.
+    fn path_of(&self, object: NodeId) -> Option<&EditedPath> {
+        self.paths.iter().find(|edited| edited.object == object)
+    }
+
     /// The element shown under `pointer` (a point of the area) within `reach`: the nearest
     /// handle's end, else the nearest point. `to_screen` maps the world into the area.
     pub(crate) fn pick(
@@ -292,7 +581,9 @@ impl Edited {
         nearest.map(|nearest| nearest.map(|(_, element)| element))
     }
 
-    /// Appends to `out` the elements shown inside `rect` (of the area), in order.
+    /// Appends to `out` the elements a box over `rect` (of the area) holds, in the element
+    /// mode: the points and handles shown inside it; the points of the segments inside it; the
+    /// points of the faces whose dot is.
     pub(crate) fn boxed(
         &self,
         selection: &Selection,
@@ -300,16 +591,179 @@ impl Edited {
         rect: Rect,
         out: &mut Vec<Element>,
     ) {
-        self.each(selection, |shown| {
-            if rect.contains(to_screen(shown.at)) {
-                out.push(shown.element);
+        match self.mode {
+            ElementMode::Point => self.each(selection, |shown| {
+                if rect.contains(to_screen(shown.at)) {
+                    out.push(shown.element);
+                }
+            }),
+            ElementMode::Segment => {
+                for edited in &self.paths {
+                    for at in koebi_geom::shown_segments(&edited.path) {
+                        if edited
+                            .segment_on_screen(at, to_screen)
+                            .all(|point| rect.contains(point))
+                        {
+                            out.extend(at.ends().into_iter().filter_map(|end| edited.point(end)));
+                        }
+                    }
+                }
             }
-        });
+            ElementMode::Face => {
+                for edited in &self.paths {
+                    for face in koebi_geom::shown_faces(&edited.path) {
+                        let dot = edited.path.face_center(face);
+                        if dot.is_some_and(|dot| rect.contains(to_screen(edited.world * dot))) {
+                            let count = edited.path.subpaths[face].anchors.len();
+                            let points =
+                                (0..count).filter_map(|anchor| edited.point((face, anchor)));
+                            out.extend(points);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Draws what the element mode shows under `selection`: the control lines of NURBS
+    /// curves, the handles, then the points; the segments, the selected ones over the others;
+    /// or the segments and the dots of the faces.
+    pub(crate) fn draw(
+        &self,
+        scene: &mut Scene,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        style: &AnchorStyle,
+    ) {
+        match self.mode {
+            ElementMode::Point => self.draw_parts(scene, selection, to_screen, style),
+            ElementMode::Segment | ElementMode::Face => {
+                self.draw_segments(scene, selection, to_screen, style);
+            }
+        }
+    }
+
+    /// Draws the segments shown, those selected over the others, wider; in Face mode, those of
+    /// the faces selected, and the faces' dots.
+    fn draw_segments(
+        &self,
+        scene: &mut Scene,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        style: &AnchorStyle,
+    ) {
+        let faces = self.mode == ElementMode::Face;
+        for selected_pass in [false, true] {
+            for edited in &self.paths {
+                let elements = selection.elements_of(edited.object);
+                // Whether the face of the segments' subpath is selected, worked out once a
+                // subpath: they come in order.
+                let mut face: Option<(usize, bool)> = None;
+                for at in koebi_geom::shown_segments(&edited.path) {
+                    let selected = if faces {
+                        match face {
+                            Some((subpath, whole)) if subpath == at.subpath => whole,
+                            _ => {
+                                let whole = edited
+                                    .path
+                                    .subpaths
+                                    .get(at.subpath)
+                                    .is_some_and(|subpath| subpath.closed)
+                                    && edited.face_selected(elements, at.subpath);
+                                face = Some((at.subpath, whole));
+                                whole
+                            }
+                        }
+                    } else {
+                        edited.segment_selected(elements, at)
+                    };
+                    if selected != selected_pass {
+                        continue;
+                    }
+                    let (width, color) = if selected {
+                        (style.segment_width, style.selected)
+                    } else {
+                        (1.0, style.edge)
+                    };
+                    polyline(scene, edited.segment_on_screen(at, to_screen), width, color);
+                }
+            }
+        }
+        if faces {
+            self.draw_dots(scene, selection, to_screen, style);
+        }
+        self.draw_loose(scene, selection, to_screen, style);
+    }
+
+    /// Draws the faces' dots, the selected ones in the selection's color.
+    fn draw_dots(
+        &self,
+        scene: &mut Scene,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        style: &AnchorStyle,
+    ) {
+        for edited in &self.paths {
+            let elements = selection.elements_of(edited.object);
+            for face in koebi_geom::shown_faces(&edited.path) {
+                let Some(center) = edited.path.face_center(face) else {
+                    continue;
+                };
+                let fill = if edited.face_selected(elements, face) {
+                    style.selected
+                } else {
+                    style.vertex
+                };
+                let rect = Rect::from_center_size(
+                    to_screen(edited.world * center),
+                    Vec2::splat(style.face_dot),
+                );
+                scene.push_rect(&RectPrimitive::new(rect, fill).with_border(1.0, style.ring));
+            }
+        }
+    }
+
+    /// Draws the selected points and handles no selected segment or face holds, as Point mode
+    /// draws them.
+    fn draw_loose(
+        &self,
+        scene: &mut Scene,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        style: &AnchorStyle,
+    ) {
+        for &element in &self.loose {
+            let Some(edited) = self.path_of(element.object) else {
+                continue;
+            };
+            let anchor = edited
+                .path
+                .subpaths
+                .get(element.subpath as usize)
+                .and_then(|subpath| subpath.anchors.get(element.anchor as usize));
+            let Some((anchor, at)) =
+                anchor.and_then(|anchor| Some((anchor, anchor.at(element.part)?)))
+            else {
+                continue;
+            };
+            let color = if selection.active_element() == Some(element) {
+                style.active
+            } else {
+                style.selected
+            };
+            let at = to_screen(edited.world * at);
+            if element.part == Part::Point {
+                point(scene, at, style, color);
+            } else {
+                let from = to_screen(edited.world * anchor.position);
+                handle(scene, (from, at), style, style.handle(anchor.kind), color);
+            }
+        }
     }
 
     /// Draws the parts shown under `selection`: the control lines of NURBS curves, the
     /// handles, then the points.
-    pub(crate) fn draw(
+    fn draw_parts(
         &self,
         scene: &mut Scene,
         selection: &Selection,
@@ -368,217 +822,4 @@ impl Edited {
 }
 
 #[cfg(test)]
-mod tests {
-    use koebi_geom::{Anchor, Subpath, Vector};
-
-    use super::*;
-
-    const OBJECT: NodeId = NodeId(3);
-
-    fn element(subpath: u32, anchor: u32, part: Part) -> Element {
-        Element {
-            object: OBJECT,
-            subpath,
-            anchor,
-            part,
-        }
-    }
-
-    /// A Bézier subpath of two symmetric anchors, 100 apart, handles 20 long, and a NURBS one
-    /// below; placed 10 to the right.
-    fn edited() -> Edited {
-        let bezier = Subpath {
-            anchors: vec![
-                Anchor::symmetric(Point::new(0.0, 0.0), Vector::new(20.0, 0.0)),
-                Anchor::symmetric(Point::new(100.0, 0.0), Vector::new(20.0, 0.0)),
-            ],
-            closed: false,
-            spline: Spline::Bezier,
-        };
-        let nurbs = Subpath {
-            anchors: vec![
-                Anchor::symmetric(Point::new(0.0, 50.0), Vector::new(20.0, 0.0)),
-                Anchor::corner(Point::new(50.0, 80.0)),
-            ],
-            closed: false,
-            spline: Spline::Nurbs {
-                order: 3,
-                knots: koebi_geom::NurbsKnots::default(),
-            },
-        };
-        edited_path(Path {
-            subpaths: vec![bezier, nurbs],
-        })
-    }
-
-    /// `path` edited, placed 10 to the right.
-    fn edited_path(path: Path) -> Edited {
-        Edited {
-            made: Some((0, 0)),
-            paths: vec![EditedPath {
-                object: OBJECT,
-                followers: path.followers(),
-                path: Arc::new(path),
-                world: Affine::translate(Vector::new(10.0, 0.0)),
-            }],
-        }
-    }
-
-    #[allow(clippy::cast_possible_truncation, reason = "test coordinates, small")]
-    fn screen(point: Point) -> Vec2 {
-        Vec2::new(point.x as f32, point.y as f32)
-    }
-
-    #[test]
-    fn handles_show_on_touched_bezier_anchors_alone_and_are_picked_before_points() {
-        let edited = edited();
-        let mut selection = Selection::default();
-        // Nothing touched: the first point's out handle, at (30, 0), is not shown.
-        let near_handle = Vec2::new(27.0, 0.0);
-        assert_eq!(edited.pick(&selection, &screen, near_handle, 9.0), None);
-        assert_eq!(
-            edited.pick(&selection, &screen, Vec2::new(14.0, 3.0), 9.0),
-            Some(element(0, 0, Part::Point))
-        );
-        // The point selected: its handles show, and the out handle wins over the point within
-        // reach of both, though the point is nearer.
-        selection.select_element(element(0, 0, Part::Point));
-        assert_eq!(
-            edited.pick(&selection, &screen, Vec2::new(18.0, 0.0), 15.0),
-            Some(element(0, 0, Part::Out))
-        );
-        assert_eq!(
-            edited.pick(&selection, &screen, near_handle, 9.0),
-            Some(element(0, 0, Part::Out))
-        );
-        // Beyond the reach, nothing.
-        assert_eq!(
-            edited.pick(&selection, &screen, Vec2::new(60.0, 0.0), 9.0),
-            None
-        );
-        // A NURBS anchor shows no handles, touched or not.
-        selection.select_element(element(1, 0, Part::Point));
-        assert_eq!(
-            edited.pick(&selection, &screen, Vec2::new(29.0, 50.0), 9.0),
-            None
-        );
-    }
-
-    #[test]
-    fn a_junction_shows_its_leads_point_and_every_members_handles() {
-        // A branch from the second point of the Bézier subpath, its start leaving with a
-        // handle up.
-        let mut path = Arc::unwrap_or_clone(edited().paths.swap_remove(0).path);
-        let junction = Some(path.new_junction());
-        path.subpaths[0].anchors[1].junction = junction;
-        path.subpaths.push(Subpath {
-            anchors: vec![
-                Anchor {
-                    handle_out: Some(Vector::new(0.0, -20.0)),
-                    junction,
-                    ..Anchor::corner(Point::new(100.0, 0.0))
-                },
-                Anchor::corner(Point::new(100.0, -50.0)),
-            ],
-            closed: false,
-            spline: Spline::Bezier,
-        });
-        let edited = edited_path(path);
-        let mut selection = Selection::default();
-        // One point at the junction, the lead's.
-        let rect = Rect::from_min_max(Vec2::new(105.0, -5.0), Vec2::new(115.0, 5.0));
-        let mut out = Vec::new();
-        edited.boxed(&selection, &screen, rect, &mut out);
-        assert_eq!(out, [element(0, 1, Part::Point)]);
-        // The lead selected: the branch start's handle shows too.
-        selection.select_element(element(0, 1, Part::Point));
-        assert_eq!(
-            edited.pick(&selection, &screen, Vec2::new(110.0, -18.0), 9.0),
-            Some(element(2, 0, Part::Out))
-        );
-    }
-
-    #[test]
-    fn hidden_points_show_nothing_and_are_not_picked() {
-        let mut path = Arc::unwrap_or_clone(edited().paths.swap_remove(0).path);
-        path.subpaths[0].anchors[1].hidden = true;
-        let edited = edited_path(path);
-        let mut selection = Selection::default();
-        selection.select_element(element(0, 1, Part::Out));
-        let rect = Rect::from_min_max(Vec2::new(-20.0, -5.0), Vec2::new(200.0, 5.0));
-        let mut out = Vec::new();
-        edited.boxed(&selection, &screen, rect, &mut out);
-        assert_eq!(out, [element(0, 0, Part::Point)]);
-        assert_eq!(
-            edited.pick(&selection, &screen, Vec2::new(110.0, 0.0), 9.0),
-            None
-        );
-    }
-
-    #[test]
-    fn a_box_holds_the_points_and_the_handles_shown_inside_it() {
-        let edited = edited();
-        let mut selection = Selection::default();
-        let rect = Rect::from_min_max(Vec2::new(-20.0, -5.0), Vec2::new(115.0, 5.0));
-        let mut out = Vec::new();
-        edited.boxed(&selection, &screen, rect, &mut out);
-        assert_eq!(
-            out,
-            [element(0, 0, Part::Point), element(0, 1, Part::Point)]
-        );
-        // The second anchor touched: its in handle, at (90, 0), is inside; its out handle, at
-        // (130, 0), is not.
-        selection.select_element(element(0, 1, Part::Out));
-        out.clear();
-        edited.boxed(&selection, &screen, rect, &mut out);
-        assert_eq!(
-            out,
-            [
-                element(0, 0, Part::Point),
-                element(0, 1, Part::Point),
-                element(0, 1, Part::In)
-            ]
-        );
-    }
-
-    #[test]
-    fn the_paths_are_gathered_again_only_when_the_document_changes() {
-        let (mut document, page) = ops::new_document().unwrap();
-        let path = Path {
-            subpaths: vec![Subpath {
-                anchors: vec![
-                    Anchor::corner(Point::ORIGIN),
-                    Anchor::corner(Point::new(5.0, 0.0)),
-                ],
-                closed: false,
-                spline: Spline::Bezier,
-            }],
-        };
-        let object = ops::add_shape(&mut document, page.stack, ops::Shape::Path(path)).unwrap();
-        let mut session = Session::new(document);
-        let mut edited = Edited::default();
-        // Outside Edit mode, nothing.
-        edited.refresh(&session, 1);
-        assert_eq!(edited.paths, []);
-        let mut selection = Selection::default();
-        selection.select(object);
-        session
-            .select(koebi_doc::session::Owner(1), selection)
-            .unwrap();
-        session.set_mode(Mode::Edit).unwrap();
-        edited.refresh(&session, 1);
-        assert_eq!(edited.paths.len(), 1);
-        assert_eq!(edited.paths[0].object, object);
-        // Kept as it is while nothing changes; gathered again for another document.
-        let kept = edited.clone();
-        edited.paths[0].world = Affine::translate(Vector::new(1.0, 0.0));
-        edited.refresh(&session, 1);
-        assert_ne!(edited, kept);
-        edited.refresh(&session, 2);
-        assert_eq!(edited.paths, kept.paths);
-        // Back in Object mode, none.
-        session.set_mode(Mode::Object).unwrap();
-        edited.refresh(&session, 2);
-        assert_eq!(edited.paths, []);
-    }
-}
+mod tests;

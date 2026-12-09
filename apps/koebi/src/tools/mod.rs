@@ -39,7 +39,7 @@ use std::sync::Arc;
 use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Program;
-use koebi_doc::session::{DefaultStyle, Element, Owner};
+use koebi_doc::session::{DefaultStyle, Owner};
 use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
 use koebi_input::{ActionDef, Context};
@@ -48,7 +48,7 @@ use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
 use crate::cursor_2d::{Placing, Turning};
-use crate::elements::{AnchorStyle, Edited};
+use crate::elements::{AnchorStyle, Edited, Target};
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
@@ -217,8 +217,8 @@ pub(crate) struct Press {
     pub(crate) at: Vec2,
     /// What lies there, once the canvas answered.
     pub(crate) found: Option<Picked>,
-    /// The point or handle there, in Edit mode.
-    pub(crate) element: Option<Element>,
+    /// The point, handle, segment or face there, in Edit mode.
+    pub(crate) target: Option<Target>,
 }
 
 /// A drag of a tool.

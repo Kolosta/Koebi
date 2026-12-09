@@ -329,6 +329,25 @@ Hiding is kept by the anchors (`Anchor::hidden`, in the `.koebi` file too, a jun
 sharing their lead's): hiding and revealing are undo steps of the paths, and every edit carries
 the hidden points along. A NURBS control polygon breaks where a point is hidden.
 
+The element modes (`operations/edit/element_mode.rs`, `koebi_doc::session::ElementMode`) choose
+what clicks and boxes pick, as Blender's vertex, edge and face modes do; three buttons after the
+mode dropdown choose them too. The selection stays one of points: a segment is selected when its
+two points are, a face (a closed subpath) when all its points are, and every operation of points
+works in each mode. The mode is the session's edit context, as the pivot point is.
+
+| Key | Action | Does |
+|---|---|---|
+| 1 | Point Mode | clicks and boxes pick points and handles |
+| 2 | Segment Mode | they pick segments: a click selects the two points of the nearest one, a box the segments wholly inside it; the selection keeps the points of whole segments |
+| 3 | Face Mode | they pick faces by their dot or inside them: a click selects all the points of one, a box the faces whose dot it holds; the selection keeps the points of whole faces |
+
+Shift+click on a segment or a face adds its points or, when all were selected, deselects those
+no other selected segment or face holds. Segment mode shows the segments alone, the selected
+ones wider in the selection's color; Face mode shows them with a dot at each face's center (the
+mean of its points). Selected points and handles that no selected segment or face holds (an
+undo, Select Less or a merge leaves such) show as in Point mode, so that nothing selected goes
+unseen.
+
 ## Snapping
 
 Moves, rotations and scales snap as the session's edit context says
@@ -397,7 +416,8 @@ A Viewport's top bar holds, after the editor type (`editors/viewport/header.rs`)
 
 - **The mode**, a dropdown: Object, Edit (enabled when the selection holds a path object) and
   Line Mark, each explained in a tooltip. The mode belongs to the session: every Viewport
-  shows it.
+  shows it. In Edit mode **the element modes** follow, three fused buttons (points, segments,
+  faces; 1, 2, 3), the current one pressed.
 - **The fill and stroke chips** (`header/paint.rs`), in Object and Edit modes: the active path
   object's top fill (a square of its color) and top stroke (a ring of it), else the style new
   objects take; a chip that paints nothing is crossed by a red diagonal

@@ -1,7 +1,8 @@
 //! The Viewport's header: what its top bar holds after the editor type ([ADR 0032]).
 //!
 //! - **The mode** (a dropdown): Object, Edit (when a path is selected) and Line Mark, each
-//!   explained in a tooltip.
+//!   explained in a tooltip. In Edit mode, **the element modes** follow: points, segments or
+//!   faces (1, 2, 3), three fused buttons, the current one pressed.
 //! - **Fill and stroke chips** ([`paint`], in Object and Edit modes): the active path object's
 //!   style, or the one new objects take; each opens a picker.
 //! - **Transform Orientation and Pivot Point** (dropdowns of icons, each choice explained in a
@@ -29,13 +30,17 @@ use koebi_geom::Point;
 use koebi_i18n::{n_, tr};
 use koebi_icons::IconId;
 use koebi_tokens::component;
-use koebi_ui::{BarLayout, Button, Dropdown, MenuItem, MenuState, Placement, Ui, WidgetId};
+use koebi_ui::{
+    BarLayout, Button, ButtonGroup, Dropdown, GroupCell, MenuItem, MenuState, Placement, Ui,
+    WidgetId,
+};
 use koebi_workspace::EditorId;
 
 use super::View;
 use super::rulers::Units;
 use super::snap_pie::{Around, Snap};
 use crate::document::DocumentState;
+use crate::operations::edit::element_mode;
 pub(super) use paint::Chip;
 use paint::{ChipStyle, Paint};
 
@@ -160,6 +165,8 @@ const PIVOTS: [Choice<Pivot>; 5] = [
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Rects {
     pub(super) mode: Rect,
+    /// The element modes' buttons, in Edit mode.
+    pub(super) elements: Rect,
     pub(super) fill: Rect,
     pub(super) stroke: Rect,
     pub(super) orientation: Rect,
@@ -266,6 +273,12 @@ pub(crate) fn show(
     let mode = document.session_mut().mode();
     view.header.rects.mode =
         mode_dropdown(ui, id.with(1), view, bar, document.session_mut(), window);
+    view.header.rects.elements = if mode == Mode::Edit {
+        bar.left(spacer);
+        element_modes(ui, id.with(7), bar, document.session_mut())
+    } else {
+        Rect::ZERO
+    };
     if mode == Mode::LineMark {
         view.header.rects.fill = Rect::ZERO;
         view.header.rects.stroke = Rect::ZERO;
@@ -334,6 +347,44 @@ fn mode_dropdown(
         let _ = session.set_mode(choice.value);
     }
     ui.tooltip(id, tr("Mode"), rect);
+    rect
+}
+
+/// The element modes' buttons, from the left of `bar`, the session's mode pressed; a click
+/// runs its operation. Their rectangle.
+fn element_modes(
+    ui: &mut Ui<'_>,
+    id: WidgetId,
+    bar: &mut BarLayout,
+    session: &mut Session,
+) -> Rect {
+    let current = session.context().element_mode;
+    let mut cells: [GroupCell<'_>; 3] = core::array::from_fn(|index| {
+        let (mode, _, icon) = element_mode::MODES[index];
+        GroupCell::new(
+            Button::new(id.with(index as u64))
+                .icon(icon)
+                .selected(mode == current),
+        )
+    });
+    let group = ButtonGroup::horizontal();
+    let rect = bar.left(group.size(ui, &cells).x);
+    let response = group.show(ui, rect, &mut cells);
+    if let Some((_, action, _)) = response.clicked.and_then(|at| element_mode::MODES.get(at)) {
+        // The mode in use, or a gesture running, changes nothing.
+        drop(crate::operations::run(action.id, session));
+    }
+    // Icon buttons are square: the cell under the pointer explains its mode.
+    let side = rect.height();
+    let mut x = rect.min.x;
+    for (index, (_, action, _)) in element_mode::MODES.iter().enumerate() {
+        if response.hovered == Some(index) {
+            let cell =
+                Rect::from_min_max(Vec2::new(x, rect.min.y), Vec2::new(x + side, rect.max.y));
+            ui.tooltip(id.with(index as u64), tr(action.label), cell);
+        }
+        x += side;
+    }
     rect
 }
 
