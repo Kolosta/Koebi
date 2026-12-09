@@ -20,6 +20,9 @@
 //!   selected parts'. Moves snap the selected parts, onto the drawing and the points left in
 //!   place.
 //!
+//! An extrusion ([`Extrude`], [`Gesture::extrude`]) adds a point from the active one, selects
+//! it alone and holds it, in one transaction: a gesture that moves it then, as G does.
+//!
 //! The snap pie's moves of the selection place each object's origin, or in Edit mode each
 //! selected point or handle's end, where it says ([`place_each`]), and read the selection's
 //! middle ([`middle`]) and active element ([`active_point`]) as the mode has them.
@@ -31,7 +34,8 @@ use koebi_doc::ops::Shape;
 use koebi_doc::session::{Element, Orientation, Owner, Pivot};
 use koebi_doc::transforms;
 use koebi_doc::{Graph, Mode, NodeId, Session, ops};
-use koebi_geom::{Affine, Part, Path, Point, Transform, Vector, map_parts};
+use koebi_geom::{Affine, Part, Path, Point, Transform, Vector, extrusions, joined, map_parts};
+use koebi_i18n::n_;
 
 use crate::snap::Snapper;
 
@@ -44,6 +48,49 @@ pub(crate) enum Change {
     Rotate(f64),
     /// A scale by these factors along the orientation's axes, about the pivot.
     Scale(Vector),
+}
+
+/// An extrusion from the active point, Edit mode's E: what [`Gesture::extrude`] adds before
+/// moving it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Extrude {
+    /// The point it grows from.
+    pub(crate) from: Element,
+    /// Where the pointer lay from that point when it began, in the path's space: what orders
+    /// the point's extrusions ([`extrusions`]).
+    pub(crate) toward: Vector,
+    /// Which of them: E pressed again takes the next.
+    pub(crate) turn: usize,
+}
+
+impl Extrude {
+    /// The extrusion from the active point of a path edited, the pointer at `pointer` in the
+    /// world; `None` outside Edit mode, without an active point, or when it allows none.
+    pub(crate) fn toward(session: &Session, pointer: Point) -> Option<Self> {
+        let document = session.document();
+        let from = session.selection().active_element()?;
+        if session.mode() != Mode::Edit || !ops::edited_paths(document).any(|o| o == from.object) {
+            return None;
+        }
+        let path = ops::path_of(document, from.object)?;
+        let at = (from.subpath as usize, from.anchor as usize);
+        let anchor = path.subpaths.get(at.0)?.anchors.get(at.1)?;
+        let to_local = transforms::world(document.graph(), from.object).inverse()?;
+        let toward = to_local * pointer - anchor.position;
+        (!extrusions(path, at, toward).is_empty()).then_some(Self {
+            from,
+            toward,
+            turn: 0,
+        })
+    }
+
+    /// The same extrusion, the next way.
+    pub(crate) const fn next(self) -> Self {
+        Self {
+            turn: self.turn.wrapping_add(1),
+            ..self
+        }
+    }
 }
 
 /// About what a gesture turns and scales.
@@ -140,6 +187,47 @@ impl Gesture {
         label: &str,
         bounds: Option<Point>,
     ) -> Option<Self> {
+        let gesture = Self::hold(session, owner, bounds)?;
+        session.begin(owner, label).ok()?;
+        Some(gesture)
+    }
+
+    /// Opens `owner`'s gesture *Extrude*: adds the point `extrude` says, selects it alone and
+    /// active, and holds it. `None`, nothing changed, when the point it grows from is gone or
+    /// allows no extrusion, or another editor's gesture is in progress.
+    pub(crate) fn extrude(session: &mut Session, owner: Owner, extrude: Extrude) -> Option<Self> {
+        let from = extrude.from;
+        let mut path = Path::clone(ops::path_of(session.document(), from.object)?);
+        let at = (from.subpath as usize, from.anchor as usize);
+        let ways = extrusions(&path, at, extrude.toward);
+        let how = *ways.get(extrude.turn.checked_rem(ways.len())?)?;
+        let (subpath, anchor) = koebi_geom::extrude(&mut path, at, how)?;
+        let added = Element {
+            object: from.object,
+            subpath: u32::try_from(subpath).ok()?,
+            anchor: u32::try_from(anchor).ok()?,
+            part: Part::Point,
+        };
+        let mut selection = session.selection().clone();
+        selection.clear_elements();
+        selection.select_element(added);
+        selection.set_active_element(Some(added));
+        session.begin(owner, n_!("Extrude")).ok()?;
+        let reshaped = session
+            .gesture(owner)
+            .is_some_and(|document| ops::reshape(document, from.object, Shape::Path(path)).is_ok());
+        let gesture = (reshaped && session.select(owner, selection).is_ok())
+            .then(|| Self::hold(session, owner, None))
+            .flatten();
+        if gesture.is_none() {
+            session.cancel(owner);
+        }
+        gesture
+    }
+
+    /// `owner`'s gesture over the selection of the session's mode, as [`Self::begin`] says,
+    /// within a transaction already open or about to be.
+    fn hold(session: &Session, owner: Owner, bounds: Option<Point>) -> Option<Self> {
         let graph = session.document().graph();
         let selection = session.selection();
         let context = session.context();
@@ -191,7 +279,6 @@ impl Gesture {
                     turn(transforms::world(graph, parent))
                 }),
         };
-        session.begin(owner, label).ok()?;
         Some(Self {
             owner,
             holding,
@@ -201,6 +288,11 @@ impl Gesture {
             basis,
             last: None,
         })
+    }
+
+    /// The editor whose gesture it is.
+    pub(crate) const fn owner(&self) -> Owner {
+        self.owner
     }
 
     /// The pivot, when the gesture turns and scales about one point.
@@ -250,16 +342,19 @@ impl Gesture {
         match &self.holding {
             Holding::Objects(_) => Snapper::new(pages, &moves),
             Holding::Elements { paths, points } => {
-                let still = paths.iter().flat_map(|held| {
-                    (0..)
-                        .zip(&held.original.subpaths)
-                        .flat_map(move |(s, subpath)| {
-                            (0..)
-                                .zip(&subpath.anchors)
-                                .filter(move |&(a, _)| !held.holds(s, a, Part::Point))
-                                .map(move |(_, anchor)| held.world * anchor.position)
-                        })
-                });
+                // The points that stay: neither held, nor carried by a junction held.
+                let mut still = Vec::new();
+                for held in paths {
+                    let holds = |s, a| held.holds(s, a, Part::Point);
+                    let carried = joined(&held.original, &holds);
+                    for (s, subpath) in held.original.subpaths.iter().enumerate() {
+                        for (a, anchor) in subpath.anchors.iter().enumerate() {
+                            if !carried(s, a) {
+                                still.push(held.world * anchor.position);
+                            }
+                        }
+                    }
+                }
                 Snapper::with_moving(pages, &moves, points.clone(), still)
             }
         }
@@ -583,7 +678,7 @@ fn place_parts(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) 
                     }
                 }
             }
-            path.settle_handles();
+            path.settle();
             (held.object, path)
         })
         .collect();
@@ -597,19 +692,24 @@ fn place_parts(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) 
 }
 
 /// Does `change` again in place of the last step, as `owner`'s gesture named `label` with the
-/// selection's bounds centered at `bounds` then: the redo panel's adjustment. False when there
-/// is nothing to undo, or nothing selected moves.
+/// selection's bounds centered at `bounds` then, after `extrude` when the step extruded: the
+/// redo panel's adjustment. False when there is nothing to undo, or nothing selected moves.
 pub(crate) fn redo(
     session: &mut Session,
     owner: Owner,
     label: &str,
     bounds: Option<Point>,
+    extrude: Option<Extrude>,
     change: Change,
 ) -> bool {
     if session.undo() != Ok(true) {
         return false;
     }
-    let Some(mut gesture) = Gesture::begin(session, owner, label, bounds) else {
+    let gesture = match extrude {
+        Some(extrude) => Gesture::extrude(session, owner, extrude),
+        None => Gesture::begin(session, owner, label, bounds),
+    };
+    let Some(mut gesture) = gesture else {
         return false;
     };
     gesture.update(session, change);
@@ -748,6 +848,7 @@ mod tests {
             OWNER,
             "Move",
             None,
+            None,
             Change::Move(Vector::new(-10.0, 0.0))
         ));
         assert!(near(origin(&session, other), Point::new(90.0, 50.0)));
@@ -762,6 +863,7 @@ mod tests {
             &mut fresh,
             OWNER,
             "Move",
+            None,
             None,
             Change::Move(Vector::ZERO)
         ));
@@ -780,5 +882,121 @@ mod tests {
         select(&mut session, &[]);
         assert!(Gesture::begin(&mut session, OWNER, "Move", None).is_none());
         assert_eq!(session.owner(), None);
+    }
+
+    /// A session in Edit mode over an open path of three corners along x, 10 apart, moved to
+    /// (100, 50); its last point selected and active, nothing to undo.
+    fn extruding() -> (Session, NodeId) {
+        let (mut document, page) = ops::new_document().unwrap();
+        let path = Path {
+            subpaths: vec![koebi_geom::Subpath {
+                anchors: (0..3)
+                    .map(|i| koebi_geom::Anchor::corner(Point::new(f64::from(i) * 10.0, 0.0)))
+                    .collect(),
+                closed: false,
+                spline: koebi_geom::Spline::Bezier,
+            }],
+        };
+        let object = ops::add_shape(&mut document, page.stack, Shape::Path(path)).unwrap();
+        ops::set_location(&mut document, object, Vector::new(100.0, 50.0)).unwrap();
+        let mut selection = Selection::default();
+        selection.select(object);
+        document.select(selection, "Select");
+        let mut session = Session::new(document);
+        session.set_mode(Mode::Edit).unwrap();
+        let mut selection = session.selection().clone();
+        let last = point(object, 0, 2);
+        selection.select_element(last);
+        selection.set_active_element(Some(last));
+        session.select(OWNER, selection).unwrap();
+        session.document_mut().unwrap().reset_history();
+        (session, object)
+    }
+
+    fn point(object: NodeId, subpath: u32, anchor: u32) -> Element {
+        Element {
+            object,
+            subpath,
+            anchor,
+            part: Part::Point,
+        }
+    }
+
+    fn xs(session: &Session, object: NodeId) -> Vec<Vec<f64>> {
+        let path = ops::path_of(session.document(), object).unwrap();
+        path.subpaths
+            .iter()
+            .map(|subpath| subpath.anchors.iter().map(|a| a.position.x).collect())
+            .collect()
+    }
+
+    #[test]
+    fn an_extrusion_adds_a_point_selected_alone_that_the_gesture_moves_as_one_step() {
+        let (mut session, object) = extruding();
+        // The pointer beyond the last point, at (130, 50) in the world: outward first.
+        let extrude = Extrude::toward(&session, Point::new(130.0, 50.0)).unwrap();
+        assert_eq!(extrude.from, point(object, 0, 2));
+        assert_eq!(extrude.toward, Vector::new(10.0, 0.0));
+        let mut gesture = Gesture::extrude(&mut session, OWNER, extrude).unwrap();
+        assert_eq!(session.selection().elements(), [point(object, 0, 3)]);
+        assert_eq!(
+            session.selection().active_element(),
+            Some(point(object, 0, 3))
+        );
+        gesture.update(&mut session, Change::Move(Vector::new(7.0, 0.0)));
+        gesture.commit(&mut session);
+        assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0, 27.0]]);
+        assert_eq!(
+            session.document().undo_labels().collect::<Vec<_>>(),
+            ["Extrude"]
+        );
+        // The redo panel extrudes again in place of the step, moved its new way.
+        assert!(redo(
+            &mut session,
+            OWNER,
+            "Extrude",
+            None,
+            Some(extrude),
+            Change::Move(Vector::new(-4.0, 0.0))
+        ));
+        assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0, 16.0]]);
+        assert_eq!(session.document().undo_labels().count(), 1);
+        // Undone, the point and the selection are back.
+        session.undo().unwrap();
+        assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0]]);
+        assert_eq!(
+            session.selection().active_element(),
+            Some(point(object, 0, 2))
+        );
+    }
+
+    #[test]
+    fn the_next_extrusion_goes_another_way_and_a_cancel_leaves_nothing() {
+        let (mut session, object) = extruding();
+        let first = Extrude::toward(&session, Point::new(130.0, 50.0)).unwrap();
+        // The next way from an end: into its segment, before it.
+        let gesture = Gesture::extrude(&mut session, OWNER, first.next()).unwrap();
+        assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0, 20.0]]);
+        assert_eq!(session.selection().elements(), [point(object, 0, 2)]);
+        gesture.cancel(&mut session);
+        assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0]]);
+        assert_eq!(session.document().undo_labels().count(), 0);
+        // From the middle point, the second way is a branch: a new subpath from a junction.
+        let mut selection = session.selection().clone();
+        selection.clear_elements();
+        selection.select_element(point(object, 0, 1));
+        selection.set_active_element(Some(point(object, 0, 1)));
+        session.select(OWNER, selection).unwrap();
+        let middle = Extrude::toward(&session, Point::new(110.0, 80.0)).unwrap();
+        let gesture = Gesture::extrude(&mut session, OWNER, middle.next()).unwrap();
+        gesture.commit(&mut session);
+        assert_eq!(
+            xs(&session, object),
+            [vec![0.0, 10.0, 20.0], vec![10.0, 10.0]]
+        );
+        assert_eq!(session.selection().elements(), [point(object, 1, 1)]);
+        // Outside Edit mode, or without an active point, nothing to extrude.
+        session.set_mode(Mode::Object).unwrap();
+        assert_eq!(Extrude::toward(&session, Point::ORIGIN), None);
     }
 }

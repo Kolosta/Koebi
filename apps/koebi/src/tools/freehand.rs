@@ -16,14 +16,13 @@
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 use koebi_core::Vec2;
-use koebi_doc::NodeId;
-use koebi_doc::ops::{self, Shape};
-use koebi_geom::{Point, Spline, fit};
+use koebi_geom::{Path, Point, Spline, fit};
 use koebi_i18n::n_;
 use koebi_render::Scene;
 use koebi_ui::{OperationEnd, PointerButton, Ui};
 
-use super::pen::{add_curve, keep, pixels_per_unit, placed, ring};
+use super::host::Host;
+use super::pen::{pixels_per_unit, ring};
 use super::{CanvasInput, Drag, owner, stroked};
 
 /// A curve being drawn by hand, from the press until the button is released.
@@ -31,10 +30,9 @@ use super::{CanvasInput, Drag, owner, stroked};
 pub(crate) struct Freehand {
     /// The tool drawing.
     tool: &'static str,
-    /// The path object drawn.
-    object: NodeId,
-    /// The points the pointer went through, in document units; the first is the object's
-    /// location while it is drawn.
+    /// Where the curve goes: a new object, or the path edited.
+    host: Host,
+    /// The points the pointer went through, in document units.
     points: Vec<Point>,
     /// The last of them, in local units.
     last: Vec2,
@@ -47,9 +45,9 @@ pub(crate) struct Freehand {
 }
 
 impl Freehand {
-    /// Starts drawing by hand for `tool`, from a press at `at`: its first point, and the path
-    /// object holding it, added on the active page as the gesture of the viewport. `None` when
-    /// another editor's gesture keeps the document as it is, or the document has no page.
+    /// Starts drawing by hand for `tool`, from a press at `at`: its first point where it goes
+    /// ([`Host::begin`]), as the gesture of the viewport. `None` when another editor's gesture
+    /// keeps the document as it is, or there is nowhere to draw.
     pub(crate) fn start(
         canvas: &mut CanvasInput<'_>,
         tool: &'static str,
@@ -57,18 +55,13 @@ impl Freehand {
     ) -> Option<Self> {
         let point = (canvas.to_document)(at);
         let style = stroked(canvas.session.context().style);
-        let object = add_curve(
-            canvas,
-            n_!("Draw free curve"),
-            point,
-            &style,
-            Spline::Bezier,
-        )?;
+        let label = n_!("Draw free curve");
+        let (host, _) = Host::begin(canvas, label, (point, None), &style, Spline::Bezier)?;
         let tolerance =
             f64::from(canvas.style.pen.freehand_tolerance) / pixels_per_unit(canvas, point);
         Some(Self {
             tool,
-            object,
+            host,
             points: vec![point],
             last: at,
             tolerance,
@@ -94,25 +87,23 @@ impl Freehand {
         let away = (at - (canvas.to_screen)(self.points[0])).length();
         self.farthest = self.farthest.max(away);
         self.closing = self.farthest > 2.0 * style.close_reach && away <= style.close_reach;
-        let Some(document) = canvas.session.gesture(owner(canvas.editor)) else {
-            return;
+        let fitted = Path {
+            subpaths: vec![fit(&self.points, self.tolerance, false)],
         };
-        let fitted = fit(&self.points, self.tolerance, false);
-        let shape = Shape::Path(placed(fitted, self.points[0]));
-        if let Err(error) = ops::reshape(document, self.object, shape) {
-            koebi_core::warn!("the curve drawn by hand could not change: {error:?}");
-        }
+        self.host.show(canvas.session, canvas.editor, &fitted);
     }
 
-    /// Keeps the curve ([`keep`]), closed when the release closes it; a press that went no
-    /// farther than `threshold` (local units) draws nothing.
+    /// Keeps the curve ([`Host::keep`]), closed when the release closes it; a press that went
+    /// no farther than `threshold` (local units) draws nothing.
     fn finish(&self, canvas: &mut CanvasInput<'_>, threshold: f32) {
         if self.farthest <= threshold || self.points.len() < 2 {
             canvas.session.cancel(owner(canvas.editor));
             return;
         }
-        let fitted = fit(&self.points, self.tolerance, self.closing);
-        keep(canvas.session, canvas.editor, self.object, fitted);
+        let fitted = Path {
+            subpaths: vec![fit(&self.points, self.tolerance, self.closing)],
+        };
+        self.host.keep(canvas.session, canvas.editor, &fitted);
     }
 
     /// Draws what guides the drawing over the canvas: the ring around where the curve started,

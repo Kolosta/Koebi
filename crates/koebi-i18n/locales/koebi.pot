@@ -873,6 +873,28 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Extrude"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Adds a point from the active point that follows the pointer, "
+"until a click confirms: beyond an end, into a segment, or on "
+"a new branch."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Next Extrusion"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Adds the point another way while it follows the pointer: beyond "
+"the end or into its segment, into a segment or on a new branch."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Constrain to X"
 msgstr ""
 

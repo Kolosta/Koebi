@@ -1,6 +1,6 @@
 //! Handle kinds: what an anchor's handles become when its kind is set ([`set_handle_kind`]),
 //! handles taken away ([`remove_handles`]), and the automatic kinds' handles, set from the
-//! neighbours after every edit ([`Path::settle_handles`]).
+//! neighbours after every edit ([`Subpath::settle_handles`], through [`Path::settle`]).
 //!
 //! - **Automatic handles** depend on the neighbours' points only, never on their handles, so
 //!   one pass sets them all, in any order.
@@ -9,6 +9,7 @@
 //!   the kind keeps: on one line about the bisector of their directions for smooth and
 //!   symmetric anchors, of their mean length for symmetric ones.
 
+use super::junctions::joined;
 use crate::path::{Anchor, HandleKind, KAPPA, Path, Spline, Subpath};
 use crate::{Point, Vector};
 
@@ -104,16 +105,6 @@ impl Subpath {
     }
 }
 
-impl Path {
-    /// Sets the handles of every automatic anchor from its neighbours: what an edit that moves
-    /// anchors does last ([`Subpath::settle_handles`]).
-    pub fn settle_handles(&mut self) {
-        for subpath in &mut self.subpaths {
-            subpath.settle_handles();
-        }
-    }
-}
-
 impl Anchor {
     /// Gives the anchor the handles it lacks: the automatic ones between `before` and `after`
     /// when it has none, a lone handle mirrored.
@@ -159,21 +150,27 @@ impl Anchor {
     }
 }
 
-/// Gives the anchors `selected` (by subpath and anchor index) the handle `kind`. NURBS subpaths
-/// have no handles and are left; a polyline with a selected anchor becomes a Bézier subpath,
-/// its shape unchanged until handles grow. A corner, smooth or symmetric anchor first takes the
-/// handles it lacks, then has them brought to what its kind keeps; automatic ones follow their
-/// neighbours.
+/// Gives the anchors `selected` (by subpath and anchor index), and the members of their
+/// junctions, the handle `kind`. NURBS subpaths have no handles and are left; a polyline with an
+/// anchor selected itself becomes a Bézier subpath, its shape unchanged until handles grow, and
+/// stays a polyline when only a junction reaches it. A corner, smooth or symmetric anchor first
+/// takes the handles it lacks, then has them brought to what its kind keeps; automatic ones
+/// follow their neighbours.
 pub fn set_handle_kind(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool, kind: HandleKind) {
+    let carried = joined(path, selected);
     for (s, subpath) in path.subpaths.iter_mut().enumerate() {
-        if matches!(subpath.spline, Spline::Nurbs { .. })
-            || !(0..subpath.anchors.len()).any(|a| selected(s, a))
-        {
+        let count = subpath.anchors.len();
+        let changed = match subpath.spline {
+            Spline::Nurbs { .. } => false,
+            Spline::Poly => (0..count).any(|a| selected(s, a)),
+            Spline::Bezier => (0..count).any(|a| carried(s, a)),
+        };
+        if !changed {
             continue;
         }
         subpath.spline = Spline::Bezier;
-        for a in 0..subpath.anchors.len() {
-            if !selected(s, a) {
+        for a in 0..count {
+            if !carried(s, a) {
                 continue;
             }
             let (before, after) = subpath.neighbours(a);
@@ -191,11 +188,13 @@ pub fn set_handle_kind(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool,
 /// Takes the handles of the anchors `selected` away: each becomes a corner, its segments
 /// straight where they meet it.
 pub fn remove_handles(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool) {
+    let selected = joined(path, selected);
     for (s, subpath) in path.subpaths.iter_mut().enumerate() {
         for (a, anchor) in subpath.anchors.iter_mut().enumerate() {
             if selected(s, a) {
                 *anchor = Anchor {
                     weight: anchor.weight,
+                    junction: anchor.junction,
                     ..Anchor::corner(anchor.position)
                 };
             }

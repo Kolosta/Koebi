@@ -15,6 +15,8 @@ use crate::actions;
 
 mod edit_menus;
 mod edit_mode;
+mod edit_pen;
+mod extrude;
 
 fn area() -> Rect {
     Rect::from_origin_size(Vec2::new(100.0, 50.0), Vec2::new(400.0, 300.0))

@@ -901,6 +901,34 @@ msgstr ""
 "point de pivot, selon la distance du pointeur à celui-ci."
 
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Extrude"
+msgstr "Extruder"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Adds a point from the active point that follows the pointer, "
+"until a click confirms: beyond an end, into a segment, or on "
+"a new branch."
+msgstr ""
+"Ajoute depuis le point actif un point qui suit le pointeur, "
+"jusqu'à ce qu'un clic confirme : au-delà d'une extrémité, dans "
+"un segment, ou sur une nouvelle branche."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Next Extrusion"
+msgstr "Extrusion suivante"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Adds the point another way while it follows the pointer: beyond "
+"the end or into its segment, into a segment or on a new branch."
+msgstr ""
+"Ajoute le point d'une autre façon pendant qu'il suit le pointeur "
+": au-delà de l'extrémité ou dans son segment, dans un segment "
+"ou sur une nouvelle branche."
+
+#: apps/koebi/src/editors/viewport/modal.rs
 msgid "Constrain to X"
 msgstr "Contraindre à X"
 
@@ -1769,7 +1797,9 @@ msgstr "Poignées"
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Opens the menu of the selected points' handles: their kind, or none."
-msgstr "Ouvre le menu des poignées des points sélectionnés : leur type, ou aucune."
+msgstr ""
+"Ouvre le menu des poignées des points sélectionnés : leur type, "
+"ou aucune."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Merge"
@@ -1783,7 +1813,9 @@ msgstr "Ouvre le menu des façons de fusionner les points sélectionnés."
 msgid ""
 "Opens the menu of what to delete: the selected points, or the "
 "segments between them."
-msgstr "Ouvre le menu de ce qu'il faut supprimer : les points sélectionnés, ou les segments entre eux."
+msgstr ""
+"Ouvre le menu de ce qu'il faut supprimer : les points sélectionnés, "
+"ou les segments entre eux."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Corner Handles"
@@ -1801,7 +1833,9 @@ msgstr "Poignées lisses"
 msgid ""
 "Makes the selected points smooth: their handles stay on one "
 "line, each its length."
-msgstr "Rend les points sélectionnés lisses : leurs poignées restent alignées, chacune de sa longueur."
+msgstr ""
+"Rend les points sélectionnés lisses : leurs poignées restent "
+"alignées, chacune de sa longueur."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Symmetric Handles"
@@ -1811,7 +1845,9 @@ msgstr "Poignées symétriques"
 msgid ""
 "Makes the selected points symmetric: their handles stay on one "
 "line, of one length."
-msgstr "Rend les points sélectionnés symétriques : leurs poignées restent alignées, d'une même longueur."
+msgstr ""
+"Rend les points sélectionnés symétriques : leurs poignées restent "
+"alignées, d'une même longueur."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Automatic Handles"
@@ -1821,7 +1857,9 @@ msgstr "Poignées automatiques"
 msgid ""
 "Makes the selected points automatic: their handles follow the "
 "points around them, for a smooth curve."
-msgstr "Rend les points sélectionnés automatiques : leurs poignées suivent les points voisins, pour une courbe lisse."
+msgstr ""
+"Rend les points sélectionnés automatiques : leurs poignées suivent "
+"les points voisins, pour une courbe lisse."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Vector Handles"
@@ -1831,7 +1869,9 @@ msgstr "Poignées vecteurs"
 msgid ""
 "Makes the selected points vectors: their handles point at the "
 "points around them, for straight segments."
-msgstr "Fait des points sélectionnés des vecteurs : leurs poignées visent les points voisins, pour des segments droits."
+msgstr ""
+"Fait des points sélectionnés des vecteurs : leurs poignées visent "
+"les points voisins, pour des segments droits."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Remove Handles"
@@ -1841,7 +1881,9 @@ msgstr "Retirer les poignées"
 msgid ""
 "Takes the handles of the selected points away: they become sharp "
 "corners."
-msgstr "Retire les poignées des points sélectionnés : ils deviennent des coins vifs."
+msgstr ""
+"Retire les poignées des points sélectionnés : ils deviennent "
+"des coins vifs."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Make Bézier"
@@ -1852,7 +1894,10 @@ msgid ""
 "Makes the subpaths of the selected points Bézier curves, keeping "
 "their shape; polylines stay straight until their points get "
 "handles."
-msgstr "Fait des sous-chemins des points sélectionnés des courbes de Bézier, en gardant leur forme ; les polylignes restent droites tant que leurs points n'ont pas de poignées."
+msgstr ""
+"Fait des sous-chemins des points sélectionnés des courbes de "
+"Bézier, en gardant leur forme ; les polylignes restent droites "
+"tant que leurs points n'ont pas de poignées."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Make Polyline"
@@ -1862,7 +1907,9 @@ msgstr "En polyligne"
 msgid ""
 "Makes the subpaths of the selected points polylines: straight "
 "lines between the points."
-msgstr "Fait des sous-chemins des points sélectionnés des polylignes : des droites entre les points."
+msgstr ""
+"Fait des sous-chemins des points sélectionnés des polylignes "
+": des droites entre les points."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Make NURBS"
@@ -1872,7 +1919,10 @@ msgstr "En NURBS"
 msgid ""
 "Makes the subpaths of the selected points NURBS curves: Bézier "
 "curves keep their shape, polylines round their corners."
-msgstr "Fait des sous-chemins des points sélectionnés des courbes NURBS : les courbes de Bézier gardent leur forme, les polylignes arrondissent leurs coins."
+msgstr ""
+"Fait des sous-chemins des points sélectionnés des courbes NURBS "
+": les courbes de Bézier gardent leur forme, les polylignes arrondissent "
+"leurs coins."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Toggle Cyclic"
@@ -1882,7 +1932,9 @@ msgstr "Basculer fermé"
 msgid ""
 "Closes the open subpaths of the selected points, and opens the "
 "closed ones."
-msgstr "Ferme les sous-chemins ouverts des points sélectionnés, et ouvre ceux qui sont fermés."
+msgstr ""
+"Ferme les sous-chemins ouverts des points sélectionnés, et ouvre "
+"ceux qui sont fermés."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Merge at Center"
@@ -1892,7 +1944,10 @@ msgstr "Fusionner au centre"
 msgid ""
 "Merges the selected points into one, at their mean; ends of "
 "open subpaths meeting there join."
-msgstr "Fusionne les points sélectionnés en un seul, à leur moyenne ; les extrémités de sous-chemins ouverts qui s'y rejoignent se raccordent."
+msgstr ""
+"Fusionne les points sélectionnés en un seul, à leur moyenne "
+"; les extrémités de sous-chemins ouverts qui s'y rejoignent "
+"se raccordent."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Merge at Cursor"
@@ -1918,7 +1973,9 @@ msgstr "Fusionner par distance"
 msgid ""
 "Merges the selected points lying a tenth of a millimetre apart "
 "or less, each group at its mean."
-msgstr "Fusionne les points sélectionnés distants d'un dixième de millimètre au plus, chaque groupe à sa moyenne."
+msgstr ""
+"Fusionne les points sélectionnés distants d'un dixième de millimètre "
+"au plus, chaque groupe à sa moyenne."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Delete Points"
@@ -1928,7 +1985,9 @@ msgstr "Supprimer les points"
 msgid ""
 "Deletes the selected points; their subpaths stay whole, joined "
 "across them."
-msgstr "Supprime les points sélectionnés ; leurs sous-chemins restent entiers, raccordés par-dessus."
+msgstr ""
+"Supprime les points sélectionnés ; leurs sous-chemins restent "
+"entiers, raccordés par-dessus."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Delete Segments"
@@ -1938,7 +1997,9 @@ msgstr "Supprimer les segments"
 msgid ""
 "Deletes the segments between selected points, splitting their "
 "subpaths there."
-msgstr "Supprime les segments entre des points sélectionnés, en coupant là leurs sous-chemins."
+msgstr ""
+"Supprime les segments entre des points sélectionnés, en coupant "
+"là leurs sous-chemins."
 
 #: apps/koebi/src/operations/edit.rs
 msgid "Spline"

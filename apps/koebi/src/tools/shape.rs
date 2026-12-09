@@ -38,6 +38,7 @@ use koebi_input::{
 use koebi_ui::{IconId, OperationEnd, PointerButton, Ui};
 
 use super::follow;
+use super::host::Host;
 use super::pen::{self, Line, Pen};
 use super::{
     CanvasInput, Drag, Tool, ToolOption, Variant, curve, option, owner, stroked, variant_of,
@@ -149,6 +150,22 @@ impl Kind {
             .position(|variant| Some(variant) == chosen)
             .unwrap_or(0);
         Self::ALL.get(index).copied()
+    }
+
+    /// The shape of this kind filling a box of `size` centered at `center`, as a path in
+    /// document units; `None` for a shape that is no path.
+    fn drawn(self, center: Point, size: Vector) -> Option<Path> {
+        let Shape::Path(mut path) = self.shape(size) else {
+            return None;
+        };
+        for anchor in path
+            .subpaths
+            .iter_mut()
+            .flat_map(|subpath| &mut subpath.anchors)
+        {
+            anchor.position += center - Point::ORIGIN;
+        }
+        Some(path)
     }
 
     /// The shape of this kind filling a box of `size`, centered on its origin.
@@ -276,7 +293,7 @@ impl Tool for ShapeTool {
         } else {
             let cursor = CursorShape::Draw(DrawGlyph::Curve);
             let asymmetric = option(canvas.session, &curve::ASYMMETRIC);
-            let press = (at, ui.input().time());
+            let press = (at, ui.input().time(), None);
             Pen::start(
                 canvas,
                 (self.id(), &DRAW),
@@ -317,6 +334,8 @@ pub(crate) struct Drawing {
     dragged: bool,
     /// The object drawn, once the box has an area.
     object: Option<NodeId>,
+    /// In Edit mode, where the shape goes instead: the path edited, once the box has an area.
+    host: Option<Host>,
     /// The box the object was last given: its center and size.
     shown: Option<(Point, Vector)>,
     /// What the press and the pointer snap to: the drawing as it was at the press.
@@ -332,6 +351,7 @@ impl Drawing {
             from: Point::ORIGIN,
             dragged: false,
             object: None,
+            host: None,
             shown: None,
             snapper: Box::new(Snapper::new(canvas.pages, &|_| false)),
         };
@@ -363,6 +383,10 @@ impl Drawing {
         if self.shown == Some((center, size)) {
             return;
         }
+        if canvas.session.mode() == Mode::Edit {
+            self.update_edited(canvas, center, size);
+            return;
+        }
         let editor = owner(canvas.editor);
         let result = match self.object {
             Some(object) => match canvas.session.gesture(editor) {
@@ -377,6 +401,27 @@ impl Drawing {
         match result {
             Ok(()) => self.shown = Some((center, size)),
             Err(error) => koebi_core::warn!("the Shape tool could not draw: {error:?}"),
+        }
+    }
+
+    /// [`Self::update`] in Edit mode: the shape, a path, goes into the path edited
+    /// ([`Host`]).
+    fn update_edited(&mut self, canvas: &mut CanvasInput<'_>, center: Point, size: Vector) {
+        let Some(drawn) = self.kind.drawn(center, size) else {
+            return;
+        };
+        if self.host.is_none() && size.x > 0.0 && size.y > 0.0 {
+            let style = self.kind.style(canvas.session.context().style);
+            let spline = drawn
+                .subpaths
+                .first()
+                .map_or(Spline::Bezier, |subpath| subpath.spline);
+            let begun = Host::begin(canvas, self.kind.label(), (center, None), &style, spline);
+            self.host = begun.map(|(host, _)| host);
+        }
+        if let Some(host) = &self.host {
+            host.show(canvas.session, canvas.editor, &drawn);
+            self.shown = Some((center, size));
         }
     }
 
@@ -430,6 +475,15 @@ impl Drawing {
             self.cancel(canvas);
             return;
         }
+        if let Some(host) = &self.host {
+            let drawn = self
+                .shown
+                .and_then(|(center, size)| self.kind.drawn(center, size));
+            if let Some(drawn) = drawn {
+                host.keep(canvas.session, canvas.editor, &drawn);
+            }
+            return;
+        }
         let Some(object) = self.object else {
             return;
         };
@@ -445,7 +499,7 @@ impl Drawing {
 
     /// Takes the shape away.
     fn cancel(self, canvas: &mut CanvasInput<'_>) {
-        if self.object.is_some() {
+        if self.object.is_some() || self.host.is_some() {
             canvas.session.cancel(owner(canvas.editor));
         }
     }

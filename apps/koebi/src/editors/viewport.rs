@@ -902,7 +902,7 @@ pub(crate) fn show(
                         view.context.open_keyed(ui, area, blocked);
                     }
                     // A transform takes its keys from the frame it starts.
-                    view.modal = start_transform(ui, area, blocked, &mut shown);
+                    view.modal = start_transform(ui, area, blocked, &mut shown, &to_document);
                     if let Some(modal) = &mut view.modal {
                         let end = modal.update(
                             ui,
@@ -1221,7 +1221,7 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
     // Wide enough for a value of a few thousand millimeters or degrees, its name and unit.
     let field_font = ui.styles().text.label.clone();
     let width = (ui.text_width("Angle  -00000.00 mm", &field_font) + 2.0 * inset)
-        .max(ui.text_width(tr(done.kind.label()), &title_font));
+        .max(ui.text_width(tr(done.label()), &title_font));
     #[allow(clippy::cast_precision_loss, reason = "one or two rows")]
     let rows = count as f32;
     let height = row * (rows + 1.0) + gap * rows;
@@ -1233,7 +1233,7 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
     let title = Rect::from_origin_size(inside.min, Vec2::new(inside.width(), row));
     let color = ui.styles().text.primary;
     ui.label(
-        tr(done.kind.label()),
+        tr(done.label()),
         title,
         &title_font,
         color,
@@ -1256,7 +1256,8 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
         Change::Scale(_) => Change::Scale(Vector::new(values[0], values[1])),
     };
     let owner = tools::owner(shown.editor);
-    if transform::redo(shown.session, owner, done.kind.label(), done.bounds, change) {
+    let (label, bounds) = (done.label(), done.bounds);
+    if transform::redo(shown.session, owner, label, bounds, done.extrude, change) {
         view.last = Some((Done { change, ..done }, shown.session.document().revision()));
     }
 }
@@ -1294,7 +1295,9 @@ fn start_transform(
     area: Rect,
     blocked: Blocked<'_>,
     shown: &mut Shown<'_>,
+    to_document: &dyn Fn(Vec2) -> Point,
 ) -> Option<Modal> {
+    let extrude = ui.triggered(&modal::EXTRUDE);
     let kind = [
         (&modal::MOVE, Kind::Move),
         (&modal::ROTATE, Kind::Rotate),
@@ -1304,20 +1307,20 @@ fn start_transform(
         (&modal::EDIT_SCALE, Kind::Scale),
     ]
     .into_iter()
-    .find_map(|(action, kind)| ui.triggered(action).then_some(kind))?;
+    .find_map(|(action, kind)| ui.triggered(action).then_some(kind));
+    if kind.is_none() && !extrude {
+        return None;
+    }
     let at = ui
         .pointer()
         .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())?;
+    let owner = tools::owner(shown.editor);
+    let Some(kind) = kind.filter(|_| !extrude) else {
+        return Modal::extrude(shown.session, owner, at, to_document, shown.pages);
+    };
     let bounds = crate::selection::selected_bounds(shown.session.document(), shown.pages)
         .map(|bounds| bounds.min.midpoint(bounds.max));
-    Modal::begin(
-        kind,
-        shown.session,
-        tools::owner(shown.editor),
-        at,
-        bounds,
-        shown.pages,
-    )
+    Modal::begin(kind, shown.session, owner, at, bounds, shown.pages)
 }
 
 /// Tab: Edit mode when a selected path can be edited, Object mode from Edit mode. Refused, the

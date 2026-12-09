@@ -5,6 +5,10 @@
 //!   Edit mode, the selected points and handles; the selection follows the pointer live, in
 //!   every editor, while only this viewport receives the operation's keys and draws its
 //!   guides.
+//! - **E**, in Edit mode, extrudes the active point and moves the point it adds, as G does
+//!   ([`Extrude`]): beyond an open end, into a segment, or on a branch, the way that suits the
+//!   pointer first. E pressed again meanwhile takes the next way, the point still under the
+//!   pointer. One undo step, *Extrude*; the redo panel adjusts its move.
 //! - **X, Y** constrain a move or a scale to an axis of the session's orientation, pressed again
 //!   to free it.
 //! - **Shift** slows the pointer's motion to a tenth while held: precision.
@@ -40,7 +44,7 @@ use koebi_ui::{Align, CursorGlyph, OperationEnd, PanelLevel, PointerButton, Ui, 
 
 use super::{EDIT_MODE, OBJECT_MODE};
 use crate::snap::{self, Bases, SnapStyle, SnapView, Snapper};
-use crate::transform::{Change, Gesture};
+use crate::transform::{Change, Extrude, Gesture};
 
 /// A modal transform in progress: its keys apply wherever the pointer is.
 pub(crate) const TRANSFORM: Context = Context::new("transform");
@@ -126,6 +130,36 @@ pub(crate) static EDIT_SCALE: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Edit, 5)),
 };
 
+/// Extrudes the active point and moves the point added with the pointer, in Edit mode.
+pub(crate) static EXTRUDE: ActionDef = ActionDef {
+    id: "edit.extrude",
+    label: n_!("Extrude"),
+    description: n_!(
+        "Adds a point from the active point that follows the pointer, until a click confirms: \
+        beyond an end, into a segment, or on a new branch."
+    ),
+    context: EDIT_MODE,
+    defaults: &[Shortcut::key(Key::E)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 3)),
+};
+
+/// Extrudes the other way, while an extrusion follows the pointer.
+pub(crate) static EXTRUDE_NEXT: ActionDef = ActionDef {
+    id: "transform.extrude-next",
+    label: n_!("Next Extrusion"),
+    description: n_!(
+        "Adds the point another way while it follows the pointer: beyond the end or into its \
+        segment, into a segment or on a new branch."
+    ),
+    context: TRANSFORM,
+    defaults: &[Shortcut::key(Key::E)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 3)),
+};
+
 /// Constrains the transform to the orientation's x axis, or frees it.
 pub(crate) static AXIS_X: ActionDef = ActionDef {
     id: "transform.axis-x",
@@ -160,8 +194,10 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &EDIT_MOVE,
         &EDIT_ROTATE,
         &EDIT_SCALE,
+        &EXTRUDE,
         &AXIS_X,
         &AXIS_Y,
+        &EXTRUDE_NEXT,
     ],
 };
 
@@ -238,6 +274,8 @@ pub(crate) struct Modal {
     bounds: Option<Point>,
     /// What the transform snaps with, and what it engaged.
     snapper: Snapper,
+    /// The extrusion that added the point moved, if it did.
+    extrude: Option<Extrude>,
 }
 
 /// How a transform ended.
@@ -258,6 +296,18 @@ pub(crate) struct Done {
     pub(crate) change: Change,
     /// The center of the selection's bounds when it began.
     pub(crate) bounds: Option<Point>,
+    /// The extrusion that added the point moved, if it did.
+    pub(crate) extrude: Option<Extrude>,
+}
+
+impl Done {
+    /// The undo step's name, which the redo panel shows.
+    pub(crate) const fn label(&self) -> &'static str {
+        match self.extrude {
+            Some(_) => n_!("Extrude"),
+            None => self.kind.label(),
+        }
+    }
 }
 
 /// Values typed during a transform, as Blender's numeric input: x then y (a turn has one).
@@ -358,9 +408,46 @@ impl Modal {
         pages: &[Arc<Program>],
     ) -> Option<Self> {
         let gesture = Gesture::begin(session, owner, kind.label(), bounds)?;
-        let graph = session.document().graph();
-        let snapper = gesture.snapper(pages, graph);
-        Some(Self {
+        Some(Self::holding(
+            kind, gesture, session, at, bounds, pages, None,
+        ))
+    }
+
+    /// Extrudes the active point toward the pointer at `at` ([`Gesture::extrude`]), as `owner`'s
+    /// gesture, and moves the point added; `None` when it cannot extrude or another editor's
+    /// gesture is in progress. `to_document` maps the area into the document.
+    pub(crate) fn extrude(
+        session: &mut Session,
+        owner: Owner,
+        at: Vec2,
+        to_document: &dyn Fn(Vec2) -> Point,
+        pages: &[Arc<Program>],
+    ) -> Option<Self> {
+        let extrude = Extrude::toward(session, to_document(at))?;
+        let gesture = Gesture::extrude(session, owner, extrude)?;
+        Some(Self::holding(
+            Kind::Move,
+            gesture,
+            session,
+            at,
+            None,
+            pages,
+            Some(extrude),
+        ))
+    }
+
+    /// `kind` of what `gesture` holds, the pointer at `at`.
+    fn holding(
+        kind: Kind,
+        gesture: Gesture,
+        session: &Session,
+        at: Vec2,
+        bounds: Option<Point>,
+        pages: &[Arc<Program>],
+        extrude: Option<Extrude>,
+    ) -> Self {
+        let snapper = gesture.snapper(pages, session.document().graph());
+        Self {
             kind,
             gesture,
             start: at,
@@ -374,7 +461,8 @@ impl Modal {
             last_change: Change::Move(Vector::ZERO),
             bounds,
             snapper,
-        })
+            extrude,
+        }
     }
 
     /// Keeps the transform going this frame in the canvas `area`; how it ended, once it did.
@@ -403,6 +491,7 @@ impl Modal {
                     kind: self.kind,
                     change: self.last_change,
                     bounds: self.bounds,
+                    extrude: self.extrude,
                 }));
             }
             None => {}
@@ -411,6 +500,22 @@ impl Modal {
         // typed comes as text.
         ui.grab(TRANSFORM);
         ui.text_input(area);
+        // E again extrudes the next way, from scratch, the point still under the pointer: the
+        // same snapping targets serve, the new point starting where the last did. Not in the
+        // frame E started it.
+        if let Some(extrude) = self
+            .extrude
+            .filter(|_| self.running && ui.triggered(&EXTRUDE_NEXT))
+        {
+            let owner = self.gesture.owner();
+            self.gesture.cancel(session);
+            let next = extrude.next();
+            let Some(gesture) = Gesture::extrude(session, owner, next) else {
+                return Some(End::Cancelled);
+            };
+            self.gesture = gesture;
+            self.extrude = Some(next);
+        }
         for (action, index) in [(&AXIS_X, 0), (&AXIS_Y, 1)] {
             // A turn in the plane has no axis to keep to.
             if ui.triggered(action) && self.kind != Kind::Rotate {

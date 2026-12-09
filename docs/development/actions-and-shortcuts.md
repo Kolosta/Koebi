@@ -241,8 +241,31 @@ Tab over a Viewport's canvas edits the points and handles of the selected paths
 - **Handle kinds**: *corner*, *smooth* and *symmetric* handles are the person's; *automatic*
   ones follow the neighbouring points along the curve (four on a square draw the closest
   cubic circle), *vector* ones point a third of the way to them. Every edit sets the automatic
-  handles last (`Path::settle_handles`); a handle of an automatic point moved by hand makes it
+  handles last (`Path::settle`); a handle of an automatic point moved by hand makes it
   smooth, of a vector point a corner.
+- **Junctions** (`koebi_geom::Junction`): anchors of several subpaths of a path that share one
+  id are one point, where branches meet. Edit mode shows and picks the first of them (in
+  subpath and anchor order), the handles of every member once it is touched; every edit takes
+  a junction whole (`koebi_geom::joined`): a member selected carries the others along, deleted
+  they all go, merged into another point it gives it its junction. Edits of whole subpaths
+  (*Spline*, *Toggle Cyclic*, a polyline taking handles) change only the subpaths of the points
+  selected themselves: a branch keeps its own. `Path::settle` puts the members on the first
+  one's position and lets a member left alone go. A `.koebi` file keeps the ids (`junction` of
+  an anchor).
+- **E extrudes** the active point (`edit.extrude`, *Extrude*): a new point from it, selected
+  alone and active, which the pointer then moves as G does, one undo step
+  (`koebi_geom::extrude`). From an open end the curve goes on outward, or a point is put in
+  before the end, whichever way the pointer lies; from a point within a curve or on a closed
+  one, a new point is put in before or after it, or a branch grows from it through a
+  junction. E again while it moves (`transform.extrude-next`) takes the next way, the move
+  going on; Escape or the right button take the extrusion away. The redo panel holds it as
+  *Extrude*.
+- **The Curve tool draws into the paths edited**: a curve started on a point of one goes on
+  from it when the point is an open end of its subpath (a click on the subpath's other end
+  closes it), and branches from it through a junction otherwise; started elsewhere it is a new
+  subpath of the active path edited. Circles and curves by hand become new subpaths too. Kept,
+  the curve's last point is selected alone and active, for the next to go on from it
+  (`tools/host.rs`).
 
 Edit mode's operations (`operations/edit.rs`) change the points with a part selected, each one
 undo step; the selection follows what became of the points (`koebi_geom::Remap`):

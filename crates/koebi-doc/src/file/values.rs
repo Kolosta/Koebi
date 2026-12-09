@@ -2,10 +2,12 @@
 //! default and takes the fields the file holds: a field missing from an older file keeps its
 //! default, a field from a newer one is reported as skipped.
 
+use core::num::NonZeroU32;
+
 use koebi_core::LinearRgba;
 use koebi_geom::{
-    Affine, Anchor, Cap, DashAnchor, DashCenter, DashFit, Dashes, HandleKind, NurbsKnots, Path,
-    Point, Spline, Subpath, Vector,
+    Affine, Anchor, Cap, DashAnchor, DashCenter, DashFit, Dashes, HandleKind, Junction, NurbsKnots,
+    Path, Point, Spline, Subpath, Vector,
 };
 
 use super::names::{id_in, of_id, variant_id, variant_index};
@@ -175,6 +177,9 @@ pub(super) fn write_path(path: &Path) -> RecordWriter {
                     }
                     record.text("kind", id_in(&HANDLE_KINDS, anchor.kind));
                     record.float("weight", anchor.weight);
+                    if let Some(junction) = anchor.junction {
+                        record.uint("junction", u64::from(junction.0.get()));
+                    }
                     record
                 }),
             );
@@ -226,6 +231,17 @@ pub(super) fn read_path(
                 issues,
             )?;
             made.weight = anchor.float("weight")?.unwrap_or(1.0);
+            let junction = anchor.uint("junction")?;
+            made.junction = junction
+                .and_then(|id| u32::try_from(id).ok())
+                .and_then(NonZeroU32::new)
+                .map(Junction);
+            if junction.is_some() && made.junction.is_none() {
+                issues.push(Issue::SkippedField {
+                    at: format!("{at}.anchor"),
+                    field: "junction".to_owned(),
+                });
+            }
             skipped(&anchor, &format!("{at}.anchor"), issues);
             anchors.push(made);
         }
@@ -237,6 +253,8 @@ pub(super) fn read_path(
         skipped(&subpath, &format!("{at}.subpath"), issues);
     }
     skipped(record, at, issues);
+    // A junction's members together, whatever the file says.
+    path.settle();
     Ok(path)
 }
 
@@ -786,7 +804,21 @@ mod tests {
             anchor.kind = kind;
         }
         path.subpaths[0].anchors[0].kind = HandleKind::Vector;
-        path.settle_handles();
+        // A branch from the first corner.
+        let junction = Some(Junction(NonZeroU32::new(3).unwrap()));
+        path.subpaths[0].anchors[0].junction = junction;
+        path.subpaths.push(Subpath {
+            anchors: vec![
+                Anchor {
+                    junction,
+                    ..Anchor::corner(Point::ORIGIN)
+                },
+                Anchor::corner(Point::new(-2.0, -2.0)),
+            ],
+            closed: false,
+            spline: Spline::Bezier,
+        });
+        path.settle();
         path.subpaths.push(Subpath {
             anchors: vec![
                 Anchor::symmetric(Point::new(1.0, 2.0), Vector::new(0.5, -0.25)),
@@ -815,6 +847,37 @@ mod tests {
         let back = read_path(&Record::parse(&bytes).unwrap(), "path", &mut issues).unwrap();
         assert_eq!(back, path);
         assert_eq!(issues, []);
+    }
+
+    #[test]
+    fn a_junction_no_junction_could_be_is_skipped_and_reported() {
+        for id in [0, u64::from(u32::MAX) + 1] {
+            let mut writer = RecordWriter::new();
+            writer.list(
+                "subpaths",
+                [(); 1].map(|()| {
+                    let mut subpath = RecordWriter::new();
+                    subpath.list(
+                        "anchors",
+                        [(); 1].map(|()| {
+                            let mut anchor = RecordWriter::new();
+                            anchor.uint("junction", id);
+                            anchor
+                        }),
+                    );
+                    subpath
+                }),
+            );
+            let bytes = writer.finish();
+            let mut issues = Vec::new();
+            let back = read_path(&Record::parse(&bytes).unwrap(), "path", &mut issues).unwrap();
+            assert_eq!(back.subpaths[0].anchors[0].junction, None);
+            let skipped = Issue::SkippedField {
+                at: "path.anchor".to_owned(),
+                field: "junction".to_owned(),
+            };
+            assert_eq!(issues, [skipped]);
+        }
     }
 
     #[test]

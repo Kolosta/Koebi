@@ -10,8 +10,14 @@
 //! - **Deleting points** keeps every subpath in one piece: its neighbours join across a deleted
 //!   point. **Deleting segments** removes those whose two ends are selected, splitting the
 //!   subpath there; a piece left with one point goes.
+//! - **A junction's members** are merged, deleted or cut together, as one point; a junction left
+//!   with one member is no more. An anchor merged into another gives it its junction: two
+//!   junctions merged become one.
+//! - **Toggling cyclic** changes the subpaths of the anchors selected themselves, not those of
+//!   the junctions they belong to: closing a trunk leaves its branches open.
 
-use crate::path::{Anchor, HandleKind, Path, Spline, Subpath};
+use super::junctions::{joined, joined_groups};
+use crate::path::{Anchor, HandleKind, Junction, Path, Spline, Subpath};
 use crate::{Point, Vector};
 
 /// Where each anchor of a path went in an edit that adds, removes, joins or reorders anchors:
@@ -122,20 +128,22 @@ impl Piece {
 
     /// Takes the anchor `index` away, `absorbed` noting that it now stands at `into`.
     fn absorb(&mut self, index: usize, into: (usize, usize), absorbed: &mut Vec<Absorbed>) {
-        self.anchors.remove(index);
+        let anchor = self.anchors.remove(index);
         absorbed.push(Absorbed {
             from: self.origins.remove(index),
             into,
+            junction: anchor.junction,
         });
         self.groups.remove(index);
     }
 }
 
-/// An anchor merged into another: it went where `into` goes.
+/// An anchor merged into another: it went where `into` goes, its junction with it.
 #[derive(Clone, Copy, Debug)]
 struct Absorbed {
     from: (usize, usize),
     into: (usize, usize),
+    junction: Option<Junction>,
 }
 
 /// Puts the pieces back into `path` and says where every anchor went. Pieces of no anchors
@@ -161,8 +169,38 @@ fn finish(path: &mut Path, pieces: Vec<Piece>, absorbed: &[Absorbed], mut remap:
             remap.to[from] = remap.to[into];
         }
     }
-    path.settle_handles();
+    for merged in absorbed {
+        let went = remap.slot(merged.from).and_then(|from| remap.to[from]);
+        if let (Some(junction), Some(at)) = (merged.junction, went) {
+            give_junction(path, at, junction);
+        }
+    }
+    path.settle();
     remap
+}
+
+/// Gives the anchor `at` (subpath and anchor index) of `path` the junction `junction`; one it
+/// has already becomes that one everywhere, the two junctions meeting at one point.
+fn give_junction(path: &mut Path, (s, a): (usize, usize), junction: Junction) {
+    let Some(anchor) = path
+        .subpaths
+        .get_mut(s)
+        .and_then(|subpath| subpath.anchors.get_mut(a))
+    else {
+        return;
+    };
+    match anchor.junction.replace(junction) {
+        Some(other) if other != junction => {
+            let anchors = path
+                .subpaths
+                .iter_mut()
+                .flat_map(|subpath| &mut subpath.anchors);
+            for anchor in anchors.filter(|anchor| anchor.junction == Some(other)) {
+                anchor.junction = Some(junction);
+            }
+        }
+        Some(_) | None => {}
+    }
 }
 
 /// Merges the anchors of `path` into groups: `group` gives an anchor's group (by subpath and
@@ -176,12 +214,13 @@ pub fn merge(
     group: &dyn Fn(usize, usize) -> Option<usize>,
     targets: &[Point],
 ) -> Remap {
+    let group = joined_groups(path, group);
     let remap = Remap::gone(path);
     let mut absorbed = Vec::new();
     let mut pieces: Vec<Piece> = core::mem::take(&mut path.subpaths)
         .into_iter()
         .enumerate()
-        .map(|(index, subpath)| Piece::new(index, subpath, group))
+        .map(|(index, subpath)| Piece::new(index, subpath, &group))
         .collect();
     for piece in &mut pieces {
         for (anchor, group) in piece.anchors.iter_mut().zip(&piece.groups) {
@@ -228,10 +267,12 @@ fn collapse_runs(piece: &mut Piece, absorbed: &mut Vec<Absorbed>) {
             for _ in first..last {
                 piece.absorb(first + 1, keep, absorbed);
             }
+            // The run's first anchor stays, standing for `keep`: its junction stays on it.
             let first_origin = core::mem::replace(&mut piece.origins[first], keep);
             absorbed.push(Absorbed {
                 from: first_origin,
                 into: keep,
+                junction: None,
             });
             let kept = &mut piece.anchors[first];
             kept.handle_out = handle_out;
@@ -333,6 +374,7 @@ pub fn merge_by_distance(
     selected: &dyn Fn(usize, usize) -> bool,
     distance: f64,
 ) -> Remap {
+    let selected = &joined(path, selected);
     let chosen: Vec<((usize, usize), Point)> = path
         .subpaths
         .iter()
@@ -410,6 +452,7 @@ fn root(parent: &mut [usize], mut i: usize) -> usize {
 /// Deletes the anchors `selected`: each subpath stays one piece, joined across its deleted
 /// points; a subpath with none left goes, one with a single anchor left opens.
 pub fn delete_points(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool) -> Remap {
+    let selected = joined(path, selected);
     let remap = Remap::gone(path);
     let pieces = core::mem::take(&mut path.subpaths)
         .into_iter()
@@ -435,6 +478,7 @@ pub fn delete_points(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool) -
 /// Deletes the segments whose two ends are `selected`, splitting their subpaths there: a closed
 /// subpath opens, an open one breaks in two. Pieces left with one anchor go.
 pub fn delete_segments(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool) -> Remap {
+    let selected = joined(path, selected);
     let remap = Remap::gone(path);
     let mut pieces = Vec::new();
     for (index, subpath) in core::mem::take(&mut path.subpaths).into_iter().enumerate() {
