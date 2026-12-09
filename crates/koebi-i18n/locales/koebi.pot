@@ -102,16 +102,19 @@ msgid "Viewport"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/edit.rs
 msgid "Edit Mode"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 msgid "Line Mark Mode"
 msgstr ""
 
@@ -762,6 +765,7 @@ msgid "Increment"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/header.rs
 msgid "Grid"
 msgstr ""
 
@@ -840,6 +844,167 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Precision (Shift)"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Selects, transforms and adds objects."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Edits the points and handles of the selected paths."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Places and edits marks along stroked lines."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Global"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the document's axes."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Local"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the active object's own axes."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "View"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the view's axes."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Cursor"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the 2D cursor's axes."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Parent"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the axes of the active object's parent."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Bounding Box Center"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the center of the selection's bounds."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the 2D cursor."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Individual Origins"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales each object about its own origin."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Median Point"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the mean of the selected origins."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Active Element"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the active object."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Mode"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Transform Orientation"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transform Pivot Point"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Origins"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Relationship Lines"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Rulers"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Top"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Bottom"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Ruler Unit"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Show 2D Cursor"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Reset to Origin"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Move to Selection"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
@@ -1333,10 +1498,6 @@ msgid "Moves items by whole cells"
 msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
 msgid "Some guides are shown"
 msgstr ""
 
@@ -1533,10 +1694,6 @@ msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Median point"
-msgstr ""
-
-#: apps/koebi/src/gallery/menus.rs
-msgid "Cursor"
 msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
@@ -2614,10 +2771,6 @@ msgid "Objects"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
-msgid "Transform Orientation"
-msgstr ""
-
-#: apps/koebi/src/settings/icons.rs
 msgid "Pivot Point"
 msgstr ""
 
@@ -2627,10 +2780,6 @@ msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Tools"
-msgstr ""
-
-#: apps/koebi/src/settings/icons.rs
-msgid "View"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
@@ -3314,11 +3463,6 @@ msgid "Up right"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr ""
-
-#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr ""
 
@@ -3328,11 +3472,6 @@ msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
-msgstr ""
-
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
@@ -3444,10 +3583,6 @@ msgstr ""
 msgid ""
 "Turns the 2D cursor with the pointer's direction about it; a "
 "click confirms, Escape puts it back."
-msgstr ""
-
-#: apps/koebi/src/tools/cursor.rs
-msgid "2D Cursor"
 msgstr ""
 
 #: apps/koebi/src/tools/curve.rs
