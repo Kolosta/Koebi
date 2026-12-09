@@ -144,8 +144,11 @@ impl Selection {
     /// Selects every object of `objects` not selected yet, in their order: Select All. The
     /// active object stays.
     pub fn extend(&mut self, objects: impl IntoIterator<Item = NodeId>) {
+        // Looked up in a set: selecting thousands of objects stays linear, not quadratic.
+        let mut selected: std::collections::BTreeSet<NodeId> =
+            self.objects.iter().copied().collect();
         for object in objects {
-            if !self.objects.contains(&object) {
+            if selected.insert(object) {
                 self.objects.push(object);
             }
         }

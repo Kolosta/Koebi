@@ -13,6 +13,7 @@
 
 use core::num::NonZeroU32;
 
+use crate::Affine;
 use crate::path::{Junction, Path};
 
 impl Path {
@@ -61,6 +62,31 @@ impl Path {
                 member.hidden = lead.hidden;
             }
         }
+    }
+
+    /// Appends the subpaths of `other`, placed by `by`: what joining two paths into one does.
+    /// Their junctions stay apart from this path's, renumbered past the greatest of them; one
+    /// that cannot be (past the last number) lets its members go. Automatic and vector handles
+    /// are worked out again from their neighbours once placed: a stretch keeps their rule.
+    pub fn append(&mut self, other: &Self, by: Affine) {
+        let anchors = self.subpaths.iter().flat_map(|subpath| &subpath.anchors);
+        let past = anchors
+            .filter_map(|anchor| anchor.junction)
+            .map(|junction| junction.0.get())
+            .max()
+            .unwrap_or(0);
+        for subpath in &other.subpaths {
+            let mut placed = subpath.clone();
+            for anchor in &mut placed.anchors {
+                *anchor = anchor.transformed(by);
+                anchor.junction = anchor
+                    .junction
+                    .and_then(|junction| junction.0.checked_add(past))
+                    .map(Junction);
+            }
+            self.subpaths.push(placed);
+        }
+        self.settle();
     }
 
     /// A junction no anchor is a member of: the least such.
@@ -373,6 +399,29 @@ mod tests {
         path.subpaths[1].spline = Spline::Bezier;
         set_handle_kind(&mut path, &|s, a| (s, a) == (0, 1), HandleKind::Symmetric);
         assert_eq!(path.subpaths[1].anchors[0].kind, HandleKind::Symmetric);
+    }
+
+    #[test]
+    fn an_appended_path_is_placed_its_junctions_kept_apart() {
+        let mut path = forked();
+        path.append(&forked(), Affine::scale(2.0, 1.0));
+        assert_eq!(path.subpaths.len(), 4);
+        let (fork, start) = (path.subpaths[2].anchors[1], path.subpaths[3].anchors[0]);
+        assert_eq!(fork.position, Point::new(20.0, 0.0));
+        assert_eq!(start.handle_out, Some(Vector::new(2.0, 1.0)));
+        assert_eq!((fork.junction, start.junction), (junction(2), junction(2)));
+        assert_eq!(path.subpaths[1].anchors[0].junction, junction(1));
+        // Numbered up to the last junction, the path leaves none past it: those appended go.
+        let mut full = forked();
+        for anchor in full.subpaths.iter_mut().flat_map(|s| &mut s.anchors) {
+            if anchor.junction.is_some() {
+                anchor.junction = junction(u32::MAX);
+            }
+        }
+        full.append(&forked(), Affine::IDENTITY);
+        assert_eq!(full.subpaths[0].anchors[1].junction, junction(u32::MAX));
+        let appended = full.subpaths[2..].iter().flat_map(|s| &s.anchors);
+        assert!(appended.into_iter().all(|anchor| anchor.junction.is_none()));
     }
 
     #[test]

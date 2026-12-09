@@ -897,7 +897,7 @@ pub(crate) fn show(
                         palette: palette_rect,
                         names: &view.pages.names,
                     };
-                    // V, M and X open Edit mode's menus where the pointer is.
+                    // Shift+G, V, M and X open their mode's menus where the pointer is.
                     if !drawing {
                         view.context.open_keyed(ui, area, blocked);
                     }

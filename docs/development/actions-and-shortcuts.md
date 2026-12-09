@@ -73,10 +73,14 @@ Every change of the document goes through an operation ([ADR 0032](../adr/0032-e
 `apps/koebi/src/operations/`):
 
 - **An operation** has the action that runs it, a poll that says whether it can run now (menus
-  grey it out otherwise) and what it does to the `koebi_doc::Session`. List it in
-  `OPERATIONS`, or Edit mode's in `edit::OPERATIONS` (`operations::all` reads both): each
-  window runs the operations whose actions the keymap triggered, and menus ask for one by its
-  action's id (`AppCommand::Operation`). What it reports shows in the Info editor.
+  grey it out otherwise) and what it does to the `koebi_doc::Session`. List it in its module's
+  `OPERATIONS`: the history's in `operations`, Object mode's in `object`, Edit mode's in `edit`
+  and `edit::select` (`operations::all` reads them all): each window runs the operations whose
+  actions the keymap triggered, and menus ask for one by its action's id
+  (`AppCommand::Operation`). What it reports shows in the Info editor. A poll runs every frame a
+  menu shows it: it allocates nothing, and leaves what costs to the run.
+- **Menus of operations** (`operations::Menu`) are submenus of the canvas's context menu;
+  `operations::MENUS` lists those a key opens where the pointer is, each in its mode.
 - **One-shot operations** change the document in one undo step, `Session::run`, committed or
   reverted as a whole.
 - **Modal operations** open a gesture's transaction for the editor that starts them
@@ -171,7 +175,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   group, adds nothing: it chooses the Shape tool's or the Curve tool's Free variant, to draw.
 - **The canvas's context menu** (the right button, `editors/viewport/context.rs`) follows the
   mode and the selection: in Object mode the *Object* menu when something is selected (*Add ▸*,
-  *Select All*, *Deselect All*, *Delete*, *Selection to Cursor*, *Cursor to Selected*), the
+  *Select All*, *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Join*, *Delete*,
+  *Selection to Cursor*, *Cursor to Selected*), the
   *Viewport* menu otherwise (*Add ▸*, *Select All*, *Cursor to World Origin*); both end with
   *Define Preview ▸*. Items that cannot run are dimmed; the palette and the pages' names have
   menus of their own.
@@ -181,8 +186,28 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   objects' contours on top (`selection.rs`), strokes whose widths count the view's pixels,
   which picking never finds; dots at their origins, dashed lines to their parents, and the
   dashed bounds of groups and instances.
-- **Delete** (X, Delete) deletes the selected objects with what only they use
-  (`koebi_doc::ops::delete`); their children stay where they are.
+
+Object mode's operations (`operations/object.rs`); what selects many objects at once leaves
+those hidden or locked by their collections (`ops::selectable`):
+
+| Key | Action | Does |
+|---|---|---|
+| A | Select All | every object; the active one stays |
+| Alt+A | Deselect All | no object, and no point either, as a click on nothing |
+| Ctrl+I | Invert Selection | the objects not selected; those selected are not, and none is active |
+| Shift+G | Select Grouped ▸ | adds the objects related to the active one (below) |
+| Ctrl+J | Join | the paths of the selected path objects put into the active one's, where they lie (`koebi_geom::Path::append`, junctions kept apart), their selected points still selected, the objects deleted: one step; objects of another geometry stay as they are |
+| X, Delete | Delete | the selected objects with what only they use (`koebi_doc::ops::delete`); their children stay where they are |
+
+*Select Grouped* adds, from the active object: *Children*, the objects lying under it however
+deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,
+those right under it; *Parent*, what it lies under, made active so that choosing it again
+climbs; *Siblings*, the objects lying under what it lies under, or at the top of its stack;
+*Same Type*, the objects whose geometry is made as its is, or groups, or instances
+(`ops::type_of`, through the transforms applied); *Same Collection*, the objects of its
+collections; *Same Color*, those whose fill and stroke colors are its. Each is one selection
+step, none when it adds nothing. Its items only ask for an active object: the relations are
+found when one runs, from a hierarchy worked out once (`transforms::hierarchy`).
 
 ## Transforms
 

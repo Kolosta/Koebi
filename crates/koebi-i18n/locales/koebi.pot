@@ -102,6 +102,7 @@ msgid "Viewport"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
 msgstr ""
 
@@ -341,7 +342,7 @@ msgstr ""
 #: apps/koebi/src/editors/outliner.rs
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Delete"
 msgstr ""
 
@@ -701,7 +702,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
 msgstr ""
@@ -1595,6 +1596,7 @@ msgid "Duplicate"
 msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Join"
 msgstr ""
 
@@ -1725,7 +1727,7 @@ msgid "{document} (changed)"
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Select All"
 msgstr ""
 
@@ -1734,7 +1736,7 @@ msgid "Selects every point shown of the paths edited."
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Deselect All"
 msgstr ""
 
@@ -1743,6 +1745,7 @@ msgid "Deselects every point and handle."
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Invert Selection"
 msgstr ""
 
@@ -2004,25 +2007,111 @@ msgid "Redoes the last change undone."
 msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
-msgid "Selects every object of the document; the active one stays."
-msgstr ""
-
-#: apps/koebi/src/operations/mod.rs
-msgid "Deselects every object."
-msgstr ""
-
-#: apps/koebi/src/operations/mod.rs
-msgid ""
-"Deletes the selected objects, with what only they use; their "
-"children stay where they are."
-msgstr ""
-
-#: apps/koebi/src/operations/mod.rs
 msgid "Undone: {step}."
 msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects every object of the document; the active one stays."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Deselects every object."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects the objects that are not selected, and deselects those that are."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Grouped"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Opens the menu of the objects to select with the active one: "
+"its children, its parent, those of its type…"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Children"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects lying under the active one, as under a parent "
+"or a group, however deep."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Immediate Children"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects lying right under the active one: its children "
+"and its group's members."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Parent"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects what the active object lies under, its parent or its "
+"group, and makes it active."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Siblings"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects lying under what the active one lies under, "
+"or in its stack at the top."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Same Type"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects of the active one's type: rectangles, ellipses, "
+"paths, groups…"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Same Collection"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects the objects of the collections the active one is in."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Same Color"
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects the objects whose fill and stroke colors are the active one's."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Deletes the selected objects, with what only they use; their "
+"children stay where they are."
+msgstr ""
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Puts the paths of the selected path objects into the active "
+"one, where they lie, and deletes them."
 msgstr ""
 
 #: apps/koebi/src/settings/accessibility.rs

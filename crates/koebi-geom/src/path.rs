@@ -9,7 +9,7 @@ use core::num::NonZeroU32;
 
 use crate::contour::{Contour, Contours};
 use crate::nurbs::{self, NurbsKnots};
-use crate::{Point, Rect, Segment, Vector};
+use crate::{Affine, Point, Rect, Segment, Vector};
 
 /// How an anchor's two handles relate: three kinds the person shapes, and two whose handles the
 /// neighbouring anchors set whenever an edit moves them ([`Path::settle`]).
@@ -96,6 +96,17 @@ impl Anchor {
             weight: 1.0,
             junction: None,
             hidden: false,
+        }
+    }
+
+    /// The anchor placed by `by`: its point, and its handles by the linear part.
+    #[must_use]
+    pub fn transformed(self, by: Affine) -> Self {
+        Self {
+            position: by.apply(self.position),
+            handle_in: self.handle_in.map(|handle| by.apply_vector(handle)),
+            handle_out: self.handle_out.map(|handle| by.apply_vector(handle)),
+            ..self
         }
     }
 

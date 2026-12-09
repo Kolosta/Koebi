@@ -21,7 +21,7 @@ use koebi_geom::{Affine, HandleKind, Path, Point, Remap, SplineKind, Vector};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
-use super::{Operation, Outcome};
+use super::{Menu, Operation, Outcome};
 use crate::editors::viewport::EDIT_MODE;
 
 pub(crate) mod select;
@@ -254,15 +254,6 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     ],
 };
 
-/// A menu of operations: a submenu of the canvas's context menu, which a key may open too.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Menu {
-    /// Its title, a message to translate.
-    pub(crate) title: &'static str,
-    /// Its operations' actions, `None` for a line between groups.
-    pub(crate) items: &'static [Option<&'static ActionDef>],
-}
-
 /// The *Handles* menu.
 pub(crate) static HANDLES: Menu = Menu {
     title: n_!("Handles"),
@@ -300,13 +291,6 @@ pub(crate) static DELETE: Menu = Menu {
     title: n_!("Delete"),
     items: &[Some(&DELETE_POINTS), Some(&DELETE_SEGMENTS)],
 };
-
-/// The menus keys open over the canvas in Edit mode, with the actions opening them.
-pub(crate) static MENUS: [(&ActionDef, &Menu); 3] = [
-    (&HANDLES_MENU, &HANDLES),
-    (&MERGE_MENU, &MERGE),
-    (&DELETE_MENU, &DELETE),
-];
 
 /// How far apart, in document units (millimetres), points merged by distance lie at most.
 const MERGE_DISTANCE: f64 = 0.1;

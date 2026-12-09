@@ -12,7 +12,7 @@ use super::{Harness, PRIMARY};
 
 /// `key` with `modifiers` held, the pointer over the canvas: the operation it triggers runs,
 /// as the window runs it; then a frame.
-fn chord(harness: &mut Harness, modifiers: Modifiers, key: Key) {
+pub(super) fn chord(harness: &mut Harness, modifiers: Modifiers, key: Key) {
     harness.move_to(at(harness, Point::new(150.0, 160.0)));
     harness.frame();
     harness.hold(modifiers);
