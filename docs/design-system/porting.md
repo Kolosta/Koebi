@@ -391,7 +391,10 @@ did; `.selected` and `.active` alias `component.viewport.selection.selected` and
 that selected points match selected objects. The first component tokens aliasing other
 component tokens, which the tier rules allow. `component.edit-handle.auto` aliases the yellow
 border color: the handles of automatic points, which Carto did not have; vector points take
-`.vector`, which Carto had.
+`.vector`, which Carto had. Segment and Face modes (Blender's edge and face modes, which Carto
+did not have): `.segment-width` aliases `component.viewport.selection.active-width` (2 px), how
+wide a selected segment draws, as the active object's contour; `.face-dot` = 5 px, the side of
+a face's dot.
 
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,

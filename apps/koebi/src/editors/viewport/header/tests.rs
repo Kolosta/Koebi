@@ -4,7 +4,7 @@
 use koebi_core::{Color, Extent, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::session::{Orientation, Pivot, SnapAffect, SnapBase, SnapTargets};
+use koebi_doc::session::{ElementMode, Orientation, Pivot, SnapAffect, SnapBase, SnapTargets};
 use koebi_doc::{Mode, NodeId, Selection, Session};
 use koebi_geom::{Point, Vector};
 use koebi_render::{RectPrimitive, Scene};
@@ -228,6 +228,44 @@ fn the_mode_dropdown_switches_modes_edit_mode_with_a_path_selected() {
     harness.click(harness.rects().mode.center());
     harness.choose(0);
     assert_eq!(harness.session().mode(), Mode::Object);
+}
+
+#[test]
+fn the_element_buttons_follow_the_mode_in_edit_mode_and_choose_the_element_mode() {
+    let mut harness = Harness::new();
+    harness.frame();
+    assert_eq!(harness.rects().elements, Rect::ZERO);
+    harness.select(&[harness.curve]);
+    harness.session().set_mode(Mode::Edit).unwrap();
+    harness.frame();
+    let rects = harness.rects();
+    let elements = rects.elements;
+    assert!(
+        elements.min.x > rects.mode.max.x && elements.max.x < rects.fill.min.x,
+        "{rects:?}"
+    );
+    // Three square buttons: segments, faces, then points again.
+    let side = elements.height();
+    let cell = |index: f32| Vec2::new(elements.min.x + side * (index + 0.5), elements.center().y);
+    harness.click(cell(1.0));
+    assert_eq!(
+        harness.session().context().element_mode,
+        ElementMode::Segment
+    );
+    harness.click(cell(2.0));
+    assert_eq!(harness.session().context().element_mode, ElementMode::Face);
+    harness.click(cell(0.0));
+    assert_eq!(harness.session().context().element_mode, ElementMode::Point);
+    // Their steady frames allocate nothing.
+    let mut scene = Scene::new();
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    assert_eq!(
+        count, 0,
+        "allocations in a steady frame of Edit mode's header"
+    );
 }
 
 #[test]

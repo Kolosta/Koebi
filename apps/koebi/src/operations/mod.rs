@@ -8,7 +8,8 @@
 //!
 //! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
 //! in a menu runs its operation, which polls first. Object mode's operations are in [`object`],
-//! Edit mode's in [`edit`], its selection's in [`edit::select`]. Some come through menus
+//! Edit mode's in [`edit`], its selection's in [`edit::select`] and
+//! [`edit::element_mode`]. Some come through menus
 //! ([`Menu`]), which keys open over the canvas too ([`MENUS`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
@@ -156,6 +157,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
         .chain(&object::OPERATIONS)
         .chain(&edit::OPERATIONS)
         .chain(&edit::select::OPERATIONS)
+        .chain(&edit::element_mode::OPERATIONS)
         .copied()
 }
 

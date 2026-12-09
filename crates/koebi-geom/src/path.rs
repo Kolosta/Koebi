@@ -201,37 +201,50 @@ pub struct Path {
 pub(crate) const KAPPA: f64 = 0.552_284_749_830_793_4;
 
 impl Subpath {
+    /// How many pairs of anchors follow each other: one from each anchor to the next, and from
+    /// the last to the first when it is closed; none under two anchors.
+    pub(crate) fn pair_count(&self) -> usize {
+        match self.anchors.len() {
+            0 | 1 => 0,
+            count if self.closed => count,
+            count => count - 1,
+        }
+    }
+
+    /// The segment from anchor `from` to the next one (the first after the last of a closed
+    /// subpath): the curve a Bézier subpath draws there, a line for a polyline, and a side of
+    /// the control polygon for a NURBS curve. `None` past the last pair.
+    pub(crate) fn pair(&self, from: usize) -> Option<Segment> {
+        if from >= self.pair_count() {
+            return None;
+        }
+        let count = self.anchors.len();
+        let (a, b) = (
+            self.anchors.get(from)?,
+            self.anchors.get((from + 1) % count)?,
+        );
+        let handles = if self.spline == Spline::Bezier {
+            (a.handle_out, b.handle_in)
+        } else {
+            (None, None)
+        };
+        Some(match handles {
+            (None, None) => Segment::line(a.position, b.position),
+            (out_handle, in_handle) => Segment::cubic(
+                a.position,
+                a.position + out_handle.unwrap_or(Vector::ZERO),
+                b.position + in_handle.unwrap_or(Vector::ZERO),
+                b.position,
+            ),
+        })
+    }
+
     /// The segments this subpath draws, appended to `out`.
     pub fn segments_into(&self, out: &mut Vec<Segment>) {
         let anchors = &self.anchors;
         match self.spline {
             Spline::Bezier | Spline::Poly => {
-                let count = anchors.len();
-                let pairs = if self.closed {
-                    count
-                } else {
-                    count.saturating_sub(1)
-                };
-                if count < 2 {
-                    return;
-                }
-                for i in 0..pairs {
-                    let (a, b) = (&anchors[i], &anchors[(i + 1) % count]);
-                    let handles = if self.spline == Spline::Bezier {
-                        (a.handle_out, b.handle_in)
-                    } else {
-                        (None, None)
-                    };
-                    out.push(match handles {
-                        (None, None) => Segment::line(a.position, b.position),
-                        (out_handle, in_handle) => Segment::cubic(
-                            a.position,
-                            a.position + out_handle.unwrap_or(Vector::ZERO),
-                            b.position + in_handle.unwrap_or(Vector::ZERO),
-                            b.position,
-                        ),
-                    });
-                }
+                out.extend((0..self.pair_count()).filter_map(|from| self.pair(from)));
             }
             Spline::Nurbs { order, knots } => {
                 let points: Vec<Point> = anchors.iter().map(|a| a.position).collect();

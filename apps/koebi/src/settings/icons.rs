@@ -95,6 +95,7 @@ fn category_title(category: &str) -> &str {
         "cursors" => tr("Cursors"),
         "curves" => tr("Curves"),
         "editors" => tr("Editors"),
+        "elements" => tr("Edit Mode Elements"),
         "input" => tr("Input"),
         "interface" => tr("Interface"),
         "modes" => tr("Modes"),

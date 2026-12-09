@@ -38,4 +38,9 @@ koebi_design::tokens! {
     /// Edit handle: the inside of the active point, or the end of the active handle, as the
     /// active object's contour.
     EDIT_HANDLE_ACTIVE = "edit-handle.active": Color -> VIEWPORT_SELECTION_ACTIVE;
+    /// Edit handle: how wide a selected segment is drawn in Segment and Face modes, as the
+    /// active object's contour.
+    EDIT_HANDLE_SEGMENT_WIDTH = "edit-handle.segment-width": Dimension -> VIEWPORT_SELECTION_ACTIVE_WIDTH;
+    /// Edit handle: the side of a face's dot in Face mode, in logical pixels.
+    EDIT_HANDLE_FACE_DOT = "edit-handle.face-dot": Dimension = px(5.0), range(2.0, 16.0);
 }
