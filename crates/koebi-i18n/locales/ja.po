@@ -141,7 +141,7 @@ msgstr "カーブツール"
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/tools/mark.rs
 msgid "Mark Tool"
-msgstr ""
+msgstr "マークツール"
 
 #: apps/koebi/src/actions.rs
 msgid "Pen, while drawing a curve"
@@ -607,6 +607,7 @@ msgid ""
 msgstr "ポインターの位置に追加メニューを開きます：図形とカーブを2Dカーソルに追加します。"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/tools/shape.rs
 msgid "Rectangle"
 msgstr "長方形"
@@ -617,6 +618,7 @@ msgid "Ellipse"
 msgstr "楕円"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/tools/shape.rs
 msgid "Triangle"
 msgstr "三角形"
@@ -732,6 +734,70 @@ msgstr "範囲…"
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Define Preview"
 msgstr "プレビューを設定"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Circle"
+msgstr "円"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a disc on the line."
+msgstr "線の上に円盤を配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a rectangle across the line, bending with it."
+msgstr "線を横切る長方形を、線に沿って曲げて配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Diamond"
+msgstr "ひし形"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a diamond on the line."
+msgstr "線の上にひし形を配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a triangle standing on the line."
+msgstr "線の上に立つ三角形を配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Half Circle"
+msgstr "半円"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a half disc, its flat side on the line."
+msgstr "平らな辺を線に合わせて半円盤を配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Line"
+msgstr "線分"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a bar standing out from the line."
+msgstr "線から立ち上がるバーを配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Gap"
+msgstr "ギャップ"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Cuts the line open."
+msgstr "線を切り開きます。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Empty"
+msgstr "空"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Places a mark without objects, to center a dash or a gap."
+msgstr "ダッシュやギャップを中心に置くための、オブジェクトのないマークを配置します。"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Mark Shape"
+msgstr "マークの形"
+
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Subtract: the marks' objects erase the stroke"
+msgstr "減算：マークのオブジェクトが線を消します"
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Set fill"
@@ -1284,13 +1350,13 @@ msgstr "選択したパスの点とハンドルを編集するか、オブジェ
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Toggle Line Mark Mode"
-msgstr ""
+msgstr "ラインマークモードの切り替え"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid ""
 "Places and edits the marks along the stroked lines, or goes "
 "back to Object mode."
-msgstr ""
+msgstr "線に沿ったマークを配置して編集するか、オブジェクトモードに戻ります。"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"
@@ -2784,7 +2850,7 @@ msgstr "インターフェース"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Line Marks"
-msgstr ""
+msgstr "ラインマーク"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Modes"
@@ -3656,59 +3722,59 @@ msgstr "フリーハンドのカーブを描く"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Clicks place marks on the stroked lines and pick them: the Mark tool."
-msgstr ""
+msgstr "クリックで線の上にマークを配置し、選択します：マークツール。"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Place or Select Mark"
-msgstr ""
+msgstr "マークを配置または選択"
 
 #: apps/koebi/src/tools/mark.rs
 msgid ""
 "Places a mark of the header's shape on the line under the pointer, "
 "or selects the mark there alone; over nothing, deselects every "
 "mark."
-msgstr ""
+msgstr "ポインターの下の線にヘッダーで選んだ形のマークを配置するか、そこにあるマークだけを選択します。何もない所ではすべてのマークの選択を解除します。"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark to Selection"
-msgstr ""
+msgstr "マークを選択に追加"
 
 #: apps/koebi/src/tools/mark.rs
 msgid ""
 "Places a mark on the line under the pointer and adds it to the "
 "selected marks, or selects or deselects the mark there."
-msgstr ""
+msgstr "ポインターの下の線にマークを配置して選択中のマークに追加するか、そこにあるマークを選択または選択解除します。"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Dash Tick or Cycle Phase"
-msgstr ""
+msgstr "ダッシュの目印またはフェーズの切り替え"
 
 #: apps/koebi/src/tools/mark.rs
 msgid ""
 "Places a mark centering a dash, without objects, on the line "
 "under the pointer; on a mark, cycles what it makes of the dashes: "
 "nothing, a dash, a gap."
-msgstr ""
+msgstr "ポインターの下の線に、ダッシュを中心に置くオブジェクトなしのマークを配置します。マークの上では、ダッシュへの作用を切り替えます：なし、ダッシュ、ギャップ。"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Delete Mark"
-msgstr ""
+msgstr "マークを削除"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Deletes the mark under the pointer."
-msgstr ""
+msgstr "ポインターの下のマークを削除します。"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Mark"
-msgstr ""
+msgstr "マーク"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Cycle Mark Phase"
-msgstr ""
+msgstr "マークのフェーズを切り替え"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark"
-msgstr ""
+msgstr "マークを追加"
 
 #: apps/koebi/src/tools/pen.rs
 msgid "Remove Last Point"
