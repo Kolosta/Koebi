@@ -890,3 +890,78 @@ fn an_object_lies_under_its_parent_else_its_group_and_enters_one_stack() {
         [(a, group), (b, c)]
     );
 }
+
+#[test]
+fn marks_are_set_on_the_top_stroke_in_document_units_one_step_each_repeats_staying() {
+    use koebi_doc::marks::{MarkPhase, MarkShape, StrokeRepeat};
+    use koebi_doc::session::{DefaultStroke, NewMark};
+    use koebi_doc::{Edit, Settings, SocketValue, StrokeUnits};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square =
+        ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(20.0, 10.0))).unwrap();
+    // No stroke yet: nothing to mark; a page is no path object.
+    assert_eq!(ops::mark_strokes(&doc, square).count(), 0);
+    assert_eq!(ops::mark_strokes(&doc, stack).count(), 0);
+    let stroke = DefaultStroke {
+        color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        width: 2.0,
+    };
+    ops::set_stroke(&mut doc, square, Some(stroke)).unwrap();
+    let top = ops::mark_strokes(&doc, square).last().unwrap();
+    assert!(ops::stroke_settings(&doc, square).is_none());
+    // A repeat set beforehand stays when the marks change.
+    let mut settings = (**ops::stroke_settings(&doc, top).unwrap()).clone();
+    settings.repeats.push(StrokeRepeat::default());
+    doc.apply(Edit::SetSettings {
+        node: top,
+        settings: Box::new(Settings::Stroke(std::sync::Arc::new(settings))),
+    })
+    .unwrap();
+    let placed = NewMark {
+        shape: Some(MarkShape::Rectangle),
+        subtract: true,
+    }
+    .mark(0, 0.25);
+    ops::set_marks(&mut doc, top, vec![placed.clone(), NewMark::tick(0, 0.5)]).unwrap();
+    round_trip(&mut doc);
+    // One step: undone, the marks are gone and the repeat stays.
+    assert!(doc.undo());
+    let undone = ops::stroke_settings(&doc, top).unwrap();
+    assert_eq!((undone.marks.len(), undone.repeats.len()), (0, 1));
+    assert!(doc.redo());
+    let settings = ops::stroke_settings(&doc, top).unwrap();
+    assert_eq!(settings.repeats.len(), 1);
+    assert_eq!(settings.marks.len(), 2);
+    assert_eq!(settings.marks[0], placed);
+    assert_eq!(
+        settings.marks[0].objects[0].mode,
+        koebi_doc::instanced::StampMode::Subtract
+    );
+    assert_eq!(settings.marks[1].phase, MarkPhase::Dash);
+    assert_eq!(settings.marks[1].objects, []);
+    // An empty mark has no object; a gap is never subtracted.
+    let empty = NewMark {
+        shape: None,
+        subtract: false,
+    };
+    assert_eq!(empty.mark(0, 0.0).objects, []);
+    let gap = NewMark {
+        shape: Some(MarkShape::Gap),
+        subtract: true,
+    }
+    .mark(0, 0.0);
+    assert_eq!(gap.objects[0].mode, koebi_doc::instanced::StampMode::Fusion);
+    // A node that is no stroke has no marks to set.
+    assert!(ops::set_marks(&mut doc, square, Vec::new()).is_err());
+    // A stroke measured in the view's pixels draws no marks: it takes none.
+    doc.apply(Edit::SetInput {
+        node: top,
+        index: koebi_doc::kinds::stroke::UNITS.index(),
+        value: StrokeUnits::Viewport.into_value(),
+    })
+    .unwrap();
+    assert_eq!(ops::mark_strokes(&doc, square).count(), 0);
+    assert_eq!(MarkPhase::Neutral.next().next().next(), MarkPhase::Neutral);
+}

@@ -29,6 +29,7 @@ pub(crate) mod curve;
 pub(crate) mod follow;
 pub(crate) mod freehand;
 pub(crate) mod host;
+pub(crate) mod mark;
 pub(crate) mod palette;
 pub(crate) mod pen;
 pub(crate) mod select;
@@ -49,6 +50,7 @@ use koebi_workspace::EditorId;
 use crate::canvas::{CanvasViews, Picked};
 use crate::cursor_2d::{Placing, Turning};
 use crate::elements::{AnchorStyle, Edited, Target};
+use crate::line_marks::{Aimed, LineMarkStyle, Lines};
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
@@ -136,6 +138,8 @@ pub(crate) struct ToolStyle {
     pub(crate) pen: pen::PenStyle,
     /// How Edit mode draws and picks points and handles.
     pub(crate) anchors: AnchorStyle,
+    /// How Line Mark mode draws and aims.
+    pub(crate) line_marks: LineMarkStyle,
 }
 
 /// What a tool works with: the viewport's canvas, its view, and the session.
@@ -164,6 +168,8 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) session: &'a mut Session,
     /// The paths Edit mode edits, as the viewport shows them.
     pub(crate) elements: &'a Edited,
+    /// The stroked lines and the marks Line Mark mode shows.
+    pub(crate) lines: &'a Lines,
     /// What the tool remembers in this viewport.
     pub(crate) memory: &'a mut ToolMemory,
 }
@@ -196,6 +202,8 @@ pub(crate) struct ToolMemory {
     /// The point of a curve of the drawing the pen aims at with Shift before its first point:
     /// where that point would go ([`follow`]).
     pub(crate) aimed: Option<follow::Hit>,
+    /// The mark or the point of a line the pointer aims at, in Line Mark mode.
+    pub(crate) aimed_mark: Option<Aimed>,
 }
 
 /// What a pick is for.
@@ -262,11 +270,12 @@ pub(crate) enum Drag {
 }
 
 /// Every tool, in palette order.
-pub(crate) static TOOLS: [&dyn Tool; 4] = [
+pub(crate) static TOOLS: [&dyn Tool; 5] = [
     &select::SELECT_TOOL,
     &cursor::CURSOR_TOOL,
     &shape::SHAPE_TOOL,
     &curve::CURVE_TOOL,
+    &mark::MARK_TOOL,
 ];
 
 /// The tools of `mode`, in palette order.

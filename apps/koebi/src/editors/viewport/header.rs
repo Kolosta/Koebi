@@ -2,7 +2,9 @@
 //!
 //! - **The mode** (a dropdown): Object, Edit (when a path is selected) and Line Mark, each
 //!   explained in a tooltip. In Edit mode, **the element modes** follow: points, segments or
-//!   faces (1, 2, 3), three fused buttons, the current one pressed.
+//!   faces (1, 2, 3), three fused buttons, the current one pressed. In Line Mark mode, **the
+//!   shape** of the marks a click places follows (a dropdown of icons, or an empty mark), and
+//!   **Subtract**, on when their objects erase the stroke rather than add to it.
 //! - **Fill and stroke chips** ([`paint`], in Object and Edit modes): the active path object's
 //!   style, or the one new objects take; each opens a picker.
 //! - **Transform Orientation and Pivot Point** (dropdowns of icons, each choice explained in a
@@ -17,6 +19,7 @@
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+mod line_mark;
 mod paint;
 mod snapping;
 #[cfg(test)]
@@ -167,6 +170,9 @@ pub(super) struct Rects {
     pub(super) mode: Rect,
     /// The element modes' buttons, in Edit mode.
     pub(super) elements: Rect,
+    /// The marks' shape and Subtract, in Line Mark mode.
+    pub(super) shape: Rect,
+    pub(super) subtract: Rect,
     pub(super) fill: Rect,
     pub(super) stroke: Rect,
     pub(super) orientation: Rect,
@@ -182,6 +188,7 @@ pub(super) struct Rects {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Header {
     mode: MenuState,
+    shape: MenuState,
     orientation: MenuState,
     pivot: MenuState,
     snapping: MenuState,
@@ -195,6 +202,7 @@ impl Default for Header {
     fn default() -> Self {
         Self {
             mode: MenuState::new(),
+            shape: MenuState::new(),
             orientation: MenuState::new(),
             pivot: MenuState::new(),
             snapping: MenuState::new(),
@@ -278,6 +286,12 @@ pub(crate) fn show(
         element_modes(ui, id.with(7), bar, document.session_mut())
     } else {
         Rect::ZERO
+    };
+    (view.header.rects.shape, view.header.rects.subtract) = if mode == Mode::LineMark {
+        bar.left(spacer);
+        line_mark::show(ui, id.with(8), view, bar, document.session_mut(), window)
+    } else {
+        (Rect::ZERO, Rect::ZERO)
     };
     if mode == Mode::LineMark {
         view.header.rects.fill = Rect::ZERO;

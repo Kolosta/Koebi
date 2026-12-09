@@ -43,6 +43,7 @@ use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
 use crate::elements::{AnchorStyle, Edited};
+use crate::line_marks::{LineMarkStyle, Lines};
 use crate::selection::Mark;
 use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
@@ -111,6 +112,20 @@ pub(crate) static TOGGLE_EDIT_MODE: ActionDef = ActionDef {
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Edit, 1)),
+};
+
+/// Goes into Line Mark mode, or back to Object mode.
+pub(crate) static TOGGLE_LINE_MARK_MODE: ActionDef = ActionDef {
+    id: "viewport.toggle-line-mark-mode",
+    label: n_!("Toggle Line Mark Mode"),
+    description: n_!(
+        "Places and edits the marks along the stroked lines, or goes back to Object mode."
+    ),
+    context: VIEWPORT,
+    defaults: &[Shortcut::key(Key::Tab).with(ModifierKey::Shift)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 2)),
 };
 
 /// Frames the whole document.
@@ -317,6 +332,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Viewport"),
     actions: &[
         &TOGGLE_EDIT_MODE,
+        &TOGGLE_LINE_MARK_MODE,
         &FIT_DOCUMENT,
         &FRAME_SELECTED,
         &RESET_VIEW,
@@ -363,6 +379,8 @@ struct Style {
     pen: tools::pen::PenStyle,
     /// How Edit mode draws and picks points and handles.
     anchors: AnchorStyle,
+    /// How Line Mark mode draws and aims.
+    line_marks: LineMarkStyle,
     /// How near an object's edge a click finds it, in logical pixels.
     reach: f32,
     /// How near a target a snapping transform lands on it, in logical pixels.
@@ -419,6 +437,7 @@ impl Style {
             palette: PaletteStyle::resolve(design),
             pen: tools::pen::PenStyle::resolve(design),
             anchors: AnchorStyle::resolve(design),
+            line_marks: LineMarkStyle::resolve(design),
             reach: design.get(component::VIEWPORT_SELECTION_REACH),
             snap_reach: design.get(component::VIEWPORT_SNAP_REACH),
             box_fill: design.get(component::VIEWPORT_BOX_FILL),
@@ -558,6 +577,8 @@ pub(crate) struct View {
     tools: ToolMemory,
     /// The paths Edit mode edits, and their points and handles.
     elements: Edited,
+    /// The stroked lines and the marks Line Mark mode shows.
+    lines: Lines,
     /// The tool palette's menu of variants.
     palette: Palette,
     /// The snap pie (Shift+S).
@@ -593,6 +614,7 @@ impl Default for View {
             last: None,
             tools: ToolMemory::default(),
             elements: Edited::default(),
+            lines: Lines::default(),
             palette: Palette::default(),
             pie: PieState::new(),
             placing: None,
@@ -831,9 +853,15 @@ pub(crate) fn show(
         if ui.triggered(&TOGGLE_EDIT_MODE) {
             toggle_edit_mode(shown.session);
         }
+        // Shift+Tab: Line Mark mode, or back to Object mode.
+        if ui.triggered(&TOGGLE_LINE_MARK_MODE) {
+            toggle_line_mark_mode(shown.session);
+        }
         // The canvas, where the mode's keys apply, and inside them the tool's.
         let mode = shown.session.mode();
         view.elements.refresh(shown.session, shown.generation);
+        view.lines
+            .refresh(shown.session, shown.generation, shown.pages);
         // A tool's shortcut, over the canvas in its mode, makes it the tool in use.
         for candidate in tools::tools_of(mode) {
             if ui.triggered(candidate.action()) {
@@ -940,6 +968,16 @@ pub(crate) fn show(
                     let selection = shown.session.selection();
                     view.elements
                         .draw(ui.scene(), selection, &to_screen, &style.anchors);
+                }
+                if mode == Mode::LineMark {
+                    // Again after the tool: its click shows this frame, not the next.
+                    view.lines
+                        .refresh(shown.session, shown.generation, shown.pages);
+                    let to_screen = |point| view.to_screen_f32(area, point);
+                    let aimed = view.tools.aimed_mark.as_ref();
+                    let selection = shown.session.selection();
+                    view.lines
+                        .draw(ui.scene(), selection, aimed, &to_screen, &style.line_marks);
                 }
                 if view.overlays.cursor {
                     let cursor = shown.session.context().cursor;
@@ -1323,6 +1361,18 @@ fn start_transform(
     Modal::begin(kind, shown.session, owner, at, bounds, shown.pages)
 }
 
+/// Shift+Tab: Line Mark mode, where every stroked line shows its marks; Object mode from Line
+/// Mark mode. Refused, the mode staying, while a gesture is in progress.
+fn toggle_line_mark_mode(session: &mut Session) {
+    let mode = match session.mode() {
+        Mode::LineMark => Mode::Object,
+        Mode::Object | Mode::Edit => Mode::LineMark,
+    };
+    if session.set_mode(mode).is_err() {
+        koebi_core::debug!("the mode waits for a gesture to end");
+    }
+}
+
 /// Tab: Edit mode when a selected path can be edited, Object mode from Edit mode. Refused, the
 /// mode staying, while a gesture is in progress.
 fn toggle_edit_mode(session: &mut Session) {
@@ -1388,6 +1438,7 @@ fn use_tool(
             snap: style.modal.snap(),
             pen: style.pen,
             anchors: style.anchors,
+            line_marks: style.line_marks,
         },
         pages: shown.pages,
         snap: SnapView {
@@ -1397,6 +1448,7 @@ fn use_tool(
         views: shown.views,
         session: shown.session,
         elements: &view.elements,
+        lines: &view.lines,
         memory: &mut view.tools,
     };
     if drawing {

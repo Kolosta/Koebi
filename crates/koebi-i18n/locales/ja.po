@@ -139,6 +139,11 @@ msgid "Curve Tool"
 msgstr "カーブツール"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/tools/mark.rs
+msgid "Mark Tool"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 msgid "Pen, while drawing a curve"
 msgstr "ペン（カーブを描いている間）"
 
@@ -1276,6 +1281,16 @@ msgid ""
 "Edits the points and handles of the selected paths, or goes "
 "back to Object mode."
 msgstr "選択したパスの点とハンドルを編集するか、オブジェクトモードに戻ります。"
+
+#: apps/koebi/src/editors/viewport.rs
+msgid "Toggle Line Mark Mode"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport.rs
+msgid ""
+"Places and edits the marks along the stroked lines, or goes "
+"back to Object mode."
+msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"
@@ -2768,6 +2783,10 @@ msgid "Interface"
 msgstr "インターフェース"
 
 #: apps/koebi/src/settings/icons.rs
+msgid "Line Marks"
+msgstr ""
+
+#: apps/koebi/src/settings/icons.rs
 msgid "Modes"
 msgstr "モード"
 
@@ -3634,6 +3653,62 @@ msgstr "カーブ"
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"
 msgstr "フリーハンドのカーブを描く"
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Clicks place marks on the stroked lines and pick them: the Mark tool."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Place or Select Mark"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid ""
+"Places a mark of the header's shape on the line under the pointer, "
+"or selects the mark there alone; over nothing, deselects every "
+"mark."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Add Mark to Selection"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid ""
+"Places a mark on the line under the pointer and adds it to the "
+"selected marks, or selects or deselects the mark there."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Dash Tick or Cycle Phase"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid ""
+"Places a mark centering a dash, without objects, on the line "
+"under the pointer; on a mark, cycles what it makes of the dashes: "
+"nothing, a dash, a gap."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Delete Mark"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Deletes the mark under the pointer."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Mark"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Cycle Mark Phase"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Add Mark"
+msgstr ""
 
 #: apps/koebi/src/tools/pen.rs
 msgid "Remove Last Point"

@@ -35,6 +35,7 @@ mod gallery;
 mod gpu;
 mod interface;
 mod language;
+mod line_marks;
 mod messages;
 mod operations;
 mod options;

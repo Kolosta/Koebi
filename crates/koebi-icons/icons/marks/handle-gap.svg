@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- A mark centering a gap: a square, its edge apart. -->
+  <rect class="ds-secondary" fill="#5f5f5f" x="2" y="2" width="20" height="20"/>
+  <rect class="ds-primary" fill="#e3e3e3" x="4.5" y="4.5" width="15" height="15"/>
+</svg>

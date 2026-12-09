@@ -396,6 +396,18 @@ did not have): `.segment-width` aliases `component.viewport.selection.active-wid
 wide a selected segment draws, as the active object's contour; `.face-dot` = 5 px, the side of
 a face's dot.
 
+Line Mark mode's handles (#310): `component.line-mark.dash`, `.gap` and `.neutral` alias the
+purple, green and blue border colors, as Carto colored a mark centering a dash, a gap or
+neither; `.handle` = 10 px, the side of a handle; `.ring` = 18 px across and `.ring-width`,
+aliasing `component.viewport.selection.active-width`, the ring of a mark selected (`.selected`,
+aliasing `component.edit-handle.selected`) or under the pointer. `.edge` and `.pick` alias
+`component.edit-handle.vertex` and `.reach`: a handle's edge and how near the pointer it is
+picked, as a point in Edit mode. `.reach` = 14 px, how near the pointer a stroked line is aimed
+at, as Carto did; the line aimed at, `.line` and `.line-width`, alias
+`component.viewport.pen.trace` and `.trace-width`, as the pen's trace; the ghost of the mark a
+click places is the handle of its phase at `.ghost` = 0.55 opacity, where Carto drew a
+translucent copy of the result.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

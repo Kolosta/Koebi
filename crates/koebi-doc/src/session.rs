@@ -20,6 +20,8 @@ use koebi_geom::Point;
 
 use crate::document::Document;
 use crate::graph::NodeId;
+use crate::instanced::StampMode;
+use crate::marks::{MarkObject, MarkPhase, MarkShape, StrokeMark};
 
 /// What clicking edits, and which tools and shortcuts apply.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -271,6 +273,27 @@ impl Selection {
     pub fn select_mark(&mut self, mark: MarkRef) {
         if let Err(at) = self.marks.binary_search(&mark) {
             self.marks.insert(at, mark);
+        }
+    }
+
+    /// Deselects every mark; the objects and elements stay.
+    pub fn clear_marks(&mut self) {
+        self.marks.clear();
+    }
+
+    /// Moves the selected marks of `stroke` where `to` sends their index, `None` deselecting
+    /// one: what adding or removing marks does to the others.
+    pub fn remap_marks(&mut self, stroke: NodeId, to: impl Fn(u32) -> Option<u32>) {
+        let mut moved = Vec::new();
+        self.marks.retain(|mark| {
+            if mark.stroke != stroke {
+                return true;
+            }
+            moved.extend(to(mark.index).map(|index| MarkRef { stroke, index }));
+            false
+        });
+        for mark in moved {
+            self.select_mark(mark);
         }
     }
 
@@ -603,6 +626,59 @@ pub struct EditContext {
     pub tools: Tools,
     /// What Edit mode picks and shows: points, segments or faces.
     pub element_mode: ElementMode,
+    /// What Line Mark mode places.
+    pub mark: NewMark,
+}
+
+/// What a click on a line places in Line Mark mode: a mark with an object of the header's
+/// shape, or an empty one; added to the stroke, or subtracted from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NewMark {
+    /// The shape of its object; an empty mark without.
+    pub shape: Option<MarkShape>,
+    /// Whether its object erases the stroke rather than adding to it.
+    pub subtract: bool,
+}
+
+impl Default for NewMark {
+    fn default() -> Self {
+        Self {
+            shape: Some(MarkShape::Circle),
+            subtract: false,
+        }
+    }
+}
+
+impl NewMark {
+    /// The mark it places on contour `contour` at `at` (a share of its length).
+    #[must_use]
+    pub fn mark(self, contour: usize, at: f64) -> StrokeMark {
+        let objects = self.shape.map(|shape| MarkObject {
+            mode: if self.subtract && shape != MarkShape::Gap {
+                StampMode::Subtract
+            } else {
+                StampMode::Fusion
+            },
+            ..MarkObject::from_shape(shape)
+        });
+        StrokeMark {
+            contour,
+            at,
+            objects: objects.into_iter().collect(),
+            ..StrokeMark::default()
+        }
+    }
+
+    /// A dash tick on contour `contour` at `at`: a mark centering a dash, without objects.
+    #[must_use]
+    pub fn tick(contour: usize, at: f64) -> StrokeMark {
+        StrokeMark {
+            contour,
+            at,
+            phase: MarkPhase::Dash,
+            ..StrokeMark::default()
+        }
+    }
 }
 
 /// An editor owning a gesture's transaction: an id the application gives each editor.
