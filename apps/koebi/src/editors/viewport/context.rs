@@ -1,15 +1,16 @@
 //! The canvas's menus: its context menu (the right button), as Blender's, what it lists
-//! following the mode and the selection; and the menus Edit mode's keys open.
+//! following the mode and the selection; and the menus keys open ([`operations::MENUS`]).
 //!
 //! - **Object mode, something selected:** the *Object* menu: *Add ▸*, *Select All*,
-//!   *Deselect All*, *Delete*, *Selection to Cursor*, *Cursor to Selected*, *Define Preview ▸*.
+//!   *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Join*, *Delete*, *Selection to
+//!   Cursor*, *Cursor to Selected*, *Define Preview ▸*. Shift+G opens *Select Grouped* on its
+//!   own where the pointer is.
 //! - **Object mode, nothing selected:** the *Viewport* menu: *Add ▸*, *Select All*, *Cursor to
 //!   World Origin*, *Define Preview ▸*.
 //! - **Edit mode:** the *Path* menu: *Select ▸*, *Show/Hide ▸*, *Handles ▸*, *Spline ▸*,
 //!   *Toggle Cyclic*, *Merge ▸*, *Delete ▸*, *Selection to Cursor*, *Cursor to Selected*,
-//!   *Define Preview ▸*. V, M and X
-//!   open *Handles*, *Merge* and *Delete* on their own where the pointer is
-//!   ([`edit::MENUS`]).
+//!   *Define Preview ▸*. V, M and X open *Handles*, *Merge* and *Delete* on their own where the
+//!   pointer is.
 //! - **Line Mark mode:** *Define Preview ▸*, until its own menu comes with it.
 //!
 //! What cannot run now is dimmed. Shift and the right button place the 2D cursor instead; what
@@ -30,8 +31,10 @@ use super::add;
 use super::snap_pie::Snap;
 use super::zone::ZoneTool;
 use super::{PLACE_CURSOR, Shown, Style, View, around};
-use crate::operations::edit::{self, Menu};
-use crate::operations::{self, DELETE, DESELECT_ALL, SELECT_ALL};
+use crate::operations::object::{
+    DELETE, DESELECT_ALL, JOIN, SELECT_ALL, SELECT_GROUPED, SELECT_INVERT,
+};
+use crate::operations::{self, MENUS, Menu, edit};
 use crate::tools::Blocked;
 
 /// An entry of the context menu.
@@ -54,12 +57,16 @@ enum Entry {
 }
 
 /// The Object menu: Object mode, something selected.
-static OBJECT: [Entry; 11] = [
+static OBJECT: [Entry; 15] = [
     Entry::Title(n_!("Object")),
     Entry::Add,
     Entry::Separator,
     Entry::Operation(&SELECT_ALL),
     Entry::Operation(&DESELECT_ALL),
+    Entry::Operation(&SELECT_INVERT),
+    Entry::Menu(&SELECT_GROUPED),
+    Entry::Separator,
+    Entry::Operation(&JOIN),
     Entry::Operation(&DELETE),
     Entry::Separator,
     Entry::Snap(Snap::SelectionToCursor),
@@ -113,7 +120,7 @@ const MOST: usize = if OBJECT.len() > PATH.len() {
 const MOST_MENUS: usize = 6;
 
 /// The most items a menu of operations has.
-const MOST_ITEMS: usize = 7;
+const MOST_ITEMS: usize = 8;
 
 /// The entries of the context menu for `session`'s mode and selection.
 fn entries(session: &Session) -> &'static [Entry] {
@@ -150,7 +157,7 @@ const ZONE: usize = 1;
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ContextMenu {
     menu: MenuState,
-    /// The menu of [`edit::MENUS`] a key opened, while it is open; else the context menu.
+    /// The menu of [`MENUS`] a key opened, while it is open; else the context menu.
     keyed: Option<usize>,
 }
 
@@ -185,13 +192,10 @@ impl ContextMenu {
         }
     }
 
-    /// Opens the menu of Edit mode whose key is pressed (V, M, X) where the pointer is, over
-    /// `area` away from what lies over it (`blocked`).
+    /// Opens the menu whose key is pressed in the mode (Shift+G, V, M, X) where the pointer is,
+    /// over `area` away from what lies over it (`blocked`).
     pub(super) fn open_keyed(&mut self, ui: &Ui<'_>, area: Rect, blocked: Blocked<'_>) {
-        let Some(index) = edit::MENUS
-            .iter()
-            .position(|(action, _)| ui.triggered(action))
-        else {
+        let Some(index) = MENUS.iter().position(|(action, _)| ui.triggered(action)) else {
             return;
         };
         if let Some(pointer) = ui
@@ -219,7 +223,7 @@ pub(super) fn show(
         return None;
     }
     let session = &*shown.session;
-    let keyed = view.context.keyed.map(|index| edit::MENUS[index].1);
+    let keyed = view.context.keyed.map(|index| MENUS[index].1);
     let entries = if keyed.is_some() {
         &[][..]
     } else {
@@ -353,15 +357,20 @@ mod tests {
 
     #[test]
     fn the_menus_of_operations_fit_what_is_kept_for_them() {
-        let menus = PATH.iter().filter(|entry| matches!(entry, Entry::Menu(_)));
-        assert!(menus.count() <= MOST_MENUS);
-        for entry in PATH {
-            if let Entry::Menu(menu) = entry {
+        for entries in [&OBJECT[..], &VIEWPORT[..], &PATH[..], &OTHER[..]] {
+            let menus = entries.iter().filter_map(|entry| match entry {
+                Entry::Menu(menu) => Some(menu),
+                _ => None,
+            });
+            let mut count = 0;
+            for menu in menus {
                 assert!(menu.items.len() <= MOST_ITEMS);
+                count += 1;
             }
+            assert!(count <= MOST_MENUS);
         }
         // A menu a key opens holds its title too.
-        for (_, menu) in &edit::MENUS {
+        for (_, menu) in &MENUS {
             assert!(menu.items.len() < MOST);
             assert!(menu.items.len() <= MOST_ITEMS);
         }

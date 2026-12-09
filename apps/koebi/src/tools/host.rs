@@ -147,7 +147,7 @@ impl Host {
             Some(from) => {
                 let at = (from.subpath as usize, from.anchor as usize);
                 let subpath = base.subpaths.get(at.0)?;
-                let anchor = mapped(world, *subpath.anchors.get(at.1)?);
+                let anchor = subpath.anchors.get(at.1)?.transformed(world);
                 let last = subpath.anchors.len() - 1;
                 match (subpath.closed, at.1) {
                     (false, a) if a == last => {
@@ -205,9 +205,9 @@ impl Host {
                 let other = if start {
                     anchors
                         .last()
-                        .map(|&anchor| reversed(mapped(*world, anchor)))
+                        .map(|&anchor| reversed(anchor.transformed(*world)))
                 } else {
-                    anchors.first().map(|&anchor| mapped(*world, anchor))
+                    anchors.first().map(|&anchor| anchor.transformed(*world))
                 };
                 other.map_or(Closure::Never, |anchor| Closure::Onto {
                     anchor,
@@ -284,9 +284,9 @@ impl Host {
         };
         let mut path = Path::clone(base);
         let local = |subpath: &Subpath| -> Vec<Anchor> {
-            let anchor = |&anchor| Anchor {
+            let anchor = |anchor: &Anchor| Anchor {
                 junction: None,
-                ..mapped(to_local, anchor)
+                ..anchor.transformed(to_local)
             };
             subpath.anchors.iter().map(anchor).collect()
         };
@@ -383,16 +383,6 @@ pub(crate) fn placed(path: &Path, origin: Point) -> Path {
         anchor.position = Point::ORIGIN + (anchor.position - origin);
     }
     placed
-}
-
-/// `anchor` mapped by `affine`: its point, and its handles by the linear part.
-fn mapped(affine: Affine, anchor: Anchor) -> Anchor {
-    Anchor {
-        position: affine.apply(anchor.position),
-        handle_in: anchor.handle_in.map(|handle| affine.apply_vector(handle)),
-        handle_out: anchor.handle_out.map(|handle| affine.apply_vector(handle)),
-        ..anchor
-    }
 }
 
 /// `anchor` the other way along its subpath: its handles swapped.

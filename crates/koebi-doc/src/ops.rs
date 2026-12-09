@@ -514,6 +514,52 @@ pub fn edited_paths(doc: &Document) -> impl Iterator<Item = NodeId> + '_ {
         .filter(|&object| path_of(doc, object).is_some())
 }
 
+/// An object's type, as the id of a node kind: for a path object, the kind of the node that
+/// makes its geometry (a path, a rectangle, an ellipse…), through the transforms applied to it
+/// ([`apply_transform`]); for another object, its own kind (a group, an instance). `None` when
+/// `object` is not an object.
+#[must_use]
+pub fn type_of(doc: &Document, object: NodeId) -> Option<&str> {
+    let graph = doc.graph();
+    placement(graph, object)?;
+    let mut made_by = object;
+    if is_kind(graph, object, path_object::KIND.id) {
+        let source = |node: NodeId, input: usize| {
+            graph
+                .links_into(SocketRef::new(node, input))
+                .first()
+                .and_then(|id| graph.link_of(*id))
+                .map(|link| link.from.node)
+        };
+        let mut next = source(object, path_object::GEOMETRY.index());
+        // Down the transforms applied, a step per node at most: a cycle ends the walk.
+        for _ in 0..graph.nodes().count() {
+            let Some(node) = next else { break };
+            made_by = node;
+            if !is_kind(graph, node, transform_geometry::KIND.id) {
+                break;
+            }
+            next = source(node, transform_geometry::GEOMETRY.index());
+        }
+    }
+    Some(graph.node(made_by)?.kind().id())
+}
+
+/// Whether `object` can be selected by what selects many objects at once (Select All, Invert):
+/// it is shown, its Visible input on and no collection hiding it, and no collection locks it.
+#[must_use]
+pub fn selectable(doc: &Document, object: NodeId) -> bool {
+    let graph = doc.graph();
+    let Some(sockets) = placement(graph, object) else {
+        return false;
+    };
+    let hidden = graph
+        .node(object)
+        .is_some_and(|node| matches!(node.input(sockets.visible), Some(Value::Bool(false))));
+    let collections = doc.collections();
+    !hidden && !collections.hides(object) && !collections.locks(object)
+}
+
 /// The node linked into the geometry of `object`.
 fn geometry_of(doc: &Document, object: NodeId) -> Option<NodeId> {
     let graph = doc.graph();
@@ -1323,10 +1369,8 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                 .collect()
         };
         // Children keep their place in the world.
-        for child in objects(doc.graph()) {
-            if transforms::parent(doc.graph(), child) == Some(object) {
-                clear_parent(doc, child, ClearParent::KeepTransform)?;
-            }
+        for child in transforms::children(doc.graph(), object) {
+            clear_parent(doc, child, ClearParent::KeepTransform)?;
         }
         // A group's members go with it.
         if is_kind(doc.graph(), object, group_object::KIND.id) {

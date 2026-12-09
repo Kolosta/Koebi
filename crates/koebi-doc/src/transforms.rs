@@ -7,11 +7,11 @@
 //! location, rotation and scale: the values its inputs hold (inputs driven by links are
 //! evaluated by #261).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::{Affine, Transform, Vector};
 
-use crate::graph::{Graph, KindRef, LinkStatus, NodeId, Settings, SocketRef};
+use crate::graph::{Graph, KindRef, LinkId, LinkStatus, NodeId, Settings, SocketRef};
 use crate::kinds::{group_object, instance_object, merge, path_object};
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
@@ -104,8 +104,17 @@ pub fn parent_inverse(graph: &Graph, object: NodeId) -> Affine {
 
 /// The object `object` has as parent: the source of a valid link into its Parent input.
 pub fn parent(graph: &Graph, object: NodeId) -> Option<NodeId> {
+    placement(graph, object)?;
+    parent_within(graph, &graph.statuses(), object)
+}
+
+/// [`parent`], the links' `statuses` worked out already.
+fn parent_within(
+    graph: &Graph,
+    statuses: &BTreeMap<LinkId, LinkStatus>,
+    object: NodeId,
+) -> Option<NodeId> {
     let sockets = placement(graph, object)?;
-    let statuses = graph.statuses();
     graph
         .links_into(SocketRef::new(object, sockets.parent))
         .iter()
@@ -127,6 +136,47 @@ pub fn group_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .flat_map(|stack| graph.links_from(SocketRef::new(stack, merge::LAYER.index())))
         .map(|link| link.to.node)
         .find(|group| is_kind(graph, *group, group_object::KIND.id))
+}
+
+/// The stack (a Merge) `object`'s layer enters: its page's or its group's. `None` when it
+/// enters none.
+pub fn stack_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
+    let sockets = placement(graph, object)?;
+    graph
+        .links_from(SocketRef::new(object, sockets.layer))
+        .map(|link| link.to.node)
+        .find(|stack| is_kind(graph, *stack, merge::KIND.id))
+}
+
+/// The object `object` lies under directly: its parent, else its group. The first of its
+/// [`ancestors`].
+pub fn above(graph: &Graph, object: NodeId) -> Option<NodeId> {
+    parent(graph, object).or_else(|| group_of(graph, object))
+}
+
+/// The objects whose parent is `object` ([`parent`]), in the graph's order: the links'
+/// statuses worked out once for all, not once per object.
+pub fn children(graph: &Graph, object: NodeId) -> Vec<NodeId> {
+    let statuses = graph.statuses();
+    graph
+        .nodes()
+        .map(crate::Node::id)
+        .filter(|&child| parent_within(graph, &statuses, child) == Some(object))
+        .collect()
+}
+
+/// What every object lies under directly ([`above`]), by object: the links' statuses worked
+/// out once for all, not once per object.
+pub fn hierarchy(graph: &Graph) -> BTreeMap<NodeId, NodeId> {
+    let statuses = graph.statuses();
+    graph
+        .nodes()
+        .filter_map(|node| {
+            let object = node.id();
+            let up = parent_within(graph, &statuses, object).or_else(|| group_of(graph, object))?;
+            Some((object, up))
+        })
+        .collect()
 }
 
 pub(crate) fn is_kind(graph: &Graph, node: NodeId, id: &str) -> bool {
@@ -169,9 +219,7 @@ fn space_within(graph: &Graph, object: NodeId, seen: &mut BTreeSet<NodeId>) -> A
 pub fn ancestors(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     let mut seen = BTreeSet::from([object]);
     core::iter::successors(Some(object), move |&current| {
-        parent(graph, current)
-            .or_else(|| group_of(graph, current))
-            .filter(|next| seen.insert(*next))
+        above(graph, current).filter(|next| seen.insert(*next))
     })
     .skip(1)
 }

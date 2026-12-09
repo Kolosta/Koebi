@@ -102,6 +102,7 @@ msgid "Viewport"
 msgstr "ビューポート"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
 msgstr "オブジェクトモード"
 
@@ -340,7 +341,7 @@ msgstr "プロパティ"
 #: apps/koebi/src/editors/outliner.rs
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Delete"
 msgstr "削除"
 
@@ -700,7 +701,7 @@ msgstr "カーブツールを選び、カーブをフリーハンドで描きま
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
 msgstr "選択"
@@ -1595,6 +1596,7 @@ msgid "Duplicate"
 msgstr "複製"
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Join"
 msgstr "結合"
 
@@ -1725,7 +1727,7 @@ msgid "{document} (changed)"
 msgstr "{document}（変更あり）"
 
 #: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Select All"
 msgstr "すべて選択"
 
@@ -1734,7 +1736,7 @@ msgid "Selects every point shown of the paths edited."
 msgstr "編集中のパスの表示されているすべての点を選択します。"
 
 #: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/mod.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Deselect All"
 msgstr "すべて選択解除"
 
@@ -1743,6 +1745,7 @@ msgid "Deselects every point and handle."
 msgstr "すべての点とハンドルの選択を解除します。"
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object.rs
 msgid "Invert Selection"
 msgstr "選択を反転"
 
@@ -2004,26 +2007,112 @@ msgid "Redoes the last change undone."
 msgstr "最後に取り消した変更をやり直します。"
 
 #: apps/koebi/src/operations/mod.rs
-msgid "Selects every object of the document; the active one stays."
-msgstr "ドキュメントのすべてのオブジェクトを選択します。アクティブなオブジェクトはそのままです。"
-
-#: apps/koebi/src/operations/mod.rs
-msgid "Deselects every object."
-msgstr "すべてのオブジェクトの選択を解除します。"
-
-#: apps/koebi/src/operations/mod.rs
-msgid ""
-"Deletes the selected objects, with what only they use; their "
-"children stay where they are."
-msgstr "選択したオブジェクトを、それだけが使うものとともに削除します。子はその場に残ります。"
-
-#: apps/koebi/src/operations/mod.rs
 msgid "Undone: {step}."
 msgstr "取り消し：{step}。"
 
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
 msgstr "やり直し：{step}。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects every object of the document; the active one stays."
+msgstr "ドキュメントのすべてのオブジェクトを選択します。アクティブなオブジェクトはそのままです。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Deselects every object."
+msgstr "すべてのオブジェクトの選択を解除します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects the objects that are not selected, and deselects those that are."
+msgstr "選択されていないオブジェクトを選択し、選択中のものを選択解除します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Grouped"
+msgstr "関連で選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Opens the menu of the objects to select with the active one: "
+"its children, its parent, those of its type…"
+msgstr "アクティブなオブジェクトと一緒に選択するオブジェクトのメニューを開きます：子、親、同じ種類のもの…"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Children"
+msgstr "子を選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects lying under the active one, as under a parent "
+"or a group, however deep."
+msgstr "アクティブなオブジェクトの下（親やグループの下）にあるオブジェクトを、深さを問わず選択します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Immediate Children"
+msgstr "直接の子を選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects lying right under the active one: its children "
+"and its group's members."
+msgstr "アクティブなオブジェクトのすぐ下にあるオブジェクト（子とグループのメンバー）を選択します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Parent"
+msgstr "親を選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects what the active object lies under, its parent or its "
+"group, and makes it active."
+msgstr "アクティブなオブジェクトの上にあるもの（親またはグループ）を選択し、アクティブにします。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Siblings"
+msgstr "兄弟を選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects lying under what the active one lies under, "
+"or in its stack at the top."
+msgstr "アクティブなオブジェクトと同じものの下にある、または最上位では同じスタックにあるオブジェクトを選択します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Same Type"
+msgstr "同じ種類を選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Selects the objects of the active one's type: rectangles, ellipses, "
+"paths, groups…"
+msgstr "アクティブなオブジェクトと同じ種類のオブジェクトを選択します：長方形、楕円、パス、グループ…"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Same Collection"
+msgstr "同じコレクションを選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects the objects of the collections the active one is in."
+msgstr "アクティブなオブジェクトが属するコレクションのオブジェクトを選択します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Select Same Color"
+msgstr "同じ色を選択"
+
+#: apps/koebi/src/operations/object.rs
+msgid "Selects the objects whose fill and stroke colors are the active one's."
+msgstr "塗りと線の色がアクティブなオブジェクトと同じオブジェクトを選択します。"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Deletes the selected objects, with what only they use; their "
+"children stay where they are."
+msgstr "選択したオブジェクトを、それだけが使うものとともに削除します。子はその場に残ります。"
+
+#: apps/koebi/src/operations/object.rs
+msgid ""
+"Puts the paths of the selected path objects into the active "
+"one, where they lie, and deletes them."
+msgstr "選択したパスオブジェクトのパスを、その位置のままアクティブなオブジェクトに入れ、元のオブジェクトを削除します。"
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"

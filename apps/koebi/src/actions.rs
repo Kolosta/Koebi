@@ -125,9 +125,10 @@ pub(crate) static GROUP: ActionGroup = ActionGroup {
 };
 
 /// Every action group of the application, for the keymap.
-pub(crate) static GROUPS: [&ActionGroup; 22] = [
+pub(crate) static GROUPS: [&ActionGroup; 23] = [
     &GROUP,
     &crate::operations::ACTIONS,
+    &crate::operations::object::ACTIONS,
     &crate::operations::edit::ACTIONS,
     &crate::operations::edit::select::ACTIONS,
     &crate::tools::select::ACTIONS,

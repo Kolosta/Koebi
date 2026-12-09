@@ -21,7 +21,7 @@ use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use super::{action, touched};
-use crate::operations::{APPLICATION, Operation, Outcome};
+use crate::operations::{APPLICATION, Menu, Operation, Outcome};
 
 /// Selects every point shown.
 pub(crate) static SELECT_ALL: ActionDef = ActionDef {
@@ -127,7 +127,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
 };
 
 /// The *Select* menu of Edit mode.
-pub(crate) static SELECT: super::Menu = super::Menu {
+pub(crate) static SELECT: Menu = Menu {
     title: n_!("Select"),
     items: &[
         Some(&SELECT_ALL),
@@ -141,7 +141,7 @@ pub(crate) static SELECT: super::Menu = super::Menu {
 };
 
 /// The *Show/Hide* menu of Edit mode.
-pub(crate) static SHOW_HIDE: super::Menu = super::Menu {
+pub(crate) static SHOW_HIDE: Menu = Menu {
     title: n_!("Show/Hide"),
     items: &[Some(&HIDE), Some(&HIDE_UNSELECTED), Some(&REVEAL)],
 };

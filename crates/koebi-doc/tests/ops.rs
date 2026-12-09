@@ -812,3 +812,81 @@ fn a_styled_shape_takes_the_style_in_one_step_and_reshapes_within_its_kind() {
     assert_eq!(doc.content(), before.content());
     assert_eq!(doc.undo_labels().count(), before.undo_labels().count());
 }
+
+/// Select Grouped's *Type*: what makes a path object's geometry, or another object's own kind.
+#[test]
+fn the_type_of_an_object_is_what_makes_its_geometry_or_its_own_kind() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(2.0, 2.0))).unwrap();
+    let other = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(4.0, 1.0))).unwrap();
+    let round = ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(1.0, 1.0))).unwrap();
+    let drawn = ops::add_shape(&mut doc, stack, Shape::Path(Path::default())).unwrap();
+    assert_eq!(ops::type_of(&doc, square), ops::type_of(&doc, other));
+    assert_ne!(ops::type_of(&doc, square), ops::type_of(&doc, round));
+    assert_ne!(ops::type_of(&doc, round), ops::type_of(&doc, drawn));
+    let group = ops::group(&mut doc, &[round]).unwrap();
+    assert_eq!(ops::type_of(&doc, group), Some(g::KIND.id));
+    // A stack is no object.
+    assert_eq!(ops::type_of(&doc, stack), None);
+    // A transform applied puts a node between the rectangle and its object: still a rectangle.
+    place(&mut doc, square, (5.0, 0.0), 0.5, (2.0, 1.0));
+    ops::apply_transform(&mut doc, square, Apply::All).unwrap();
+    assert_eq!(ops::type_of(&doc, square), ops::type_of(&doc, other));
+}
+
+/// What selects many objects at once leaves the hidden and the locked ones.
+#[test]
+fn hidden_and_locked_objects_cannot_be_selected_at_once() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let shape = Shape::Rectangle(Vector::new(2.0, 2.0));
+    let shown = ops::add_shape(&mut doc, stack, shape.clone()).unwrap();
+    let off = ops::add_shape(&mut doc, stack, shape.clone()).unwrap();
+    let hidden = ops::add_shape(&mut doc, stack, shape.clone()).unwrap();
+    let locked = ops::add_shape(&mut doc, stack, shape).unwrap();
+    ops::set_property(&mut doc, off, o::VISIBLE.index(), Value::Bool(false)).unwrap();
+    let back = ops::add_collection(&mut doc, "Back", None).unwrap();
+    let fixed = ops::add_collection(&mut doc, "Fixed", None).unwrap();
+    ops::link_to_collection(&mut doc, back, hidden).unwrap();
+    ops::link_to_collection(&mut doc, fixed, locked).unwrap();
+    ops::set_collection_visible(&mut doc, back, false).unwrap();
+    ops::set_collection_selectable(&mut doc, fixed, false).unwrap();
+    assert!(ops::selectable(&doc, shown));
+    for object in [off, hidden, locked, stack] {
+        assert!(!ops::selectable(&doc, object));
+    }
+}
+
+/// What Select Grouped's *Siblings* compares: what an object lies under, and its stack.
+#[test]
+fn an_object_lies_under_its_parent_else_its_group_and_enters_one_stack() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let shape = Shape::Rectangle(Vector::new(2.0, 2.0));
+    let a = ops::add_shape(&mut doc, stack, shape.clone()).unwrap();
+    let b = ops::add_shape(&mut doc, stack, shape.clone()).unwrap();
+    let c = ops::add_shape(&mut doc, stack, shape).unwrap();
+    assert_eq!(transforms::above(doc.graph(), a), None);
+    assert_eq!(transforms::stack_of(doc.graph(), a), Some(stack));
+    let group = ops::group(&mut doc, &[a, b]).unwrap();
+    ops::parent(&mut doc, b, c).unwrap();
+    let graph = doc.graph();
+    assert_eq!(transforms::above(graph, a), Some(group));
+    // A parent comes before a group.
+    assert_eq!(transforms::above(graph, b), Some(c));
+    assert_eq!(
+        transforms::stack_of(graph, a),
+        transforms::stack_of(graph, b)
+    );
+    assert_ne!(transforms::stack_of(graph, a), Some(stack));
+    assert_eq!(transforms::stack_of(graph, group), Some(stack));
+    // A stack enters no stack.
+    assert_eq!(transforms::stack_of(graph, stack), None);
+    // Every object at once, those at the top left out.
+    let hierarchy = transforms::hierarchy(graph);
+    assert_eq!(
+        hierarchy.into_iter().collect::<Vec<_>>(),
+        [(a, group), (b, c)]
+    );
+}
