@@ -80,6 +80,9 @@ pub struct Anchor {
     pub weight: f64,
     /// The junction the anchor is a member of, if any.
     pub junction: Option<Junction>,
+    /// Whether Edit mode hides it: it draws as ever, but is neither shown nor picked there
+    /// ([`crate::hide_points`]). A junction's members share their lead's.
+    pub hidden: bool,
 }
 
 impl Anchor {
@@ -92,6 +95,7 @@ impl Anchor {
             kind: HandleKind::Corner,
             weight: 1.0,
             junction: None,
+            hidden: false,
         }
     }
 
@@ -104,6 +108,7 @@ impl Anchor {
             kind: HandleKind::Symmetric,
             weight: 1.0,
             junction: None,
+            hidden: false,
         }
     }
 }

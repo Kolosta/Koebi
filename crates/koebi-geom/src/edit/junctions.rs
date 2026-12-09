@@ -2,8 +2,8 @@
 //! from a curve ([`super::extrude`]).
 //!
 //! - **One point:** the members of a junction lie where its lead lies, the first of them in the
-//!   path's order. [`Path::settle`] puts them back there after every edit, and dissolves a
-//!   junction left with one member.
+//!   path's order, and are hidden when it is. [`Path::settle`] puts them back there after every
+//!   edit, and dissolves a junction left with one member.
 //! - **Selected together:** an edit takes every member of a junction as selected when one of
 //!   them is ([`joined`], [`joined_groups`]), so that moving, deleting or merging the point
 //!   does it to the whole junction. Edits of whole subpaths (their spline, closing them, a
@@ -16,9 +16,9 @@ use core::num::NonZeroU32;
 use crate::path::{Junction, Path};
 
 impl Path {
-    /// Puts back what every edit keeps: the members of each junction where its lead lies (a
-    /// junction of one member is dissolved), then the automatic anchors' handles, set from
-    /// their neighbours ([`crate::Subpath::settle_handles`]).
+    /// Puts back what every edit keeps: the members of each junction where its lead lies and
+    /// hidden as it is (a junction of one member is dissolved), then the automatic anchors'
+    /// handles, set from their neighbours ([`crate::Subpath::settle_handles`]).
     pub fn settle(&mut self) {
         self.settle_junctions();
         for subpath in &mut self.subpaths {
@@ -27,7 +27,7 @@ impl Path {
     }
 
     /// The members of every junction, by junction and then in the path's order.
-    fn members(&self) -> Vec<(Junction, usize, usize)> {
+    pub(super) fn members(&self) -> Vec<(Junction, usize, usize)> {
         let mut members: Vec<_> = self
             .subpaths
             .iter()
@@ -44,7 +44,8 @@ impl Path {
         members
     }
 
-    /// Each junction's members at its lead's position; a lone member is no junction.
+    /// Each junction's members at its lead's position, hidden as it is; a lone member is no
+    /// junction.
     fn settle_junctions(&mut self) {
         let members = self.members();
         for group in members.chunk_by(|a, b| a.0 == b.0) {
@@ -53,9 +54,11 @@ impl Path {
                 self.subpaths[s].anchors[a].junction = None;
                 continue;
             }
-            let position = self.subpaths[s].anchors[a].position;
+            let lead = self.subpaths[s].anchors[a];
             for &(_, s, a) in &group[1..] {
-                self.subpaths[s].anchors[a].position = position;
+                let member = &mut self.subpaths[s].anchors[a];
+                member.position = lead.position;
+                member.hidden = lead.hidden;
             }
         }
     }

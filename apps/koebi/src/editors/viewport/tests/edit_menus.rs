@@ -23,16 +23,21 @@ fn keyed(harness: &mut super::Harness, key: Key, point: Point, item: usize) {
     harness.frame();
 }
 
+/// The Path menu's items: its title, *Select ▸*, *Show/Hide ▸*, a line, then these.
+const HANDLES: usize = 4;
+const SPLINE: usize = 5;
+const TOGGLE_CYCLIC: usize = 6;
+
 /// Opens the Handles submenu of the Path menu, open: its first item.
 fn open_handles(harness: &mut super::Harness) {
-    for _ in 0..4 {
-        if harness.view.context.highlighted() == Some(1) {
+    for _ in 0..16 {
+        if harness.view.context.highlighted() == Some(HANDLES) {
             break;
         }
         harness.press(Key::Down);
         harness.frame();
     }
-    assert_eq!(harness.view.context.highlighted(), Some(1));
+    assert_eq!(harness.view.context.highlighted(), Some(HANDLES));
     harness.press(Key::Right);
     harness.frame();
 }
@@ -89,13 +94,21 @@ fn the_path_menu_makes_splines_and_toggles_cyclic() {
     // Spline ▸ Make NURBS: the same curve, its handles' ends control points now.
     let aside = at(&harness, Point::new(150.0, 160.0));
     click_at(&mut harness, aside, MouseButton::Right);
-    choose_in(&mut harness, |view| view.context.highlighted(), &[2, 2]);
+    choose_in(
+        &mut harness,
+        |view| view.context.highlighted(),
+        &[SPLINE, 2],
+    );
     let nurbs = path(&harness);
     assert!(matches!(nurbs.spline, Spline::Nurbs { order: 4, .. }));
     assert_eq!(nurbs.anchors.len(), 7);
     // Toggle Cyclic: closed.
     click_at(&mut harness, aside, MouseButton::Right);
-    choose_in(&mut harness, |view| view.context.highlighted(), &[3]);
+    choose_in(
+        &mut harness,
+        |view| view.context.highlighted(),
+        &[TOGGLE_CYCLIC],
+    );
     assert!(path(&harness).closed);
     assert_eq!(
         harness.session.document().undo_labels().last(),

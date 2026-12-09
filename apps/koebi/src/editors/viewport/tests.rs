@@ -16,6 +16,7 @@ use crate::actions;
 mod edit_menus;
 mod edit_mode;
 mod edit_pen;
+mod edit_select;
 mod extrude;
 
 fn area() -> Rect {
@@ -174,9 +175,9 @@ fn rulers_take_their_side() {
 }
 
 #[cfg(target_vendor = "apple")]
-const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
+pub(super) const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
 #[cfg(not(target_vendor = "apple"))]
-const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
+pub(super) const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
 
 /// A viewport in a window of its own, its input routed through the application's keymap as
 /// [`AppWindow::handle`](crate::window::AppWindow::handle) routes it, one frame at a time.
@@ -240,6 +241,16 @@ impl Harness {
         // The first frame frames the page and lays out the zones the keymap reads.
         harness.frame();
         harness
+    }
+
+    /// Runs the operations whose actions the keys since the last frame triggered, as the
+    /// window does ([`crate::operations::all`]).
+    fn operate(&mut self) {
+        for operation in crate::operations::all() {
+            if self.input.triggered(operation.action()) && operation.poll(&self.session) {
+                operation.run(&mut self.session);
+            }
+        }
     }
 
     /// The canvas area of the last frame.

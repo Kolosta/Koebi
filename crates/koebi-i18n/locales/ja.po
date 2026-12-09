@@ -699,6 +699,7 @@ msgid "Chooses the Curve tool, to draw a curve by hand."
 msgstr "カーブツールを選び、カーブをフリーハンドで描きます。"
 
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/mod.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -1723,6 +1724,96 @@ msgstr "グリフのカーブから描画します。どのサイズでも、ど
 msgid "{document} (changed)"
 msgstr "{document}（変更あり）"
 
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/mod.rs
+msgid "Select All"
+msgstr "すべて選択"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Selects every point shown of the paths edited."
+msgstr "編集中のパスの表示されているすべての点を選択します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/mod.rs
+msgid "Deselect All"
+msgstr "すべて選択解除"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Deselects every point and handle."
+msgstr "すべての点とハンドルの選択を解除します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Invert Selection"
+msgstr "選択を反転"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Selects the points shown that are not selected, and deselects "
+"those that are."
+msgstr "選択されていない表示中の点を選択し、選択されている点の選択を解除します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Select More"
+msgstr "選択を拡大"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Selects the points beside the selected ones along their subpaths."
+msgstr "サブパスに沿って、選択した点の隣の点を選択します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Select Less"
+msgstr "選択を縮小"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Deselects the selected points at the edge of the selection: "
+"those beside a point that is not selected."
+msgstr "選択範囲の端にある点、つまり選択されていない点の隣にある点の選択を解除します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Select Linked"
+msgstr "リンクを選択"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Selects every point of the subpaths of the selected points, "
+"and of the subpaths joined to them by a shared point."
+msgstr "選択した点のサブパスと、共有する点でそれにつながるサブパスのすべての点を選択します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr "隠す"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid ""
+"Hides the selected points: their curves draw as before, but "
+"they are neither shown nor picked."
+msgstr "選択した点を隠します：曲線はそのまま描かれますが、点は表示も選択もされません。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide Unselected"
+msgstr "非選択を隠す"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hides every point shown that is not selected."
+msgstr "選択されていない表示中の点をすべて隠します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Reveal Hidden"
+msgstr "隠したものを表示"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Shows the hidden points of the paths edited again, and selects them."
+msgstr "編集中のパスの隠した点を再び表示し、選択します。"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Edit Mode Selection"
+msgstr "編集モードの選択"
+
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Show/Hide"
+msgstr "表示/非表示"
+
 #: apps/koebi/src/operations/edit.rs
 msgid "Handles"
 msgstr "ハンドル"
@@ -1913,16 +2004,8 @@ msgid "Redoes the last change undone."
 msgstr "最後に取り消した変更をやり直します。"
 
 #: apps/koebi/src/operations/mod.rs
-msgid "Select All"
-msgstr "すべて選択"
-
-#: apps/koebi/src/operations/mod.rs
 msgid "Selects every object of the document; the active one stays."
 msgstr "ドキュメントのすべてのオブジェクトを選択します。アクティブなオブジェクトはそのままです。"
-
-#: apps/koebi/src/operations/mod.rs
-msgid "Deselect All"
-msgstr "すべて選択解除"
 
 #: apps/koebi/src/operations/mod.rs
 msgid "Deselects every object."
