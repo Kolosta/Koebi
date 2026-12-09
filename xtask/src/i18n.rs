@@ -190,15 +190,22 @@ fn extract() -> Result<po::Catalog> {
     })
 }
 
-/// Where the test module of `text` starts: `#[cfg(test)]` followed by `mod`.
+/// Where the test module of `text` starts: `#[cfg(test)]` followed by `mod` and its body. A
+/// module declared (`mod tests;`) holds no code here: the scan goes on past it.
 fn test_module(text: &str) -> Option<usize> {
     let mut from = 0;
     while let Some(at) = text[from..].find("#[cfg(test)]") {
         let start = from + at;
         let after = text[start + "#[cfg(test)]".len()..].trim_start();
         let after = after.strip_prefix("pub(crate) ").unwrap_or(after);
-        if after.starts_with("mod ") {
-            return Some(start);
+        if let Some(module) = after.strip_prefix("mod ") {
+            let name = module.trim_start();
+            let rest = name
+                .trim_start_matches(|c: char| c.is_alphanumeric() || c == '_')
+                .trim_start();
+            if rest.starts_with('{') {
+                return Some(start);
+            }
         }
         from = start + 1;
     }
@@ -885,6 +892,19 @@ mod tests {
         let text = "a\n#[cfg(test)]\nfn helper() {}\nb\n#[cfg(test)]\nmod tests {}\n";
         assert_eq!(test_module(text), text.rfind("#[cfg(test)]"));
         assert_eq!(test_module("no tests"), None);
+    }
+
+    #[test]
+    fn a_test_module_declared_ends_nothing_its_messages_after_it_found() {
+        let text = concat!(
+            "#[cfg(test)]\n",
+            "mod tests;\n",
+            "static A: &str = n_!(\"After\");\n",
+            "#[cfg(test)]\n",
+            "mod more {}\n",
+        );
+        assert_eq!(test_module(text), text.rfind("#[cfg(test)]"));
+        assert_eq!(test_module("#[cfg(test)]\npub(crate) mod tests ;\n"), None);
     }
 
     #[test]

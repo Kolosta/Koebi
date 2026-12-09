@@ -110,16 +110,19 @@ msgid "Viewport"
 msgstr "Vue"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
 msgstr "Mode Objet"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/edit.rs
 msgid "Edit Mode"
 msgstr "Mode Édition"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 msgid "Line Mark Mode"
 msgstr "Mode Marques de ligne"
 
@@ -778,6 +781,7 @@ msgid "Increment"
 msgstr "Incrément"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/header.rs
 msgid "Grid"
 msgstr "Grille"
 
@@ -857,6 +861,167 @@ msgstr "Incréments"
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Precision (Shift)"
 msgstr "Précision (Maj)"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Selects, transforms and adds objects."
+msgstr "Sélectionne, transforme et ajoute des objets."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Edits the points and handles of the selected paths."
+msgstr "Modifie les points et les poignées des chemins sélectionnés."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Places and edits marks along stroked lines."
+msgstr "Place et modifie des marques le long des lignes tracées."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Global"
+msgstr "Global"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the document's axes."
+msgstr "Transforme selon les axes du document."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Local"
+msgstr "Local"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the active object's own axes."
+msgstr "Transforme selon les axes propres de l'objet actif."
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "View"
+msgstr "Affichage"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the view's axes."
+msgstr "Transforme selon les axes de la vue."
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Cursor"
+msgstr "Curseur"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the 2D cursor's axes."
+msgstr "Transforme selon les axes du curseur 2D."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Parent"
+msgstr "Parent"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the axes of the active object's parent."
+msgstr "Transforme selon les axes du parent de l'objet actif."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Bounding Box Center"
+msgstr "Centre de la boîte englobante"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the center of the selection's bounds."
+msgstr "Tourne et met à l'échelle autour du centre des limites de la sélection."
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor"
+msgstr "Curseur 2D"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the 2D cursor."
+msgstr "Tourne et met à l'échelle autour du curseur 2D."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Individual Origins"
+msgstr "Origines individuelles"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales each object about its own origin."
+msgstr "Tourne et met à l'échelle chaque objet autour de sa propre origine."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Median Point"
+msgstr "Point médian"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the mean of the selected origins."
+msgstr "Tourne et met à l'échelle autour de la moyenne des origines sélectionnées."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Active Element"
+msgstr "Élément actif"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the active object."
+msgstr "Tourne et met à l'échelle autour de l'objet actif."
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Mode"
+msgstr "Mode"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Transform Orientation"
+msgstr "Orientation de transformation"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transform Pivot Point"
+msgstr "Point de pivot de transformation"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
+msgstr "Superpositions"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Origins"
+msgstr "Origines"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Relationship Lines"
+msgstr "Lignes de relation"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Rulers"
+msgstr "Règles"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Top"
+msgstr "Haut"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
+msgstr "Gauche"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Bottom"
+msgstr "Bas"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr "Droite"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Ruler Unit"
+msgstr "Unité des règles"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Show 2D Cursor"
+msgstr "Afficher le curseur 2D"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Reset to Origin"
+msgstr "Remettre à l'origine"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Move to Selection"
+msgstr "Déplacer vers la sélection"
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Moves the selected objects with the pointer, until a click confirms."
@@ -1392,10 +1557,6 @@ msgid "Moves items by whole cells"
 msgstr "Déplace les éléments par cellules entières"
 
 #: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr "Superpositions"
-
-#: apps/koebi/src/gallery/buttons.rs
 msgid "Some guides are shown"
 msgstr "Certains guides sont affichés"
 
@@ -1596,10 +1757,6 @@ msgstr "Rendu"
 #: apps/koebi/src/gallery/menus.rs
 msgid "Median point"
 msgstr "Point médian"
-
-#: apps/koebi/src/gallery/menus.rs
-msgid "Cursor"
-msgstr "Curseur"
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Active element"
@@ -2838,10 +2995,6 @@ msgid "Objects"
 msgstr "Objets"
 
 #: apps/koebi/src/settings/icons.rs
-msgid "Transform Orientation"
-msgstr "Orientation de transformation"
-
-#: apps/koebi/src/settings/icons.rs
 msgid "Pivot Point"
 msgstr "Point de pivot"
 
@@ -2852,10 +3005,6 @@ msgstr "Texte"
 #: apps/koebi/src/settings/icons.rs
 msgid "Tools"
 msgstr "Outils"
-
-#: apps/koebi/src/settings/icons.rs
-msgid "View"
-msgstr "Affichage"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Main ink"
@@ -3554,11 +3703,6 @@ msgid "Up right"
 msgstr "Haut droite"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr "Droite"
-
-#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr "Bas droite"
 
@@ -3569,11 +3713,6 @@ msgstr "Bas"
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
 msgstr "Bas gauche"
-
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
-msgstr "Gauche"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Up left"
@@ -3693,10 +3832,6 @@ msgid ""
 msgstr ""
 "Fait pivoter le curseur 2D selon la direction du pointeur autour "
 "de lui ; un clic valide, Échap le remet comme avant."
-
-#: apps/koebi/src/tools/cursor.rs
-msgid "2D Cursor"
-msgstr "Curseur 2D"
 
 #: apps/koebi/src/tools/curve.rs
 msgid ""
@@ -4865,15 +5000,6 @@ msgstr "Division horizontale"
 #~ "Trace la forme dans le cadre allant de l'appui au pointeur : "
 #~ "Maj en fait un carré, Alt la trace depuis son centre. Un clic "
 #~ "l'ajoute à sa taille prédéfinie."
-
-#~ msgid "Rulers"
-#~ msgstr "Règles"
-
-#~ msgid "Top"
-#~ msgstr "Haut"
-
-#~ msgid "Bottom"
-#~ msgstr "Bas"
 
 #~ msgid "Zooms and pans so that the whole page shows."
 #~ msgstr "Zoome et déplace la vue pour afficher toute la page."

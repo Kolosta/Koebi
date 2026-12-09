@@ -102,16 +102,19 @@ msgid "Viewport"
 msgstr "ビューポート"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
 msgstr "オブジェクトモード"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/edit.rs
 msgid "Edit Mode"
 msgstr "編集モード"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/viewport/header.rs
 msgid "Line Mark Mode"
 msgstr "ラインマークモード"
 
@@ -761,6 +764,7 @@ msgid "Increment"
 msgstr "増分"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/header.rs
 msgid "Grid"
 msgstr "グリッド"
 
@@ -840,6 +844,167 @@ msgstr "増分"
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Precision (Shift)"
 msgstr "精密（Shift）"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Selects, transforms and adds objects."
+msgstr "オブジェクトを選択、トランスフォーム、追加します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Edits the points and handles of the selected paths."
+msgstr "選択したパスの点とハンドルを編集します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Places and edits marks along stroked lines."
+msgstr "線の上にマークを配置して編集します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Global"
+msgstr "グローバル"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the document's axes."
+msgstr "ドキュメントの軸に沿ってトランスフォームします。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Local"
+msgstr "ローカル"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the active object's own axes."
+msgstr "アクティブなオブジェクト自身の軸に沿ってトランスフォームします。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "View"
+msgstr "表示"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the view's axes."
+msgstr "ビューの軸に沿ってトランスフォームします。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Cursor"
+msgstr "カーソル"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the 2D cursor's axes."
+msgstr "2Dカーソルの軸に沿ってトランスフォームします。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Parent"
+msgstr "親"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transforms along the axes of the active object's parent."
+msgstr "アクティブなオブジェクトの親の軸に沿ってトランスフォームします。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Bounding Box Center"
+msgstr "バウンディングボックスの中心"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the center of the selection's bounds."
+msgstr "選択範囲の境界の中心を基準に回転・拡大縮小します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor"
+msgstr "2Dカーソル"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the 2D cursor."
+msgstr "2Dカーソルを基準に回転・拡大縮小します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Individual Origins"
+msgstr "個々の原点"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales each object about its own origin."
+msgstr "各オブジェクトをそれぞれの原点を基準に回転・拡大縮小します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Median Point"
+msgstr "中点"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the mean of the selected origins."
+msgstr "選択した原点の平均を基準に回転・拡大縮小します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Active Element"
+msgstr "アクティブな要素"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Turns and scales about the active object."
+msgstr "アクティブなオブジェクトを基準に回転・拡大縮小します。"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Mode"
+msgstr "モード"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Transform Orientation"
+msgstr "トランスフォーム座標系"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Transform Pivot Point"
+msgstr "トランスフォームのピボットポイント"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
+msgstr "オーバーレイ"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Origins"
+msgstr "原点"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Relationship Lines"
+msgstr "リレーションライン"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Rulers"
+msgstr "ルーラー"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Top"
+msgstr "上"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
+msgstr "左"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Bottom"
+msgstr "下"
+
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr "右"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Ruler Unit"
+msgstr "定規の単位"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Show 2D Cursor"
+msgstr "2Dカーソルを表示"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Reset to Origin"
+msgstr "原点に戻す"
+
+#: apps/koebi/src/editors/viewport/header.rs
+msgid "Move to Selection"
+msgstr "選択範囲へ移動"
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Moves the selected objects with the pointer, until a click confirms."
@@ -1333,10 +1498,6 @@ msgid "Moves items by whole cells"
 msgstr "項目をセル単位で移動します"
 
 #: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr "オーバーレイ"
-
-#: apps/koebi/src/gallery/buttons.rs
 msgid "Some guides are shown"
 msgstr "一部のガイドが表示されています"
 
@@ -1534,10 +1695,6 @@ msgstr "レンダー"
 #: apps/koebi/src/gallery/menus.rs
 msgid "Median point"
 msgstr "中点"
-
-#: apps/koebi/src/gallery/menus.rs
-msgid "Cursor"
-msgstr "カーソル"
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Active element"
@@ -2625,10 +2782,6 @@ msgid "Objects"
 msgstr "オブジェクト"
 
 #: apps/koebi/src/settings/icons.rs
-msgid "Transform Orientation"
-msgstr "トランスフォーム座標系"
-
-#: apps/koebi/src/settings/icons.rs
 msgid "Pivot Point"
 msgstr "ピボットポイント"
 
@@ -2639,10 +2792,6 @@ msgstr "テキスト"
 #: apps/koebi/src/settings/icons.rs
 msgid "Tools"
 msgstr "ツール"
-
-#: apps/koebi/src/settings/icons.rs
-msgid "View"
-msgstr "表示"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Main ink"
@@ -3325,11 +3474,6 @@ msgid "Up right"
 msgstr "右上"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr "右"
-
-#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr "右下"
 
@@ -3340,11 +3484,6 @@ msgstr "下"
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
 msgstr "左下"
-
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
-msgstr "左"
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Up left"
@@ -3456,10 +3595,6 @@ msgid ""
 "Turns the 2D cursor with the pointer's direction about it; a "
 "click confirms, Escape puts it back."
 msgstr "ポインターの方向に合わせて2Dカーソルを回転します。クリックで確定、Escapeで元に戻します。"
-
-#: apps/koebi/src/tools/cursor.rs
-msgid "2D Cursor"
-msgstr "2Dカーソル"
 
 #: apps/koebi/src/tools/curve.rs
 msgid ""
@@ -4562,15 +4697,6 @@ msgstr "水平に分割"
 #~ "adds it at its preset size."
 #~ msgstr ""
 #~ "押した位置からポインターまでの枠に図形を描きます：Shift で正方形に、Alt で中心から描きます。クリックすると既定のサイズで追加します。"
-
-#~ msgid "Rulers"
-#~ msgstr "ルーラー"
-
-#~ msgid "Top"
-#~ msgstr "上"
-
-#~ msgid "Bottom"
-#~ msgstr "下"
 
 #~ msgid "Zooms and pans so that the whole page shows."
 #~ msgstr "ページ全体が見えるようにズームと移動をします。"
