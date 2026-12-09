@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Marks of a triangle: a triangle standing on a line. -->
+  <path class="ds-secondary" fill="none" stroke="#9c9c9c" stroke-width="2" d="M2 13H22"/>
+  <path class="ds-primary" fill="#e3e3e3" d="M5 14L19 14 12 4z"/>
+</svg>

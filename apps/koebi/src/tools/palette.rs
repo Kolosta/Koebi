@@ -218,6 +218,9 @@ mod tests {
         assert_eq!(column.min, Vec2::new(28.0, 38.0));
         assert_eq!(column.size(), Vec2::new(32.0, 134.0));
         assert!(area.contains(column.max));
-        assert_eq!(rect(area, Mode::LineMark, style), Rect::ZERO);
+        // Line Mark mode has the Mark tool alone.
+        let marks = rect(area, Mode::LineMark, style);
+        assert_eq!(marks.min, Vec2::new(28.0, 38.0));
+        assert_eq!(marks.size(), Vec2::splat(32.0));
     }
 }

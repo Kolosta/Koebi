@@ -19,6 +19,7 @@ mod edit_mode;
 mod edit_pen;
 mod edit_select;
 mod extrude;
+mod line_marks;
 mod object_keys;
 
 fn area() -> Rect {

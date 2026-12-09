@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Marks of a half disc: its flat side on a line. -->
+  <path class="ds-secondary" fill="none" stroke="#9c9c9c" stroke-width="2" d="M2 13H22"/>
+  <path class="ds-primary" fill="#e3e3e3" d="M5 14C5 9.6 8.1 6 12 6C15.9 6 19 9.6 19 14z"/>
+</svg>

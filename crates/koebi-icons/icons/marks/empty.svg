@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- An empty mark: a ring on a line, nothing stamped. -->
+  <path class="ds-secondary" fill="none" stroke="#9c9c9c" stroke-width="2" d="M2 12H7.5M16.5 12H22"/>
+  <circle class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="2" cx="12" cy="12" r="4"/>
+</svg>
