@@ -135,10 +135,12 @@ fn choice<T: Copy>(
     })
 }
 
-const HANDLE_KINDS: [(HandleKind, &str); 3] = [
+const HANDLE_KINDS: [(HandleKind, &str); 5] = [
     (HandleKind::Corner, "corner"),
     (HandleKind::Smooth, "smooth"),
     (HandleKind::Symmetric, "symmetric"),
+    (HandleKind::Auto, "auto"),
+    (HandleKind::Vector, "vector"),
 ];
 
 /// A path: its subpaths, each with its anchors and spline.
@@ -778,8 +780,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn paths_of_every_spline_come_back() {
+    fn paths_of_every_spline_and_handle_kind_come_back() {
         let mut path = Path::rectangle(koebi_geom::Rect::new(Point::ORIGIN, Point::new(4.0, 3.0)));
+        for (anchor, kind) in path.subpaths[0].anchors.iter_mut().zip(HandleKind::ALL) {
+            anchor.kind = kind;
+        }
+        path.subpaths[0].anchors[0].kind = HandleKind::Vector;
+        path.settle_handles();
         path.subpaths.push(Subpath {
             anchors: vec![
                 Anchor::symmetric(Point::new(1.0, 2.0), Vector::new(0.5, -0.25)),

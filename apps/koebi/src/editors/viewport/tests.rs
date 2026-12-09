@@ -13,6 +13,7 @@ use koebi_doc::Mode;
 use super::*;
 use crate::actions;
 
+mod edit_menus;
 mod edit_mode;
 
 fn area() -> Rect {

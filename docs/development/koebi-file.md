@@ -112,7 +112,9 @@ a `type` and a `quantity`), and its own `graph`, with the same three lists.
 
 **A path:** `subpaths`, each with `closed`, `spline` (`bezier`, `poly` or `nurbs`, with `order`,
 `endpoint` and `bezier` knots), and `anchors`: `position`, the handles `in` and `out` relative to
-it (absent for none), `kind` (`corner`, `smooth`, `symmetric`) and `weight`.
+it (absent for none), `kind` (`corner`, `smooth`, `symmetric`, `auto`, `vector`) and `weight`.
+The handles of `auto` and `vector` anchors follow from their neighbours; they are written as they
+are, so that a reader that does not know these kinds draws the same curve.
 
 ### `COLL`
 

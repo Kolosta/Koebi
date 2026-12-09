@@ -893,11 +893,15 @@ pub(crate) fn show(
                     {
                         view.adding.open_at_pointer(pointer);
                     }
-                    // A transform takes its keys from the frame it starts.
                     let blocked = Blocked {
                         palette: palette_rect,
                         names: &view.pages.names,
                     };
+                    // V, M and X open Edit mode's menus where the pointer is.
+                    if !drawing {
+                        view.context.open_keyed(ui, area, blocked);
+                    }
+                    // A transform takes its keys from the frame it starts.
                     view.modal = start_transform(ui, area, blocked, &mut shown);
                     if let Some(modal) = &mut view.modal {
                         let end = modal.update(

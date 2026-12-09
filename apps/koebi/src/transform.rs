@@ -19,6 +19,10 @@
 //!   Individual origins turn and scale each anchor about its own point; the bounding box is the
 //!   selected parts'. Moves snap the selected parts, onto the drawing and the points left in
 //!   place.
+//!
+//! The snap pie's moves of the selection place each object's origin, or in Edit mode each
+//! selected point or handle's end, where it says ([`place_each`]), and read the selection's
+//! middle ([`middle`]) and active element ([`active_point`]) as the mode has them.
 
 use std::sync::Arc;
 
@@ -143,22 +147,8 @@ impl Gesture {
             Mode::Edit => {
                 let (paths, points) = held_paths(session);
                 let median = mean(&points)?;
-                let bounds = points.iter().skip(1).fold(
-                    koebi_geom::Rect::new(points[0], points[0]),
-                    |rect, point| rect.including(*point),
-                );
-                let active = selection.active_element().and_then(|element| {
-                    let held = paths.iter().find(|held| held.object == element.object)?;
-                    let at = held
-                        .original
-                        .subpaths
-                        .get(element.subpath as usize)?
-                        .anchors
-                        .get(element.anchor as usize)?
-                        .at(element.part)?;
-                    Some(held.world * at)
-                });
-                let center = bounds.min.midpoint(bounds.max);
+                let center = bounds_center(&points)?;
+                let active = active_element(session);
                 (Holding::Elements { paths, points }, median, center, active)
             }
             Mode::Object | Mode::LineMark => {
@@ -168,10 +158,7 @@ impl Gesture {
                     .map(|held| held.world * Point::ORIGIN)
                     .collect();
                 let median = mean(&origins)?;
-                let active = selection.active().and_then(|active| {
-                    graph.node(active)?;
-                    Some(transforms::world(graph, active) * Point::ORIGIN)
-                });
+                let active = active_origin(session);
                 (
                     Holding::Objects(objects),
                     median,
@@ -446,20 +433,111 @@ fn mean(points: &[Point]) -> Option<Point> {
     Some(Point::ORIGIN + sum * (1.0 / count))
 }
 
-/// The median of the origins of the selected objects that move together (see [`Gesture`]);
-/// `None` when nothing selected moves.
-pub(crate) fn median(session: &Session) -> Option<Point> {
-    let origins: Vec<Point> = held(session)
+/// The center of the bounds of `points`; `None` without any.
+fn bounds_center(points: &[Point]) -> Option<Point> {
+    let (first, rest) = points.split_first()?;
+    let bounds = rest
         .iter()
-        .map(|held| held.world * Point::ORIGIN)
-        .collect();
-    mean(&origins)
+        .fold(koebi_geom::Rect::new(*first, *first), |rect, point| {
+            rect.including(*point)
+        });
+    Some(bounds.min.midpoint(bounds.max))
 }
 
-/// Moves the selected objects that move together (see [`Gesture`]) so that each origin lands
-/// where `to` takes it in the world, as one undo step named `label`: the snap pie's moves of
-/// the selection. False when nothing selected moves, or a gesture is in progress.
+/// The active object's origin in the world, when there is one.
+fn active_origin(session: &Session) -> Option<Point> {
+    let active = session.selection().active()?;
+    let graph = session.document().graph();
+    graph.node(active)?;
+    Some(transforms::world(graph, active) * Point::ORIGIN)
+}
+
+/// Where the active element lies in the world (a point, or a handle's end), when it is one of
+/// a path edited.
+fn active_element(session: &Session) -> Option<Point> {
+    let element = session.selection().active_element()?;
+    let document = session.document();
+    if !session.selection().contains(element.object) {
+        return None;
+    }
+    let at = ops::path_of(document, element.object)?
+        .subpaths
+        .get(element.subpath as usize)?
+        .anchors
+        .get(element.anchor as usize)?
+        .at(element.part)?;
+    Some(transforms::world(document.graph(), element.object) * at)
+}
+
+/// Whether the mode has an active object or element, without working out where it lies (which
+/// allocates): what polls read each frame.
+pub(crate) fn has_active(session: &Session) -> bool {
+    let selection = session.selection();
+    let document = session.document();
+    match session.mode() {
+        Mode::Edit => selection.active_element().is_some_and(|element| {
+            selection.contains(element.object) && ops::path_of(document, element.object).is_some()
+        }),
+        Mode::Object | Mode::LineMark => selection
+            .active()
+            .is_some_and(|active| document.graph().node(active).is_some()),
+    }
+}
+
+/// Where the mode's active object's origin or active element lies in the world.
+pub(crate) fn active_point(session: &Session) -> Option<Point> {
+    match session.mode() {
+        Mode::Edit => active_element(session),
+        Mode::Object | Mode::LineMark => active_origin(session),
+    }
+}
+
+/// Whether the mode has something selected that the snap pie moves: objects, or in Edit mode
+/// points or handles of paths edited. Line Mark mode's marks do not move so.
+pub(crate) fn has_selected(session: &Session) -> bool {
+    let selection = session.selection();
+    match session.mode() {
+        Mode::Edit => ops::edited_paths(session.document())
+            .any(|object| !selection.elements_of(object).is_empty()),
+        Mode::Object => !selection.objects().is_empty(),
+        Mode::LineMark => false,
+    }
+}
+
+/// The middle of the selection: the center of its bounds about the bounding box center pivot,
+/// else the median of what moves (the selected objects' origins, or the selected points and
+/// handles' ends). `bounds` is the center of the selected objects' bounds, when known; the
+/// selected parts' are worked out here. `None` when nothing selected moves.
+pub(crate) fn middle(session: &Session, bounds: Option<Point>) -> Option<Point> {
+    let by_bounds = session.context().pivot == Pivot::BoundingBoxCenter;
+    match session.mode() {
+        Mode::Edit => {
+            let (_, points) = held_paths(session);
+            if by_bounds {
+                bounds_center(&points)
+            } else {
+                mean(&points)
+            }
+        }
+        Mode::Object | Mode::LineMark => {
+            let origins: Vec<Point> = held(session)
+                .iter()
+                .map(|held| held.world * Point::ORIGIN)
+                .collect();
+            bounds.filter(|_| by_bounds).or_else(|| mean(&origins))
+        }
+    }
+}
+
+/// Moves what the mode selects so that each selected object's origin, or in Edit mode each
+/// selected point or handle's end, lands where `to` takes it in the world, as one undo step
+/// named `label`: the snap pie's moves of the selection. Only the selected objects that move
+/// together move (see [`Gesture`]); a point carries its handles, a handle alone keeps its
+/// anchor's kind. False when nothing selected moves, or a gesture is in progress.
 pub(crate) fn place_each(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) -> bool {
+    if session.mode() == Mode::Edit {
+        return place_parts(session, label, to);
+    }
     let objects = held(session);
     if objects.is_empty() {
         return false;
@@ -475,6 +553,45 @@ pub(crate) fn place_each(session: &mut Session, label: &str, to: &dyn Fn(Point) 
                     held.local.location + held.to_location.apply_vector(motion),
                 )
             })
+        })
+        .is_ok()
+}
+
+/// [`place_each`] for Edit mode's selected points and handles.
+fn place_parts(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) -> bool {
+    let (paths, _) = held_paths(session);
+    if paths.is_empty() {
+        return false;
+    }
+    let placed: Vec<(NodeId, Path)> = paths
+        .iter()
+        .map(|held| {
+            let mut path = (*held.original).clone();
+            let local = |at: Point| held.to_local * to(held.world * at);
+            for (s, subpath) in path.subpaths.iter_mut().enumerate() {
+                for (a, anchor) in subpath.anchors.iter_mut().enumerate() {
+                    let [point, handle_in, handle_out] =
+                        Part::ALL.map(|part| held.holds(s, a, part));
+                    if point || (handle_in && handle_out) {
+                        anchor.position = local(anchor.position);
+                    } else if let Some(part) = [(handle_in, Part::In), (handle_out, Part::Out)]
+                        .into_iter()
+                        .find_map(|(held, part)| held.then_some(part))
+                        && let Some(end) = anchor.at(part)
+                    {
+                        anchor.set_handle(part, Some(local(end) - anchor.position));
+                    }
+                }
+            }
+            path.settle_handles();
+            (held.object, path)
+        })
+        .collect();
+    session
+        .run(label, |document| {
+            placed
+                .into_iter()
+                .try_for_each(|(object, path)| ops::reshape(document, object, Shape::Path(path)))
         })
         .is_ok()
 }

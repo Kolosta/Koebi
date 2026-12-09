@@ -36,8 +36,8 @@ pub(crate) struct AnchorStyle {
     pub(crate) vertex: Color,
     /// Its ring.
     pub(crate) ring: Color,
-    /// The handles of a corner, a smooth and a symmetric point.
-    pub(crate) handles: [Color; 3],
+    /// The handles of each kind of point, in [`HandleKind::ALL`]'s order.
+    pub(crate) handles: [Color; 5],
     /// The lines between the control points of a NURBS curve.
     pub(crate) hull: Color,
     /// The inside of a selected point or handle end.
@@ -59,6 +59,8 @@ impl AnchorStyle {
                 design.get(component::EDIT_HANDLE_FREE),
                 design.get(component::EDIT_HANDLE_ALIGNED),
                 design.get(component::EDIT_HANDLE_MIRRORED),
+                design.get(component::EDIT_HANDLE_AUTO),
+                design.get(component::EDIT_HANDLE_VECTOR),
             ],
             hull: design.get(component::EDIT_HANDLE_NURBS_HULL),
             selected: design.get(component::EDIT_HANDLE_SELECTED),
@@ -73,6 +75,8 @@ impl AnchorStyle {
             HandleKind::Corner => self.handles[0],
             HandleKind::Smooth => self.handles[1],
             HandleKind::Symmetric => self.handles[2],
+            HandleKind::Auto => self.handles[3],
+            HandleKind::Vector => self.handles[4],
         }
     }
 }

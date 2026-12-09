@@ -198,7 +198,7 @@ impl AppWindow {
         if self.input.triggered(&actions::SETTINGS) {
             self.command = Some(AppCommand::OpenSettings);
         }
-        for operation in operations::OPERATIONS {
+        for operation in operations::all() {
             if self.input.triggered(operation.action()) {
                 self.command = Some(AppCommand::Operation(operation.action().id));
             }

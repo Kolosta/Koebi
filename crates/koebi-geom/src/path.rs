@@ -9,7 +9,8 @@ use crate::contour::{Contour, Contours};
 use crate::nurbs::{self, NurbsKnots};
 use crate::{Point, Rect, Segment, Vector};
 
-/// How an anchor's two handles relate, as in Carto and Blender.
+/// How an anchor's two handles relate: three kinds the person shapes, and two whose handles the
+/// neighbouring anchors set whenever an edit moves them ([`Path::settle_handles`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum HandleKind {
     /// Independent handles: a sharp corner is possible.
@@ -19,6 +20,41 @@ pub enum HandleKind {
     Smooth,
     /// Handles kept on one line, of equal length.
     Symmetric,
+    /// Handles set from the neighbours, on one line along the curve: it passes through the
+    /// anchor smoothly. Moving a handle by hand makes the anchor [`Self::Smooth`].
+    Auto,
+    /// Handles pointing at the neighbours, a third of the way: the curve turns sharply at the
+    /// anchor, and a segment between two vector anchors is straight. Moving a handle by hand
+    /// makes the anchor a [`Self::Corner`].
+    Vector,
+}
+
+impl HandleKind {
+    /// Every kind, in the order menus list them.
+    pub const ALL: [Self; 5] = [
+        Self::Corner,
+        Self::Smooth,
+        Self::Symmetric,
+        Self::Auto,
+        Self::Vector,
+    ];
+
+    /// Whether the neighbours set the handles rather than the person.
+    #[must_use]
+    pub const fn is_automatic(self) -> bool {
+        matches!(self, Self::Auto | Self::Vector)
+    }
+
+    /// The kind an anchor takes once a handle of it is moved by hand: an automatic kind gives
+    /// way to the kind it looks like, the others stay.
+    #[must_use]
+    pub const fn freed(self) -> Self {
+        match self {
+            Self::Auto => Self::Smooth,
+            Self::Vector => Self::Corner,
+            kind => kind,
+        }
+    }
 }
 
 /// A point of a subpath, with its handles relative to it.
@@ -77,6 +113,44 @@ pub enum Spline {
     },
 }
 
+impl Spline {
+    /// A cubic NURBS through its ends: what a new NURBS path, or a subpath made NURBS, is.
+    pub const NURBS: Self = Self::Nurbs {
+        order: 4,
+        knots: NurbsKnots {
+            endpoint: true,
+            bezier: false,
+        },
+    };
+
+    /// Its kind, without a NURBS's order and knots.
+    #[must_use]
+    pub const fn kind(self) -> SplineKind {
+        match self {
+            Self::Bezier => SplineKind::Bezier,
+            Self::Poly => SplineKind::Poly,
+            Self::Nurbs { .. } => SplineKind::Nurbs,
+        }
+    }
+}
+
+/// The kinds of [`Spline`]: what a subpath can be made ([`crate::set_spline`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SplineKind {
+    /// Cubic Béziers.
+    #[default]
+    Bezier,
+    /// Straight lines.
+    Poly,
+    /// A NURBS curve.
+    Nurbs,
+}
+
+impl SplineKind {
+    /// Every kind, in the order menus list them.
+    pub const ALL: [Self; 3] = [Self::Bezier, Self::Poly, Self::Nurbs];
+}
+
 /// A connected run of anchors.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Subpath {
@@ -96,7 +170,7 @@ pub struct Path {
 }
 
 /// The handle length that makes four cubic quarters approximate a circle best: 4/3·tan(π/8).
-const KAPPA: f64 = 0.552_284_749_830_793_4;
+pub(crate) const KAPPA: f64 = 0.552_284_749_830_793_4;
 
 impl Subpath {
     /// The segments this subpath draws, appended to `out`.
