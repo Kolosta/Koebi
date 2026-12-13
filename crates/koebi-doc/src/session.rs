@@ -281,20 +281,25 @@ impl Selection {
         self.marks.clear();
     }
 
-    /// Moves the selected marks of `stroke` where `to` sends their index, `None` deselecting
-    /// one: what adding or removing marks does to the others.
-    pub fn remap_marks(&mut self, stroke: NodeId, to: impl Fn(u32) -> Option<u32>) {
-        let mut moved = Vec::new();
-        self.marks.retain(|mark| {
-            if mark.stroke != stroke {
-                return true;
+    /// What deleting `deleted` (sorted, each once) does to the selected marks: those deselected,
+    /// the ones after them on their strokes moved down as many places as were deleted before.
+    pub fn remove_marks(&mut self, deleted: &[MarkRef]) {
+        debug_assert!(
+            deleted.windows(2).all(|pair| pair[0] < pair[1]),
+            "the marks deleted come sorted, each once"
+        );
+        self.marks.retain_mut(|mark| {
+            if deleted.binary_search(mark).is_ok() {
+                return false;
             }
-            moved.extend(to(mark.index).map(|index| MarkRef { stroke, index }));
-            false
+            let stroke = mark.stroke;
+            let before = deleted.partition_point(|gone| gone < mark)
+                - deleted.partition_point(|gone| gone.stroke < stroke);
+            mark.index = mark
+                .index
+                .saturating_sub(u32::try_from(before).unwrap_or(u32::MAX));
+            true
         });
-        for mark in moved {
-            self.select_mark(mark);
-        }
     }
 
     /// Deselects `mark`.

@@ -965,3 +965,93 @@ fn marks_are_set_on_the_top_stroke_in_document_units_one_step_each_repeats_stayi
     assert_eq!(ops::mark_strokes(&doc, square).count(), 0);
     assert_eq!(MarkPhase::Neutral.next().next().next(), MarkPhase::Neutral);
 }
+
+#[test]
+fn marks_are_added_changed_and_deleted_one_step_each_the_selection_following() {
+    use koebi_doc::marks::{MarkPhase, MarkSide};
+    use koebi_doc::session::{DefaultStroke, MarkRef, NewMark};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let stroke = Some(DefaultStroke {
+        color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        width: 2.0,
+    });
+    let mut strokes = Vec::new();
+    for size in [20.0, 30.0] {
+        let square =
+            ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(size, size))).unwrap();
+        ops::set_stroke(&mut doc, square, stroke).unwrap();
+        strokes.push(ops::mark_strokes(&doc, square).last().unwrap());
+    }
+    let (a, b) = (strokes[0], strokes[1]);
+    // Added after the others, one step each.
+    let added: Vec<MarkRef> = [(a, 0.1), (a, 0.2), (a, 0.3), (b, 0.5)]
+        .into_iter()
+        .map(|(stroke, at)| ops::add_mark(&mut doc, stroke, NewMark::tick(0, at)).unwrap())
+        .collect();
+    let mark = |stroke, index| MarkRef { stroke, index };
+    assert_eq!(added, [mark(a, 0), mark(a, 1), mark(a, 2), mark(b, 0)]);
+    round_trip(&mut doc);
+    let marks = |doc: &Document, stroke| ops::stroke_settings(doc, stroke).unwrap().marks.clone();
+    assert_eq!(marks(&doc, a)[2].at, 0.3);
+    // Changed together, one step; a mark no longer there is passed over.
+    let changed = ops::update_marks(&mut doc, &[mark(a, 0), mark(b, 0), mark(a, 7)], |_, m| {
+        m.side = m.side.next();
+    })
+    .unwrap();
+    assert_eq!(changed, 2);
+    assert_eq!(
+        [marks(&doc, a)[0].side, marks(&doc, b)[0].side],
+        [MarkSide::Left, MarkSide::Left]
+    );
+    assert!(doc.undo());
+    assert_eq!(marks(&doc, b)[0].side, MarkSide::Center);
+    assert!(doc.redo());
+    // A tick centers a dash already: a mark left as it was counts for nothing.
+    let steps = doc.undo_labels().count();
+    let unchanged = ops::update_marks(&mut doc, &[mark(a, 1)], |_, m| m.phase = MarkPhase::Dash);
+    assert_eq!(unchanged, Ok(0));
+    assert_eq!(doc.undo_labels().count(), steps);
+    // Marks listed in any order, strokes interleaved, change all the same, in one step.
+    let changed = ops::update_marks(&mut doc, &[mark(a, 2), mark(b, 0), mark(a, 1)], |_, m| {
+        m.offset += 1.0;
+    });
+    assert_eq!(changed, Ok(3));
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    assert_eq!(
+        [
+            marks(&doc, a)[1].offset,
+            marks(&doc, a)[2].offset,
+            marks(&doc, b)[0].offset
+        ],
+        [1.0; 3]
+    );
+    // Deleted with their selection, one step: the later marks keep theirs.
+    let mut selection = doc.selection().clone();
+    for selected in [mark(a, 0), mark(a, 2), mark(b, 0)] {
+        selection.select_mark(selected);
+    }
+    doc.select(selection, "Select");
+    let deleted = ops::delete_marks(&mut doc, &[mark(b, 0), mark(a, 0), mark(a, 0), mark(b, 3)]);
+    assert_eq!(deleted, Ok(2));
+    assert_eq!(marks(&doc, b), []);
+    assert_eq!(
+        marks(&doc, a).iter().map(|m| m.at).collect::<Vec<_>>(),
+        [0.2, 0.3]
+    );
+    assert_eq!(doc.selection().marks(), [mark(a, 1)]);
+    assert!(doc.undo());
+    assert_eq!(marks(&doc, a).len(), 3);
+    assert_eq!(
+        doc.selection().marks(),
+        [mark(a, 0), mark(a, 2), mark(b, 0)]
+    );
+    assert!(doc.redo());
+    assert_eq!(ops::delete_marks(&mut doc, &[mark(b, 0)]), Ok(0));
+    assert!(ops::add_mark(&mut doc, stack, NewMark::tick(0, 0.0)).is_err());
+    assert_eq!(
+        [MarkSide::Right, MarkSide::Inside, MarkSide::Outside].map(MarkSide::next),
+        [MarkSide::Center; 3]
+    );
+}

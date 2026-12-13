@@ -1,3 +1,4 @@
+use koebi_doc::Selection;
 use koebi_doc::eval::Evaluator;
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::{DefaultStroke, NewMark};
@@ -60,6 +61,9 @@ fn the_lines_of_strokes_and_their_marks_are_gathered_in_line_mark_mode_alone() {
         lines.handles,
         [Handle {
             mark: MarkRef { stroke, index: 0 },
+            line: 0,
+            contour: 0,
+            share: 0.25,
             at: Point::new(25.0, 0.0),
             tangent: Vector::new(1.0, 0.0),
             phase: MarkPhase::Dash,
@@ -173,4 +177,170 @@ fn marks_are_measured_in_their_objects_space_as_evaluation_places_them() {
             "{share}: {at:?}"
         );
     }
+}
+
+#[test]
+fn a_line_whose_geometry_stayed_is_kept_as_measured_when_the_programs_change() {
+    let (mut session, _, stroke, _) = session();
+    let mut evaluator = Evaluator::new();
+    let pages = evaluator.programs(session.document()).to_vec();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let measured = lines.stroked[0].contours.as_ptr();
+    // A mark moved: the programs change, the line does not, nor its measures.
+    session
+        .run("Set marks", |document| {
+            ops::set_marks(document, stroke, vec![NewMark::tick(0, 0.5)])
+        })
+        .unwrap();
+    let again = evaluator.programs(session.document()).to_vec();
+    assert_ne!(again[0].revision(), pages[0].revision());
+    lines.refresh(&session, 0, &again);
+    assert_eq!(lines.stroked.len(), 1);
+    assert_eq!(lines.handles[0].at, Point::new(50.0, 0.0));
+    assert!(core::ptr::eq(lines.stroked[0].contours.as_ptr(), measured));
+    // The object moved: its line is measured again, its handles where it went.
+    let object = lines.stroked[0].object;
+    session
+        .run("Move", |document| {
+            ops::set_location(document, object, Vector::new(0.0, 40.0))
+        })
+        .unwrap();
+    let moved = evaluator.programs(session.document()).to_vec();
+    lines.refresh(&session, 0, &moved);
+    assert!(!core::ptr::eq(lines.stroked[0].contours.as_ptr(), measured));
+    assert!((lines.handles[0].at - Point::new(50.0, 40.0)).length() < 1e-9);
+}
+
+#[test]
+fn boxes_hold_the_marks_whose_handles_lie_inside() {
+    let (session, _, stroke, pages) = session();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let mut inside = Vec::new();
+    let around = Rect::from_min_max(Vec2::new(20.0, -5.0), Vec2::new(30.0, 5.0));
+    lines.boxed(&screen, around, &mut inside);
+    assert_eq!(inside, [MarkRef { stroke, index: 0 }]);
+    inside.clear();
+    let beside = Rect::from_min_max(Vec2::new(30.0, -5.0), Vec2::new(90.0, 5.0));
+    lines.boxed(&screen, beside, &mut inside);
+    assert_eq!(inside, []);
+}
+
+#[test]
+fn a_slide_takes_the_grabbed_mark_to_the_pointer_and_the_others_as_far_in_the_world() {
+    // The scaled L: 30 along x, then 10 up, in the world; both legs 10 long in its own space.
+    let (mut session, stroke, pages) = scaled_l();
+    let ticks = vec![NewMark::tick(0, 0.1), NewMark::tick(0, 0.5)];
+    session
+        .run("Set marks", |document| {
+            ops::set_marks(document, stroke, ticks)
+        })
+        .unwrap();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let (first, corner) = (MarkRef { stroke, index: 0 }, MarkRef { stroke, index: 1 });
+    let mut selection = Selection::default();
+    selection.select_mark(first);
+    selection.select_mark(corner);
+    // Only a selected mark is grabbed.
+    assert!(Slide::new(&lines, &Selection::default(), first).is_none());
+    let mut slide = Slide::new(&lines, &selection, first).unwrap();
+    assert_eq!(slide.marks(), [first, corner]);
+    // The first mark lies 6 along in the world: the pointer near 12 along takes it there, and
+    // the corner mark (30 along) 6 farther, 6 up the second leg, at 0.5 + 6 / 20.
+    slide.to(Point::new(12.0, 3.0));
+    let share = |slide: &Slide, mark| slide.share(mark).unwrap();
+    assert!((share(&slide, first) - 0.2).abs() < 1e-9, "{slide:?}");
+    assert!((share(&slide, corner) - 0.8).abs() < 1e-9, "{slide:?}");
+    // Past the end of an open line, they stop there.
+    slide.to(Point::new(29.0, 0.0));
+    assert!((share(&slide, corner) - 1.0).abs() < 1e-9);
+    // Back past the start, the first mark stops there, the other one as far as it went.
+    slide.to(Point::new(-5.0, 0.0));
+    assert!(share(&slide, first).abs() < 1e-9);
+    assert!((share(&slide, corner) - 0.4).abs() < 1e-9, "{slide:?}");
+    assert_eq!(slide.share(MarkRef { stroke, index: 5 }), None);
+}
+
+#[test]
+fn around_a_closed_contour_a_slide_goes_on_past_its_start() {
+    // A square 40 around, its marks at its start and halfway.
+    let (mut document, page) = ops::new_document().unwrap();
+    let square = ops::add_shape(
+        &mut document,
+        page.stack,
+        Shape::Rectangle(Vector::new(10.0, 10.0)),
+    )
+    .unwrap();
+    let stroke = DefaultStroke {
+        color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        width: 1.0,
+    };
+    ops::set_stroke(&mut document, square, Some(stroke)).unwrap();
+    let top = ops::mark_strokes(&document, square).last().unwrap();
+    let ticks = vec![NewMark::tick(0, 0.0), NewMark::tick(0, 0.5)];
+    ops::set_marks(&mut document, top, ticks).unwrap();
+    let mut evaluator = Evaluator::new();
+    let pages = evaluator.programs(&document).to_vec();
+    let mut session = Session::new(document);
+    session.set_mode(Mode::LineMark).unwrap();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let (start, half) = (
+        MarkRef {
+            stroke: top,
+            index: 0,
+        },
+        MarkRef {
+            stroke: top,
+            index: 1,
+        },
+    );
+    let mut selection = Selection::default();
+    selection.select_mark(start);
+    selection.select_mark(half);
+    let mut slide = Slide::new(&lines, &selection, half).unwrap();
+    // Walk the half mark a quarter turn on at a time, by the corners it reaches: each step
+    // goes on from the last, and the start mark goes around with it, past the start.
+    let at = |share: f64| lines.stroked[0].place(0, share).unwrap().0;
+    let wrapped = |share: f64| share.rem_euclid(1.0);
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9 || (a - b).abs() > 1.0 - 1e-9;
+    let quarters = |count: u8| 0.25 * f64::from(count);
+    for (count, toward) in (1..).zip([0.75, 1.0, 0.25, 0.5]) {
+        assert!(slide.to(at(toward)));
+        let went = quarters(count);
+        assert!(
+            near(share_of(&slide, half), wrapped(0.5 + went)),
+            "{count}: {slide:?}"
+        );
+        assert!(
+            near(share_of(&slide, start), wrapped(went)),
+            "{count}: {slide:?}"
+        );
+    }
+    // The same pointer again slides nothing; one nowhere neither.
+    assert!(!slide.to(at(0.5)));
+    assert!(!slide.to(Point::new(f64::NAN, 0.0)));
+    // Back the other way, past the start again: the marks follow, a quarter turn at a time.
+    for (count, toward) in (1..).zip([0.25, 0.0, 0.75]) {
+        assert!(slide.to(at(toward)));
+        let went = 1.0 - quarters(count);
+        assert!(
+            near(share_of(&slide, half), wrapped(0.5 + went)),
+            "{count}: {slide:?}"
+        );
+        assert!(
+            near(share_of(&slide, start), wrapped(went)),
+            "{count}: {slide:?}"
+        );
+    }
+    // Back where it began, each mark lies exactly where it was: the start, not its end.
+    assert!(slide.to(at(0.5)));
+    assert_eq!(share_of(&slide, start).to_bits(), 0.0_f64.to_bits());
+    assert_eq!(share_of(&slide, half).to_bits(), 0.5_f64.to_bits());
+}
+
+fn share_of(slide: &Slide, mark: MarkRef) -> f64 {
+    slide.share(mark).unwrap()
 }

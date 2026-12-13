@@ -6,8 +6,9 @@
 //!   evaluation measures it, in its object's own space: a scale unequal along x and y, or a
 //!   skew, changes lengths in the world but not there. An affine map keeps each segment's
 //!   parameter, so a line is measured in its object's space and shown in the world.
-//! - **They are kept** until the canvas's programs change; the marks' handles, until the
-//!   document does. A steady frame allocates nothing.
+//! - **They are kept** until the canvas's programs change, and a line whose geometry stayed
+//!   is not measured again when they do, as marks slide; the marks' handles are kept until the
+//!   document changes. A steady frame allocates nothing.
 //! - **New marks go on the top stroke** of the object aimed at
 //!   ([`koebi_doc::ops::mark_strokes`]); every stroke's marks show.
 //! - **Aiming** ([`Lines::aimed`]) takes the mark whose handle is nearest within
@@ -17,9 +18,12 @@
 //! - **Handles** tell a mark's phase by their shape and color: a diamond centers a dash, a
 //!   square a gap, a dot leaves the dashes be. A selected mark shows a ring of the selection's
 //!   color; the mark under the pointer, a ring of its own.
+//! - **A box** ([`Lines::boxed`]) holds the marks whose handles lie inside it; **a slide**
+//!   ([`Slide`]) moves the selected ones along their lines.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use koebi_core::{Color, Rect, Vec2};
@@ -27,12 +31,15 @@ use koebi_design::DesignSystem;
 use koebi_doc::eval::{Program, Step};
 use koebi_doc::marks::MarkPhase;
 use koebi_doc::session::MarkRef;
-use koebi_doc::{Document, Mode, NodeId, Selection, Session, ops, transforms};
+use koebi_doc::{Document, Mode, NodeId, Session, ops, transforms};
 use koebi_geom::{Affine, Contours, Point, Segment, Vector};
-use koebi_render::{IconColors, IconPrimitive, RectPrimitive, Scene};
 use koebi_tokens::component;
 
-use crate::elements::polyline;
+mod draw;
+mod slide;
+
+pub(crate) use draw::draw_ghost;
+pub(crate) use slide::Slide;
 
 /// How Line Mark mode draws and aims, from the design tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -168,20 +175,8 @@ impl Line {
     fn place(&self, contour: usize, at: f64) -> Option<(Point, Vector)> {
         let starts = &self.contours.get(contour)?.starts;
         let segments = self.curves.contours().get(contour)?.segments();
-        let last = segments.len().checked_sub(1)?;
-        let length = at.clamp(0.0, 1.0) * starts.last()?;
-        // The first segment ending at or past it, as evaluation walks them.
-        let index = starts
-            .get(1..)?
-            .partition_point(|end| *end < length)
-            .min(last);
-        let (segment, start, end) = (
-            segments.get(index)?,
-            starts.get(index)?,
-            starts.get(index + 1)?,
-        );
-        let own = segment.transformed(self.local);
-        let t = own.param_at_length(length - start, (end - start).max(1.0) * 1e-12);
+        let (index, t) = locate(starts, segments, self.local, at)?;
+        let segment = segments.get(index)?;
         let tangent = segment.derivative(t).normalized().unwrap_or_else(|| {
             (segment.end() - segment.start())
                 .normalized()
@@ -191,10 +186,39 @@ impl Line {
     }
 }
 
-/// A mark shown: which, where in the world, the line's tangent there, and its phase.
+/// The segment of `segments` (a contour in the world) and its parameter at `share` of the
+/// contour's length measured in its object's space, where `starts` are its segments' starts and
+/// `local` maps the world there: as evaluation walks them, the first segment ending at or past
+/// that length.
+fn locate(starts: &[f64], segments: &[Segment], local: Affine, share: f64) -> Option<(usize, f64)> {
+    let last = segments.len().checked_sub(1)?;
+    let length = share.clamp(0.0, 1.0) * starts.last()?;
+    let index = starts
+        .get(1..)?
+        .partition_point(|end| *end < length)
+        .min(last);
+    let (segment, start, end) = (
+        segments.get(index)?,
+        starts.get(index)?,
+        starts.get(index + 1)?,
+    );
+    let own = segment.transformed(local);
+    Some((
+        index,
+        own.param_at_length(length - start, (end - start).max(1.0) * 1e-12),
+    ))
+}
+
+/// A mark shown: which, on which line and contour and where along it, where in the world, the
+/// line's tangent there, and its phase.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Handle {
     mark: MarkRef,
+    /// Its line, an index among the lines.
+    line: usize,
+    contour: usize,
+    /// Where along the contour, as a share of its length in its object's space.
+    share: f64,
     at: Point,
     tangent: Vector,
     phase: MarkPhase,
@@ -272,10 +296,15 @@ impl Lines {
     }
 
     /// Gathers the lines `pages` stroke in document units, of the objects one can select, each
-    /// once.
+    /// once. A line whose geometry and placement stayed is kept as it was measured: sliding
+    /// marks changes the programs, not the lines.
     fn gather(&mut self, document: &Document, pages: &[Arc<Program>]) {
-        self.stroked.clear();
-        let mut seen = std::collections::BTreeSet::new();
+        let mut old: Vec<Option<Line>> = self.stroked.drain(..).map(Some).collect();
+        // Lines come in the order they came in last: the next old one is usually the object's.
+        // Where the order changed, the old lines' places by object, found once.
+        let mut next = 0;
+        let mut places: Option<BTreeMap<NodeId, usize>> = None;
+        let mut seen = BTreeSet::new();
         for step in pages.iter().flat_map(|page| page.steps()) {
             // Strokes in pixels draw no marks: the canvas outlines them for each view.
             let Step::Draw(draw) = step else {
@@ -287,9 +316,35 @@ impl Lines {
             if !seen.insert(object) || !ops::selectable(document, object) {
                 continue;
             }
+            let at = if old
+                .get(next)
+                .and_then(Option::as_ref)
+                .is_some_and(|line| line.object == object)
+            {
+                Some(next)
+            } else {
+                let places = places.get_or_insert_with(|| {
+                    (0..)
+                        .zip(&old)
+                        .filter_map(|(at, line)| Some((line.as_ref()?.object, at)))
+                        .collect()
+                });
+                places.get(&object).copied()
+            };
             let world = transforms::world(document.graph(), object);
-            self.stroked
-                .extend(Line::new(object, Arc::clone(curves), world));
+            let local = world.inverse();
+            let kept = at.and_then(|at| {
+                next = at + 1;
+                old.get_mut(at)?.take()
+            });
+            match kept {
+                Some(line) if Arc::ptr_eq(&line.curves, curves) && Some(line.local) == local => {
+                    self.stroked.push(line);
+                }
+                _ => self
+                    .stroked
+                    .extend(Line::new(object, Arc::clone(curves), world)),
+            }
         }
     }
 
@@ -299,7 +354,7 @@ impl Lines {
             stroked, handles, ..
         } = self;
         handles.clear();
-        for line in stroked {
+        for (at_line, line) in stroked.iter_mut().enumerate() {
             line.stroke = ops::mark_strokes(document, line.object).last();
             for stroke in ops::mark_strokes(document, line.object) {
                 let Some(settings) = ops::stroke_settings(document, stroke) else {
@@ -309,6 +364,9 @@ impl Lines {
                     if let Some((at, tangent)) = line.place(mark.contour, mark.at) {
                         handles.push(Handle {
                             mark: MarkRef { stroke, index },
+                            line: at_line,
+                            contour: mark.contour,
+                            share: mark.at,
                             at,
                             tangent,
                             phase: mark.phase,
@@ -404,140 +462,21 @@ impl Lines {
         found
     }
 
-    /// Draws the line `aimed` at, highlighted, then the handles of the marks, the selected ones
-    /// and the one `aimed` at ringed.
-    pub(crate) fn draw(
+    /// Puts in `inside` the marks whose handles lie inside `rect` (a rect of the area), each
+    /// once. `to_screen` maps the world into the area.
+    pub(crate) fn boxed(
         &self,
-        scene: &mut Scene,
-        selection: &Selection,
-        aimed: Option<&Aimed>,
         to_screen: &dyn Fn(Point) -> Vec2,
-        style: &LineMarkStyle,
+        rect: Rect,
+        inside: &mut Vec<MarkRef>,
     ) {
-        let hovered = match aimed {
-            Some(Aimed::Line(aim)) => {
-                self.draw_line(scene, aim, to_screen, style);
-                None
-            }
-            Some(Aimed::Mark(mark)) => Some(*mark),
-            None => None,
-        };
-        for handle in &self.handles {
-            let at = to_screen(handle.at);
-            let color = style.color(handle.phase);
-            let turn = to_screen(handle.at + handle.tangent) - at;
-            draw_handle(
-                scene,
-                at,
-                turn.y.atan2(turn.x),
-                handle.phase,
-                color,
-                1.0,
-                style,
-            );
-            let ring = if selection.contains_mark(handle.mark) {
-                Some(style.selected)
-            } else {
-                (hovered == Some(handle.mark)).then_some(color)
-            };
-            if let Some(ring) = ring {
-                let rect = Rect::from_center_size(at, Vec2::splat(style.ring));
-                scene.push_rect(
-                    &RectPrimitive::new(rect, Color::TRANSPARENT)
-                        .with_border(style.ring_width, ring)
-                        .with_corner_radius(style.ring / 2.0),
-                );
-            }
-        }
-    }
-
-    /// Draws the contour of `aim`, highlighted: one line through its segments, a straight one
-    /// in one piece, so that its see-through color does not darken where pieces meet.
-    fn draw_line(
-        &self,
-        scene: &mut Scene,
-        aim: &Aim,
-        to_screen: &dyn Fn(Point) -> Vec2,
-        style: &LineMarkStyle,
-    ) {
-        let Some(curve) = self
-            .stroked
-            .iter()
-            .find(|line| line.object == aim.object)
-            .and_then(|line| line.curves.contours().get(aim.contour))
-        else {
-            return;
-        };
-        let segments = curve.segments();
-        let Some(first) = segments.first() else {
-            return;
-        };
-        let points = segments.iter().flat_map(|segment| {
-            let steps: u16 = if matches!(segment, Segment::Line(_)) {
-                1
-            } else {
-                CURVE_STEPS
-            };
-            (1..=steps).map(move |step| to_screen(segment.eval(f64::from(step) / f64::from(steps))))
-        });
-        let start = to_screen(first.eval(0.0));
-        polyline(
-            scene,
-            core::iter::once(start).chain(points),
-            style.line_width,
-            style.line,
+        inside.extend(
+            self.handles
+                .iter()
+                .filter(|handle| rect.contains(to_screen(handle.at)))
+                .map(|handle| handle.mark),
         );
     }
-}
-
-/// The pieces a curved segment of the line aimed at is drawn with.
-const CURVE_STEPS: u16 = 16;
-
-/// Draws the ghost of the mark of `phase` a click places at `aim`: its handle, see-through.
-pub(crate) fn draw_ghost(
-    scene: &mut Scene,
-    aim: &Aim,
-    phase: MarkPhase,
-    to_screen: &dyn Fn(Point) -> Vec2,
-    style: &LineMarkStyle,
-) {
-    let at = to_screen(aim.point);
-    let turn = to_screen(aim.point + aim.tangent) - at;
-    let color = style.color(phase);
-    draw_handle(
-        scene,
-        at,
-        turn.y.atan2(turn.x),
-        phase,
-        color,
-        style.ghost,
-        style,
-    );
-}
-
-/// Draws a handle of `phase` at `at` on screen, turned by `rotation` (radians) along the line,
-/// in `color`, of `opacity`.
-fn draw_handle(
-    scene: &mut Scene,
-    at: Vec2,
-    rotation: f32,
-    phase: MarkPhase,
-    color: Color,
-    opacity: f32,
-    style: &LineMarkStyle,
-) {
-    let icon = match phase {
-        MarkPhase::Neutral => koebi_icons::marks::HANDLE_NEUTRAL,
-        MarkPhase::Dash => koebi_icons::marks::HANDLE_DASH,
-        MarkPhase::Gap => koebi_icons::marks::HANDLE_GAP,
-    };
-    scene.push_icon(&IconPrimitive {
-        rect: Rect::from_center_size(at, Vec2::splat(style.handle)),
-        icon: icon.index(),
-        colors: IconColors::zones(&[color, style.edge]),
-        opacity,
-        rotation,
-    });
 }
 
 #[cfg(test)]

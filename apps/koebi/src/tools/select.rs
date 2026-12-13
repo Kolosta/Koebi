@@ -42,10 +42,9 @@ use koebi_i18n::n_;
 use koebi_input::{
     ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Drag as DragTrigger, Hint, Shortcut,
 };
-use koebi_render::RectPrimitive;
 use koebi_ui::{CursorGlyph, IconId, OperationEnd, PointerButton, Ui, VirtualCursor};
 
-use super::{CanvasInput, Drag, PickFor, Press, Tool, owner};
+use super::{CanvasInput, Drag, PickFor, Press, Tool, draw_box, owner};
 use crate::editors::viewport::VIEWPORT;
 use crate::elements::Target;
 use crate::snap::Bases;
@@ -246,13 +245,7 @@ impl Tool for SelectTool {
 
     fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>) {
         match &canvas.memory.drag {
-            Some(Drag::Box { from, to, .. }) => {
-                let rect = Rect::from_min_max(from.min(*to), from.max(*to));
-                ui.scene().push_rect(
-                    &RectPrimitive::new(rect, canvas.style.box_fill)
-                        .with_border(1.0, canvas.style.box_border),
-                );
-            }
+            Some(Drag::Box { from, to, .. }) => draw_box(ui, &canvas.style, *from, *to),
             Some(Drag::Move {
                 cursor, snapper, ..
             }) => {
@@ -266,7 +259,8 @@ impl Tool for SelectTool {
                 | Drag::Turn(_)
                 | Drag::Shape(_)
                 | Drag::Pen(_)
-                | Drag::Freehand(_),
+                | Drag::Freehand(_)
+                | Drag::Slide(_),
             )
             | None => {}
         }
@@ -457,9 +451,12 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             })
         }
         // Another tool's drags end when it is no longer the tool.
-        Drag::Place { .. } | Drag::Turn(_) | Drag::Shape(_) | Drag::Pen(_) | Drag::Freehand(_) => {
-            None
-        }
+        Drag::Place { .. }
+        | Drag::Turn(_)
+        | Drag::Shape(_)
+        | Drag::Pen(_)
+        | Drag::Freehand(_)
+        | Drag::Slide(_) => None,
     }
 }
 

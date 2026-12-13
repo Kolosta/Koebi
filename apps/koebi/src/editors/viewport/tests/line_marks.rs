@@ -1,18 +1,19 @@
 //! Line Mark mode over a viewport (#310): Shift+Tab goes in and out; the Mark tool's clicks
-//! place, select, cycle and delete marks, one step each; the shape and Subtract placed;
-//! steady frames; a golden image of the handles, the selection and the ghost.
+//! place, select, cycle and delete marks, one step each; its drags slide them or box them; the
+//! keys delete them and cycle their side and phase; the shape and Subtract placed; steady
+//! frames; a golden image of the handles, the selection and the ghost.
 
 use koebi_core::Vec2;
 use koebi_core::input::{Key, Modifiers, MouseButton};
-use koebi_doc::marks::{MarkPhase, MarkShape, StrokeMark};
+use koebi_doc::marks::{MarkPhase, MarkShape, MarkSide, StrokeMark};
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::session::{DefaultStroke, MarkRef, NewMark};
+use koebi_doc::session::{DefaultStroke, MarkRef, NewMark, Owner};
 use koebi_doc::{Mode, NodeId, Selection, Session};
 use koebi_geom::{Anchor, Path, Point, Spline, Subpath, Vector};
 
-use super::edit_mode::{at, select};
+use super::edit_mode::{at, release, select};
 use super::edit_select::chord;
-use super::{Harness, Offscreen, assert_golden, click_at};
+use super::{Harness, Offscreen, assert_golden, click_at, drag_to};
 use crate::tools;
 use koebi_doc::instanced::StampMode;
 
@@ -203,6 +204,148 @@ fn the_shape_and_subtract_of_the_header_make_the_marks_placed() {
 }
 
 #[test]
+fn drags_from_a_mark_slide_the_selected_ones_along_the_line_one_step_each() {
+    let (mut harness, _, stroke) = marked(Vec2::new(800.0, 600.0));
+    shift_tab(&mut harness);
+    click(&mut harness, along(0.2), Modifiers::NONE);
+    click(&mut harness, along(0.4), Modifiers::LEFT_SHIFT);
+    // From the first mark, off the line: both selected go as far as it, along the line.
+    let from = at(&harness, along(0.2));
+    let to = at(&harness, along(0.3) + Vector::new(0.0, 12.0));
+    drag_to(&mut harness, from, to, 3);
+    release(&mut harness);
+    let slid = marks(&harness, stroke);
+    assert_at(&slid[0], 0.3);
+    assert_at(&slid[1], 0.5);
+    assert_eq!(harness.session.owner(), None);
+    // One step, undone and redone.
+    assert_eq!(harness.session.undo(), Ok(true));
+    assert_at(&marks(&harness, stroke)[1], 0.4);
+    assert_eq!(harness.session.redo(), Ok(true));
+    harness.frame();
+    // From a mark not selected: it alone is selected first, and slides alone, stopping at the
+    // line's end.
+    click(&mut harness, along(0.8), Modifiers::LEFT_CTRL);
+    let from = at(&harness, along(0.5));
+    let past = at(&harness, along(1.0) + Vector::new(40.0, 0.0));
+    drag_to(&mut harness, from, past, 3);
+    release(&mut harness);
+    let slid = marks(&harness, stroke);
+    assert_eq!(harness.session.selection().marks(), [mark(stroke, 1)]);
+    assert_at(&slid[0], 0.3);
+    assert_at(&slid[1], 1.0);
+    assert_at(&slid[2], 0.8);
+    // That selection was part of the slide's step: one undo takes both back.
+    assert_eq!(harness.session.undo(), Ok(true));
+    assert_at(&marks(&harness, stroke)[1], 0.5);
+    assert_eq!(harness.session.selection().marks(), [mark(stroke, 2)]);
+    assert_eq!(harness.session.redo(), Ok(true));
+    harness.frame();
+    // Escape during a slide puts the marks back, and the selection; the right button too.
+    let (from, to) = (at(&harness, along(0.3)), at(&harness, along(0.6)));
+    drag_to(&mut harness, from, to, 3);
+    assert_at(&marks(&harness, stroke)[0], 0.6);
+    assert_eq!(harness.session.selection().marks(), [mark(stroke, 0)]);
+    harness.press(Key::Escape);
+    harness.frame();
+    release(&mut harness);
+    assert_eq!(marks(&harness, stroke), slid);
+    assert_eq!(harness.session.selection().marks(), [mark(stroke, 1)]);
+    assert_eq!(harness.session.owner(), None);
+    drag_to(&mut harness, from, to, 3);
+    harness.button(MouseButton::Right, true);
+    harness.frame();
+    harness.button(MouseButton::Right, false);
+    release(&mut harness);
+    assert_eq!(marks(&harness, stroke), slid);
+    assert_eq!(harness.session.owner(), None);
+    // While another editor's gesture runs, a drag slides nothing and selects nothing.
+    harness.session.begin(Owner(99), "Elsewhere").unwrap();
+    drag_to(&mut harness, from, to, 3);
+    release(&mut harness);
+    assert!(harness.session.cancel(Owner(99)));
+    assert_eq!(marks(&harness, stroke), slid);
+    assert_eq!(harness.session.selection().marks(), [mark(stroke, 1)]);
+    assert_eq!(harness.session.owner(), None);
+}
+
+#[test]
+fn boxes_select_the_marks_inside_alone_or_added_with_shift() {
+    let (mut harness, line, stroke) = marked(Vec2::new(800.0, 600.0));
+    shift_tab(&mut harness);
+    for share in [0.2, 0.4, 0.8] {
+        click(&mut harness, along(share), Modifiers::NONE);
+    }
+    // From above the line, around the first two marks: they alone.
+    let (from, to) = (
+        at(&harness, along(0.1) + Vector::new(0.0, -30.0)),
+        at(&harness, along(0.5) + Vector::new(0.0, 30.0)),
+    );
+    drag_to(&mut harness, from, to, 3);
+    release(&mut harness);
+    assert_eq!(
+        harness.session.selection().marks(),
+        [mark(stroke, 0), mark(stroke, 1)]
+    );
+    // Shift adds the last one; the line stays selected.
+    let (from, to) = (
+        at(&harness, along(0.7) + Vector::new(0.0, -30.0)),
+        at(&harness, along(0.9) + Vector::new(0.0, 30.0)),
+    );
+    harness.hold(Modifiers::LEFT_SHIFT);
+    drag_to(&mut harness, from, to, 3);
+    release(&mut harness);
+    harness.hold(Modifiers::NONE);
+    assert_eq!(harness.session.selection().marks().len(), 3);
+    assert_eq!(harness.session.selection().objects(), [line]);
+    // An empty box deselects them.
+    let (from, to) = (
+        at(&harness, Point::new(100.0, 20.0)),
+        at(&harness, Point::new(200.0, 60.0)),
+    );
+    drag_to(&mut harness, from, to, 3);
+    release(&mut harness);
+    assert_eq!(harness.session.selection().marks(), []);
+}
+
+#[test]
+fn keys_delete_the_selected_marks_and_cycle_their_side_and_phase() {
+    let (mut harness, line, stroke) = marked(Vec2::new(800.0, 600.0));
+    shift_tab(&mut harness);
+    click(&mut harness, along(0.2), Modifiers::NONE);
+    click(&mut harness, along(0.5), Modifiers::NONE);
+    click(&mut harness, along(0.8), Modifiers::LEFT_SHIFT);
+    // V: their objects go to the line's left, then its right.
+    chord(&mut harness, Modifiers::NONE, Key::V);
+    let sides: Vec<MarkSide> = marks(&harness, stroke).iter().map(|m| m.side).collect();
+    assert_eq!(sides, [MarkSide::Center, MarkSide::Left, MarkSide::Left]);
+    chord(&mut harness, Modifiers::NONE, Key::V);
+    assert_eq!(marks(&harness, stroke)[2].side, MarkSide::Right);
+    // P: they center a dash.
+    chord(&mut harness, Modifiers::NONE, Key::P);
+    let phases: Vec<MarkPhase> = marks(&harness, stroke).iter().map(|m| m.phase).collect();
+    assert_eq!(
+        phases,
+        [MarkPhase::Neutral, MarkPhase::Dash, MarkPhase::Dash]
+    );
+    // X deletes them, Delete too; undone, they come back selected.
+    chord(&mut harness, Modifiers::NONE, Key::X);
+    assert_eq!(marks(&harness, stroke).len(), 1);
+    assert_at(&marks(&harness, stroke)[0], 0.2);
+    assert_eq!(harness.session.selection().marks(), []);
+    assert_eq!(harness.session.undo(), Ok(true));
+    assert_eq!(
+        harness.session.selection().marks(),
+        [mark(stroke, 1), mark(stroke, 2)]
+    );
+    chord(&mut harness, Modifiers::NONE, Key::Delete);
+    assert_eq!(marks(&harness, stroke).len(), 1);
+    // The line stays, selected: the keys deleted marks, not objects.
+    assert!(harness.session.document().graph().node(line).is_some());
+    assert_eq!(harness.session.selection().objects(), [line]);
+}
+
+#[test]
 fn steady_frames_in_line_mark_mode_allocate_nothing() {
     let (mut harness, _, _) = marked(Vec2::new(800.0, 600.0));
     shift_tab(&mut harness);
@@ -263,5 +406,62 @@ fn line_marks_golden() {
     // The pointer over the line: it shows highlighted, with the ghost of a circle.
     harness.move_to(at(&harness, along(0.9) + Vector::new(0.0, 2.0)));
     assert_golden(&offscreen.settled(&mut harness), "viewport_line_marks");
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn line_marks_slide_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("line_marks_slide_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let (mut harness, line, stroke) = marked(Vec2::new(480.0, 320.0));
+    // A dash tick and a triangle, both selected, halfway through a slide from the tick: where
+    // they began shows see-through.
+    let triangle = NewMark {
+        shape: Some(MarkShape::Triangle),
+        subtract: false,
+    };
+    let placed = vec![NewMark::tick(0, 0.3), triangle.mark(0, 0.5)];
+    harness
+        .session
+        .run("Set marks", |document| {
+            ops::set_marks(document, stroke, placed)
+        })
+        .unwrap();
+    select(&mut harness, &[line]);
+    shift_tab(&mut harness);
+    click(&mut harness, along(0.3), Modifiers::NONE);
+    click(&mut harness, along(0.5), Modifiers::LEFT_SHIFT);
+    let (from, to) = (
+        at(&harness, along(0.3)),
+        at(&harness, along(0.45) + Vector::new(0.0, 10.0)),
+    );
+    drag_to(&mut harness, from, to, 3);
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(
+        &offscreen.settled(&mut harness),
+        "viewport_line_marks_slide",
+    );
+    release(&mut harness);
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn the_line_marks_menu_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_line_marks_menu_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let (mut harness, _, _) = marked(Vec2::new(480.0, 320.0));
+    shift_tab(&mut harness);
+    click(&mut harness, along(0.3), Modifiers::NONE);
+    // The Line Marks menu below the line, its operations ready for the mark selected.
+    let below = at(&harness, along(0.3) + Vector::new(0.0, 20.0));
+    click_at(&mut harness, below, MouseButton::Right);
+    let mut evaluator = koebi_doc::eval::Evaluator::new();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    assert_golden(&offscreen.settled(&mut harness), "viewport_line_marks_menu");
     gpu.assert_no_validation_errors();
 }

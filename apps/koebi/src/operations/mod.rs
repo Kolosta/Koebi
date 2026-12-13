@@ -9,7 +9,7 @@
 //! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
 //! in a menu runs its operation, which polls first. Object mode's operations are in [`object`],
 //! Edit mode's in [`edit`], its selection's in [`edit::select`] and
-//! [`edit::element_mode`]. Some come through menus
+//! [`edit::element_mode`], Line Mark mode's in [`line_mark`]. Some come through menus
 //! ([`Menu`]), which keys open over the canvas too ([`MENUS`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
@@ -23,6 +23,7 @@ use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 use crate::actions::APP;
 
 pub(crate) mod edit;
+pub(crate) mod line_mark;
 pub(crate) mod object;
 
 /// The owner of the selections operations change, which no editor starts: they apply only while
@@ -158,6 +159,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
         .chain(&edit::OPERATIONS)
         .chain(&edit::select::OPERATIONS)
         .chain(&edit::element_mode::OPERATIONS)
+        .chain(&line_mark::OPERATIONS)
         .copied()
 }
 
@@ -241,6 +243,8 @@ mod tests {
             &object::ACTIONS,
             &edit::ACTIONS,
             &edit::select::ACTIONS,
+            &edit::element_mode::ACTIONS,
+            &line_mark::ACTIONS,
         ];
         for action in groups.iter().flat_map(|group| group.actions) {
             assert!(

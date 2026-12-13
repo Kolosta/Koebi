@@ -18,9 +18,10 @@
 //!
 //! What a tool remembers between frames, per viewport, is its [`ToolMemory`]: a pick waiting
 //! for the canvas's answer, the press it was asked for, the drag in progress, the curve the
-//! pen or a hand ([`freehand`]) draws. What a tool draws ([`Tool::draw`]) lies over the canvas of its viewport alone:
-//! the box of a box selection, the pointer of a move, the snapping marks of a placement, the
-//! pen's rubber band. A curve being drawn when another tool is chosen is kept ([`settle`]).
+//! pen or a hand ([`freehand`]) draws. What a tool draws ([`Tool::draw`]) lies over the canvas
+//! of its viewport alone: the box of a box selection, the pointer of a move, the snapping marks
+//! of a placement, the pen's rubber band, where sliding marks began. A curve being drawn when
+//! another tool is chosen is kept ([`settle`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
@@ -44,13 +45,14 @@ use koebi_doc::session::{DefaultStyle, Owner};
 use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
 use koebi_input::{ActionDef, Context};
+use koebi_render::RectPrimitive;
 use koebi_ui::{IconId, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
 use crate::cursor_2d::{Placing, Turning};
 use crate::elements::{AnchorStyle, Edited, Target};
-use crate::line_marks::{Aimed, LineMarkStyle, Lines};
+use crate::line_marks::{Aimed, LineMarkStyle, Lines, Slide};
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
@@ -267,6 +269,8 @@ pub(crate) enum Drag {
     Pen(Box<pen::Pen>),
     /// A curve being drawn by hand.
     Freehand(Box<freehand::Freehand>),
+    /// A slide of the selected marks along their lines, in Line Mark mode.
+    Slide(Box<Slide>),
 }
 
 /// Every tool, in palette order.
@@ -336,7 +340,8 @@ pub(crate) fn set_option(session: &mut Session, option: &ToolOption, on: bool) {
 }
 
 /// Ends what another tool than `current` left in `memory`: a curve its pen was drawing is kept,
-/// as Enter keeps it. Other drags hold the pointer, so the tool cannot change during them.
+/// as Enter keeps it; a slide of marks is put back. Other drags hold the pointer, so the tool
+/// cannot change during them.
 pub(crate) fn settle(
     current: &dyn Tool,
     memory: &mut ToolMemory,
@@ -346,6 +351,7 @@ pub(crate) fn settle(
     let tool = match &memory.drag {
         Some(Drag::Pen(pen)) => pen.tool(),
         Some(Drag::Freehand(free)) => free.tool(),
+        Some(Drag::Slide(_)) => mark::MARK_TOOL.id(),
         _ => return,
     };
     if tool == current.id() {
@@ -353,13 +359,20 @@ pub(crate) fn settle(
     }
     match memory.drag.take() {
         Some(Drag::Pen(pen)) => pen.finish(session, editor),
-        // A hand drawing holds the pointer: no other tool is chosen meanwhile, but if one were,
-        // the curve would not be kept half drawn.
-        Some(Drag::Freehand(_)) => {
+        // A hand drawing and a slide hold the pointer: no other tool is chosen meanwhile, but if
+        // one were, neither would be kept half done.
+        Some(Drag::Freehand(_) | Drag::Slide(_)) => {
             session.cancel(owner(editor));
         }
         _ => {}
     }
+}
+
+/// Draws the box of a box selection from corner `from` to corner `to` (local units).
+pub(crate) fn draw_box(ui: &mut Ui<'_>, style: &ToolStyle, from: Vec2, to: Vec2) {
+    let rect = Rect::from_min_max(from.min(to), from.max(to));
+    ui.scene()
+        .push_rect(&RectPrimitive::new(rect, style.box_fill).with_border(1.0, style.box_border));
 }
 
 /// How curves are painted: the stroke new objects take, the default one when they take none,

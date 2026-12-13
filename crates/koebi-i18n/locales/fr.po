@@ -123,6 +123,7 @@ msgstr "Mode Édition"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/operations/line_mark.rs
 msgid "Line Mark Mode"
 msgstr "Mode Marques de ligne"
 
@@ -736,6 +737,11 @@ msgstr "Sélectionner"
 #: apps/koebi/src/editors/viewport/context.rs
 msgid "Path"
 msgstr "Chemin"
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Line Marks"
+msgstr "Marques de ligne"
 
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/editors/viewport/pages.rs
@@ -1408,7 +1414,9 @@ msgstr "Basculer en mode Marques de ligne"
 msgid ""
 "Places and edits the marks along the stroked lines, or goes "
 "back to Object mode."
-msgstr "Place et modifie les marques le long des lignes tracées, ou revient au mode Objet."
+msgstr ""
+"Place et modifie les marques le long des lignes tracées, ou "
+"revient au mode Objet."
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Fit document"
@@ -2393,6 +2401,39 @@ msgstr ""
 msgid "Spline"
 msgstr "Spline"
 
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Delete Marks"
+msgstr "Supprimer les marques"
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Deletes the selected marks."
+msgstr "Supprime les marques sélectionnées."
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Cycle Side of Marks"
+msgstr "Changer le côté des marques"
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid ""
+"Moves the objects of the selected marks across the line, to "
+"its left, then to its right, walking from its start."
+msgstr ""
+"Place les objets des marques sélectionnées en travers de la "
+"ligne, à sa gauche, puis à sa droite, en la parcourant depuis "
+"son début."
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Cycle Phase of Marks"
+msgstr "Changer la phase des marques"
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid ""
+"Cycles what the selected marks make of the dashes: nothing, "
+"a dash, a gap."
+msgstr ""
+"Change ce que les marques sélectionnées font des tirets : rien, "
+"un tiret, un espace."
+
 #: apps/koebi/src/operations/mod.rs
 msgid "Undoes the last change of the document, of the selection or of the mode."
 msgstr ""
@@ -3062,10 +3103,6 @@ msgstr "Entrée"
 #: apps/koebi/src/settings/icons.rs
 msgid "Interface"
 msgstr "Interface"
-
-#: apps/koebi/src/settings/icons.rs
-msgid "Line Marks"
-msgstr "Marques de ligne"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Modes"
@@ -3966,7 +4003,9 @@ msgstr "Tracer une courbe à main levée"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Clicks place marks on the stroked lines and pick them: the Mark tool."
-msgstr "Les clics placent des marques sur les lignes tracées et les sélectionnent : l'outil Marque."
+msgstr ""
+"Les clics placent des marques sur les lignes tracées et les "
+"sélectionnent : l'outil Marque."
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Place or Select Mark"
@@ -3977,7 +4016,10 @@ msgid ""
 "Places a mark of the header's shape on the line under the pointer, "
 "or selects the mark there alone; over nothing, deselects every "
 "mark."
-msgstr "Place une marque de la forme choisie dans l'en-tête sur la ligne sous le pointeur, ou sélectionne seule la marque qui s'y trouve ; sur le vide, désélectionne toutes les marques."
+msgstr ""
+"Place une marque de la forme choisie dans l'en-tête sur la ligne "
+"sous le pointeur, ou sélectionne seule la marque qui s'y trouve "
+"; sur le vide, désélectionne toutes les marques."
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark to Selection"
@@ -3987,7 +4029,10 @@ msgstr "Ajouter une marque à la sélection"
 msgid ""
 "Places a mark on the line under the pointer and adds it to the "
 "selected marks, or selects or deselects the mark there."
-msgstr "Place une marque sur la ligne sous le pointeur et l'ajoute aux marques sélectionnées, ou sélectionne ou désélectionne la marque qui s'y trouve."
+msgstr ""
+"Place une marque sur la ligne sous le pointeur et l'ajoute aux "
+"marques sélectionnées, ou sélectionne ou désélectionne la marque "
+"qui s'y trouve."
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Dash Tick or Cycle Phase"
@@ -3998,7 +4043,10 @@ msgid ""
 "Places a mark centering a dash, without objects, on the line "
 "under the pointer; on a mark, cycles what it makes of the dashes: "
 "nothing, a dash, a gap."
-msgstr "Place sur la ligne sous le pointeur une marque centrée sur un tiret, sans objets ; sur une marque, change ce qu'elle fait des tirets : rien, un tiret, un espace."
+msgstr ""
+"Place sur la ligne sous le pointeur une marque centrée sur un "
+"tiret, sans objets ; sur une marque, change ce qu'elle fait "
+"des tirets : rien, un tiret, un espace."
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Delete Mark"
@@ -4007,6 +4055,30 @@ msgstr "Supprimer la marque"
 #: apps/koebi/src/tools/mark.rs
 msgid "Deletes the mark under the pointer."
 msgstr "Supprime la marque sous le pointeur."
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Slide or Box Select Marks"
+msgstr "Faire glisser ou sélectionner les marques par cadre"
+
+#: apps/koebi/src/tools/mark.rs
+msgid ""
+"From a mark, slides the selected marks along their lines with "
+"it; from elsewhere, draws a box that selects the marks inside "
+"it."
+msgstr ""
+"Depuis une marque, fait glisser avec elle les marques sélectionnées "
+"le long de leurs lignes ; ailleurs, trace un cadre qui sélectionne "
+"les marques qu'il contient."
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Add Marks with a Box"
+msgstr "Ajouter des marques par un cadre"
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Draws a box that adds the marks inside it to the selected marks."
+msgstr ""
+"Trace un cadre qui ajoute les marques qu'il contient aux marques "
+"sélectionnées."
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Mark"
@@ -4019,6 +4091,10 @@ msgstr "Changer la phase de la marque"
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark"
 msgstr "Ajouter une marque"
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Slide Marks"
+msgstr "Faire glisser les marques"
 
 #: apps/koebi/src/tools/pen.rs
 msgid "Remove Last Point"

@@ -11,7 +11,8 @@
 //!   *Toggle Cyclic*, *Merge ▸*, *Delete ▸*, *Selection to Cursor*, *Cursor to Selected*,
 //!   *Define Preview ▸*. V, M and X open *Handles*, *Merge* and *Delete* on their own where the
 //!   pointer is.
-//! - **Line Mark mode:** *Define Preview ▸*, until its own menu comes with it.
+//! - **Line Mark mode:** the *Line Marks* menu: *Delete Marks*, *Cycle Side of Marks*, *Cycle
+//!   Phase of Marks*, *Define Preview ▸*.
 //!
 //! What cannot run now is dimmed. Shift and the right button place the 2D cursor instead; what
 //! lies over the canvas (the palette, the pages' names) has menus of its own.
@@ -34,7 +35,7 @@ use super::{PLACE_CURSOR, Shown, Style, View, around};
 use crate::operations::object::{
     DELETE, DESELECT_ALL, JOIN, SELECT_ALL, SELECT_GROUPED, SELECT_INVERT,
 };
-use crate::operations::{self, MENUS, Menu, edit};
+use crate::operations::{self, MENUS, Menu, edit, line_mark};
 use crate::tools::Blocked;
 
 /// An entry of the context menu.
@@ -107,7 +108,14 @@ static PATH: [Entry; 15] = [
 ];
 
 /// The menu of Line Mark mode.
-static OTHER: [Entry; 1] = [Entry::DefinePreview];
+static LINE_MARKS: [Entry; 6] = [
+    Entry::Title(n_!("Line Marks")),
+    Entry::Operation(&line_mark::DELETE),
+    Entry::Operation(&line_mark::CYCLE_SIDE),
+    Entry::Operation(&line_mark::CYCLE_PHASE),
+    Entry::Separator,
+    Entry::DefinePreview,
+];
 
 /// The most items a menu has.
 const MOST: usize = if OBJECT.len() > PATH.len() {
@@ -128,7 +136,7 @@ fn entries(session: &Session) -> &'static [Entry] {
         Mode::Object if session.selection().objects().is_empty() => &VIEWPORT,
         Mode::Object => &OBJECT,
         Mode::Edit => &PATH,
-        Mode::LineMark => &OTHER,
+        Mode::LineMark => &LINE_MARKS,
     }
 }
 
@@ -347,9 +355,9 @@ mod tests {
         session.set_mode(Mode::Edit).unwrap();
         assert_eq!(entries(&session)[0], Entry::Title(n_!("Path")));
         session.set_mode(Mode::LineMark).unwrap();
-        assert_eq!(entries(&session), [Entry::DefinePreview]);
+        assert_eq!(entries(&session)[0], Entry::Title(n_!("Line Marks")));
         // Every menu ends with Define Preview, and no group is empty.
-        for menu in [&OBJECT[..], &VIEWPORT[..], &PATH[..], &OTHER[..]] {
+        for menu in [&OBJECT[..], &VIEWPORT[..], &PATH[..], &LINE_MARKS[..]] {
             assert_eq!(menu.last(), Some(&Entry::DefinePreview));
             assert!(menu.windows(2).all(|pair| pair != [Entry::Separator; 2]));
         }
@@ -357,7 +365,7 @@ mod tests {
 
     #[test]
     fn the_menus_of_operations_fit_what_is_kept_for_them() {
-        for entries in [&OBJECT[..], &VIEWPORT[..], &PATH[..], &OTHER[..]] {
+        for entries in [&OBJECT[..], &VIEWPORT[..], &PATH[..], &LINE_MARKS[..]] {
             let menus = entries.iter().filter_map(|entry| match entry {
                 Entry::Menu(menu) => Some(menu),
                 _ => None,
