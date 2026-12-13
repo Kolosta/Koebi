@@ -344,3 +344,121 @@ fn around_a_closed_contour_a_slide_goes_on_past_its_start() {
 fn share_of(slide: &Slide, mark: MarkRef) -> f64 {
     slide.share(mark).unwrap()
 }
+
+#[test]
+fn the_selected_mark_nearest_the_pointer_is_found_with_the_middle_of_the_selected() {
+    let (mut session, _, stroke, pages) = session();
+    session
+        .run("Add", |document| {
+            ops::add_mark(document, stroke, NewMark::tick(0, 0.75))
+        })
+        .unwrap();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let (quarter, three) = (MarkRef { stroke, index: 0 }, MarkRef { stroke, index: 1 });
+    // Nothing selected: nothing to find.
+    let none = Selection::default();
+    assert_eq!(
+        lines.selected_near(&none, &screen, Vec2::new(70.0, 5.0)),
+        None
+    );
+    assert_eq!(lines.selected(&none).count(), 0);
+    let mut both = Selection::default();
+    both.select_mark(quarter);
+    both.select_mark(three);
+    let (near, middle) = lines
+        .selected_near(&both, &screen, Vec2::new(70.0, 5.0))
+        .unwrap();
+    assert_eq!(near, three);
+    assert!((middle - Point::new(50.0, 0.0)).length() < 1e-9);
+    let mut selected: Vec<MarkRef> = lines.selected(&both).collect();
+    selected.sort_unstable();
+    assert_eq!(selected, [quarter, three]);
+}
+
+#[test]
+fn a_slide_to_a_distance_goes_from_where_the_marks_began_around_a_closed_contour() {
+    // A square 40 around, a mark halfway.
+    let (mut document, page) = ops::new_document().unwrap();
+    let square = ops::add_shape(
+        &mut document,
+        page.stack,
+        Shape::Rectangle(Vector::new(10.0, 10.0)),
+    )
+    .unwrap();
+    let stroke = DefaultStroke {
+        color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        width: 1.0,
+    };
+    ops::set_stroke(&mut document, square, Some(stroke)).unwrap();
+    let top = ops::mark_strokes(&document, square).last().unwrap();
+    ops::set_marks(&mut document, top, vec![NewMark::tick(0, 0.5)]).unwrap();
+    let mut evaluator = Evaluator::new();
+    let pages = evaluator.programs(&document).to_vec();
+    let mut session = Session::new(document);
+    session.set_mode(Mode::LineMark).unwrap();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let half = MarkRef {
+        stroke: top,
+        index: 0,
+    };
+    let mut selection = Selection::default();
+    selection.select_mark(half);
+    let mut slide = Slide::new(&lines, &selection, half).unwrap();
+    // Three quarters on, past the start; then from where it began again, not from there.
+    slide.go_to(30.0);
+    assert!((share_of(&slide, half) - 0.25).abs() < 1e-9, "{slide:?}");
+    slide.go_to(-30.0);
+    assert!((share_of(&slide, half) - 0.75).abs() < 1e-9, "{slide:?}");
+    // None: exactly where it was.
+    slide.go_to(0.0);
+    assert_eq!(share_of(&slide, half).to_bits(), 0.5_f64.to_bits());
+}
+
+#[test]
+fn objects_show_mirrored_by_their_side_or_by_their_line_placed_mirrored_not_both() {
+    let (mut session, object, stroke, pages) = session();
+    let circle = NewMark::default().mark(0, 0.5);
+    session
+        .run("Add", |document| ops::add_mark(document, stroke, circle))
+        .unwrap();
+    let mark = MarkRef { stroke, index: 1 };
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let settings = |session: &Session| {
+        ops::stroke_settings(session.document(), stroke)
+            .unwrap()
+            .marks[1]
+            .clone()
+    };
+    let mirrored = |lines: &Lines, settings: &StrokeMark| {
+        let mut flags = Vec::new();
+        assert!(lines.mirrored(mark, settings, &mut flags));
+        flags
+    };
+    // On the center, as on the left: mirrored. On the right: not.
+    let mut placed = settings(&session);
+    assert_eq!(mirrored(&lines, &placed), [true]);
+    placed.side = koebi_doc::marks::MarkSide::Right;
+    assert_eq!(mirrored(&lines, &placed), [false]);
+    // A mark that does not show tells nothing.
+    let mut flags = Vec::new();
+    let hidden = MarkRef { stroke, index: 9 };
+    assert!(!lines.mirrored(hidden, &placed, &mut flags));
+    assert_eq!(flags, []);
+    // The line's object mirrored in the world: the other way round.
+    let flipped = koebi_geom::Transform {
+        scale: Vector::new(-1.0, 1.0),
+        ..koebi_geom::Transform::IDENTITY
+    };
+    session
+        .run("Flip", |document| {
+            ops::set_transform(document, object, flipped)
+        })
+        .unwrap();
+    let mut evaluator = Evaluator::new();
+    let flipped_pages = evaluator.programs(session.document()).to_vec();
+    lines.refresh(&session, 0, &flipped_pages);
+    assert_eq!(mirrored(&lines, &settings(&session)), [false]);
+}

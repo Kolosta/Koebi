@@ -49,7 +49,7 @@ use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
 use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_ui::NumberField;
-use modal::{Done, End, Kind, Modal, ModalStyle};
+use modal::{Done, End, Kind, Maps, MarkModal, Modal, ModalStyle, Transform};
 
 use crate::cursor_2d::{self, CursorStyle, Placing};
 use crate::snap::SnapView;
@@ -568,8 +568,8 @@ pub(crate) struct View {
     area: Rect,
     /// The canvas's context menu and the preview zone tool.
     zone: ZoneTool,
-    /// The modal transform in progress (G, R, S).
-    modal: Option<Modal>,
+    /// The modal transform in progress (G, R, S), of the selection or of the selected marks.
+    modal: Option<Transform>,
     /// The last transform confirmed here, and the document's revision just after it: what
     /// the redo panel adjusts while nothing else changed the document.
     last: Option<(Done, u64)>,
@@ -882,6 +882,10 @@ pub(crate) fn show(
                 let camera = view.camera;
                 let to_document = move |point: Vec2| camera.document(area, point);
                 let to_screen = move |point: Point| camera.screen(area, point);
+                let maps = Maps {
+                    to_document: &to_document,
+                    to_screen: &to_screen,
+                };
                 // What snapping reads of the view: its reach, and the grid's dots shown.
                 let snap_view = SnapView {
                     reach: f64::from(style.snap_reach) / camera.zoom,
@@ -905,8 +909,7 @@ pub(crate) fn show(
                     // Nothing else reads the canvas's input meanwhile.
                 } else if let Some(modal) = &mut view.modal {
                     // A transform in progress takes the input until it ends.
-                    let end =
-                        modal.update(ui, shown.session, area, &to_document, &to_screen, snap_view);
+                    let end = modal.update(ui, shown.session, area, maps, snap_view);
                     ended(view, end, shown.session);
                 } else {
                     let framed = (shown.page, all_pages(shown.pages));
@@ -930,16 +933,11 @@ pub(crate) fn show(
                         view.context.open_keyed(ui, area, blocked);
                     }
                     // A transform takes its keys from the frame it starts.
-                    view.modal = start_transform(ui, area, blocked, &mut shown, &to_document);
+                    view.modal = start_transform(ui, area, blocked, &view.lines, &mut shown, maps);
                     if let Some(modal) = &mut view.modal {
-                        let end = modal.update(
-                            ui,
-                            shown.session,
-                            area,
-                            &to_document,
-                            &to_screen,
-                            snap_view,
-                        );
+                        // What the tool aimed at no longer shows: the transform has the pointer.
+                        view.tools.aimed_mark = None;
+                        let end = modal.update(ui, shown.session, area, maps, snap_view);
                         ended(view, end, shown.session);
                     }
                 }
@@ -994,7 +992,7 @@ pub(crate) fn show(
                 }
                 tool.draw(ui, area, view, &style.zone);
                 if let Some(modal) = &view.modal {
-                    modal.draw(ui, area, style.modal, &to_screen);
+                    modal.draw(ui, area, style.modal, &style.line_marks, &to_screen);
                 }
                 if let Some(current) = using {
                     use_tool(
@@ -1217,14 +1215,18 @@ fn dashed(scene: &mut koebi_render::Scene, from: Vec2, to: Vec2, dash: f32, colo
     }
 }
 
-/// Once a transform ended, forgets it, keeping what it did for the redo panel when confirmed.
+/// Once a transform ended, forgets it, keeping what it did for the redo panel when confirmed
+/// with values to adjust.
 fn ended(view: &mut View, end: Option<End>, session: &Session) {
     let Some(end) = end else {
         return;
     };
     view.modal = None;
-    if let End::Done(done) = end {
-        view.last = Some((done, session.document().revision()));
+    match end {
+        End::Done(done) => view.last = Some((done, session.document().revision())),
+        // A new step the panel does not adjust: the last transform's is no longer the last.
+        End::Kept => view.last = None,
+        End::Cancelled => {}
     }
 }
 
@@ -1326,15 +1328,26 @@ fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
     })
 }
 
-/// Starts G, R or S when its key comes with the pointer over the canvas: a transform of the
-/// selection owned by this viewport.
+/// Starts G, R or S when its key comes with the pointer over the canvas: a transform owned by
+/// this viewport, of the selection, or in Line Mark mode of the selected marks `lines` show.
+/// `maps` go from the area to the document and back.
 fn start_transform(
     ui: &mut Ui<'_>,
     area: Rect,
     blocked: Blocked<'_>,
+    lines: &Lines,
     shown: &mut Shown<'_>,
-    to_document: &dyn Fn(Vec2) -> Point,
-) -> Option<Modal> {
+    maps: Maps<'_>,
+) -> Option<Transform> {
+    let marks = modal::MARK_KINDS
+        .into_iter()
+        .find_map(|(action, kind)| ui.triggered(action).then_some(kind));
+    if let Some(kind) = marks {
+        let at = free_pointer(ui, area, blocked)?;
+        let owner = tools::owner(shown.editor);
+        return MarkModal::begin(kind, shown.session, owner, at, lines, maps.to_screen)
+            .map(|modal| Transform::Marks(Box::new(modal)));
+    }
     let extrude = ui.triggered(&modal::EXTRUDE);
     let kind = [
         (&modal::MOVE, Kind::Move),
@@ -1349,16 +1362,22 @@ fn start_transform(
     if kind.is_none() && !extrude {
         return None;
     }
-    let at = ui
-        .pointer()
-        .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())?;
+    let at = free_pointer(ui, area, blocked)?;
     let owner = tools::owner(shown.editor);
     let Some(kind) = kind.filter(|_| !extrude) else {
-        return Modal::extrude(shown.session, owner, at, to_document, shown.pages);
+        return Modal::extrude(shown.session, owner, at, maps.to_document, shown.pages)
+            .map(|modal| Transform::Selection(Box::new(modal)));
     };
     let bounds = crate::selection::selected_bounds(shown.session.document(), shown.pages)
         .map(|bounds| bounds.min.midpoint(bounds.max));
     Modal::begin(kind, shown.session, owner, at, bounds, shown.pages)
+        .map(|modal| Transform::Selection(Box::new(modal)))
+}
+
+/// The pointer, when it is over the canvas `area`, free, and on nothing `blocked`.
+fn free_pointer(ui: &Ui<'_>, area: Rect, blocked: Blocked<'_>) -> Option<Vec2> {
+    ui.pointer()
+        .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free())
 }
 
 /// Shift+Tab: Line Mark mode, where every stroked line shows its marks; Object mode from Line

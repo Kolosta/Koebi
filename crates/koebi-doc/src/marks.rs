@@ -229,6 +229,28 @@ pub struct StrokeMark {
     pub objects: Vec<MarkObject>,
 }
 
+impl StrokeMark {
+    /// Whether each of its objects shows mirrored on `contour`, its subpath in its object's
+    /// space ([`mirrored`]), pushed on `out` depth first: an object, then the objects at its
+    /// gap's ends. Each is read at the mark's place: an object shifted along the line, or at a
+    /// gap's end, is told apart only on the inside or the outside of an open subpath, and only
+    /// past where its bend changes side.
+    pub fn mirrored(&self, contour: &Contour, out: &mut Vec<bool>) {
+        /// `object` on `side` unless it has its own, at `at`, then its gap's ends.
+        fn push(object: &MarkObject, side: MarkSide, line: (&Contour, f64), out: &mut Vec<bool>) {
+            let side = object.side.map_or(side, |(side, _)| side);
+            out.push(mirrored(line.0, line.1, side));
+            for end in object.gap_objects.iter().flatten() {
+                push(end, side, line, out);
+            }
+        }
+        let at = self.at.clamp(0.0, 1.0) * contour.length();
+        for object in &self.objects {
+            push(object, self.side, (contour, at), out);
+        }
+    }
+}
+
 /// How a repeat's groups are laid out along the line.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Distribute {
@@ -399,6 +421,20 @@ fn signed_area(contour: &Contour) -> f64 {
         area += a.x * b.y - b.x * a.y;
     }
     0.5 * area
+}
+
+/// Whether an object on `side` of `contour` at arc length `at` shows mirrored as [`decorate`]
+/// places it: its y toward the line's left, so that its rotation turns it the other way round
+/// than on the right. The center is the left's.
+pub fn mirrored(contour: &Contour, at: f64, side: MarkSide) -> bool {
+    frame(contour, at)
+        .is_some_and(|(frame, bend)| toward_left(across(side, frame, contour, bend), frame))
+}
+
+/// Whether `toward`, across the line at `frame`, goes to its left: where an object's y goes,
+/// mirroring it.
+fn toward_left(toward: Vector, frame: Frame) -> bool {
+    toward.dot(frame.right) <= 0.0
 }
 
 /// The unit vector across the line toward `side` at `frame` of `contour` (`bend` the
@@ -575,11 +611,10 @@ impl Line<'_> {
             (frame.point, frame.tangent)
         };
         // The shape's y goes toward its side: mirrored when that is the left.
-        let toward_right = toward.dot(frame.right) > 0.0;
-        let normal = if toward_right {
-            Vector::new(-direction.y, direction.x)
-        } else {
+        let normal = if toward_left(toward, frame) {
             Vector::new(direction.y, -direction.x)
+        } else {
+            Vector::new(-direction.y, direction.x)
         };
         let place = Affine::new([
             direction.x,
@@ -889,6 +924,74 @@ mod tests {
                 .len(),
             5
         );
+    }
+
+    #[test]
+    fn objects_on_the_left_and_the_center_show_mirrored_turning_the_other_way() {
+        let line = straight(40.0);
+        let contour = &line.contours()[0];
+        // The way a turn of `rotation` shows on `side`: positive from x toward y.
+        let shown = |side: MarkSide, rotation: f64| {
+            let settings = StrokeSettings {
+                marks: vec![StrokeMark {
+                    at: 0.5,
+                    side,
+                    objects: vec![MarkObject {
+                        shape: MarkShape::Triangle,
+                        mode: StampMode::Blend,
+                        size: 4.0,
+                        width: 2.0,
+                        percent: false,
+                        rotation,
+                        ..MarkObject::default()
+                    }],
+                    ..StrokeMark::default()
+                }],
+                ..StrokeSettings::default()
+            };
+            let made = decorate(&line, &style(1.0), &settings, BLACK, 1e-3);
+            made.drawn[0].0.contours()[0].segments()[0].start() - Point::new(20.0, 0.0)
+        };
+        let sides = [
+            MarkSide::Center,
+            MarkSide::Left,
+            MarkSide::Right,
+            MarkSide::Inside,
+            MarkSide::Outside,
+        ];
+        for side in sides {
+            let (still, turned) = (shown(side, 0.0), shown(side, 0.1));
+            let way = still.x * turned.y - still.y * turned.x;
+            assert!(way.abs() > 1e-6, "{side:?} does not turn");
+            assert_eq!(mirrored(contour, 20.0, side), way < 0.0, "{side:?}");
+        }
+        // Straight and open, the line has no inside: it is its left.
+        assert!(mirrored(contour, 20.0, MarkSide::Inside));
+        assert!(!mirrored(contour, 20.0, MarkSide::Right));
+        // A mark tells its objects and its gap's ends, each on its own side or the mark's.
+        let end = MarkObject {
+            side: Some((MarkSide::Right, 0.0)),
+            ..MarkObject::default()
+        };
+        let mark = StrokeMark {
+            at: 0.5,
+            side: MarkSide::Left,
+            objects: vec![
+                MarkObject {
+                    shape: MarkShape::Gap,
+                    gap_objects: [vec![MarkObject::default()], vec![end]],
+                    ..MarkObject::default()
+                },
+                MarkObject {
+                    side: Some((MarkSide::Right, 1.0)),
+                    ..MarkObject::default()
+                },
+            ],
+            ..StrokeMark::default()
+        };
+        let mut flags = Vec::new();
+        mark.mirrored(contour, &mut flags);
+        assert_eq!(flags, [true, true, false, false]);
     }
 
     #[test]

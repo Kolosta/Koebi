@@ -394,6 +394,19 @@ Each click, slide, box and key is one undo step, the selection with it (`koebi_d
 | X, Delete | Delete Marks | deletes the selected marks |
 | V | Cycle Side of Marks | moves their objects across the line, to its left, then to its right; inside and outside go back across |
 | P | Cycle Phase of Marks | cycles what they make of the dashes: nothing, a dash, a gap |
+| G | Slide Marks | slides the selected marks along their lines with the pointer, the one nearest it following it; a distance typed, in millimeters, slides them that far |
+| R | Rotate Marks | turns each selected mark's objects about its point, by the pointer's turn about the marks' middle; degrees typed |
+| S | Scale Marks | scales their objects along the line (X) and across it (Y), by the pointer's distance to the marks' middle; factors typed, Tab going from one to the other |
+
+G, R and S are modal like the selection's transforms ([Transforms](#transforms)) and share
+their code (`editors/viewport/modal/`, the marks' in `marks.rs`): Shift slows the pointer to a
+tenth, a click or Enter confirms as one undo step, Escape or the right button puts everything
+back, and with the magnet the turns and scales round to the session's increments. They act on
+the selected marks the viewport shows. Each object turns the way the pointer does on either
+side of its line: an object on the left or the center shows mirrored, so its rotation goes the
+other way (`koebi_doc::marks::mirrored`). The objects at a gap's ends turn and scale with it.
+Until the pointer moves, G leaves the marks exactly where they were. No redo panel follows
+these transforms.
 
 ## Snapping
 

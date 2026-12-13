@@ -25,26 +25,40 @@
 //! - **The pointer** wraps in the canvas (#299) and shows the move, rotate or scale glyph; a
 //!   cross marks the pivot, the constraint's axis crosses the canvas through it, and rotations
 //!   and scales draw a dashed guide from it to the pointer.
+//! - **In Line Mark mode**, G, R and S slide the selected marks and turn and scale their objects
+//!   ([`marks`]).
+//!
+//! Both kinds read the pointer and the values typed alike ([`input`]) and draw the same guides
+//! ([`guides`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 use std::sync::Arc;
 
-use koebi_core::expr::{self, DEGREE, MILLIMETER, Unit};
+use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_core::input::Key;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::Session;
 use koebi_doc::eval::Program;
-use koebi_doc::session::{Owner, SnapAffect, SnapTargets};
+use koebi_doc::session::Owner;
 use koebi_geom::{Point, Vector};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
-use koebi_render::{LinePrimitive, Scene};
-use koebi_ui::{Align, CursorGlyph, OperationEnd, PanelLevel, PointerButton, Ui, VirtualCursor};
+use koebi_render::LinePrimitive;
+use koebi_ui::{CursorGlyph, OperationEnd, PointerButton, Ui};
 
 use super::{EDIT_MODE, OBJECT_MODE};
-use crate::snap::{self, Bases, SnapStyle, SnapView, Snapper};
+use crate::line_marks::LineMarkStyle;
+use crate::snap::{Bases, SnapStyle, SnapView, Snapper};
 use crate::transform::{Change, Extrude, Gesture};
+
+mod guides;
+mod input;
+mod marks;
+
+use guides::{cross, dashed, draw_typed};
+use input::{Follow, Turn, Typed, scaled, snapped_increments, typed_change};
+pub(crate) use marks::{KINDS as MARK_KINDS, MarkModal};
 
 /// A modal transform in progress: its keys apply wherever the pointer is.
 pub(crate) const TRANSFORM: Context = Context::new("transform");
@@ -198,6 +212,9 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &AXIS_X,
         &AXIS_Y,
         &EXTRUDE_NEXT,
+        &marks::SLIDE,
+        &marks::ROTATE,
+        &marks::SCALE,
     ],
 };
 
@@ -252,20 +269,12 @@ impl ModalStyle {
 pub(crate) struct Modal {
     kind: Kind,
     gesture: Gesture,
-    /// Where the pointer was when it began (local units).
-    start: Vec2,
-    /// The cursor drawn, wrapped in the canvas.
-    cursor: VirtualCursor,
-    /// The motion that counts since it began: the cursor's, slowed under Shift.
-    effective: Vec2,
+    /// The pointer it follows.
+    pointer: Follow,
     /// The axis of the orientation it keeps to, if any.
     axis: Option<usize>,
-    /// The turn so far, unwrapped (rotations).
-    angle: f64,
-    /// The last direction from the pivot, for unwrapping turns.
-    last: f64,
-    /// Whether a frame ran it already: the motion of the frame it starts in came before it.
-    running: bool,
+    /// The turn so far (rotations).
+    turn: Turn,
     /// The values typed, which replace the pointer's.
     typed: Typed,
     /// The last change applied: kept while a typed value does not read.
@@ -283,8 +292,63 @@ pub(crate) struct Modal {
 pub(crate) enum End {
     /// It was confirmed: one undo step, made of this change.
     Done(Done),
+    /// It was confirmed, as one undo step that the redo panel does not adjust.
+    Kept,
     /// It was cancelled: everything is back.
     Cancelled,
+}
+
+/// The maps between a canvas's area and the document.
+#[derive(Clone, Copy)]
+pub(crate) struct Maps<'a> {
+    /// The document point at a point of the area.
+    pub(crate) to_document: &'a dyn Fn(Vec2) -> Point,
+    /// The point of the area at a document point.
+    pub(crate) to_screen: &'a dyn Fn(Point) -> Vec2,
+}
+
+/// A modal transform in progress: of the selection, or of Line Mark mode's marks.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Transform {
+    /// Of the selected objects, or points and handles.
+    Selection(Box<Modal>),
+    /// Of the selected marks.
+    Marks(Box<MarkModal>),
+}
+
+impl Transform {
+    /// Keeps the transform going this frame in the canvas `area`, which `maps` map to the
+    /// document; how it ended, once it did. `view` is what snapping reads of it.
+    pub(crate) fn update(
+        &mut self,
+        ui: &mut Ui<'_>,
+        session: &mut Session,
+        area: Rect,
+        maps: Maps<'_>,
+        view: SnapView,
+    ) -> Option<End> {
+        match self {
+            Self::Selection(modal) => modal.update(ui, session, area, maps, view),
+            Self::Marks(modal) => modal.update(ui, session, area, maps),
+        }
+    }
+
+    /// Draws the transform's guides in `style` and its pointer over the canvas `area` of its
+    /// viewport, the marks a slide moves in `marks`; `to_screen` maps the document into the
+    /// area.
+    pub(crate) fn draw(
+        &self,
+        ui: &mut Ui<'_>,
+        area: Rect,
+        style: ModalStyle,
+        marks: &LineMarkStyle,
+        to_screen: &dyn Fn(Point) -> Vec2,
+    ) {
+        match self {
+            Self::Selection(modal) => modal.draw(ui, area, style, to_screen),
+            Self::Marks(modal) => modal.draw(ui, area, style, marks, to_screen),
+        }
+    }
 }
 
 /// A transform confirmed: what the redo panel adjusts.
@@ -308,92 +372,6 @@ impl Done {
             None => self.kind.label(),
         }
     }
-}
-
-/// Values typed during a transform, as Blender's numeric input: x then y (a turn has one).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Typed {
-    texts: [String; 2],
-    field: usize,
-}
-
-impl Typed {
-    /// Whether anything was typed.
-    pub(crate) fn is_active(&self) -> bool {
-        self.texts.iter().any(|text| !text.is_empty())
-    }
-
-    /// Takes `text` typed: digits, signs, operators, parentheses and decimal marks, and once
-    /// a value is started, the letters of units, but x and y, which stay the axes' keys.
-    pub(crate) fn take(&mut self, text: &str) {
-        for character in text.chars() {
-            let current = &mut self.texts[self.field];
-            let numeric = character.is_ascii_digit() || "+-*/^().,".contains(character);
-            let unit = character.is_alphabetic()
-                && !matches!(character, 'x' | 'X' | 'y' | 'Y')
-                && !current.is_empty();
-            if numeric || unit || (character == '°' && !current.is_empty()) {
-                current.push(character);
-            }
-        }
-    }
-
-    /// Takes the last character of the value being typed back.
-    pub(crate) fn backspace(&mut self) {
-        self.texts[self.field].pop();
-    }
-
-    /// Goes to the next of `fields` values.
-    pub(crate) fn next(&mut self, fields: usize) {
-        self.field = (self.field + 1) % fields.max(1);
-    }
-
-    /// Each value typed, in `unit` (plain numbers without one); `None` where nothing was typed
-    /// or it does not read.
-    pub(crate) fn values(&self, unit: Option<&Unit>) -> [Option<f64>; 2] {
-        let context = expr::Context {
-            unit,
-            ..expr::Context::default()
-        };
-        self.texts
-            .each_ref()
-            .map(|text| expr::evaluate(text, &context).ok())
-    }
-
-    /// The text of value `index`, and whether it is the one being typed.
-    fn text(&self, index: usize) -> (&str, bool) {
-        (&self.texts[index], self.field == index)
-    }
-}
-
-/// The change typed `values` ask for in a transform of `kind` constrained to `axis`, along
-/// `axes` (the orientation's, in the world); `None` while nothing typed reads.
-pub(crate) fn typed_change(
-    kind: Kind,
-    axis: Option<usize>,
-    values: [Option<f64>; 2],
-    axes: [Vector; 2],
-) -> Option<Change> {
-    if values.iter().all(Option::is_none) {
-        return None;
-    }
-    let [first, second] = values;
-    Some(match kind {
-        Kind::Move => match axis {
-            Some(index) => Change::Move(axes[index] * first.unwrap_or(0.0)),
-            None => Change::Move(axes[0] * first.unwrap_or(0.0) + axes[1] * second.unwrap_or(0.0)),
-        },
-        Kind::Rotate => Change::Rotate(first.unwrap_or(0.0).to_radians()),
-        Kind::Scale => {
-            let factor = first.unwrap_or(1.0);
-            match (axis, second) {
-                (Some(0), _) => Change::Scale(Vector::new(factor, 1.0)),
-                (Some(_), _) => Change::Scale(Vector::new(1.0, factor)),
-                (None, Some(y)) => Change::Scale(Vector::new(factor, y)),
-                (None, None) => Change::Scale(Vector::new(factor, factor)),
-            }
-        }
-    })
 }
 
 impl Modal {
@@ -450,13 +428,9 @@ impl Modal {
         Self {
             kind,
             gesture,
-            start: at,
-            cursor: VirtualCursor::new(at),
-            effective: Vec2::ZERO,
+            pointer: Follow::new(at),
             axis: None,
-            angle: 0.0,
-            last: 0.0,
-            running: false,
+            turn: Turn::default(),
             typed: Typed::default(),
             last_change: Change::Move(Vector::ZERO),
             bounds,
@@ -465,15 +439,14 @@ impl Modal {
         }
     }
 
-    /// Keeps the transform going this frame in the canvas `area`; how it ended, once it did.
-    /// `to_document` and `to_screen` map between the area and the document.
+    /// Keeps the transform going this frame in the canvas `area`, which `maps` map to the
+    /// document; how it ended, once it did. `view` is what snapping reads of it.
     pub(crate) fn update(
         &mut self,
         ui: &mut Ui<'_>,
         session: &mut Session,
         area: Rect,
-        to_document: &dyn Fn(Vec2) -> Point,
-        to_screen: &dyn Fn(Point) -> Vec2,
+        maps: Maps<'_>,
         view: SnapView,
     ) -> Option<End> {
         let mut end = ui.operation();
@@ -505,7 +478,7 @@ impl Modal {
         // frame E started it.
         if let Some(extrude) = self
             .extrude
-            .filter(|_| self.running && ui.triggered(&EXTRUDE_NEXT))
+            .filter(|_| self.pointer.running() && ui.triggered(&EXTRUDE_NEXT))
         {
             let owner = self.gesture.owner();
             self.gesture.cancel(session);
@@ -534,20 +507,12 @@ impl Modal {
                 _ => {}
             }
         }
-        let motion = ui.wrap_pointer(&mut self.cursor, area);
-        if self.running {
-            let slow = if ui.input().modifiers().shift() {
-                0.1
-            } else {
-                1.0
-            };
-            self.effective += motion * slow;
-        } else {
-            // The pointer was where the transform starts: what it did before does not count.
-            self.cursor = VirtualCursor::new(self.start);
-            self.running = true;
-        }
-        ui.hold_pointer();
+        self.pointer.follow(ui, area);
+        let names: &[&str] = match self.kind {
+            Kind::Rotate => &["\u{b0}"],
+            Kind::Move | Kind::Scale => &["x", "y"],
+        };
+        self.typed.describe(tr(self.kind.label()), names);
         let change = if self.typed.is_active() {
             let unit = match self.kind {
                 Kind::Move => Some(&MILLIMETER),
@@ -558,7 +523,7 @@ impl Modal {
             typed_change(self.kind, self.axis, self.typed.values(unit), axes)
                 .unwrap_or(self.last_change)
         } else {
-            let change = self.change(to_document, to_screen);
+            let change = self.change(maps);
             let modifiers = ui.input().modifiers();
             self.snap(session, change, view, modifiers.ctrl(), modifiers.shift())
         };
@@ -582,7 +547,6 @@ impl Modal {
         if settings.enabled == invert {
             return change;
         }
-        let increments = settings.targets.contains(SnapTargets::INCREMENT);
         match change {
             Change::Move(motion) => {
                 let bases = Bases {
@@ -596,36 +560,21 @@ impl Modal {
                         .snap_move(&settings, bases, motion, view, precise, axes, self.axis),
                 )
             }
-            Change::Rotate(angle) if increments && settings.affect.contains(SnapAffect::ROTATE) => {
-                let step = if precise {
-                    settings.rotate_precision
-                } else {
-                    settings.rotate_increment
-                };
-                Change::Rotate(snap::increment(angle.to_degrees(), step).to_radians())
-            }
-            Change::Scale(factors) if increments && settings.affect.contains(SnapAffect::SCALE) => {
-                let step = if precise { 0.01 } else { 0.1 };
-                Change::Scale(Vector::new(
-                    snap::increment(factors.x, step),
-                    snap::increment(factors.y, step),
-                ))
-            }
-            other => other,
+            other => snapped_increments(session, other, invert, precise),
         }
     }
 
-    /// The change the pointer asks for now.
-    fn change(
-        &mut self,
-        to_document: &dyn Fn(Vec2) -> Point,
-        to_screen: &dyn Fn(Point) -> Vec2,
-    ) -> Change {
-        let now = self.start + self.effective;
+    /// The change the pointer asks for now, `maps` mapping the area to the document.
+    fn change(&mut self, maps: Maps<'_>) -> Change {
+        let Maps {
+            to_document,
+            to_screen,
+        } = maps;
+        let (start, now) = (self.pointer.start(), self.pointer.now());
         let along = |vector: Vector, axis: Vector| axis * (vector.x * axis.x + vector.y * axis.y);
         match self.kind {
             Kind::Move => {
-                let motion = to_document(now) - to_document(self.start);
+                let motion = to_document(now) - to_document(start);
                 Change::Move(match self.axis {
                     Some(index) => along(motion, self.gesture.axis(index)),
                     None => motion,
@@ -633,31 +582,11 @@ impl Modal {
             }
             Kind::Rotate => {
                 let pivot = to_screen(self.gesture.reference());
-                let direction = |point: Vec2| {
-                    let line = point - pivot;
-                    f64::from(line.y).atan2(f64::from(line.x))
-                };
-                let current = direction(now) - direction(self.start);
-                // Unwrapped: a turn past a half turn keeps going.
-                let mut step = current - self.last;
-                step -= core::f64::consts::TAU * (step / core::f64::consts::TAU).round();
-                self.angle += step;
-                self.last = current;
-                Change::Rotate(self.angle)
+                Change::Rotate(self.turn.about(pivot, start, now))
             }
             Kind::Scale => {
                 let pivot = to_screen(self.gesture.reference());
-                let from = (self.start - pivot).length();
-                let factor = if from > f32::EPSILON {
-                    f64::from((now - pivot).length() / from)
-                } else {
-                    1.0
-                };
-                Change::Scale(match self.axis {
-                    Some(0) => Vector::new(factor, 1.0),
-                    Some(_) => Vector::new(1.0, factor),
-                    None => Vector::new(factor, factor),
-                })
+                Change::Scale(scaled(pivot, start, now, self.axis))
             }
         }
     }
@@ -685,14 +614,8 @@ impl Modal {
                 style.axes[index],
             ));
         }
-        let arm = style.dash * 2.0;
-        for (from, to) in [
-            (pivot - Vec2::new(arm, 0.0), pivot + Vec2::new(arm, 0.0)),
-            (pivot - Vec2::new(0.0, arm), pivot + Vec2::new(0.0, arm)),
-        ] {
-            outlined(scene, from, to, style);
-        }
-        let shown = self.cursor.folded(area);
+        cross(scene, pivot, style);
+        let shown = self.pointer.cursor().folded(area);
         if self.kind != Kind::Move {
             dashed(scene, pivot, shown, style);
         }
@@ -702,128 +625,9 @@ impl Modal {
             Kind::Scale => CursorGlyph::Scale { pivot },
         };
         self.snapper.draw(ui.scene(), style.snap(), to_screen);
-        ui.cursor_glyph(glyph, self.cursor, area);
+        ui.cursor_glyph(glyph, self.pointer.cursor(), area);
         if self.typed.is_active() {
-            self.draw_typed(ui, area);
+            draw_typed(ui, area, &self.typed);
         }
-    }
-
-    /// The values typed, at the canvas's bottom left: `Move  x: 12mm|  y: 0`.
-    fn draw_typed(&self, ui: &mut Ui<'_>, area: Rect) {
-        let names: &[&str] = match self.kind {
-            Kind::Rotate => &["\u{b0}"],
-            Kind::Move | Kind::Scale => &["x", "y"],
-        };
-        let mut text = String::from(tr(self.kind.label()));
-        for (index, name) in names.iter().enumerate() {
-            let (typed, current) = self.typed.text(index);
-            text.push_str("   ");
-            text.push_str(name);
-            text.push_str(": ");
-            text.push_str(typed);
-            if current {
-                text.push('|');
-            }
-        }
-        let font = ui.styles().text.label.clone();
-        let color = ui.styles().text.primary;
-        let height = ui.styles().button.height;
-        let inset = ui.styles().panel.padding;
-        let width = ui.text_width(&text, &font) + 2.0 * inset;
-        let rect = Rect::from_min_max(
-            Vec2::new(area.min.x + inset, area.max.y - inset - height),
-            Vec2::new(area.min.x + inset + width, area.max.y - inset),
-        );
-        let inside = ui.panel(rect, PanelLevel::Second);
-        ui.label(&text, inside, &font, color, Align::Start);
-    }
-}
-
-/// A line in the guide's color over its outline.
-fn outlined(scene: &mut Scene, from: Vec2, to: Vec2, style: ModalStyle) {
-    scene.push_line(&LinePrimitive::new(from, to, 3.0, style.outline));
-    scene.push_line(&LinePrimitive::new(from, to, 1.0, style.guide));
-}
-
-/// A dashed guide from `from` to `to`, dashes and gaps of the style's length, outlined, its
-/// first dash at `from`.
-fn dashed(scene: &mut Scene, from: Vec2, to: Vec2, style: ModalStyle) {
-    let line = to - from;
-    let length = line.length();
-    let dash = style.dash;
-    if length <= 0.0 || dash <= 0.0 {
-        return;
-    }
-    let along = line / length;
-    let mut at = 0.0;
-    while at < length {
-        let end = (at + dash).min(length);
-        outlined(scene, from + along * at, from + along * end, style);
-        at += 2.0 * dash;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn typing_keeps_numbers_operators_and_units_but_the_axes_keys() {
-        let mut typed = Typed::default();
-        assert!(!typed.is_active());
-        // A letter before a number is not a unit; x and y stay the axes' keys.
-        typed.take("mx12.5+yx2,5 mm");
-        assert_eq!(typed.text(0), ("12.5+2,5mm", true));
-        typed.backspace();
-        typed.backspace();
-        typed.next(2);
-        typed.take("-3cm");
-        assert_eq!(typed.text(1), ("-3cm", true));
-        let [x, y] = typed.values(Some(&MILLIMETER));
-        assert!((x.unwrap() - 15.0).abs() < 1e-9);
-        assert!((y.unwrap() + 30.0).abs() < 1e-9);
-        // What does not read yet gives nothing.
-        typed.take("+");
-        assert_eq!(typed.values(Some(&MILLIMETER))[1], None);
-        typed.next(2);
-        assert!(typed.text(0).1);
-    }
-
-    #[test]
-    fn typed_values_become_moves_turns_and_scales_along_the_axes() {
-        let axes = [Vector::new(1.0, 0.0), Vector::new(0.0, 1.0)];
-        assert_eq!(typed_change(Kind::Move, None, [None, None], axes), None);
-        assert_eq!(
-            typed_change(Kind::Move, None, [Some(12.0), Some(5.0)], axes),
-            Some(Change::Move(Vector::new(12.0, 5.0)))
-        );
-        // Constrained, the first value goes along the axis.
-        assert_eq!(
-            typed_change(Kind::Move, Some(1), [Some(7.0), None], axes),
-            Some(Change::Move(Vector::new(0.0, 7.0)))
-        );
-        assert_eq!(
-            typed_change(Kind::Rotate, None, [Some(90.0), None], axes),
-            Some(Change::Rotate(core::f64::consts::FRAC_PI_2))
-        );
-        // One factor scales evenly; two, each axis; constrained, one axis.
-        assert_eq!(
-            typed_change(Kind::Scale, None, [Some(2.0), None], axes),
-            Some(Change::Scale(Vector::new(2.0, 2.0)))
-        );
-        assert_eq!(
-            typed_change(Kind::Scale, None, [Some(2.0), Some(3.0)], axes),
-            Some(Change::Scale(Vector::new(2.0, 3.0)))
-        );
-        assert_eq!(
-            typed_change(Kind::Scale, Some(0), [Some(2.0), None], axes),
-            Some(Change::Scale(Vector::new(2.0, 1.0)))
-        );
-        // Along turned axes, a move goes their way.
-        let turned = [Vector::new(0.0, 1.0), Vector::new(-1.0, 0.0)];
-        assert_eq!(
-            typed_change(Kind::Move, None, [Some(4.0), None], turned),
-            Some(Change::Move(Vector::new(0.0, 4.0)))
-        );
     }
 }

@@ -29,10 +29,10 @@ use std::sync::Arc;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::eval::{Program, Step};
-use koebi_doc::marks::MarkPhase;
+use koebi_doc::marks::{MarkPhase, StrokeMark};
 use koebi_doc::session::MarkRef;
-use koebi_doc::{Document, Mode, NodeId, Session, ops, transforms};
-use koebi_geom::{Affine, Contours, Point, Segment, Vector};
+use koebi_doc::{Document, Mode, NodeId, Selection, Session, ops, transforms};
+use koebi_geom::{Affine, Contour, Contours, Point, Segment, Vector};
 use koebi_tokens::component;
 
 mod draw;
@@ -460,6 +460,82 @@ impl Lines {
             }
         }
         found
+    }
+
+    /// The selected mark whose handle lies nearest `pointer` (a point of the area), and the
+    /// middle of the selected marks' handles in the world; `None` when none shows. `to_screen`
+    /// maps the world into the area.
+    pub(crate) fn selected_near(
+        &self,
+        selection: &Selection,
+        to_screen: &dyn Fn(Point) -> Vec2,
+        pointer: Vec2,
+    ) -> Option<(MarkRef, Point)> {
+        let mut nearest: Option<(f32, MarkRef)> = None;
+        let (mut sum, mut count) = (Vector::ZERO, 0_u32);
+        for handle in &self.handles {
+            if !selection.contains_mark(handle.mark) {
+                continue;
+            }
+            sum += handle.at - Point::ORIGIN;
+            count += 1;
+            let distance = (to_screen(handle.at) - pointer).length();
+            if nearest.is_none_or(|(best, _)| distance < best) {
+                nearest = Some((distance, handle.mark));
+            }
+        }
+        let (_, mark) = nearest?;
+        Some((mark, Point::ORIGIN + sum / f64::from(count)))
+    }
+
+    /// The selected marks shown, in the order of their handles.
+    pub(crate) fn selected<'a>(
+        &'a self,
+        selection: &'a Selection,
+    ) -> impl Iterator<Item = MarkRef> + 'a {
+        self.handles
+            .iter()
+            .map(|handle| handle.mark)
+            .filter(|mark| selection.contains_mark(*mark))
+    }
+
+    /// Whether each object of `mark` shows mirrored in the world, as `settings` (the mark)
+    /// holds them, pushed on `out` depth first ([`StrokeMark::mirrored`]): mirrored by its
+    /// side, or by the placement of its line's object in the world, not both. False, nothing
+    /// pushed, when the mark does not show.
+    pub(crate) fn mirrored(
+        &self,
+        mark: MarkRef,
+        settings: &StrokeMark,
+        out: &mut Vec<bool>,
+    ) -> bool {
+        let Some((line, handle)) = self
+            .handles
+            .iter()
+            .find(|handle| handle.mark == mark)
+            .and_then(|handle| Some((self.stroked.get(handle.line)?, handle)))
+        else {
+            return false;
+        };
+        let Some(curve) = line.curves.contours().get(handle.contour) else {
+            return false;
+        };
+        // The subpath in its object's space, where evaluation places the objects.
+        let segments = curve.segments().iter();
+        let own = Contour::new(
+            segments
+                .map(|segment| segment.transformed(line.local))
+                .collect(),
+            curve.is_closed(),
+        );
+        let from = out.len();
+        settings.mirrored(&own, out);
+        if line.local.determinant() < 0.0 {
+            for flag in out.iter_mut().skip(from) {
+                *flag = !*flag;
+            }
+        }
+        true
     }
 
     /// Puts in `inside` the marks whose handles lie inside `rect` (a rect of the area), each
