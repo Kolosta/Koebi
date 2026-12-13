@@ -3,6 +3,7 @@
 
 use koebi_core::{Color, Extent, Rect, Vec2};
 use koebi_design::DesignSystem;
+use koebi_doc::marks::MarkShape;
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::{ElementMode, Orientation, Pivot, SnapAffect, SnapBase, SnapTargets};
 use koebi_doc::{Mode, NodeId, Selection, Session};
@@ -269,6 +270,47 @@ fn the_element_buttons_follow_the_mode_in_edit_mode_and_choose_the_element_mode(
 }
 
 #[test]
+fn the_mark_shape_and_subtract_follow_line_mark_mode_and_choose_the_marks_placed() {
+    let mut harness = Harness::new();
+    assert_eq!(
+        (harness.rects().shape, harness.rects().subtract),
+        (Rect::ZERO, Rect::ZERO)
+    );
+    harness.session().set_mode(Mode::LineMark).unwrap();
+    harness.frame();
+    let rects = harness.rects();
+    assert!(
+        rects.mode.max.x < rects.shape.min.x && rects.shape.max.x <= rects.subtract.min.x,
+        "{rects:?}"
+    );
+    // The diamond, third of the shapes; Subtract on, then off.
+    harness.click(rects.shape.center());
+    harness.choose(2);
+    let mark = |harness: &mut Harness| harness.session().context().mark;
+    assert_eq!(mark(&mut harness).shape, Some(MarkShape::Diamond));
+    harness.click(rects.subtract.center());
+    assert!(mark(&mut harness).subtract);
+    harness.click(rects.subtract.center());
+    assert!(!mark(&mut harness).subtract);
+    // An empty mark, the last: Subtract does not apply to it.
+    harness.click(rects.shape.center());
+    harness.choose(7);
+    assert_eq!(mark(&mut harness).shape, None);
+    harness.click(rects.subtract.center());
+    assert!(!mark(&mut harness).subtract);
+    // Their steady frames allocate nothing.
+    let mut scene = Scene::new();
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    assert_eq!(
+        count, 0,
+        "allocations in a steady frame of Line Mark mode's header"
+    );
+}
+
+#[test]
 fn orientation_and_pivot_dropdowns_set_the_edit_context() {
     let mut harness = Harness::new();
     harness.click(harness.rects().orientation.center());
@@ -467,6 +509,17 @@ fn steady_frames_of_the_header_allocate_nothing() {
             harness.close();
         }
     }
+    // Line Mark mode's shapes.
+    harness.session().set_mode(Mode::LineMark).unwrap();
+    harness.frame();
+    harness.click(harness.rects().shape.center());
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    if count > 0 {
+        failures.push(format!("the mark shape menu: {count}"));
+    }
     assert!(failures.is_empty(), "allocations: {failures:#?}");
 }
 
@@ -545,6 +598,13 @@ fn the_header_in_each_mode_and_its_menus_golden() {
         harness.frame();
         assert_golden(&offscreen.render(&mut harness, bar), name);
     }
+    // Line Mark mode's shapes.
+    harness.click(harness.rects().shape.center());
+    assert_golden(
+        &offscreen.render(&mut harness, 300.0),
+        "viewport_header_mark_shape",
+    );
+    harness.close();
     harness.session().set_mode(Mode::Object).unwrap();
     harness.frame();
     let rects = harness.rects();

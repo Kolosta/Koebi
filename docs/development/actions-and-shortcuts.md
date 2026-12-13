@@ -348,6 +348,39 @@ mean of its points). Selected points and handles that no selected segment or fac
 undo, Select Less or a merge leaves such) show as in Point mode, so that nothing selected goes
 unseen.
 
+## Line Mark mode
+
+Shift+Tab over a Viewport's canvas (`viewport.toggle-line-mark-mode`) goes into Line Mark mode,
+and back to Object mode; Tab from it edits the selected paths. It places and edits the marks of
+the strokes (`koebi_doc::marks::StrokeMark`, ADR 0032): a place along a contour, as a share of
+its length, that centers a dash or a gap, and objects stamped there.
+
+- **What shows** in every Viewport (`line_marks.rs`): the marks of every stroke of the path
+  objects one can select, each a handle turned along the line, its phase told by its shape and
+  color: a blue dot leaves the dashes be (`line-mark.neutral`), a purple diamond centers a dash
+  (`.dash`), a green square a gap (`.gap`). A selected mark has a ring of the selection's color
+  (`line-mark.selected`), the mark under the pointer a ring of its own (`line-mark.ring`,
+  `.ring-width`). The lines are gathered again only when the document or the canvas's programs
+  change.
+- **The Mark tool**, the mode's one tool (`tools/mark.rs`): within `line-mark.pick` pixels of
+  a handle the pointer aims at its mark; else the nearest stroked line within `line-mark.reach`
+  pixels shows highlighted under the handles (`line-mark.line`), with a see-through ghost of
+  the mark a click places (`line-mark.ghost`). New marks go on the object's top stroke
+  (`koebi_doc::ops::strokes`).
+- **The header** chooses what a click places (`koebi_doc::session::NewMark`, the session's edit
+  context): the shape of its object (circle, rectangle, diamond, triangle, half circle, line,
+  gap), or an empty mark; and Subtract, which makes the object erase the stroke. Subtract does
+  not apply to gaps and empty marks.
+
+Each click is one undo step, the selection with it (`koebi_doc::ops::set_marks`):
+
+| Shortcut | Action | Does |
+|---|---|---|
+| Click | Place or Select Mark | on a line, places a mark there, selected alone; on a mark, selects it alone; over nothing, deselects every mark |
+| Shift+click | Add Mark to Selection | places a mark and adds it to the selected marks, or selects or deselects a mark |
+| Ctrl+click | Dash Tick or Cycle Phase | on a line, places a mark centering a dash, without objects; on a mark, cycles its phase: nothing, a dash, a gap |
+| Alt+click | Delete Mark | deletes the mark; the selected marks after it on its stroke move down one place |
+
 ## Snapping
 
 Moves, rotations and scales snap as the session's edit context says
@@ -417,7 +450,9 @@ A Viewport's top bar holds, after the editor type (`editors/viewport/header.rs`)
 - **The mode**, a dropdown: Object, Edit (enabled when the selection holds a path object) and
   Line Mark, each explained in a tooltip. The mode belongs to the session: every Viewport
   shows it. In Edit mode **the element modes** follow, three fused buttons (points, segments,
-  faces; 1, 2, 3), the current one pressed.
+  faces; 1, 2, 3), the current one pressed; in Line Mark mode, **the shape** of the marks a
+  click places (a dropdown of icons, or an empty mark) and **Subtract**
+  ([Line Mark mode](#line-mark-mode)).
 - **The fill and stroke chips** (`header/paint.rs`), in Object and Edit modes: the active path
   object's top fill (a square of its color) and top stroke (a ring of it), else the style new
   objects take; a chip that paints nothing is crossed by a red diagonal

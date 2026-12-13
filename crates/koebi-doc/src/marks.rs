@@ -147,6 +147,32 @@ impl Default for MarkObject {
     }
 }
 
+impl MarkObject {
+    /// An object of `shape` as Line Mark mode places it, sized from the stroke's width: a
+    /// circle 200 % across; a rectangle 200 % square, following the line; a diamond and a half
+    /// disc as large and a triangle 200 % wide and 150 % tall, rigid; a bar 50 % thick standing
+    /// out 300 % from the line; a gap opening 200 % of the line.
+    #[must_use]
+    pub fn from_shape(shape: MarkShape) -> Self {
+        let (size, width, bend) = match shape {
+            MarkShape::Rectangle => (100.0, 100.0, MarkBend::Follow),
+            MarkShape::Triangle => (100.0, 150.0, MarkBend::Hard),
+            MarkShape::Line => (300.0, 25.0, MarkBend::Hard),
+            MarkShape::Gap => (200.0, 100.0, MarkBend::Hard),
+            MarkShape::Circle | MarkShape::Diamond | MarkShape::HalfCircle => {
+                (100.0, 100.0, MarkBend::Hard)
+            }
+        };
+        Self {
+            shape,
+            bend,
+            size,
+            width,
+            ..Self::default()
+        }
+    }
+}
+
 /// What a mark makes of the dashes there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MarkPhase {
@@ -157,6 +183,18 @@ pub enum MarkPhase {
     Dash,
     /// A gap centered on it.
     Gap,
+}
+
+impl MarkPhase {
+    /// The next phase, as Ctrl+click and P cycle them: neutral, dash, gap, neutral again.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Neutral => Self::Dash,
+            Self::Dash => Self::Gap,
+            Self::Gap => Self::Neutral,
+        }
+    }
 }
 
 /// A mark placed by hand on one subpath.

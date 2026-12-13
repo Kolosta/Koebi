@@ -21,9 +21,10 @@ use crate::kinds::{
     document, ellipse, fill, group_object, instance_object, instanced_fill, merge, page, path_data,
     path_object, pattern_fill, polygon, rectangle, stroke, transform_geometry,
 };
+use crate::marks::{StrokeMark, StrokeSettings};
 use crate::session::{DefaultStroke, DefaultStyle};
 use crate::transforms::{self, is_kind, placement};
-use crate::value::{BlendMode, SocketValue, Value};
+use crate::value::{BlendMode, SocketValue, StrokeUnits, Value};
 
 /// Why an operation did not apply. The document is unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -815,6 +816,56 @@ fn plain_paints<'a>(
         .filter_map(|id| graph.link_of(*id))
         .map(|link| link.from.node)
         .filter(move |paint| is_kind(graph, *paint, kind.id))
+}
+
+/// The strokes of `object` that draw marks, bottom first: its plain strokes measured in
+/// document units, as one measured in the view's pixels draws none. Line Mark mode places new
+/// marks on the top one. None when `object` is not a path object.
+pub fn mark_strokes(doc: &Document, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    let graph = doc.graph();
+    check_path_object(doc, object)
+        .ok()
+        .into_iter()
+        .flat_map(move |()| plain_paints(doc, object, stroke::KIND))
+        .filter(move |paint| {
+            graph
+                .typed::<stroke::Stroke>(*paint)
+                .is_some_and(|node| node.get(stroke::UNITS) == StrokeUnits::Document)
+        })
+}
+
+/// The dashes, repeats and marks of stroke `stroke`; `None` when it is no stroke.
+pub fn stroke_settings(doc: &Document, stroke: NodeId) -> Option<&Arc<StrokeSettings>> {
+    match &doc.graph().node(stroke)?.settings {
+        Settings::Stroke(settings) => Some(settings),
+        _ => None,
+    }
+}
+
+/// Sets the marks of stroke `stroke`, its dashes and repeats staying: one step, as every
+/// edit of marks in Line Mark mode.
+///
+/// # Errors
+///
+/// When `stroke` is no stroke, or the edit fails.
+pub fn set_marks(
+    doc: &mut Document,
+    stroke: NodeId,
+    marks: Vec<StrokeMark>,
+) -> Result<(), OpError> {
+    let settings = stroke_settings(doc, stroke).ok_or(OpError::WrongKind(stroke))?;
+    let settings = StrokeSettings {
+        dashes: settings.dashes.clone(),
+        repeats: settings.repeats.clone(),
+        marks,
+    };
+    transaction(doc, "Set marks", |doc| {
+        doc.apply(Edit::SetSettings {
+            node: stroke,
+            settings: Box::new(Settings::Stroke(Arc::new(settings))),
+        })?;
+        Ok(())
+    })
 }
 
 /// What path object `object` is painted with, as a style: its top fill's color, and its top

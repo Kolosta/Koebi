@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Marks of a gap: a line cut open between two ends. -->
+  <path class="ds-secondary" fill="none" stroke="#9c9c9c" stroke-width="2" d="M2 12H7M17 12H22"/>
+  <path class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="2" d="M8 7V17M16 7V17"/>
+</svg>

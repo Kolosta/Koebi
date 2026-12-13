@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Marks that erase the stroke: a minus in a ring on a line. -->
+  <path class="ds-secondary" fill="none" stroke="#9c9c9c" stroke-width="2" d="M2 12H4.5M19.5 12H22"/>
+  <circle class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="1.75" cx="12" cy="12" r="6.5"/>
+  <path class="ds-primary" fill="none" stroke="#e3e3e3" stroke-width="2" d="M8.5 12H15.5"/>
+</svg>

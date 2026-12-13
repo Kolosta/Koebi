@@ -98,6 +98,7 @@ fn category_title(category: &str) -> &str {
         "elements" => tr("Edit Mode Elements"),
         "input" => tr("Input"),
         "interface" => tr("Interface"),
+        "marks" => tr("Line Marks"),
         "modes" => tr("Modes"),
         "navigation" => tr("Navigation"),
         "objects" => tr("Objects"),

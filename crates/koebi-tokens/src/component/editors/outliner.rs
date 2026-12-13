@@ -5,7 +5,7 @@ use crate::semantic;
 use koebi_design::define::*;
 
 koebi_design::tokens! {
-    group OUTLINER: Component, start = EDIT_HANDLE::END;
+    group OUTLINER: Component, start = LINE_MARK::END;
 
     /// Outliner: row background, hovered.
     OUTLINER_ROW_BACKGROUND_HOVER = "outliner.row.background.hover": Color ->
