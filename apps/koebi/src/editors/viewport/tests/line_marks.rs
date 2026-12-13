@@ -18,22 +18,27 @@ use crate::tools;
 use koebi_doc::instanced::StampMode;
 
 /// The line's ends: 180 units long, along x.
-const START: Point = Point::new(60.0, 100.0);
-const END: Point = Point::new(240.0, 100.0);
+pub(super) const START: Point = Point::new(60.0, 100.0);
+pub(super) const END: Point = Point::new(240.0, 100.0);
 
 /// The point of the line at `share` of its length.
-fn along(share: f64) -> Point {
+pub(super) fn along(share: f64) -> Point {
     START + (END - START) * share
 }
 
 /// A viewport over a stroked line from [`START`] to [`END`] and a rectangle without a stroke,
 /// the line selected; the line and its stroke.
-fn marked(size: Vec2) -> (Harness, NodeId, NodeId) {
+pub(super) fn marked(size: Vec2) -> (Harness, NodeId, NodeId) {
+    marked_along(size, [Anchor::corner(START), Anchor::corner(END)])
+}
+
+/// As [`marked`], the line through `anchors`.
+pub(super) fn marked_along(size: Vec2, anchors: [Anchor; 2]) -> (Harness, NodeId, NodeId) {
     let mut harness = Harness::sized(size);
     let (mut document, page) = ops::new_document().unwrap();
     let path = Path {
         subpaths: vec![Subpath {
-            anchors: vec![Anchor::corner(START), Anchor::corner(END)],
+            anchors: anchors.to_vec(),
             closed: false,
             spline: Spline::Bezier,
         }],
@@ -62,7 +67,7 @@ fn marked(size: Vec2) -> (Harness, NodeId, NodeId) {
 }
 
 /// The marks of `stroke`.
-fn marks(harness: &Harness, stroke: NodeId) -> Vec<StrokeMark> {
+pub(super) fn marks(harness: &Harness, stroke: NodeId) -> Vec<StrokeMark> {
     ops::stroke_settings(harness.session.document(), stroke)
         .map(|settings| settings.marks.clone())
         .unwrap_or_default()
@@ -70,13 +75,13 @@ fn marks(harness: &Harness, stroke: NodeId) -> Vec<StrokeMark> {
 
 /// Shift+Tab, with the pointer over the canvas, and a frame for the header, drawn before the
 /// canvas changed the mode.
-fn shift_tab(harness: &mut Harness) {
+pub(super) fn shift_tab(harness: &mut Harness) {
     chord(harness, Modifiers::LEFT_SHIFT, Key::Tab);
     harness.frame();
 }
 
 /// Clicks at document point `point`, `modifiers` held.
-fn click(harness: &mut Harness, point: Point, modifiers: Modifiers) {
+pub(super) fn click(harness: &mut Harness, point: Point, modifiers: Modifiers) {
     let screen = at(harness, point);
     harness.hold(modifiers);
     click_at(harness, screen, MouseButton::Left);
@@ -84,12 +89,12 @@ fn click(harness: &mut Harness, point: Point, modifiers: Modifiers) {
     harness.frame();
 }
 
-fn mark(stroke: NodeId, index: u32) -> MarkRef {
+pub(super) fn mark(stroke: NodeId, index: u32) -> MarkRef {
     MarkRef { stroke, index }
 }
 
 #[track_caller]
-fn assert_at(mark: &StrokeMark, share: f64) {
+pub(super) fn assert_at(mark: &StrokeMark, share: f64) {
     assert!((mark.at - share).abs() < 1e-3, "{mark:?} is not at {share}");
 }
 

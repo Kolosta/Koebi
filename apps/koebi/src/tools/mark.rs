@@ -452,15 +452,9 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             let document = canvas.session.gesture(editor)?;
             if let Some(pointer) = ui.pointer()
                 && slide.to((canvas.to_document)(pointer))
+                && let Err(error) = slide.write(document)
             {
-                let slid = ops::update_marks(document, slide.marks(), |mark, settings| {
-                    if let Some(share) = slide.share(mark) {
-                        settings.at = share;
-                    }
-                });
-                if let Err(error) = slid {
-                    koebi_core::warn!("the marks could not slide: {error:?}");
-                }
+                koebi_core::warn!("the marks could not slide: {error:?}");
             }
             Some(Drag::Slide(slide))
         }

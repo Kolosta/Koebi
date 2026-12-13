@@ -1084,6 +1084,37 @@ msgstr ""
 msgid "Move to Selection"
 msgstr ""
 
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+#: apps/koebi/src/tools/mark.rs
+msgid "Slide Marks"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid ""
+"Slides the selected marks along their lines with the pointer, "
+"until a click confirms."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid "Rotate Marks"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid ""
+"Turns the objects of the selected marks about their points with "
+"the pointer, until a click confirms."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid "Scale Marks"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid ""
+"Scales the objects of the selected marks with the pointer, along "
+"their line and across it, until a click confirms."
+msgstr ""
+
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Moves the selected objects with the pointer, until a click confirms."
 msgstr ""
@@ -3809,10 +3840,6 @@ msgstr ""
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark"
-msgstr ""
-
-#: apps/koebi/src/tools/mark.rs
-msgid "Slide Marks"
 msgstr ""
 
 #: apps/koebi/src/tools/pen.rs

@@ -1083,6 +1083,37 @@ msgstr "原点に戻す"
 msgid "Move to Selection"
 msgstr "選択範囲へ移動"
 
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+#: apps/koebi/src/tools/mark.rs
+msgid "Slide Marks"
+msgstr "マークをスライド"
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid ""
+"Slides the selected marks along their lines with the pointer, "
+"until a click confirms."
+msgstr "選択したマークをポインターでライン沿いにスライドします。クリックで確定します。"
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid "Rotate Marks"
+msgstr "マークを回転"
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid ""
+"Turns the objects of the selected marks about their points with "
+"the pointer, until a click confirms."
+msgstr "選択したマークのオブジェクトを、ポインターでそれぞれの点を中心に回転します。クリックで確定します。"
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid "Scale Marks"
+msgstr "マークをスケール"
+
+#: apps/koebi/src/editors/viewport/modal/marks.rs
+msgid ""
+"Scales the objects of the selected marks with the pointer, along "
+"their line and across it, until a click confirms."
+msgstr "選択したマークのオブジェクトを、ポインターでラインに沿った方向と横切る方向にスケールします。クリックで確定します。"
+
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Moves the selected objects with the pointer, until a click confirms."
 msgstr "クリックで確定するまで、選択したオブジェクトをポインターと一緒に移動します。"
@@ -3826,10 +3857,6 @@ msgstr "マークのフェーズを切り替え"
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark"
 msgstr "マークを追加"
-
-#: apps/koebi/src/tools/mark.rs
-msgid "Slide Marks"
-msgstr "マークをスライド"
 
 #: apps/koebi/src/tools/pen.rs
 msgid "Remove Last Point"

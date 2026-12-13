@@ -12,9 +12,10 @@
 use std::sync::Arc;
 
 use koebi_core::Vec2;
-use koebi_doc::Selection;
 use koebi_doc::marks::MarkPhase;
+use koebi_doc::ops::{self, OpError};
 use koebi_doc::session::MarkRef;
+use koebi_doc::{Document, Selection};
 use koebi_geom::{Affine, Contour, Contours, Point, Segment, Vector};
 use koebi_render::Scene;
 
@@ -239,6 +240,20 @@ impl Slide {
             // slide goes on.
             went -= ((went - self.went) / length).round() * length;
         }
+        self.went_to(went);
+        true
+    }
+
+    /// Slides the marks to `went` along their lines in the world from where they began, forward
+    /// when positive, not from where they lie: a slide typed, or none, 0 putting them back
+    /// exactly. The pointer counts again from the next [`Slide::to`].
+    pub(crate) fn go_to(&mut self, went: f64) {
+        self.pointer = None;
+        self.went_to(went);
+    }
+
+    /// Slides the marks `went` along their lines in the world from where they began.
+    fn went_to(&mut self, went: f64) {
         self.went = went;
         for mark in &mut self.sliding {
             let Some(track) = self.tracks.get(mark.track) else {
@@ -258,10 +273,15 @@ impl Slide {
             };
             mark.share = track.share(along);
         }
-        true
+    }
+
+    /// Where the mark dragged began, in the world.
+    pub(crate) fn origin(&self) -> Option<Point> {
+        self.sliding.get(self.grabbed).map(|mark| mark.point)
     }
 
     /// The marks sliding, sorted, each once.
+    #[cfg(test)]
     pub(crate) fn marks(&self) -> &[MarkRef] {
         &self.marks
     }
@@ -270,6 +290,19 @@ impl Slide {
     pub(crate) fn share(&self, mark: MarkRef) -> Option<f64> {
         let at = self.marks.binary_search(&mark).ok()?;
         self.sliding.get(at).map(|mark| mark.share)
+    }
+
+    /// Writes where the marks lie now into `document`; how many moved.
+    ///
+    /// # Errors
+    ///
+    /// When the document refuses the edit ([`ops::update_marks`]).
+    pub(crate) fn write(&self, document: &mut Document) -> Result<usize, OpError> {
+        ops::update_marks(document, &self.marks, |mark, settings| {
+            if let Some(share) = self.share(mark) {
+                settings.at = share;
+            }
+        })
     }
 
     /// Draws where the marks began: their handles, see-through.
