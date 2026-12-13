@@ -361,18 +361,27 @@ its length, that centers a dash or a gap, and objects stamped there.
   (`.dash`), a green square a gap (`.gap`). A selected mark has a ring of the selection's color
   (`line-mark.selected`), the mark under the pointer a ring of its own (`line-mark.ring`,
   `.ring-width`). The lines are gathered again only when the document or the canvas's programs
-  change.
+  change, and a line whose geometry stayed is not measured again: sliding marks re-evaluates the
+  canvas, not the lines.
 - **The Mark tool**, the mode's one tool (`tools/mark.rs`): within `line-mark.pick` pixels of
   a handle the pointer aims at its mark; else the nearest stroked line within `line-mark.reach`
   pixels shows highlighted under the handles (`line-mark.line`), with a see-through ghost of
-  the mark a click places (`line-mark.ghost`). New marks go on the object's top stroke
-  (`koebi_doc::ops::strokes`).
+  the mark a click places (`line-mark.ghost`). New marks go on the object's top stroke drawing
+  marks (`koebi_doc::ops::mark_strokes`).
+- **A drag from a mark** slides the selected marks along their lines (`line_marks/slide.rs`), the
+  mark selected alone first when it was not: it goes to the point of its contour nearest the
+  pointer, and the others as far along theirs, measured in the world; they stop at the ends of an
+  open contour and go around a closed one, past its start. Where they began shows see-through;
+  Escape or the right button puts them back. **A drag from elsewhere** draws a box selecting the
+  marks whose handles lie inside it, alone, or added with Shift.
 - **The header** chooses what a click places (`koebi_doc::session::NewMark`, the session's edit
   context): the shape of its object (circle, rectangle, diamond, triangle, half circle, line,
   gap), or an empty mark; and Subtract, which makes the object erase the stroke. Subtract does
   not apply to gaps and empty marks.
 
-Each click is one undo step, the selection with it (`koebi_doc::ops::set_marks`):
+Each click, slide, box and key is one undo step, the selection with it (`koebi_doc::ops::add_mark`,
+`update_marks`, `delete_marks`). The keys act on every selected mark, across strokes and objects
+(`operations/line_mark.rs`); the canvas's context menu lists them too, as *Line Marks*:
 
 | Shortcut | Action | Does |
 |---|---|---|
@@ -380,6 +389,11 @@ Each click is one undo step, the selection with it (`koebi_doc::ops::set_marks`)
 | Shift+click | Add Mark to Selection | places a mark and adds it to the selected marks, or selects or deselects a mark |
 | Ctrl+click | Dash Tick or Cycle Phase | on a line, places a mark centering a dash, without objects; on a mark, cycles its phase: nothing, a dash, a gap |
 | Alt+click | Delete Mark | deletes the mark; the selected marks after it on its stroke move down one place |
+| Drag | Slide or Box Select Marks | from a mark, slides the selected marks along their lines; from elsewhere, a box selecting the marks inside it |
+| Shift+drag | Add Marks with a Box | a box adding the marks inside it to the selected marks |
+| X, Delete | Delete Marks | deletes the selected marks |
+| V | Cycle Side of Marks | moves their objects across the line, to its left, then to its right; inside and outside go back across |
+| P | Cycle Phase of Marks | cycles what they make of the dashes: nothing, a dash, a gap |
 
 ## Snapping
 

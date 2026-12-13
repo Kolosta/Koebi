@@ -115,6 +115,7 @@ msgstr ""
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/operations/line_mark.rs
 msgid "Line Mark Mode"
 msgstr ""
 
@@ -719,6 +720,11 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/context.rs
 msgid "Path"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Line Marks"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/context.rs
@@ -2270,6 +2276,34 @@ msgstr ""
 msgid "Spline"
 msgstr ""
 
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Delete Marks"
+msgstr ""
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Deletes the selected marks."
+msgstr ""
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Cycle Side of Marks"
+msgstr ""
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid ""
+"Moves the objects of the selected marks across the line, to "
+"its left, then to its right, walking from its start."
+msgstr ""
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid "Cycle Phase of Marks"
+msgstr ""
+
+#: apps/koebi/src/operations/line_mark.rs
+msgid ""
+"Cycles what the selected marks make of the dashes: nothing, "
+"a dash, a gap."
+msgstr ""
+
 #: apps/koebi/src/operations/mod.rs
 msgid "Undoes the last change of the document, of the selection or of the mode."
 msgstr ""
@@ -2835,10 +2869,6 @@ msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Interface"
-msgstr ""
-
-#: apps/koebi/src/settings/icons.rs
-msgid "Line Marks"
 msgstr ""
 
 #: apps/koebi/src/settings/icons.rs
@@ -3751,6 +3781,25 @@ msgid "Deletes the mark under the pointer."
 msgstr ""
 
 #: apps/koebi/src/tools/mark.rs
+msgid "Slide or Box Select Marks"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid ""
+"From a mark, slides the selected marks along their lines with "
+"it; from elsewhere, draws a box that selects the marks inside "
+"it."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Add Marks with a Box"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Draws a box that adds the marks inside it to the selected marks."
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
 msgid "Mark"
 msgstr ""
 
@@ -3760,6 +3809,10 @@ msgstr ""
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Add Mark"
+msgstr ""
+
+#: apps/koebi/src/tools/mark.rs
+msgid "Slide Marks"
 msgstr ""
 
 #: apps/koebi/src/tools/pen.rs

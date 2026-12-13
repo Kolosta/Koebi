@@ -22,7 +22,7 @@ use crate::kinds::{
     path_object, pattern_fill, polygon, rectangle, stroke, transform_geometry,
 };
 use crate::marks::{StrokeMark, StrokeSettings};
-use crate::session::{DefaultStroke, DefaultStyle};
+use crate::session::{DefaultStroke, DefaultStyle, MarkRef};
 use crate::transforms::{self, is_kind, placement};
 use crate::value::{BlendMode, SocketValue, StrokeUnits, Value};
 
@@ -41,6 +41,8 @@ pub enum OpError {
     Degenerate,
     /// No such collection.
     NoCollection(CollectionId),
+    /// The node holds as many items of a list as can be told apart.
+    Full(NodeId),
     /// An edit failed.
     Edit(EditError),
 }
@@ -865,6 +867,117 @@ pub fn set_marks(
             settings: Box::new(Settings::Stroke(Arc::new(settings))),
         })?;
         Ok(())
+    })
+}
+
+/// Adds `mark` after the marks of stroke `stroke`: one step. The mark added.
+///
+/// # Errors
+///
+/// When `stroke` is no stroke, holds as many marks as can be told apart, or the edit fails.
+pub fn add_mark(doc: &mut Document, stroke: NodeId, mark: StrokeMark) -> Result<MarkRef, OpError> {
+    let marks = &stroke_settings(doc, stroke)
+        .ok_or(OpError::WrongKind(stroke))?
+        .marks;
+    let index = u32::try_from(marks.len()).map_err(|_| OpError::Full(stroke))?;
+    let mut marks = marks.clone();
+    marks.push(mark);
+    set_marks(doc, stroke, marks)?;
+    Ok(MarkRef { stroke, index })
+}
+
+/// Changes each of `marks` with `change`, given the mark and its settings: one step, the strokes
+/// whose marks stay as they were left untouched. Marks no longer there are passed over; each
+/// must be listed once. How many marks changed.
+///
+/// # Errors
+///
+/// When an edit fails; nothing changes then.
+pub fn update_marks(
+    doc: &mut Document,
+    marks: &[MarkRef],
+    mut change: impl FnMut(MarkRef, &mut StrokeMark),
+) -> Result<usize, OpError> {
+    transaction(doc, "Change marks", |doc| {
+        let mut changed = 0;
+        for group in marks.chunk_by(|a, b| a.stroke == b.stroke) {
+            let Some(stroke) = group.first().map(|mark| mark.stroke) else {
+                continue;
+            };
+            let Some(settings) = stroke_settings(doc, stroke).map(Arc::clone) else {
+                continue;
+            };
+            let mut edited = settings.marks.clone();
+            for &mark in group {
+                if let Some(settings) = usize::try_from(mark.index)
+                    .ok()
+                    .and_then(|index| edited.get_mut(index))
+                {
+                    change(mark, settings);
+                }
+            }
+            let count = edited
+                .iter()
+                .zip(&settings.marks)
+                .filter(|(after, before)| after != before)
+                .count();
+            if count > 0 {
+                set_marks(doc, stroke, edited)?;
+                changed += count;
+            }
+        }
+        Ok(changed)
+    })
+}
+
+/// Deletes `marks`, in any order, and deselects them: one step. The selected marks after them
+/// on their strokes move down, still selecting the same marks. Marks no longer there are passed
+/// over. How many marks were deleted.
+///
+/// # Errors
+///
+/// When an edit fails; nothing changes then.
+pub fn delete_marks(doc: &mut Document, marks: &[MarkRef]) -> Result<usize, OpError> {
+    let mut deleted: Vec<MarkRef> = marks
+        .iter()
+        .copied()
+        .filter(|mark| {
+            stroke_settings(doc, mark.stroke).is_some_and(|settings| {
+                usize::try_from(mark.index).is_ok_and(|index| index < settings.marks.len())
+            })
+        })
+        .collect();
+    deleted.sort_unstable();
+    deleted.dedup();
+    if deleted.is_empty() {
+        return Ok(0);
+    }
+    transaction(doc, "Delete marks", |doc| {
+        for group in deleted.chunk_by(|a, b| a.stroke == b.stroke) {
+            let Some(stroke) = group.first().map(|mark| mark.stroke) else {
+                continue;
+            };
+            let Some(settings) = stroke_settings(doc, stroke) else {
+                continue;
+            };
+            let kept = (0..)
+                .zip(&settings.marks)
+                .filter(|(index, _)| {
+                    group
+                        .binary_search(&MarkRef {
+                            stroke,
+                            index: *index,
+                        })
+                        .is_err()
+                })
+                .map(|(_, mark)| mark.clone())
+                .collect();
+            set_marks(doc, stroke, kept)?;
+        }
+        let mut selection = doc.selection().clone();
+        selection.remove_marks(&deleted);
+        doc.select(selection, "Select");
+        Ok(deleted.len())
     })
 }
 

@@ -1,5 +1,5 @@
 //! The Mark tool (#310): in Line Mark mode, clicks place marks on the stroked lines and pick
-//! them ([`crate::line_marks`]).
+//! them; drags slide them along the lines, or box them ([`crate::line_marks`]).
 //!
 //! - **Aiming:** the mark under the pointer shows a ring; else the line nearest the pointer
 //!   within `line-mark.reach` shows highlighted, with a ghost of the mark a click places there.
@@ -9,22 +9,29 @@
 //! - **A click on a mark** selects it alone; **Shift+click** selects or deselects it;
 //!   **Ctrl+click** cycles its phase (neutral, dash, gap); **Alt+click** deletes it.
 //! - **A click on nothing** deselects every mark; Shift+click there changes nothing.
+//! - **A drag from a mark** slides the selected marks along their lines ([`Slide`]), that mark
+//!   selected alone first when it was not; where they began shows see-through, and Escape or
+//!   the right button puts them back.
+//! - **A drag from elsewhere** draws a box selecting the marks whose handles lie inside it,
+//!   alone; with Shift, added to the selected marks.
 //!
-//! Each click is one step of the history, the selection with it.
+//! Each click, box and slide is one step of the history, the selection with it.
 
 use koebi_core::Vec2;
 use koebi_core::input::{ModifierKey, MouseButton};
-use koebi_doc::marks::{MarkPhase, StrokeMark};
+use koebi_doc::marks::MarkPhase;
 use koebi_doc::ops::{self, OpError};
 use koebi_doc::session::{MarkRef, NewMark, RunError};
-use koebi_doc::{Mode, NodeId, Selection};
+use koebi_doc::{Document, Mode, Selection};
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
-use koebi_ui::{IconId, Ui};
+use koebi_input::{
+    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Drag as DragTrigger, Hint, Shortcut,
+};
+use koebi_ui::{IconId, OperationEnd, PointerButton, Ui};
 
-use super::{CanvasInput, Tool, owner};
+use super::{CanvasInput, Drag, Press, Tool, draw_box, owner};
 use crate::editors::viewport::LINE_MARK_MODE;
-use crate::line_marks::{self, Aim, Aimed};
+use crate::line_marks::{self, Aimed, Slide};
 
 /// The Mark tool's canvas: its keys apply while it is the tool.
 pub(crate) const MARK_CONTEXT: Context = Context::new("tool.mark");
@@ -98,10 +105,51 @@ pub(crate) static DELETE: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Edit, 2)),
 };
 
+/// Slides the selected marks from the mark where the drag starts, or draws a selection box.
+pub(crate) static DRAG: ActionDef = ActionDef {
+    id: "tool.mark.drag",
+    label: n_!("Slide or Box Select Marks"),
+    description: n_!(
+        "From a mark, slides the selected marks along their lines with it; from elsewhere, draws \
+        a box that selects the marks inside it."
+    ),
+    context: MARK_CONTEXT,
+    defaults: &[Shortcut::button(
+        MouseButton::Left,
+        ButtonTrigger::Drag(DragTrigger::ANY),
+    )],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Select, 3)),
+};
+
+/// Draws a selection box that adds to the selected marks.
+pub(crate) static DRAG_EXTEND: ActionDef = ActionDef {
+    id: "tool.mark.drag-extend",
+    label: n_!("Add Marks with a Box"),
+    description: n_!("Draws a box that adds the marks inside it to the selected marks."),
+    context: MARK_CONTEXT,
+    defaults: &[
+        Shortcut::button(MouseButton::Left, ButtonTrigger::Drag(DragTrigger::ANY))
+            .with(ModifierKey::Shift),
+    ],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Select, 4)),
+};
+
 /// The Mark tool's actions, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Mark Tool"),
-    actions: &[&CHOOSE, &CLICK, &EXTEND, &CYCLE, &DELETE],
+    actions: &[
+        &CHOOSE,
+        &CLICK,
+        &EXTEND,
+        &CYCLE,
+        &DELETE,
+        &DRAG,
+        &DRAG_EXTEND,
+    ],
 };
 
 /// The Mark tool.
@@ -137,12 +185,38 @@ impl Tool for MarkTool {
     }
 
     fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>) {
+        // A drag in progress takes the pointer until it ends, aiming at nothing meanwhile.
+        if let Some(drag) = canvas.memory.drag.take() {
+            canvas.memory.aimed_mark = None;
+            canvas.memory.drag = dragged(ui, canvas, drag);
+            return;
+        }
         let (area, blocked) = (canvas.area, canvas.blocked);
-        let pointer = ui
-            .pointer()
-            .filter(|at| area.contains(*at) && !blocked.contains(*at) && ui.pointer_is_free());
+        let over = move |at: Vec2| area.contains(at) && !blocked.contains(at);
+        let pointer = ui.pointer().filter(|at| over(*at) && ui.pointer_is_free());
         let aimed = pointer.and_then(|at| aimed(canvas, at));
         canvas.memory.aimed_mark = aimed;
+        // A press, for a drag to come.
+        if let Some(at) = ui
+            .press_position()
+            .filter(|at| over(*at) && ui.pointer_is_free())
+        {
+            canvas.memory.press = Some(Press {
+                at,
+                found: None,
+                target: None,
+            });
+        }
+        let extend_box = ui.triggered(&DRAG_EXTEND);
+        if (extend_box || ui.triggered(&DRAG))
+            && let Some(press) = canvas.memory.press.take()
+        {
+            let to = ui.pointer().unwrap_or(press.at);
+            canvas.memory.drag = start(canvas, press.at, to, extend_box);
+            canvas.memory.aimed_mark = None;
+            ui.hold_pointer();
+            return;
+        }
         let click = if ui.triggered(&DELETE) {
             Click::Delete
         } else if ui.triggered(&CYCLE) {
@@ -154,6 +228,7 @@ impl Tool for MarkTool {
         } else {
             return;
         };
+        canvas.memory.press = None;
         if pointer.is_some() {
             clicked(canvas, aimed, click);
             // What the click changed is aimed at again next frame.
@@ -162,6 +237,13 @@ impl Tool for MarkTool {
     }
 
     fn draw(&self, ui: &mut Ui<'_>, canvas: &CanvasInput<'_>) {
+        let to_screen = |point| (canvas.to_screen)(point);
+        let style = &canvas.style.line_marks;
+        match &canvas.memory.drag {
+            Some(Drag::Box { from, to, .. }) => draw_box(ui, &canvas.style, *from, *to),
+            Some(Drag::Slide(slide)) => slide.draw(ui.scene(), &to_screen, style),
+            _ => {}
+        }
         let Some(Aimed::Line(aim)) = canvas.memory.aimed_mark else {
             return;
         };
@@ -171,13 +253,12 @@ impl Tool for MarkTool {
         } else {
             MarkPhase::Neutral
         };
-        let to_screen = |point| (canvas.to_screen)(point);
         line_marks::draw_ghost(
             ui.scene(),
-            &aim,
+            (aim.point, aim.tangent),
             phase,
             &to_screen,
-            &canvas.style.line_marks,
+            style,
         );
     }
 }
@@ -210,19 +291,16 @@ fn clicked(canvas: &mut CanvasInput<'_>, aimed: Option<Aimed>, click: Click) {
             select(canvas, selection);
         }
         (Some(Aimed::Mark(mark)), Click::Cycle) => {
-            edit(canvas, n_!("Cycle Mark Phase"), mark.stroke, |marks, _| {
-                cycled(marks, mark);
+            run(canvas, n_!("Cycle Mark Phase"), |document| {
+                ops::update_marks(document, &[mark], |_, settings| {
+                    settings.phase = settings.phase.next();
+                })
             });
         }
         (Some(Aimed::Mark(mark)), Click::Delete) => {
-            edit(
-                canvas,
-                n_!("Delete Mark"),
-                mark.stroke,
-                |marks, selection| {
-                    deleted(marks, selection, mark);
-                },
-            );
+            run(canvas, n_!("Delete Mark"), |document| {
+                ops::delete_marks(document, &[mark])
+            });
         }
         (Some(Aimed::Line(aim)), Click::Plain | Click::Extend | Click::Cycle) => {
             let new = if click == Click::Cycle {
@@ -231,8 +309,12 @@ fn clicked(canvas: &mut CanvasInput<'_>, aimed: Option<Aimed>, click: Click) {
                 canvas.session.context().mark.mark(aim.contour, aim.at)
             };
             let extend = click == Click::Extend;
-            edit(canvas, n_!("Add Mark"), aim.stroke, |marks, selection| {
-                placed(marks, selection, &aim, new, extend);
+            run(canvas, n_!("Add Mark"), |document| {
+                let added = ops::add_mark(document, aim.stroke, new)?;
+                let mut selection = document.selection().clone();
+                picked(&mut selection, Some(added), extend);
+                document.select(selection, "Select");
+                Ok(())
             });
         }
         (Some(Aimed::Line(_)), Click::Delete)
@@ -256,26 +338,14 @@ fn select(canvas: &mut CanvasInput<'_>, selection: Selection) {
     }
 }
 
-/// Changes the marks of `stroke` and the selection with `change`, as one step named `label`.
-fn edit(
+/// Runs `change` on the document as one step named `label`.
+fn run<T>(
     canvas: &mut CanvasInput<'_>,
     label: &'static str,
-    stroke: NodeId,
-    change: impl FnOnce(&mut Vec<StrokeMark>, &mut Selection),
+    change: impl FnOnce(&mut Document) -> Result<T, OpError>,
 ) {
-    let Some(settings) = ops::stroke_settings(canvas.session.document(), stroke) else {
-        return;
-    };
-    let mut marks = settings.marks.clone();
-    let mut selection = canvas.session.selection().clone();
-    change(&mut marks, &mut selection);
-    let ran = canvas.session.run(label, |document| {
-        ops::set_marks(document, stroke, marks)?;
-        document.select(selection, label);
-        Ok::<(), OpError>(())
-    });
-    match ran {
-        Ok(()) => {}
+    match canvas.session.run(label, change) {
+        Ok(_) => {}
         Err(RunError::Busy(_)) => {
             koebi_core::debug!("a change of marks waits for another editor's gesture");
         }
@@ -298,53 +368,110 @@ fn picked(selection: &mut Selection, mark: Option<MarkRef>, extend: bool) {
     }
 }
 
-/// Places `new` on the stroke of `aim`, whose marks are `marks`: selected alone, or added to
-/// the selected marks when `extend`.
-fn placed(
-    marks: &mut Vec<StrokeMark>,
-    selection: &mut Selection,
-    aim: &Aim,
-    new: StrokeMark,
-    extend: bool,
-) {
-    let Ok(index) = u32::try_from(marks.len()) else {
-        return;
-    };
-    marks.push(new);
-    picked(
-        selection,
-        Some(MarkRef {
-            stroke: aim.stroke,
-            index,
-        }),
-        extend,
-    );
-}
-
-/// Cycles the phase of `mark` among `marks`: neutral, dash, gap, neutral.
-fn cycled(marks: &mut [StrokeMark], mark: MarkRef) {
-    if let Some(mark) = usize::try_from(mark.index)
-        .ok()
-        .and_then(|index| marks.get_mut(index))
-    {
-        mark.phase = mark.phase.next();
+/// What a box over the marks `inside` does to `selection`: those alone, or added to the
+/// selected marks when `extend`. The objects stay.
+fn boxed(selection: &mut Selection, inside: &[MarkRef], extend: bool) {
+    if !extend {
+        selection.clear_marks();
+    }
+    for &mark in inside {
+        selection.select_mark(mark);
     }
 }
 
-/// Deletes `mark` from `marks`: the selected marks after it move down one place.
-fn deleted(marks: &mut Vec<StrokeMark>, selection: &mut Selection, mark: MarkRef) {
-    let Some(index) = usize::try_from(mark.index)
-        .ok()
-        .filter(|index| *index < marks.len())
-    else {
-        return;
+/// What a drag from `from` to `to` (points of the area) starts: a slide of the selected marks
+/// from the mark at `from`, selected alone first when it was not, in the same step; or a box,
+/// which `extend` adds to the selected marks.
+fn start(canvas: &mut CanvasInput<'_>, from: Vec2, to: Vec2, extend: bool) -> Option<Drag> {
+    let boxed = Drag::Box { from, to, extend };
+    let grabbed = match aimed(canvas, from) {
+        Some(Aimed::Mark(mark)) if !extend => mark,
+        _ => return Some(boxed),
     };
-    marks.remove(index);
-    selection.remap_marks(mark.stroke, |at| match at.cmp(&mark.index) {
-        core::cmp::Ordering::Less => Some(at),
-        core::cmp::Ordering::Equal => None,
-        core::cmp::Ordering::Greater => Some(at - 1),
-    });
+    let editor = owner(canvas.editor);
+    if canvas.session.begin(editor, n_!("Slide Marks")).is_err() {
+        koebi_core::debug!("a slide of marks waits for another editor's gesture");
+        return None;
+    }
+    // Within the gesture, the selection is part of its step: undone or cancelled with it.
+    if !canvas.session.selection().contains_mark(grabbed) {
+        let mut selection = canvas.session.selection().clone();
+        picked(&mut selection, Some(grabbed), false);
+        select(canvas, selection);
+    }
+    let Some(slide) = Slide::new(canvas.lines, canvas.session.selection(), grabbed) else {
+        canvas.session.cancel(editor);
+        return None;
+    };
+    Some(Drag::Slide(Box::new(slide)))
+}
+
+/// Keeps `drag` going this frame; `None` once it ended.
+fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<Drag> {
+    let held = ui.input().is_button_down(PointerButton::Primary);
+    // The release ends a drag without asking for the operation's keys: they would hold the
+    // keyboard in the next frame.
+    let end = if held { ui.operation() } else { None };
+    match drag {
+        Drag::Box { from, to, extend } => {
+            let to = ui.pointer().unwrap_or(to);
+            if end == Some(OperationEnd::Cancelled) {
+                return None;
+            }
+            if held && end.is_none() {
+                ui.hold_pointer();
+                return Some(Drag::Box { from, to, extend });
+            }
+            let rect = koebi_core::Rect::from_min_max(from.min(to), from.max(to));
+            let mut inside = Vec::new();
+            canvas.lines.boxed(canvas.to_screen, rect, &mut inside);
+            let mut selection = canvas.session.selection().clone();
+            boxed(&mut selection, &inside, extend);
+            select(canvas, selection);
+            None
+        }
+        Drag::Slide(mut slide) => {
+            let editor = owner(canvas.editor);
+            match end {
+                Some(OperationEnd::Cancelled) => {
+                    canvas.session.cancel(editor);
+                    return None;
+                }
+                Some(OperationEnd::Confirmed) => {
+                    canvas.session.commit(editor);
+                    return None;
+                }
+                None if !held => {
+                    canvas.session.commit(editor);
+                    return None;
+                }
+                None => {}
+            }
+            ui.hold_pointer();
+            // The gesture is the slide's until it ends: without it, there is nothing to slide.
+            let document = canvas.session.gesture(editor)?;
+            if let Some(pointer) = ui.pointer()
+                && slide.to((canvas.to_document)(pointer))
+            {
+                let slid = ops::update_marks(document, slide.marks(), |mark, settings| {
+                    if let Some(share) = slide.share(mark) {
+                        settings.at = share;
+                    }
+                });
+                if let Err(error) = slid {
+                    koebi_core::warn!("the marks could not slide: {error:?}");
+                }
+            }
+            Some(Drag::Slide(slide))
+        }
+        // Another tool's drags end when it is no longer the tool.
+        Drag::Move { .. }
+        | Drag::Place { .. }
+        | Drag::Turn(_)
+        | Drag::Shape(_)
+        | Drag::Pen(_)
+        | Drag::Freehand(_) => None,
+    }
 }
 
 #[cfg(test)]

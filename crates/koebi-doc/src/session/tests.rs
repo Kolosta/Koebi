@@ -425,22 +425,21 @@ fn an_operation_failing_within_a_gesture_leaves_the_gesture_going() {
 }
 
 #[test]
-fn marks_are_remapped_per_stroke_and_cleared_alone() {
+fn marks_deleted_are_deselected_the_later_ones_of_their_strokes_moving_down() {
     use super::MarkRef;
     let (a, b) = (NodeId(7), NodeId(9));
     let mark = |stroke, index| MarkRef { stroke, index };
     let mut selection = Selection::default();
     selection.select(NodeId(1));
-    for selected in [mark(a, 0), mark(a, 2), mark(a, 3), mark(b, 1)] {
+    for selected in [mark(a, 0), mark(a, 2), mark(a, 3), mark(a, 5), mark(b, 1)] {
         selection.select_mark(selected);
     }
-    // Mark 2 of `a` removed: the ones after it move down; `b`'s stay.
-    selection.remap_marks(a, |index| match index {
-        2 => None,
-        index if index > 2 => Some(index - 1),
-        index => Some(index),
-    });
-    assert_eq!(selection.marks(), [mark(a, 0), mark(a, 2), mark(b, 1)]);
+    // Marks 1 and 2 of `a` deleted, and 0 of `b`: the later ones move down by those before.
+    selection.remove_marks(&[mark(a, 1), mark(a, 2), mark(b, 0)]);
+    assert_eq!(
+        selection.marks(),
+        [mark(a, 0), mark(a, 1), mark(a, 3), mark(b, 0)]
+    );
     selection.clear_marks();
     assert_eq!(selection.marks(), []);
     assert_eq!(selection.objects(), [NodeId(1)]);

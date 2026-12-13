@@ -62,6 +62,19 @@ pub enum MarkSide {
     Outside,
 }
 
+impl MarkSide {
+    /// The next side, as V cycles them: across, left, right, across again. Inside and outside,
+    /// which tell the fill's side, go back across.
+    #[must_use]
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Center => Self::Left,
+            Self::Left => Self::Right,
+            Self::Right | Self::Inside | Self::Outside => Self::Center,
+        }
+    }
+}
+
 /// How an object relates to the curve.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MarkBend {

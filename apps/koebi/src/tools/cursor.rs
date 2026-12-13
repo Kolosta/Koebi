@@ -194,6 +194,7 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
         | Drag::Move { .. }
         | Drag::Shape(_)
         | Drag::Pen(_)
-        | Drag::Freehand(_) => None,
+        | Drag::Freehand(_)
+        | Drag::Slide(_) => None,
     }
 }
