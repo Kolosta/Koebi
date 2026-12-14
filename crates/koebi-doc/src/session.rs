@@ -11,6 +11,9 @@
 //!   transaction of a gesture in progress: only that editor ([`Owner`]) edits until it
 //!   commits or cancels. Every other change waits, so that another editor's keys or clicks
 //!   never reach a gesture that is not theirs.
+//! - **The clipboard** ([`Clipboard`]): what was copied, shared by every editor and kept when
+//!   another document opens. One session edits one document: copies between documents open at
+//!   once would need a clipboard of the application.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
@@ -18,6 +21,7 @@
 use koebi_core::LinearRgba;
 use koebi_geom::Point;
 
+use crate::clipboard::Clipboard;
 use crate::document::Document;
 use crate::graph::NodeId;
 use crate::instanced::StampMode;
@@ -711,6 +715,8 @@ pub struct Session {
     context: EditContext,
     /// The editor whose gesture's transaction is open.
     owner: Option<Owner>,
+    /// What was copied, kept when another document opens.
+    clipboard: Clipboard,
 }
 
 impl Session {
@@ -720,6 +726,7 @@ impl Session {
             document,
             context: EditContext::default(),
             owner: None,
+            clipboard: Clipboard::default(),
         }
     }
 
@@ -729,7 +736,7 @@ impl Session {
     }
 
     /// Takes `document`'s place: a new or opened document. A gesture in progress ends,
-    /// reverted; the context stays.
+    /// reverted; the context and the clipboard stay.
     pub fn replace(&mut self, document: Document) -> Document {
         self.document.cancel();
         self.owner = None;
@@ -744,6 +751,16 @@ impl Session {
     /// The edit context, to change a setting.
     pub const fn context_mut(&mut self) -> &mut EditContext {
         &mut self.context
+    }
+
+    /// What was copied, to paste in this document or the next.
+    pub const fn clipboard(&self) -> &Clipboard {
+        &self.clipboard
+    }
+
+    /// What was copied, to copy something else.
+    pub const fn clipboard_mut(&mut self) -> &mut Clipboard {
+        &mut self.clipboard
     }
 
     /// The mode.

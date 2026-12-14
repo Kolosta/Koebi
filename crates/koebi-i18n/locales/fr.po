@@ -153,6 +153,10 @@ msgid "Mark Tool"
 msgstr "Outil Marque"
 
 #: apps/koebi/src/actions.rs
+msgid "Mark Tool, while pasting marks"
+msgstr "Outil Marque, pendant le collage de marques"
+
+#: apps/koebi/src/actions.rs
 msgid "Pen, while drawing a curve"
 msgstr "Plume, pendant le tracé d'une courbe"
 
@@ -4038,6 +4042,56 @@ msgstr "Courbe"
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"
 msgstr "Tracer une courbe à main levée"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Copy Marks"
+msgstr "Copier les marques"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid ""
+"Copies the selected marks, with how far apart they lie along "
+"their lines, to paste them on any line."
+msgstr ""
+"Copie les marques sélectionnées, avec leur écart le long de "
+"leurs lignes, pour les coller sur n'importe quelle ligne."
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Paste Marks"
+msgstr "Coller les marques"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid ""
+"Shows the marks copied on the line nearest the pointer, keeping "
+"their spacing, until a click pastes them there."
+msgstr ""
+"Montre les marques copiées sur la ligne la plus proche du pointeur, "
+"en gardant leur écart, jusqu'à ce qu'un clic les y colle."
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Paste Here"
+msgstr "Coller ici"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Pastes the marks where they show, on the line nearest the pointer."
+msgstr ""
+"Colle les marques là où elles apparaissent, sur la ligne la "
+"plus proche du pointeur."
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Confirm Paste"
+msgstr "Confirmer le collage"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Pastes the marks where they show, as a click does."
+msgstr "Colle les marques là où elles apparaissent, comme un clic."
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Cancel Paste"
+msgstr "Annuler le collage"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Stops pasting the marks copied, pasting none."
+msgstr "Arrête de coller les marques copiées, sans en coller aucune."
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Clicks place marks on the stroked lines and pick them: the Mark tool."

@@ -397,6 +397,8 @@ Each click, slide, box and key is one undo step, the selection with it (`koebi_d
 | G | Slide Marks | slides the selected marks along their lines with the pointer, the one nearest it following it; a distance typed, in millimeters, slides them that far |
 | R | Rotate Marks | turns each selected mark's objects about its point, by the pointer's turn about the marks' middle; degrees typed |
 | S | Scale Marks | scales their objects along the line (X) and across it (Y), by the pointer's distance to the marks' middle; factors typed, Tab going from one to the other |
+| Ctrl+C | Copy Marks | copies the selected marks, with how far apart they lie along their lines |
+| Ctrl+V | Paste Marks | shows the marks copied on the line nearest the pointer until a click pastes them there |
 
 G, R and S are modal like the selection's transforms ([Transforms](#transforms)) and share
 their code (`editors/viewport/modal/`, the marks' in `marks.rs`): Shift slows the pointer to a
@@ -407,6 +409,26 @@ side of its line: an object on the left or the center shows mirrored, so its rot
 other way (`koebi_doc::marks::mirrored`). The objects at a gap's ends turn and scale with it.
 Until the pointer moves, G leaves the marks exactly where they were. No redo panel follows
 these transforms.
+
+Ctrl+C keeps the selected marks in the session's clipboard (`koebi_doc::clipboard`), each with
+how far it lies, in the world, after the first mark of its contour: the one least far along an
+open contour; around a closed one, the one after the widest gap between two marks, so that marks
+on either side of its start stay together. Marks copied from several contours each keep their
+spacing from their own first. Another document pastes them too.
+
+Ctrl+V then shows them see-through on the stroked line nearest the pointer, at any distance
+(`line_marks/paste.rs`): the first where the line passes nearest the pointer, the others as far
+after it as they were, stopped at the ends of an open contour and around a closed one. Each
+keeps its phase, side and objects. While pasting, the paste's own context applies over the
+canvas (`tool.mark.pasting`, `tools/mark/paste.rs`):
+
+- a click (*Paste Here*) or Enter (*Confirm Paste*) pastes them there as one undo step, selected
+  alone (`koebi_doc::ops::add_marks`);
+- Escape or the right button stop pasting;
+- the canvas's menus and transforms wait, as while the Pen draws;
+- a click while another editor's gesture runs pastes nothing, and the paste goes on;
+- the marks follow the lines when they change under a still pointer, as after an undo;
+- leaving the mode ends the paste.
 
 ## Snapping
 

@@ -843,11 +843,11 @@ pub(crate) fn show(
         // The zone tool, while it runs, takes the canvas's gestures.
         let mut tool = core::mem::take(&mut view.zone);
         let mut chosen = None;
-        // A curve being drawn takes the right button and Shift+A's menu does nothing meanwhile:
-        // the canvas's menus wait for it to end.
-        let drawing = matches!(
+        // A curve being drawn, or marks being pasted, hold the canvas: they take the right
+        // button, and its menus and transforms wait for them to end.
+        let held = matches!(
             view.tools.drag,
-            Some(tools::Drag::Pen(_) | tools::Drag::Freehand(_))
+            Some(tools::Drag::Pen(_) | tools::Drag::Freehand(_) | tools::Drag::Paste(_))
         );
         // Tab: Edit mode over the selected paths, or back to Object mode.
         if ui.triggered(&TOGGLE_EDIT_MODE) {
@@ -916,7 +916,7 @@ pub(crate) fn show(
                     handle_input(ui, rect, area, view, &style, framed);
                     snap(ui, area, palette_rect, view, &style, &mut shown);
                     // Shift+A opens the Add menu where the pointer is.
-                    if !drawing
+                    if !held
                         && ui.triggered(&add::ADD)
                         && let Some(pointer) = ui
                             .pointer()
@@ -929,11 +929,12 @@ pub(crate) fn show(
                         names: &view.pages.names,
                     };
                     // Shift+G, V, M and X open their mode's menus where the pointer is.
-                    if !drawing {
+                    if !held {
                         view.context.open_keyed(ui, area, blocked);
+                        // A transform takes its keys from the frame it starts.
+                        view.modal =
+                            start_transform(ui, area, blocked, &view.lines, &mut shown, maps);
                     }
-                    // A transform takes its keys from the frame it starts.
-                    view.modal = start_transform(ui, area, blocked, &view.lines, &mut shown, maps);
                     if let Some(modal) = &mut view.modal {
                         // What the tool aimed at no longer shows: the transform has the pointer.
                         view.tools.aimed_mark = None;
@@ -1044,7 +1045,7 @@ pub(crate) fn show(
                 palette: palette_rect,
                 names: &view.pages.names,
             };
-            if !drawing {
+            if !held {
                 view.context.open(ui, area, blocked, &tool);
             }
             chosen = context::show(ui, id, view, &mut tool, &style, &mut shown);

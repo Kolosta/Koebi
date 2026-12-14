@@ -1,6 +1,6 @@
 //! The Curve tool in Edit mode over a viewport: curves drawn into the path edited, going on
 //! from an open end, branching from a point or apart; circles and curves drawn by hand into it
-//! too.
+//! too; the canvas's transforms wait while a curve is drawn.
 
 use koebi_core::Vec2;
 use koebi_core::input::{Key, MouseButton};
@@ -10,6 +10,7 @@ use koebi_geom::{Path, Point};
 
 use super::edit_mode::{POINTS, at, click_on, edited, element, tab};
 use super::{Harness, Offscreen, assert_golden, drag_to, same_point};
+use crate::tools;
 
 /// A viewport in Edit mode over the curve, the Curve tool chosen in its `variant`.
 fn pen(variant: &'static str) -> (Harness, NodeId) {
@@ -70,6 +71,30 @@ fn the_pen_goes_on_from_either_end_and_keeps_the_last_point_active() {
     harness.press(Key::Escape);
     harness.frame();
     assert_eq!(path(&harness, curve).subpaths[0].anchors, anchors);
+}
+
+#[test]
+fn g_r_and_s_wait_while_the_pen_draws_and_enter_keeps_the_curve_as_one_step() {
+    let (mut harness, curve) = pen("bezier");
+    let steps = harness.session.document().undo_labels().count();
+    click_on(&mut harness, POINTS[2]);
+    click_on(&mut harness, Point::new(220.0, 140.0));
+    // The new point is selected, yet no transform starts: the curve is still being drawn.
+    for key in [Key::G, Key::R, Key::S] {
+        harness.press(key);
+        harness.frame();
+        assert!(harness.view.modal.is_none(), "{key:?} started a transform");
+        assert!(
+            matches!(harness.view.tools.drag, Some(tools::Drag::Pen(_))),
+            "{key:?} ended the curve"
+        );
+    }
+    assert_eq!(harness.session.document().undo_labels().count(), steps);
+    enter(&mut harness);
+    assert_eq!(path(&harness, curve).subpaths[0].anchors.len(), 4);
+    let labels: Vec<&str> = harness.session.document().undo_labels().collect();
+    assert_eq!(labels.len(), steps + 1);
+    assert_eq!(labels.last(), Some(&"Draw Bézier curve"));
 }
 
 #[test]

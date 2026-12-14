@@ -157,7 +157,7 @@ pub(crate) static GROUPS: [&ActionGroup; 26] = [
 /// Where the contexts of the shortcuts lie, for the shortcut editor and its conflicts: the
 /// window holds the workspace, which holds the editors; lists lie in any zone. Menus, fields
 /// being edited and operations take the whole input while they last: they never meet a zone.
-pub(crate) static CONTEXTS: [ContextInfo; 23] = [
+pub(crate) static CONTEXTS: [ContextInfo; 24] = [
     ContextInfo {
         context: APP,
         label: n_!("Application"),
@@ -212,6 +212,11 @@ pub(crate) static CONTEXTS: [ContextInfo; 23] = [
         context: crate::tools::mark::MARK_CONTEXT,
         label: n_!("Mark Tool"),
         within: Within::Zone(crate::editors::viewport::LINE_MARK_MODE),
+    },
+    ContextInfo {
+        context: crate::tools::mark::PASTING,
+        label: n_!("Mark Tool, while pasting marks"),
+        within: Within::Zone(crate::tools::mark::MARK_CONTEXT),
     },
     // Over the canvas of the viewport drawing, inside the tool's zone, whichever the mode.
     ContextInfo {

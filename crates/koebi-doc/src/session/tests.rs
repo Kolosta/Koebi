@@ -284,9 +284,14 @@ fn one_shot_changes_commit_or_revert() {
 }
 
 #[test]
-fn a_new_document_ends_the_gesture_and_keeps_the_context() {
+fn a_new_document_ends_the_gesture_and_keeps_the_context_and_the_clipboard() {
     let (mut session, a, _) = session();
     session.context_mut().pivot = Pivot::Cursor;
+    let copied = crate::clipboard::CopiedMark {
+        mark: StrokeMark::default(),
+        after: 0.0,
+    };
+    session.clipboard_mut().copy_marks(vec![copied.clone()]);
     session.begin(LEFT, "Move").unwrap();
     ops::add_fill(session.gesture(LEFT).unwrap(), a).unwrap();
     let (fresh, _) = ops::new_document().unwrap();
@@ -294,6 +299,7 @@ fn a_new_document_ends_the_gesture_and_keeps_the_context() {
     assert_eq!(session.owner(), None);
     assert_eq!(session.document(), &fresh);
     assert_eq!(session.context().pivot, Pivot::Cursor);
+    assert_eq!(session.clipboard().marks(), [copied]);
     // The gesture was reverted in the document that left.
     assert!(!old.is_open());
     assert!(old.undo_labels().next().is_none());

@@ -886,6 +886,36 @@ pub fn add_mark(doc: &mut Document, stroke: NodeId, mark: StrokeMark) -> Result<
     Ok(MarkRef { stroke, index })
 }
 
+/// Adds `added` after the marks of stroke `stroke`, in order: one step, none when `added` is
+/// empty. The marks added.
+///
+/// # Errors
+///
+/// When `stroke` is no stroke, would hold more marks than can be told apart, or the edit fails.
+pub fn add_marks(
+    doc: &mut Document,
+    stroke: NodeId,
+    added: impl IntoIterator<Item = StrokeMark>,
+) -> Result<Vec<MarkRef>, OpError> {
+    let marks = &stroke_settings(doc, stroke)
+        .ok_or(OpError::WrongKind(stroke))?
+        .marks;
+    let first = marks.len();
+    let mut marks = marks.clone();
+    marks.extend(added);
+    if marks.len() == first {
+        return Ok(Vec::new());
+    }
+    let refs = (first..marks.len())
+        .map(|index| {
+            let index = u32::try_from(index).map_err(|_| OpError::Full(stroke))?;
+            Ok(MarkRef { stroke, index })
+        })
+        .collect::<Result<Vec<_>, OpError>>()?;
+    set_marks(doc, stroke, marks)?;
+    Ok(refs)
+}
+
 /// Changes each of `marks` with `change`, given the mark and its settings: one step, the strokes
 /// whose marks stay as they were left untouched. Marks no longer there are passed over; each
 /// must be listed once. How many marks changed.
