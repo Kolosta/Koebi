@@ -145,6 +145,10 @@ msgid "Mark Tool"
 msgstr "マークツール"
 
 #: apps/koebi/src/actions.rs
+msgid "Mark Tool, while pasting marks"
+msgstr "マークツール（マークを貼り付けている間）"
+
+#: apps/koebi/src/actions.rs
 msgid "Pen, while drawing a curve"
 msgstr "ペン（カーブを描いている間）"
 
@@ -3780,6 +3784,50 @@ msgstr "カーブ"
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"
 msgstr "フリーハンドのカーブを描く"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Copy Marks"
+msgstr "マークをコピー"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid ""
+"Copies the selected marks, with how far apart they lie along "
+"their lines, to paste them on any line."
+msgstr "選択したマークを、ライン沿いの間隔ごとコピーし、どのラインにも貼り付けられるようにします。"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Paste Marks"
+msgstr "マークを貼り付け"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid ""
+"Shows the marks copied on the line nearest the pointer, keeping "
+"their spacing, until a click pastes them there."
+msgstr "コピーしたマークを、間隔を保ったままポインターに最も近いラインに表示し、クリックでそこに貼り付けます。"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Paste Here"
+msgstr "ここに貼り付け"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Pastes the marks where they show, on the line nearest the pointer."
+msgstr "ポインターに最も近いライン上の、表示されている位置にマークを貼り付けます。"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Confirm Paste"
+msgstr "貼り付けを確定"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Pastes the marks where they show, as a click does."
+msgstr "表示されている位置にマークを貼り付けます（クリックと同じ）。"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Cancel Paste"
+msgstr "貼り付けをキャンセル"
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Stops pasting the marks copied, pasting none."
+msgstr "コピーしたマークの貼り付けをやめ、何も貼り付けません。"
 
 #: apps/koebi/src/tools/mark.rs
 msgid "Clicks place marks on the stroked lines and pick them: the Mark tool."

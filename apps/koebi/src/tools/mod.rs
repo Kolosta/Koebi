@@ -52,7 +52,7 @@ use koebi_workspace::EditorId;
 use crate::canvas::{CanvasViews, Picked};
 use crate::cursor_2d::{Placing, Turning};
 use crate::elements::{AnchorStyle, Edited, Target};
-use crate::line_marks::{Aimed, LineMarkStyle, Lines, Slide};
+use crate::line_marks::{Aimed, LineMarkStyle, Lines, Paste, Slide};
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
 
@@ -271,6 +271,8 @@ pub(crate) enum Drag {
     Freehand(Box<freehand::Freehand>),
     /// A slide of the selected marks along their lines, in Line Mark mode.
     Slide(Box<Slide>),
+    /// A paste of the marks copied, following the pointer until a click, in Line Mark mode.
+    Paste(Box<Paste>),
 }
 
 /// Every tool, in palette order.
@@ -340,8 +342,8 @@ pub(crate) fn set_option(session: &mut Session, option: &ToolOption, on: bool) {
 }
 
 /// Ends what another tool than `current` left in `memory`: a curve its pen was drawing is kept,
-/// as Enter keeps it; a slide of marks is put back. Other drags hold the pointer, so the tool
-/// cannot change during them.
+/// as Enter keeps it; a slide of marks is put back; a paste of marks ends, pasting nothing.
+/// Other drags hold the pointer, so the tool cannot change during them.
 pub(crate) fn settle(
     current: &dyn Tool,
     memory: &mut ToolMemory,
@@ -351,7 +353,7 @@ pub(crate) fn settle(
     let tool = match &memory.drag {
         Some(Drag::Pen(pen)) => pen.tool(),
         Some(Drag::Freehand(free)) => free.tool(),
-        Some(Drag::Slide(_)) => mark::MARK_TOOL.id(),
+        Some(Drag::Slide(_) | Drag::Paste(_)) => mark::MARK_TOOL.id(),
         _ => return,
     };
     if tool == current.id() {

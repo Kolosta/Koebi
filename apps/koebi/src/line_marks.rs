@@ -36,9 +36,12 @@ use koebi_geom::{Affine, Contour, Contours, Point, Segment, Vector};
 use koebi_tokens::component;
 
 mod draw;
+mod paste;
 mod slide;
+mod track;
 
 pub(crate) use draw::draw_ghost;
+pub(crate) use paste::Paste;
 pub(crate) use slide::Slide;
 
 /// How Line Mark mode draws and aims, from the design tokens.
@@ -260,6 +263,8 @@ pub(crate) struct Lines {
     made: Option<(u64, u64)>,
     /// The revisions of the programs the lines were read from.
     programs: Vec<u64>,
+    /// How many times the lines or the marks were gathered again.
+    changes: u64,
     stroked: Vec<Line>,
     handles: Vec<Handle>,
 }
@@ -279,6 +284,7 @@ impl Lines {
         if made == self.made && same_programs {
             return;
         }
+        self.changes = self.changes.wrapping_add(1);
         self.made = made;
         if made.is_none() {
             self.programs.clear();
@@ -293,6 +299,12 @@ impl Lines {
             self.gather(document, pages);
         }
         self.mark(document);
+    }
+
+    /// How many times the lines or the marks were gathered again: what was read from them
+    /// stays true while it stays the same.
+    pub(crate) fn changes(&self) -> u64 {
+        self.changes
     }
 
     /// Gathers the lines `pages` stroke in document units, of the objects one can select, each
@@ -381,9 +393,16 @@ impl Lines {
     /// pixels. `to_world` maps the area into the world.
     fn aim(&self, to_world: &dyn Fn(Vec2) -> Point, pointer: Vec2, reach: f32) -> Option<Aim> {
         let point = to_world(pointer);
-        let mut nearest = (to_world(pointer + Vec2::new(reach, 0.0)) - point).length();
+        let reach = (to_world(pointer + Vec2::new(reach, 0.0)) - point).length();
+        self.nearest(point, reach).map(|(_, aim)| aim)
+    }
+
+    /// The point of the stroked lines nearest to `point` (in the world) within `reach`, at any
+    /// distance when it is infinite, and its line, an index among the lines.
+    fn nearest(&self, point: Point, reach: f64) -> Option<(usize, Aim)> {
+        let mut nearest = reach;
         let mut best = None;
-        for line in &self.stroked {
+        for (number, line) in self.stroked.iter().enumerate() {
             // Farther than the nearest so far: none of it can be nearer.
             if line.stroke.is_none() || !line.bounds.inflated(nearest).contains(point) {
                 continue;
@@ -399,12 +418,12 @@ impl Lines {
                     let distance = squared.sqrt();
                     if distance <= nearest {
                         nearest = distance;
-                        best = Some((line, contour, index, t));
+                        best = Some((number, line, contour, index, t));
                     }
                 }
             }
         }
-        let (line, contour, index, t) = best?;
+        let (number, line, contour, index, t) = best?;
         let segment = line.curves.contours().get(contour)?.segments().get(index)?;
         let start = line.contours.get(contour)?.starts.get(index)?;
         // Measured in the object's space, as evaluation places marks.
@@ -415,7 +434,7 @@ impl Lines {
             .derivative(t)
             .normalized()
             .unwrap_or(Vector::new(1.0, 0.0));
-        Some(Aim {
+        let aim = Aim {
             object: line.object,
             stroke: line.stroke?,
             contour,
@@ -426,7 +445,8 @@ impl Lines {
             },
             point: segment.eval(t),
             tangent,
-        })
+        };
+        Some((number, aim))
     }
 
     /// What lies under `pointer` (a point of the area): the mark whose handle is nearest within

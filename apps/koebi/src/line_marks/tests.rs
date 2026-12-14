@@ -1,4 +1,5 @@
 use koebi_doc::Selection;
+use koebi_doc::clipboard::CopiedMark;
 use koebi_doc::eval::Evaluator;
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::{DefaultStroke, NewMark};
@@ -263,9 +264,9 @@ fn a_slide_takes_the_grabbed_mark_to_the_pointer_and_the_others_as_far_in_the_wo
     assert_eq!(slide.share(MarkRef { stroke, index: 5 }), None);
 }
 
-#[test]
-fn around_a_closed_contour_a_slide_goes_on_past_its_start() {
-    // A square 40 around, its marks at its start and halfway.
+/// A stroked square 40 around, its marks `marks`, in Line Mark mode; its stroke and the
+/// programs.
+fn square(marks: Vec<StrokeMark>) -> (Session, NodeId, Vec<Arc<Program>>) {
     let (mut document, page) = ops::new_document().unwrap();
     let square = ops::add_shape(
         &mut document,
@@ -279,12 +280,18 @@ fn around_a_closed_contour_a_slide_goes_on_past_its_start() {
     };
     ops::set_stroke(&mut document, square, Some(stroke)).unwrap();
     let top = ops::mark_strokes(&document, square).last().unwrap();
-    let ticks = vec![NewMark::tick(0, 0.0), NewMark::tick(0, 0.5)];
-    ops::set_marks(&mut document, top, ticks).unwrap();
+    ops::set_marks(&mut document, top, marks).unwrap();
     let mut evaluator = Evaluator::new();
     let pages = evaluator.programs(&document).to_vec();
     let mut session = Session::new(document);
     session.set_mode(Mode::LineMark).unwrap();
+    (session, top, pages)
+}
+
+#[test]
+fn around_a_closed_contour_a_slide_goes_on_past_its_start() {
+    // A square 40 around, its marks at its start and halfway.
+    let (session, top, pages) = square(vec![NewMark::tick(0, 0.0), NewMark::tick(0, 0.5)]);
     let mut lines = Lines::default();
     lines.refresh(&session, 0, &pages);
     let (start, half) = (
@@ -461,4 +468,180 @@ fn objects_show_mirrored_by_their_side_or_by_their_line_placed_mirrored_not_both
     let flipped_pages = evaluator.programs(session.document()).to_vec();
     lines.refresh(&session, 0, &flipped_pages);
     assert_eq!(mirrored(&lines, &settings(&session)), [false]);
+}
+
+#[test]
+fn a_copy_keeps_how_far_after_the_first_each_selected_mark_lies_in_the_world() {
+    // The scaled L: 30 along x, then 10 up, in the world; both legs 10 long in its own space.
+    let (mut session, stroke, pages) = scaled_l();
+    let placed = vec![
+        NewMark::tick(0, 0.1),
+        NewMark::default().mark(0, 0.5),
+        NewMark::tick(0, 0.75),
+    ];
+    session
+        .run("Set marks", |document| {
+            ops::set_marks(document, stroke, placed)
+        })
+        .unwrap();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let mut selection = Selection::default();
+    assert_eq!(lines.copied(&selection, session.document()), []);
+    // The corner mark lies 30 along in the world, the last 35: it is copied 5 after the first.
+    // A mark that does not show is not copied.
+    for index in [2, 7, 1] {
+        selection.select_mark(MarkRef { stroke, index });
+    }
+    let copied = lines.copied(&selection, session.document());
+    let marks = &ops::stroke_settings(session.document(), stroke)
+        .unwrap()
+        .marks;
+    assert_eq!(copied.len(), 2, "{copied:?}");
+    assert_eq!((&copied[0].mark, &copied[1].mark), (&marks[1], &marks[2]));
+    assert_after(&copied, &[0.0, 5.0]);
+}
+
+/// Asserts that the marks `copied` lie `after` the first of their contour, in the world.
+#[track_caller]
+fn assert_after(copied: &[CopiedMark], after: &[f64]) {
+    let got: Vec<f64> = copied.iter().map(|copied| copied.after).collect();
+    assert_eq!(got.len(), after.len(), "{got:?} is not {after:?}");
+    for (got_one, want) in got.iter().zip(after) {
+        assert!((got_one - want).abs() < 1e-9, "{got:?} is not {after:?}");
+    }
+}
+
+#[test]
+fn around_a_closed_contour_a_copy_starts_after_the_widest_gap_between_its_marks() {
+    // A square 40 around: marks 2 after its start, halfway, and 2 before its start.
+    let ticks = [0.05, 0.5, 0.95]
+        .map(|share| NewMark::tick(0, share))
+        .to_vec();
+    let (session, stroke, pages) = square(ticks);
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let copy = |indices: &[u32]| {
+        let mut selection = Selection::default();
+        for &index in indices {
+            selection.select_mark(MarkRef { stroke, index });
+        }
+        lines.copied(&selection, session.document())
+    };
+    // On either side of the start, 4 apart across it: the one before the start comes first.
+    assert_after(&copy(&[0, 2]), &[4.0, 0.0]);
+    // All three: the widest gaps lie on either side of the middle one, the first of them
+    // before it; the marks keep their spacing around the contour.
+    assert_after(&copy(&[0, 1, 2]), &[22.0, 0.0, 18.0]);
+    // Evenly spread, the marks start where the contour does.
+    let quarters = [0.0, 0.25, 0.5, 0.75]
+        .map(|share| NewMark::tick(0, share))
+        .to_vec();
+    let (session, stroke, pages) = square(quarters);
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    let mut selection = Selection::default();
+    for index in 0..4 {
+        selection.select_mark(MarkRef { stroke, index });
+    }
+    let copied = lines.copied(&selection, session.document());
+    assert_after(&copied, &[0.0, 10.0, 20.0, 30.0]);
+}
+
+/// Asserts that `paste` would add marks to `stroke` at `shares` of its contour's length.
+#[track_caller]
+fn assert_laid(paste: &Paste, lines: &Lines, stroke: NodeId, shares: &[f64]) {
+    let (on, laid) = paste.marks(lines).unwrap();
+    assert_eq!(on, stroke);
+    let at: Vec<f64> = laid.iter().map(|mark| mark.at).collect();
+    assert_eq!(at.len(), shares.len());
+    for (at, share) in at.iter().zip(shares) {
+        assert!((at - share).abs() < 1e-9, "{at:?} is not {shares:?}");
+    }
+}
+
+#[test]
+fn a_paste_lays_the_first_mark_nearest_the_pointer_at_any_distance_and_the_others_as_far() {
+    let (mut session, stroke, pages) = scaled_l();
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    assert_eq!(Paste::new(&[]), None);
+    let (dash, circle) = (NewMark::tick(0, 0.9), NewMark::default().mark(0, 0.9));
+    let copied = [
+        CopiedMark {
+            mark: dash.clone(),
+            after: 0.0,
+        },
+        CopiedMark {
+            mark: circle.clone(),
+            after: 12.0,
+        },
+    ];
+    let mut paste = Paste::new(&copied).unwrap();
+    assert_eq!((paste.aimed(), paste.marks(&lines)), (None, None));
+    // 50 below the first leg, 3 along it in the world, a tenth of it in its own space: the
+    // first mark goes there, the other 12 farther, at 15 in the world, halfway along the leg.
+    assert!(paste.aim(&lines, Point::new(3.0, -50.0)));
+    assert_eq!(
+        paste.aimed().map(|aim| aim.point),
+        Some(Point::new(3.0, 0.0))
+    );
+    assert_laid(&paste, &lines, stroke, &[0.05, 0.25]);
+    // Each keeps all but where it lies.
+    let (_, laid) = paste.marks(&lines).unwrap();
+    let anywhere = |mark: &StrokeMark| StrokeMark {
+        at: 0.0,
+        ..mark.clone()
+    };
+    assert_eq!(anywhere(&laid[0]), anywhere(&dash));
+    assert_eq!(anywhere(&laid[1]), anywhere(&circle));
+    // The same pointer lays nothing again; one nowhere neither.
+    assert!(!paste.aim(&lines, Point::new(3.0, -50.0)));
+    assert!(!paste.aim(&lines, Point::new(f64::NAN, 0.0)));
+    // Near the end of the open line, the other stops there.
+    assert!(paste.aim(&lines, Point::new(28.0, -1.0)));
+    assert_laid(&paste, &lines, stroke, &[28.0 / 60.0, 1.0]);
+    // Along the same line, nothing is measured again: nothing is allocated.
+    let (count, moved) = koebi_testkit::allocations(|| paste.aim(&lines, Point::new(9.0, -2.0)));
+    assert!(moved);
+    assert_eq!(count, 0);
+    assert_laid(&paste, &lines, stroke, &[0.15, 0.35]);
+    // The lines gathered again, the same pointer lays the marks again, where the line went.
+    let object = lines.stroked[0].object;
+    session
+        .run("Move", |document| {
+            ops::set_location(document, object, Vector::new(0.0, 40.0))
+        })
+        .unwrap();
+    let moved = Evaluator::new().programs(session.document()).to_vec();
+    lines.refresh(&session, 0, &moved);
+    // What was laid over the lines before they changed pastes nothing.
+    assert_eq!(paste.marks(&lines), None);
+    assert!(paste.aim(&lines, Point::new(9.0, -2.0)));
+    assert_laid(&paste, &lines, stroke, &[0.15, 0.35]);
+    assert_eq!(
+        paste.aimed().map(|aim| aim.point),
+        Some(Point::new(9.0, 40.0))
+    );
+    // No line to aim at: nothing to paste.
+    session.set_mode(Mode::Object).unwrap();
+    lines.refresh(&session, 0, &moved);
+    assert!(paste.aim(&lines, Point::new(9.0, -2.0)));
+    assert_eq!((paste.aimed(), paste.marks(&lines)), (None, None));
+}
+
+#[test]
+fn around_a_closed_contour_a_paste_goes_on_past_its_start() {
+    let (session, stroke, pages) = square(Vec::new());
+    let mut lines = Lines::default();
+    lines.refresh(&session, 0, &pages);
+    // Three quarters of the way around after the first mark.
+    let copied = [0.0, 30.0].map(|after| CopiedMark {
+        mark: NewMark::tick(0, 0.0),
+        after,
+    });
+    let mut paste = Paste::new(&copied).unwrap();
+    let (at, _) = lines.stroked[0].place(0, 0.625).unwrap();
+    assert!(paste.aim(&lines, at));
+    assert_laid(&paste, &lines, stroke, &[0.625, 0.375]);
 }

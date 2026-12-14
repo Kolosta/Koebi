@@ -1055,3 +1055,44 @@ fn marks_are_added_changed_and_deleted_one_step_each_the_selection_following() {
         [MarkSide::Center; 3]
     );
 }
+
+#[test]
+fn marks_are_added_together_in_one_step_after_the_others() {
+    use koebi_doc::session::{DefaultStroke, MarkRef, NewMark};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square =
+        ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(20.0, 20.0))).unwrap();
+    let stroke = Some(DefaultStroke {
+        color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        width: 2.0,
+    });
+    ops::set_stroke(&mut doc, square, stroke).unwrap();
+    let top = ops::mark_strokes(&doc, square).last().unwrap();
+    ops::add_mark(&mut doc, top, NewMark::tick(0, 0.1)).unwrap();
+    let steps = doc.undo_labels().count();
+    // Two at once: after the first, in order, one step.
+    let added = ops::add_marks(
+        &mut doc,
+        top,
+        [NewMark::tick(0, 0.7), NewMark::tick(0, 0.4)],
+    )
+    .unwrap();
+    let mark = |index| MarkRef { stroke: top, index };
+    assert_eq!(added, [mark(1), mark(2)]);
+    let shares = |doc: &Document| -> Vec<f64> {
+        let marks = &ops::stroke_settings(doc, top).unwrap().marks;
+        marks.iter().map(|mark| mark.at).collect()
+    };
+    assert_eq!(shares(&doc), [0.1, 0.7, 0.4]);
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    round_trip(&mut doc);
+    assert!(doc.undo());
+    assert_eq!(shares(&doc), [0.1]);
+    assert!(doc.redo());
+    // None: no step; on what is no stroke, an error.
+    assert_eq!(ops::add_marks(&mut doc, top, []).unwrap(), []);
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    assert!(ops::add_marks(&mut doc, square, [NewMark::tick(0, 0.5)]).is_err());
+}

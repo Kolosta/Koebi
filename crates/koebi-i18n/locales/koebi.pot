@@ -145,6 +145,10 @@ msgid "Mark Tool"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+msgid "Mark Tool, while pasting marks"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 msgid "Pen, while drawing a curve"
 msgstr ""
 
@@ -3765,6 +3769,50 @@ msgstr ""
 
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Copy Marks"
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid ""
+"Copies the selected marks, with how far apart they lie along "
+"their lines, to paste them on any line."
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Paste Marks"
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid ""
+"Shows the marks copied on the line nearest the pointer, keeping "
+"their spacing, until a click pastes them there."
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Paste Here"
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Pastes the marks where they show, on the line nearest the pointer."
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Confirm Paste"
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Pastes the marks where they show, as a click does."
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Cancel Paste"
+msgstr ""
+
+#: apps/koebi/src/tools/mark/paste.rs
+msgid "Stops pasting the marks copied, pasting none."
 msgstr ""
 
 #: apps/koebi/src/tools/mark.rs

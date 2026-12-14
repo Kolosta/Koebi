@@ -260,7 +260,8 @@ impl Tool for SelectTool {
                 | Drag::Shape(_)
                 | Drag::Pen(_)
                 | Drag::Freehand(_)
-                | Drag::Slide(_),
+                | Drag::Slide(_)
+                | Drag::Paste(_),
             )
             | None => {}
         }
@@ -456,7 +457,8 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
         | Drag::Shape(_)
         | Drag::Pen(_)
         | Drag::Freehand(_)
-        | Drag::Slide(_) => None,
+        | Drag::Slide(_)
+        | Drag::Paste(_) => None,
     }
 }
 

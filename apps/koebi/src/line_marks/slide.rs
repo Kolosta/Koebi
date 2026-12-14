@@ -9,120 +9,16 @@
 //!   marks move, and each mark slides from where it began, never from where the last frame left
 //!   it.
 
-use std::sync::Arc;
-
 use koebi_core::Vec2;
 use koebi_doc::marks::MarkPhase;
 use koebi_doc::ops::{self, OpError};
 use koebi_doc::session::MarkRef;
 use koebi_doc::{Document, Selection};
-use koebi_geom::{Affine, Contour, Contours, Point, Segment, Vector};
+use koebi_geom::{Point, Vector};
 use koebi_render::Scene;
 
-use super::{Line, LineMarkStyle, Lines, draw_ghost, locate};
-
-/// A contour marks slide along, measured in its object's space and in the world.
-#[derive(Clone, Debug, PartialEq)]
-struct Track {
-    /// The line's contours, in the world.
-    curves: Arc<Contours>,
-    contour: usize,
-    /// The map from the world into the object's space.
-    local: Affine,
-    /// Where each segment starts along the contour in the object's space, then its length.
-    own: Vec<f64>,
-    /// The same, in the world.
-    world: Vec<f64>,
-    closed: bool,
-}
-
-impl Track {
-    /// Contour `contour` of `line`; `None` when it has no such contour.
-    fn new(line: &Line, contour: usize) -> Option<Self> {
-        let curve = line.curves.contours().get(contour)?;
-        let own = line.contours.get(contour)?.starts.clone();
-        let mut world = Vec::with_capacity(own.len());
-        let mut length = 0.0;
-        world.push(length);
-        for segment in curve.segments() {
-            length += segment.arc_length();
-            world.push(length);
-        }
-        Some(Self {
-            curves: Arc::clone(&line.curves),
-            contour,
-            local: line.local,
-            own,
-            world,
-            closed: curve.is_closed(),
-        })
-    }
-
-    /// Its segments, in the world.
-    fn segments(&self) -> &[Segment] {
-        self.curves
-            .contours()
-            .get(self.contour)
-            .map_or(&[], Contour::segments)
-    }
-
-    /// Its length in the world.
-    fn length(&self) -> f64 {
-        self.world.last().copied().unwrap_or(0.0)
-    }
-
-    /// How far along it in the world `share` of its length in the object's space lies.
-    fn along(&self, share: f64) -> Option<f64> {
-        let segments = self.segments();
-        let (index, t) = locate(&self.own, segments, self.local, share)?;
-        let segment = segments.get(index)?;
-        let within = segment.arc_length_between(0.0, t, segment.hull_length() * 1e-9);
-        Some(self.world.get(index)? + within)
-    }
-
-    /// The share of its length in the object's space that lies `along` it in the world.
-    fn share(&self, along: f64) -> f64 {
-        let segments = self.segments();
-        let total = self.own.last().copied().unwrap_or(0.0);
-        let Some(last) = segments.len().checked_sub(1).filter(|_| total > 0.0) else {
-            return 0.0;
-        };
-        let along = along.clamp(0.0, self.length());
-        let index = self
-            .world
-            .get(1..)
-            .map_or(0, |ends| ends.partition_point(|end| *end < along))
-            .min(last);
-        let (Some(segment), Some(start), Some(end), Some(own_start)) = (
-            segments.get(index),
-            self.world.get(index),
-            self.world.get(index + 1),
-            self.own.get(index),
-        ) else {
-            return 0.0;
-        };
-        let t = segment.param_at_length(along - start, (end - start).max(1.0) * 1e-12);
-        let own = segment.transformed(self.local);
-        let length = own_start + own.arc_length_between(0.0, t, own.hull_length() * 1e-9);
-        (length / total).clamp(0.0, 1.0)
-    }
-
-    /// How far along it in the world its point nearest `point` (in the world) lies.
-    fn nearest(&self, point: Point) -> Option<f64> {
-        let segments = self.segments();
-        let (index, t, _) = segments
-            .iter()
-            .enumerate()
-            .map(|(index, segment)| {
-                let (t, squared) = segment.nearest(point);
-                (index, t, squared)
-            })
-            .min_by(|a, b| a.2.total_cmp(&b.2))?;
-        let segment = segments.get(index)?;
-        let within = segment.arc_length_between(0.0, t, segment.hull_length() * 1e-9);
-        Some(self.world.get(index)? + within)
-    }
-}
+use super::track::Track;
+use super::{LineMarkStyle, Lines, draw_ghost};
 
 /// A mark sliding: which, along which track, where it began, and where it lies now.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -265,13 +161,7 @@ impl Slide {
                 mark.share = mark.start;
                 continue;
             }
-            let length = track.length();
-            let along = if track.closed && length > 0.0 {
-                (mark.from + went).rem_euclid(length)
-            } else {
-                (mark.from + went).clamp(0.0, length)
-            };
-            mark.share = track.share(along);
+            mark.share = track.share(track.kept(mark.from + went));
         }
     }
 

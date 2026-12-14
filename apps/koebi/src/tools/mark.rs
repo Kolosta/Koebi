@@ -14,8 +14,10 @@
 //!   the right button puts them back.
 //! - **A drag from elsewhere** draws a box selecting the marks whose handles lie inside it,
 //!   alone; with Shift, added to the selected marks.
+//! - **Ctrl+C and Ctrl+V** copy the selected marks and paste them on any line, keeping their
+//!   spacing, where a click goes ([`paste`]).
 //!
-//! Each click, box and slide is one step of the history, the selection with it.
+//! Each click, box, slide and paste is one step of the history, the selection with it.
 
 use koebi_core::Vec2;
 use koebi_core::input::{ModifierKey, MouseButton};
@@ -32,6 +34,10 @@ use koebi_ui::{IconId, OperationEnd, PointerButton, Ui};
 use super::{CanvasInput, Drag, Press, Tool, draw_box, owner};
 use crate::editors::viewport::LINE_MARK_MODE;
 use crate::line_marks::{self, Aimed, Slide};
+
+mod paste;
+
+pub(crate) use paste::PASTING;
 
 /// The Mark tool's canvas: its keys apply while it is the tool.
 pub(crate) const MARK_CONTEXT: Context = Context::new("tool.mark");
@@ -149,6 +155,11 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &DELETE,
         &DRAG,
         &DRAG_EXTEND,
+        &paste::COPY,
+        &paste::PASTE,
+        &paste::PLACE,
+        &paste::CONFIRM,
+        &paste::CANCEL,
     ],
 };
 
@@ -185,10 +196,21 @@ impl Tool for MarkTool {
     }
 
     fn canvas(&self, ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>) {
-        // A drag in progress takes the pointer until it ends, aiming at nothing meanwhile.
-        if let Some(drag) = canvas.memory.drag.take() {
-            canvas.memory.aimed_mark = None;
-            canvas.memory.drag = dragged(ui, canvas, drag);
+        match canvas.memory.drag.take() {
+            // A paste takes the canvas's input until it ends, aiming at the line it goes on.
+            Some(Drag::Paste(paste)) => {
+                canvas.memory.drag = paste::pasting(ui, canvas, paste, false);
+                return;
+            }
+            // A drag in progress takes the pointer until it ends, aiming at nothing meanwhile.
+            Some(drag) => {
+                canvas.memory.aimed_mark = None;
+                canvas.memory.drag = dragged(ui, canvas, drag);
+                return;
+            }
+            None => {}
+        }
+        if paste::keys(ui, canvas) {
             return;
         }
         let (area, blocked) = (canvas.area, canvas.blocked);
@@ -242,6 +264,10 @@ impl Tool for MarkTool {
         match &canvas.memory.drag {
             Some(Drag::Box { from, to, .. }) => draw_box(ui, &canvas.style, *from, *to),
             Some(Drag::Slide(slide)) => slide.draw(ui.scene(), &to_screen, style),
+            Some(Drag::Paste(paste)) => {
+                paste.draw(ui.scene(), &to_screen, style);
+                return;
+            }
             _ => {}
         }
         let Some(Aimed::Line(aim)) = canvas.memory.aimed_mark else {
@@ -338,18 +364,23 @@ fn select(canvas: &mut CanvasInput<'_>, selection: Selection) {
     }
 }
 
-/// Runs `change` on the document as one step named `label`.
+/// Runs `change` on the document as one step named `label`; what it gave, `None` when it
+/// could not run or failed.
 fn run<T>(
     canvas: &mut CanvasInput<'_>,
     label: &'static str,
     change: impl FnOnce(&mut Document) -> Result<T, OpError>,
-) {
+) -> Option<T> {
     match canvas.session.run(label, change) {
-        Ok(_) => {}
+        Ok(done) => Some(done),
         Err(RunError::Busy(_)) => {
             koebi_core::debug!("a change of marks waits for another editor's gesture");
+            None
         }
-        Err(RunError::Failed(error)) => koebi_core::warn!("the marks could not change: {error:?}"),
+        Err(RunError::Failed(error)) => {
+            koebi_core::warn!("the marks could not change: {error:?}");
+            None
+        }
     }
 }
 
@@ -458,6 +489,8 @@ fn dragged(ui: &mut Ui<'_>, canvas: &mut CanvasInput<'_>, drag: Drag) -> Option<
             }
             Some(Drag::Slide(slide))
         }
+        // A paste goes on as `canvas` keeps it.
+        Drag::Paste(paste) => Some(Drag::Paste(paste)),
         // Another tool's drags end when it is no longer the tool.
         Drag::Move { .. }
         | Drag::Place { .. }
