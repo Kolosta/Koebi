@@ -23,6 +23,7 @@ mod line_mark_paste;
 mod line_mark_transforms;
 mod line_marks;
 mod object_keys;
+mod sidebar;
 
 fn area() -> Rect {
     Rect::from_origin_size(Vec2::new(100.0, 50.0), Vec2::new(400.0, 300.0))
@@ -926,6 +927,22 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.hold(Modifiers::NONE);
     harness.move_to(Vec2::new(300.0, 200.0));
     check(&mut harness, "a selection");
+    // The sidebar open on the Item tab, the pointer over its fields, then over the canvas.
+    harness.press(Key::N);
+    harness.frame();
+    let later = harness.input.time() + Duration::from_secs(1);
+    harness.input.set_time(later);
+    harness.frame();
+    let panel = harness.view.sidebar.covered().panel;
+    assert!(panel.width() > 100.0, "the sidebar opened: {panel:?}");
+    harness.move_to(Vec2::new(panel.center().x, panel.min.y + 30.0));
+    check(&mut harness, "the sidebar's Item tab");
+    harness.move_to(Vec2::new(300.0, 200.0));
+    check(&mut harness, "the canvas beside the sidebar");
+    harness.press(Key::N);
+    harness.frame();
+    let later = harness.input.time() + Duration::from_secs(1);
+    harness.input.set_time(later);
     // After a transform, its redo panel.
     harness.press(Key::G);
     harness.frame();

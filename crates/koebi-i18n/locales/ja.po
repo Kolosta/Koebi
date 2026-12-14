@@ -483,16 +483,19 @@ msgid "Transform"
 msgstr "トランスフォーム"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Location"
 msgstr "位置"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Rotation"
 msgstr "回転"
 
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Scale"
 msgstr "スケール"
 
@@ -885,12 +888,14 @@ msgstr "アクティブ"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Move"
 msgstr "移動"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Rotate"
 msgstr "回転"
 
@@ -1283,6 +1288,28 @@ msgstr "ポイントのルーラー"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "ピクセルのルーラー"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "No active object"
+msgstr "アクティブなオブジェクトがありません"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Dimensions"
+msgstr "寸法"
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid "Toggle Sidebar"
+msgstr "サイドバーの切り替え"
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid ""
+"Closes the sidebar at the canvas's right side, or opens it again "
+"as it was: its tabs alone, or the tab shown."
+msgstr "キャンバス右側のサイドバーを閉じるか、元の状態（タブのみ、または表示中のタブ）で再び開きます。"
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid "Item"
+msgstr "アイテム"
 
 #: apps/koebi/src/editors/viewport/snap_pie.rs
 msgid ""

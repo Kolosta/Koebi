@@ -25,8 +25,8 @@ use crate::widgets::{
     AppBarStyle, ButtonStyle, CaptureFieldStyle, CheckboxStyle, CollapsiblePanelStyle,
     ColorFieldStyle, ColorPickerStyle, CurveEditorStyle, DialogStyle, DropdownStyle, KeyCapStyle,
     ListStyle, MenuStyle, NumberFieldStyle, PanelStyle, PieStyle, PropertyGroupStyle,
-    ResetDotStyle, ScrollStyle, SeparatorStyle, StatusBarStyle, SwatchStyle, TextFieldStyle,
-    ThemeCardStyle, TooltipStyle,
+    ResetDotStyle, ScrollStyle, SeparatorStyle, SidebarStyle, StatusBarStyle, SwatchStyle,
+    TextFieldStyle, ThemeCardStyle, TooltipStyle,
 };
 use crate::workspace::WorkspaceStyle;
 
@@ -342,6 +342,8 @@ pub struct Styles {
     pub collapsible_panel: CollapsiblePanelStyle,
     /// [`Ui::separator`](crate::Ui::separator).
     pub separator: SeparatorStyle,
+    /// [`Sidebar`](crate::Sidebar).
+    pub sidebar: SidebarStyle,
     /// [`Ui::swatch`](crate::Ui::swatch).
     pub swatch: SwatchStyle,
     /// [`Ui::theme_card`](crate::Ui::theme_card) and [`Ui::card`](crate::Ui::card).
@@ -557,6 +559,7 @@ impl Styles {
             panel: PanelStyle::resolve(tokens),
             collapsible_panel: CollapsiblePanelStyle::resolve(tokens),
             separator: SeparatorStyle::resolve(tokens),
+            sidebar: SidebarStyle::resolve(tokens),
             swatch: SwatchStyle::resolve(tokens),
             theme_card: ThemeCardStyle::resolve(tokens),
             reset_dot: ResetDotStyle::resolve(tokens),

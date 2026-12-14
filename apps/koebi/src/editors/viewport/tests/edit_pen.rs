@@ -13,7 +13,7 @@ use super::{Harness, Offscreen, assert_golden, drag_to, same_point};
 use crate::tools;
 
 /// A viewport in Edit mode over the curve, the Curve tool chosen in its `variant`.
-fn pen(variant: &'static str) -> (Harness, NodeId) {
+pub(super) fn pen(variant: &'static str) -> (Harness, NodeId) {
     let (mut harness, [curve, ..]) = edited(Vec2::new(800.0, 600.0));
     tab(&mut harness);
     harness
@@ -26,12 +26,12 @@ fn pen(variant: &'static str) -> (Harness, NodeId) {
     (harness, curve)
 }
 
-fn path(harness: &Harness, object: NodeId) -> Path {
+pub(super) fn path(harness: &Harness, object: NodeId) -> Path {
     (**ops::path_of(harness.session.document(), object).expect("a path")).clone()
 }
 
 /// Enter: the curve kept.
-fn enter(harness: &mut Harness) {
+pub(super) fn enter(harness: &mut Harness) {
     harness.press(Key::Enter);
     harness.frame();
 }

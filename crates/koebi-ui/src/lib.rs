@@ -113,7 +113,7 @@ pub use routing::Layer;
 pub use screen_pick::PickOutcome;
 pub use space::ZoomStyle;
 pub use style::{CornerRadii, IconStyle, InputStyle, Prop, StateColors, StyleCache, Styles};
-pub use text::{Align, FontStyle, Overflow, TextStyles};
+pub use text::{Align, FontStyle, Overflow, TextStyles, Turn};
 pub use ui::{EYEDROPPER_PIXELS, Response, ScreenPixels, Ui, UiState, WidgetState};
 pub use widgets::{
     Activation, AppBar, AppBarResponse, AppBarStyle, BarMapping, Button, ButtonGroup, ButtonStyle,
@@ -135,12 +135,13 @@ pub use widgets::{
     PanelLevel, PanelStyle, PickerSection, PickerShape, PieItem, PieState, PieStyle, Placed,
     Placement, PropertyGroup, PropertyGroupStyle, RING_INNER, ResetDotStyle, SCROLL, ScrollAxes,
     ScrollAxis, ScrollContent, ScrollState, ScrollStyle, Scrollbar, ScrollbarResponse,
-    ScrollbarState, SelectOnFocus, SeparatorStyle, Shades, ShortcutCaps, Side, States,
-    StatusBarStyle, StatusEntry, StripFill, StripResponse, Submenu, SwatchStyle, TEXT,
-    TEXT_ACTIONS, TEXT_CANCEL, TEXT_CONFIRM, TEXT_COPY, TEXT_CUT, TEXT_DELETE_BACKWARD,
-    TEXT_DELETE_FORWARD, TEXT_DELETE_WORD_BACKWARD, TEXT_DELETE_WORD_FORWARD, TEXT_END, TEXT_LEFT,
-    TEXT_NEXT_FIELD, TEXT_PASTE, TEXT_PREVIOUS_FIELD, TEXT_REDO, TEXT_RIGHT, TEXT_SELECT_ALL,
-    TEXT_SELECT_END, TEXT_SELECT_LEFT, TEXT_SELECT_RIGHT, TEXT_SELECT_START, TEXT_SELECT_WORD_LEFT,
+    ScrollbarState, SelectOnFocus, SeparatorStyle, Shades, ShortcutCaps, Side, Sidebar,
+    SidebarResponse, SidebarStage, SidebarState, SidebarStyle, SidebarTab, States, StatusBarStyle,
+    StatusEntry, StripFill, StripResponse, Submenu, SwatchStyle, TEXT, TEXT_ACTIONS, TEXT_CANCEL,
+    TEXT_CONFIRM, TEXT_COPY, TEXT_CUT, TEXT_DELETE_BACKWARD, TEXT_DELETE_FORWARD,
+    TEXT_DELETE_WORD_BACKWARD, TEXT_DELETE_WORD_FORWARD, TEXT_END, TEXT_LEFT, TEXT_NEXT_FIELD,
+    TEXT_PASTE, TEXT_PREVIOUS_FIELD, TEXT_REDO, TEXT_RIGHT, TEXT_SELECT_ALL, TEXT_SELECT_END,
+    TEXT_SELECT_LEFT, TEXT_SELECT_RIGHT, TEXT_SELECT_START, TEXT_SELECT_WORD_LEFT,
     TEXT_SELECT_WORD_RIGHT, TEXT_START, TEXT_UNDO, TEXT_WORD_LEFT, TEXT_WORD_RIGHT, TextField,
     TextFieldResponse, TextFieldStyle, ThemeCardStyle, ThemePreview, Tone, ToneColors,
     TooltipStyle, Track, Transparency, TreeGuide, Variant, WindowCommand, WindowGlyph, key_cap,

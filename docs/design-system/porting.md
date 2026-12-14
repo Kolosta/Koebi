@@ -408,6 +408,18 @@ at, as Carto did; the line aimed at, `.line` and `.line-width`, alias
 click places is the handle of its phase at `.ghost` = 0.55 opacity, where Carto drew a
 translucent copy of the result.
 
+The Viewport's sidebar (#311, N), a component of its own, `component.sidebar.*`: its content is
+`.width.default` = 320 px wide until resized, at least `.width.min` = 160 px (narrower, the panel
+folds back to its tabs), at most `.width.max-share` = 0.7 of its editor; `.padding` aliases the
+panels'. Its background aliases the floating panels' at `.background.opacity`, aliasing
+`semantic.opacity.strong`, over the canvas, with a `.border.*` along its inner edge as floating
+panels have. Its tabs stand in a `.tab.width` = 24 px column, `.tab.padding` = 10 px along a label,
+`.tab.gap` = 2 px apart, with the colors and radius of `component.tab.*` and the secondary text
+color (the label of a tab hovered or shown is on the accent, `.tab.label.color.hover` and
+`.selected`). A closed panel leaves a handle of `.handle.width` = 14 px by `.handle.height` = 32 px;
+the inner edge resizes it over `.grip.width` = 6 px, in the resize grips' colors. It opens and
+closes with the expand and collapse motions (`.open.*`, `.close.*`).
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

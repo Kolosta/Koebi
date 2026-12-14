@@ -180,6 +180,20 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   *Viewport* menu otherwise (*Add ▸*, *Select All*, *Cursor to World Origin*); both end with
   *Define Preview ▸*. Items that cannot run are dimmed; the palette and the pages' names have
   menus of their own.
+- **The sidebar** (N, `viewport.toggle-sidebar`, `editors/viewport/sidebar.rs`) closes, or opens
+  again as it was, a panel against the canvas's right side (`koebi_ui::Sidebar`): a handle when
+  closed, its tabs alone, or its tabs and the content of the tab shown; a click on the tab shown
+  folds it back to its tabs, a drag of its handle or of its inner edge pulls it as wide as the
+  pointer goes. It lies outside the mode's and the tool's zones: over it, only the viewport's keys
+  apply (N closes it from there), and the canvas leaves it the pointer, the wheel, two fingers and
+  the right button (`tools::Blocked`). Its *Item* tab edits the active object's location, rotation
+  and scale; lengths count in the rulers' unit. A drag of a field is a gesture of the sidebar, an
+  owner of its own beside the canvas's and the header's: one undo step that every viewport follows
+  live and that Escape puts back. A typed value, a step or a notch is a step of its own. While
+  another gesture runs, a curve the pen draws or a transform, the fields are dimmed and wait. The
+  dimensions, read-only, are the size of the geometry the object draws, without its strokes' widths,
+  along its own axes at its scale in the world, as Blender's are. An editor closed or turned into
+  another kind ends the gestures of all its owners.
 - **A drag ends at the release** without asking for the operation's keys
   (`Ui::operation`): asked on that frame, they would hold the keyboard in the next one.
 - **The selection** shows in every Viewport: the document's program with the selected

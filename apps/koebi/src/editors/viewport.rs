@@ -20,6 +20,8 @@
 //! - **Menus over the canvas:** the Add menu (Shift+A, [`add`]) adds shapes and curves at the
 //!   2D cursor; the right button opens the context menu of the mode and the selection
 //!   ([`context`]).
+//! - **The sidebar** (N, [`sidebar`]): tabs at the canvas's right side, over it, that show and
+//!   edit the active object.
 
 use std::time::Duration;
 
@@ -63,6 +65,7 @@ pub(crate) mod header;
 pub(crate) mod modal;
 mod pages;
 mod rulers;
+mod sidebar;
 pub(crate) mod snap_pie;
 mod zone;
 
@@ -347,6 +350,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &TOGGLE_RULERS,
         &TOGGLE_GRID,
         &PLACE_CURSOR,
+        &sidebar::TOGGLE_SIDEBAR,
         &add::ADD,
     ],
 };
@@ -591,6 +595,8 @@ pub(crate) struct View {
     context: context::ContextMenu,
     /// The Add menu (Shift+A).
     adding: MenuState,
+    /// The sidebar (N).
+    sidebar: sidebar::SidebarView,
 }
 
 impl Default for View {
@@ -621,7 +627,28 @@ impl Default for View {
             pages: Pages::default(),
             context: context::ContextMenu::default(),
             adding: MenuState::new(),
+            sidebar: sidebar::SidebarView::default(),
         }
+    }
+}
+
+/// The owners of the gestures a viewport `editor` runs: its canvas's (its tools and its
+/// transforms), its header's and its sidebar's. They end with it.
+pub(crate) fn owners(editor: EditorId) -> [koebi_doc::session::Owner; 3] {
+    [
+        tools::owner(editor),
+        header::owner(editor),
+        sidebar::owner(editor),
+    ]
+}
+
+/// What lies over the canvas: the palette at `palette`, and the pages' names and the sidebar as
+/// they showed on the last frame. The canvas leaves the pointer to them.
+fn over_canvas<'a>(palette: Rect, pages: &'a Pages, sidebar: &sidebar::SidebarView) -> Blocked<'a> {
+    Blocked {
+        palette,
+        names: &pages.names,
+        sidebar: sidebar.covered(),
     }
 }
 
@@ -849,6 +876,10 @@ pub(crate) fn show(
             view.tools.drag,
             Some(tools::Drag::Pen(_) | tools::Drag::Freehand(_) | tools::Drag::Paste(_))
         );
+        // N: the sidebar.
+        if ui.triggered(&sidebar::TOGGLE_SIDEBAR) {
+            view.sidebar.toggle();
+        }
         // Tab: Edit mode over the selected paths, or back to Object mode.
         if ui.triggered(&TOGGLE_EDIT_MODE) {
             toggle_edit_mode(shown.session);
@@ -916,18 +947,15 @@ pub(crate) fn show(
                     handle_input(ui, rect, area, view, &style, framed);
                     snap(ui, area, palette_rect, view, &style, &mut shown);
                     // Shift+A opens the Add menu where the pointer is.
+                    let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
                     if !held
                         && ui.triggered(&add::ADD)
                         && let Some(pointer) = ui
                             .pointer()
-                            .filter(|point| area.contains(*point) && !palette_rect.contains(*point))
+                            .filter(|point| area.contains(*point) && !blocked.contains(*point))
                     {
                         view.adding.open_at_pointer(pointer);
                     }
-                    let blocked = Blocked {
-                        palette: palette_rect,
-                        names: &view.pages.names,
-                    };
                     // Shift+G, V, M and X open their mode's menus where the pointer is.
                     if !held {
                         view.context.open_keyed(ui, area, blocked);
@@ -1022,6 +1050,13 @@ pub(crate) fn show(
                 None => content(ui),
             }
         });
+        // Over the canvas, outside its mode's and tool's zones: their keys do not apply there.
+        let scale = rulers::Scale::new(
+            view.units,
+            view.camera.zoom,
+            f64::from(style.rulers.spacing),
+        );
+        sidebar::show(ui, id.with(400), area, &mut view.sidebar, scale, &mut shown);
         rulers::draw(ui, id, rect, area, view, &style.rulers);
         // The snap pie, above everything.
         if view.pie.is_open() {
@@ -1041,10 +1076,7 @@ pub(crate) fn show(
             add::pick(shown.session, chosen, middle);
         }
         if chosen.is_none() {
-            let blocked = Blocked {
-                palette: palette_rect,
-                names: &view.pages.names,
-            };
+            let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
             if !held {
                 view.context.open(ui, area, blocked, &tool);
             }
@@ -1087,10 +1119,7 @@ fn snap(
             snap.run(shown.session, around);
         }
     }
-    let blocked = Blocked {
-        palette,
-        names: &view.pages.names,
-    };
+    let blocked = over_canvas(palette, &view.pages, &view.sidebar);
     if ui.triggered(&SNAP_PIE)
         && let Some(pointer) = ui
             .pointer()
@@ -1112,10 +1141,7 @@ fn place_cursor(
     to_document: &dyn Fn(Vec2) -> Point,
     snap_view: SnapView,
 ) {
-    let blocked = Blocked {
-        palette,
-        names: &view.pages.names,
-    };
+    let blocked = over_canvas(palette, &view.pages, &view.sidebar);
     if view.placing.is_none()
         && view.modal.is_none()
         && !view.pie.is_open()
@@ -1444,10 +1470,7 @@ fn use_tool(
     let mut canvas = CanvasInput {
         editor: shown.editor,
         area,
-        blocked: Blocked {
-            palette,
-            names: &view.pages.names,
-        },
+        blocked: over_canvas(palette, &view.pages, &view.sidebar),
         pixel_at: &pixel_at,
         to_document: &to_document,
         to_screen: &to_screen,
@@ -1531,9 +1554,13 @@ fn handle_input(
             view.grip = None;
         }
     }
+    // What the sidebar covers is not the canvas's.
+    let covered = view.sidebar.covered();
     // Two fingers or more on the canvas: it follows their middle and their spread.
     if ui.input().touch_count() >= 2
-        && let Some(middle) = ui.touch_middle().filter(|middle| area.contains(*middle))
+        && let Some(middle) = ui
+            .touch_middle()
+            .filter(|middle| area.contains(*middle) && !covered.contains(*middle))
     {
         let moved = ui.touch_moved();
         let spread = f64::from(ui.input().touch_spread());
@@ -1543,8 +1570,10 @@ fn handle_input(
             view.zoom_at(area, middle, spread);
         }
     }
-    // During another action, these gestures are not the canvas's.
-    let Some(point) = pointer.filter(|point| ui.pointer_is_free() && area.contains(*point)) else {
+    // During another action, or over the sidebar, these gestures are not the canvas's.
+    let Some(point) = pointer
+        .filter(|point| ui.pointer_is_free() && area.contains(*point) && !covered.contains(*point))
+    else {
         return;
     };
     if view.grip.is_none() && ui.triggered(&PAN) {

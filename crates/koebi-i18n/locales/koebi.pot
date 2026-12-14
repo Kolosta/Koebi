@@ -484,16 +484,19 @@ msgid "Transform"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Location"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Rotation"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Scale"
 msgstr ""
 
@@ -886,12 +889,14 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Move"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Rotate"
 msgstr ""
 
@@ -1283,6 +1288,28 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "No active object"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Dimensions"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid "Toggle Sidebar"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid ""
+"Closes the sidebar at the canvas's right side, or opens it again "
+"as it was: its tabs alone, or the tab shown."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid "Item"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/snap_pie.rs
