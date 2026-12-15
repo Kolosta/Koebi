@@ -112,7 +112,8 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Vertical tabs with rotated labels; the active tab remembered by name; translucent over the canvas; animated (new) | 2 |
 | Item tab: location, dimensions (read only), rotation, scale in the viewport's unit, padlocks per group, one undo step per drag | 2 |
 | Marks tab, in Line Mark mode: the first selected mark's position, side, distance, phase and anchor length; its objects' shape, composition, blend mode, sizes by shape, turn, shift and bend; every selected mark edited at once | 2 |
-| Marks tab: objects' colors, own sides, gap caps and end objects, unit toggle, objects added and removed; repeat anchors | 2 |
+| Marks tab: objects' colors (a picker's changes one step) and opacities, own sides, gap caps, unit toggle converting the drawing unchanged, objects added and removed | 2 |
+| Marks tab: a gap's end objects; repeat anchors | 2 |
 | Module tabs (IOF symbols); Pages tab for single-page layouts (legacy) | 2, L |
 
 ## Outliner

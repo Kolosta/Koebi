@@ -184,6 +184,39 @@ impl MarkObject {
             ..Self::default()
         }
     }
+
+    /// The object counting its sizes, shift along and own offset in shares of the stroke's
+    /// width (`percent`) or in document units, converted on a stroke `width` wide so that it
+    /// draws the same; the objects at its gap's ends too. On a stroke without width, shares
+    /// draw nothing: the values stay as they are.
+    pub fn count_in(&mut self, percent: bool, width: f64) {
+        if self.percent != percent {
+            let factor = factor(percent, width);
+            self.size *= factor;
+            self.width *= factor;
+            self.along *= factor;
+            if let Some((_, offset)) = &mut self.side {
+                *offset *= factor;
+            }
+            self.percent = percent;
+        }
+        for end in self.gap_objects.iter_mut().flatten() {
+            end.count_in(percent, width);
+        }
+    }
+}
+
+/// What a length counted one way is multiplied by to count the other way on a stroke `width`
+/// wide: into shares of the width (`percent`), or into document units; 1 without a width.
+fn factor(percent: bool, width: f64) -> f64 {
+    let width = width.abs();
+    if width <= 0.0 || !width.is_finite() {
+        1.0
+    } else if percent {
+        100.0 / width
+    } else {
+        width / 100.0
+    }
 }
 
 /// What a mark makes of the dashes there.
@@ -230,6 +263,82 @@ pub struct StrokeMark {
 }
 
 impl StrokeMark {
+    /// Whether its distance from the line shows in shares of the stroke's width: as its first
+    /// object counts, in shares without one. Each object reads the distance in its own unit.
+    pub fn in_percent(&self) -> bool {
+        self.objects.first().is_none_or(|object| object.percent)
+    }
+
+    /// The mark's objects counting in shares of the stroke's width (`percent`) or in document
+    /// units ([`MarkObject::count_in`]), its distance from the line with them, converted on a
+    /// stroke `width` wide so that it draws the same. An object counting apart from the first
+    /// read the distance in its own unit: it keeps what it read as a side of its own. A mark
+    /// without objects draws nothing and counts no way: it stays as it is.
+    pub fn count_in(&mut self, percent: bool, width: f64) {
+        let Some(first) = self.objects.first().map(|object| object.percent) else {
+            return;
+        };
+        let read = (self.side, self.offset);
+        for object in &mut self.objects {
+            if object.percent != first && object.side.is_none() {
+                object.side = Some(read);
+            }
+            object.count_in(percent, width);
+        }
+        if first != percent {
+            self.offset *= factor(percent, width);
+        }
+    }
+
+    /// Gives object `index` a side of its own (`own`), the mark's side and distance as the
+    /// object read them, so that it draws where it did; an object with one keeps it. Or takes
+    /// it back to the mark's.
+    pub fn set_own_side(&mut self, index: usize, own: bool) {
+        let read = (self.side, self.offset);
+        if let Some(object) = self.objects.get_mut(index) {
+            if own {
+                object.side.get_or_insert(read);
+            } else {
+                object.side = None;
+            }
+        }
+    }
+
+    /// Object `index`'s own side and distance, given one first ([`StrokeMark::set_own_side`]);
+    /// `None` without such an object.
+    pub fn own_side_mut(&mut self, index: usize) -> Option<&mut (MarkSide, f64)> {
+        let read = (self.side, self.offset);
+        Some(self.objects.get_mut(index)?.side.get_or_insert(read))
+    }
+
+    /// Adds an object of `shape` after its objects, as Line Mark mode places it
+    /// ([`MarkObject::from_shape`]), counted as the mark counts ([`StrokeMark::in_percent`]):
+    /// in lengths, sized on a stroke `width` wide, or one unit wide without a width.
+    pub fn add_object(&mut self, shape: MarkShape, width: f64) {
+        let mut object = MarkObject::from_shape(shape);
+        let width = if width.abs() > 0.0 && width.is_finite() {
+            width
+        } else {
+            1.0
+        };
+        object.count_in(self.in_percent(), width);
+        self.objects.push(object);
+    }
+
+    /// Removes object `index`, if it has one. Left without objects, the mark counts in shares
+    /// ([`StrokeMark::in_percent`]): a distance counted in lengths converts on a stroke `width`
+    /// wide, so that the object added next reads the same distance.
+    pub fn remove_object(&mut self, index: usize, width: f64) {
+        if index >= self.objects.len() {
+            return;
+        }
+        let percent = self.in_percent();
+        self.objects.remove(index);
+        if self.objects.is_empty() && !percent {
+            self.offset *= factor(true, width);
+        }
+    }
+
     /// Whether each of its objects shows mirrored on `contour`, its subpath in its object's
     /// space ([`mirrored`]), pushed on `out` depth first: an object, then the objects at its
     /// gap's ends. Each is read at the mark's place: an object shifted along the line, or at a
@@ -1100,5 +1209,213 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_mark_counted_the_other_way_draws_the_same() {
+        let line = straight(40.0);
+        // A rectangle shifted along and its own way across, then a gap with an object at its
+        // start, in shares of a stroke 4 wide; the mark 50 % of the width from the line.
+        let gap_end = MarkObject {
+            size: 50.0,
+            ..MarkObject::default()
+        };
+        let counted = StrokeMark {
+            at: 0.5,
+            side: MarkSide::Left,
+            offset: 50.0,
+            objects: vec![
+                MarkObject {
+                    shape: MarkShape::Rectangle,
+                    size: 75.0,
+                    width: 25.0,
+                    along: 100.0,
+                    ..MarkObject::default()
+                },
+                MarkObject {
+                    shape: MarkShape::Gap,
+                    size: 200.0,
+                    gap_objects: [vec![gap_end], Vec::new()],
+                    ..MarkObject::default()
+                },
+                MarkObject {
+                    side: Some((MarkSide::Right, 150.0)),
+                    ..MarkObject::default()
+                },
+            ],
+            ..StrokeMark::default()
+        };
+        let drawn = |mark: &StrokeMark| {
+            let settings = StrokeSettings {
+                marks: vec![mark.clone()],
+                ..StrokeSettings::default()
+            };
+            let made = decorate(&line, &style(4.0), &settings, BLACK, 1e-3);
+            (made.fused.bounds(), made.cut[0].0.bounds())
+        };
+        let before = drawn(&counted);
+        let mut units = counted.clone();
+        units.count_in(false, 4.0);
+        assert!(!units.in_percent());
+        assert_eq!(
+            (units.offset, units.objects[0].size, units.objects[0].along),
+            (2.0, 3.0, 4.0)
+        );
+        assert_eq!(units.objects[1].gap_objects[0][0].size, 2.0);
+        assert_eq!(units.objects[2].side, Some((MarkSide::Right, 6.0)));
+        let near =
+            |a: Rect, b: Rect| (a.min - b.min).length() < 1e-6 && (a.max - b.max).length() < 1e-6;
+        let after = drawn(&units);
+        assert!(
+            near(before.0, after.0) && near(before.1, after.1),
+            "{before:?} {after:?}"
+        );
+        // Back in shares: as it was.
+        units.count_in(true, 4.0);
+        assert_eq!(units, counted);
+        // Counted as it is already, or on a stroke without width: nothing moves.
+        let mut same = counted.clone();
+        same.count_in(true, 4.0);
+        assert_eq!(same, counted);
+        let mut flat = counted.clone();
+        flat.count_in(false, 0.0);
+        assert_eq!((flat.offset, flat.objects[0].size), (50.0, 75.0));
+        assert!(!flat.in_percent());
+    }
+
+    /// A mark on the side `side`, 50 from the line, holding a rectangle in shares of the
+    /// width and a gap 4 long in lengths: each reads the mark's distance in its own unit.
+    fn counted_apart(side: MarkSide) -> StrokeMark {
+        StrokeMark {
+            at: 0.5,
+            side,
+            offset: 50.0,
+            objects: vec![
+                MarkObject {
+                    shape: MarkShape::Rectangle,
+                    size: 50.0,
+                    width: 25.0,
+                    ..MarkObject::default()
+                },
+                MarkObject {
+                    shape: MarkShape::Gap,
+                    size: 4.0,
+                    percent: false,
+                    ..MarkObject::default()
+                },
+            ],
+            ..StrokeMark::default()
+        }
+    }
+
+    /// The bounds of what `mark` fuses with and cuts from a straight stroke 4 wide.
+    fn drawn(mark: &StrokeMark) -> (Rect, Rect) {
+        let settings = StrokeSettings {
+            marks: vec![mark.clone()],
+            ..StrokeSettings::default()
+        };
+        let made = decorate(&straight(40.0), &style(4.0), &settings, BLACK, 1e-3);
+        (made.fused.bounds(), made.cut[0].0.bounds())
+    }
+
+    #[track_caller]
+    fn assert_drawn_alike(before: (Rect, Rect), after: (Rect, Rect)) {
+        let near =
+            |a: Rect, b: Rect| (a.min - b.min).length() < 1e-6 && (a.max - b.max).length() < 1e-6;
+        assert!(
+            near(before.0, after.0) && near(before.1, after.1),
+            "{before:?} != {after:?}"
+        );
+    }
+
+    #[test]
+    fn a_mark_without_objects_has_no_unit_to_convert() {
+        let empty = StrokeMark {
+            side: MarkSide::Left,
+            offset: 50.0,
+            ..StrokeMark::default()
+        };
+        for percent in [false, true] {
+            let mut counted = empty.clone();
+            counted.count_in(percent, 4.0);
+            assert_eq!(counted, empty);
+        }
+    }
+
+    #[test]
+    fn objects_counting_apart_keep_their_distance_when_their_mark_converts() {
+        // Across the line too: a gap opens as wide as its distance asks.
+        for side in [MarkSide::Left, MarkSide::Center] {
+            let mark = counted_apart(side);
+            for percent in [false, true] {
+                let mut counted = mark.clone();
+                counted.count_in(percent, 4.0);
+                assert!(
+                    counted
+                        .objects
+                        .iter()
+                        .all(|object| object.percent == percent)
+                );
+                assert_drawn_alike(drawn(&mark), drawn(&counted));
+            }
+        }
+    }
+
+    #[test]
+    fn an_object_given_a_side_of_its_own_draws_where_it_did() {
+        let mark = counted_apart(MarkSide::Left);
+        for index in 0..2 {
+            let mut owned = mark.clone();
+            owned.set_own_side(index, true);
+            assert_eq!(owned.objects[index].side, Some((MarkSide::Left, 50.0)));
+            assert_drawn_alike(drawn(&mark), drawn(&owned));
+        }
+        // One it has already stays; taken back, it reads the mark's again.
+        let mut kept = mark.clone();
+        kept.objects[1].side = Some((MarkSide::Right, 3.0));
+        kept.set_own_side(1, true);
+        assert_eq!(kept.objects[1].side, Some((MarkSide::Right, 3.0)));
+        kept.set_own_side(1, false);
+        assert_eq!(kept, mark);
+        // Edited, a side is given first; past the objects, nothing.
+        let mut edited = mark.clone();
+        if let Some((_, offset)) = edited.own_side_mut(0) {
+            *offset = 10.0;
+        }
+        assert_eq!(edited.objects[0].side, Some((MarkSide::Left, 10.0)));
+        assert_eq!(edited.own_side_mut(2), None);
+    }
+
+    #[test]
+    fn objects_added_count_as_their_mark_and_a_mark_emptied_counts_in_shares() {
+        let mut mark = StrokeMark {
+            side: MarkSide::Left,
+            offset: 2.0,
+            objects: vec![MarkObject {
+                percent: false,
+                size: 1.0,
+                ..MarkObject::default()
+            }],
+            ..StrokeMark::default()
+        };
+        // In lengths, on a stroke 4 wide: a circle whose radius is the stroke's width.
+        mark.add_object(MarkShape::Circle, 4.0);
+        assert_eq!(
+            (mark.objects[1].size, mark.objects[1].percent),
+            (4.0, false)
+        );
+        // On a stroke without width, as on one a unit wide.
+        mark.add_object(MarkShape::Circle, 0.0);
+        assert_eq!(mark.objects[2].size, 1.0);
+        // Emptied, its 2 units from the line are half of the width: a circle added next, in
+        // shares, stands there.
+        for _ in 0..3 {
+            mark.remove_object(0, 4.0);
+        }
+        assert_eq!(mark.objects.len(), 0);
+        assert_eq!(mark.offset, 50.0);
+        mark.remove_object(0, 4.0);
+        mark.add_object(MarkShape::Circle, 4.0);
+        assert!(mark.objects[0].percent && mark.in_percent());
     }
 }

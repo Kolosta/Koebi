@@ -12,34 +12,30 @@
 //!   and shift along the line are shares of the stroke's width in percent, or lengths in the
 //!   rulers' unit, as the object counts them; the mark's distance from the line counts as its
 //!   first object does. A value goes only to the objects (the marks, for the distance) that
-//!   count as the one shown: a number of percents is no length. The dash or the gap a mark
-//!   centers is a length; letting go of the pattern's, each mark keeps the length it had.
-//! - **An object's rows follow its shape** ([`Sizes`]): a circle's radius, a rectangle's half
-//!   length and half width; no turn for a circle nor for a gap; no composition nor bend for a
-//!   gap, which cuts the line open. Only a rectangle follows the line: another shape set to
-//!   follow it shows rigid, as it draws, and follows it again as a rectangle.
-//! - **Panels**: the mark's, then one per object titled by its shape, each folding; the tab
-//!   scrolls when they overflow it.
+//!   count as the one shown: a number of percents is no length. The Units row counts a mark's
+//!   distance and all its objects' one way or the other, the drawing staying as it was
+//!   ([`ops::count_marks_in`]); a mark without objects counts no way. The dash or the gap a
+//!   mark centers is a length; letting go of the pattern's, each mark keeps the length it had.
+//! - **Panels**: the mark's, then one per object ([`object`]), each folding, and the menu
+//!   adding an object; the tab scrolls when they overflow it.
 //! - **While another gesture runs** (a slide of the marks, a curve the pen draws), the fields
 //!   are dimmed, and the other controls wait for any gesture, a drag of a field included.
 
-use koebi_core::expr::{DEGREE, PERCENT, Unit};
+mod object;
+
+use koebi_core::expr::{PERCENT, Unit};
 use koebi_core::{Rect, Vec2};
-use koebi_doc::instanced::StampMode;
-use koebi_doc::marks::{
-    MarkBend, MarkObject, MarkPhase, MarkShape, MarkSide, StrokeMark, StrokeSettings,
-};
+use koebi_doc::marks::{MarkPhase, MarkShape, MarkSide, StrokeMark, StrokeSettings};
 use koebi_doc::session::{MarkRef, Owner};
-use koebi_doc::value::BlendMode;
 use koebi_doc::{Document, Session, ops};
 use koebi_i18n::{fill_into, n_, nc_, tr, trc, trn};
-use koebi_icons::IconId;
 use koebi_ui::{
     Button, ButtonGroup, Checkbox, CollapsiblePanel, CollapsiblePanelState, Dropdown, GroupCell,
     MenuItem, MenuState, NumberField, NumberFieldResponse, PropertyGroup, ScrollAxes, ScrollState,
     Ui, WidgetId,
 };
 
+use self::object::ObjectView;
 use super::super::Shown;
 use super::super::rulers::Scale;
 use super::fields::Edits;
@@ -49,37 +45,6 @@ const SLIDE: &str = n_!("Slide Marks");
 
 /// The undo step of every other change.
 const CHANGE: &str = n_!("Change Marks");
-
-/// The shapes an object takes, as its dropdown lists them.
-const SHAPES: [(MarkShape, &str, IconId); 7] = [
-    (
-        MarkShape::Circle,
-        n_!("Circle"),
-        koebi_icons::marks::SHAPE_CIRCLE,
-    ),
-    (
-        MarkShape::Rectangle,
-        n_!("Rectangle"),
-        koebi_icons::marks::SHAPE_RECTANGLE,
-    ),
-    (
-        MarkShape::Diamond,
-        n_!("Diamond"),
-        koebi_icons::marks::SHAPE_DIAMOND,
-    ),
-    (
-        MarkShape::Triangle,
-        n_!("Triangle"),
-        koebi_icons::marks::SHAPE_TRIANGLE,
-    ),
-    (
-        MarkShape::HalfCircle,
-        n_!("Half Circle"),
-        koebi_icons::marks::SHAPE_HALF_CIRCLE,
-    ),
-    (MarkShape::Line, n_!("Line"), koebi_icons::marks::SHAPE_LINE),
-    (MarkShape::Gap, n_!("Gap"), koebi_icons::marks::SHAPE_GAP),
-];
 
 /// The context of the sides' names.
 const SIDE: &str = "mark side";
@@ -103,53 +68,6 @@ const PHASES: [(MarkPhase, &str); 3] = [
     (MarkPhase::Gap, nc_!("mark phase", "Gap")),
 ];
 
-/// The context of the composition modes' names.
-const MODE: &str = "stamp mode";
-
-/// How an object composites with the stroke, as its buttons read.
-const MODES: [(StampMode, &str); 3] = [
-    (StampMode::Fusion, nc_!("stamp mode", "Fusion")),
-    (StampMode::Blend, nc_!("stamp mode", "Blend")),
-    (StampMode::Subtract, nc_!("stamp mode", "Subtract")),
-];
-
-/// The context of the bends' names.
-const BEND: &str = "mark bend";
-
-/// How an object bends with the line, as its buttons read.
-const BENDS: [(MarkBend, &str); 3] = [
-    (MarkBend::Hard, nc_!("mark bend", "Hard")),
-    (MarkBend::Chord, nc_!("mark bend", "Chord")),
-    (MarkBend::Follow, nc_!("mark bend", "Follow")),
-];
-
-/// The context of the blend modes' names.
-const BLEND: &str = "blend mode";
-
-/// The blend modes of a blended object, as its dropdown lists them.
-const BLENDS: [(BlendMode, &str); 17] = [
-    (BlendMode::Normal, nc_!("blend mode", "Normal")),
-    (BlendMode::Multiply, nc_!("blend mode", "Multiply")),
-    (BlendMode::Screen, nc_!("blend mode", "Screen")),
-    (BlendMode::Overlay, nc_!("blend mode", "Overlay")),
-    (BlendMode::Darken, nc_!("blend mode", "Darken")),
-    (BlendMode::Lighten, nc_!("blend mode", "Lighten")),
-    (BlendMode::ColorDodge, nc_!("blend mode", "Color Dodge")),
-    (BlendMode::ColorBurn, nc_!("blend mode", "Color Burn")),
-    (BlendMode::HardLight, nc_!("blend mode", "Hard Light")),
-    (BlendMode::SoftLight, nc_!("blend mode", "Soft Light")),
-    (BlendMode::Difference, nc_!("blend mode", "Difference")),
-    (BlendMode::Exclusion, nc_!("blend mode", "Exclusion")),
-    (BlendMode::Hue, nc_!("blend mode", "Hue")),
-    (BlendMode::Saturation, nc_!("blend mode", "Saturation")),
-    (BlendMode::Color, nc_!("blend mode", "Color")),
-    (BlendMode::Luminosity, nc_!("blend mode", "Luminosity")),
-    (BlendMode::Erase, nc_!("blend mode", "Erase")),
-];
-
-/// Where a blended object draws, as its buttons read: in front of the stroke, behind it.
-const PLACES: [(bool, &str); 2] = [(true, n_!("In Front")), (false, n_!("Behind"))];
-
 /// The height a panel lays its content out in: the content measures what it uses.
 const UNBOUNDED: f32 = 1.0e6;
 
@@ -170,6 +88,8 @@ pub(super) struct Marks {
     side: MenuState,
     /// Each object's panel and menus, by place.
     objects: Vec<ObjectView>,
+    /// The menu adding an object.
+    add: MenuState,
 }
 
 impl Default for Marks {
@@ -182,24 +102,7 @@ impl Default for Marks {
             mark: CollapsiblePanelState::new(true),
             side: MenuState::new(),
             objects: Vec::new(),
-        }
-    }
-}
-
-/// An object's panel and menus.
-#[derive(Clone, Debug, PartialEq)]
-struct ObjectView {
-    panel: CollapsiblePanelState,
-    shape: MenuState,
-    blend: MenuState,
-}
-
-impl Default for ObjectView {
-    fn default() -> Self {
-        Self {
-            panel: CollapsiblePanelState::new(true),
-            shape: MenuState::new(),
-            blend: MenuState::new(),
+            add: MenuState::new(),
         }
     }
 }
@@ -224,6 +127,7 @@ impl Marks {
             mark,
             side,
             objects,
+            add,
         } = self;
         selected.clear();
         selected.extend_from_slice(shown.session.selection().marks());
@@ -286,29 +190,7 @@ impl Marks {
                     })
                     .height
                     + gap;
-                for (index, view) in objects.iter_mut().enumerate().take(seen.objects) {
-                    let Some(object) = editing.object_seen(index) else {
-                        break;
-                    };
-                    let ObjectView {
-                        panel,
-                        shape,
-                        blend,
-                    } = view;
-                    let (_, label, icon) = shape_choice(object.shape);
-                    let at =
-                        Rect::from_min_max(Vec2::new(left, y), Vec2::new(right, y + UNBOUNDED));
-                    let key = id.with(100 + index as u64);
-                    let menus = (shape, blend);
-                    y += CollapsiblePanel::new(key, panel, tr(label))
-                        .icon(icon)
-                        .show(ui, at, |ui, rect| {
-                            editing.object(ui, key.with(0), rect, (index, object), menus)
-                        })
-                        .height
-                        + gap;
-                }
-                y - gap - top
+                editing.objects(ui, id, (left, right, y), objects, add) - top
             },
         );
         if (used - *height).abs() > 0.01 {
@@ -343,12 +225,6 @@ fn held_count(document: &Document, marks: &[MarkRef]) -> usize {
         .sum()
 }
 
-/// Whether `mark`'s distance from the line counts in shares of the stroke's width: as its
-/// first object counts, in percent without one.
-fn in_percent(mark: &StrokeMark) -> bool {
-    mark.objects.first().is_none_or(|object| object.percent)
-}
-
 /// The first of `marks` the document still holds, and its stroke's settings.
 fn first<'d>(
     document: &'d Document,
@@ -369,10 +245,12 @@ struct Seen {
     pattern: [f64; 2],
     side: MarkSide,
     offset: f64,
-    /// Whether its first object counts in shares of the stroke's width, as its offset does.
+    /// Whether its first object counts in shares of the stroke's width, as its offset shows.
     percent: bool,
     /// How many objects it has.
     objects: usize,
+    /// Whether a gap of its own reads its distance: it opens wider, on the line too.
+    gap: bool,
 }
 
 impl Seen {
@@ -389,8 +267,12 @@ impl Seen {
             pattern: [dash, gap],
             side: mark.side,
             offset: mark.offset,
-            percent: in_percent(mark),
+            percent: mark.in_percent(),
             objects: mark.objects.len(),
+            gap: mark
+                .objects
+                .iter()
+                .any(|object| object.shape == MarkShape::Gap && object.side.is_none()),
         }
     }
 
@@ -401,69 +283,6 @@ impl Seen {
             MarkPhase::Neutral | MarkPhase::Dash => self.pattern[0],
         })
     }
-}
-
-/// What an object's panel shows.
-#[derive(Clone, Copy, Debug)]
-struct SeenObject {
-    shape: MarkShape,
-    mode: StampMode,
-    bend: MarkBend,
-    blend: BlendMode,
-    front: bool,
-    size: f64,
-    width: f64,
-    percent: bool,
-    rotation: f64,
-    along: f64,
-}
-
-impl SeenObject {
-    fn of(object: &MarkObject) -> Self {
-        Self {
-            shape: object.shape,
-            mode: object.mode,
-            bend: object.bend,
-            blend: object.blend,
-            front: object.front,
-            size: object.size,
-            width: object.width,
-            percent: object.percent,
-            rotation: object.rotation,
-            along: object.along,
-        }
-    }
-}
-
-/// The rows of an object's sizes, as its shape reads them: the label of its size, and of its
-/// width when it reads one.
-#[derive(Clone, Copy, Debug)]
-struct Sizes {
-    size: &'static str,
-    width: Option<&'static str>,
-}
-
-impl Sizes {
-    const fn of(shape: MarkShape) -> Self {
-        let (size, width) = match shape {
-            MarkShape::Circle | MarkShape::HalfCircle => (n_!("Radius"), None),
-            MarkShape::Rectangle | MarkShape::Diamond => {
-                (n_!("Half Length"), Some(n_!("Half Width")))
-            }
-            MarkShape::Triangle => (n_!("Half Base"), Some(n_!("Height"))),
-            MarkShape::Line => (n_!("Length"), Some(n_!("Half Thickness"))),
-            MarkShape::Gap => (n_!("Length"), None),
-        };
-        Self { size, width }
-    }
-}
-
-/// The choice of [`SHAPES`] holding `shape`.
-fn shape_choice(shape: MarkShape) -> (MarkShape, &'static str, IconId) {
-    SHAPES
-        .into_iter()
-        .find(|choice| choice.0 == shape)
-        .unwrap_or(SHAPES[0])
 }
 
 /// How a quantity reads in its field: its unit, how many document units or percents one of it
@@ -529,18 +348,7 @@ impl Editing<'_> {
             |mark, value| mark.at = value * 0.01,
         );
         let at = rows.row(ui, tr("Side"));
-        let items = SIDES
-            .map(|(value, label)| MenuItem::action(trc(SIDE, label)).selected(value == seen.side));
-        let current = SIDES
-            .iter()
-            .find(|choice| choice.0 == seen.side)
-            .map_or("", |choice| trc(SIDE, choice.1));
-        if let Some(choice) = Dropdown::new(id.with(1), side, &items)
-            .label(current)
-            .enabled(self.idle)
-            .show(ui, at, self.window)
-            && let Some(&(value, _)) = SIDES.get(choice.index())
-        {
+        if let Some(value) = self.side(ui, (id.with(1), at), side, (seen.side, true)) {
             self.once(|mark| mark.side = value);
         }
         let at = rows.row(ui, tr("Distance"));
@@ -549,16 +357,16 @@ impl Editing<'_> {
         } else {
             self.length
         };
-        // Across the line, objects sit on it: no distance.
-        let across = seen.side == MarkSide::Center;
+        // Across the line, objects sit on it: no distance, but for a gap, which opens wider.
+        let applies = seen.side != MarkSide::Center || seen.gap;
         let percent = seen.percent;
         self.number_if(
             ui,
             (id.with(2), at, CHANGE),
             (seen.offset, measure, None),
-            !across,
+            applies,
             |mark, value| {
-                if in_percent(mark) == percent {
+                if mark.in_percent() == percent {
                     mark.offset = value;
                 }
             },
@@ -592,142 +400,43 @@ impl Editing<'_> {
             centers && seen.anchor.is_some(),
             |mark, value| mark.anchor_size = Some(value),
         );
-        rows.height()
-    }
-
-    /// What the panel of the first selected mark's object `index` shows, if it has one.
-    fn object_seen(&self, index: usize) -> Option<SeenObject> {
-        first(self.session.document(), self.selected)?
-            .1
-            .objects
-            .get(index)
-            .map(SeenObject::of)
-    }
-
-    /// The rows of object `index` in `rect`: its shape and composition, then its sizes and
-    /// placement; the height they take.
-    fn object(
-        &mut self,
-        ui: &mut Ui<'_>,
-        id: WidgetId,
-        rect: Rect,
-        (index, seen): (usize, SeenObject),
-        (shape, blend): (&mut MenuState, &mut MenuState),
-    ) -> f32 {
-        let mut rows = rows(ui, rect);
-        let at = rows.row(ui, tr("Shape"));
-        let items = SHAPES.map(|(value, label, icon)| {
-            MenuItem::action(tr(label))
-                .icon(icon)
-                .selected(value == seen.shape)
-        });
-        let (_, label, icon) = shape_choice(seen.shape);
-        if let Some(choice) = Dropdown::new(id.with(0), shape, &items)
-            .leading_icon(icon)
-            .label(tr(label))
-            .enabled(self.idle)
-            .show(ui, at, self.window)
-            && let Some(&(value, ..)) = SHAPES.get(choice.index())
-        {
-            self.once_object(index, |object| object.shape = value);
-        }
-        // A gap cuts the line open: it composites with nothing.
-        let gap = seen.shape == MarkShape::Gap;
-        if !gap {
-            let at = rows.row(ui, tr("Mode"));
-            if let Some(value) =
-                self.choices(ui, (id.with(1), at), &MODES, (seen.mode, MODE), |_| true)
-            {
-                self.once_object(index, |object| object.mode = value);
-            }
-            if seen.mode == StampMode::Blend {
-                let at = rows.row(ui, tr("Blend Mode"));
-                let items = BLENDS.map(|(value, label)| {
-                    MenuItem::action(trc(BLEND, label)).selected(value == seen.blend)
-                });
-                let current = BLENDS
-                    .iter()
-                    .find(|choice| choice.0 == seen.blend)
-                    .map_or("", |choice| trc(BLEND, choice.1));
-                if let Some(choice) = Dropdown::new(id.with(2), blend, &items)
-                    .label(current)
-                    .enabled(self.idle)
-                    .show(ui, at, self.window)
-                    && let Some(&(value, _)) = BLENDS.get(choice.index())
-                {
-                    self.once_object(index, |object| object.blend = value);
-                }
-                let at = rows.row(ui, tr("Draws"));
-                if let Some(value) =
-                    self.choices(ui, (id.with(3), at), &PLACES, (seen.front, ""), |_| true)
-                {
-                    self.once_object(index, |object| object.front = value);
-                }
-            }
-        }
         rows.start_group();
-        let measure = if seen.percent {
-            Measure::PERCENT
-        } else {
-            self.length
-        };
-        let sizes = Sizes::of(seen.shape);
-        let positive = Some((0.0, f64::INFINITY));
-        let at = rows.row(ui, tr(sizes.size));
-        let counted = (index, Some(seen.percent));
-        self.number_object(
-            ui,
-            (id.with(4), at, counted),
-            (seen.size, measure, positive),
-            |object, value| object.size = value,
-        );
-        if let Some(width) = sizes.width {
-            let at = rows.row(ui, tr(width));
-            self.number_object(
-                ui,
-                (id.with(5), at, counted),
-                (seen.width, measure, positive),
-                |object, value| object.width = value,
-            );
-        }
-        // A circle's turn shows nothing, nor a gap's.
-        if !matches!(seen.shape, MarkShape::Circle | MarkShape::Gap) {
-            let at = rows.row(ui, tr("Rotation"));
-            let degrees = Measure {
-                unit: &DEGREE,
-                per: 1.0,
-                decimals: 2,
-            };
-            self.number_object(
-                ui,
-                (id.with(6), at, (index, None)),
-                (seen.rotation.to_degrees(), degrees, None),
-                |object, value| object.rotation = value.to_radians(),
-            );
-        }
-        let at = rows.row(ui, tr("Along"));
-        self.number_object(
-            ui,
-            (id.with(7), at, counted),
-            (seen.along, measure, None),
-            |object, value| object.along = value,
-        );
-        if !gap {
-            let at = rows.row(ui, tr("Bend"));
-            // Only a rectangle follows the line: another shape set to draws rigid.
-            let follows = seen.shape == MarkShape::Rectangle;
-            let applies = |bend| bend != MarkBend::Follow || follows;
-            let drawn = if applies(seen.bend) {
-                seen.bend
-            } else {
-                MarkBend::Hard
-            };
-            if let Some(value) = self.choices(ui, (id.with(8), at), &BENDS, (drawn, BEND), applies)
-            {
-                self.once_object(index, |object| object.bend = value);
-            }
+        // Its distance and its objects' sizes: shares of the stroke's width, or lengths.
+        let at = rows.row(ui, tr("Units"));
+        let units = [(true, tr("% of Width")), (false, self.length.unit.symbol)];
+        // Without objects, a mark counts no way.
+        let counts = seen.objects > 0;
+        if let Some(percent) =
+            self.choices_of(ui, (id.with(6), at), units, seen.percent, |_| counts)
+        {
+            let selected = self.selected;
+            Edits::once(self.session, CHANGE, |document| {
+                ops::count_marks_in(document, selected, percent)
+            });
         }
         rows.height()
+    }
+
+    /// The dropdown of a side in `rect`, its menu kept in `menu`, showing `value` and enabled
+    /// when `editable` and no gesture runs: the side chosen.
+    fn side(
+        &self,
+        ui: &mut Ui<'_>,
+        (id, rect): (WidgetId, Rect),
+        menu: &mut MenuState,
+        (value, editable): (MarkSide, bool),
+    ) -> Option<MarkSide> {
+        let items =
+            SIDES.map(|(side, label)| MenuItem::action(trc(SIDE, label)).selected(side == value));
+        let current = SIDES
+            .iter()
+            .find(|choice| choice.0 == value)
+            .map_or("", |choice| trc(SIDE, choice.1));
+        let choice = Dropdown::new(id, menu, &items)
+            .label(current)
+            .enabled(self.idle && editable)
+            .show(ui, rect, self.window)?;
+        SIDES.get(choice.index()).map(|choice| choice.0)
     }
 
     /// A row of buttons in `rect`, one per choice of `table` named in `context`, the one
@@ -736,15 +445,28 @@ impl Editing<'_> {
     fn choices<T: Copy + PartialEq, const N: usize>(
         &self,
         ui: &mut Ui<'_>,
-        (id, rect): (WidgetId, Rect),
+        place: (WidgetId, Rect),
         table: &[(T, &'static str); N],
         (value, context): (T, &str),
+        allowed: impl Fn(T) -> bool,
+    ) -> Option<T> {
+        let labels = table.map(|(choice, label)| (choice, trc(context, label)));
+        self.choices_of(ui, place, labels, value, allowed)
+    }
+
+    /// [`Editing::choices`] of labels already translated.
+    fn choices_of<T: Copy + PartialEq, const N: usize>(
+        &self,
+        ui: &mut Ui<'_>,
+        (id, rect): (WidgetId, Rect),
+        table: [(T, &str); N],
+        value: T,
         allowed: impl Fn(T) -> bool,
     ) -> Option<T> {
         let mut index = 0_u64;
         let mut cells = table.map(|(choice, label)| {
             let cell = Button::new(id.with(index))
-                .label(trc(context, label))
+                .label(label)
                 .selected(choice == value)
                 .enabled(self.idle && allowed(choice));
             index += 1;
@@ -795,24 +517,6 @@ impl Editing<'_> {
         self.answer(key, step, response, |mark| set(mark, stored));
     }
 
-    /// A field of object `index`, `(key, rect, (index, percent))`, as [`Editing::number`]: a
-    /// value counted in percent or not (`percent`) goes only to the objects that count so.
-    fn number_object(
-        &mut self,
-        ui: &mut Ui<'_>,
-        (key, rect, (index, percent)): (WidgetId, Rect, (usize, Option<bool>)),
-        shown: (f64, Measure, Option<(f64, f64)>),
-        set: impl Fn(&mut MarkObject, f64),
-    ) {
-        self.number(ui, (key, rect, CHANGE), shown, |mark, value| {
-            if let Some(object) = mark.objects.get_mut(index)
-                && percent.is_none_or(|percent| object.percent == percent)
-            {
-                set(object, value);
-            }
-        });
-    }
-
     /// Answers field `key`'s `response`: `set` changes each selected mark, as a drag's gesture
     /// or as one step named `step`.
     fn answer(
@@ -858,15 +562,6 @@ impl Editing<'_> {
                         .and_then(|place| lengths.get(place).copied().flatten())
                 };
             })
-        });
-    }
-
-    /// Changes object `index` of each selected mark that has one with `set`, as one step.
-    fn once_object(&mut self, index: usize, set: impl Fn(&mut MarkObject)) {
-        self.once(|mark| {
-            if let Some(object) = mark.objects.get_mut(index) {
-                set(object);
-            }
         });
     }
 }

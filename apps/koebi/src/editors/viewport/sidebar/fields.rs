@@ -7,43 +7,46 @@
 //!   not drawn a frame), or is not drawn at all ([`Edits::end_frame`]: its tab closed, what it
 //!   edited is gone). A gesture of the sidebar ended elsewhere (its editor turned into another
 //!   kind) is forgotten.
+//! - **A color picker's changes** are a gesture too ([`Edits::answer_picker`]): its first change
+//!   begins it, each change shows at once, its closing keeps them as one undo step; a picker
+//!   whose field is not drawn ends kept, as a drag lost.
 //! - **A typed value, a step, a notch of the wheel**, or a choice of another control, is one
 //!   undo step of its own ([`Edits::once`]).
 
 use koebi_doc::ops::OpError;
 use koebi_doc::session::Owner;
 use koebi_doc::{Document, Session};
-use koebi_ui::{NumberFieldResponse, WidgetId};
+use koebi_ui::{ColorFieldResponse, NumberFieldResponse, WidgetId};
 
-/// The drag of a field that holds the sidebar's gesture open, if any.
+/// The field that holds the sidebar's gesture open, if any: a number field dragged, a color
+/// field whose picker changes its color.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Edits {
-    /// The field dragged.
-    dragged: Option<WidgetId>,
+    /// The field holding the gesture.
+    held: Option<WidgetId>,
     /// Whether that field answered on this frame.
     seen: bool,
 }
 
 impl Edits {
-    /// Starts a frame of the sidebar as `owner`: a drag whose gesture ended elsewhere is
-    /// forgotten.
+    /// Starts a frame of the sidebar as `owner`: a gesture ended elsewhere is forgotten.
     pub(super) fn begin_frame(&mut self, session: &Session, owner: Owner) {
-        if self.dragged.is_some() && session.owner() != Some(owner) {
-            self.dragged = None;
+        if self.held.is_some() && session.owner() != Some(owner) {
+            self.held = None;
         }
         self.seen = false;
     }
 
-    /// Ends a frame of the sidebar: a drag whose field did not answer ends kept.
+    /// Ends a frame of the sidebar: a gesture whose field did not answer ends kept.
     pub(super) fn end_frame(&mut self, session: &mut Session, owner: Owner) {
         if !self.seen {
             self.settle(session, owner);
         }
     }
 
-    /// Ends the drag in progress, keeping what it did.
+    /// Ends the gesture in progress, keeping what it did.
     fn settle(&mut self, session: &mut Session, owner: Owner) {
-        if self.dragged.take().is_some() {
+        if self.held.take().is_some() {
             session.commit(owner);
         }
     }
@@ -59,10 +62,10 @@ impl Edits {
         response: NumberFieldResponse,
         apply: impl FnOnce(&mut Document) -> Result<R, OpError>,
     ) {
-        if response.dragging && self.dragged.is_none() && session.begin(owner, step).is_ok() {
-            self.dragged = Some(field);
+        if response.dragging && self.held.is_none() && session.begin(owner, step).is_ok() {
+            self.held = Some(field);
         }
-        if self.dragged != Some(field) {
+        if self.held != Some(field) {
             // A typed value, a step or a notch: one step of its own.
             if response.changed && !response.cancelled() && !response.dragging {
                 Self::once(session, step, apply);
@@ -77,7 +80,7 @@ impl Edits {
         }
         if response.cancelled() {
             session.cancel(owner);
-            self.dragged = None;
+            self.held = None;
             return;
         }
         if response.changed
@@ -88,18 +91,50 @@ impl Edits {
         }
         if response.ended.is_some() {
             session.commit(owner);
-            self.dragged = None;
+            self.held = None;
         }
     }
 
-    /// Edits the document with `apply` as one step named `step`; what fails is logged.
+    /// Answers the color field `field`'s `response` as `owner`, its picker `open` or closed:
+    /// the first change begins the gesture, `apply` edits the document with each, the picker's
+    /// closing keeps them as one step named `step`. What fails is logged.
+    pub(super) fn answer_picker<R>(
+        &mut self,
+        session: &mut Session,
+        owner: Owner,
+        (field, step): (WidgetId, &str),
+        (response, open): (ColorFieldResponse, bool),
+        apply: impl FnOnce(&mut Document) -> Result<R, OpError>,
+    ) {
+        if response.changed && self.held.is_none() && session.begin(owner, step).is_ok() {
+            self.held = Some(field);
+        }
+        // Another gesture running dims the field, which closes its picker: nothing to answer.
+        if self.held != Some(field) {
+            return;
+        }
+        self.seen = true;
+        if response.changed
+            && let Some(document) = session.gesture(owner)
+            && let Err(error) = apply(document)
+        {
+            koebi_core::warn!("{step} failed: {error:?}");
+        }
+        if !open {
+            self.settle(session, owner);
+        }
+    }
+
+    /// Edits the document with `apply` as one step named `step`: what it gave, or `None` when
+    /// it failed, which is logged.
     pub(super) fn once<R>(
         session: &mut Session,
         step: &str,
         apply: impl FnOnce(&mut Document) -> Result<R, OpError>,
-    ) {
-        if let Err(error) = session.run(step, apply) {
-            koebi_core::warn!("{step} failed: {error:?}");
-        }
+    ) -> Option<R> {
+        session
+            .run(step, apply)
+            .inspect_err(|error| koebi_core::warn!("{step} failed: {error:?}"))
+            .ok()
     }
 }

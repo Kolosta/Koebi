@@ -1156,6 +1156,93 @@ fn marks_are_added_changed_and_deleted_one_step_each_the_selection_following() {
 }
 
 #[test]
+fn marks_count_in_shares_or_lengths_of_their_own_stroke_s_width_in_one_step() {
+    use koebi_doc::marks::{MarkObject, MarkShape, MarkSide};
+    use koebi_doc::session::{DefaultStroke, MarkRef, NewMark};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let mut strokes = Vec::new();
+    for width in [2.0, 4.0] {
+        let square =
+            ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(20.0, 20.0))).unwrap();
+        let stroke = DefaultStroke {
+            color: koebi_core::LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+            width,
+        };
+        ops::set_stroke(&mut doc, square, Some(stroke)).unwrap();
+        strokes.push(ops::mark_strokes(&doc, square).last().unwrap());
+    }
+    // A mark half the width away on each, holding an object as wide and long as the stroke.
+    let marked: Vec<MarkRef> = strokes
+        .iter()
+        .map(|&stroke| {
+            let mark = koebi_doc::marks::StrokeMark {
+                side: MarkSide::Left,
+                offset: 50.0,
+                objects: vec![MarkObject::default()],
+                ..NewMark::tick(0, 0.5)
+            };
+            ops::add_mark(&mut doc, stroke, mark).unwrap()
+        })
+        .collect();
+    let held = |doc: &Document| -> Vec<(f64, f64, bool)> {
+        strokes
+            .iter()
+            .map(|&stroke| {
+                let mark = &ops::stroke_settings(doc, stroke).unwrap().marks[0];
+                let size = mark.objects.first().map_or(0.0, |object| object.size);
+                (mark.offset, size, mark.in_percent())
+            })
+            .collect()
+    };
+    let steps = doc.undo_labels().count();
+    // In lengths: each by its own stroke's width, in one step.
+    assert_eq!(ops::count_marks_in(&mut doc, &marked, false), Ok(2));
+    assert_eq!(held(&doc), [(1.0, 2.0, false), (2.0, 4.0, false)]);
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    round_trip(&mut doc);
+    // Counted that way already: nothing to do, no step.
+    assert_eq!(ops::count_marks_in(&mut doc, &marked, false), Ok(0));
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    // Back in shares, listed in any order.
+    let reversed = [marked[1], marked[0]];
+    assert_eq!(ops::count_marks_in(&mut doc, &reversed, true), Ok(2));
+    assert_eq!(held(&doc), [(50.0, 100.0, true); 2]);
+    assert!(doc.undo());
+    assert_eq!(held(&doc), [(1.0, 2.0, false), (2.0, 4.0, false)]);
+    // An object added counts as its mark does, sized from its own stroke, in one step.
+    let steps = doc.undo_labels().count();
+    let circles = ops::add_mark_objects(&mut doc, &marked, MarkShape::Circle);
+    assert_eq!(circles, Ok(2));
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    let added: Vec<(MarkShape, f64, bool)> = strokes
+        .iter()
+        .map(|&stroke| {
+            let object = &ops::stroke_settings(&doc, stroke).unwrap().marks[0].objects[1];
+            (object.shape, object.size, object.percent)
+        })
+        .collect();
+    assert_eq!(
+        added,
+        [
+            (MarkShape::Circle, 2.0, false),
+            (MarkShape::Circle, 4.0, false)
+        ]
+    );
+    // Removed at a place, from each mark: one step; the marks left without objects count in
+    // shares of their own stroke's width again, and have no unit to convert.
+    for index in [1, 0] {
+        assert_eq!(ops::remove_mark_objects(&mut doc, &marked, index), Ok(2));
+    }
+    assert_eq!(doc.undo_labels().count(), steps + 3);
+    assert_eq!(held(&doc), [(50.0, 0.0, true), (50.0, 0.0, true)]);
+    assert_eq!(ops::remove_mark_objects(&mut doc, &marked, 0), Ok(0));
+    assert_eq!(ops::count_marks_in(&mut doc, &marked, false), Ok(0));
+    assert_eq!(doc.undo_labels().count(), steps + 3);
+}
+
+#[test]
 fn marks_are_added_together_in_one_step_after_the_others() {
     use koebi_doc::session::{DefaultStroke, MarkRef, NewMark};
 

@@ -490,7 +490,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Rotation"
 msgstr ""
 
@@ -531,6 +531,7 @@ msgid "Selectable"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Opacity"
@@ -618,7 +619,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/tools/shape.rs
 msgid "Rectangle"
 msgstr ""
@@ -630,7 +631,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/tools/shape.rs
 msgid "Triangle"
 msgstr ""
@@ -753,7 +754,7 @@ msgid "Define Preview"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Circle"
 msgstr ""
 
@@ -766,7 +767,7 @@ msgid "Places a rectangle across the line, bending with it."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Diamond"
 msgstr ""
 
@@ -779,7 +780,7 @@ msgid "Places a triangle standing on the line."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Half Circle"
 msgstr ""
 
@@ -788,7 +789,7 @@ msgid "Places a half disc, its flat side on the line."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Line"
 msgstr ""
 
@@ -797,7 +798,7 @@ msgid "Places a bar standing out from the line."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Gap"
 msgstr ""
 
@@ -1036,7 +1037,7 @@ msgid "Turns and scales about the active object."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Mode"
 msgstr ""
 
@@ -1257,7 +1258,7 @@ msgid "Resize page"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Height"
 msgstr ""
 
@@ -1333,6 +1334,238 @@ msgstr ""
 msgid "Dimensions"
 msgstr ""
 
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Add Mark Object"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Remove Mark Object"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "stamp mode"
+msgid "Fusion"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "stamp mode"
+msgid "Blend"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "stamp mode"
+msgid "Subtract"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "mark bend"
+msgid "Hard"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "mark bend"
+msgid "Chord"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "mark bend"
+msgid "Follow"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Color Dodge"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Color Burn"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Hard Light"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Soft Light"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "blend mode"
+msgid "Erase"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "gap cap"
+msgid "Butt"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "gap cap"
+msgid "Round"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgctxt "gap cap"
+msgid "Square"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "In Front"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Behind"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Radius"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Half Length"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Half Width"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Half Base"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Length"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Half Thickness"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/tools/shape.rs
+#: crates/koebi-ui/src/widgets/theme_card.rs
+msgid "Shape"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Blend Mode"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Draws"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Stroke's Color"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Color"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Start Cap"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "End Cap"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Along"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Bend"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Own Side"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Side"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/settings/keymaps/binding.rs
+msgid "Distance"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Remove Object"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Add Object"
+msgstr ""
+
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Change Marks"
 msgstr ""
@@ -1378,129 +1611,6 @@ msgid "Gap"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "stamp mode"
-msgid "Fusion"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "stamp mode"
-msgid "Blend"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "stamp mode"
-msgid "Subtract"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "mark bend"
-msgid "Hard"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "mark bend"
-msgid "Chord"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "mark bend"
-msgid "Follow"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Normal"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Multiply"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Screen"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Overlay"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Darken"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Lighten"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Color Dodge"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Color Burn"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Hard Light"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Soft Light"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Difference"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Exclusion"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Hue"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Saturation"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Color"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Luminosity"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgctxt "blend mode"
-msgid "Erase"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "In Front"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Behind"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "No mark selected"
 msgstr ""
 
@@ -1516,40 +1626,7 @@ msgid "Mark"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Radius"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Half Length"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Half Width"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Half Base"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Length"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Half Thickness"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Position"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Side"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-#: apps/koebi/src/settings/keymaps/binding.rs
-msgid "Distance"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
@@ -1561,25 +1638,11 @@ msgid "Pattern's Length"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-#: apps/koebi/src/tools/shape.rs
-#: crates/koebi-ui/src/widgets/theme_card.rs
-msgid "Shape"
+msgid "Units"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Blend Mode"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Draws"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Along"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Bend"
+msgid "% of Width"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar.rs
