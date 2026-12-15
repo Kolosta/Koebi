@@ -118,7 +118,7 @@ pub(super) fn paint_color(
 
 /// What a color field keeps between frames: whether its picker is open, and the picker's own
 /// state.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ColorFieldState {
     menu: MenuState,
     picker: ColorPickerState,

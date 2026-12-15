@@ -60,7 +60,7 @@ pub(super) struct SidebarView {
     state: SidebarState,
     /// What it covered on the last frame: what the canvas leaves alone on this one.
     covered: SidebarResponse,
-    /// The drag of a field in progress, whichever tab's.
+    /// The gesture of a field in progress, whichever tab's: a drag, a color picked.
     edits: fields::Edits,
     item: item::Item,
     marks: marks::Marks,
@@ -124,6 +124,7 @@ pub(super) fn show(
         MARKS => marks.show(ui, id.with(2), rect, scale, shown, edits),
         _ => {}
     });
-    // A drag of a field no longer shown (its tab closed, what it edited gone) ends there, kept.
+    // A gesture of a field no longer shown (its tab closed, what it edited gone) ends there,
+    // kept.
     edits.end_frame(shown.session, owner);
 }

@@ -204,14 +204,22 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   dash or gap it centers (the pattern's, or its own), then a folding panel per object: its shape,
   how it composites (*Fusion*, *Blend* with a blend mode and *In Front* or *Behind*, *Subtract*),
   the sizes its shape reads (a circle's radius, a rectangle's half length and half width), its
-  turn, its shift along the line and its bend (*Follow* for rectangles only). An edit sets the
-  value on every selected mark, the object at the same place in each (`ops::update_marks`); a
-  click on the choice shown brings the other marks to it. A typed value or a choice is one undo
-  step (*Slide Marks* for the position, *Change Marks* otherwise), a drag of a field one gesture,
-  as on the Item tab (`sidebar/fields.rs`, shared by the tabs). Sizes count in percent of the
+  turn, its shift along the line and its bend (*Follow* for rectangles only); a blended
+  object's color, the stroke's or its own; the opacity of one blended or cut, and of a gap; a
+  gap's start and end caps (*Butt*, *Round*, *Square*); a side and distance of its own, given as
+  the object read its mark's. A cross in an object's header removes it, a menu below the panels
+  adds an object of the shape chosen (*Add Mark Object*, *Remove Mark Object*, one step each).
+  An edit sets the value on every selected mark, the object at the same place in each
+  (`ops::update_marks`); a click on the choice shown brings the other marks to it. A typed value
+  or a choice is one undo step (*Slide Marks* for the position, *Change Marks* otherwise); a
+  drag of a field is one gesture, as on the Item tab, and so are a color picker's changes, kept
+  when it closes (`sidebar/fields.rs`, shared by the tabs). Sizes count in percent of the
   stroke's width or in the rulers' unit, as the first mark's object does; a value goes only to
-  the objects that count the same way. Letting go of the pattern's length, each mark keeps the
-  length of the dash or gap it centered, from its own stroke.
+  the objects that count the same way. The *Units* row counts the selected marks one way or the
+  other, each from its own stroke's width, the drawing staying as it was
+  (`ops::count_marks_in`); an object added counts as its mark does (`ops::add_mark_objects`),
+  and a mark left without objects counts in percent. Letting go of the pattern's length, each
+  mark keeps the length of the dash or gap it centered, from its own stroke.
 - **A drag ends at the release** without asking for the operation's keys
   (`Ui::operation`): asked on that frame, they would hold the keyboard in the next one.
 - **The selection** shows in every Viewport: the document's program with the selected

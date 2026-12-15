@@ -21,7 +21,7 @@ use crate::kinds::{
     document, ellipse, fill, group_object, instance_object, instanced_fill, merge, page, path_data,
     path_object, pattern_fill, polygon, rectangle, stroke, transform_geometry,
 };
-use crate::marks::{StrokeMark, StrokeSettings};
+use crate::marks::{MarkShape, StrokeMark, StrokeSettings};
 use crate::session::{DefaultStroke, DefaultStyle, MarkRef};
 use crate::transforms::{self, Locks, is_kind, placement};
 use crate::value::{BlendMode, SocketValue, StrokeUnits, Value};
@@ -959,6 +959,84 @@ pub fn update_marks(
             }
         }
         Ok(changed)
+    })
+}
+
+/// Counts each of `marks` in shares of its stroke's width in percent (`percent`), or in lengths
+/// as that width counts: its distance from the line and its objects' sizes, shifts and own
+/// distances, the drawing staying as it was. One step; marks counted that way already, and
+/// marks no longer there, are passed over; each must be listed once. The width is the one set
+/// on the stroke: on a stroke without width, the numbers stay and only count the other way.
+/// How many marks changed.
+///
+/// # Errors
+///
+/// When an edit fails; nothing changes then.
+pub fn count_marks_in(
+    doc: &mut Document,
+    marks: &[MarkRef],
+    percent: bool,
+) -> Result<usize, OpError> {
+    update_marks_on_widths(doc, marks, |mark, width| mark.count_in(percent, width))
+}
+
+/// Adds an object of `shape` after the objects of each of `marks`, counted as its mark counts
+/// and sized on its stroke's width ([`StrokeMark::add_object`]): one step. Marks no longer
+/// there are passed over; each must be listed once. How many marks changed.
+///
+/// # Errors
+///
+/// When an edit fails; nothing changes then.
+pub fn add_mark_objects(
+    doc: &mut Document,
+    marks: &[MarkRef],
+    shape: MarkShape,
+) -> Result<usize, OpError> {
+    update_marks_on_widths(doc, marks, |mark, width| mark.add_object(shape, width))
+}
+
+/// Removes object `index` from each of `marks` that has one ([`StrokeMark::remove_object`]):
+/// one step. Marks no longer there are passed over; each must be listed once. How many marks
+/// changed.
+///
+/// # Errors
+///
+/// When an edit fails; nothing changes then.
+pub fn remove_mark_objects(
+    doc: &mut Document,
+    marks: &[MarkRef],
+    index: usize,
+) -> Result<usize, OpError> {
+    update_marks_on_widths(doc, marks, |mark, width| mark.remove_object(index, width))
+}
+
+/// [`update_marks`], `change` given each mark's stroke's width as set.
+fn update_marks_on_widths(
+    doc: &mut Document,
+    marks: &[MarkRef],
+    mut change: impl FnMut(&mut StrokeMark, f64),
+) -> Result<usize, OpError> {
+    // Each stroke's width, read before its marks change.
+    let graph = doc.graph();
+    let mut widths: Vec<(NodeId, f64)> = marks
+        .chunk_by(|a, b| a.stroke == b.stroke)
+        .filter_map(|group| group.first())
+        .map(|mark| {
+            let width = graph
+                .typed::<stroke::Stroke>(mark.stroke)
+                .map_or(0.0, |node| node.get(stroke::WIDTH));
+            (mark.stroke, width)
+        })
+        .collect();
+    widths.sort_unstable_by_key(|&(stroke, _)| stroke);
+    widths.dedup_by_key(|&mut (stroke, _)| stroke);
+    update_marks(doc, marks, |mark, settings| {
+        let width = widths
+            .binary_search_by_key(&mark.stroke, |&(stroke, _)| stroke)
+            .ok()
+            .and_then(|place| widths.get(place))
+            .map_or(0.0, |&(_, width)| width);
+        change(settings, width);
     })
 }
 
