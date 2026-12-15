@@ -204,7 +204,10 @@ fn a_click_on_a_tab_shows_it_and_on_the_tab_shown_folds_the_panel() {
     let mut harness = Harness::new();
     harness.sidebar.set_stage(SidebarStage::Open);
     harness.rest();
+    // Its id finds it where the column laid it out (before a frame of its own measures it).
+    let laid = harness.state.widget_rect(Sidebar::tab_id(ID, "marks"));
     let marks = harness.tab_center(1);
+    assert!(laid.is_some_and(|rect| rect.contains(marks)), "{laid:?}");
     harness.click(marks);
     assert_eq!(harness.sidebar.tab(), Some("marks"));
     assert_eq!(harness.rest().content.map(|(tab, _)| tab), Some("marks"));

@@ -3,6 +3,8 @@
 //!
 //! - **Item** ([`item`]): the active object's location, rotation and scale, in fields that edit
 //!   it, and its dimensions.
+//! - **Marks** ([`marks`]), in Line Mark mode: the selected marks' place, side and dashes, and
+//!   their objects' shapes and placements.
 //!
 //! What the sidebar covers is no longer the canvas's: tools, menus and navigation leave the
 //! pointer alone there ([`Blocked`](crate::tools::Blocked)), from the frame after it showed, as
@@ -10,6 +12,7 @@
 
 use koebi_core::Rect;
 use koebi_core::input::Key;
+use koebi_doc::Mode;
 use koebi_doc::session::Owner;
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
@@ -19,7 +22,9 @@ use koebi_workspace::EditorId;
 use super::rulers::Scale;
 use super::{Shown, VIEWPORT};
 
+mod fields;
 mod item;
+mod marks;
 
 /// Closes the sidebar, or opens it again as it was.
 pub(crate) static TOGGLE_SIDEBAR: ActionDef = ActionDef {
@@ -39,6 +44,9 @@ pub(crate) static TOGGLE_SIDEBAR: ActionDef = ActionDef {
 /// The Item tab's id.
 const ITEM: &str = "item";
 
+/// The Marks tab's id.
+const MARKS: &str = "marks";
+
 /// The owner of the gestures the sidebar runs for `editor`: another than its canvas's and its
 /// header's, so that a field's drag never takes over a curve the pen is drawing, nor anything
 /// of the canvas the field's.
@@ -52,7 +60,10 @@ pub(super) struct SidebarView {
     state: SidebarState,
     /// What it covered on the last frame: what the canvas leaves alone on this one.
     covered: SidebarResponse,
+    /// The drag of a field in progress, whichever tab's.
+    edits: fields::Edits,
     item: item::Item,
+    marks: marks::Marks,
 }
 
 impl SidebarView {
@@ -83,22 +94,36 @@ pub(super) fn show(
     scale: Scale,
     shown: &mut Shown<'_>,
 ) {
-    let tabs = [SidebarTab {
-        id: ITEM,
-        label: tr("Item"),
-    }];
+    let all = [
+        SidebarTab {
+            id: ITEM,
+            label: tr("Item"),
+        },
+        SidebarTab {
+            id: MARKS,
+            label: tr("Marks"),
+        },
+    ];
+    // The Marks tab in Line Mark mode only; the tab shown comes back with it.
+    let tabs = if shown.session.mode() == Mode::LineMark {
+        &all[..]
+    } else {
+        &all[..1]
+    };
     let SidebarView {
         state,
         covered,
+        edits,
         item,
+        marks,
     } = sidebar;
-    *covered = Sidebar::new(id.with(0), &tabs, state).show(ui, area, |ui, tab, rect| {
-        if tab == ITEM {
-            item.show(ui, id.with(1), rect, scale, shown);
-        }
+    let owner = owner(shown.editor);
+    edits.begin_frame(shown.session, owner);
+    *covered = Sidebar::new(id.with(0), tabs, state).show(ui, area, |ui, tab, rect| match tab {
+        ITEM => item.show(ui, id.with(1), rect, scale, shown, edits),
+        MARKS => marks.show(ui, id.with(2), rect, scale, shown, edits),
+        _ => {}
     });
-    // A drag of a field whose tab no longer shows ends there, kept.
-    if covered.shown != Some(ITEM) {
-        item.settle(shown.session, owner(shown.editor));
-    }
+    // A drag of a field no longer shown (its tab closed, what it edited gone) ends there, kept.
+    edits.end_frame(shown.session, owner);
 }

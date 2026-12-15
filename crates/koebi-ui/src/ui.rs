@@ -194,6 +194,13 @@ impl UiState {
         self.truncated_previous.texts()
     }
 
+    /// Where widget `id` lay on the last complete frame, clipped as the pointer finds it; the
+    /// last of its rectangles when it registered several. Tests press and drag widgets they did
+    /// not lay out themselves with it.
+    pub fn widget_rect(&self, id: WidgetId) -> Option<Rect> {
+        self.previous.of_widget(id).map(|region| region.rect)
+    }
+
     /// When the last frame asked to be drawn again (an animation, a delay running out), on the
     /// time scale of [`Input::time`]: the application redraws then, even without input.
     pub fn redraw_at(&self) -> Option<Duration> {
@@ -1073,6 +1080,16 @@ mod tests {
         let (mut state, mut input) = (UiState::new(), Input::new());
         frame(&mut state, &mut input);
         (state, input)
+    }
+
+    #[test]
+    fn a_widget_is_found_where_the_last_complete_frame_laid_it_out() {
+        let (mut state, mut input) = (UiState::new(), Input::new());
+        assert_eq!(state.widget_rect(A), None);
+        frame(&mut state, &mut input);
+        assert_eq!(state.widget_rect(A), Some(rect_a()));
+        assert_eq!(state.widget_rect(B), Some(rect_b()));
+        assert_eq!(state.widget_rect(WidgetId::new("c")), None);
     }
 
     #[test]

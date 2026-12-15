@@ -1,6 +1,6 @@
-//! The units expressions know: lengths, angles and times, each with its size in the base unit
-//! of its dimension (meters, radians, seconds); pixels depend on the pixels per inch of the
-//! [`Context`](super::Context).
+//! The units expressions know: lengths, angles, times and ratios, each with its size in the base
+//! unit of its dimension (meters, radians, seconds, whole ratios); pixels depend on the pixels
+//! per inch of the [`Context`](super::Context).
 
 /// What a unit measures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -11,6 +11,8 @@ pub enum Dimension {
     Angle,
     /// Durations: seconds, milliseconds.
     Time,
+    /// Ratios: percents, a share of something else.
+    Ratio,
 }
 
 impl Dimension {
@@ -19,6 +21,7 @@ impl Dimension {
             Self::Length => 0,
             Self::Angle => 1,
             Self::Time => 2,
+            Self::Ratio => 3,
         }
     }
 }
@@ -148,6 +151,14 @@ pub const MILLISECOND: Unit = Unit {
     size: Size::Fixed(0.001),
 };
 
+/// Percents: hundredths of a whole.
+pub const PERCENT: Unit = Unit {
+    symbol: "%",
+    names: &["%", "percent"],
+    dimension: Dimension::Ratio,
+    size: Size::Fixed(0.01),
+};
+
 /// Every unit expressions know.
 pub const UNITS: &[Unit] = &[
     PIXEL,
@@ -164,6 +175,7 @@ pub const UNITS: &[Unit] = &[
         dimension: Dimension::Angle,
         size: Size::Fixed(core::f64::consts::TAU),
     },
+    PERCENT,
     SECOND,
     MILLISECOND,
     Unit {

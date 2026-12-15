@@ -335,6 +335,12 @@ impl<'a> Sidebar<'a> {
         Self { id, tabs, state }
     }
 
+    /// The id of the tab `tab` of the sidebar `id`: where
+    /// [`UiState::widget_rect`](crate::UiState::widget_rect) finds it.
+    pub fn tab_id(id: WidgetId, tab: &str) -> WidgetId {
+        id.with(TABS).with_text(tab)
+    }
+
     /// Shows the sidebar against the right side of `area`, and calls `content` with the tab
     /// shown and the rectangle its content fills, inside the panel's padding and clipped to
     /// what shows of it.
@@ -502,11 +508,8 @@ fn show_tabs(
                 break;
             }
             let rect = Rect::from_min_max(Vec2::new(left, top), Vec2::new(right, bottom));
-            let response = ui.interact_with_cursor(
-                id.with(TABS).with_text(tab.id),
-                rect,
-                CursorShape::Pointer,
-            );
+            let response =
+                ui.interact_with_cursor(Sidebar::tab_id(id, tab.id), rect, CursorShape::Pointer);
             let selected = Some(tab.id) == shown;
             // Normal, hovered, shown: the background and the label on it.
             let state = match (selected, response.hovered) {

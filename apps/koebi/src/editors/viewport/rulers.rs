@@ -102,6 +102,12 @@ pub(crate) struct Scale {
 }
 
 impl Scale {
+    /// The decimals of a field of lengths in this unit: to the hundredth of the unit, a tenth as
+    /// fine for the units of ten millimetres and more.
+    pub(crate) fn field_decimals(self) -> usize {
+        if self.per_unit >= 10.0 { 3 } else { 2 }
+    }
+
     /// The scale of `units` at `zoom` logical pixels per document unit, its major ticks at
     /// least `spacing` logical pixels apart.
     pub(crate) fn new(units: Units, zoom: f64, spacing: f64) -> Self {

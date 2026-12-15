@@ -7,11 +7,13 @@
 //! - **Functions**: `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `mod`, `exp`, `ln`,
 //!   `log`, `log2`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`; **constants**: `pi`,
 //!   `tau`, `e`.
-//! - **Units** ([`UNITS`]) follow numbers and parentheses: `10mm`, `(1+2)cm`, `90deg`; units
+//! - **Units** ([`UNITS`]) follow numbers and parentheses: `10mm`, `(1+2)cm`, `90deg`, `50%`; units
 //!   side by side add up: `1m 20cm`, `1min 30s`. The value converts to the unit of the field
 //!   ([`Context::unit`]); numbers without a unit count in it, so `10mm + 5` adds five of the
 //!   field's unit. Trigonometric functions read numbers without a unit as radians; `floor`,
-//!   `ceil` and `round` round in the field's unit.
+//!   `ceil` and `round` round in the field's unit. Percents are ratios, a dimension of their
+//!   own: a field of percents refuses a length, and a field of lengths a percent, `10mm * 50%`
+//!   included.
 //!
 //! Errors say what is wrong and where ([`ExprError`]); evaluating allocates nothing.
 
@@ -24,8 +26,8 @@ mod tests;
 use core::fmt;
 
 pub use units::{
-    CENTIMETER, DEGREE, Dimension, INCH, METER, MILLIMETER, MILLISECOND, PIXEL, POINT, RADIAN,
-    SECOND, UNITS, Unit, unit,
+    CENTIMETER, DEGREE, Dimension, INCH, METER, MILLIMETER, MILLISECOND, PERCENT, PIXEL, POINT,
+    RADIAN, SECOND, UNITS, Unit, unit,
 };
 
 /// How to evaluate an expression: the unit of the field it is typed in, and how many pixels
@@ -118,11 +120,11 @@ impl fmt::Display for ExprError {
 
 impl std::error::Error for ExprError {}
 
-/// The powers of each [`Dimension`] of a quantity: `[1, 0, 0]` is a length, all zeros a plain
-/// number.
-pub(crate) type Dimensions = [i8; 3];
+/// The powers of each [`Dimension`] of a quantity: `[1, 0, 0, 0]` is a length, all zeros a
+/// plain number.
+pub(crate) type Dimensions = [i8; 4];
 
-/// A value in the base units of its dimensions (meters, radians, seconds).
+/// A value in the base units of its dimensions (meters, radians, seconds, whole ratios).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Quantity {
     pub(crate) value: f64,
@@ -133,18 +135,18 @@ impl Quantity {
     pub(crate) const fn plain(value: f64) -> Self {
         Self {
             value,
-            dimensions: [0; 3],
+            dimensions: [0; 4],
         }
     }
 
     pub(crate) fn is_plain(&self) -> bool {
-        self.dimensions == [0; 3]
+        self.dimensions == [0; 4]
     }
 }
 
 /// The dimensions of `unit`.
 pub(crate) fn dimensions_of(unit: &Unit) -> Dimensions {
-    let mut dimensions = [0; 3];
+    let mut dimensions = [0; 4];
     dimensions[unit.dimension.index()] = 1;
     dimensions
 }

@@ -124,6 +124,7 @@ impl<'t, 'u> Parser<'t, 'u> {
             ')' => Some(Kind::Close),
             ',' => Some(Kind::Comma),
             '\u{b0}' => Some(Kind::Name("\u{b0}")),
+            '%' => Some(Kind::Name("%")),
             '"' => Some(Kind::Name("\"")),
             _ => None,
         };
@@ -510,7 +511,7 @@ impl<'t, 'u> Parser<'t, 'u> {
             }
         };
         let angle = |quantity: Quantity| {
-            if quantity.is_plain() || quantity.dimensions == [0, 1, 0] {
+            if quantity.is_plain() || quantity.dimensions == [0, 1, 0, 0] {
                 Ok(quantity.value)
             } else {
                 Err(error(ErrorKind::IncompatibleUnits))
@@ -518,7 +519,7 @@ impl<'t, 'u> Parser<'t, 'u> {
         };
         let radians = |value: f64| Quantity {
             value,
-            dimensions: [0, 1, 0],
+            dimensions: [0, 1, 0, 0],
         };
         let result = match name {
             "sqrt" => {

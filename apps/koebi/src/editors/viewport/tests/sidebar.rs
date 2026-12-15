@@ -19,7 +19,7 @@ use super::{Harness, Offscreen, assert_golden, click_at, local_of, with_a_select
 use crate::tools;
 
 /// Frames until the sidebar's animation ends.
-fn rest(harness: &mut Harness) {
+pub(super) fn rest(harness: &mut Harness) {
     harness.frame();
     let later = harness.input.time() + std::time::Duration::from_secs(1);
     harness.input.set_time(later);
@@ -27,7 +27,7 @@ fn rest(harness: &mut Harness) {
 }
 
 /// N with the pointer over the canvas's left part, then frames until the sidebar rests.
-fn toggle(harness: &mut Harness) {
+pub(super) fn toggle(harness: &mut Harness) {
     let left = harness.area().min + Vec2::splat(120.0);
     harness.move_to(left);
     harness.frame();
