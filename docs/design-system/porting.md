@@ -420,6 +420,10 @@ color (the label of a tab hovered or shown is on the accent, `.tab.label.color.h
 the inner edge resizes it over `.grip.width` = 6 px, in the resize grips' colors. It opens and
 closes with the expand and collapse motions (`.open.*`, `.close.*`).
 
+Property groups keep a column of decorators after their inputs (#311, the Item tab's padlocks):
+`component.property-group.decorator.width.default` → `semantic.size.control-height`, one
+`.column.gap` after the inputs.
+
 Input settings, as semantic tokens aliasing durations and spacings (8): `semantic.input.drag-threshold`,
 `semantic.input.double-click.time`, `semantic.input.tooltip.delay`,
 `semantic.input.tooltip.delay-short`, `semantic.input.tooltip.delay-stationary`,

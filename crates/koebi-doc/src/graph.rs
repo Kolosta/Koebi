@@ -201,10 +201,13 @@ pub enum Settings {
     Instanced(Arc<crate::instanced::InstancedSettings>),
     /// A Merge: each entry's compositing, by link.
     Merge(BTreeMap<LinkId, MergeEntry>),
-    /// An object: the inverse of its parent's world transform when it was parented.
+    /// An object: the inverse of its parent's world transform when it was parented, and the
+    /// parts of its placement locked.
     Object {
         /// `world = space × parent_inverse × local`.
         parent_inverse: Affine,
+        /// What transforms leave as it is.
+        locks: crate::transforms::Locks,
     },
 }
 
@@ -949,6 +952,7 @@ fn settings_of(kind: &NodeKind) -> Settings {
     {
         Settings::Object {
             parent_inverse: Affine::IDENTITY,
+            locks: crate::transforms::Locks::default(),
         }
     } else {
         Settings::None

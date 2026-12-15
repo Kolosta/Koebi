@@ -294,7 +294,7 @@ pub(crate) enum End {
     Done(Done),
     /// It was confirmed, as one undo step that the redo panel does not adjust.
     Kept,
-    /// It was cancelled: everything is back.
+    /// It was cancelled, or confirmed without changing anything: no step.
     Cancelled,
 }
 
@@ -459,7 +459,11 @@ impl Modal {
                 return Some(End::Cancelled);
             }
             Some(OperationEnd::Confirmed) => {
-                self.gesture.commit(session);
+                // Confirmed without editing anything (what it holds is locked): no step, as if
+                // cancelled.
+                if !self.gesture.commit(session) {
+                    return Some(End::Cancelled);
+                }
                 return Some(End::Done(Done {
                     kind: self.kind,
                     change: self.last_change,

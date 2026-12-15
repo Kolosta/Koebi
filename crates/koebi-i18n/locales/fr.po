@@ -1338,6 +1338,30 @@ msgid "Rulers in pixels"
 msgstr "Règles en pixels"
 
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Lock Location"
+msgstr "Verrouiller la position"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Unlock Location"
+msgstr "Déverrouiller la position"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Lock Rotation"
+msgstr "Verrouiller la rotation"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Unlock Rotation"
+msgstr "Déverrouiller la rotation"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Lock Scale"
+msgstr "Verrouiller l'échelle"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Unlock Scale"
+msgstr "Déverrouiller l'échelle"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
 msgstr "Aucun objet actif"
 

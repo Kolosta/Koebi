@@ -2,11 +2,13 @@
 //! over it; the canvas leaves the pointer and two fingers over it alone; the Item tab edits the
 //! active object, a typed value as one undo step, a drag as one gesture that what every viewport
 //! draws follows live and Escape puts back; its fields wait while the pen draws; a drag lost or
-//! ended elsewhere; no label cut in any language; golden images of its stages.
+//! ended elsewhere; a padlock locking its group against the fields and G, as one undo step; no
+//! label cut in any language; golden images of its stages.
 
 use koebi_core::input::{Key, MouseButton};
 use koebi_core::{Rect, Vec2};
 use koebi_doc::NodeId;
+use koebi_doc::transforms::{self, Locks};
 use koebi_geom::Vector;
 use koebi_text::Fonts;
 use koebi_ui::{Input, PropertyGroup, SidebarStage, Ui, UiState};
@@ -36,6 +38,16 @@ fn toggle(harness: &mut Harness) {
 /// The Item tab's fields as the open sidebar lays them out: location x and y, rotation, scale
 /// x and y, dimensions x and y.
 fn fields(harness: &Harness) -> [Rect; 7] {
+    laid_out(harness).0
+}
+
+/// The Item tab's padlocks as the open sidebar lays them out: location, rotation, scale.
+fn padlocks(harness: &Harness) -> [Rect; 3] {
+    laid_out(harness).1
+}
+
+/// The Item tab's fields and padlocks as the open sidebar lays them out.
+fn laid_out(harness: &Harness) -> ([Rect; 7], [Rect; 3]) {
     let panel = harness.view.sidebar.covered().panel;
     let style = harness.styles.sidebar;
     let content = Rect::from_min_max(
@@ -48,12 +60,13 @@ fn fields(harness: &Harness) -> [Rect; 7] {
     let (mut scene, mut state, input) = (koebi_render::Scene::new(), UiState::new(), Input::new());
     state.set_fonts(Fonts::with_embedded());
     let mut ui = Ui::new(&mut scene, &harness.styles, &input, &mut state);
-    let mut group = PropertyGroup::new(&ui, content);
+    let mut group = PropertyGroup::new(&ui, content).decorated();
     let [x, y] = group.vector(&mut ui, "Location", ["X", "Y"]);
     let rotation = group.row(&mut ui, "Rotation");
     let [width, height] = group.vector(&mut ui, "Scale", ["X", "Y"]);
     let [across, down] = group.vector(&mut ui, "Dimensions", ["X", "Y"]);
-    [x, y, rotation, width, height, across, down]
+    let padlocks = [x.union(&y), rotation, width.union(&height)].map(|rows| group.decorator(rows));
+    ([x, y, rotation, width, height, across, down], padlocks)
 }
 
 /// A viewport over a rectangle at (100, 80), selected, the sidebar open on its Item tab.
@@ -123,7 +136,8 @@ fn the_canvas_leaves_the_pointer_over_the_sidebar_alone() {
     harness.frame();
     assert!(harness.view.modal.is_none(), "G does not grab there");
     // Beside it, the canvas has the pointer again.
-    harness.move_to(harness.area().min + Vec2::splat(120.0));
+    let left = harness.area().min + Vec2::splat(120.0);
+    harness.move_to(left);
     harness.frame();
     harness.wheel(Vec2::new(0.0, 3.0));
     harness.frame();
@@ -169,6 +183,86 @@ fn a_typed_value_is_one_undo_step() {
     let local = local_of(&harness, rectangle);
     assert_eq!(local.location, Vector::new(100.0, 80.0));
     assert_eq!(local.rotation, 0.0);
+}
+
+#[test]
+fn a_padlock_locks_its_group_against_fields_and_transforms_as_one_step() {
+    let (mut harness, rectangle) = item_tab();
+    let steps = harness.session.document().undo_labels().count();
+    let locks =
+        |harness: &Harness| transforms::locks(harness.session.document().graph(), rectangle);
+    let padlock = padlocks(&harness)[0].center();
+    click_at(&mut harness, padlock, MouseButton::Left);
+    harness.frame();
+    let location = Locks {
+        location: true,
+        ..Locks::default()
+    };
+    assert_eq!(locks(&harness), location);
+    // Its fields turn read-only; the other groups' stay.
+    type_in(&mut harness, 0, "120");
+    type_in(&mut harness, 2, "30");
+    let local = local_of(&harness, rectangle);
+    assert_eq!(local.location, Vector::new(100.0, 80.0));
+    assert!((local.rotation - 30_f64.to_radians()).abs() < 1e-12);
+    // G leaves the location as it is.
+    let left = harness.area().min + Vec2::splat(120.0);
+    harness.move_to(left);
+    harness.frame();
+    harness.press(Key::G);
+    harness.frame();
+    harness.input.typed("5");
+    harness.frame();
+    harness.press(Key::Enter);
+    harness.frame();
+    assert_eq!(
+        local_of(&harness, rectangle).location,
+        Vector::new(100.0, 80.0)
+    );
+    // A move that moved nothing made no step: no redo panel offers to adjust it, which would
+    // undo the step before it.
+    assert!(harness.view.last.is_none());
+    let labels: Vec<_> = harness.session.document().undo_labels().collect();
+    assert_eq!(labels[steps..], ["Lock Location", "Rotate"]);
+    // Unlocked in one step too: the history names both.
+    let padlock = padlocks(&harness)[0].center();
+    click_at(&mut harness, padlock, MouseButton::Left);
+    harness.frame();
+    assert_eq!(locks(&harness), Locks::default());
+    let labels: Vec<_> = harness.session.document().undo_labels().collect();
+    assert_eq!(labels[steps], "Lock Location");
+    assert_eq!(labels.last(), Some(&"Unlock Location"));
+    // The scale's padlock locks the scale alone.
+    let padlock = padlocks(&harness)[2].center();
+    click_at(&mut harness, padlock, MouseButton::Left);
+    harness.frame();
+    let scale = Locks {
+        scale: true,
+        ..Locks::default()
+    };
+    assert_eq!(locks(&harness), scale);
+}
+
+#[test]
+fn the_click_that_ends_a_transform_over_the_sidebar_does_nothing_else() {
+    let (mut harness, rectangle) = item_tab();
+    let left = harness.area().min + Vec2::splat(120.0);
+    harness.move_to(left);
+    harness.frame();
+    harness.press(Key::G);
+    harness.frame();
+    // Over the location's padlock, a click confirms the move, and only that.
+    let padlock = padlocks(&harness)[0].center();
+    click_at(&mut harness, padlock, MouseButton::Left);
+    assert!(harness.view.modal.is_none());
+    assert_eq!(
+        transforms::locks(harness.session.document().graph(), rectangle),
+        Locks::default()
+    );
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Move")
+    );
 }
 
 #[test]
@@ -241,7 +335,8 @@ fn a_field_waits_while_the_pen_draws_in_the_same_viewport() {
     assert_eq!(harness.session.document().undo_labels().count(), steps);
     assert!(matches!(harness.view.tools.drag, Some(tools::Drag::Pen(_))));
     // The curve goes on, and ends as one step of its own.
-    harness.move_to(harness.area().min + Vec2::splat(120.0));
+    let left = harness.area().min + Vec2::splat(120.0);
+    harness.move_to(left);
     harness.frame();
     enter(&mut harness);
     assert_eq!(path(&harness, curve).subpaths[0].anchors.len(), 4);
@@ -361,7 +456,7 @@ fn sidebar_stages_golden() {
         return;
     };
     let mut offscreen = Offscreen::new(&gpu);
-    let (mut harness, _) = with_a_selected_rectangle();
+    let (mut harness, rectangle) = with_a_selected_rectangle();
     harness.rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(640.0, 360.0));
     let mut evaluator = koebi_doc::eval::Evaluator::new();
     offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
@@ -369,6 +464,13 @@ fn sidebar_stages_golden() {
     rest(&mut harness);
     assert_golden(&offscreen.settled(&mut harness), "viewport_sidebar_closed");
     toggle(&mut harness);
+    // The rotation locked: its padlock closed, its row dimmed.
+    let padlock = padlocks(&harness)[1].center();
+    click_at(&mut harness, padlock, MouseButton::Left);
+    let locked = transforms::locks(harness.session.document().graph(), rectangle);
+    assert!(locked.rotation && !locked.location && !locked.scale);
+    let left = harness.area().min + Vec2::splat(120.0);
+    harness.move_to(left);
     assert_golden(&offscreen.settled(&mut harness), "viewport_sidebar_item");
     let tab = harness.view.sidebar.covered().panel.max.x - harness.styles.sidebar.tab_width * 0.5;
     let first = harness.area().min.y + harness.styles.sidebar.padding + 12.0;

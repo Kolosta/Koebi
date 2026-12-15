@@ -27,6 +27,7 @@ use crate::graph::{
     GroupId, GroupSocket, Interface, KindRef, Link, LinkId, MergeEntry, NodeGroup, NodeId, Opaque,
     OpaqueSocket, Settings, SocketRef,
 };
+use crate::transforms::Locks;
 use crate::value::{BlendMode, Socket, SocketType, SocketValue};
 use crate::{Graph, kinds};
 
@@ -36,7 +37,10 @@ use crate::{Graph, kinds};
 /// - **1:** the first.
 /// - **2:** pages have a `Position` and a `Clip` input. A page of format 1 lacks them and takes
 ///   their initial values, the origin and no clipping, which is what it meant: no migration.
-pub(super) const GRAPH_FORMAT: u64 = 2;
+/// - **3:** objects' settings may lock their location, rotation and scale (`lock-location`,
+///   `lock-rotation`, `lock-scale`, each written only when set). An object of an older format
+///   has none: nothing is locked, which is what it meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 3;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -199,9 +203,19 @@ fn write_settings(settings: &Settings) -> Option<RecordWriter> {
             );
             writer
         }
-        Settings::Object { parent_inverse } => {
+        Settings::Object {
+            parent_inverse,
+            locks,
+        } => {
             let mut writer = RecordWriter::new();
             writer.floats("parent-inverse", &parent_inverse.coefficients);
+            // Each lock only when set: most objects have none.
+            let set = [locks.location, locks.rotation, locks.scale];
+            for (name, locked) in LOCKS.into_iter().zip(set) {
+                if locked {
+                    writer.bool(name, true);
+                }
+            }
             writer
         }
     })
@@ -436,11 +450,24 @@ fn read_settings(
             let parent_inverse = record
                 .floats_n::<6>("parent-inverse")?
                 .map_or(Affine::IDENTITY, Affine::new);
+            let [location, rotation, scale] =
+                LOCKS.map(|name| record.bool(name).map(|locked| locked.unwrap_or(false)));
+            let locks = Locks {
+                location: location?,
+                rotation: rotation?,
+                scale: scale?,
+            };
             skipped(record, "settings", issues);
-            Settings::Object { parent_inverse }
+            Settings::Object {
+                parent_inverse,
+                locks,
+            }
         }
     })
 }
+
+/// The fields of an object's locks: its location's, its rotation's, its scale's.
+const LOCKS: [&str; 3] = ["lock-location", "lock-rotation", "lock-scale"];
 
 /// A link waiting for every node of its graph: its ends by name.
 struct PendingLink {

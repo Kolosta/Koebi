@@ -1290,6 +1290,30 @@ msgid "Rulers in pixels"
 msgstr "ピクセルのルーラー"
 
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Lock Location"
+msgstr "位置をロック"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Unlock Location"
+msgstr "位置のロックを解除"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Lock Rotation"
+msgstr "回転をロック"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Unlock Rotation"
+msgstr "回転のロックを解除"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Lock Scale"
+msgstr "スケールをロック"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Unlock Scale"
+msgstr "スケールのロックを解除"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
 msgstr "アクティブなオブジェクトがありません"
 

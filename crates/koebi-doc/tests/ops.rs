@@ -4,7 +4,7 @@
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{group_object as g, path_object as o};
 use koebi_doc::ops::{self, Apply, ClearParent, Shape};
-use koebi_doc::transforms::{self, close};
+use koebi_doc::transforms::{self, Locks, close};
 use koebi_doc::{BlendMode, ColorTag, Document, NodeId, Value};
 use koebi_geom::{Path, Point, Rect, Vector};
 
@@ -281,6 +281,105 @@ fn parenting_keeps_places_and_clearing_with_keep_transformation_restores_them() 
             assert!(close(transforms::world(doc.graph(), *shape), *world, 1e-9));
         }
         assert!(ops::parent(&mut doc, shapes[0], shapes[0]).is_err());
+    }
+}
+
+#[test]
+fn locks_are_one_step_and_stay_through_parenting_and_applying() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let [parent, child] = [0, 1]
+        .map(|_| ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(2.0, 1.0))).unwrap());
+    assert_eq!(transforms::locks(doc.graph(), child), Locks::default());
+    let locks = Locks {
+        location: true,
+        rotation: true,
+        ..Locks::default()
+    };
+    ops::set_locks(&mut doc, child, locks).unwrap();
+    assert_eq!(transforms::locks(doc.graph(), child), locks);
+    round_trip(&mut doc);
+    // Parenting sets the parent inverse beside them; clearing and applying keep them.
+    place(&mut doc, parent, (10.0, 5.0), 0.5, (2.0, 2.0));
+    ops::parent(&mut doc, child, parent).unwrap();
+    assert_eq!(transforms::locks(doc.graph(), child), locks);
+    ops::apply_transform(&mut doc, parent, Apply::All).unwrap();
+    assert_eq!(transforms::locks(doc.graph(), child), locks);
+    ops::clear_parent(&mut doc, child, ClearParent::KeepTransform).unwrap();
+    assert_eq!(transforms::locks(doc.graph(), child), locks);
+    // The same locks again make no step.
+    let steps = doc.undo_labels().count();
+    ops::set_locks(&mut doc, child, locks).unwrap();
+    assert_eq!(doc.undo_labels().count(), steps);
+    // A node that is not an object has no locks to set; undone, nothing is locked.
+    assert!(matches!(
+        ops::set_locks(&mut doc, stack, locks),
+        Err(ops::OpError::WrongKind(_))
+    ));
+    while doc.undo() {}
+    assert_eq!(transforms::locks(doc.graph(), child), Locks::default());
+    assert!(matches!(
+        ops::set_locks(&mut doc, NodeId(u64::MAX), locks),
+        Err(ops::OpError::NoNode(_))
+    ));
+}
+
+#[test]
+fn locks_keep_the_parts_they_lock_from_before() {
+    let before = koebi_geom::Transform {
+        location: Vector::new(1.0, 2.0),
+        rotation: 0.5,
+        scale: Vector::new(2.0, 3.0),
+    };
+    let after = koebi_geom::Transform {
+        location: Vector::new(-4.0, 7.0),
+        rotation: 1.5,
+        scale: Vector::new(0.5, 0.25),
+    };
+    assert_eq!(Locks::default().keep(before, after), after);
+    let rotation = Locks {
+        rotation: true,
+        ..Locks::default()
+    };
+    // An object whose rotation is locked still goes round the pivot: its location changes.
+    assert_eq!(
+        rotation.keep(before, after),
+        koebi_geom::Transform {
+            rotation: before.rotation,
+            ..after
+        }
+    );
+    let all = Locks {
+        location: true,
+        rotation: true,
+        scale: true,
+    };
+    assert_eq!(all.keep(before, after), before);
+    // A flipped object, as stored, against the same placement as a decomposition writes it
+    // (its x scale positive, half a turn more): the parts kept are those of one placement.
+    let flipped = koebi_geom::Transform {
+        location: Vector::new(1.0, 2.0),
+        rotation: 0.0,
+        scale: Vector::new(-1.0, 2.0),
+    };
+    let decomposed = flipped.to_affine().decompose().transform;
+    for locks in [
+        rotation,
+        Locks {
+            scale: true,
+            ..Locks::default()
+        },
+    ] {
+        let kept = locks.keep(flipped, decomposed);
+        assert!(
+            close(kept.to_affine(), flipped.to_affine(), 1e-12),
+            "{locks:?}"
+        );
+        assert!(
+            (kept.rotation - flipped.rotation).abs() < 1e-12,
+            "{locks:?}"
+        );
+        assert_eq!(kept.scale, flipped.scale, "{locks:?}");
     }
 }
 

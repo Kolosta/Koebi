@@ -937,6 +937,31 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     assert!(panel.width() > 100.0, "the sidebar opened: {panel:?}");
     harness.move_to(Vec2::new(panel.center().x, panel.min.y + 30.0));
     check(&mut harness, "the sidebar's Item tab");
+    // Its rotation locked, the pointer on the location's padlock, its hint shown.
+    let locks = koebi_doc::transforms::Locks {
+        rotation: true,
+        ..koebi_doc::transforms::Locks::default()
+    };
+    harness
+        .session
+        .run("Lock", |document| {
+            koebi_doc::ops::set_locks(document, rectangle, locks)
+        })
+        .unwrap();
+    let (sidebar, group) = (harness.styles.sidebar, harness.styles.property_group);
+    let padlock = Vec2::new(
+        panel.max.x - sidebar.tab_width - sidebar.padding - group.decorator_width * 0.5,
+        panel.min.y + sidebar.padding + group.row_height + group.row_gap * 0.5,
+    );
+    harness.move_to(padlock);
+    let mut probe = koebi_render::Scene::new();
+    harness.frame_into(&mut probe);
+    let without = probe.glyph_count();
+    let later = harness.input.time() + Duration::from_secs(2);
+    harness.input.set_time(later);
+    harness.frame_into(&mut probe);
+    assert!(probe.glyph_count() > without, "the padlock's hint shows");
+    check(&mut harness, "a padlock's hint, a group locked");
     harness.move_to(Vec2::new(300.0, 200.0));
     check(&mut harness, "the canvas beside the sidebar");
     harness.press(Key::N);

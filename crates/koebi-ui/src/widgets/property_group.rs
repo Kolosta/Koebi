@@ -1,4 +1,5 @@
-//! Property groups: labeled inputs in two columns, as in Blender's properties.
+//! Property groups: labeled inputs in two columns, as in Blender's properties, and a third for
+//! decorators.
 //!
 //! A [`PropertyGroup`] lays rows out from the top of an area: each row's label is
 //! right-aligned in the first column (`property-group.label.width-ratio` of the width, 35 % by
@@ -7,7 +8,9 @@
 //! label goes with its first component only: "Location X", then "Y" and "Z"
 //! ([`PropertyGroup::vector`]). The group draws labels; the caller shows the inputs in the
 //! rectangles it gets. A label too long for its column is cut part by part, so that a vector's
-//! axis letter stays.
+//! axis letter stays. A decorated group ([`PropertyGroup::decorated`]) keeps a third column
+//! after the inputs for what goes with a row or a sub-group, a padlock
+//! ([`PropertyGroup::decorator`]).
 
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::kind;
@@ -29,8 +32,10 @@ pub struct PropertyGroupStyle {
     pub row_gap: f32,
     /// Gap between two sub-groups.
     pub group_gap: f32,
-    /// Gap between a label and its input.
+    /// Gap between a label and its input, and between an input and its decorator.
     pub column_gap: f32,
+    /// Width of the column of decorators.
+    pub decorator_width: f32,
     /// Label color.
     pub label: Color,
     /// Label color of disabled rows.
@@ -47,14 +52,16 @@ impl PropertyGroupStyle {
             row_gap: tokens.get(c::PROPERTY_GROUP_ROW_GAP_DEFAULT),
             group_gap: tokens.get(c::PROPERTY_GROUP_GAP_SIZE_DEFAULT),
             column_gap: tokens.get(c::PROPERTY_GROUP_COLUMN_GAP_DEFAULT),
+            decorator_width: tokens.get(c::PROPERTY_GROUP_DECORATOR_WIDTH_DEFAULT),
             label: tokens.get(c::PROPERTY_GROUP_LABEL_COLOR_DEFAULT),
             label_disabled: tokens.get(c::PROPERTY_GROUP_LABEL_COLOR_DISABLED),
         }
     }
 }
 
-/// Lays labeled inputs out in two columns, one row at a time, from the top of an area. Keep it
-/// for one frame: make one per area and frame.
+/// Lays labeled inputs out in two columns, one row at a time, from the top of an area, with a
+/// column of decorators after them once decorated. Keep it for one frame: make one per area and
+/// frame.
 #[derive(Clone, Copy, Debug)]
 pub struct PropertyGroup<'a> {
     /// The tokens values given at the call resolve against.
@@ -72,6 +79,10 @@ pub struct PropertyGroup<'a> {
     row_gap: f32,
     group_gap: f32,
     column_gap: f32,
+    /// The width of the decorators' column, and the gap before it: none until
+    /// [`PropertyGroup::decorated`].
+    decorators: f32,
+    decorator_width: f32,
 }
 
 impl<'a> PropertyGroup<'a> {
@@ -91,6 +102,8 @@ impl<'a> PropertyGroup<'a> {
             row_gap: style.row_gap,
             group_gap: style.group_gap,
             column_gap: style.column_gap,
+            decorators: 0.0,
+            decorator_width: style.decorator_width,
         }
     }
 
@@ -128,6 +141,30 @@ impl<'a> PropertyGroup<'a> {
         self.row_gap = self.resolve(row).max(0.0);
         self.group_gap = self.resolve(group).max(0.0);
         self
+    }
+
+    /// Keeps a column after the inputs, `property-group.decorator.width` wide and one column
+    /// gap away, for the decorators of rows and sub-groups ([`PropertyGroup::decorator`]).
+    #[must_use]
+    pub fn decorated(mut self) -> Self {
+        self.decorators = self.decorator_width + self.column_gap;
+        self
+    }
+
+    /// The decorator of the rows whose inputs span `rows` (one input, or the union of a
+    /// vector's): a decorator wide and a row high, in the decorators' column, centered on them.
+    /// Only a decorated group keeps that column free.
+    pub fn decorator(&self, rows: Rect) -> Rect {
+        debug_assert!(
+            self.decorators > 0.0,
+            "a decorator in a group not decorated"
+        );
+        let x = self.area.max.x - self.decorator_width;
+        let y = (rows.center().y - self.row_height * 0.5).round();
+        Rect::from_origin_size(
+            Vec2::new(x, y),
+            Vec2::new(self.decorator_width, self.row_height),
+        )
     }
 
     /// Shows the labels of the rows that follow as available or not, like the inputs beside
@@ -184,10 +221,11 @@ impl<'a> PropertyGroup<'a> {
         (label_end, input_start)
     }
 
-    /// The rectangle of the input of `band`.
+    /// The rectangle of the input of `band`, before the decorators' column.
     fn input(&self, band: Rect) -> Rect {
         let (_, start) = self.columns();
-        Rect::from_min_max(Vec2::new(start, band.min.y), band.max)
+        let end = (band.max.x - self.decorators).max(start);
+        Rect::from_min_max(Vec2::new(start, band.min.y), Vec2::new(end, band.max.y))
     }
 
     /// Draws the label made of `parts` (written one after the other) right-aligned at the end
@@ -234,7 +272,8 @@ impl<'a> PropertyGroup<'a> {
         self.input(band)
     }
 
-    /// A row across both columns (a button, a message).
+    /// A row across both columns (a button, a message), and the decorators' column of a
+    /// decorated group.
     pub fn wide_row(&mut self) -> Rect {
         self.band(self.row_height)
     }
@@ -335,6 +374,32 @@ mod tests {
         let labels = (300.0 * style.label_ratio).round();
         assert_eq!(input_start, 10.0 + labels);
         assert_eq!(label_end, 10.0 + labels - style.column_gap);
+    }
+
+    #[test]
+    fn a_decorated_group_keeps_a_column_after_its_inputs_for_decorators_centered_on_rows() {
+        let style = crate::test_styles().property_group;
+        let ((name, [x, y], plain, one, two), _) = frame(|ui| {
+            let mut group = PropertyGroup::new(ui, area()).decorated();
+            let name = group.row(ui, "Name");
+            let [x, y] = group.vector(ui, "Location", ["X", "Y"]);
+            let decorators = (group.decorator(name), group.decorator(x.union(&y)));
+            let plain = PropertyGroup::new(ui, area()).row(ui, "Name");
+            (name, [x, y], plain, decorators.0, decorators.1)
+        });
+        // The inputs end one gap before the column, which ends the area.
+        let column = 310.0 - style.decorator_width;
+        assert_eq!(name.max.x, column - style.column_gap);
+        assert_eq!(y.max.x, name.max.x);
+        assert_eq!(plain.max.x, 310.0);
+        // A row's decorator lies beside it; a vector's, across the middle of its rows.
+        assert_eq!(one.min, Vec2::new(column, name.min.y));
+        assert_eq!(
+            one.size(),
+            Vec2::new(style.decorator_width, style.row_height)
+        );
+        assert_eq!(two.center().y, f32::midpoint(x.min.y, y.max.y));
+        assert_eq!(two.max.x, 310.0);
     }
 
     #[test]
