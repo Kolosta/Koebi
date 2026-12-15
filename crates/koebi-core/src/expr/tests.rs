@@ -101,6 +101,20 @@ fn units_convert_to_the_field_unit() {
     assert!(close(in_unit("1in", &MILLIMETER), 25.4));
     // Pixels at 96 per inch: an inch is 96 pixels, a point 4/3 of a pixel.
     assert!(close(in_unit("1in", &PIXEL), 96.0));
+    // Percents of a whole, and a ratio is no length.
+    assert!(close(in_unit("50%", &PERCENT), 50.0));
+    assert!(close(in_unit("(10 + 15)%", &PERCENT), 25.0));
+    assert!(close(in_unit("12.5", &PERCENT), 12.5));
+    assert!(
+        evaluate(
+            "5mm",
+            &Context {
+                unit: Some(&PERCENT),
+                pixels_per_inch: 96.0
+            }
+        )
+        .is_err()
+    );
     assert!(close(in_unit("3pt", &PIXEL), 4.0));
     let print = Context {
         unit: Some(&PIXEL),
@@ -197,6 +211,7 @@ fn errors_say_what_is_wrong_and_where() {
     assert_eq!(kind("1cm + 1s", &lengths), ErrorKind::IncompatibleUnits);
     assert_eq!(kind("1m 30s", &lengths), ErrorKind::IncompatibleUnits);
     assert_eq!(kind("1cm * 1cm", &lengths), ErrorKind::IncompatibleUnits);
+    assert_eq!(kind("10mm * 50%", &lengths), ErrorKind::IncompatibleUnits);
     assert_eq!(kind("2^1cm", &lengths), ErrorKind::IncompatibleUnits);
     assert_eq!(kind("sqrt(1cm)", &lengths), ErrorKind::IncompatibleUnits);
     assert_eq!(kind("exp(1cm)", &lengths), ErrorKind::IncompatibleUnits);
@@ -217,6 +232,7 @@ fn units_are_found_by_any_of_their_names() {
     assert_eq!(unit("millimeters"), Some(&MILLIMETER));
     assert_eq!(unit("\u{b0}"), Some(&DEGREE));
     assert_eq!(unit("deg").map(|unit| unit.symbol), Some("\u{b0}"));
+    assert_eq!(unit("percent"), Some(&PERCENT));
     assert_eq!(unit("parsec"), None);
     // Every name belongs to one unit only.
     for (index, unit) in UNITS.iter().enumerate() {

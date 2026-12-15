@@ -98,6 +98,9 @@ Details: [gpu-abstraction.md](../architecture/gpu-abstraction.md).
 - `settings::tests::no_page_cuts_a_label_at_the_window_s_size_in_any_language` checks every
   settings page at the window's opening size in every language
   (`UiState::truncated_labels`); a new screen gets the same test.
+- A test presses the widgets it did not lay out itself where the last complete frame put them:
+  `UiState::widget_rect(id)` (a sidebar's tab by `Sidebar::tab_id`), rather than a copy of the
+  layout's arithmetic.
 
 ## Platform code
 

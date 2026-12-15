@@ -197,7 +197,21 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   transforms only, as Carto's padlocks and the locks modules force do. The locks are the
   document's, kept in the `.koebi` file. The dimensions, read-only, are the size of the geometry the object
   draws, without its strokes' widths, along its own axes at its scale in the world, as Blender's
-  are. An editor closed or turned into another kind ends the gestures of all its owners.
+  are. An editor closed or turned into another kind ends the gestures of all its owners. In Line
+  Mark mode a *Marks* tab joins it (`sidebar/marks.rs`); the tab shown comes back with the mode,
+  kept by its id. It shows the first selected mark's position along its subpath (in percent),
+  side and distance, what it makes of the dashes (*Neutral*, *Dash*, *Gap*) and the length of the
+  dash or gap it centers (the pattern's, or its own), then a folding panel per object: its shape,
+  how it composites (*Fusion*, *Blend* with a blend mode and *In Front* or *Behind*, *Subtract*),
+  the sizes its shape reads (a circle's radius, a rectangle's half length and half width), its
+  turn, its shift along the line and its bend (*Follow* for rectangles only). An edit sets the
+  value on every selected mark, the object at the same place in each (`ops::update_marks`); a
+  click on the choice shown brings the other marks to it. A typed value or a choice is one undo
+  step (*Slide Marks* for the position, *Change Marks* otherwise), a drag of a field one gesture,
+  as on the Item tab (`sidebar/fields.rs`, shared by the tabs). Sizes count in percent of the
+  stroke's width or in the rulers' unit, as the first mark's object does; a value goes only to
+  the objects that count the same way. Letting go of the pattern's length, each mark keeps the
+  length of the dash or gap it centered, from its own stroke.
 - **A drag ends at the release** without asking for the operation's keys
   (`Ui::operation`): asked on that frame, they would hold the keyboard in the next one.
 - **The selection** shows in every Viewport: the document's program with the selected
