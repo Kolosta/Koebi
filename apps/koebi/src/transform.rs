@@ -9,6 +9,9 @@
 //! editor. Committed, the gesture is one undo step; cancelled, everything is back exactly.
 //!
 //! - **Moves** set locations alone, exactly.
+//! - **Locks** ([`Locks`]): a part of an object's placement locked keeps the value it had. An
+//!   object whose location is locked does not move; one whose rotation is locked goes round the
+//!   pivot without turning, as in Blender.
 //! - **Rotations and scales** turn and scale each object's world placement about the pivot (the
 //!   session's pivot point, or each object's own origin), scales along the axes of the
 //!   session's orientation; the new placement is brought back into each object's space and
@@ -32,7 +35,7 @@ use std::sync::Arc;
 use koebi_doc::eval::Program;
 use koebi_doc::ops::Shape;
 use koebi_doc::session::{Element, Orientation, Owner, Pivot};
-use koebi_doc::transforms;
+use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{Graph, Mode, NodeId, Session, ops};
 use koebi_geom::{Affine, Part, Path, Point, Transform, Vector, extrusions, joined, map_parts};
 use koebi_i18n::n_;
@@ -114,6 +117,8 @@ struct HeldObject {
     to_local: Affine,
     /// The linear part of `to_local`: a motion in the world into a motion of its location.
     to_location: Affine,
+    /// The parts of its placement locked: left as they were.
+    locks: Locks,
 }
 
 /// A path whose points and handles a gesture holds.
@@ -174,6 +179,9 @@ pub(crate) struct Gesture {
     /// The change applied last: the same again changes nothing, so a gesture held still edits
     /// nothing.
     last: Option<Change>,
+    /// The document's revision before the gesture: unchanged at the end, the gesture edited
+    /// nothing (what it holds is locked, or it never moved) and makes no step.
+    began: u64,
 }
 
 impl Gesture {
@@ -187,7 +195,8 @@ impl Gesture {
         label: &str,
         bounds: Option<Point>,
     ) -> Option<Self> {
-        let gesture = Self::hold(session, owner, bounds)?;
+        let began = session.document().revision();
+        let gesture = Self::hold(session, owner, bounds, began)?;
         session.begin(owner, label).ok()?;
         Some(gesture)
     }
@@ -212,12 +221,13 @@ impl Gesture {
         selection.clear_elements();
         selection.select_element(added);
         selection.set_active_element(Some(added));
+        let began = session.document().revision();
         session.begin(owner, n_!("Extrude")).ok()?;
         let reshaped = session
             .gesture(owner)
             .is_some_and(|document| ops::reshape(document, from.object, Shape::Path(path)).is_ok());
         let gesture = (reshaped && session.select(owner, selection).is_ok())
-            .then(|| Self::hold(session, owner, None))
+            .then(|| Self::hold(session, owner, None, began))
             .flatten();
         if gesture.is_none() {
             session.cancel(owner);
@@ -226,8 +236,8 @@ impl Gesture {
     }
 
     /// `owner`'s gesture over the selection of the session's mode, as [`Self::begin`] says,
-    /// within a transaction already open or about to be.
-    fn hold(session: &Session, owner: Owner, bounds: Option<Point>) -> Option<Self> {
+    /// within a transaction already open or about to be, from the document's revision `began`.
+    fn hold(session: &Session, owner: Owner, bounds: Option<Point>, began: u64) -> Option<Self> {
         let graph = session.document().graph();
         let selection = session.selection();
         let context = session.context();
@@ -287,6 +297,7 @@ impl Gesture {
             active,
             basis,
             last: None,
+            began,
         })
     }
 
@@ -323,13 +334,18 @@ impl Gesture {
         self.active
     }
 
-    /// Whether `object` moves with the gesture: it is held, or lies under one held; or its
-    /// path's parts are held.
+    /// Whether `object` moves with the gesture: it is held, its location free, or lies under
+    /// one held so; or its path's parts are held.
     pub(crate) fn moves(&self, graph: &Graph, object: NodeId) -> bool {
         match &self.holding {
             Holding::Objects(objects) => {
-                let held = |id: NodeId| objects.iter().any(|held| held.object == id);
-                held(object) || transforms::ancestors(graph, object).any(held)
+                // An object whose location is locked stays, and so does what lies under it.
+                let moving = |id: NodeId| {
+                    objects
+                        .iter()
+                        .any(|held| held.object == id && !held.locks.location)
+                };
+                moving(object) || transforms::ancestors(graph, object).any(moving)
             }
             Holding::Elements { paths, .. } => paths.iter().any(|held| held.object == object),
         }
@@ -400,6 +416,7 @@ impl Gesture {
             Holding::Objects(objects) => {
                 for held in objects {
                     let result = match change {
+                        Change::Move(_) if held.locks.location => Ok(()),
                         Change::Move(motion) => ops::set_location(
                             document,
                             held.object,
@@ -408,6 +425,7 @@ impl Gesture {
                         Change::Rotate(_) | Change::Scale(_) => {
                             let about = self.about(change, pivot(held.world * Point::ORIGIN));
                             let local = (held.to_local * about * held.world).decompose().transform;
+                            let local = held.locks.keep(held.local, local);
                             ops::set_transform(document, held.object, local)
                         }
                     };
@@ -435,9 +453,11 @@ impl Gesture {
         }
     }
 
-    /// Ends the gesture as one undo step.
-    pub(crate) fn commit(&self, session: &mut Session) {
+    /// Ends the gesture as one undo step. False when it edited nothing, which makes no step.
+    pub(crate) fn commit(&self, session: &mut Session) -> bool {
+        let edited = session.document().revision() != self.began;
         session.commit(self.owner);
+        edited
     }
 
     /// Ends the gesture by putting everything back.
@@ -510,6 +530,7 @@ fn held(session: &Session) -> Vec<HeldObject> {
                 world: transforms::world(graph, object),
                 to_local,
                 to_location: Affine::new([a, b, c, d, 0.0, 0.0]),
+                locks: transforms::locks(graph, object),
             })
         })
         .collect()
@@ -627,13 +648,16 @@ pub(crate) fn middle(session: &Session, bounds: Option<Point>) -> Option<Point> 
 /// Moves what the mode selects so that each selected object's origin, or in Edit mode each
 /// selected point or handle's end, lands where `to` takes it in the world, as one undo step
 /// named `label`: the snap pie's moves of the selection. Only the selected objects that move
-/// together move (see [`Gesture`]); a point carries its handles, a handle alone keeps its
-/// anchor's kind. False when nothing selected moves, or a gesture is in progress.
+/// together move (see [`Gesture`]), those whose location is locked staying; a point carries its
+/// handles, a handle alone keeps its anchor's kind. False when nothing selected moves, or a
+/// gesture is in progress.
 pub(crate) fn place_each(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) -> bool {
     if session.mode() == Mode::Edit {
         return place_parts(session, label, to);
     }
-    let objects = held(session);
+    // An object whose location is locked stays.
+    let mut objects = held(session);
+    objects.retain(|held| !held.locks.location);
     if objects.is_empty() {
         return false;
     }
@@ -693,7 +717,8 @@ fn place_parts(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) 
 
 /// Does `change` again in place of the last step, as `owner`'s gesture named `label` with the
 /// selection's bounds centered at `bounds` then, after `extrude` when the step extruded: the
-/// redo panel's adjustment. False when there is nothing to undo, or nothing selected moves.
+/// redo panel's adjustment. False when there is nothing to undo, or nothing selected moves, or
+/// the change done again edits nothing.
 pub(crate) fn redo(
     session: &mut Session,
     owner: Owner,
@@ -713,8 +738,7 @@ pub(crate) fn redo(
         return false;
     };
     gesture.update(session, change);
-    gesture.commit(session);
-    true
+    gesture.commit(session)
 }
 
 #[cfg(test)]
@@ -867,6 +891,64 @@ mod tests {
             None,
             Change::Move(Vector::ZERO)
         ));
+    }
+
+    #[test]
+    fn locked_parts_keep_their_values_through_moves_turns_scales_and_snaps() {
+        let (mut session, parent, child, other) = session();
+        let lock = |session: &mut Session, object, locks| {
+            session
+                .run("Lock", |document| ops::set_locks(document, object, locks))
+                .unwrap();
+        };
+        let locked = |part: fn(&mut Locks)| {
+            let mut locks = Locks::default();
+            part(&mut locks);
+            locks
+        };
+        lock(&mut session, other, locked(|locks| locks.location = true));
+        lock(&mut session, parent, locked(|locks| locks.rotation = true));
+        select(&mut session, &[parent, other]);
+        let local = |session: &Session, object| {
+            transforms::local(session.document().graph(), object).unwrap()
+        };
+        // A move leaves the object whose location is locked: snapping takes it as staying.
+        let mut moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
+        let graph = session.document().graph();
+        assert!(moving.moves(graph, parent) && moving.moves(graph, child));
+        assert!(!moving.moves(graph, other));
+        moving.update(&mut session, Change::Move(Vector::new(20.0, 8.0)));
+        assert!(near(origin(&session, parent), Point::new(20.0, 8.0)));
+        assert!(near(origin(&session, other), Point::new(100.0, 50.0)));
+        moving.cancel(&mut session);
+        // A half turn about their median (50, 25): the parent goes round without turning, and
+        // its child with it; the other turns where it stands.
+        let child_before = origin(&session, child);
+        let mut turning = Gesture::begin(&mut session, OWNER, "Rotate", None).unwrap();
+        turning.update(&mut session, Change::Rotate(core::f64::consts::PI));
+        assert!(near(origin(&session, parent), Point::new(100.0, 50.0)));
+        assert_eq!(local(&session, parent).rotation, 0.0);
+        assert!(near(
+            origin(&session, child),
+            child_before + Vector::new(100.0, 50.0)
+        ));
+        assert!(near(origin(&session, other), Point::new(100.0, 50.0)));
+        assert!((local(&session, other).rotation.abs() - core::f64::consts::PI).abs() < 1e-9);
+        turning.cancel(&mut session);
+        // A scale leaves a locked scale.
+        lock(&mut session, other, locked(|locks| locks.scale = true));
+        let mut scaling = Gesture::begin(&mut session, OWNER, "Scale", None).unwrap();
+        scaling.update(&mut session, Change::Scale(Vector::new(3.0, 3.0)));
+        assert_eq!(local(&session, other).scale, Vector::new(1.0, 1.0));
+        assert_eq!(local(&session, parent).scale, Vector::new(6.0, 6.0));
+        scaling.cancel(&mut session);
+        // The snap pie moves only what may move; nothing at all when all of it is locked.
+        lock(&mut session, other, locked(|locks| locks.location = true));
+        assert!(place_each(&mut session, "Snap", &|_| Point::new(5.0, 5.0)));
+        assert!(near(origin(&session, parent), Point::new(5.0, 5.0)));
+        assert!(near(origin(&session, other), Point::new(100.0, 50.0)));
+        select(&mut session, &[other]);
+        assert!(!place_each(&mut session, "Snap", &|_| Point::ORIGIN));
     }
 
     #[test]

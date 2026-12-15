@@ -22,6 +22,9 @@ koebi_design::tokens! {
     /// Property group: gap between a label and its input.
     PROPERTY_GROUP_COLUMN_GAP_DEFAULT = "property-group.column.gap.default": Dimension =
         px(8.0), range(0.0, 32.0);
+    /// Property group: width of the column of decorators after the inputs (a padlock).
+    PROPERTY_GROUP_DECORATOR_WIDTH_DEFAULT = "property-group.decorator.width.default": Dimension ->
+        semantic::SIZE_CONTROL_HEIGHT;
     /// Property group: label color.
     PROPERTY_GROUP_LABEL_COLOR_DEFAULT = "property-group.label.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;

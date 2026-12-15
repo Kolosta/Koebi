@@ -8,6 +8,7 @@ use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
 use koebi_doc::kinds::{fill, path_object};
 use koebi_doc::ops::{self, Shape};
+use koebi_doc::transforms::Locks;
 use koebi_doc::{BlendMode, ColorTag, Document, Edit, NodeId, SocketRef, Value};
 use koebi_geom::Vector;
 
@@ -93,11 +94,41 @@ fn version_2() -> DocumentFile {
     sample
 }
 
+/// The document of the version 3 sample: version 2's, its square's location and scale locked,
+/// its circle's rotation.
+fn version_3() -> DocumentFile {
+    let mut sample = version_2();
+    let doc = &mut sample.document;
+    // Version 1's square and circle, its first shapes.
+    let shapes: Vec<NodeId> = doc
+        .graph()
+        .nodes()
+        .filter(|node| node.kind().id() == path_object::KIND.id)
+        .map(koebi_doc::Node::id)
+        .collect();
+    let (square, circle) = (shapes[0], shapes[1]);
+    let locks = Locks {
+        location: true,
+        scale: true,
+        ..Locks::default()
+    };
+    ops::set_locks(doc, square, locks).expect("locked");
+    let locks = Locks {
+        rotation: true,
+        ..Locks::default()
+    };
+    ops::set_locks(doc, circle, locks).expect("locked");
+    doc.reset_history();
+    sample.meta.name = "Version 3".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 2] {
+fn kept() -> [(&'static str, DocumentFile, bool); 3] {
     [
         ("version-1.koebi", version_1(), false),
-        ("version-2.koebi", version_2(), true),
+        ("version-2.koebi", version_2(), false),
+        ("version-3.koebi", version_3(), true),
     ]
 }
 

@@ -186,6 +186,23 @@ impl Transform {
             self.location.y,
         ])
     }
+
+    /// The same placement written as `like` is: its x scale of the same sign, and its rotation
+    /// within half a turn of `like`'s. [`Affine::decompose`] gives a positive x scale and a
+    /// rotation within half a turn of 0, where a placement may be flipped along x or turned
+    /// further; parts of the two can only be mixed once written alike.
+    #[must_use]
+    pub fn written_as(self, like: Self) -> Self {
+        use core::f64::consts::{PI, TAU};
+        let mut written = self;
+        // A half turn and both scales negated are the same placement.
+        if (written.scale.x < 0.0) != (like.scale.x < 0.0) {
+            written.scale = -written.scale;
+            written.rotation += PI;
+        }
+        written.rotation += ((like.rotation - written.rotation) / TAU).round() * TAU;
+        written
+    }
 }
 
 /// What [`Affine::decompose`] finds: a placement, and the skew it could not hold.
@@ -206,6 +223,39 @@ mod tests {
             .iter()
             .zip(b.coefficients)
             .all(|(x, y)| (x - y).abs() <= tolerance)
+    }
+
+    #[test]
+    fn a_placement_written_as_another_keeps_its_affine_and_takes_its_form() {
+        use core::f64::consts::{FRAC_PI_2, PI, TAU};
+        let flipped = Transform {
+            location: Vector::new(4.0, -1.0),
+            rotation: 0.3,
+            scale: Vector::new(-2.0, 0.5),
+        };
+        // Decomposed, its x scale is positive and its rotation half a turn further.
+        let decomposed = flipped.to_affine().decompose().transform;
+        assert!(decomposed.scale.x > 0.0);
+        let written = decomposed.written_as(flipped);
+        assert!(close(written.to_affine(), flipped.to_affine(), 1e-12));
+        assert!((written.rotation - 0.3).abs() < 1e-12);
+        assert!((written.scale.x + 2.0).abs() < 1e-12);
+        assert!((written.scale.y - 0.5).abs() < 1e-12);
+        // Turned past a half turn: the rotation goes on from where it was.
+        let turned = Transform {
+            rotation: 3.0 * FRAC_PI_2,
+            ..Transform::IDENTITY
+        };
+        let written = turned.to_affine().decompose().transform.written_as(turned);
+        assert!((written.rotation - 3.0 * FRAC_PI_2).abs() < 1e-12);
+        let far = Transform {
+            rotation: 2.0 * TAU + 0.1,
+            ..Transform::IDENTITY
+        };
+        assert!((Transform::IDENTITY.written_as(far).rotation - 2.0 * TAU).abs() < 1e-12);
+        // Written alike already, nothing changes.
+        assert_eq!(flipped.written_as(flipped), flipped);
+        assert!((decomposed.written_as(decomposed).rotation - (0.3 + PI - TAU)).abs() < 1e-12);
     }
 
     #[test]

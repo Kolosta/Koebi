@@ -190,10 +190,14 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   and scale; lengths count in the rulers' unit. A drag of a field is a gesture of the sidebar, an
   owner of its own beside the canvas's and the header's: one undo step that every viewport follows
   live and that Escape puts back. A typed value, a step or a notch is a step of its own. While
-  another gesture runs, a curve the pen draws or a transform, the fields are dimmed and wait. The
-  dimensions, read-only, are the size of the geometry the object draws, without its strokes' widths,
-  along its own axes at its scale in the world, as Blender's are. An editor closed or turned into
-  another kind ends the gestures of all its owners.
+  another gesture runs, a curve the pen draws or a transform, the fields are dimmed and wait. A
+  padlock beside the location, the rotation and the scale, in the property group's column of
+  decorators, locks that part ([Transforms](#transforms)) as one undo step of its own (*Lock
+  Location*, *Unlock Location*): the group's fields turn read-only, where Blender's locks hold its
+  transforms only, as Carto's padlocks and the locks modules force do. The locks are the
+  document's, kept in the `.koebi` file. The dimensions, read-only, are the size of the geometry the object
+  draws, without its strokes' widths, along its own axes at its scale in the world, as Blender's
+  are. An editor closed or turned into another kind ends the gestures of all its owners.
 - **A drag ends at the release** without asking for the operation's keys
   (`Ui::operation`): asked on that frame, they would hold the keyboard in the next one.
 - **The selection** shows in every Viewport: the document's program with the selected
@@ -234,6 +238,10 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
 - **About the pivot** of the session's edit context (median point by default, the bounds'
   center, the 2D cursor, each object's own origin, the active object), **along the axes** of
   its orientation (global by default, local, view, cursor, parent).
+- **Locks** (`koebi_doc::transforms::Locks`, the Item tab's padlocks) keep an object's
+  location, rotation or scale as it was, as Blender's do: an object whose location is locked
+  stays, one whose rotation is locked goes round the pivot without turning. The snap pie's moves
+  of the selection leave a locked location too.
 - **X, Y** keep a move or a scale to an axis, pressed again to free it; **Shift** slows the
   pointer to a tenth; the left button or Enter confirm as one step, Escape or the right button
   cancel exactly.

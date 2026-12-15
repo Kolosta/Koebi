@@ -6,6 +6,10 @@
 //! transform when it lies in a group; otherwise the identity. Its *local* transform is its
 //! location, rotation and scale: the values its inputs hold (inputs driven by links are
 //! evaluated by #261).
+//!
+//! Each of those three parts can be locked ([`Locks`], in the object's settings): the editors'
+//! transforms and fields leave a locked part as it is, as Blender's transform locks do. The
+//! operations of [`crate::ops`] still set them: a lock is the editors' policy, not a constraint.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -97,8 +101,56 @@ pub fn local(graph: &Graph, object: NodeId) -> Option<Transform> {
 /// parented.
 pub fn parent_inverse(graph: &Graph, object: NodeId) -> Affine {
     match graph.node(object).map(|node| &node.settings) {
-        Some(Settings::Object { parent_inverse }) => *parent_inverse,
+        Some(Settings::Object { parent_inverse, .. }) => *parent_inverse,
         _ => Affine::IDENTITY,
+    }
+}
+
+/// The parts of an object's placement that transforms leave as they are. The object still
+/// follows its space, and parts left free still change: an object whose rotation is locked
+/// still goes round a pivot it is turned about, without turning itself.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Locks {
+    /// Its location.
+    pub location: bool,
+    /// Its rotation.
+    pub rotation: bool,
+    /// Its scale.
+    pub scale: bool,
+}
+
+impl Locks {
+    /// `after` with the parts locked kept as they are in `before`, `after` written first as
+    /// `before` is ([`Transform::written_as`]): a placement decomposed from a turn or a scale
+    /// of a flipped object comes back flipped as it was, and its parts are its own.
+    #[must_use]
+    pub fn keep(self, before: Transform, after: Transform) -> Transform {
+        let after = after.written_as(before);
+        Transform {
+            location: if self.location {
+                before.location
+            } else {
+                after.location
+            },
+            rotation: if self.rotation {
+                before.rotation
+            } else {
+                after.rotation
+            },
+            scale: if self.scale {
+                before.scale
+            } else {
+                after.scale
+            },
+        }
+    }
+}
+
+/// The parts of `object`'s placement locked: none for a node that is not an object.
+pub fn locks(graph: &Graph, object: NodeId) -> Locks {
+    match graph.node(object).map(|node| &node.settings) {
+        Some(Settings::Object { locks, .. }) => *locks,
+        _ => Locks::default(),
     }
 }
 

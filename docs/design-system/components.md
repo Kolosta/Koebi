@@ -248,6 +248,10 @@ caller shows its input in:
 - `start_group()` starts a sub-group: rows of a sub-group are `property-group.row.gap` apart,
   sub-groups `property-group.gap.size`. `set_enabled(false)` dims the labels that follow, like
   the disabled inputs beside them.
+- `decorated()` keeps a column after the inputs, `property-group.decorator.width` wide (a
+  control's height) and one column gap away, for what goes with a row or a sub-group:
+  `decorator(rows)` gives a place a row high in that column, centered on the rows the inputs
+  span, as the Item tab's padlocks lie across their vectors.
 - `height()` is the height used so far; `measure(rows, groups)` what to reserve with the
   group's own metrics (a vector is a sub-group, and so is what follows it). `label_ratio`,
   `row_height` and `gaps` take tokens or values.

@@ -87,7 +87,7 @@ know leaves the field at its default, with a report.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `format` | uint | the format of the graph's records: 2 (1 had no page `Position` and `Clip`) |
+| `format` | uint | the format of the graph's records: 3 (2 had no object locks, 1 no page `Position` and `Clip`) |
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 
@@ -101,7 +101,7 @@ know leaves the field at its default, with a report.
 | `position` | floats | its place in the Node Graph, x and y |
 | `sockets` | record | `inputs` and `outputs`: lists of `name` and `type` (`float`, `enum:blend-mode`…), so that a reader that does not know the kind keeps the node |
 | `inputs` | record | the value of each unlinked input, by socket name: a bool, an int, a float, floats (2 for a vector, 4 for a linear color with straight alpha, 6 for an affine transform), text, a variant id, or a path record |
-| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` |
+| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`) |
 | `group` | uint | for `koebi.group`: the node group it uses |
 
 **A link:** `id`, `from` (node) and `output` (socket name), `to` (node) and `input` (socket name),
@@ -152,7 +152,8 @@ it reports as an `Issue` while the document still opens:
   evaluate to nothing, and are written back unchanged.
 - **Older graph formats** are migrated record by record, by kind, as they are read
   (`content::MIGRATIONS`; none yet). An input a record lacks takes its initial value: format 1's
-  pages, without `Position` and `Clip`, lie at the origin and do not clip, as they did.
+  pages, without `Position` and `Clip`, lie at the origin and do not clip, as they did. A setting
+  a record lacks takes its default: objects of formats 1 and 2 have nothing locked.
 
 A document just opened has nothing to undo and is unchanged.
 

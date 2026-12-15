@@ -23,7 +23,7 @@ use crate::kinds::{
 };
 use crate::marks::{StrokeMark, StrokeSettings};
 use crate::session::{DefaultStroke, DefaultStyle, MarkRef};
-use crate::transforms::{self, is_kind, placement};
+use crate::transforms::{self, Locks, is_kind, placement};
 use crate::value::{BlendMode, SocketValue, StrokeUnits, Value};
 
 /// Why an operation did not apply. The document is unchanged.
@@ -114,10 +114,12 @@ fn set_input(doc: &mut Document, node: NodeId, index: usize, value: Value) -> Re
 }
 
 fn set_parent_inverse(doc: &mut Document, object: NodeId, inverse: Affine) -> Result<(), OpError> {
+    let locks = transforms::locks(doc.graph(), object);
     doc.apply(Edit::SetSettings {
         node: object,
         settings: Box::new(Settings::Object {
             parent_inverse: inverse,
+            locks,
         }),
     })?;
     Ok(())
@@ -1158,6 +1160,38 @@ pub fn set_transform(doc: &mut Document, object: NodeId, local: Transform) -> Re
         return Err(OpError::WrongKind(object));
     }
     transaction(doc, "Transform", |doc| set_local(doc, object, local))
+}
+
+/// Locks the parts of `object`'s placement that `locks` names, and unlocks the others: what
+/// the editors' transforms leave as it is ([`Locks`]). Locks as they were already edit
+/// nothing.
+///
+/// # Errors
+///
+/// When `object` is not there or not an object, or the edit fails.
+pub fn set_locks(doc: &mut Document, object: NodeId, locks: Locks) -> Result<(), OpError> {
+    let node = doc.graph().node(object).ok_or(OpError::NoNode(object))?;
+    let Settings::Object {
+        parent_inverse,
+        locks: before,
+    } = node.settings
+    else {
+        return Err(OpError::WrongKind(object));
+    };
+    if before == locks {
+        return Ok(());
+    }
+    let settings = Box::new(Settings::Object {
+        parent_inverse,
+        locks,
+    });
+    transaction(doc, "Lock", |doc| {
+        doc.apply(Edit::SetSettings {
+            node: object,
+            settings,
+        })?;
+        Ok(())
+    })
 }
 
 /// Sets how `object` composites in its stack.

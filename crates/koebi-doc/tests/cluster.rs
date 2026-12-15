@@ -82,7 +82,8 @@ fn a_path_object_with_two_fills_and_a_stroke() {
     );
     assert!(matches!(
         object_node.node().settings,
-        Settings::Object { parent_inverse } if parent_inverse == koebi_geom::Affine::IDENTITY
+        Settings::Object { parent_inverse, locks }
+            if parent_inverse == koebi_geom::Affine::IDENTITY && locks == koebi_doc::transforms::Locks::default()
     ));
 
     // The object enters the page's stack, whose entry composites it the default way.
