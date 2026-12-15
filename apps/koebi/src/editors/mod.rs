@@ -320,11 +320,11 @@ impl EditorHost for Host<'_> {
     fn set_kind(&mut self, editor: EditorId, kind: usize) {
         if let Some(kind) = EditorKind::ALL.get(kind) {
             if self.editors.kind(editor) != *kind {
-                // What it was drawing or moving ends with what it showed.
-                self.content
-                    .document
-                    .session_mut()
-                    .cancel(crate::tools::owner(editor));
+                // What it was drawing, moving or dragging ends with what it showed.
+                let session = self.content.document.session_mut();
+                for owner in viewport::owners(editor) {
+                    session.cancel(owner);
+                }
             }
             self.editors.set(editor, *kind);
         }
@@ -424,10 +424,10 @@ impl EditorHost for Host<'_> {
     }
 
     fn removed(&mut self, editors: &[EditorId]) {
-        // What they were drawing or moving ends with them: the others may edit again.
+        // What they were drawing, moving or dragging ends with them: the others may edit again.
         let session = self.content.document.session_mut();
-        for editor in editors {
-            session.cancel(crate::tools::owner(*editor));
+        for owner in editors.iter().flat_map(|editor| viewport::owners(*editor)) {
+            session.cancel(owner);
         }
         self.editors.remove(editors);
     }

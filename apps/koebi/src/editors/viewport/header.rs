@@ -236,7 +236,7 @@ impl HeaderStyle {
 
 /// The owner of the gestures the header runs for `editor`: another than its canvas's, so that
 /// a chip's change and a transform never share one.
-fn owner(editor: EditorId) -> Owner {
+pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((1 << 32) | u64::from(editor.get()))
 }
 

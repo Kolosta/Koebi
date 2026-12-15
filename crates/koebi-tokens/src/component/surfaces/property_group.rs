@@ -5,7 +5,7 @@ use crate::semantic;
 use koebi_design::define::*;
 
 koebi_design::tokens! {
-    group PROPERTY_GROUP: Component, start = SIDE_PANEL::END;
+    group PROPERTY_GROUP: Component, start = SIDEBAR::END;
 
     /// Property group: gap between two sub-groups.
     PROPERTY_GROUP_GAP_SIZE_DEFAULT = "property-group.gap.size.default": Dimension =

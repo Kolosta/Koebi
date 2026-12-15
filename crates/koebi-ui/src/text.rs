@@ -94,6 +94,15 @@ pub enum Align {
     End,
 }
 
+/// Which way a label stands, turned a quarter from upright ([`Ui::label_turned`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Turn {
+    /// Clockwise: the text reads from top to bottom, its tops facing right.
+    Clockwise,
+    /// Counterclockwise: the text reads from bottom to top, its tops facing left.
+    Counterclockwise,
+}
+
 /// What a label does with a text wider than its rectangle ([`Ui::label_with`]). Whatever it
 /// does, a label cut short shows its whole text in a tooltip.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -225,6 +234,48 @@ impl Ui<'_> {
             self.cut_label(text, rect);
         }
         width.min(rect.width())
+    }
+
+    /// Draws `text` on one line along the height of `rect`, turned a quarter as `turn` says:
+    /// centred along it and across it, cut with an ellipsis when longer than the rectangle is
+    /// high. Returns the length drawn. A vertical tab's label.
+    pub fn label_turned(
+        &mut self,
+        text: &str,
+        rect: Rect,
+        font: &FontStyle,
+        color: Color,
+        turn: Turn,
+    ) -> f32 {
+        let Some(style) = self.text_style(font) else {
+            return 0.0;
+        };
+        let length = rect.height();
+        let state = &mut *self.state;
+        let line = {
+            koebi_core::profile_scope!("text.label");
+            state.lines.line(&state.fonts, text, &style, Some(length))
+        };
+        let width = line.width();
+        let cut = line.is_truncated() || width > length + 0.5;
+        // Across the rectangle, the line's top faces where the text's tops do.
+        let along = (length - width).max(0.0) * 0.5;
+        let across = line.centered_baseline(0.0, rect.width());
+        let (origin, rotation) = match turn {
+            Turn::Clockwise => (
+                Vec2::new(rect.max.x - across, rect.min.y + along),
+                core::f32::consts::FRAC_PI_2,
+            ),
+            Turn::Counterclockwise => (
+                Vec2::new(rect.min.x + across, rect.max.y - along),
+                -core::f32::consts::FRAC_PI_2,
+            ),
+        };
+        self.scene.push_text_rotated(line, origin, color, rotation);
+        if cut {
+            self.cut_label(text, rect);
+        }
+        width.min(length)
     }
 
     /// Records that the label `text` in `rect` was cut short, and shows its whole text in a

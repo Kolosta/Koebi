@@ -498,16 +498,19 @@ msgid "Transform"
 msgstr "Transformation"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Location"
 msgstr "Position"
 
 #: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Rotation"
 msgstr "Rotation"
 
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Scale"
 msgstr "Échelle"
 
@@ -902,12 +905,14 @@ msgstr "Actif"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Move"
 msgstr "Déplacer"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Rotate"
 msgstr "Pivoter"
 
@@ -1331,6 +1336,30 @@ msgstr "Règles en points"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "Règles en pixels"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "No active object"
+msgstr "Aucun objet actif"
+
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "Dimensions"
+msgstr "Dimensions"
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid "Toggle Sidebar"
+msgstr "Basculer la barre latérale"
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid ""
+"Closes the sidebar at the canvas's right side, or opens it again "
+"as it was: its tabs alone, or the tab shown."
+msgstr ""
+"Ferme la barre latérale du côté droit du canevas, ou la rouvre "
+"telle qu'elle était : ses onglets seuls, ou l'onglet affiché."
+
+#: apps/koebi/src/editors/viewport/sidebar.rs
+msgid "Item"
+msgstr "Élément"
 
 #: apps/koebi/src/editors/viewport/snap_pie.rs
 msgid ""

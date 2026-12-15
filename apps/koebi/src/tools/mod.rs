@@ -46,7 +46,7 @@ use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
 use koebi_input::{ActionDef, Context};
 use koebi_render::RectPrimitive;
-use koebi_ui::{IconId, Ui, VirtualCursor};
+use koebi_ui::{IconId, SidebarResponse, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
 
 use crate::canvas::{CanvasViews, Picked};
@@ -176,19 +176,24 @@ pub(crate) struct CanvasInput<'a> {
     pub(crate) memory: &'a mut ToolMemory,
 }
 
-/// What lies over a canvas and takes its clicks: the tools' palette and the pages' names.
+/// What lies over a canvas and takes its clicks: the tools' palette, the pages' names, the
+/// sidebar.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Blocked<'a> {
     /// The palette.
     pub(crate) palette: Rect,
     /// The pages' names.
     pub(crate) names: &'a [Rect],
+    /// The sidebar, as it showed on the last frame.
+    pub(crate) sidebar: SidebarResponse,
 }
 
 impl Blocked<'_> {
     /// Whether `point` lies on something over the canvas.
     pub(crate) fn contains(&self, point: Vec2) -> bool {
-        self.palette.contains(point) || self.names.iter().any(|name| name.contains(point))
+        self.palette.contains(point)
+            || self.names.iter().any(|name| name.contains(point))
+            || self.sidebar.contains(point)
     }
 }
 

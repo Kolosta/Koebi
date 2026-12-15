@@ -20,7 +20,7 @@ use koebi_doc::eval::{MergeInput, Program, Step, StepId, ViewStroke};
 use koebi_doc::kinds::{group_object, instance_object};
 use koebi_doc::value::BlendMode;
 use koebi_doc::{Document, NodeId, Selection, transforms};
-use koebi_geom::{Contours, Point, Rect, StrokeStyle};
+use koebi_geom::{Contours, Point, Rect, StrokeStyle, Vector};
 use koebi_tokens::component;
 
 /// How selected objects' contours look.
@@ -159,39 +159,66 @@ pub(crate) fn selected_bounds(document: &Document, pages: &[Arc<Program>]) -> Op
         .objects()
         .iter()
         .filter_map(|&object| drawn_bounds(document, pages, object))
-        .reduce(|a, b| {
-            Rect::new(
-                Point::new(a.min.x.min(b.min.x), a.min.y.min(b.min.y)),
-                Point::new(a.max.x.max(b.max.x), a.max.y.max(b.max.y)),
-            )
+        .reduce(Rect::union)
+}
+
+/// What `pages` draw for `object`, in the world: its own draws (an instance's), and those of
+/// the objects it holds (a group's members). Each as it shows, and as its geometry: a stroke's
+/// line rather than its outline.
+fn drawn<'a>(
+    document: &'a Document,
+    pages: &'a [Arc<Program>],
+    object: NodeId,
+) -> impl Iterator<Item = (&'a Contours, &'a Contours)> + 'a {
+    let graph = document.graph();
+    pages
+        .iter()
+        .flat_map(|page| page.steps())
+        .filter_map(move |step| {
+            let (drawn, shown, geometry) = match step {
+                Step::Draw(draw) => (
+                    draw.object?,
+                    &*draw.outline,
+                    draw.line.as_deref().unwrap_or(&draw.outline),
+                ),
+                Step::ViewStroke(stroke) => (stroke.object?, &*stroke.geometry, &*stroke.geometry),
+                _ => return None,
+            };
+            let held =
+                drawn == object || transforms::ancestors(graph, drawn).any(|up| up == object);
+            held.then_some((shown, geometry))
         })
 }
 
-/// The world bounds of what `pages` draw for `object`: its own draws (an instance's), and
-/// those of the objects it holds (a group's members).
+/// The world bounds of what `pages` draw for `object` ([`drawn`]), as it shows.
 fn drawn_bounds(document: &Document, pages: &[Arc<Program>], object: NodeId) -> Option<Rect> {
-    let graph = document.graph();
-    let mut union: Option<Rect> = None;
-    for step in pages.iter().flat_map(|page| page.steps()) {
-        let (drawn, bounds) = match step {
-            Step::Draw(draw) => (draw.object, draw.outline.bounds()),
-            Step::ViewStroke(stroke) => (stroke.object, stroke.geometry.bounds()),
-            _ => continue,
-        };
-        let Some(drawn) = drawn else {
-            continue;
-        };
-        let held = drawn == object || transforms::ancestors(graph, drawn).any(|up| up == object);
-        if held {
-            union = Some(union.map_or(bounds, |union| {
-                Rect::new(
-                    Point::new(union.min.x.min(bounds.min.x), union.min.y.min(bounds.min.y)),
-                    Point::new(union.max.x.max(bounds.max.x), union.max.y.max(bounds.max.y)),
-                )
-            }));
-        }
-    }
-    union
+    drawn(document, pages, object)
+        .map(|(shown, _)| shown.bounds())
+        .reduce(Rect::union)
+}
+
+/// `object`'s dimensions, as Blender gives them: the size of the geometry `pages` draw for it
+/// ([`drawn`], without its strokes' widths) along its own axes, at its scale in the world.
+/// `None` when it draws nothing, or when a scale of zero leaves it no axes.
+pub(crate) fn dimensions(
+    document: &Document,
+    pages: &[Arc<Program>],
+    object: NodeId,
+) -> Option<Vector> {
+    let world = transforms::world(document.graph(), object);
+    // Into the object's own axes, before any scale: the tight bounds of its curves there.
+    let to_own = world.inverse()?;
+    let bounds = drawn(document, pages, object)
+        .flat_map(|(_, geometry)| geometry.contours())
+        .flat_map(koebi_geom::Contour::segments)
+        .map(|segment| segment.transformed(to_own).bounds())
+        .reduce(Rect::union)?;
+    // The scale of its axes in the world.
+    let scale = |axis: Vector| world.apply_vector(axis).length();
+    Some(Vector::new(
+        bounds.width() * scale(Vector::new(1.0, 0.0)),
+        bounds.height() * scale(Vector::new(0.0, 1.0)),
+    ))
 }
 
 /// The geometry `object` is drawn with in `program`: the outline of its first fill, or the line
@@ -443,6 +470,72 @@ mod tests {
         let revision = document.revision();
         marks.of(&document, core::slice::from_ref(&program));
         assert_eq!(marks.made_for, Some(revision));
+    }
+
+    #[test]
+    fn dimensions_are_the_size_along_the_objects_axes_times_its_scale() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let square = Shape::Rectangle(Vector::new(40.0, 30.0));
+        let object = ops::add_shape(&mut document, page.stack, square.clone()).unwrap();
+        let mut evaluator = Evaluator::new();
+        let size = |document: &Document, evaluator: &mut Evaluator, object| {
+            let pages = evaluator.programs(document).to_vec();
+            dimensions(document, &pages, object).expect("dimensions")
+        };
+        let near = |got: Vector, want: Vector| (got - want).length() < 1e-6;
+        let got = size(&document, &mut evaluator, object);
+        assert!(near(got, Vector::new(40.0, 30.0)), "{got:?}");
+        // Turned and stretched: along its own axes, not the page's.
+        let turned = koebi_geom::Transform {
+            location: Vector::new(100.0, 80.0),
+            rotation: 30_f64.to_radians(),
+            scale: Vector::new(2.0, -1.0),
+        };
+        ops::set_transform(&mut document, object, turned).unwrap();
+        let got = size(&document, &mut evaluator, object);
+        assert!(near(got, Vector::new(80.0, 30.0)), "{got:?}");
+        // A group measures what its members draw, along its own axes.
+        let other = ops::add_shape(&mut document, page.stack, square).unwrap();
+        ops::set_location(&mut document, other, Vector::new(200.0, 80.0)).unwrap();
+        let reset = koebi_geom::Transform {
+            location: Vector::new(100.0, 80.0),
+            ..koebi_geom::Transform::IDENTITY
+        };
+        ops::set_transform(&mut document, object, reset).unwrap();
+        let group = ops::group(&mut document, &[object, other]).unwrap();
+        let got = size(&document, &mut evaluator, group);
+        assert!(near(got, Vector::new(140.0, 30.0)), "{got:?}");
+    }
+
+    #[test]
+    fn dimensions_leave_strokes_widths_out_and_take_the_world_scale() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let square = Shape::Rectangle(Vector::new(40.0, 30.0));
+        let object = ops::add_shape(&mut document, page.stack, square.clone()).unwrap();
+        let stroke = koebi_doc::session::DefaultStroke {
+            color: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+            width: 4.0,
+        };
+        ops::set_stroke(&mut document, object, Some(stroke)).unwrap();
+        let mut evaluator = Evaluator::new();
+        let size = |document: &Document, evaluator: &mut Evaluator, object| {
+            let pages = evaluator.programs(document).to_vec();
+            dimensions(document, &pages, object).expect("dimensions")
+        };
+        let near = |got: Vector, want: Vector| (got - want).length() < 1e-6;
+        // The stroke's width is not the object's size.
+        let got = size(&document, &mut evaluator, object);
+        assert!(near(got, Vector::new(40.0, 30.0)), "{got:?}");
+        // Under a parent twice as large, it is twice as large in the world, as in Blender.
+        let parent = ops::add_shape(&mut document, page.stack, square).unwrap();
+        ops::parent(&mut document, object, parent).unwrap();
+        let doubled = koebi_geom::Transform {
+            scale: Vector::new(2.0, 2.0),
+            ..koebi_geom::Transform::IDENTITY
+        };
+        ops::set_transform(&mut document, parent, doubled).unwrap();
+        let got = size(&document, &mut evaluator, object);
+        assert!(near(got, Vector::new(80.0, 60.0)), "{got:?}");
     }
 
     #[test]
