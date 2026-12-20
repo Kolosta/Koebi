@@ -2,10 +2,11 @@
 //!
 //! - **Rows follow the shape and composition** ([`Sizes`]): a circle's radius, a rectangle's
 //!   half length and half width; no turn for a circle nor for a gap; no composition nor bend
-//!   for a gap, which opens the line, but the caps of its two ends. Only a rectangle follows
-//!   the line: another shape set to follow it shows rigid, as it draws. A blended object has a
-//!   color, the stroke's or its own, whose picker's changes are one gesture; one blended or
-//!   cut, and a gap, an opacity.
+//!   for a gap, which opens the line, but the caps of its two ends and whether it cuts the
+//!   other objects too, dimmed while it lets some of the line show: it cuts none then. Only a
+//!   rectangle follows the line: another shape set to follow it shows rigid, as it draws. A
+//!   blended object has a color, the stroke's or its own, whose picker's changes are one
+//!   gesture; one blended or cut, and a gap, an opacity.
 //! - **A side of its own**: an object sits on its mark's side, or on its gap's at an end of it;
 //!   or on its own at its own distance, given as it read the other ([`StrokeMark::set_own_side`]).
 //!   Choosing a side or a distance gives the objects without one a side of their own.
@@ -151,6 +152,8 @@ pub(super) struct SeenObject {
     color: LinearRgba,
     opacity: f64,
     caps: [GapCap; 2],
+    /// Whether a gap cuts the other objects too.
+    cuts: bool,
 }
 
 impl SeenObject {
@@ -174,6 +177,7 @@ impl SeenObject {
             color: object.color,
             opacity: object.opacity,
             caps: object.gap_caps,
+            cuts: object.gap_cuts_objects,
         })
     }
 }
@@ -311,6 +315,14 @@ impl Editing<'_> {
                 if let Some(value) = self.choices(ui, (id.with(key), at), &CAPS, shown, |_| true) {
                     self.once_object(place, |object| object.gap_caps[end] = value);
                 }
+            }
+            let mut cuts = seen.cuts;
+            Checkbox::new(id.with(17), &mut cuts)
+                .label(tr("Cut Objects"))
+                .enabled(self.idle && seen.opacity >= 1.0)
+                .show(ui, rows.unlabeled_row());
+            if cuts != seen.cuts {
+                self.once_object(place, |object| object.gap_cuts_objects = cuts);
             }
         }
         rows.start_group();

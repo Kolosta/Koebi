@@ -1571,6 +1571,10 @@ msgid "End Cap"
 msgstr "Bout final"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Cut Objects"
+msgstr "Couper les objets"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Along"
 msgstr "Le long"
 
@@ -1662,6 +1666,21 @@ msgid "Gap"
 msgstr "Espace"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgctxt "repeat phase"
+msgid "Neutral"
+msgstr "Neutre"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgctxt "repeat phase"
+msgid "Group"
+msgstr "Groupe"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgctxt "repeat phase"
+msgid "Between"
+msgstr "Entre"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "No mark selected"
 msgstr "Aucune marque sélectionnée"
 
@@ -1681,6 +1700,14 @@ msgid "Position"
 msgstr "Position"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Units"
+msgstr "Unités"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "% of Width"
+msgstr "% de largeur"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Phase"
 msgstr "Phase"
 
@@ -1689,12 +1716,16 @@ msgid "Pattern's Length"
 msgstr "Longueur du motif"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Units"
-msgstr "Unités"
+msgid "Repeats"
+msgstr "Répétitions"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "% of Width"
-msgstr "% de largeur"
+msgid "Repeats' Pitch"
+msgstr "Pas des répétitions"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Pitch"
+msgstr "Pas"
 
 #: apps/koebi/src/editors/viewport/sidebar.rs
 msgid "Toggle Sidebar"

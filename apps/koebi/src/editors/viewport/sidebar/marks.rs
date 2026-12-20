@@ -15,7 +15,10 @@
 //!   count as the one shown: a number of percents is no length. The Units row counts a mark's
 //!   distance and all its objects' one way or the other, the drawing staying as it was
 //!   ([`ops::count_marks_in`]); a mark without objects counts no way. The dash or the gap a
-//!   mark centers is a length; letting go of the pattern's, each mark keeps the length it had.
+//!   mark centers is a length, and so is the pitch of the repeats after it; letting go of the
+//!   pattern's, or of the repeats', each mark keeps the length it had.
+//! - **Rows follow the stroke**: what a mark makes of the repeats shows where the first
+//!   selected one's stroke has some.
 //! - **Panels**: the mark's, then one per object, each folding, and the menu adding an object
 //!   ([`objects`]); the tab scrolls when they overflow it.
 //! - **While another gesture runs** (a slide of the marks, a curve the pen draws), the fields
@@ -26,7 +29,9 @@ mod objects;
 
 use koebi_core::expr::{PERCENT, Unit};
 use koebi_core::{Rect, Vec2};
-use koebi_doc::marks::{MarkPhase, MarkShape, MarkSide, StrokeMark, StrokeSettings};
+use koebi_doc::marks::{
+    MarkPhase, MarkShape, MarkSide, RepeatPhase, StrokeMark, StrokeRepeat, StrokeSettings,
+};
 use koebi_doc::session::{MarkRef, Owner};
 use koebi_doc::{Document, Session, ops};
 use koebi_i18n::{fill_into, n_, nc_, tr, trc, trn};
@@ -67,6 +72,16 @@ const PHASES: [(MarkPhase, &str); 3] = [
     (MarkPhase::Neutral, nc_!("mark phase", "Neutral")),
     (MarkPhase::Dash, nc_!("mark phase", "Dash")),
     (MarkPhase::Gap, nc_!("mark phase", "Gap")),
+];
+
+/// The context of the repeats' phases' names.
+const REPEAT: &str = "repeat phase";
+
+/// What a mark makes of its stroke's repeats, as its buttons read.
+const REPEATS: [(RepeatPhase, &str); 3] = [
+    (RepeatPhase::Neutral, nc_!("repeat phase", "Neutral")),
+    (RepeatPhase::Group, nc_!("repeat phase", "Group")),
+    (RepeatPhase::Between, nc_!("repeat phase", "Between")),
 ];
 
 /// The height a panel lays its content out in: the content measures what it uses.
@@ -129,9 +144,7 @@ impl Marks {
         selected.clear();
         selected.extend_from_slice(shown.session.selection().marks());
         let document = shown.session.document();
-        let seen = first(document, selected)
-            .and_then(|mark| held(document, mark))
-            .map(Seen::of);
+        let seen = first(document, selected).and_then(|mark| seen(document, mark));
         let Some(seen) = seen else {
             let style = ui.styles();
             let (font, color) = (style.text.label.clone(), style.text.secondary);
@@ -198,6 +211,12 @@ impl Marks {
     }
 }
 
+/// What the tab shows of `mark`, if the document still holds it.
+fn seen(document: &Document, mark: MarkRef) -> Option<Seen> {
+    let width = ops::stroke_width(document, mark.stroke).unwrap_or(0.0);
+    held(document, mark).map(|held| Seen::of(held, width))
+}
+
 /// Mark `mark`, if the document still holds it, and its stroke's settings.
 fn held(document: &Document, mark: MarkRef) -> Option<(&StrokeSettings, &StrokeMark)> {
     let settings = ops::stroke_settings(document, mark.stroke)?;
@@ -240,6 +259,11 @@ struct Seen {
     /// The stroke's pattern's first dash and first gap: the lengths an anchor takes without
     /// its own.
     pattern: [f64; 2],
+    repeat: RepeatPhase,
+    /// The pitch of the repeats after it, its own.
+    repeat_pitch: Option<f64>,
+    /// The pitch they take without; `None` when its stroke draws no repeats.
+    run_pitch: Option<f64>,
     side: MarkSide,
     offset: f64,
     /// Whether its first object counts in shares of the stroke's width, as its offset shows.
@@ -251,8 +275,8 @@ struct Seen {
 }
 
 impl Seen {
-    /// What the tab shows of `mark`, on a stroke of `settings`.
-    fn of((settings, mark): (&StrokeSettings, &StrokeMark)) -> Self {
+    /// What the tab shows of `mark`, on a stroke of `settings`, `width` wide.
+    fn of((settings, mark): (&StrokeSettings, &StrokeMark), width: f64) -> Self {
         let pattern = &settings.dashes.pattern;
         let dash = pattern.first().copied().unwrap_or(0.0);
         // An odd pattern repeats: its first gap is its first dash's length again.
@@ -262,6 +286,13 @@ impl Seen {
             phase: mark.phase,
             anchor: mark.anchor_size,
             pattern: [dash, gap],
+            repeat: mark.repeat,
+            repeat_pitch: mark.repeat_pitch,
+            run_pitch: settings
+                .repeats
+                .iter()
+                .find(|repeat| repeat.enabled)
+                .map(|repeat| run_pitch(repeat, width)),
             side: mark.side,
             offset: mark.offset,
             percent: mark.in_percent(),
@@ -280,6 +311,20 @@ impl Seen {
             MarkPhase::Neutral | MarkPhase::Dash => self.pattern[0],
         })
     }
+
+    /// The pitch of the repeats after it, its own or theirs; `None` without either.
+    fn pitch(self) -> Option<f64> {
+        self.repeat_pitch.or(self.run_pitch)
+    }
+}
+
+/// The pitch of `repeat` on a stroke of `width`, without measuring its line: a new repeat's
+/// when it counts its groups.
+fn run_pitch(repeat: &StrokeRepeat, width: f64) -> f64 {
+    repeat
+        .pitch(width)
+        .or_else(|| StrokeRepeat::default().pitch(width))
+        .unwrap_or(0.0)
 }
 
 /// How a quantity reads in its field: its unit, how many document units or percents one of it
@@ -326,8 +371,8 @@ struct Editing<'s> {
 }
 
 impl Editing<'_> {
-    /// The mark's rows in `rect`: its position, side and distance, then the dashes; the height
-    /// they take.
+    /// The mark's rows in `rect`: its position, side and distance, what it makes of the dashes
+    /// and of the repeats, then its units; the height they take.
     fn mark(
         &mut self,
         ui: &mut Ui<'_>,
@@ -368,35 +413,8 @@ impl Editing<'_> {
                 }
             },
         );
-        rows.start_group();
-        let at = rows.row(ui, tr("Phase"));
-        if let Some(value) =
-            self.choices(ui, (id.with(3), at), &PHASES, (seen.phase, PHASE), |_| true)
-        {
-            self.once(|mark| mark.phase = value);
-        }
-        // The length of the dash or the gap it centers: the pattern's, or its own.
-        let centers = seen.phase != MarkPhase::Neutral;
-        let mut pattern = seen.anchor.is_none();
-        Checkbox::new(id.with(4), &mut pattern)
-            .label(tr("Pattern's Length"))
-            .enabled(self.idle && centers)
-            .show(ui, rows.unlabeled_row());
-        if pattern != seen.anchor.is_none() {
-            self.pattern_lengths(pattern);
-        }
-        let at = rows.row(ui, tr("Length"));
-        self.number_if(
-            ui,
-            (id.with(5), at, CHANGE),
-            (
-                seen.anchor_length(),
-                self.length,
-                Some((0.0, f64::INFINITY)),
-            ),
-            centers && seen.anchor.is_some(),
-            |mark, value| mark.anchor_size = Some(value),
-        );
+        self.dashes(ui, id, &mut rows, seen);
+        self.repeats(ui, id, &mut rows, seen);
         rows.start_group();
         // Its distance and its objects' sizes: shares of the stroke's width, or lengths.
         let at = rows.row(ui, tr("Units"));
@@ -412,6 +430,80 @@ impl Editing<'_> {
             });
         }
         rows.height()
+    }
+
+    /// The rows of what the mark makes of the dashes: nothing, or a dash or a gap centered on
+    /// it, of the pattern's length or its own.
+    fn dashes(&mut self, ui: &mut Ui<'_>, id: WidgetId, rows: &mut PropertyGroup<'_>, seen: Seen) {
+        rows.start_group();
+        let at = rows.row(ui, tr("Phase"));
+        if let Some(value) =
+            self.choices(ui, (id.with(3), at), &PHASES, (seen.phase, PHASE), |_| true)
+        {
+            self.once(|mark| mark.phase = value);
+        }
+        // The length of the dash or the gap it centers: the pattern's, or its own.
+        let centers = seen.phase != MarkPhase::Neutral;
+        let mut pattern = seen.anchor.is_none();
+        Checkbox::new(id.with(4), &mut pattern)
+            .label(tr("Pattern's Length"))
+            .enabled(self.idle && centers)
+            .show(ui, rows.unlabeled_row());
+        if pattern != seen.anchor.is_none() {
+            self.own_lengths(
+                pattern,
+                |seen| Some(seen.anchor_length()),
+                |mark, length| mark.anchor_size = length,
+            );
+        }
+        let at = rows.row(ui, tr("Length"));
+        self.number_if(
+            ui,
+            (id.with(5), at, CHANGE),
+            (
+                seen.anchor_length(),
+                self.length,
+                Some((0.0, f64::INFINITY)),
+            ),
+            centers && seen.anchor.is_some(),
+            |mark, value| mark.anchor_size = Some(value),
+        );
+    }
+
+    /// The rows of what the mark makes of its stroke's repeats, when it has some: nothing, or a
+    /// group or the space between two centered on it, then the repeats' pitch after it or its
+    /// own.
+    fn repeats(&mut self, ui: &mut Ui<'_>, id: WidgetId, rows: &mut PropertyGroup<'_>, seen: Seen) {
+        if seen.run_pitch.is_none() {
+            return;
+        }
+        rows.start_group();
+        let at = rows.row(ui, tr("Repeats"));
+        let shown = (seen.repeat, REPEAT);
+        if let Some(value) = self.choices(ui, (id.with(7), at), &REPEATS, shown, |_| true) {
+            self.once(|mark| mark.repeat = value);
+        }
+        let pins = seen.repeat != RepeatPhase::Neutral;
+        let mut shared = seen.repeat_pitch.is_none();
+        Checkbox::new(id.with(8), &mut shared)
+            .label(tr("Repeats' Pitch"))
+            .enabled(self.idle && pins)
+            .show(ui, rows.unlabeled_row());
+        if shared != seen.repeat_pitch.is_none() {
+            self.own_lengths(shared, Seen::pitch, |mark, pitch| mark.repeat_pitch = pitch);
+        }
+        let at = rows.row(ui, tr("Pitch"));
+        self.number_if(
+            ui,
+            (id.with(9), at, CHANGE),
+            (
+                seen.pitch().unwrap_or(0.0),
+                self.length,
+                Some((0.0, f64::INFINITY)),
+            ),
+            pins && seen.repeat_pitch.is_some(),
+            |mark, value| mark.repeat_pitch = Some(value),
+        );
     }
 
     /// The dropdown of a side in `rect`, its menu kept in `menu`, showing `value` and enabled
@@ -546,26 +638,27 @@ impl Editing<'_> {
         });
     }
 
-    /// Lets each selected mark take the length of the dash or the gap it centers from its
-    /// stroke's pattern (`pattern`), or keeps the length it has as its own: one step.
-    fn pattern_lengths(&mut self, pattern: bool) {
+    /// Lets each selected mark take a length from its stroke (`shared`), or keeps the one it
+    /// shows (`shown`), if any, as its own, which `set` sets: one step.
+    fn own_lengths(
+        &mut self,
+        shared: bool,
+        shown: impl Fn(Seen) -> Option<f64>,
+        set: impl Fn(&mut StrokeMark, Option<f64>),
+    ) {
         let selected = self.selected;
         Edits::once(self.session, CHANGE, |document| {
-            // Each mark's own stroke and phase: the length it shows now. Allocated on the
-            // frame of the click alone.
+            // Each mark's, from its own stroke. Allocated on the frame of the click alone.
             let lengths: Vec<Option<f64>> = selected
                 .iter()
-                .map(|&mark| held(document, mark).map(|held| Seen::of(held).anchor_length()))
+                .map(|&mark| seen(document, mark).and_then(&shown))
                 .collect();
             ops::update_marks(document, selected, |mark, settings| {
-                settings.anchor_size = if pattern {
-                    None
-                } else {
-                    selected
-                        .binary_search(&mark)
-                        .ok()
-                        .and_then(|place| lengths.get(place).copied().flatten())
-                };
+                let own = selected
+                    .binary_search(&mark)
+                    .ok()
+                    .and_then(|place| lengths.get(place).copied().flatten());
+                set(settings, own.filter(|_| !shared));
             })
         });
     }

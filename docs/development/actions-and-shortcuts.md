@@ -206,8 +206,11 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   the sizes its shape reads (a circle's radius, a rectangle's half length and half width), its
   turn, its shift along the line and its bend (*Follow* for rectangles only); a blended
   object's color, the stroke's or its own; the opacity of one blended or cut, and of a gap; a
-  gap's start and end caps (*Butt*, *Round*, *Square*); a side and distance of its own, given as
-  the object read its mark's. A cross in an object's header removes it, a menu below the panels
+  gap's start and end caps (*Butt*, *Round*, *Square*), and whether it cuts the line's other
+  objects too (*Cut Objects*, while its opacity is whole); a side and distance of its own, given
+  as the object read its mark's. Where its stroke draws repeats, the mark centers one of their
+  groups or the space between two (*Neutral*, *Group*, *Between*), and gives the groups after it
+  the repeats' pitch or its own. A cross in an object's header removes it, a menu below the panels
   adds an object of the shape chosen (*Add Mark Object*, *Remove Mark Object*, one step each).
   A gap's panel holds the objects at the two ends of its opening (*Start Objects*, *End
   Objects*): a menu adds one there, of any shape but a gap, and each has its panel, one level
@@ -224,8 +227,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   other, each from its own stroke's width, the drawing staying as it was
   (`ops::count_marks_in`); an object added counts as its mark or its gap does
   (`ops::add_mark_objects`),
-  and a mark left without objects counts in percent. Letting go of the pattern's length, each
-  mark keeps the length of the dash or gap it centered, from its own stroke.
+  and a mark left without objects counts in percent. Letting go of the pattern's length, or of
+  the repeats' pitch, each mark keeps the one it had, from its own stroke.
 - **A drag ends at the release** without asking for the operation's keys
   (`Ui::operation`): asked on that frame, they would hold the keyboard in the next one.
 - **The selection** shows in every Viewport: the document's program with the selected

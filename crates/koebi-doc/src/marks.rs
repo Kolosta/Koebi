@@ -4,9 +4,10 @@
 //! - **Repeats** ([`StrokeRepeat`]): runs of objects along the whole stroke, in groups, laid
 //!   out by pitch, gap, count or density, trimmed at the ends, on either side of the line.
 //! - **Marks** ([`StrokeMark`]): placed by hand at a point of one subpath. A mark may re-phase
-//!   the dashes (a dash or a gap centered on it), and carries objects: shapes, or a gap that
-//!   opens the line with its own caps and objects at its two ends. It opens the line alone:
-//!   objects show whole, those at its ends and those it passes under.
+//!   the dashes (a dash or a gap centered on it) and the repeats (a group, or the space between
+//!   two), and carries objects: shapes, or a gap that opens the line with its own caps and
+//!   objects at its two ends. It opens the line alone, objects showing whole, or cuts those it
+//!   meets along that line too, but for the ones at its ends.
 //! - **Objects** composite with the stroke by their [`StampMode`]: fused into its outline
 //!   (one drawing, a translucent stroke never doubles up), blended as draws of their own (in
 //!   front of the stroke or behind it), or subtracted, cutting the stroke alone.
@@ -20,6 +21,7 @@
 //! names an object's place in a mark, to change it there.
 
 pub mod edit;
+mod repeat;
 
 use koebi_core::LinearRgba;
 use koebi_geom::{
@@ -27,6 +29,7 @@ use koebi_geom::{
     Join, Path, Point, Rect, Segment, StrokeOffset, StrokeStyle, Vector,
 };
 
+use self::repeat::{RepeatAnchor, positions};
 use crate::instanced::StampMode;
 use crate::value::BlendMode;
 
@@ -105,6 +108,10 @@ pub enum GapCap {
 
 /// One object a mark or a repeat stamps.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent settings of an object, each kept and edited on its own"
+)]
 pub struct MarkObject {
     /// Its shape.
     pub shape: MarkShape,
@@ -133,6 +140,9 @@ pub struct MarkObject {
     pub gap_caps: [GapCap; 2],
     /// The objects at a gap's start and end.
     pub gap_objects: [Vec<MarkObject>; 2],
+    /// Whether a gap cuts the other objects of its subpath too, rather than its line alone: when
+    /// it lets nothing of the line show.
+    pub gap_cuts_objects: bool,
     /// Whether it takes the stroke's color rather than its own.
     pub stroke_color: bool,
     /// Its own color, linear with straight alpha.
@@ -157,6 +167,7 @@ impl Default for MarkObject {
             side: None,
             gap_caps: [GapCap::Butt; 2],
             gap_objects: [Vec::new(), Vec::new()],
+            gap_cuts_objects: false,
             stroke_color: true,
             color: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
             opacity: 1.0,
@@ -187,6 +198,11 @@ impl MarkObject {
             width,
             ..Self::default()
         }
+    }
+
+    /// Whether it bends as the line does, the band of a stretch of it.
+    const fn wraps(&self) -> bool {
+        matches!(self.shape, MarkShape::Rectangle) && matches!(self.bend, MarkBend::Follow)
     }
 
     /// The object counting its sizes, shift along and own offset in shares of the stroke's
@@ -247,6 +263,18 @@ impl MarkPhase {
     }
 }
 
+/// What a mark makes of its stroke's repeats there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum RepeatPhase {
+    /// Nothing.
+    #[default]
+    Neutral,
+    /// A group centered on it.
+    Group,
+    /// The space between two groups centered on it.
+    Between,
+}
+
 /// A mark placed by hand on one subpath.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StrokeMark {
@@ -258,6 +286,11 @@ pub struct StrokeMark {
     pub phase: MarkPhase,
     /// The length of the dash or gap it centers; the pattern's own without.
     pub anchor_size: Option<f64>,
+    /// What it makes of the repeats.
+    pub repeat: RepeatPhase,
+    /// The distance between the groups after it, up to the next mark that asks for some; the
+    /// repeats' own without.
+    pub repeat_pitch: Option<f64>,
     /// The side its objects sit on, and how far.
     pub side: MarkSide,
     /// That offset.
@@ -322,7 +355,8 @@ pub enum Distribute {
     Pitch(f64),
     /// A fixed distance between groups' edges.
     Gap(f64),
-    /// Exactly this many groups over the line.
+    /// This many groups over the line; about as many once marks pin them, for it to fit between
+    /// them.
     Count(usize),
     /// This many groups per 100 units.
     Density(f64),
@@ -351,7 +385,7 @@ pub struct StrokeRepeat {
     pub offset: f64,
     /// How its groups are laid out.
     pub distribute: Distribute,
-    /// How far into the line the run starts.
+    /// How far into the line the run starts; without effect once marks pin its groups.
     pub phase: f64,
     /// Objects per group.
     pub group_count: usize,
@@ -386,6 +420,16 @@ impl Default for StrokeRepeat {
     }
 }
 
+impl StrokeRepeat {
+    /// The distance between the centers of its groups along a stroke of `width`; `None` when
+    /// the length of the line sets it, or it leaves no second group.
+    #[must_use]
+    pub fn pitch(&self, width: f64) -> Option<f64> {
+        let half = units(self.object.size, self.object.percent, width);
+        repeat::pitch(self, half).filter(|pitch| pitch.is_finite())
+    }
+}
+
 /// A stroke node's settings: its dashes, repeats and marks.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StrokeSettings {
@@ -415,6 +459,21 @@ impl StrokeSettings {
             });
         }
         dashes
+    }
+
+    /// The marks repeats pin their groups to on subpath `contour`, `length` long and `closed`
+    /// or not, in order along it.
+    fn repeat_anchors(&self, contour: usize, (length, closed): (f64, bool)) -> Vec<RepeatAnchor> {
+        let anchors = self
+            .marks
+            .iter()
+            .filter(|mark| mark.contour == contour && mark.repeat != RepeatPhase::Neutral)
+            .map(|mark| RepeatAnchor {
+                at: mark.at.clamp(0.0, 1.0) * length,
+                between: mark.repeat == RepeatPhase::Between,
+                pitch: mark.repeat_pitch,
+            });
+        RepeatAnchor::in_order(anchors, (length, closed))
     }
 }
 
@@ -594,6 +653,58 @@ fn rigid(shape: MarkShape, size: f64, width: f64) -> Option<Contours> {
     })
 }
 
+/// A length in units: `value` as is, or a share of a stroke's `width` in percent.
+fn units(value: f64, percent: bool, width: f64) -> f64 {
+    if percent { value * 0.01 * width } else { value }
+}
+
+/// Where an object goes on its line.
+#[derive(Clone, Copy, Debug)]
+struct Place {
+    /// How far along it.
+    at: f64,
+    side: MarkSide,
+    /// How far across it, toward that side.
+    offset: f64,
+    /// What the gap opens when the object stands at one of its ends.
+    end_of: Option<Stretch>,
+}
+
+impl Place {
+    /// How far across the line its object stands: none on it.
+    fn across(self) -> f64 {
+        match self.side {
+            MarkSide::Center => 0.0,
+            _ => self.offset,
+        }
+    }
+}
+
+/// A stretch of a line, between two arc lengths.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Stretch {
+    from: f64,
+    to: f64,
+}
+
+impl Stretch {
+    /// Its first half and its second.
+    fn halves(self) -> [Self; 2] {
+        let middle = f64::midpoint(self.from, self.to);
+        [(self.from, middle), (middle, self.to)].map(|(from, to)| Self { from, to })
+    }
+}
+
+/// A gap that cuts the objects of its line.
+#[derive(Debug)]
+struct Cut {
+    stretch: Stretch,
+    /// What it opens of the line.
+    opening: Contours,
+    /// How far its caps may reach past the stretch.
+    cap: f64,
+}
+
 /// Everything placing objects on one subpath takes.
 struct Line<'a> {
     contour: &'a Contour,
@@ -601,36 +712,25 @@ struct Line<'a> {
     width: f64,
     stroke_color: LinearRgba,
     tolerance: f64,
+    /// The gaps that cut its objects.
+    cuts: Vec<Cut>,
 }
 
 impl Line<'_> {
     /// A length in units: `value` as is, or a share of the stroke's width in percent.
     fn units(&self, value: f64, percent: bool) -> f64 {
-        if percent {
-            value * 0.01 * self.width
-        } else {
-            value
-        }
+        units(value, percent, self.width)
     }
 
-    /// The outline of `object` at arc length `at`, on `side` at `offset` units across.
-    fn outline(
-        &self,
-        object: &MarkObject,
-        at: f64,
-        side: MarkSide,
-        offset: f64,
-    ) -> Option<Contours> {
+    /// The outline of `object` at `place`.
+    fn outline(&self, object: &MarkObject, place: Place) -> Option<Contours> {
+        let Place { at, side, .. } = place;
+        let offset = place.across();
         let size = self.units(object.size, object.percent);
         let width = self.units(object.width, object.percent);
         let (frame, bend) = frame(self.contour, at)?;
         let toward = across(side, frame, self.contour, bend);
-        let offset = if side == MarkSide::Center {
-            0.0
-        } else {
-            offset
-        };
-        if object.bend == MarkBend::Follow && object.shape == MarkShape::Rectangle {
+        if object.wraps() {
             // The band of the line's stretch the rectangle spans, moved across by the offset.
             let stretch = self.contour.between(at - size, at + size);
             let signed = if toward.dot(frame.right) > 0.0 {
@@ -698,109 +798,194 @@ impl Line<'_> {
         Some(outline)
     }
 
-    /// Adds `object` of a point at `at` to `decorations`, shifted along by its own distance, on
-    /// `side` at `offset` units across.
-    fn add(
-        &self,
-        object: &MarkObject,
-        at: f64,
-        side: MarkSide,
-        offset: f64,
-        decorations: &mut Decorations,
-    ) {
-        let (side, offset) = object.side.map_or((side, offset), |(side, offset)| {
-            (side, self.units(offset, object.percent))
-        });
-        let at = at + self.units(object.along, object.percent);
+    /// Where `object` of a point at `place` goes: shifted along by its own distance, on its own
+    /// side when it has one.
+    fn read(&self, object: &MarkObject, place: Place) -> Place {
+        let (side, offset) = object
+            .side
+            .map_or((place.side, place.offset), |(side, offset)| {
+                (side, self.units(offset, object.percent))
+            });
+        Place {
+            at: place.at + self.units(object.along, object.percent),
+            side,
+            offset,
+            ..place
+        }
+    }
+
+    /// Adds `object` of a point at `place` to `decorations`.
+    fn add(&self, object: &MarkObject, place: Place, decorations: &mut Decorations) {
+        let place = self.read(object, place);
         if object.shape == MarkShape::Gap {
-            self.gap(object, at, side, offset, decorations);
+            self.gap(object, place, decorations);
             return;
         }
-        let Some(outline) = self.outline(object, at, side, offset) else {
+        let Some(outline) = self.outline(object, place) else {
             return;
         };
+        if object.mode == StampMode::Subtract {
+            decorations.cut.push((outline, object.opacity));
+            return;
+        }
+        let outline = self.cut(outline, object, place);
+        if outline.is_empty() {
+            return;
+        }
+        if object.mode == StampMode::Fusion {
+            decorations.fused.append(outline);
+            return;
+        }
         let color = if object.stroke_color {
             self.stroke_color
         } else {
             object.color
         };
-        match object.mode {
-            StampMode::Fusion => {
-                for contour in outline.contours() {
-                    decorations.fused.push(contour.clone());
-                }
-            }
-            StampMode::Blend => {
-                decorations.drawn.push((
-                    outline,
-                    color,
-                    object.opacity,
-                    object.blend,
-                    object.front,
-                ));
-            }
-            StampMode::Subtract => decorations.cut.push((outline, object.opacity)),
-        }
+        decorations
+            .drawn
+            .push((outline, color, object.opacity, object.blend, object.front));
     }
 
-    /// Opens the line over `object.size` centered on `at`, with its caps, and adds the objects
-    /// at its two ends.
-    fn gap(
-        &self,
-        object: &MarkObject,
-        at: f64,
-        side: MarkSide,
-        offset: f64,
-        decorations: &mut Decorations,
-    ) {
-        let length = self.units(object.size, object.percent).abs();
-        let (from, to) = (at - length * 0.5, at + length * 0.5);
-        if length > 0.0 {
-            // The opening: the line's stretch, wider than the stroke, each end of its cap.
-            let mut stretch = Contours::default();
-            stretch.push(self.contour.between(from, to));
-            let cap = |cap: GapCap| match cap {
-                GapCap::Butt => Cap::Butt { tilt: 0.0 },
-                GapCap::Round => Cap::Round,
-                GapCap::Square => Cap::Square,
-            };
-            let style = StrokeStyle {
-                width: self.width * 2.0 + 2.0 * offset.abs(),
-                cap: cap(object.gap_caps[0]),
-                join: Join::Round,
-                ..StrokeStyle::default()
-            };
-            let mut opening = koebi_geom::outline(&stretch, &style, self.tolerance);
-            if object.gap_caps[1] != object.gap_caps[0] {
-                // The end's cap differs: the opening's second half outlined with it.
-                let end = StrokeStyle {
-                    cap: cap(object.gap_caps[1]),
-                    ..style.clone()
-                };
-                let mut second = Contours::default();
-                second.push(self.contour.between(at, to));
-                let mut first = Contours::default();
-                first.push(self.contour.between(from, at));
-                opening = koebi_geom::outline(&first, &style, self.tolerance);
-                for contour in koebi_geom::outline(&second, &end, self.tolerance).contours() {
-                    opening.push(contour.clone());
-                }
-            }
+    /// Opens the line over `object.size` centered on `place`, with its caps, and adds the
+    /// objects at its two ends.
+    fn gap(&self, object: &MarkObject, place: Place, decorations: &mut Decorations) {
+        let stretch = self.stretch(object, place);
+        if stretch.to > stretch.from && object.opacity > 0.0 {
+            let opening = self.opening(object, stretch, place.offset);
             if object.opacity >= 1.0 {
-                for contour in opening.contours() {
-                    decorations.opened.push(contour.clone());
-                }
-            } else if object.opacity > 0.0 {
+                decorations.opened.append(opening);
+            } else {
                 decorations.faded.push((opening, object.opacity));
             }
         }
-        for (end, objects) in [from, to].into_iter().zip(&object.gap_objects) {
+        for (at, objects) in [stretch.from, stretch.to]
+            .into_iter()
+            .zip(&object.gap_objects)
+        {
+            let end = Place {
+                at,
+                end_of: Some(stretch),
+                ..place
+            };
             for marker in objects {
                 if marker.shape != MarkShape::Gap {
-                    self.add(marker, end, side, offset, decorations);
+                    self.add(marker, end, decorations);
                 }
             }
         }
+    }
+
+    /// What a gap `object` at `place` opens.
+    fn stretch(&self, object: &MarkObject, place: Place) -> Stretch {
+        let half = self.units(object.size, object.percent).abs() * 0.5;
+        Stretch {
+            from: place.at - half,
+            to: place.at + half,
+        }
+    }
+
+    /// The opening of a gap `object` over `stretch`, its objects `offset` across: wider than the
+    /// stroke, each end of its cap.
+    fn opening(&self, object: &MarkObject, stretch: Stretch, offset: f64) -> Contours {
+        let half = self.width + offset.abs();
+        let [start, end] = object.gap_caps;
+        if start == end {
+            return self.band(stretch, half, start);
+        }
+        // Two caps: each half of the opening with its own.
+        let [first, second] = stretch.halves();
+        let mut opening = self.band(first, half, start);
+        opening.append(self.band(second, half, end));
+        opening
+    }
+
+    /// The line's `stretch` outlined `half` a width either way, its ends of `cap`.
+    fn band(&self, stretch: Stretch, half: f64, cap: GapCap) -> Contours {
+        let mut line = Contours::default();
+        line.push(self.contour.between(stretch.from, stretch.to));
+        let style = StrokeStyle {
+            width: 2.0 * half,
+            cap: match cap {
+                GapCap::Butt => Cap::Butt { tilt: 0.0 },
+                GapCap::Round => Cap::Round,
+                GapCap::Square => Cap::Square,
+            },
+            join: Join::Round,
+            ..StrokeStyle::default()
+        };
+        koebi_geom::outline(&line, &style, self.tolerance)
+    }
+
+    /// What a gap `object` of a point at `place` cuts of the objects of the line; `None` when it
+    /// is no gap or cuts none.
+    fn cutting(&self, object: &MarkObject, place: Place) -> Option<Cut> {
+        let cuts = object.shape == MarkShape::Gap && object.gap_cuts_objects;
+        if !cuts || object.opacity < 1.0 {
+            return None;
+        }
+        let place = self.read(object, place);
+        let stretch = self.stretch(object, place);
+        (stretch.to > stretch.from).then(|| Cut {
+            stretch,
+            opening: self.opening(object, stretch, place.offset),
+            cap: self.width + place.offset.abs(),
+        })
+    }
+
+    /// How far `object`, outlined as `outline` at `place`, reaches along the line and across it.
+    fn reach(&self, outline: &Contours, object: &MarkObject, place: Place) -> Option<[f64; 2]> {
+        if object.wraps() {
+            let [size, width] =
+                [object.size, object.width].map(|value| self.units(value, object.percent).abs());
+            return Some([size, width + place.across().abs() + self.tolerance]);
+        }
+        // Rigid, whichever way it turns: to the farthest corner of its bounds.
+        let point = frame_point(self.contour, place.at)?;
+        let Rect { min, max } = outline.bounds();
+        let farthest = |at: f64, from: f64, to: f64| (at - from).abs().max((to - at).abs());
+        let reach = farthest(point.x, min.x, max.x).hypot(farthest(point.y, min.y, max.y));
+        Some([reach; 2])
+    }
+
+    /// `outline`, of `object` at `place`, cut by the gaps that do and lie about it on the line,
+    /// but the one at whose end it stands: as each opens the line, and straight across as far as
+    /// the object reaches, for nothing of it to stay over the gap. What is near off the line, on
+    /// the other side of a bend, is left alone.
+    fn cut(&self, outline: Contours, object: &MarkObject, place: Place) -> Contours {
+        if self.cuts.is_empty() {
+            return outline;
+        }
+        let Some([along, across]) = self.reach(&outline, object, place) else {
+            return outline;
+        };
+        let mut openings = Contours::default();
+        for cut in &self.cuts {
+            if place.end_of != Some(cut.stretch)
+                && self.distance(place.at, cut.stretch) <= along + cut.cap
+            {
+                openings.append(cut.opening.clone());
+                openings.append(self.band(cut.stretch, across, GapCap::Butt));
+            }
+        }
+        if openings.is_empty() {
+            return outline;
+        }
+        let rule = FillRule::NonZero;
+        koebi_geom::boolean(&outline, rule, &openings, rule, BooleanOp::Subtract)
+    }
+
+    /// How far along the line an object at `at` is from `stretch`, the shorter way round a
+    /// closed one; none on it.
+    fn distance(&self, at: f64, stretch: Stretch) -> f64 {
+        let middle = f64::midpoint(stretch.from, stretch.to);
+        let away = if self.contour.is_closed() {
+            let round = (at - middle).rem_euclid(self.length);
+            round.min(self.length - round)
+        } else {
+            // Past an end, it stands at that end.
+            (at.max(0.0).min(self.length) - middle).abs()
+        };
+        (away - 0.5 * (stretch.to - stretch.from)).max(0.0)
     }
 }
 
@@ -825,62 +1010,50 @@ fn frame_point(contour: &Contour, at: f64) -> Option<Point> {
     contour.point_at_length(at).map(|(point, _)| point)
 }
 
-/// The arc lengths of a repeat's object centers on a line of `length`, whose object reaches
-/// `half` either way along it.
-fn positions(repeat: &StrokeRepeat, length: f64, half: f64) -> Vec<f64> {
-    let count = repeat.group_count.max(1);
-    #[allow(clippy::cast_precision_loss, reason = "a small count of objects")]
-    let span = (count - 1) as f64 * repeat.group_pitch.abs();
-    let reach = span * 0.5 + half;
-    let measure = if repeat.trim_measure == TrimMeasure::Outside {
-        reach
-    } else {
-        0.0
-    };
-    let (start, end) = (
-        repeat.trims[0].max(0.0) + measure,
-        length - repeat.trims[1].max(0.0) - measure,
-    );
-    if end < start || !end.is_finite() {
-        return Vec::new();
-    }
-    let room = end - start;
-    let pitch = match repeat.distribute {
-        Distribute::Pitch(pitch) => pitch.abs(),
-        Distribute::Gap(gap) => gap.abs() + 2.0 * reach,
-        #[allow(clippy::cast_precision_loss, reason = "a count of groups")]
-        Distribute::Count(groups) => {
-            if groups <= 1 {
-                f64::INFINITY
-            } else {
-                room / (groups - 1) as f64
+/// The objects of `settings`, in the order they draw, each with its line among `lines` and the
+/// place of its point there: those of its repeats (`runs`) along every line, then those of its
+/// marks.
+fn places<'a>(
+    lines: &[Line<'_>],
+    runs: &'a [(&StrokeRepeat, MarkObject)],
+    settings: &'a StrokeSettings,
+) -> Vec<(usize, &'a MarkObject, Place)> {
+    let mut places = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        if runs.is_empty() {
+            break;
+        }
+        let along = (line.length, line.contour.is_closed());
+        let anchors = settings.repeat_anchors(index, along);
+        for (repeat, object) in runs {
+            let half = line.units(object.size, object.percent);
+            let offset = line.units(repeat.offset, object.percent);
+            for at in positions(repeat, along, half, &anchors) {
+                let place = Place {
+                    at,
+                    side: repeat.side,
+                    offset,
+                    end_of: None,
+                };
+                places.push((index, object, place));
             }
         }
-        Distribute::Density(per_hundred) => 100.0 / per_hundred.abs(),
-    };
-    let mut centers = Vec::new();
-    if pitch.is_finite() && pitch > 0.0 {
-        // Pinned to the start when trimmed there, else centered in its first cell.
-        let pinned = repeat.trims[0] > 0.0 || matches!(repeat.distribute, Distribute::Count(_));
-        let first = if pinned { 0.0 } else { pitch * 0.5 };
-        let mut at = start + (first + repeat.phase).rem_euclid(pitch);
-        while at <= end + 1e-9 && centers.len() < 100_000 {
-            centers.push(at);
-            at += pitch;
-        }
-    } else if room >= 0.0 {
-        centers.push(start + room * 0.5);
     }
-    // Each group's objects about its center.
-    let mut all = Vec::with_capacity(centers.len() * count);
-    for center in centers {
-        for k in 0..count {
-            #[allow(clippy::cast_precision_loss, reason = "a small index")]
-            let shift = k as f64 * repeat.group_pitch.abs() - span * 0.5;
-            all.push(center + shift);
+    for mark in &settings.marks {
+        let Some(line) = lines.get(mark.contour) else {
+            continue;
+        };
+        for object in &mark.objects {
+            let place = Place {
+                at: mark.at.clamp(0.0, 1.0) * line.length,
+                side: mark.side,
+                offset: line.units(mark.offset, object.percent),
+                end_of: None,
+            };
+            places.push((mark.contour, object, place));
         }
     }
-    all
+    places
 }
 
 /// The decorations of a stroke of `style` on `geometry`: its repeats along every subpath and
@@ -892,43 +1065,44 @@ pub fn decorate(
     stroke_color: LinearRgba,
     tolerance: f64,
 ) -> Decorations {
-    let mut decorations = Decorations::default();
-    let width = style.width.abs();
-    for contour in geometry.contours() {
-        let line = Line {
+    let mut lines: Vec<Line<'_>> = geometry
+        .contours()
+        .iter()
+        .map(|contour| Line {
             contour,
             length: contour.length(),
-            width,
+            width: style.width.abs(),
             stroke_color,
             tolerance,
-        };
-        for repeat in settings.repeats.iter().filter(|repeat| repeat.enabled) {
+            cuts: Vec::new(),
+        })
+        .collect();
+    // A repeat's objects are rigid, whatever their bend.
+    let runs: Vec<(&StrokeRepeat, MarkObject)> = settings
+        .repeats
+        .iter()
+        .filter(|repeat| repeat.enabled)
+        .map(|repeat| {
             let object = MarkObject {
                 bend: MarkBend::Hard,
                 ..repeat.object.clone()
             };
-            let half = line.units(object.size, object.percent);
-            let offset = line.units(repeat.offset, object.percent);
-            for at in positions(repeat, line.length, half) {
-                line.add(&object, at, repeat.side, offset, &mut decorations);
-            }
+            (repeat, object)
+        })
+        .collect();
+    let places = places(&lines, &runs, settings);
+    // A gap cuts the objects placed before it and after.
+    for &(index, object, place) in &places {
+        if let Some(line) = lines.get_mut(index)
+            && let Some(cut) = line.cutting(object, place)
+        {
+            line.cuts.push(cut);
         }
     }
-    for mark in &settings.marks {
-        let Some(contour) = geometry.contours().get(mark.contour) else {
-            continue;
-        };
-        let line = Line {
-            contour,
-            length: contour.length(),
-            width,
-            stroke_color,
-            tolerance,
-        };
-        let at = mark.at.clamp(0.0, 1.0) * line.length;
-        for object in &mark.objects {
-            let offset = line.units(mark.offset, object.percent);
-            line.add(object, at, mark.side, offset, &mut decorations);
+    let mut decorations = Decorations::default();
+    for &(index, object, place) in &places {
+        if let Some(line) = lines.get(index) {
+            line.add(object, place, &mut decorations);
         }
     }
     // Fused objects and the stroke make one region: united, they wind once. The gaps that fade
@@ -972,35 +1146,6 @@ mod tests {
     }
 
     const BLACK: LinearRgba = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
-
-    #[test]
-    fn a_repeat_lays_its_groups_out_by_pitch_count_and_gap() {
-        let repeat = |distribute: Distribute| StrokeRepeat {
-            distribute,
-            ..StrokeRepeat::default()
-        };
-        // Every 8 along 40, centered in their cells: 4, 12, 20, 28, 36.
-        let at = positions(&repeat(Distribute::Pitch(8.0)), 40.0, 1.0);
-        assert_eq!(at, [4.0, 12.0, 20.0, 28.0, 36.0]);
-        // Five over the line, its ends included.
-        let at = positions(&repeat(Distribute::Count(5)), 40.0, 1.0);
-        assert_eq!(at, [0.0, 10.0, 20.0, 30.0, 40.0]);
-        // A gap of 2 between objects reaching 1 either way: a pitch of 4.
-        let at = positions(&repeat(Distribute::Gap(2.0)), 16.0, 1.0);
-        assert_eq!(at, [2.0, 6.0, 10.0, 14.0]);
-        // Groups of three 2 apart, trimmed 5 at the start, measured to their outer edge.
-        let grouped = StrokeRepeat {
-            distribute: Distribute::Pitch(20.0),
-            group_count: 3,
-            group_pitch: 2.0,
-            trims: [5.0, 0.0],
-            trim_measure: TrimMeasure::Outside,
-            ..StrokeRepeat::default()
-        };
-        let at = positions(&grouped, 60.0, 1.0);
-        // The first group's outer edge at 5: its center at 5 + 2 + 1 = 8.
-        assert_eq!(&at[..3], [6.0, 8.0, 10.0]);
-    }
 
     #[test]
     fn fused_ticks_join_the_stroke_blended_and_cut_ones_stand_apart() {
@@ -1244,6 +1389,212 @@ mod tests {
         );
     }
 
+    /// A mark of `objects` at `at` along the line.
+    fn marked(at: f64, objects: Vec<MarkObject>) -> StrokeMark {
+        StrokeMark {
+            at,
+            objects,
+            ..StrokeMark::default()
+        }
+    }
+
+    /// What `marks` make of a stroke 1 wide along `line`.
+    fn made(line: &Contours, marks: Vec<StrokeMark>) -> Decorations {
+        let settings = StrokeSettings {
+            marks,
+            ..StrokeSettings::default()
+        };
+        decorate(line, &style(1.0), &settings, BLACK, 1e-3)
+    }
+
+    /// A circle of radius `size`, blended or fused.
+    fn circle(mode: StampMode, size: f64) -> MarkObject {
+        MarkObject {
+            mode,
+            size,
+            percent: false,
+            ..MarkObject::default()
+        }
+    }
+
+    /// A gap `length` long that cuts objects.
+    fn cutting(length: f64) -> MarkObject {
+        MarkObject {
+            shape: MarkShape::Gap,
+            gap_cuts_objects: true,
+            ..circle(StampMode::Fusion, length)
+        }
+    }
+
+    /// A thin rectangle blended along the line, `size` either way.
+    fn bent(size: f64) -> MarkObject {
+        MarkObject {
+            shape: MarkShape::Rectangle,
+            bend: MarkBend::Follow,
+            width: 0.5,
+            ..circle(StampMode::Blend, size)
+        }
+    }
+
+    /// Whether `shape` covers (`x`, `y`).
+    fn covers(shape: &Contours, x: f64, y: f64) -> bool {
+        shape.contains(Point::new(x, y), FillRule::NonZero)
+    }
+
+    #[test]
+    fn a_gap_that_cuts_objects_leaves_those_at_its_ends() {
+        // From 17 to 23, a fused circle at its start and a blended one at its end; before it in
+        // its mark a circle wider than it, and after it, in another, one inside it.
+        let gap = MarkObject {
+            gap_objects: [
+                vec![circle(StampMode::Fusion, 1.0)],
+                vec![circle(StampMode::Blend, 1.0)],
+            ],
+            ..cutting(6.0)
+        };
+        let marks = |gap: MarkObject| {
+            let wide = circle(StampMode::Blend, 5.0);
+            let inside = circle(StampMode::Fusion, 2.0);
+            vec![marked(0.5, vec![wide, gap]), marked(0.5, vec![inside])]
+        };
+        let line = straight(40.0);
+        let cut = made(&line, marks(gap.clone()));
+        assert_eq!((cut.drawn.len(), cut.faded.len(), cut.cut.len()), (2, 0, 0));
+        let (wide, end) = (&cut.drawn[0].0, &cut.drawn[1].0);
+        for x in [16.0, 24.0] {
+            assert!(covers(wide, x, 0.0), "{x}");
+        }
+        // Through all of it, though the line opens 1 either way only.
+        for y in [-4.5, -2.0, 0.0, 2.0, 4.5] {
+            assert!(!covers(wide, 20.0, y), "{y}");
+        }
+        assert!(!covers(&cut.fused, 20.0, 0.0) && covers(&cut.opened, 20.0, 0.0));
+        // Both ends whole, in the gap and out.
+        for x in [-0.9, 0.9] {
+            assert!(covers(&cut.fused, 17.0 + x, 0.0), "{x}");
+            assert!(covers(end, 23.0 + x, 0.0), "{x}");
+        }
+        // Letting some of the line show, or opening it alone: every object whole.
+        let faint = MarkObject {
+            opacity: 0.5,
+            ..gap.clone()
+        };
+        let alone = MarkObject {
+            gap_cuts_objects: false,
+            ..gap
+        };
+        for gap in [faint, alone] {
+            let whole = made(&line, marks(gap));
+            assert!(covers(&whole.drawn[0].0, 20.0, 4.5) && covers(&whole.fused, 20.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn a_gap_cuts_the_end_of_another_and_its_caps_cut_as_they_open() {
+        // Two that overlap, 10 to 16 and 14 to 20: the first's end circle, at 16, goes.
+        let first = MarkObject {
+            gap_objects: [Vec::new(), vec![circle(StampMode::Blend, 1.0)]],
+            ..cutting(6.0)
+        };
+        let marks = vec![
+            marked(13.0 / 40.0, vec![first]),
+            marked(17.0 / 40.0, vec![cutting(6.0)]),
+        ];
+        assert_eq!(made(&straight(40.0), marks).drawn.len(), 0);
+        // A round cap opens the line 1 past the gap's end, at 23: an object there goes with it.
+        let round = MarkObject {
+            gap_caps: [GapCap::Butt, GapCap::Round],
+            ..cutting(6.0)
+        };
+        let beside = |at: f64| marked(at / 40.0, vec![circle(StampMode::Blend, 0.2)]);
+        let marks = vec![marked(0.5, vec![round]), beside(16.5), beside(23.5)];
+        let cut = made(&straight(40.0), marks);
+        assert_eq!(cut.drawn.len(), 1);
+        assert!(covers(&cut.drawn[0].0, 16.5, 0.0));
+    }
+
+    #[test]
+    fn a_gap_cuts_objects_about_it_on_the_line_not_across_a_bend() {
+        // A hairpin, its legs 3 apart, 30 and 33 to 63 along: a gap at the middle of the first,
+        // an object as tall as both on each.
+        let mut hairpin = Contours::default();
+        let points =
+            [(0.0, 0.0), (30.0, 0.0), (30.0, 3.0), (0.0, 3.0)].map(|(x, y)| Point::new(x, y));
+        hairpin.push(Contour::new(
+            points
+                .windows(2)
+                .map(|pair| Segment::line(pair[0], pair[1]))
+                .collect(),
+            false,
+        ));
+        let tall = || vec![circle(StampMode::Blend, 4.0)];
+        let marks = vec![
+            marked(15.0 / 63.0, vec![cutting(4.0)]),
+            marked(15.0 / 63.0, tall()),
+            marked(48.0 / 63.0, tall()),
+        ];
+        let cut = made(&hairpin, marks);
+        assert!(!covers(&cut.drawn[0].0, 15.0, 0.0) && covers(&cut.drawn[1].0, 15.0, 0.0));
+        // One that bends along both: at the gap alone, whatever lies straight across from it.
+        let marks = vec![
+            marked(15.0 / 63.0, vec![cutting(4.0)]),
+            marked(0.5, vec![bent(30.0)]),
+        ];
+        let cut = made(&hairpin, marks);
+        assert!(!covers(&cut.drawn[0].0, 15.0, 0.0) && covers(&cut.drawn[0].0, 15.0, 3.0));
+        // Round the start of a closed line: the gap there cuts what comes just before its end.
+        let square = Path::rectangle(Rect::new(Point::ORIGIN, Point::new(10.0, 10.0))).contours();
+        let marks = vec![
+            marked(0.0, vec![cutting(4.0)]),
+            marked(39.0 / 40.0, vec![circle(StampMode::Blend, 0.4)]),
+            marked(37.0 / 40.0, vec![circle(StampMode::Blend, 0.4)]),
+        ];
+        let cut = made(&square, marks);
+        assert_eq!(cut.drawn.len(), 1);
+        assert!(covers(&cut.drawn[0].0, 0.0, 3.0));
+        // As far along it as one that bends goes, though its ends come back near its middle.
+        let marks = vec![
+            marked(0.5, vec![cutting(1.0)]),
+            marked(0.0, vec![bent(19.8)]),
+        ];
+        let cut = made(&square, marks);
+        assert!(covers(&cut.drawn[0].0, 5.0, 0.0) && covers(&cut.drawn[0].0, 10.0, 9.0));
+        assert!(!covers(&cut.drawn[0].0, 9.8, 10.0));
+    }
+
+    #[test]
+    fn a_gap_cuts_the_objects_the_line_ends_under() {
+        // Shifted past the start, an object stands at it: in the gap there, 1 long.
+        let shifted = MarkObject {
+            along: -5.0,
+            ..circle(StampMode::Blend, 1.0)
+        };
+        let marks = vec![marked(0.0, vec![shifted, cutting(2.0)])];
+        let cut = made(&straight(40.0), marks);
+        assert!(!covers(&cut.drawn[0].0, 0.5, 0.0) && covers(&cut.drawn[0].0, -0.5, 0.0));
+    }
+
+    #[test]
+    fn a_repeat_leaves_out_the_objects_off_an_open_line() {
+        // Groups of five 2 apart centered on both ends: three of each on the line.
+        let settings = StrokeSettings {
+            repeats: vec![StrokeRepeat {
+                object: circle(StampMode::Blend, 0.5),
+                distribute: Distribute::Count(2),
+                group_count: 5,
+                group_pitch: 2.0,
+                ..StrokeRepeat::default()
+            }],
+            ..StrokeSettings::default()
+        };
+        let drawn = decorate(&straight(40.0), &style(1.0), &settings, BLACK, 1e-3).drawn;
+        let middles: Vec<f64> = drawn
+            .iter()
+            .map(|(outline, ..)| outline.bounds().center().x.round())
+            .collect();
+        assert_eq!(middles, [0.0, 2.0, 4.0, 36.0, 38.0, 40.0]);
+    }
+
     #[test]
     fn objects_go_round_the_start_of_a_closed_line() {
         // Found while placing gaps on closed lines (#311): the opening stopped at the start.
@@ -1305,6 +1656,53 @@ mod tests {
                 .center()
                 .distance(Point::new(0.0, 5.0))
                 < 1e-6
+        );
+    }
+
+    #[test]
+    fn marks_pin_the_groups_of_the_repeats_of_their_subpath() {
+        let mut lines = straight(40.0);
+        lines.push(straight(40.0).contours()[0].clone());
+        let anchor = |contour: usize, at: f64, repeat: RepeatPhase| StrokeMark {
+            contour,
+            at,
+            repeat,
+            ..StrokeMark::default()
+        };
+        let settings = StrokeSettings {
+            repeats: vec![StrokeRepeat {
+                distribute: Distribute::Pitch(10.0),
+                object: MarkObject {
+                    mode: StampMode::Blend,
+                    size: 0.5,
+                    percent: false,
+                    ..MarkObject::default()
+                },
+                ..StrokeRepeat::default()
+            }],
+            marks: vec![
+                anchor(0, 0.9, RepeatPhase::Group),
+                anchor(0, 0.3, RepeatPhase::Group),
+                anchor(0, 0.5, RepeatPhase::Neutral),
+            ],
+            ..StrokeSettings::default()
+        };
+        let made = decorate(&lines, &style(1.0), &settings, BLACK, 1e-3);
+        let centers: Vec<f64> = made
+            .drawn
+            .iter()
+            .map(|drawn| drawn.0.bounds().center().x)
+            .collect();
+        // The first line's groups from 12 to 36, two steps of 12, and the pitch beyond; the
+        // second's follow their own cells.
+        let expected = [2.0, 12.0, 24.0, 36.0, 5.0, 15.0, 25.0, 35.0];
+        assert!(
+            centers.len() == expected.len()
+                && centers
+                    .iter()
+                    .zip(expected)
+                    .all(|(center, expected)| (center - expected).abs() < 1e-6),
+            "{centers:?}"
         );
     }
 

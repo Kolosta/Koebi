@@ -192,6 +192,11 @@ impl Contours {
         self.contours.push(contour);
     }
 
+    /// Adds every contour of `other`.
+    pub fn append(&mut self, other: Self) {
+        self.contours.extend(other.contours);
+    }
+
     /// The contours.
     pub fn contours(&self) -> &[Contour] {
         &self.contours

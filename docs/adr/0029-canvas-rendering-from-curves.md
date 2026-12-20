@@ -142,7 +142,10 @@ glyphs, with the non-zero or even-odd rule.
     cut ones erasing the stroke and its objects alone within its own merge. A gap opens the
     line alone, cut out of its outline before anything is fused with it (or erased from it
     when it lets some of the line show): the objects at its ends and those it passes under
-    show whole. Marks re-phase the dashes through their anchors.
+    show whole. One that cuts objects too is cut out of each one's outline as it is placed, as
+    far as the object reaches, but for those at its own ends. Marks re-phase the dashes through
+    their anchors, and the repeats: a group, or the space between two, centered on each, the
+    pitch stretching from one to the next.
 
 ### Views
 
