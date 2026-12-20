@@ -1499,8 +1499,9 @@ impl Evaluator {
     }
 
     /// The layer of a stroke of `outline` on `geometry`, with its repeats and marks: the
-    /// stroke united with its fused objects, between its objects blended behind and in front,
-    /// then its cuts, which erase the stroke alone. A plain draw without any.
+    /// stroke united with its fused objects and opened by its gaps, between its objects blended
+    /// behind and in front, then its cuts, which erase the stroke and its objects alone. A
+    /// plain draw without any.
     #[allow(clippy::too_many_arguments, reason = "the parts of one stroke")]
     fn decorated(
         &self,
@@ -1548,6 +1549,13 @@ impl Evaluator {
             blend,
             ..MergeEntry::default()
         };
+        let erase = |shape: &Contours, strength: f64| {
+            let eraser = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
+            (
+                draw(Arc::new(shape.clone()), None, eraser, strength),
+                entry(BlendMode::Erase),
+            )
+        };
         let mut layers = Vec::new();
         let objects = |front: bool, layers: &mut Vec<(Arc<LayerValue>, MergeEntry)>| {
             for (shape, paint, alpha, blend, ahead) in &made.drawn {
@@ -1559,18 +1567,26 @@ impl Evaluator {
         };
         objects(false, &mut layers);
         let line = Some(Arc::clone(geometry));
-        layers.push((
+        let mut opened = vec![(
             draw(outline, line, color, opacity),
             entry(BlendMode::Normal),
-        ));
-        objects(true, &mut layers);
-        for (shape, strength) in &made.cut {
-            let eraser = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
+        )];
+        opened.extend(
+            made.opened
+                .iter()
+                .map(|(shape, alpha)| erase(shape, *alpha)),
+        );
+        // Over objects drawn behind it, the line is opened in a merge of its own.
+        if layers.is_empty() || made.opened.is_empty() {
+            layers.append(&mut opened);
+        } else {
             layers.push((
-                draw(Arc::new(shape.clone()), None, eraser, *strength),
-                entry(BlendMode::Erase),
+                Arc::new(LayerValue::Merge(opened)),
+                entry(BlendMode::Normal),
             ));
         }
+        objects(true, &mut layers);
+        layers.extend(made.cut.iter().map(|(shape, alpha)| erase(shape, *alpha)));
         LayerValue::Merge(layers)
     }
 

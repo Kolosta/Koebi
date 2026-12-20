@@ -5,7 +5,8 @@
 //!   out by pitch, gap, count or density, trimmed at the ends, on either side of the line.
 //! - **Marks** ([`StrokeMark`]): placed by hand at a point of one subpath. A mark may re-phase
 //!   the dashes (a dash or a gap centered on it), and carries objects: shapes, or a gap that
-//!   cuts the line open with its own caps and objects at its two ends.
+//!   opens the line with its own caps and objects at its two ends. It opens the line alone:
+//!   objects show whole, those at its ends and those it passes under.
 //! - **Objects** composite with the stroke by their [`StampMode`]: fused into its outline
 //!   (one drawing, a translucent stroke never doubles up), blended as draws of their own (in
 //!   front of the stroke or behind it), or subtracted, cutting the stroke alone.
@@ -19,8 +20,8 @@
 
 use koebi_core::LinearRgba;
 use koebi_geom::{
-    Affine, Align, Cap, Contour, Contours, DashAnchor, DashCenter, Dashes, FillRule, Join, Path,
-    Point, Rect, Segment, StrokeOffset, StrokeStyle, Vector,
+    Affine, Align, BooleanOp, Cap, Contour, Contours, DashAnchor, DashCenter, Dashes, FillRule,
+    Join, Path, Point, Rect, Segment, StrokeOffset, StrokeStyle, Vector,
 };
 
 use crate::instanced::StampMode;
@@ -463,12 +464,14 @@ impl StrokeSettings {
     }
 }
 
-/// What a stroke's objects add to it: the outline fused into the stroke's, the draws over or
-/// under it, and the outlines that cut it.
+/// What a stroke's objects add to it: the outline fused into the stroke's, the gaps opening its
+/// line, the draws over or under it, and the outlines that cut it all.
 #[derive(Clone, Debug, Default)]
 pub struct Decorations {
     /// Fused into the stroke's outline.
     pub fused: Contours,
+    /// Opening the line, around what is fused: the outline and how much it erases.
+    pub opened: Vec<(Contours, f64)>,
     /// Drawn on their own: the outline, color, opacity, blend mode, and in front or behind.
     pub drawn: Vec<(Contours, LinearRgba, f64, BlendMode, bool)>,
     /// Cutting the stroke: the outline and how much it erases.
@@ -478,7 +481,10 @@ pub struct Decorations {
 impl Decorations {
     /// Whether nothing was added.
     pub fn is_empty(&self) -> bool {
-        self.fused.is_empty() && self.drawn.is_empty() && self.cut.is_empty()
+        self.fused.is_empty()
+            && self.opened.is_empty()
+            && self.drawn.is_empty()
+            && self.cut.is_empty()
     }
 }
 
@@ -671,7 +677,6 @@ impl Line<'_> {
     ) -> Option<Contours> {
         let size = self.units(object.size, object.percent);
         let width = self.units(object.width, object.percent);
-        let at = at + self.units(object.along, object.percent);
         let (frame, bend) = frame(self.contour, at)?;
         let toward = across(side, frame, self.contour, bend);
         let offset = if side == MarkSide::Center {
@@ -736,7 +741,8 @@ impl Line<'_> {
         Some(shape.transformed(place))
     }
 
-    /// Adds `object` at `at` to `decorations`, on `side` at `offset` units across.
+    /// Adds `object` of a point at `at` to `decorations`, shifted along by its own distance, on
+    /// `side` at `offset` units across.
     fn add(
         &self,
         object: &MarkObject,
@@ -748,6 +754,7 @@ impl Line<'_> {
         let (side, offset) = object.side.map_or((side, offset), |(side, offset)| {
             (side, self.units(offset, object.percent))
         });
+        let at = at + self.units(object.along, object.percent);
         if object.shape == MarkShape::Gap {
             self.gap(object, at, side, offset, decorations);
             return;
@@ -779,8 +786,8 @@ impl Line<'_> {
         }
     }
 
-    /// Cuts the line open over `object.size` centered on `at`, with its caps, and adds the
-    /// objects at its two ends.
+    /// Opens the line over `object.size` centered on `at`, with its caps, and adds the objects
+    /// at its two ends.
     fn gap(
         &self,
         object: &MarkObject,
@@ -822,7 +829,7 @@ impl Line<'_> {
                     opening.push(contour.clone());
                 }
             }
-            decorations.cut.push((opening, object.opacity));
+            decorations.opened.push((opening, object.opacity));
         }
         for (end, objects) in [from, to].into_iter().zip(&object.gap_objects) {
             for marker in objects {
@@ -945,9 +952,19 @@ pub fn decorate(
             line.add(object, at, mark.side, offset, &mut decorations);
         }
     }
-    // Fused objects and the stroke make one region: united, they wind once.
+    // Fused objects and the stroke make one region: united, they wind once. The gaps open the
+    // line around them.
     if !decorations.fused.is_empty() {
         decorations.fused = koebi_geom::simplify(&decorations.fused, FillRule::NonZero);
+        for (opening, _) in &mut decorations.opened {
+            *opening = koebi_geom::boolean(
+                opening,
+                FillRule::NonZero,
+                &decorations.fused,
+                FillRule::NonZero,
+                BooleanOp::Subtract,
+            );
+        }
     }
     decorations
 }
@@ -1104,7 +1121,7 @@ mod tests {
     }
 
     #[test]
-    fn marks_stamp_their_objects_on_their_side_and_cut_gaps() {
+    fn marks_stamp_their_objects_on_their_side_and_open_gaps() {
         let line = straight(40.0);
         // A circle on the left of the line, at its middle, 2 units across.
         let settings = StrokeSettings {
@@ -1125,7 +1142,7 @@ mod tests {
         let bounds = made.fused.bounds();
         // Left of a line going right is up, y down: centered at (20, -2).
         assert!((bounds.center().x - 20.0).abs() < 1e-6 && (bounds.center().y + 2.0).abs() < 1e-6);
-        // A gap 6 long cuts the line, its ends' objects at 17 and 23.
+        // A gap 6 long opens the line, its ends' objects at 17 and 23.
         let gap = StrokeSettings {
             marks: vec![StrokeMark {
                 at: 0.5,
@@ -1152,8 +1169,8 @@ mod tests {
             ..StrokeSettings::default()
         };
         let made = decorate(&line, &style(1.0), &gap, BLACK, 1e-3);
-        assert_eq!(made.cut.len(), 1);
-        let opening = made.cut[0].0.bounds();
+        assert_eq!(made.opened.len(), 1);
+        let opening = made.opened[0].0.bounds();
         assert!((opening.min.x - 17.0).abs() < 1e-6 && (opening.max.x - 23.0).abs() < 1e-6);
         let ends = made.fused.bounds();
         assert!((ends.min.x - 16.5).abs() < 1e-6 && (ends.max.x - 23.5).abs() < 1e-6);
@@ -1167,6 +1184,36 @@ mod tests {
             ..StrokeSettings::default()
         };
         assert_eq!(phased.dashes().anchors.len(), 1);
+    }
+
+    #[test]
+    fn a_gap_shifted_along_the_line_opens_it_there_its_ends_with_it() {
+        let end = MarkObject {
+            size: 0.5,
+            percent: false,
+            ..MarkObject::default()
+        };
+        // 6 long at the middle of a line of 40, half a width of 4 further: from 19 to 25.
+        let mark = StrokeMark {
+            at: 0.5,
+            objects: vec![MarkObject {
+                shape: MarkShape::Gap,
+                size: 150.0,
+                along: 50.0,
+                gap_objects: [vec![end.clone()], vec![end]],
+                ..MarkObject::default()
+            }],
+            ..StrokeMark::default()
+        };
+        let (ends, opening) = drawn(&mark);
+        assert!(
+            (opening.min.x - 19.0).abs() < 1e-6 && (opening.max.x - 25.0).abs() < 1e-6,
+            "{opening:?}"
+        );
+        assert!(
+            (ends.min.x - 18.5).abs() < 1e-6 && (ends.max.x - 25.5).abs() < 1e-6,
+            "{ends:?}"
+        );
     }
 
     #[test]
@@ -1251,7 +1298,7 @@ mod tests {
                 ..StrokeSettings::default()
             };
             let made = decorate(&line, &style(4.0), &settings, BLACK, 1e-3);
-            (made.fused.bounds(), made.cut[0].0.bounds())
+            (made.fused.bounds(), made.opened[0].0.bounds())
         };
         let before = drawn(&counted);
         let mut units = counted.clone();
@@ -1308,14 +1355,14 @@ mod tests {
         }
     }
 
-    /// The bounds of what `mark` fuses with and cuts from a straight stroke 4 wide.
+    /// The bounds of what `mark` fuses with a straight stroke 4 wide, and of what it opens.
     fn drawn(mark: &StrokeMark) -> (Rect, Rect) {
         let settings = StrokeSettings {
             marks: vec![mark.clone()],
             ..StrokeSettings::default()
         };
         let made = decorate(&straight(40.0), &style(4.0), &settings, BLACK, 1e-3);
-        (made.fused.bounds(), made.cut[0].0.bounds())
+        (made.fused.bounds(), made.opened[0].0.bounds())
     }
 
     #[track_caller]

@@ -1,6 +1,7 @@
 //! Stroke repeats and marks on the GPU (ADR 0029): fence ticks fused into a translucent stroke
-//! paint once where they cross it, a gap cuts the stroke open and shows the page, an object
-//! blended in front of the stroke shows over it. Every image matches the CPU reference.
+//! paint once where they cross it, a gap opens the line and shows the page around the objects at
+//! its ends, an object blended in front of the stroke shows over it. Every image matches the
+//! CPU reference.
 
 mod common;
 
@@ -184,6 +185,77 @@ fn ticks_fuse_gaps_cut_and_objects_show_in_front() {
         at(&pixels, &view, along(30.0)),
         [OBJECT.r, OBJECT.g, OBJECT.b],
         "the object in front",
+    );
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn a_gap_opens_the_line_and_leaves_the_objects_at_its_ends_whole() {
+    let Some(gpu) = gpu_or_skip("a_gap_opens_the_line_and_leaves_the_objects_at_its_ends_whole")
+    else {
+        return;
+    };
+    let mut session = Session::new(&gpu, Extent::new(192, 144));
+    let view = view();
+    // The line opened from 9 to 15 along, a circle reaching 1.5 either way at each end: fused
+    // into the stroke at the start, blended behind it at the end.
+    let end = MarkObject {
+        size: 1.5,
+        percent: false,
+        ..MarkObject::default()
+    };
+    let behind = MarkObject {
+        mode: StampMode::Blend,
+        front: false,
+        stroke_color: false,
+        color: OBJECT,
+        ..end.clone()
+    };
+    let opened = program(StrokeSettings {
+        marks: vec![StrokeMark {
+            at: 0.1,
+            objects: vec![MarkObject {
+                shape: MarkShape::Gap,
+                size: 6.0,
+                percent: false,
+                gap_objects: [vec![end], vec![behind]],
+                ..MarkObject::default()
+            }],
+            ..StrokeMark::default()
+        }],
+        ..StrokeSettings::default()
+    });
+    let pixels = session.render(&opened, &view).expect("drawn");
+    assert_matches(&pixels, &reference::render(&opened, &view), &view);
+    assert_color(
+        at(&pixels, &view, along(12.0)),
+        [1.0, 1.0, 1.0],
+        "the page in the gap",
+    );
+    assert_color(
+        at(&pixels, &view, along(9.8)),
+        ink(),
+        "the start's circle, whole in the gap",
+    );
+    assert_color(
+        at(&pixels, &view, along(8.0)),
+        ink(),
+        "the start's circle over the line, once",
+    );
+    assert_color(
+        at(&pixels, &view, along(14.2)),
+        [OBJECT.r, OBJECT.g, OBJECT.b],
+        "the end's circle, whole in the gap",
+    );
+    let a = INK.a;
+    assert_color(
+        at(&pixels, &view, along(15.8)),
+        [
+            INK.r * a + OBJECT.r * (1.0 - a),
+            INK.g * a + OBJECT.g * (1.0 - a),
+            INK.b * a + OBJECT.b * (1.0 - a),
+        ],
+        "the line over the end's circle",
     );
     gpu.assert_no_validation_errors();
 }
