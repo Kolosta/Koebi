@@ -1335,14 +1335,6 @@ msgid "Dimensions"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Add Mark Object"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Remove Mark Object"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgctxt "stamp mode"
 msgid "Fusion"
 msgstr ""
@@ -1502,10 +1494,6 @@ msgid "Length"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Half Thickness"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/tools/shape.rs
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Shape"
@@ -1558,11 +1546,27 @@ msgstr ""
 msgid "Distance"
 msgstr ""
 
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
+msgid "Add Mark Object"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
+msgid "Remove Mark Object"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
+msgid "Start Objects"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
+msgid "End Objects"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
 msgid "Remove Object"
 msgstr ""
 
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
 msgid "Add Object"
 msgstr ""
 

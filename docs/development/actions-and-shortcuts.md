@@ -209,15 +209,21 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   gap's start and end caps (*Butt*, *Round*, *Square*); a side and distance of its own, given as
   the object read its mark's. A cross in an object's header removes it, a menu below the panels
   adds an object of the shape chosen (*Add Mark Object*, *Remove Mark Object*, one step each).
+  A gap's panel holds the objects at the two ends of its opening (*Start Objects*, *End
+  Objects*): a menu adds one there, of any shape but a gap, and each has its panel, one level
+  deeper, with the same rows; without a side of its own, it sits on its gap's.
   An edit sets the value on every selected mark, the object at the same place in each
-  (`ops::update_marks`); a click on the choice shown brings the other marks to it. A typed value
+  (`koebi_doc::marks::edit::ObjectPlace`, `ops::update_marks`): an end is the end of the gap at
+  the same place, a mark holding another object there stays as it was. A click on the choice
+  shown brings the other marks to it. A typed value
   or a choice is one undo step (*Slide Marks* for the position, *Change Marks* otherwise); a
   drag of a field is one gesture, as on the Item tab, and so are a color picker's changes, kept
   when it closes (`sidebar/fields.rs`, shared by the tabs). Sizes count in percent of the
   stroke's width or in the rulers' unit, as the first mark's object does; a value goes only to
   the objects that count the same way. The *Units* row counts the selected marks one way or the
   other, each from its own stroke's width, the drawing staying as it was
-  (`ops::count_marks_in`); an object added counts as its mark does (`ops::add_mark_objects`),
+  (`ops::count_marks_in`); an object added counts as its mark or its gap does
+  (`ops::add_mark_objects`),
   and a mark left without objects counts in percent. Letting go of the pattern's length, each
   mark keeps the length of the dash or gap it centered, from its own stroke.
 - **A drag ends at the release** without asking for the operation's keys

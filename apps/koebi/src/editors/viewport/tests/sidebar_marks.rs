@@ -2,10 +2,11 @@
 //! selected mark's values; a typed value, a choice of a dropdown, a button or a checkbox sets
 //! its value on every selected mark, on two strokes, as one undo step, a drag as one gesture that
 //! Escape puts back; the choice shown brings the other marks to it; an object's controls edit
-//! the object at its place in each mark that has one and counts as the one shown; each mark keeps
-//! the length it centers from its own stroke; no label cut in any language; steady frames
+//! the object at its place in each mark that has one and counts as the one shown, at a gap's ends
+//! too; each mark keeps the length it centers from its own stroke; no label cut in any language; steady frames
 //! allocate nothing; a golden image.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use koebi_core::input::{Key, MouseButton};
@@ -57,6 +58,22 @@ const fn object(index: u64, control: u64) -> WidgetId {
 /// The cross removing object `index`, in its panel's header.
 const fn remove(index: u64) -> WidgetId {
     TAB.with(100 + index).with(1)
+}
+
+/// The list of objects at the start (0) or the end (1) of gap `gap`, in its panel.
+const fn gap_end(gap: u64, end: u64) -> WidgetId {
+    TAB.with(100 + gap).with(0).with(20 + end)
+}
+
+/// The menu adding an object to `list`.
+const fn add_to(list: WidgetId) -> WidgetId {
+    list.with(3)
+}
+
+/// The panel of the first object of `list`: its header, its cross ([`remove`]), its controls
+/// ([`object`]).
+const fn first_of(list: WidgetId) -> WidgetId {
+    list.with(100)
 }
 
 /// Where the last frame laid widget `id` out.
@@ -177,6 +194,27 @@ fn whole(harness: &Harness, id: WidgetId) -> bool {
     })
 }
 
+/// Scrolls the tab by `delta` notches of the wheel.
+fn scroll(harness: &mut Harness, delta: f32) {
+    let area = rect_of(harness, TAB.with(0));
+    harness.move_to(area.center());
+    harness.wheel(Vec2::new(0.0, delta));
+    harness.frame();
+    harness.frame();
+}
+
+/// Scrolls the tab to its top: until the mark's panel stops moving.
+fn scroll_to_top(harness: &mut Harness) {
+    for _ in 0..60 {
+        let before = harness.state.widget_rect(TAB.with(1));
+        scroll(harness, 1.0);
+        let after = harness.state.widget_rect(TAB.with(1));
+        if after == before && after.is_some_and(|rect| rect.height() > 0.0) {
+            break;
+        }
+    }
+}
+
 /// Scrolls the tab with the wheel until control `id` shows whole: to its top, then down a notch
 /// at a time.
 #[track_caller]
@@ -184,28 +222,13 @@ fn reveal(harness: &mut Harness, id: WidgetId) {
     if whole(harness, id) {
         return;
     }
-    let area = rect_of(harness, TAB.with(0));
-    harness.move_to(area.center());
-    let notch = |harness: &mut Harness, delta: f32| {
-        harness.wheel(Vec2::new(0.0, delta));
-        harness.frame();
-        harness.frame();
-    };
-    // Up until the mark's panel stops moving: the top.
-    for _ in 0..60 {
-        let before = harness.state.widget_rect(TAB.with(1));
-        notch(harness, 1.0);
-        let after = harness.state.widget_rect(TAB.with(1));
-        if after == before && after.is_some_and(|rect| rect.height() > 0.0) {
-            break;
-        }
-    }
+    scroll_to_top(harness);
     for _ in 0..60 {
         if whole(harness, id) {
             return;
         }
         let before = harness.state.widget_rect(id);
-        notch(harness, -1.0);
+        scroll(harness, -1.0);
         // The bottom: it shows as whole as it can.
         if before.is_some_and(|rect| rect.height() > 0.0) && harness.state.widget_rect(id) == before
         {
@@ -213,6 +236,24 @@ fn reveal(harness: &mut Harness, id: WidgetId) {
         }
     }
     panic!("{id:?} never showed in the tab");
+}
+
+/// The labels cut short anywhere in the tab, scrolled from its top to its bottom, the scroll
+/// bar taking its room as it does: only those that show are told cut.
+fn cut_labels(harness: &mut Harness) -> BTreeSet<String> {
+    let mut cut = BTreeSet::new();
+    scroll_to_top(harness);
+    for _ in 0..120 {
+        cut.extend(harness.state.truncated_labels().map(str::to_owned));
+        let before = harness.state.widget_rect(ADD);
+        scroll(harness, -1.0);
+        if before.is_some_and(|rect| rect.height() > 0.0)
+            && harness.state.widget_rect(ADD) == before
+        {
+            return cut;
+        }
+    }
+    panic!("the tab never showed its bottom");
 }
 
 /// Clicks field `id`, types `text` and confirms it with Enter, then draws a frame of what it
@@ -579,9 +620,17 @@ fn objects_are_added_and_removed_on_every_selected_mark_one_step_each() {
     assert!(first.objects[2].percent && !second.objects[1].percent);
     // Its panel shows, titled by its shape.
     reveal(&mut harness, object(2, 0));
-    // The first objects removed by the cross of their panel: the others move up.
+    // The first objects removed by the cross of their panel: the others move up, the triangle's
+    // panel folded as it was.
+    let shown = |harness: &Harness, id: WidgetId| {
+        let rect = harness.state.widget_rect(id);
+        rect.is_some_and(|rect| rect.height() > 0.0)
+    };
+    click(&mut harness, TAB.with(101));
+    rest(&mut harness);
     click(&mut harness, remove(0));
-    harness.frame();
+    rest(&mut harness);
+    assert!(!shown(&harness, object(0, 0)) && shown(&harness, object(1, 0)));
     let [first, second] = both(&harness, upper, lower);
     assert_eq!(shapes(&first), [MarkShape::Triangle, MarkShape::Gap]);
     assert_eq!(shapes(&second), [MarkShape::Gap]);
@@ -590,6 +639,113 @@ fn objects_are_added_and_removed_on_every_selected_mark_one_step_each() {
         steps_since(&harness, steps),
         ["Add Mark Object", "Remove Mark Object"]
     );
+    // A panel folded, its object taken back and another added there: it opens.
+    choose(&mut harness, ADD, 0);
+    click(&mut harness, TAB.with(102));
+    rest(&mut harness);
+    assert!(!shown(&harness, object(2, 0)));
+    harness.session.undo().unwrap();
+    rest(&mut harness);
+    choose(&mut harness, ADD, 1);
+    rest(&mut harness);
+    reveal(&mut harness, object(2, 0));
+    assert!(shown(&harness, object(2, 0)));
+}
+
+#[test]
+fn objects_at_a_gap_s_ends_are_edited_on_every_selected_mark_with_a_gap_there() {
+    let (mut harness, upper, lower) = marks_tab();
+    // The first objects turned into gaps: in percent above, in millimetres below.
+    choose(&mut harness, object(0, 0), 6);
+    let before = both(&harness, upper, lower);
+    let steps = harness.session.document().undo_labels().count();
+    let (start, end) = (gap_end(0, 0), gap_end(0, 1));
+    let held = |harness: &Harness| {
+        both(harness, upper, lower).map(|mark| mark.objects[0].gap_objects.clone())
+    };
+    // A circle at each start, counted as its gap counts and as large as its stroke.
+    choose(&mut harness, add_to(start), 0);
+    let [first, second] = held(&harness);
+    assert_eq!(first[0], [MarkObject::from_shape(MarkShape::Circle)]);
+    assert_eq!((second[0][0].size, second[0][0].percent), (4.0, false));
+    // A triangle at each end.
+    choose(&mut harness, add_to(end), 3);
+    let shapes = held(&harness).map(|[_, end]| end[0].shape);
+    assert_eq!(shapes, [MarkShape::Triangle; 2]);
+    // Its radius, in percent as the one shown: the circle below counts in millimetres.
+    let circle = first_of(start).with(0);
+    type_in(&mut harness, circle.with(4), "40");
+    let [first, second] = held(&harness);
+    assert_near(first[0][0].size, 40.0);
+    assert_near(second[0][0].size, 4.0);
+    // Blended, both; on the left and off the line, the side of its gap, its own then.
+    click(&mut harness, circle.with(1).with(1));
+    click(&mut harness, circle.with(12));
+    choose(&mut harness, circle.with(13), 1);
+    type_in(&mut harness, circle.with(14), "50");
+    let [first, second] = held(&harness);
+    assert_eq!(
+        (first[0][0].mode, second[0][0].mode),
+        (StampMode::Blend, StampMode::Blend)
+    );
+    assert_eq!(first[0][0].side, Some((MarkSide::Left, 50.0)));
+    assert_eq!(second[0][0].side, Some((MarkSide::Left, 0.0)));
+    // The circle removed from both by its panel's cross, the triangles staying.
+    click(&mut harness, first_of(start).with(1));
+    harness.frame();
+    let lengths = held(&harness).map(|ends| ends.map(|end| end.len()));
+    assert_eq!(lengths, [[0, 1]; 2]);
+    assert_eq!(harness.state.widget_rect(circle.with(0)), None);
+    let change = "Change Marks";
+    let (add, remove) = ("Add Mark Object", "Remove Mark Object");
+    assert_eq!(
+        steps_since(&harness, steps),
+        [add, add, change, change, change, change, change, remove]
+    );
+    for _ in 0..8 {
+        harness.session.undo().unwrap();
+    }
+    assert_eq!(both(&harness, upper, lower), before);
+}
+
+#[test]
+fn a_mark_without_a_gap_there_and_a_gap_at_a_gap_s_end_are_left_alone() {
+    let (mut harness, upper, lower) = marks_tab();
+    let before = both(&harness, upper, lower);
+    // A gap as the upper mark's second object, the lower holding none there.
+    choose(&mut harness, object(1, 0), 6);
+    choose(&mut harness, add_to(gap_end(1, 0)), 1);
+    let [first, second] = both(&harness, upper, lower);
+    assert_eq!(
+        first.objects[1].gap_objects[0][0].shape,
+        MarkShape::Rectangle
+    );
+    assert_eq!(second, before[1]);
+    // A gap at its end, as a file may hold: it draws nothing, its shape alone shows, which
+    // turns it into an object that does.
+    harness
+        .session
+        .run("Nest", |document| {
+            ops::update_marks(document, &[mark(upper, 0)], |_, mark| {
+                mark.objects[1].gap_objects[0][0] = MarkObject::from_shape(MarkShape::Gap);
+            })
+        })
+        .unwrap();
+    harness.frame();
+    let nested = first_of(gap_end(1, 0)).with(0);
+    reveal(&mut harness, nested.with(0));
+    for control in [4, 7, 11, 12, 20] {
+        assert_eq!(harness.state.widget_rect(nested.with(control)), None);
+    }
+    choose(&mut harness, nested.with(0), 2);
+    let [first, _] = both(&harness, upper, lower);
+    assert_eq!(first.objects[1].gap_objects[0][0].shape, MarkShape::Diamond);
+    // The gap turned into a triangle again keeps what its ends hold, which no longer shows.
+    choose(&mut harness, object(1, 0), 3);
+    harness.frame();
+    assert_eq!(harness.state.widget_rect(nested.with(0)), None);
+    let [first, _] = both(&harness, upper, lower);
+    assert_eq!(first.objects[1].gap_objects[0].len(), 1);
 }
 
 #[test]
@@ -627,7 +783,7 @@ fn the_marks_tab_cuts_no_label_in_any_language() {
         koebi_i18n::with_language(language, || {
             let (mut harness, upper, lower) = marks_tab();
             // Every row: a side and a distance, a gap centered, blended objects on their own
-            // side, a gap with its caps.
+            // side, a gap with its caps and such an object at each end.
             harness
                 .session
                 .run("Marks", |document| {
@@ -638,13 +794,19 @@ fn the_marks_tab_cuts_no_label_in_any_language() {
                             object.blend = BlendMode::ColorDodge;
                             object.side = Some((MarkSide::Outside, 10.0));
                         }
-                        mark.objects.push(MarkObject::from_shape(MarkShape::Gap));
+                        let mut gap = MarkObject::from_shape(MarkShape::Gap);
+                        gap.gap_objects = [MarkShape::Rectangle, MarkShape::Line].map(|shape| {
+                            vec![MarkObject {
+                                shape,
+                                ..mark.objects[0].clone()
+                            }]
+                        });
+                        mark.objects.push(gap);
                     })
                 })
                 .unwrap();
-            harness.frame();
-            harness.frame();
-            let cut: Vec<_> = harness.state.truncated_labels().collect();
+            rest(&mut harness);
+            let cut = cut_labels(&mut harness);
             assert!(cut.is_empty(), "{}: {cut:?}", language.code());
         });
     }
@@ -681,10 +843,16 @@ fn steady_frames_of_the_marks_tab_allocate_nothing() {
                     object.mode = StampMode::Blend;
                     object.stroke_color = false;
                 }
-                mark.objects.push(MarkObject::from_shape(MarkShape::Gap));
+                let mut gap = MarkObject::from_shape(MarkShape::Gap);
+                gap.gap_objects = [vec![mark.objects[0].clone()], vec![mark.objects[0].clone()]];
+                mark.objects.push(gap);
             })
         })
         .unwrap();
+    reveal(&mut harness, add_to(gap_end(2, 1)));
+    let add = rect_of(&harness, add_to(gap_end(2, 1)));
+    harness.move_to(add.center());
+    check(&mut harness, "a gap's ends");
     reveal(&mut harness, ADD);
     let add = rect_of(&harness, ADD);
     harness.move_to(add.center());
@@ -729,6 +897,40 @@ fn sidebar_marks_golden() {
     assert_golden(
         &offscreen.settled(&mut harness),
         "viewport_sidebar_marks_objects",
+    );
+    // A gap in place of the rectangle, a blue circle at its start, folded, and a bar at its
+    // end, blended behind.
+    harness
+        .session
+        .run("Dress", |document| {
+            ops::update_marks(document, &[mark(upper, 0)], |_, held| {
+                let end = |shape: MarkShape| MarkObject {
+                    mode: StampMode::Blend,
+                    front: false,
+                    stroke_color: false,
+                    color: LinearRgba::new(0.05, 0.2, 0.8, 1.0),
+                    ..MarkObject::from_shape(shape)
+                };
+                held.objects.truncate(1);
+                held.objects[0] = MarkObject {
+                    gap_objects: [vec![end(MarkShape::Circle)], vec![end(MarkShape::Line)]],
+                    ..MarkObject::from_shape(MarkShape::Gap)
+                };
+            })
+        })
+        .unwrap();
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    harness.frame();
+    let start = first_of(gap_end(0, 0));
+    reveal(&mut harness, start);
+    let header = rect_of(&harness, start);
+    click_at(&mut harness, header.center(), MouseButton::Left);
+    rest(&mut harness);
+    reveal(&mut harness, first_of(gap_end(0, 1)).with(0).with(4));
+    harness.move_to(left);
+    assert_golden(
+        &offscreen.settled(&mut harness),
+        "viewport_sidebar_marks_gap_ends",
     );
     gpu.assert_no_validation_errors();
 }
