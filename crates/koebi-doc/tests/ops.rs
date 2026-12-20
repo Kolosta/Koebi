@@ -1157,6 +1157,7 @@ fn marks_are_added_changed_and_deleted_one_step_each_the_selection_following() {
 
 #[test]
 fn marks_count_in_shares_or_lengths_of_their_own_stroke_s_width_in_one_step() {
+    use koebi_doc::marks::edit::{GapEnd, ObjectList, ObjectPlace};
     use koebi_doc::marks::{MarkObject, MarkShape, MarkSide};
     use koebi_doc::session::{DefaultStroke, MarkRef, NewMark};
 
@@ -1213,7 +1214,7 @@ fn marks_count_in_shares_or_lengths_of_their_own_stroke_s_width_in_one_step() {
     assert_eq!(held(&doc), [(1.0, 2.0, false), (2.0, 4.0, false)]);
     // An object added counts as its mark does, sized from its own stroke, in one step.
     let steps = doc.undo_labels().count();
-    let circles = ops::add_mark_objects(&mut doc, &marked, MarkShape::Circle);
+    let circles = ops::add_mark_objects(&mut doc, &marked, ObjectList::Mark, MarkShape::Circle);
     assert_eq!(circles, Ok(2));
     assert_eq!(doc.undo_labels().count(), steps + 1);
     let added: Vec<(MarkShape, f64, bool)> = strokes
@@ -1230,14 +1231,53 @@ fn marks_count_in_shares_or_lengths_of_their_own_stroke_s_width_in_one_step() {
             (MarkShape::Circle, 4.0, false)
         ]
     );
+    // A gap, then a circle at its start, sized from each stroke too: one step, undone as one.
+    let start = ObjectList::GapEnd(2, GapEnd::Start);
+    let ends = |doc: &Document| -> Vec<Option<Vec<f64>>> {
+        strokes
+            .iter()
+            .map(|&stroke| {
+                let mark = &ops::stroke_settings(doc, stroke).unwrap().marks[0];
+                let held = mark.list(start)?;
+                Some(held.iter().map(|object| object.size).collect())
+            })
+            .collect()
+    };
+    let gaps = ops::add_mark_objects(&mut doc, &marked, ObjectList::Mark, MarkShape::Gap);
+    assert_eq!(gaps, Ok(2));
+    let circles = ops::add_mark_objects(&mut doc, &marked, start, MarkShape::Circle);
+    assert_eq!(circles, Ok(2));
+    assert_eq!(doc.undo_labels().count(), steps + 3);
+    assert_eq!(ends(&doc), [Some(vec![2.0]), Some(vec![4.0])]);
+    round_trip(&mut doc);
+    let place = ObjectPlace::new(start, 0);
+    assert_eq!(ops::remove_mark_objects(&mut doc, &marked, place), Ok(2));
+    assert_eq!(ends(&doc), [Some(Vec::new()), Some(Vec::new())]);
+    // None left there, nor an end to an object that is no gap: no step.
+    assert_eq!(ops::remove_mark_objects(&mut doc, &marked, place), Ok(0));
+    let circle = ObjectList::GapEnd(0, GapEnd::Start);
+    let refused = ops::add_mark_objects(&mut doc, &marked, circle, MarkShape::Circle);
+    assert_eq!(refused, Ok(0));
+    assert_eq!(doc.undo_labels().count(), steps + 4);
+    for _ in 0..3 {
+        assert!(doc.undo());
+    }
+    assert_eq!(ends(&doc), [None, None]);
+    // The width those lengths and shares count on is each stroke's own.
+    assert_eq!(ops::stroke_width(&doc, strokes[1]), Some(4.0));
+    assert_eq!(ops::stroke_width(&doc, stack), None);
     // Removed at a place, from each mark: one step; the marks left without objects count in
     // shares of their own stroke's width again, and have no unit to convert.
+    let own = |index: usize| ObjectPlace::new(ObjectList::Mark, index);
     for index in [1, 0] {
-        assert_eq!(ops::remove_mark_objects(&mut doc, &marked, index), Ok(2));
+        assert_eq!(
+            ops::remove_mark_objects(&mut doc, &marked, own(index)),
+            Ok(2)
+        );
     }
     assert_eq!(doc.undo_labels().count(), steps + 3);
     assert_eq!(held(&doc), [(50.0, 0.0, true), (50.0, 0.0, true)]);
-    assert_eq!(ops::remove_mark_objects(&mut doc, &marked, 0), Ok(0));
+    assert_eq!(ops::remove_mark_objects(&mut doc, &marked, own(0)), Ok(0));
     assert_eq!(ops::count_marks_in(&mut doc, &marked, false), Ok(0));
     assert_eq!(doc.undo_labels().count(), steps + 3);
 }

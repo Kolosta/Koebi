@@ -16,7 +16,10 @@
 //!   start: right toward the stroke's normal, left away; inside and outside follow the fill on
 //!   closed subpaths and the curvature on open ones.
 //!
-//! Sizes and offsets are shares of the stroke's width unless told in document units.
+//! Sizes and offsets are shares of the stroke's width unless told in document units. [`edit`]
+//! names an object's place in a mark, to change it there.
+
+pub mod edit;
 
 use koebi_core::LinearRgba;
 use koebi_geom::{
@@ -288,55 +291,6 @@ impl StrokeMark {
         }
         if first != percent {
             self.offset *= factor(percent, width);
-        }
-    }
-
-    /// Gives object `index` a side of its own (`own`), the mark's side and distance as the
-    /// object read them, so that it draws where it did; an object with one keeps it. Or takes
-    /// it back to the mark's.
-    pub fn set_own_side(&mut self, index: usize, own: bool) {
-        let read = (self.side, self.offset);
-        if let Some(object) = self.objects.get_mut(index) {
-            if own {
-                object.side.get_or_insert(read);
-            } else {
-                object.side = None;
-            }
-        }
-    }
-
-    /// Object `index`'s own side and distance, given one first ([`StrokeMark::set_own_side`]);
-    /// `None` without such an object.
-    pub fn own_side_mut(&mut self, index: usize) -> Option<&mut (MarkSide, f64)> {
-        let read = (self.side, self.offset);
-        Some(self.objects.get_mut(index)?.side.get_or_insert(read))
-    }
-
-    /// Adds an object of `shape` after its objects, as Line Mark mode places it
-    /// ([`MarkObject::from_shape`]), counted as the mark counts ([`StrokeMark::in_percent`]):
-    /// in lengths, sized on a stroke `width` wide, or one unit wide without a width.
-    pub fn add_object(&mut self, shape: MarkShape, width: f64) {
-        let mut object = MarkObject::from_shape(shape);
-        let width = if width.abs() > 0.0 && width.is_finite() {
-            width
-        } else {
-            1.0
-        };
-        object.count_in(self.in_percent(), width);
-        self.objects.push(object);
-    }
-
-    /// Removes object `index`, if it has one. Left without objects, the mark counts in shares
-    /// ([`StrokeMark::in_percent`]): a distance counted in lengths converts on a stroke `width`
-    /// wide, so that the object added next reads the same distance.
-    pub fn remove_object(&mut self, index: usize, width: f64) {
-        if index >= self.objects.len() {
-            return;
-        }
-        let percent = self.in_percent();
-        self.objects.remove(index);
-        if self.objects.is_empty() && !percent {
-            self.offset *= factor(true, width);
         }
     }
 
@@ -1418,7 +1372,7 @@ mod tests {
 
     /// A mark on the side `side`, 50 from the line, holding a rectangle in shares of the
     /// width and a gap 4 long in lengths: each reads the mark's distance in its own unit.
-    fn counted_apart(side: MarkSide) -> StrokeMark {
+    pub(super) fn counted_apart(side: MarkSide) -> StrokeMark {
         StrokeMark {
             at: 0.5,
             side,
@@ -1442,7 +1396,7 @@ mod tests {
     }
 
     /// The bounds of what `mark` fuses with a straight stroke 4 wide, and of what it opens.
-    fn drawn(mark: &StrokeMark) -> (Rect, Rect) {
+    pub(super) fn drawn(mark: &StrokeMark) -> (Rect, Rect) {
         let settings = StrokeSettings {
             marks: vec![mark.clone()],
             ..StrokeSettings::default()
@@ -1452,7 +1406,7 @@ mod tests {
     }
 
     #[track_caller]
-    fn assert_drawn_alike(before: (Rect, Rect), after: (Rect, Rect)) {
+    pub(super) fn assert_drawn_alike(before: (Rect, Rect), after: (Rect, Rect)) {
         let near =
             |a: Rect, b: Rect| (a.min - b.min).length() < 1e-6 && (a.max - b.max).length() < 1e-6;
         assert!(
@@ -1492,63 +1446,5 @@ mod tests {
                 assert_drawn_alike(drawn(&mark), drawn(&counted));
             }
         }
-    }
-
-    #[test]
-    fn an_object_given_a_side_of_its_own_draws_where_it_did() {
-        let mark = counted_apart(MarkSide::Left);
-        for index in 0..2 {
-            let mut owned = mark.clone();
-            owned.set_own_side(index, true);
-            assert_eq!(owned.objects[index].side, Some((MarkSide::Left, 50.0)));
-            assert_drawn_alike(drawn(&mark), drawn(&owned));
-        }
-        // One it has already stays; taken back, it reads the mark's again.
-        let mut kept = mark.clone();
-        kept.objects[1].side = Some((MarkSide::Right, 3.0));
-        kept.set_own_side(1, true);
-        assert_eq!(kept.objects[1].side, Some((MarkSide::Right, 3.0)));
-        kept.set_own_side(1, false);
-        assert_eq!(kept, mark);
-        // Edited, a side is given first; past the objects, nothing.
-        let mut edited = mark.clone();
-        if let Some((_, offset)) = edited.own_side_mut(0) {
-            *offset = 10.0;
-        }
-        assert_eq!(edited.objects[0].side, Some((MarkSide::Left, 10.0)));
-        assert_eq!(edited.own_side_mut(2), None);
-    }
-
-    #[test]
-    fn objects_added_count_as_their_mark_and_a_mark_emptied_counts_in_shares() {
-        let mut mark = StrokeMark {
-            side: MarkSide::Left,
-            offset: 2.0,
-            objects: vec![MarkObject {
-                percent: false,
-                size: 1.0,
-                ..MarkObject::default()
-            }],
-            ..StrokeMark::default()
-        };
-        // In lengths, on a stroke 4 wide: a circle whose radius is the stroke's width.
-        mark.add_object(MarkShape::Circle, 4.0);
-        assert_eq!(
-            (mark.objects[1].size, mark.objects[1].percent),
-            (4.0, false)
-        );
-        // On a stroke without width, as on one a unit wide.
-        mark.add_object(MarkShape::Circle, 0.0);
-        assert_eq!(mark.objects[2].size, 1.0);
-        // Emptied, its 2 units from the line are half of the width: a circle added next, in
-        // shares, stands there.
-        for _ in 0..3 {
-            mark.remove_object(0, 4.0);
-        }
-        assert_eq!(mark.objects.len(), 0);
-        assert_eq!(mark.offset, 50.0);
-        mark.remove_object(0, 4.0);
-        mark.add_object(MarkShape::Circle, 4.0);
-        assert!(mark.objects[0].percent && mark.in_percent());
     }
 }

@@ -16,12 +16,13 @@
 //!   distance and all its objects' one way or the other, the drawing staying as it was
 //!   ([`ops::count_marks_in`]); a mark without objects counts no way. The dash or the gap a
 //!   mark centers is a length; letting go of the pattern's, each mark keeps the length it had.
-//! - **Panels**: the mark's, then one per object ([`object`]), each folding, and the menu
-//!   adding an object; the tab scrolls when they overflow it.
+//! - **Panels**: the mark's, then one per object, each folding, and the menu adding an object
+//!   ([`objects`]); the tab scrolls when they overflow it.
 //! - **While another gesture runs** (a slide of the marks, a curve the pen draws), the fields
 //!   are dimmed, and the other controls wait for any gesture, a drag of a field included.
 
 mod object;
+mod objects;
 
 use koebi_core::expr::{PERCENT, Unit};
 use koebi_core::{Rect, Vec2};
@@ -35,7 +36,7 @@ use koebi_ui::{
     Ui, WidgetId,
 };
 
-use self::object::ObjectView;
+use self::objects::ListView;
 use super::super::Shown;
 use super::super::rulers::Scale;
 use super::fields::Edits;
@@ -86,10 +87,8 @@ pub(super) struct Marks {
     mark: CollapsiblePanelState,
     /// The menu of the mark's side.
     side: MenuState,
-    /// Each object's panel and menus, by place.
-    objects: Vec<ObjectView>,
-    /// The menu adding an object.
-    add: MenuState,
+    /// Its objects' panels.
+    objects: ListView,
 }
 
 impl Default for Marks {
@@ -101,8 +100,7 @@ impl Default for Marks {
             height: 0.0,
             mark: CollapsiblePanelState::new(true),
             side: MenuState::new(),
-            objects: Vec::new(),
-            add: MenuState::new(),
+            objects: ListView::default(),
         }
     }
 }
@@ -127,12 +125,14 @@ impl Marks {
             mark,
             side,
             objects,
-            add,
         } = self;
         selected.clear();
         selected.extend_from_slice(shown.session.selection().marks());
         let document = shown.session.document();
-        let Some(seen) = first(document, selected).map(Seen::of) else {
+        let seen = first(document, selected)
+            .and_then(|mark| held(document, mark))
+            .map(Seen::of);
+        let Some(seen) = seen else {
             let style = ui.styles();
             let (font, color) = (style.text.label.clone(), style.text.secondary);
             ui.paragraph(tr("No mark selected"), rect, &font, color);
@@ -147,9 +147,6 @@ impl Marks {
                 count as u64,
             );
             fill_into(note, text, &[("count", &count)]);
-        }
-        if objects.len() < seen.objects {
-            objects.resize_with(seen.objects, ObjectView::default);
         }
         let owner = super::owner(shown.editor);
         let mut editing = Editing {
@@ -190,7 +187,7 @@ impl Marks {
                     })
                     .height
                     + gap;
-                editing.objects(ui, id, (left, right, y), objects, add) - top
+                editing.objects(ui, id, (left, right, y), objects) - top
             },
         );
         if (used - *height).abs() > 0.01 {
@@ -225,12 +222,12 @@ fn held_count(document: &Document, marks: &[MarkRef]) -> usize {
         .sum()
 }
 
-/// The first of `marks` the document still holds, and its stroke's settings.
-fn first<'d>(
-    document: &'d Document,
-    marks: &[MarkRef],
-) -> Option<(&'d StrokeSettings, &'d StrokeMark)> {
-    marks.iter().find_map(|&mark| held(document, mark))
+/// The first of `marks` the document still holds.
+fn first(document: &Document, marks: &[MarkRef]) -> Option<MarkRef> {
+    marks
+        .iter()
+        .copied()
+        .find(|&mark| held(document, mark).is_some())
 }
 
 /// What the tab shows of the first selected mark.
@@ -538,6 +535,14 @@ impl Editing<'_> {
         let selected = self.selected;
         Edits::once(self.session, CHANGE, |document| {
             ops::update_marks(document, selected, |_, mark| set(mark))
+        });
+    }
+
+    /// Changes each selected mark with `set`, given the width of its stroke, as one step.
+    fn once_on_widths(&mut self, set: impl Fn(&mut StrokeMark, f64)) {
+        let selected = self.selected;
+        Edits::once(self.session, CHANGE, |document| {
+            ops::update_marks_on_widths(document, selected, set)
         });
     }
 
