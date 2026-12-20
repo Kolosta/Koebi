@@ -1498,8 +1498,8 @@ impl Evaluator {
         Arc::new(LayerValue::Merge(layers))
     }
 
-    /// The layer of a stroke of `outline` on `geometry`, with its repeats and marks: the
-    /// stroke united with its fused objects and opened by its gaps, between its objects blended
+    /// The layer of a stroke of `outline` on `geometry`, with its repeats and marks: the stroke,
+    /// opened by its gaps then united with its fused objects, between its objects blended
     /// behind and in front, then its cuts, which erase the stroke and its objects alone. A
     /// plain draw without any.
     #[allow(clippy::too_many_arguments, reason = "the parts of one stroke")]
@@ -1534,17 +1534,15 @@ impl Evaluator {
             });
         }
         let made = crate::marks::decorate(geometry, style, marks, color, self.tolerance);
-        let outline = if made.fused.is_empty() {
-            outline
-        } else {
-            Arc::new(koebi_geom::boolean(
-                &outline,
-                FillRule::NonZero,
-                &made.fused,
-                FillRule::NonZero,
-                koebi_geom::BooleanOp::Union,
-            ))
+        let combine = |outline: Arc<Contours>, with: &Contours, op| {
+            if with.is_empty() {
+                return outline;
+            }
+            let rule = FillRule::NonZero;
+            Arc::new(koebi_geom::boolean(&outline, rule, with, rule, op))
         };
+        let outline = combine(outline, &made.opened, koebi_geom::BooleanOp::Subtract);
+        let outline = combine(outline, &made.fused, koebi_geom::BooleanOp::Union);
         let entry = |blend: BlendMode| MergeEntry {
             blend,
             ..MergeEntry::default()
@@ -1567,23 +1565,16 @@ impl Evaluator {
         };
         objects(false, &mut layers);
         let line = Some(Arc::clone(geometry));
-        let mut opened = vec![(
+        let mut body = vec![(
             draw(outline, line, color, opacity),
             entry(BlendMode::Normal),
         )];
-        opened.extend(
-            made.opened
-                .iter()
-                .map(|(shape, alpha)| erase(shape, *alpha)),
-        );
-        // Over objects drawn behind it, the line is opened in a merge of its own.
-        if layers.is_empty() || made.opened.is_empty() {
-            layers.append(&mut opened);
+        body.extend(made.faded.iter().map(|(shape, alpha)| erase(shape, *alpha)));
+        // Over objects drawn behind it, the line fades in a merge of its own.
+        if layers.is_empty() || made.faded.is_empty() {
+            layers.append(&mut body);
         } else {
-            layers.push((
-                Arc::new(LayerValue::Merge(opened)),
-                entry(BlendMode::Normal),
-            ));
+            layers.push((Arc::new(LayerValue::Merge(body)), entry(BlendMode::Normal)));
         }
         objects(true, &mut layers);
         layers.extend(made.cut.iter().map(|(shape, alpha)| erase(shape, *alpha)));

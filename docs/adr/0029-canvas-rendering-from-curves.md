@@ -140,8 +140,9 @@ glyphs, with the non-zero or even-odd rule.
   - A stroke's repeats and marks are generated with its outline (`koebi_doc::marks`): fused
     objects united with the stroke's outline, blended ones drawn behind or in front of it,
     cut ones erasing the stroke and its objects alone within its own merge. A gap opens the
-    line alone: the objects at its ends and those it passes under show whole. Marks re-phase
-    the dashes through their anchors.
+    line alone, cut out of its outline before anything is fused with it (or erased from it
+    when it lets some of the line show): the objects at its ends and those it passes under
+    show whole. Marks re-phase the dashes through their anchors.
 
 ### Views
 

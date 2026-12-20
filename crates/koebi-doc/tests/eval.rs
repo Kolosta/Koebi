@@ -12,7 +12,7 @@ use koebi_doc::kinds::{
 };
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::{BlendMode, Document, Edit, NodeId, SocketRef, SocketValue, StrokeUnits, Value};
-use koebi_geom::{Affine, Vector};
+use koebi_geom::{Affine, FillRule, Vector};
 
 fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
     doc.apply(Edit::SetInput { node, index, value })
@@ -893,14 +893,14 @@ fn an_instanced_fill_generates_its_stamps_and_lines() {
 #[test]
 fn a_stroke_carries_its_repeats_and_marks() {
     use koebi_doc::Settings;
-    use koebi_doc::instanced::StampMode;
     use koebi_doc::marks::{MarkObject, MarkShape, StrokeMark, StrokeRepeat, StrokeSettings};
 
     let mut doc = Document::new();
     let (_, objects) = page_with(&mut doc, &[Shape::Rectangle(Vector::new(40.0, 20.0))]);
     let stroked = ops::add_stroke(&mut doc, objects[0]).unwrap();
     set(&mut doc, stroked, stroke::WIDTH.index(), Value::Float(2.0));
-    let plain = draws(&first_program(&doc))[1].outline.bounds();
+    let whole = Arc::clone(&draws(&first_program(&doc))[1].outline);
+    let plain = whole.bounds();
     let settings = |doc: &mut Document, settings: StrokeSettings| {
         doc.apply(Edit::SetSettings {
             node: stroked,
@@ -921,27 +921,39 @@ fn a_stroke_carries_its_repeats_and_marks() {
     assert_eq!(all.len(), 2);
     let ticked = all[1].outline.bounds();
     assert!(ticked.width() > plain.width() + 1.0, "{ticked:?} {plain:?}");
-    // A gap cuts the stroke alone: an erasing input in the stroke's own merge.
-    settings(
-        &mut doc,
-        StrokeSettings {
-            marks: vec![StrokeMark {
-                at: 0.1,
-                objects: vec![MarkObject {
-                    shape: MarkShape::Gap,
-                    size: 6.0,
-                    percent: false,
-                    mode: StampMode::Subtract,
-                    ..MarkObject::default()
+    // A gap opens the line: 12 of its 120 along, cut out of its outline, with nothing to erase.
+    // Letting half of it show, it fades the line: an erasing input in the stroke's own merge.
+    let middle = plain.min + Vector::new(1.0 + 12.0, 1.0);
+    assert!(whole.contains(middle, FillRule::NonZero));
+    for opacity in [1.0, 0.5] {
+        settings(
+            &mut doc,
+            StrokeSettings {
+                marks: vec![StrokeMark {
+                    at: 0.1,
+                    objects: vec![MarkObject {
+                        shape: MarkShape::Gap,
+                        size: 6.0,
+                        percent: false,
+                        opacity,
+                        ..MarkObject::default()
+                    }],
+                    ..StrokeMark::default()
                 }],
-                ..StrokeMark::default()
-            }],
-            ..StrokeSettings::default()
-        },
-    );
-    let program = first_program(&doc);
-    let cut = program.steps().iter().any(|step| {
-        matches!(step, Step::Merge(inputs) if inputs.iter().any(|input| input.blend == BlendMode::Erase))
-    });
-    assert!(cut);
+                ..StrokeSettings::default()
+            },
+        );
+        let program = first_program(&doc);
+        let line = Arc::clone(&draws(&program)[1].outline);
+        let opened = !line.contains(middle, FillRule::NonZero);
+        let erased = program.steps().iter().any(|step| {
+            matches!(step, Step::Merge(inputs) if inputs.iter().any(|input| input.blend == BlendMode::Erase))
+        });
+        assert_eq!(
+            (opened, erased),
+            (opacity >= 1.0, opacity < 1.0),
+            "{opacity}"
+        );
+        assert!(line.contains(middle + Vector::new(4.0, 0.0), FillRule::NonZero));
+    }
 }
