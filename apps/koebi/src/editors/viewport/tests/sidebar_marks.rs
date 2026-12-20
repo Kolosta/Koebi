@@ -13,7 +13,8 @@ use koebi_core::input::{Key, MouseButton};
 use koebi_core::{LinearRgba, Rect, Vec2};
 use koebi_doc::instanced::StampMode;
 use koebi_doc::marks::{
-    GapCap, MarkObject, MarkPhase, MarkShape, MarkSide, StrokeMark, StrokeSettings,
+    Distribute, GapCap, MarkObject, MarkPhase, MarkShape, MarkSide, RepeatPhase, StrokeMark,
+    StrokeRepeat, StrokeSettings,
 };
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::DefaultStroke;
@@ -44,13 +45,19 @@ const LENGTH: WidgetId = TAB.with(2).with(5);
 
 const UNITS: WidgetId = TAB.with(2).with(6);
 
+/// What the mark makes of its stroke's repeats, when it draws some.
+const REPEATS: WidgetId = TAB.with(2).with(7);
+const REPEATS_PITCH: WidgetId = TAB.with(2).with(8);
+const PITCH: WidgetId = TAB.with(2).with(9);
+
 /// The menu adding an object, below the objects' panels.
 const ADD: WidgetId = TAB.with(3);
 
 /// The controls of the first selected mark's object `index`, in its panel: its shape (0),
 /// mode (1), blend mode (2), place in front or behind (3), size (4), width (5), rotation (6),
 /// shift along (7), bend (8), the stroke's color (9), its own color (10), opacity (11), a side
-/// of its own (12), that side (13) and distance (14), a gap's start cap (15) and end cap (16).
+/// of its own (12), that side (13) and distance (14), a gap's start cap (15) and end cap (16),
+/// whether it cuts the other objects (17).
 const fn object(index: u64, control: u64) -> WidgetId {
     TAB.with(100 + index).with(0).with(control)
 }
@@ -104,6 +111,35 @@ fn dress(harness: &mut Harness, stroke: NodeId, pattern: Vec<f64>, placed: Vec<S
             })
         })
         .unwrap();
+}
+
+/// Fence ticks laid out by `distribute`.
+fn ticks(distribute: Distribute) -> StrokeRepeat {
+    StrokeRepeat {
+        distribute,
+        ..StrokeRepeat::default()
+    }
+}
+
+/// Gives stroke `stroke` its `repeats`, its dashes and marks staying.
+fn repeat(harness: &mut Harness, stroke: NodeId, repeats: Vec<StrokeRepeat>) {
+    let document = harness.session.document();
+    let mut settings = ops::stroke_settings(document, stroke)
+        .unwrap()
+        .as_ref()
+        .clone();
+    settings.repeats = repeats;
+    harness
+        .session
+        .run("Repeats", |document| {
+            document.apply(Edit::SetSettings {
+                node: stroke,
+                settings: Box::new(Settings::Stroke(Arc::new(settings))),
+            })
+        })
+        .unwrap();
+    harness.frame();
+    harness.frame();
 }
 
 /// A viewport in Line Mark mode over the line of [`marked`] and a stroked line under it, a mark
@@ -551,12 +587,16 @@ fn an_object_takes_a_side_of_its_own_and_a_gap_its_caps_and_opacity() {
     assert_eq!(second.objects[0].side, Some((MarkSide::Left, 0.0)));
     // The mark's own side stays as it was.
     assert_eq!(first.side, before[0].side);
-    // The triangle turned into a gap: round at its start, half as deep.
+    // The triangle turned into a gap: round at its start, cutting the other objects, then half
+    // as deep; it cuts none then, and its checkbox waits.
     choose(&mut harness, object(1, 0), 6);
     click(&mut harness, object(1, 15).with(1));
+    click(&mut harness, object(1, 17));
     type_in(&mut harness, object(1, 11), "50");
+    click(&mut harness, object(1, 17));
     let [first, second] = both(&harness, upper, lower);
     let gap = &first.objects[1];
+    assert!(gap.gap_cuts_objects);
     assert_eq!(gap.gap_caps, [GapCap::Round, GapCap::Butt]);
     assert_near(gap.opacity, 0.5);
     assert_eq!(
@@ -565,7 +605,7 @@ fn an_object_takes_a_side_of_its_own_and_a_gap_its_caps_and_opacity() {
         "the mark below has no second object"
     );
     let labels = steps_since(&harness, steps);
-    assert_eq!(labels.len(), 6, "{labels:?}");
+    assert_eq!(labels.len(), 7, "{labels:?}");
     assert!(labels.iter().all(|label| label == "Change Marks"));
 }
 
@@ -600,6 +640,56 @@ fn units_count_every_selected_mark_one_way_each_from_its_own_stroke() {
         steps_since(&harness, steps),
         ["Change Marks", "Change Marks"]
     );
+}
+
+#[test]
+fn marks_pin_their_strokes_repeats_where_the_first_one_s_draws_some() {
+    let (mut harness, upper, lower) = marks_tab();
+    // No repeat on the upper stroke: no row for them.
+    let twelve = || vec![ticks(Distribute::Pitch(12.0))];
+    repeat(&mut harness, lower, twelve());
+    assert_eq!(harness.state.widget_rect(REPEATS.with(0)), None);
+    repeat(&mut harness, upper, vec![ticks(Distribute::Density(20.0))]);
+    let steps = harness.session.document().undo_labels().count();
+    // A group centered on each mark.
+    click(&mut harness, REPEATS.with(1));
+    let phases = both(&harness, upper, lower).map(|mark| mark.repeat);
+    assert_eq!(phases, [RepeatPhase::Group; 2]);
+    // Letting go of the repeats' pitch: each mark keeps its own stroke's, 20 per 100 above.
+    click(&mut harness, REPEATS_PITCH);
+    let pitches = both(&harness, upper, lower).map(|mark| mark.repeat_pitch);
+    assert_eq!(pitches, [Some(5.0), Some(12.0)]);
+    type_in(&mut harness, PITCH, "7");
+    let pitches = both(&harness, upper, lower).map(|mark| mark.repeat_pitch);
+    assert_eq!(pitches, [Some(7.0); 2]);
+    // Back to the repeats' own.
+    click(&mut harness, REPEATS_PITCH);
+    let pitches = both(&harness, upper, lower).map(|mark| mark.repeat_pitch);
+    assert_eq!(pitches, [None; 2]);
+    assert_eq!(steps_since(&harness, steps), ["Change Marks"; 4]);
+    // A run told by a count shows a new repeat's pitch: its own depends on its line.
+    repeat(&mut harness, upper, vec![ticks(Distribute::Count(5))]);
+    click(&mut harness, REPEATS_PITCH);
+    let [first, _] = both(&harness, upper, lower);
+    assert_eq!(first.repeat_pitch, Some(8.0));
+    click(&mut harness, REPEATS_PITCH);
+    // Those that draw count, by the distance between their centers: a quarter of the stroke's
+    // width either way of it, 2 apart. A stroke without has no pitch to keep.
+    let hidden = StrokeRepeat {
+        enabled: false,
+        ..ticks(Distribute::Pitch(20.0))
+    };
+    let shown = ticks(Distribute::Gap(2.0));
+    repeat(&mut harness, upper, vec![hidden.clone(), shown]);
+    repeat(&mut harness, lower, Vec::new());
+    click(&mut harness, REPEATS_PITCH);
+    let [first, second] = both(&harness, upper, lower);
+    let width = ops::stroke_width(harness.session.document(), upper).unwrap();
+    assert_near(first.repeat_pitch.unwrap(), 2.0 + 0.5 * width);
+    assert_eq!(second.repeat_pitch, None);
+    repeat(&mut harness, upper, vec![hidden]);
+    repeat(&mut harness, lower, twelve());
+    assert_eq!(harness.state.widget_rect(REPEATS.with(0)), None);
 }
 
 #[test]
@@ -782,8 +872,9 @@ fn the_marks_tab_cuts_no_label_in_any_language() {
     for language in koebi_i18n::languages() {
         koebi_i18n::with_language(language, || {
             let (mut harness, upper, lower) = marks_tab();
-            // Every row: a side and a distance, a gap centered, blended objects on their own
-            // side, a gap with its caps and such an object at each end.
+            repeat(&mut harness, upper, vec![ticks(Distribute::Pitch(8.0))]);
+            // Every row: a side and a distance, a gap centered, repeats, blended objects on
+            // their own side, a gap with its caps and such an object at each end.
             harness
                 .session
                 .run("Marks", |document| {
@@ -833,6 +924,9 @@ fn steady_frames_of_the_marks_tab_allocate_nothing() {
     let side = rect_of(&harness, SIDE);
     harness.move_to(side.center());
     check(&mut harness, "the pointer over a dropdown");
+    let stroke = harness.session.selection().marks()[0].stroke;
+    repeat(&mut harness, stroke, vec![ticks(Distribute::Pitch(8.0))]);
+    check(&mut harness, "repeats");
     // Blended objects in colors of their own, a gap, the end of the tab.
     let marks = harness.session.selection().marks().to_vec();
     harness
@@ -931,6 +1025,27 @@ fn sidebar_marks_golden() {
     assert_golden(
         &offscreen.settled(&mut harness),
         "viewport_sidebar_marks_gap_ends",
+    );
+    // Fence ticks, the space between two centered on the mark; the gap cuts those it meets.
+    harness
+        .session
+        .run("Dress", |document| {
+            ops::update_marks(document, &[mark(upper, 0)], |_, held| {
+                held.repeat = RepeatPhase::Between;
+                held.repeat_pitch = Some(16.0);
+                held.objects[0].gap_cuts_objects = true;
+                held.objects[0].gap_objects = [Vec::new(), Vec::new()];
+            })
+        })
+        .unwrap();
+    repeat(&mut harness, upper, vec![ticks(Distribute::Pitch(8.0))]);
+    offscreen.pages = evaluator.programs(harness.session.document()).to_vec();
+    rest(&mut harness);
+    scroll_to_top(&mut harness);
+    harness.move_to(left);
+    assert_golden(
+        &offscreen.settled(&mut harness),
+        "viewport_sidebar_marks_repeats",
     );
     gpu.assert_no_validation_errors();
 }

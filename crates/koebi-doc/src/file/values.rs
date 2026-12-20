@@ -17,8 +17,8 @@ use crate::instanced::{
     InstancedElement, InstancedSettings, InstancedShape, LineSet, LineSpacing, StampMode,
 };
 use crate::marks::{
-    Distribute, GapCap, MarkBend, MarkObject, MarkPhase, MarkShape, MarkSide, StrokeMark,
-    StrokeRepeat, StrokeSettings, TrimMeasure,
+    Distribute, GapCap, MarkBend, MarkObject, MarkPhase, MarkShape, MarkSide, RepeatPhase,
+    StrokeMark, StrokeRepeat, StrokeSettings, TrimMeasure,
 };
 use crate::value::{BlendMode, Geometry, SocketEnum, SocketType, Text, Value};
 
@@ -416,6 +416,12 @@ const MARK_PHASES: [(MarkPhase, &str); 3] = [
     (MarkPhase::Gap, "gap"),
 ];
 
+const REPEAT_PHASES: [(RepeatPhase, &str); 3] = [
+    (RepeatPhase::Neutral, "neutral"),
+    (RepeatPhase::Group, "group"),
+    (RepeatPhase::Between, "between"),
+];
+
 const TRIM_MEASURES: [(TrimMeasure, &str); 2] = [
     (TrimMeasure::Center, "center"),
     (TrimMeasure::Outside, "outside"),
@@ -447,6 +453,7 @@ fn write_object(object: &MarkObject) -> RecordWriter {
         "gap-end-objects",
         object.gap_objects[1].iter().map(write_object),
     );
+    writer.bool("gap-cuts-objects", object.gap_cuts_objects);
     writer.bool("stroke-color", object.stroke_color);
     writer.floats("color", &color_values(object.color));
     writer.float("opacity", object.opacity);
@@ -514,6 +521,9 @@ fn read_object(
             )?,
         ],
         gap_objects,
+        gap_cuts_objects: record
+            .bool("gap-cuts-objects")?
+            .unwrap_or(default.gap_cuts_objects),
         stroke_color: record.bool("stroke-color")?.unwrap_or(default.stroke_color),
         color: record
             .floats_n::<4>("color")?
@@ -603,6 +613,10 @@ fn write_mark(mark: &StrokeMark) -> RecordWriter {
     if let Some(size) = mark.anchor_size {
         writer.float("anchor-size", size);
     }
+    writer.text("repeat", id_in(&REPEAT_PHASES, mark.repeat));
+    if let Some(pitch) = mark.repeat_pitch {
+        writer.float("repeat-pitch", pitch);
+    }
     writer.text("side", id_in(&MARK_SIDES, mark.side));
     writer.float("offset", mark.offset);
     writer.list("objects", mark.objects.iter().map(write_object));
@@ -627,6 +641,8 @@ fn read_mark(
         at: record.float("at")?.unwrap_or(default.at),
         phase: choice(record, "phase", &MARK_PHASES, default.phase, at, issues)?,
         anchor_size: record.float("anchor-size")?,
+        repeat: choice(record, "repeat", &REPEAT_PHASES, default.repeat, at, issues)?,
+        repeat_pitch: record.float("repeat-pitch")?,
         side: choice(record, "side", &MARK_SIDES, default.side, at, issues)?,
         offset: record.float("offset")?.unwrap_or(default.offset),
         objects,
@@ -891,6 +907,7 @@ mod tests {
             shape: MarkShape::Gap,
             side: Some((MarkSide::Outside, 0.5)),
             gap_caps: [GapCap::Round, GapCap::Square],
+            gap_cuts_objects: true,
             ..MarkObject::default()
         };
         gap.gap_objects[1].push(MarkObject {
@@ -921,6 +938,8 @@ mod tests {
                 at: 0.3,
                 phase: MarkPhase::Dash,
                 anchor_size: Some(2.0),
+                repeat: RepeatPhase::Between,
+                repeat_pitch: Some(6.0),
                 objects: vec![gap],
                 ..StrokeMark::default()
             }],

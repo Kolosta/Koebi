@@ -1523,6 +1523,10 @@ msgid "End Cap"
 msgstr "終点の線端"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Cut Objects"
+msgstr "オブジェクトも切る"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Along"
 msgstr "線方向"
 
@@ -1614,6 +1618,21 @@ msgid "Gap"
 msgstr "ギャップ"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgctxt "repeat phase"
+msgid "Neutral"
+msgstr "なし"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgctxt "repeat phase"
+msgid "Group"
+msgstr "グループ"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgctxt "repeat phase"
+msgid "Between"
+msgstr "間"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "No mark selected"
 msgstr "マークが選択されていません"
 
@@ -1632,6 +1651,14 @@ msgid "Position"
 msgstr "位置"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Units"
+msgstr "単位"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "% of Width"
+msgstr "幅の%"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Phase"
 msgstr "フェーズ"
 
@@ -1640,12 +1667,16 @@ msgid "Pattern's Length"
 msgstr "パターンの長さ"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Units"
-msgstr "単位"
+msgid "Repeats"
+msgstr "繰り返し"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "% of Width"
-msgstr "幅の%"
+msgid "Repeats' Pitch"
+msgstr "繰り返しの間隔"
+
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Pitch"
+msgstr "間隔"
 
 #: apps/koebi/src/editors/viewport/sidebar.rs
 msgid "Toggle Sidebar"
