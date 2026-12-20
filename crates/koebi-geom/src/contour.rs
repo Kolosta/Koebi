@@ -118,6 +118,15 @@ impl Contour {
         Self::new(segments, false)
     }
 
+    /// The same contour, walked backward: what it winds counts the other way.
+    #[must_use]
+    pub fn reversed(&self) -> Self {
+        Self::new(
+            self.segments.iter().rev().map(Segment::reversed).collect(),
+            self.closed,
+        )
+    }
+
     /// The winding of the ray from `point` toward +x, the contour closed by a line if it is
     /// open (as fills treat open subpaths).
     pub(crate) fn winding(&self, point: Point) -> i32 {
@@ -249,6 +258,19 @@ mod tests {
         (0..4)
             .map(|i| Segment::line(corners[i], corners[(i + 1) % 4]))
             .collect()
+    }
+
+    #[test]
+    fn a_contour_walked_backward_winds_the_other_way() {
+        let square = Path::rectangle(Rect::new(Point::new(0.0, 0.0), Point::new(4.0, 2.0)));
+        let contour = square.contours().contours()[0].clone();
+        let mut backward = Contours::default();
+        backward.push(contour.reversed());
+        let inside = Point::new(1.0, 1.0);
+        assert_eq!(backward.winding(inside), -square.contours().winding(inside));
+        assert_eq!(backward.winding(Point::new(5.0, 1.0)), 0);
+        assert!(contour.reversed().is_closed());
+        assert_eq!(contour.reversed().reversed(), contour);
     }
 
     #[test]

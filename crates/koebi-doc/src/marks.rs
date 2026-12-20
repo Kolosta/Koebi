@@ -470,8 +470,11 @@ impl StrokeSettings {
 pub struct Decorations {
     /// Fused into the stroke's outline.
     pub fused: Contours,
-    /// Opening the line, around what is fused: the outline and how much it erases.
-    pub opened: Vec<(Contours, f64)>,
+    /// Cut out of the line before anything is fused: the openings of its gaps.
+    pub opened: Contours,
+    /// Fading the line, around what is fused: the openings of the gaps that let some of it
+    /// show, and how much each erases.
+    pub faded: Vec<(Contours, f64)>,
     /// Drawn on their own: the outline, color, opacity, blend mode, and in front or behind.
     pub drawn: Vec<(Contours, LinearRgba, f64, BlendMode, bool)>,
     /// Cutting the stroke: the outline and how much it erases.
@@ -483,6 +486,7 @@ impl Decorations {
     pub fn is_empty(&self) -> bool {
         self.fused.is_empty()
             && self.opened.is_empty()
+            && self.faded.is_empty()
             && self.drawn.is_empty()
             && self.cut.is_empty()
     }
@@ -725,7 +729,8 @@ impl Line<'_> {
             (frame.point, frame.tangent)
         };
         // The shape's y goes toward its side: mirrored when that is the left.
-        let normal = if toward_left(toward, frame) {
+        let mirrored = toward_left(toward, frame);
+        let normal = if mirrored {
             Vector::new(direction.y, -direction.x)
         } else {
             Vector::new(-direction.y, direction.x)
@@ -738,7 +743,17 @@ impl Line<'_> {
             center.x + toward.x * offset,
             center.y + toward.y * offset,
         ]) * Affine::rotate(object.rotation);
-        Some(shape.transformed(place))
+        let placed = shape.transformed(place);
+        if !mirrored {
+            return Some(placed);
+        }
+        // A mirror turns its outline round: every outline winds the same way, for those that
+        // overlap to make one region.
+        let mut outline = Contours::default();
+        for contour in placed.contours() {
+            outline.push(contour.reversed());
+        }
+        Some(outline)
     }
 
     /// Adds `object` of a point at `at` to `decorations`, shifted along by its own distance, on
@@ -829,7 +844,13 @@ impl Line<'_> {
                     opening.push(contour.clone());
                 }
             }
-            decorations.opened.push((opening, object.opacity));
+            if object.opacity >= 1.0 {
+                for contour in opening.contours() {
+                    decorations.opened.push(contour.clone());
+                }
+            } else if object.opacity > 0.0 {
+                decorations.faded.push((opening, object.opacity));
+            }
         }
         for (end, objects) in [from, to].into_iter().zip(&object.gap_objects) {
             for marker in objects {
@@ -839,6 +860,22 @@ impl Line<'_> {
             }
         }
     }
+}
+
+/// The loops of `region` that meet `bounds`: all that fills it there, a loop winding nothing
+/// beyond its own bounds.
+fn near(region: &Contours, bounds: Rect) -> Contours {
+    let mut near = Contours::default();
+    for contour in region.contours() {
+        let own = contour
+            .segments()
+            .iter()
+            .fold(Rect::EMPTY, |own, segment| own.union(segment.bounds()));
+        if own.intersects(bounds) {
+            near.push(contour.clone());
+        }
+    }
+    near
 }
 
 /// The point of `contour` at arc length `at`, clamped.
@@ -952,18 +989,21 @@ pub fn decorate(
             line.add(object, at, mark.side, offset, &mut decorations);
         }
     }
-    // Fused objects and the stroke make one region: united, they wind once. The gaps open the
-    // line around them.
+    // Fused objects and the stroke make one region: united, they wind once. The gaps that fade
+    // the line do it around them.
     if !decorations.fused.is_empty() {
         decorations.fused = koebi_geom::simplify(&decorations.fused, FillRule::NonZero);
-        for (opening, _) in &mut decorations.opened {
-            *opening = koebi_geom::boolean(
-                opening,
-                FillRule::NonZero,
-                &decorations.fused,
-                FillRule::NonZero,
-                BooleanOp::Subtract,
-            );
+        for (opening, _) in &mut decorations.faded {
+            let near = near(&decorations.fused, opening.bounds());
+            if !near.is_empty() {
+                *opening = koebi_geom::boolean(
+                    opening,
+                    FillRule::NonZero,
+                    &near,
+                    FillRule::NonZero,
+                    BooleanOp::Subtract,
+                );
+            }
         }
     }
     decorations
@@ -1050,6 +1090,51 @@ mod tests {
                 .len(),
             5
         );
+    }
+
+    #[test]
+    fn objects_fused_on_both_sides_of_the_line_unite_where_they_overlap() {
+        // Found while editing the objects at a gap's ends (#311): opposite windings cancelled.
+        let line = straight(40.0);
+        let shapes = [
+            (MarkShape::Circle, MarkBend::Hard),
+            (MarkShape::Rectangle, MarkBend::Hard),
+            (MarkShape::Rectangle, MarkBend::Follow),
+            (MarkShape::Diamond, MarkBend::Chord),
+        ];
+        // Every pair, one a unit to the left of the line, the other to its right, each reaching
+        // 4 across: both cover the line.
+        for (shape, bend) in shapes {
+            for (other, other_bend) in shapes {
+                let object = |shape, bend, side| MarkObject {
+                    shape,
+                    bend,
+                    size: 4.0,
+                    width: 4.0,
+                    percent: false,
+                    side: Some((side, 1.0)),
+                    ..MarkObject::default()
+                };
+                let settings = StrokeSettings {
+                    marks: vec![StrokeMark {
+                        at: 0.5,
+                        objects: vec![
+                            object(shape, bend, MarkSide::Left),
+                            object(other, other_bend, MarkSide::Right),
+                        ],
+                        ..StrokeMark::default()
+                    }],
+                    ..StrokeSettings::default()
+                };
+                let made = decorate(&line, &style(0.5), &settings, BLACK, 1e-3);
+                for y in [-4.5, -0.3, 0.3, 4.5] {
+                    assert!(
+                        made.fused.contains(Point::new(20.0, y), FillRule::NonZero),
+                        "{shape:?} {bend:?} with {other:?} {other_bend:?}: a hole at {y}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -1169,8 +1254,8 @@ mod tests {
             ..StrokeSettings::default()
         };
         let made = decorate(&line, &style(1.0), &gap, BLACK, 1e-3);
-        assert_eq!(made.opened.len(), 1);
-        let opening = made.opened[0].0.bounds();
+        assert_eq!(made.faded.len(), 0);
+        let opening = made.opened.bounds();
         assert!((opening.min.x - 17.0).abs() < 1e-6 && (opening.max.x - 23.0).abs() < 1e-6);
         let ends = made.fused.bounds();
         assert!((ends.min.x - 16.5).abs() < 1e-6 && (ends.max.x - 23.5).abs() < 1e-6);
@@ -1188,6 +1273,7 @@ mod tests {
 
     #[test]
     fn a_gap_shifted_along_the_line_opens_it_there_its_ends_with_it() {
+        // The shift was left out (#311).
         let end = MarkObject {
             size: 0.5,
             percent: false,
@@ -1298,7 +1384,7 @@ mod tests {
                 ..StrokeSettings::default()
             };
             let made = decorate(&line, &style(4.0), &settings, BLACK, 1e-3);
-            (made.fused.bounds(), made.opened[0].0.bounds())
+            (made.fused.bounds(), made.opened.bounds())
         };
         let before = drawn(&counted);
         let mut units = counted.clone();
@@ -1362,7 +1448,7 @@ mod tests {
             ..StrokeSettings::default()
         };
         let made = decorate(&straight(40.0), &style(4.0), &settings, BLACK, 1e-3);
-        (made.fused.bounds(), made.opened[0].0.bounds())
+        (made.fused.bounds(), made.opened.bounds())
     }
 
     #[track_caller]
