@@ -501,32 +501,20 @@ struct Frame {
     right: Vector,
 }
 
-/// The frame of `contour` at arc length `at`, and the side its curvature turns to there
-/// (positive: right).
+/// The frame of `contour` at arc length `at`, round it when it is closed, and the side its
+/// curvature turns to there (positive: right).
 fn frame(contour: &Contour, at: f64) -> Option<(Frame, f64)> {
-    let mut remaining = at.max(0.0);
-    let last = contour.segments().len().checked_sub(1)?;
-    for (index, segment) in contour.segments().iter().enumerate() {
-        let own = segment.arc_length();
-        if remaining <= own || index == last {
-            let t = segment.param_at_length(remaining, own.max(1.0) * 1e-12);
-            let tangent = segment
-                .tangent(t)
-                .or_else(|| (segment.end() - segment.start()).normalized())
-                .unwrap_or(Vector::new(1.0, 0.0));
-            let right = Vector::new(-tangent.y, tangent.x);
-            return Some((
-                Frame {
-                    point: segment.eval(t),
-                    tangent,
-                    right,
-                },
-                segment.curvature(t),
-            ));
-        }
-        remaining -= own;
-    }
-    None
+    let (segment, t) = contour.locate(at)?;
+    let tangent = segment
+        .tangent(t)
+        .or_else(|| (segment.end() - segment.start()).normalized())
+        .unwrap_or(Vector::new(1.0, 0.0));
+    let frame = Frame {
+        point: segment.eval(t),
+        tangent,
+        right: Vector::new(-tangent.y, tangent.x),
+    };
+    Some((frame, segment.curvature(t)))
 }
 
 /// The signed area of `contour`, flattened: positive when its inside lies to its right.
@@ -878,7 +866,7 @@ fn near(region: &Contours, bounds: Rect) -> Contours {
     near
 }
 
-/// The point of `contour` at arc length `at`, clamped.
+/// The point of `contour` at arc length `at`, round it when it is closed.
 fn frame_point(contour: &Contour, at: f64) -> Option<Point> {
     contour.point_at_length(at).map(|(point, _)| point)
 }
@@ -1299,6 +1287,70 @@ mod tests {
         assert!(
             (ends.min.x - 18.5).abs() < 1e-6 && (ends.max.x - 25.5).abs() < 1e-6,
             "{ends:?}"
+        );
+    }
+
+    #[test]
+    fn objects_go_round_the_start_of_a_closed_line() {
+        // Found while placing gaps on closed lines (#311): the opening stopped at the start.
+        let line = Path::rectangle(Rect::new(Point::ORIGIN, Point::new(20.0, 10.0))).contours();
+        let object = |shape: MarkShape, size: f64| MarkObject {
+            shape,
+            size,
+            width: 1.0,
+            percent: false,
+            ..MarkObject::default()
+        };
+        let mark = |object: MarkObject| StrokeSettings {
+            marks: vec![StrokeMark {
+                objects: vec![object],
+                ..StrokeMark::default()
+            }],
+            ..StrokeSettings::default()
+        };
+        // At the corner the line starts from: 1 along the top, and 1 up the left side.
+        let sides = [Point::new(1.0, 0.0), Point::new(0.0, 1.0)];
+        let gap = MarkObject {
+            gap_objects: [
+                vec![object(MarkShape::Circle, 0.5)],
+                vec![object(MarkShape::Circle, 0.5)],
+            ],
+            ..object(MarkShape::Gap, 6.0)
+        };
+        let made = decorate(&line, &style(1.0), &mark(gap), BLACK, 1e-3);
+        for at in sides {
+            assert!(made.opened.contains(at, FillRule::NonZero), "{at:?}");
+        }
+        // Its start, 3 before the line's: up the left side.
+        for at in [Point::new(0.0, 3.0), Point::new(3.0, 0.0)] {
+            assert!(made.fused.contains(at, FillRule::NonZero), "{at:?}");
+        }
+        // A rectangle following the line, and one that spans a chord: across the corner.
+        let bent = |bend: MarkBend| {
+            let object = MarkObject {
+                bend,
+                ..object(MarkShape::Rectangle, 4.0)
+            };
+            decorate(&line, &style(1.0), &mark(object), BLACK, 1e-3).fused
+        };
+        let following = bent(MarkBend::Follow);
+        for at in sides {
+            assert!(following.contains(at, FillRule::NonZero), "{at:?}");
+        }
+        assert!(bent(MarkBend::Chord).contains(Point::new(2.0, 2.0), FillRule::NonZero));
+        // Shifted back from the start: up the left side too.
+        let shifted = MarkObject {
+            along: -5.0,
+            ..object(MarkShape::Circle, 1.0)
+        };
+        let shifted = decorate(&line, &style(1.0), &mark(shifted), BLACK, 1e-3);
+        assert!(
+            shifted
+                .fused
+                .bounds()
+                .center()
+                .distance(Point::new(0.0, 5.0))
+                < 1e-6
         );
     }
 
