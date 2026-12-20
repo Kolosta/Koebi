@@ -740,6 +740,7 @@ msgstr "Choisit l'outil Courbe, pour tracer une courbe à main levée."
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -1231,6 +1232,34 @@ msgstr ""
 "Ajoute le point d'une autre façon pendant qu'il suit le pointeur "
 ": au-delà de l'extrémité ou dans son segment, dans un segment "
 "ou sur une nouvelle branche."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Duplicate & Move"
+msgstr "Dupliquer et déplacer"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Copies the selected objects and moves the copies with the pointer, "
+"until a click confirms."
+msgstr ""
+"Copie les objets sélectionnés et déplace les copies avec le "
+"pointeur, jusqu’à ce qu’un clic confirme."
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Duplicate Linked & Move"
+msgstr "Dupliquer en lié et déplacer"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Copies the selected objects and moves the copies with the pointer, "
+"until a click confirms. The copies show what becomes of their "
+"originals."
+msgstr ""
+"Copie les objets sélectionnés et déplace les copies avec le "
+"pointeur, jusqu’à ce qu’un clic confirme. Les copies montrent "
+"ce que deviennent leurs originaux."
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Constrain to X"
@@ -2359,6 +2388,7 @@ msgid "Camera"
 msgstr "Caméra"
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/object/copies.rs
 msgid "Duplicate"
 msgstr "Dupliquer"
 
@@ -2908,6 +2938,49 @@ msgstr "Annulé : {step}."
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
 msgstr "Rétabli : {step}."
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Copy"
+msgstr "Copier"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Copies the selected objects, to paste them on any page or in "
+"another document."
+msgstr ""
+"Copie les objets sélectionnés, pour les coller sur n’importe "
+"quelle page ou dans un autre document."
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Cut"
+msgstr "Couper"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid "Copies the selected objects, then deletes them."
+msgstr "Copie les objets sélectionnés, puis les supprime."
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Paste"
+msgstr "Coller"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Puts the objects copied on the active page, above the others, "
+"where they lay on their own."
+msgstr ""
+"Place les objets copiés sur la page active, au-dessus des autres, "
+"là où ils étaient sur la leur."
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Copies the selected objects a little further, each just above "
+"its original."
+msgstr ""
+"Copie les objets sélectionnés un peu plus loin, chacun juste "
+"au-dessus de son original."
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
@@ -5536,24 +5609,12 @@ msgid "Deletes the selection, or the word after the caret."
 msgstr "Supprime la sélection, ou le mot après le curseur."
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Copy"
-msgstr "Copier"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copies the selected text to the clipboard."
 msgstr "Copie le texte sélectionné dans le presse-papiers."
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Cut"
-msgstr "Couper"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copies the selected text to the clipboard and deletes it."
 msgstr "Copie le texte sélectionné dans le presse-papiers et le supprime."
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Paste"
-msgstr "Coller"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Replaces the selection with the clipboard's text."

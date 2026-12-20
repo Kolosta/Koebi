@@ -595,7 +595,7 @@ fn draws_name_the_object_they_paint_an_instance_its_own() {
     let mut doc = Document::new();
     let (_, objects) = page_with(&mut doc, &[Shape::Rectangle(Vector::new(4.0, 4.0))]);
     ops::add_stroke(&mut doc, objects[0]).unwrap();
-    let instance = ops::duplicate_linked(&mut doc, objects[0]).unwrap();
+    let instance = ops::duplicate_linked(&mut doc, &[objects[0]], Vector::ZERO).unwrap()[0].copy;
     let program = first_program(&doc);
     let sources: Vec<Option<NodeId>> = draws(&program).iter().map(|draw| draw.object).collect();
     // The rectangle's fill and stroke, then the instance's, which show the same outlines.

@@ -2,11 +2,11 @@
 //! following the mode and the selection; and the menus keys open ([`operations::MENUS`]).
 //!
 //! - **Object mode, something selected:** the *Object* menu: *Add ▸*, *Select All*,
-//!   *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Join*, *Delete*, *Selection to
-//!   Cursor*, *Cursor to Selected*, *Define Preview ▸*. Shift+G opens *Select Grouped* on its
-//!   own where the pointer is.
-//! - **Object mode, nothing selected:** the *Viewport* menu: *Add ▸*, *Select All*, *Cursor to
-//!   World Origin*, *Define Preview ▸*.
+//!   *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Cut*, *Copy*, *Paste*,
+//!   *Duplicate*, *Join*, *Delete*, *Selection to Cursor*, *Cursor to Selected*, *Define
+//!   Preview ▸*. Shift+G opens *Select Grouped* on its own where the pointer is.
+//! - **Object mode, nothing selected:** the *Viewport* menu: *Add ▸*, *Select All*, *Paste*,
+//!   *Cursor to World Origin*, *Define Preview ▸*.
 //! - **Edit mode:** the *Path* menu: *Select ▸*, *Show/Hide ▸*, *Handles ▸*, *Spline ▸*,
 //!   *Toggle Cyclic*, *Merge ▸*, *Delete ▸*, *Selection to Cursor*, *Cursor to Selected*,
 //!   *Define Preview ▸*. V, M and X open *Handles*, *Merge* and *Delete* on their own where the
@@ -32,6 +32,7 @@ use super::add;
 use super::snap_pie::Snap;
 use super::zone::ZoneTool;
 use super::{PLACE_CURSOR, Shown, Style, View, around};
+use crate::operations::object::copies::{COPY, CUT, DUPLICATE, PASTE};
 use crate::operations::object::{
     DELETE, DESELECT_ALL, JOIN, SELECT_ALL, SELECT_GROUPED, SELECT_INVERT,
 };
@@ -58,7 +59,7 @@ enum Entry {
 }
 
 /// The Object menu: Object mode, something selected.
-static OBJECT: [Entry; 15] = [
+static OBJECT: [Entry; 20] = [
     Entry::Title(n_!("Object")),
     Entry::Add,
     Entry::Separator,
@@ -66,6 +67,11 @@ static OBJECT: [Entry; 15] = [
     Entry::Operation(&DESELECT_ALL),
     Entry::Operation(&SELECT_INVERT),
     Entry::Menu(&SELECT_GROUPED),
+    Entry::Separator,
+    Entry::Operation(&CUT),
+    Entry::Operation(&COPY),
+    Entry::Operation(&PASTE),
+    Entry::Operation(&DUPLICATE),
     Entry::Separator,
     Entry::Operation(&JOIN),
     Entry::Operation(&DELETE),
@@ -77,11 +83,13 @@ static OBJECT: [Entry; 15] = [
 ];
 
 /// The Viewport menu: Object mode, nothing selected.
-static VIEWPORT: [Entry; 8] = [
+static VIEWPORT: [Entry; 10] = [
     Entry::Title(n_!("Viewport")),
     Entry::Add,
     Entry::Separator,
     Entry::Operation(&SELECT_ALL),
+    Entry::Separator,
+    Entry::Operation(&PASTE),
     Entry::Separator,
     Entry::Snap(Snap::CursorToWorldOrigin),
     Entry::Separator,

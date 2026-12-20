@@ -53,14 +53,14 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Follow curve: hold Shift with the pen; diamond at the nearest curve point (24 px); lock, trace across the seam of closed curves, freeze on click | Shift | 2 |
 | Add menu: Shapes (Rectangle, Ellipse, Triangle, Free), Curves (Bézier, Bézier Circle, NURBS Path, NURBS Circle, Poly Line) at the 2D cursor; preview placement option | Shift+A | 2 |
 | Modal Move, Rotate, Scale; X and Y constraints in the orientation's basis; Shift precision ×0.1; Ctrl inverts snapping; LMB or Enter confirm; Esc or RMB cancel; pivot cross, axis lines, dashed guide; typed values (new); redo panel (legacy) | G, R, S | 2 |
-| Duplicate (+20, +20), Duplicate & Move, Duplicate Linked & Move | Ctrl+D, Shift+D, Alt+D | 2 |
+| Duplicate (5 mm right and down), Duplicate & Move, Duplicate Linked & Move | Ctrl+D, Shift+D, Alt+D | 2 |
 | Select All, Deselect All | A, Alt+A | 2 |
 | Delete (objects; vertices in Edit mode; marks in Line Mark mode) | X, Delete | 2 |
 | Group, Ungroup | Ctrl+G, Ctrl+Alt+G | 2 |
 | Parent to Active, Clear Parent | Ctrl+P, Alt+P | 2 |
 | Snap pie: Selection to Cursor, to Active, to Grid; Cursor to Active, to Selected, to World Origin, to Page Origin, to Grid | Shift+S | 2 |
 | Set Origin: Origin to Geometry, Geometry to Origin, Origin to 2D Cursor; Apply Scale | | 2 |
-| Copy, Cut, Paste objects (legacy) | Ctrl+C, Ctrl+X, Ctrl+V | 2 |
+| Copy, Cut, Paste objects, on any page and in another document | Ctrl+C, Ctrl+X, Ctrl+V | 2 |
 | Context menus: Object, Vertex, Viewport (Add ▸, Select All, Deselect All, 2D Cursor to Origin / to Selection), driven by the selection | RMB | 2 |
 | Object eyedropper for pickers in property editors | | 2 |
 

@@ -103,9 +103,9 @@ fn every_operation_undoes_and_redoes() {
     round_trip(&mut doc);
     ops::clear_parent(&mut doc, triangle, ClearParent::KeepTransform).unwrap();
     round_trip(&mut doc);
-    let copy = ops::duplicate(&mut doc, triangle).unwrap();
+    let copy = ops::duplicate(&mut doc, &[triangle], Vector::ZERO).unwrap()[0].copy;
     round_trip(&mut doc);
-    ops::duplicate_linked(&mut doc, copy).unwrap();
+    ops::duplicate_linked(&mut doc, &[copy], Vector::ZERO).unwrap();
     round_trip(&mut doc);
     ops::ungroup(&mut doc, group).unwrap();
     round_trip(&mut doc);
@@ -186,7 +186,8 @@ fn random_sequences_unwind_to_the_start_and_wind_back() {
                 }
                 5 if !objects.is_empty() => {
                     let o = objects[random.below(objects.len())];
-                    ops::duplicate(&mut doc, o).map(|copy| objects.push(copy))
+                    ops::duplicate(&mut doc, &[o], Vector::new(5.0, 5.0))
+                        .map(|copies| objects.extend(copies.iter().map(|copy| copy.copy)))
                 }
                 6 if !objects.is_empty() => {
                     let o = objects[random.below(objects.len())];

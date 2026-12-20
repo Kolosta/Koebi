@@ -1,12 +1,15 @@
 //! What was copied, to paste anywhere: the session's ([`crate::Session::clipboard`]), shared by
-//! every editor and kept when another document opens. For now, the marks Line Mark mode copies.
+//! every editor and kept when another document opens: the objects Object mode copied last and
+//! the marks Line Mark mode did, each for its own mode to paste.
 
 use crate::marks::StrokeMark;
+use crate::ops::CopiedObjects;
 
-/// What was copied last.
+/// What was copied last, of each kind.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Clipboard {
     marks: Vec<CopiedMark>,
+    objects: Option<CopiedObjects>,
 }
 
 /// A mark copied, and how far along its line it lay after the first one copied, in the world:
@@ -35,6 +38,21 @@ impl Clipboard {
         }
         marks.sort_by(|a, b| a.after.total_cmp(&b.after));
         self.marks = marks;
+    }
+
+    /// The objects copied, if any.
+    pub const fn objects(&self) -> Option<&CopiedObjects> {
+        self.objects.as_ref()
+    }
+
+    /// Takes the objects copied out, if any.
+    pub(crate) const fn take_objects(&mut self) -> Option<CopiedObjects> {
+        self.objects.take()
+    }
+
+    /// Copies `objects`, in place of those that were copied.
+    pub fn copy_objects(&mut self, objects: CopiedObjects) {
+        self.objects = Some(objects);
     }
 }
 

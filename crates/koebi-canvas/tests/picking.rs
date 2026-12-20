@@ -49,7 +49,8 @@ fn document() -> (Document, [NodeId; 4]) {
     let disc = ops::add_shape(&mut doc, page.stack, Shape::Ellipse(Vector::new(8.0, 8.0)))
         .expect("a shape");
     place(&mut doc, disc, 32.0, 20.0);
-    let instance = ops::duplicate_linked(&mut doc, rectangle).expect("an instance");
+    let instance =
+        ops::duplicate_linked(&mut doc, &[rectangle], Vector::ZERO).expect("an instance")[0].copy;
     set(
         &mut doc,
         instance,

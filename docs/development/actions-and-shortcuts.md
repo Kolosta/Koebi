@@ -236,8 +236,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   which picking never finds; dots at their origins, dashed lines to their parents, and the
   dashed bounds of groups and instances.
 
-Object mode's operations (`operations/object.rs`); what selects many objects at once leaves
-those hidden or locked by their collections (`ops::selectable`):
+Object mode's operations (`operations/object.rs`, `operations/object/copies.rs`); what selects
+many objects at once leaves those hidden or locked by their collections (`ops::selectable`):
 
 | Key | Action | Does |
 |---|---|---|
@@ -246,7 +246,23 @@ those hidden or locked by their collections (`ops::selectable`):
 | Ctrl+I | Invert Selection | the objects not selected; those selected are not, and none is active |
 | Shift+G | Select Grouped ▸ | adds the objects related to the active one (below) |
 | Ctrl+J | Join | the paths of the selected path objects put into the active one's, where they lie (`koebi_geom::Path::append`, junctions kept apart), their selected points still selected, the objects deleted: one step; objects of another geometry stay as they are |
+| Ctrl+C | Copy | keeps the selected objects in the session's clipboard, with all that draws them (`koebi_doc::ops::copy_objects`): no step |
+| Ctrl+X | Cut | copies them, then deletes them: one step |
+| Ctrl+V | Paste | copies of those on the active page, above all it holds (`koebi_doc::ops::paste_objects`, below) |
+| Ctrl+D | Duplicate | copies the selected objects 5 mm right and down, each just above its original (`koebi_doc::ops::duplicate`) |
+| Shift+D, Alt+D | Duplicate & Move, Duplicate Linked & Move | copies them, whole or linked, and moves the copies as G does ([Transforms](#transforms)) |
 | X, Delete | Delete | the selected objects with what only they use (`koebi_doc::ops::delete`); their children stay where they are |
+
+**Copies** (`koebi_doc::ops::copies`) come with the nodes that draw them: geometry, paints, and
+for a group every member; links among them are their own, so that a child copied with its parent
+follows the copy of its parent. What an object took of one left out (its parent, an instance's
+source, a color two paints share), its copy still takes. Linked copies are instances, which show
+what becomes of their source. The copies become the selection, the active object's active.
+
+**A paste** puts copies where the objects lay on their own page, a step (5 mm) further for each
+copy that still lies there: after a cut, exactly where they were. An object whose parent or group
+is gone stays where it was in the world. In a document opened since, copies bring along what they
+took of nodes left out, an instance's source or a pattern's motif, in no stack of its own.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,
@@ -276,6 +292,9 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
 - **X, Y** keep a move or a scale to an axis, pressed again to free it; **Shift** slows the
   pointer to a tenth; the left button or Enter confirm as one step, Escape or the right button
   cancel exactly.
+- **Copies:** Shift+D and Alt+D duplicate the selected objects first and move the copies, in one
+  step named after both; Escape takes the copies back, and the redo panel moves them again
+  (`transform::Added`). The Shift of Shift+D slows nothing until it is pressed again.
 - **Guides:** a cross at the pivot, the axis across the canvas, a dashed line to the pointer
   for rotations and scales, outlined to show on light pages; the pointer wraps and shows the
   move, rotate or scale glyph.

@@ -1,0 +1,604 @@
+//! Copies of objects: beside them in their stacks, whole or linked to them, or kept aside to
+//! paste.
+//!
+//! - **A copied object** comes with the nodes that draw it: its geometry chain and its paints,
+//!   for a group its stack and every member. What other nodes give those (a color two paints
+//!   share, a size a value drives) is still taken of them.
+//! - **Links among the copies** are their own: a child copied with its parent follows the copy
+//!   of its parent, an instance copied with its source shows the copy. What they took of an
+//!   object left out, its parent or an instance's source, they still take of it.
+//! - **Linked**, a path object gives an instance of it, an instance another of the same source,
+//!   and a group a group of linked copies.
+//! - **Copies move as one:** shifted, each does that no other copy carries, its parent or its
+//!   group.
+//! - **Kept aside** ([`CopiedObjects`]), copies outlive the objects, and their document: they
+//!   hold all that draws them, down to the objects that feed them without being copied (an
+//!   instance's source, a pattern's motif). Pasted where those are still, they are linked to
+//!   them; elsewhere the kept ones come along, in no stack of their own.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use koebi_geom::{Affine, Point, Vector};
+
+use super::{
+    Document, Edit, MergeEntry, NodeId, OpError, SocketRef, SocketValue, edit_collection,
+    instance_object, is_kind, keep_world, link, merge, page, page_bounds, page_stack, pages,
+    path_object, placement, set_input, set_local, set_parent_inverse, stack_entry, transaction,
+    transforms,
+};
+use crate::collection::CollectionId;
+use crate::graph::{Graph, Link, Node};
+use crate::value::SocketType;
+
+/// How far from what lies under it a copy is put for both to show, in the world.
+pub const COPY_STEP: Vector = Vector::new(5.0, 5.0);
+
+/// An object copied, with its copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ObjectCopy {
+    /// The object.
+    pub of: NodeId,
+    /// Its copy.
+    pub copy: NodeId,
+}
+
+/// Duplicates `objects` (Ctrl+D, Shift+D), `shift` away in the world: each copy enters its
+/// original's stack just above it, and its collections. Those a group among them holds are
+/// copied with it. Returns each of the others with its copy, bottom first.
+///
+/// # Errors
+///
+/// When one of them is not an object, or is not in one stack, or an edit fails.
+pub fn duplicate(
+    doc: &mut Document,
+    objects: &[NodeId],
+    shift: Vector,
+) -> Result<Vec<ObjectCopy>, OpError> {
+    let copied = Copied::take(doc, objects, Depth::Own)?;
+    transaction(doc, "Duplicate", |doc| copied.place_above(doc, shift))
+}
+
+/// Duplicates `objects` linked (Alt+D), as [`duplicate`] does: path objects as instances of
+/// them, which show what becomes of them.
+///
+/// # Errors
+///
+/// When one of them is not an object, or is not in one stack, or an edit fails.
+pub fn duplicate_linked(
+    doc: &mut Document,
+    objects: &[NodeId],
+    shift: Vector,
+) -> Result<Vec<ObjectCopy>, OpError> {
+    let copied = Copied::take(doc, objects, Depth::Linked)?;
+    transaction(doc, "Duplicate linked", |doc| {
+        copied.place_above(doc, shift)
+    })
+}
+
+/// Objects kept aside, to paste ([`paste_objects`]): with all that draws them, as they were.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CopiedObjects {
+    copied: Copied,
+    /// Where the page of the first one was.
+    page: Vector,
+    /// The first one and its copies pasted so far, in the document they were copied from or
+    /// pasted into last: where one still lies, the next paste goes a step further.
+    lying: Vec<NodeId>,
+    /// Whether the document is the one they were copied from: what they took of nodes left out
+    /// is taken of those there.
+    at_home: bool,
+}
+
+/// Keeps `objects` aside (Ctrl+C), those a group among them holds with it; `None` when there
+/// are none.
+///
+/// # Errors
+///
+/// When one of them is not an object.
+pub fn copy_objects(doc: &Document, objects: &[NodeId]) -> Result<Option<CopiedObjects>, OpError> {
+    let copied = Copied::take(doc, objects, Depth::All)?;
+    let Some(&first) = copied.tops.first() else {
+        return Ok(None);
+    };
+    let page = page_of(doc.graph(), first)
+        .and_then(|page| page_bounds(doc, page))
+        .map_or(Vector::ZERO, |(position, _)| position);
+    Ok(Some(CopiedObjects {
+        copied,
+        page,
+        lying: vec![first],
+        at_home: true,
+    }))
+}
+
+/// Pastes `copied` on `page` (Ctrl+V), above all its stack holds: where they lay on their own
+/// page, or a step further for each copy lying there ([`COPY_STEP`]). In the document they were
+/// copied from, each enters the collections it was in. Returns each object with its copy,
+/// bottom first.
+///
+/// # Errors
+///
+/// When `page` is not a page with a stack, or an edit fails.
+pub fn paste_objects(
+    doc: &mut Document,
+    copied: &mut CopiedObjects,
+    page: NodeId,
+) -> Result<Vec<ObjectCopy>, OpError> {
+    let stack = page_stack(doc, page).ok_or(OpError::Customized("the page has no stack"))?;
+    let (position, _) = page_bounds(doc, page).ok_or(OpError::WrongKind(page))?;
+    let shift = copied.free(doc, position - copied.page);
+    let (taken, at_home) = (&copied.copied, copied.at_home);
+    let pasted = transaction(doc, "Paste", |doc| {
+        let copies = taken.insert(doc, at_home)?;
+        for &top in &taken.tops {
+            let layer = layer_of(doc.graph(), copy_of(&copies, top)?)?;
+            let entry = taken.entries.get(&top).copied();
+            let to = SocketRef::new(stack, merge::LAYERS.index());
+            link(doc, layer, to, None, Some(entry.unwrap_or_default()))?;
+        }
+        taken.settle(doc, &copies, shift)?;
+        taken.pairs(&copies)
+    })?;
+    copied.lying.extend(pasted.first().map(|first| first.copy));
+    Ok(pasted)
+}
+
+impl CopiedObjects {
+    /// Leaves their document for another: what they took of nodes left out they bring, and they
+    /// are in no collection.
+    pub(crate) fn leave(&mut self) {
+        self.at_home = false;
+        self.lying.clear();
+        for object in &mut self.copied.objects {
+            object.collections.clear();
+        }
+    }
+
+    /// `shift` and as many steps as it takes for the first one not to come over a copy.
+    fn free(&self, doc: &Document, shift: Vector) -> Vector {
+        let Some(first) = self
+            .copied
+            .objects
+            .iter()
+            .find(|object| self.copied.tops.first() == Some(&object.id))
+        else {
+            return shift;
+        };
+        let graph = doc.graph();
+        let lying: Vec<Affine> = self
+            .lying
+            .iter()
+            .filter(|&&copy| transforms::stack_of(graph, copy).is_some())
+            .map(|&copy| transforms::world(graph, copy))
+            .collect();
+        let mut shift = shift;
+        // Each step leaves one more copy behind.
+        for _ in 0..lying.len() {
+            let place = Affine::translate(shift) * first.world;
+            if !lying.iter().any(|&world| same_place(world, place)) {
+                break;
+            }
+            shift += COPY_STEP;
+        }
+        shift
+    }
+}
+
+/// Whether two objects' worlds are one, to what a page can show.
+fn same_place(a: Affine, b: Affine) -> bool {
+    transforms::close(a, b, 1e-6)
+}
+
+/// What of an object is copied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Depth {
+    /// Its geometry and its paints, or its members.
+    Own,
+    /// Its place alone, when it is a path object: its copy shows it.
+    Linked,
+    /// Its geometry and its paints, or its members, and all that feeds them.
+    All,
+}
+
+/// Objects taken as they are, with the nodes that draw them.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Copied {
+    nodes: Vec<CopiedNode>,
+    /// The links into them, in each input's order.
+    links: Vec<CopiedLink>,
+    /// Every object copied.
+    objects: Vec<CopiedObject>,
+    /// Those no group among them holds, bottom first.
+    tops: Vec<NodeId>,
+    /// How those composite in their stack.
+    entries: BTreeMap<NodeId, MergeEntry>,
+}
+
+/// A node taken, with its own id.
+#[derive(Clone, Debug, PartialEq)]
+struct CopiedNode {
+    node: Node,
+    /// Whether a copy of an object always has a copy of it; else it feeds one, which takes
+    /// what the node itself gives while there is one.
+    own: bool,
+}
+
+/// A link into a node taken.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct CopiedLink {
+    from: SocketRef,
+    to: SocketRef,
+    /// How it composites, into a Merge.
+    entry: Option<MergeEntry>,
+    /// Whether it comes from the node taken rather than from its copy.
+    original: bool,
+}
+
+/// An object copied.
+#[derive(Clone, Debug, PartialEq)]
+struct CopiedObject {
+    id: NodeId,
+    /// Whether another one carries it: its parent, or its group.
+    carried: bool,
+    /// Where it was.
+    world: Affine,
+    /// The collections it was in.
+    collections: Vec<CollectionId>,
+}
+
+impl Copied {
+    /// Takes `objects` of `doc`, to `depth`.
+    fn take(doc: &Document, objects: &[NodeId], depth: Depth) -> Result<Self, OpError> {
+        let graph = doc.graph();
+        if let Some(&other) = objects
+            .iter()
+            .find(|&&object| placement(graph, object).is_none())
+        {
+            return Err(OpError::WrongKind(other));
+        }
+        let asked: BTreeSet<NodeId> = objects.iter().copied().collect();
+        let order: Vec<NodeId> = pages(doc).collect();
+        let mut tops: Vec<(Vec<usize>, NodeId)> = asked
+            .iter()
+            .filter(|&&object| !groups(graph, object).any(|group| asked.contains(&group)))
+            .map(|&object| (place_in(graph, &order, object), object))
+            .collect();
+        tops.sort();
+        let tops: Vec<NodeId> = tops.into_iter().map(|(_, object)| object).collect();
+        let linked = depth == Depth::Linked;
+        let own = upstream(graph, &tops, |link| {
+            !(linked && draws(graph, link.to)) && comes_along(graph, link)
+        });
+        let all = if depth == Depth::All {
+            let own: Vec<NodeId> = own.iter().copied().collect();
+            upstream(graph, &own, |link| !is_parent(graph, link.to))
+        } else {
+            own.clone()
+        };
+        // Who carries whom, worked out once for all.
+        let above = transforms::hierarchy(graph);
+        Ok(Self {
+            nodes: all
+                .iter()
+                .filter_map(|&id| graph.node(id))
+                .map(|node| CopiedNode {
+                    node: if linked {
+                        instanced(node)
+                    } else {
+                        node.clone()
+                    },
+                    own: own.contains(&node.id()),
+                })
+                .collect(),
+            links: all
+                .iter()
+                .flat_map(|&id| links_into(graph, id, &own, linked))
+                .collect(),
+            objects: own
+                .iter()
+                .filter(|&&id| placement(graph, id).is_some())
+                .map(|&id| CopiedObject {
+                    id,
+                    carried: above.get(&id).is_some_and(|up| own.contains(up)),
+                    world: transforms::world(graph, id),
+                    collections: doc.collections().of(id).map(|c| c.id).collect(),
+                })
+                .collect(),
+            entries: tops
+                .iter()
+                .filter_map(|&top| {
+                    let (entry, _) = stack_entry(doc, top).ok()?;
+                    Some((top, graph.merge_entry(entry)?))
+                })
+                .collect(),
+            tops,
+        })
+    }
+
+    /// Adds copies to `doc`, linked among themselves and, `at_home`, to what the document holds
+    /// of what was left out; returns each copy by the id of what it copies.
+    fn insert(
+        &self,
+        doc: &mut Document,
+        at_home: bool,
+    ) -> Result<BTreeMap<NodeId, NodeId>, OpError> {
+        let mut copies = BTreeMap::new();
+        for CopiedNode { node, own } in &self.nodes {
+            if !own && at_home && doc.graph().node(node.id()).is_some() {
+                continue;
+            }
+            let copy = doc.graph_mut().copy_node(node);
+            copies.insert(node.id(), copy.id());
+            doc.apply(Edit::AddNode(Box::new(copy)))?;
+        }
+        for copied in &self.links {
+            let Some(&to) = copies.get(&copied.to.node) else {
+                continue;
+            };
+            let copy = copies
+                .get(&copied.from.node)
+                .filter(|_| !copied.original)
+                .copied();
+            let here = at_home && doc.graph().node(copied.from.node).is_some();
+            let Some(from) = copy.or(here.then_some(copied.from.node)) else {
+                continue;
+            };
+            link(
+                doc,
+                SocketRef::new(from, copied.from.index),
+                SocketRef::new(to, copied.to.index),
+                None,
+                copied.entry,
+            )?;
+        }
+        Ok(copies)
+    }
+
+    /// Adds copies to the document they were taken of, each just above its original, `shift`
+    /// away.
+    fn place_above(&self, doc: &mut Document, shift: Vector) -> Result<Vec<ObjectCopy>, OpError> {
+        let copies = self.insert(doc, true)?;
+        for &top in &self.tops {
+            let (entry_id, stack) = stack_entry(doc, top)?;
+            let position = doc.graph().position_of(entry_id).unwrap_or(0);
+            let entry = doc.graph().merge_entry(entry_id);
+            let layer = layer_of(doc.graph(), copy_of(&copies, top)?)?;
+            let to = SocketRef::new(stack, merge::LAYERS.index());
+            link(doc, layer, to, Some(position + 1), entry)?;
+        }
+        self.settle(doc, &copies, shift)?;
+        self.pairs(&copies)
+    }
+
+    /// Puts `copies`, in their stacks, in the collections the objects were in and where they
+    /// were, `shift` away.
+    fn settle(
+        &self,
+        doc: &mut Document,
+        copies: &BTreeMap<NodeId, NodeId>,
+        shift: Vector,
+    ) -> Result<(), OpError> {
+        for object in &self.objects {
+            let copy = copy_of(copies, object.id)?;
+            for &collection in &object.collections {
+                // Gone since, for copies kept aside.
+                if doc.collections().get(collection).is_some() {
+                    edit_collection(doc, collection, |c| {
+                        c.members.insert(copy);
+                    })?;
+                }
+            }
+        }
+        // The others go with what carries them.
+        for object in self.objects.iter().filter(|object| !object.carried) {
+            let copy = copy_of(copies, object.id)?;
+            if same_place(transforms::world(doc.graph(), copy), object.world) {
+                move_by(doc, copy, shift)?;
+            } else {
+                // What it lay under is gone, or lies elsewhere.
+                put_at(doc, copy, Affine::translate(shift) * object.world)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The objects no group among them holds, each with its copy.
+    fn pairs(&self, copies: &BTreeMap<NodeId, NodeId>) -> Result<Vec<ObjectCopy>, OpError> {
+        self.tops
+            .iter()
+            .map(|&of| copy_of(copies, of).map(|copy| ObjectCopy { of, copy }))
+            .collect()
+    }
+}
+
+/// The copy of `node` among `copies`.
+fn copy_of(copies: &BTreeMap<NodeId, NodeId>, node: NodeId) -> Result<NodeId, OpError> {
+    copies.get(&node).copied().ok_or(OpError::NoNode(node))
+}
+
+/// The layer output of `object`.
+fn layer_of(graph: &Graph, object: NodeId) -> Result<SocketRef, OpError> {
+    let sockets = placement(graph, object).ok_or(OpError::WrongKind(object))?;
+    Ok(SocketRef::new(object, sockets.layer))
+}
+
+/// Moves `object` by `shift` in the world.
+fn move_by(doc: &mut Document, object: NodeId, shift: Vector) -> Result<(), OpError> {
+    if shift == Vector::ZERO {
+        return Ok(());
+    }
+    let graph = doc.graph();
+    let sockets = placement(graph, object).ok_or(OpError::WrongKind(object))?;
+    let local = transforms::local(graph, object).ok_or(OpError::WrongKind(object))?;
+    let inward = transforms::world_to_location(graph, object).ok_or(OpError::Degenerate)?;
+    let moved = local.location + (inward.apply(shift.to_point()) - Point::ORIGIN);
+    set_input(doc, object, sockets.location, moved.into_value())
+}
+
+/// Puts `object` at `world`, in its location, rotation and scale; what those cannot tell, a
+/// skew, in its parent inverse.
+fn put_at(doc: &mut Document, object: NodeId, world: Affine) -> Result<(), OpError> {
+    set_parent_inverse(doc, object, Affine::IDENTITY)?;
+    let space = transforms::space(doc.graph(), object);
+    let local = space.inverse().ok_or(OpError::Degenerate)? * world;
+    set_local(doc, object, local.decompose().transform)?;
+    if same_place(transforms::world(doc.graph(), object), world) {
+        return Ok(());
+    }
+    keep_world(doc, object, world, space)
+}
+
+/// The nodes of `from`, and those upstream of them along the links that `follow`.
+fn upstream(graph: &Graph, from: &[NodeId], follow: impl Fn(&Link) -> bool) -> BTreeSet<NodeId> {
+    let mut found: BTreeSet<NodeId> = from.iter().copied().collect();
+    let mut next = from.to_vec();
+    while let Some(node) = next.pop() {
+        for link in incoming(graph, node) {
+            if follow(link) && found.insert(link.from.node) {
+                next.push(link.from.node);
+            }
+        }
+    }
+    found
+}
+
+/// The links into `node`, input after input, each input's in order.
+fn incoming(graph: &Graph, node: NodeId) -> impl Iterator<Item = &Link> {
+    let inputs = graph.node(node).map_or(0, |node| node.kind().input_count());
+    (0..inputs)
+        .flat_map(move |index| graph.links_into(SocketRef::new(node, index)))
+        .filter_map(|&id| graph.link_of(id))
+}
+
+/// The links into `node` as its copy has them, `own` the nodes copied. `linked`, a path
+/// object's copy is an instance of it.
+fn links_into<'a>(
+    graph: &'a Graph,
+    node: NodeId,
+    own: &'a BTreeSet<NodeId>,
+    linked: bool,
+) -> impl Iterator<Item = CopiedLink> + 'a {
+    let instance = linked && is_path(graph, node);
+    let source = instance.then(|| CopiedLink {
+        from: SocketRef::new(node, path_object::LOCAL_LAYER.index()),
+        to: SocketRef::new(node, instance_object::SOURCE.index()),
+        entry: None,
+        original: true,
+    });
+    let placed = incoming(graph, node)
+        .filter(move |link| !(instance && draws(graph, link.to)))
+        .map(move |link| {
+            let (mut from, mut to, mut original) = (link.from, link.to, false);
+            if instance {
+                to.index = instance_input(to.index);
+            }
+            if linked && own.contains(&from.node) && is_path(graph, from.node) {
+                // An instance gives its layer and its place; its geometry is its source's.
+                if from.index == path_object::WORLD.index() {
+                    from.index = instance_object::WORLD.index();
+                } else if from.index != path_object::LAYER.index() {
+                    original = true;
+                }
+            }
+            CopiedLink {
+                from,
+                to,
+                entry: graph.merge_entry(link.id),
+                original,
+            }
+        });
+    source.into_iter().chain(placed)
+}
+
+/// The input of an instance that is input `index` of a path object: both have the same ones
+/// after their own.
+const fn instance_input(index: usize) -> usize {
+    index - path_object::LOCATION.index() + instance_object::LOCATION.index()
+}
+
+/// `node`, or an instance placed as it is when it is a path object.
+fn instanced(node: &Node) -> Node {
+    if node.kind().id() != path_object::KIND.id {
+        return node.clone();
+    }
+    let shared = path_object::LOCATION.index()..=path_object::VISIBLE.index();
+    node.as_kind(
+        instance_object::KIND,
+        shared.map(|index| (index, instance_input(index))),
+    )
+}
+
+fn is_path(graph: &Graph, node: NodeId) -> bool {
+    is_kind(graph, node, path_object::KIND.id)
+}
+
+/// Whether input `to` feeds what a path object draws, rather than its place.
+fn draws(graph: &Graph, to: SocketRef) -> bool {
+    let drawing = [path_object::GEOMETRY.index(), path_object::PAINTS.index()];
+    drawing.contains(&to.index) && is_path(graph, to.node)
+}
+
+/// Whether input `to` is an object's parent.
+fn is_parent(graph: &Graph, to: SocketRef) -> bool {
+    placement(graph, to.node).is_some_and(|sockets| sockets.parent == to.index)
+}
+
+/// Whether the node `link` comes from is copied with the one it goes to: a geometry, a paint, a
+/// coverage or a layer made for it, and the members of a group. Values, and what an object gives
+/// another, stay theirs.
+fn comes_along(graph: &Graph, link: &Link) -> bool {
+    let from = link.from.node;
+    if let Some(sockets) = placement(graph, from) {
+        return link.from.index == sockets.layer && placement(graph, link.to.node).is_none();
+    }
+    let output = graph
+        .node(from)
+        .and_then(|node| node.kind().output(link.from.index));
+    matches!(
+        output,
+        Some(SocketType::Geometry | SocketType::Paint | SocketType::Coverage | SocketType::Layer)
+    )
+}
+
+/// The groups that hold `object`, nearest first.
+fn groups(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    let mut seen = BTreeSet::from([object]);
+    core::iter::successors(Some(object), move |&current| {
+        transforms::group_of(graph, current).filter(|group| seen.insert(*group))
+    })
+    .skip(1)
+}
+
+/// The page whose stack holds `object`, within groups or not.
+fn page_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
+    let outermost = groups(graph, object).last().unwrap_or(object);
+    let stack = transforms::stack_of(graph, outermost)?;
+    graph
+        .links_from(SocketRef::new(stack, merge::LAYER.index()))
+        .map(|link| link.to.node)
+        .find(|&page| is_kind(graph, page, page::KIND.id))
+}
+
+/// Where `object` draws among all: its page's place in `pages`, then those of the groups that
+/// hold it in their stacks, from the outermost, then its own.
+fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Vec<usize> {
+    let mut places: Vec<usize> = core::iter::once(object)
+        .chain(groups(graph, object))
+        .filter_map(|held| {
+            let sockets = placement(graph, held)?;
+            graph
+                .links_from(SocketRef::new(held, sockets.layer))
+                .find(|link| is_kind(graph, link.to.node, merge::KIND.id))
+                .and_then(|link| graph.position_of(link.id))
+        })
+        .collect();
+    let page = page_of(graph, object);
+    places.push(
+        pages
+            .iter()
+            .position(|&held| Some(held) == page)
+            .unwrap_or(pages.len()),
+    );
+    places.reverse();
+    places
+}
