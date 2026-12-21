@@ -155,7 +155,8 @@ fn ctrl_d_and_ctrl_v_put_copies_a_step_further_and_ctrl_x_leaves_none() {
     assert_eq!(selection.objects().len(), 2);
     let copy = selection.active().unwrap();
     assert!(same_point(origin(&harness, copy), start + COPY_STEP));
-    // Copied, then pasted twice: each a step further than the last, beside the duplicate.
+    // Copied, then pasted twice: each a step further than the last copy pasted, the first over
+    // the duplicate (a paste steps away from its own copies only).
     select(&mut harness, &[rectangle]);
     chord(&mut harness, PRIMARY, Key::C);
     for step in [1.0, 2.0] {
@@ -178,4 +179,32 @@ fn ctrl_d_and_ctrl_v_put_copies_a_step_further_and_ctrl_x_leaves_none() {
     let pasted = only(&harness);
     assert!(same_point(origin(&harness, pasted), place));
     assert_eq!(steps(&harness, 2), ["Cut", "Paste"]);
+}
+
+/// Review of #312: the copies of Shift+D snapped by the pivot alone, the pages drawn before them
+/// showing none of their points.
+#[test]
+fn the_copies_of_shift_d_snap_by_their_corners_onto_their_originals() {
+    use koebi_doc::session::SnapTargets;
+
+    let (mut harness, [_, _, rectangle]) = edited(Vec2::new(800.0, 600.0));
+    select(&mut harness, &[rectangle]);
+    let snapping = &mut harness.session.context_mut().snapping;
+    snapping.enabled = true;
+    snapping.targets = SnapTargets::VERTEX;
+    harness.frame();
+    let bounds = super::shape_bounds(&mut harness, rectangle);
+    let start = origin(&harness, rectangle);
+    // The copy's left corners brought a few pixels off the original's right ones.
+    let across = Vector::new(bounds.width(), 0.0);
+    let off = harness.view.to_screen_f32(harness.area(), FROM + across) + Vec2::new(3.0, -2.0);
+    let to = harness.under(off);
+    duplicate(&mut harness, Modifiers::LEFT_SHIFT, FROM, to);
+    let copy = only(&harness);
+    assert!(
+        same_point(origin(&harness, copy), start + across),
+        "{:?} is not {:?}",
+        origin(&harness, copy),
+        start + across
+    );
 }

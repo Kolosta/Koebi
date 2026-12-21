@@ -386,6 +386,13 @@ fn copies_need_a_selection_and_a_paste_something_copied() {
     session.replace(other);
     assert_eq!(run(PASTE.id, &mut session), Some(Outcome::Done(None)));
     assert_eq!(session.selection().objects().len(), 2);
+    // Edit mode and Line Mark mode copy and paste what they edit, not objects.
+    for mode in [Mode::Edit, Mode::LineMark] {
+        session.set_mode(mode).unwrap();
+        for action in [&COPY, &CUT, &PASTE, &DUPLICATE] {
+            assert!(!can(action, &session), "{} in {mode:?}", action.id);
+        }
+    }
 }
 
 /// Asserts `got` is `want` but for rounding.

@@ -176,8 +176,12 @@ impl HeldPath {
 /// What a gesture holds.
 #[derive(Clone, Debug, PartialEq)]
 enum Holding {
-    /// Objects.
-    Objects(Vec<HeldObject>),
+    /// Objects, and when they are copies the gesture added (Shift+D, Alt+D), the objects they
+    /// copy: what the pages drawn before show of them.
+    Objects {
+        objects: Vec<HeldObject>,
+        copied: Vec<NodeId>,
+    },
     /// The selected points and handles of paths, and where they lay in the world.
     Elements {
         paths: Vec<HeldPath>,
@@ -237,12 +241,18 @@ impl Gesture {
         let gesture = session
             .gesture(owner)
             .and_then(|document| match added {
-                Added::Point(extrude) => extruded(document, extrude),
+                Added::Point(extrude) => Some((extruded(document, extrude)?, Vec::new())),
                 Added::Copies => copied(document, ops::duplicate),
                 Added::LinkedCopies => copied(document, ops::duplicate_linked),
             })
-            .filter(|selection| session.select(owner, selection.clone()).is_ok())
-            .and_then(|_| Self::hold(session, owner, bounds, began));
+            .filter(|(selection, _)| session.select(owner, selection.clone()).is_ok())
+            .and_then(|(_, copied)| {
+                let mut gesture = Self::hold(session, owner, bounds, began)?;
+                if let Holding::Objects { copied: held, .. } = &mut gesture.holding {
+                    *held = copied;
+                }
+                Some(gesture)
+            });
         if gesture.is_none() {
             session.cancel(owner);
         }
@@ -272,7 +282,10 @@ impl Gesture {
                 let median = mean(&origins)?;
                 let active = active_origin(session);
                 (
-                    Holding::Objects(objects),
+                    Holding::Objects {
+                        objects,
+                        copied: Vec::new(),
+                    },
                     median,
                     bounds.unwrap_or(median),
                     active,
@@ -352,7 +365,7 @@ impl Gesture {
     /// one held so; or its path's parts are held.
     pub(crate) fn moves(&self, graph: &Graph, object: NodeId) -> bool {
         match &self.holding {
-            Holding::Objects(objects) => {
+            Holding::Objects { objects, .. } => {
                 // An object whose location is locked stays, and so does what lies under it.
                 let moving = |id: NodeId| {
                     objects
@@ -370,7 +383,15 @@ impl Gesture {
     pub(crate) fn snapper(&self, pages: &[Arc<Program>], graph: &Graph) -> Snapper {
         let moves = |object| self.moves(graph, object);
         match &self.holding {
-            Holding::Objects(_) => Snapper::new(pages, &moves),
+            // Copies lie over their objects, which the pages drawn before them show: those
+            // points move, and the objects stay to land on.
+            Holding::Objects { copied, .. } if !copied.is_empty() => {
+                let copied = |object: NodeId| copied.contains(&object);
+                let shows_a_copy =
+                    |object| copied(object) || transforms::ancestors(graph, object).any(copied);
+                Snapper::of_copies(pages, &shows_a_copy)
+            }
+            Holding::Objects { .. } => Snapper::new(pages, &moves),
             Holding::Elements { paths, points } => {
                 // The points that stay: neither held, nor carried by a junction held.
                 let mut still = Vec::new();
@@ -427,7 +448,7 @@ impl Gesture {
             Center::Individual => own,
         };
         match &self.holding {
-            Holding::Objects(objects) => {
+            Holding::Objects { objects, .. } => {
                 for held in objects {
                     let result = match change {
                         Change::Move(_) if held.locks.location => Ok(()),
@@ -755,8 +776,9 @@ fn extruded(document: &mut Document, extrude: Extrude) -> Option<Selection> {
 /// How objects are copied: whole ([`ops::duplicate`]) or linked ([`ops::duplicate_linked`]).
 type Duplicate = fn(&mut Document, &[NodeId], Vector) -> Result<Vec<ObjectCopy>, OpError>;
 
-/// Copies the selected objects in place by `duplicate`: the selection, the copies alone.
-fn copied(document: &mut Document, duplicate: Duplicate) -> Option<Selection> {
+/// Copies the selected objects in place by `duplicate`: the selection, the copies alone, and
+/// the objects copied.
+fn copied(document: &mut Document, duplicate: Duplicate) -> Option<(Selection, Vec<NodeId>)> {
     let graph = document.graph();
     let objects = document.selection().objects().iter().copied();
     let objects: Vec<NodeId> = objects.filter(|&o| graph.node(o).is_some()).collect();
@@ -765,7 +787,7 @@ fn copied(document: &mut Document, duplicate: Duplicate) -> Option<Selection> {
         .ok()?;
     let mut selection = document.selection().clone();
     selection.select_copies(&copies);
-    Some(selection)
+    Some((selection, copies.iter().map(|copy| copy.of).collect()))
 }
 
 /// Does `change` again in place of the last step, as `owner`'s gesture named `label` with the
@@ -843,6 +865,34 @@ mod tests {
     }
 
     #[test]
+    fn copies_are_added_by_a_gesture_that_can_begin_only() {
+        let (mut session, parent, _, other) = session();
+        // Nothing selected: nothing added, no step.
+        assert!(Gesture::adding(&mut session, OWNER, Added::Copies, None).is_none());
+        assert_eq!(session.document().undo_labels().count(), 0);
+        assert_eq!(session.owner(), None);
+        // Another editor's gesture in progress: the same.
+        select(&mut session, &[parent, other]);
+        let nodes = session.document().graph().nodes().count();
+        let moving = Gesture::begin(&mut session, Owner(9), "Move", None).expect("a move");
+        assert!(Gesture::adding(&mut session, OWNER, Added::LinkedCopies, None).is_none());
+        assert_eq!(session.owner(), Some(Owner(9)));
+        assert_eq!(session.document().graph().nodes().count(), nodes);
+        assert!(!moving.commit(&mut session));
+        // Free, the copies are held, and they snap by their objects' points.
+        let copies =
+            Gesture::adding(&mut session, OWNER, Added::Copies, None).expect("copies held");
+        assert!(
+            matches!(&copies.holding, Holding::Objects { copied, .. } if *copied == [parent, other])
+        );
+        assert!(copies.commit(&mut session));
+        assert_eq!(
+            session.document().undo_labels().last(),
+            Some("Duplicate & Move")
+        );
+    }
+
+    #[test]
     fn a_move_follows_the_motion_from_its_start_and_is_one_step() {
         let (mut session, parent, child, other) = session();
         select(&mut session, &[parent, child, other]);
@@ -850,7 +900,7 @@ mod tests {
         let mut moving =
             Gesture::begin(&mut session, OWNER, "Move", None).expect("something moves");
         // The child moves with its parent: it is not moved twice.
-        assert!(matches!(&moving.holding, Holding::Objects(objects) if objects.len() == 2));
+        assert!(matches!(&moving.holding, Holding::Objects { objects, .. } if objects.len() == 2));
         for step in [
             Vector::new(5.0, 0.0),
             Vector::new(12.0, -3.0),

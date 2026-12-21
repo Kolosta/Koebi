@@ -272,6 +272,11 @@ impl Node {
         let name = self.name.clone();
         let mut node = Graph::made(self.id, KindRef::Static(kind), name, self.revision);
         for (from, to) in moved {
+            debug_assert_eq!(
+                self.kind.input(from).map(|(socket, _)| socket),
+                node.kind.input(to).map(|(socket, _)| socket),
+                "inputs moved between kinds have one type",
+            );
             if let (Some(value), Some(input)) = (self.inputs.get(from), node.inputs.get_mut(to)) {
                 input.clone_from(value);
             }

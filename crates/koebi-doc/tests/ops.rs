@@ -535,6 +535,30 @@ fn deleting_takes_the_object_and_what_only_it_uses() {
     assert!(ops::delete(&mut doc, stack).is_err());
 }
 
+/// Review of #312: Keep Transformation dropped what a location, rotation and scale cannot tell:
+/// the skew of a turned child under a parent scaled unevenly since.
+#[test]
+fn clearing_a_parent_keeps_a_skewed_placement() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let parent = ops::add_shape(&mut doc, stack, square.clone()).expect("parent");
+    let child = ops::add_shape(&mut doc, stack, square).expect("child");
+    place(&mut doc, parent, (40.0, 10.0), 0.2, (1.0, 1.0));
+    place(&mut doc, child, (70.0, 30.0), 0.7, (1.0, 2.0));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    place(&mut doc, parent, (40.0, 10.0), 0.2, (3.0, 1.0));
+    let world = transforms::world(doc.graph(), child);
+    ops::clear_parent(&mut doc, child, ClearParent::KeepTransform).expect("cleared");
+    assert_eq!(transforms::parent(doc.graph(), child), None);
+    assert!(close(transforms::world(doc.graph(), child), world, 1e-9));
+    // What a location, rotation and scale tell is in them: the skew alone is left over.
+    let local = transforms::local(doc.graph(), child).expect("an object");
+    let over = transforms::parent_inverse(doc.graph(), child);
+    assert!(close(over * local.to_affine(), world, 1e-9));
+    round_trip(&mut doc);
+}
+
 #[test]
 fn deleting_takes_a_value_it_alone_uses_however_many_times() {
     use koebi_doc::kinds::{color, fill, stroke};

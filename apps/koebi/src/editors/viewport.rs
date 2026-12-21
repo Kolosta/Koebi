@@ -1356,8 +1356,9 @@ fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
 }
 
 /// Starts G, R or S when its key comes with the pointer over the canvas, or E, Shift+D or Alt+D,
-/// which add what they move: a transform owned by this viewport, of the selection, or in Line Mark mode of the selected marks `lines` show.
-/// `maps` go from the area to the document and back.
+/// which add what they move: a transform owned by this viewport, of the selection, or in Line
+/// Mark mode of the selected marks `lines` show. `maps` go from the area to the document and
+/// back.
 fn start_transform(
     ui: &mut Ui<'_>,
     area: Rect,

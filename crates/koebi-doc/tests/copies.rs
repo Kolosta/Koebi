@@ -3,7 +3,7 @@
 
 use koebi_core::LinearRgba;
 use koebi_doc::eval::{Evaluator, Step};
-use koebi_doc::kinds::{color, fill, instance_object, path_object as o};
+use koebi_doc::kinds::{color, fill, group_object as g, instance_object, path_object as o};
 use koebi_doc::ops::{self, COPY_STEP, ObjectCopy, Shape};
 use koebi_doc::transforms::{self, close};
 use koebi_doc::{BlendMode, Document, KindRef, NodeId, Session, SocketRef, Value};
@@ -457,4 +457,161 @@ fn objects_pasted_in_another_document_bring_what_feeds_them() {
         expected,
         1e-9
     ));
+}
+
+/// The objects of kind `kind` in `doc`.
+fn of_kind(doc: &Document, kind: &str) -> Vec<NodeId> {
+    let graph = doc.graph();
+    let nodes = graph.nodes().filter(|node| node.kind().id() == kind);
+    nodes.map(koebi_doc::Node::id).collect()
+}
+
+/// Review of #312: the source an instance brought to another document lay in no page, and Select
+/// All took it; deleting the instance left it there.
+#[test]
+fn a_source_kept_aside_is_not_selected_and_goes_with_its_instance() {
+    let Scene { mut doc, up, .. } = scene();
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    let mut session = Session::new(doc);
+    copy(&mut session, &[instance]);
+    let (document, new) = ops::new_document().unwrap();
+    session.replace(document);
+    let empty = session.document().clone();
+    let pasted = session.paste_objects(new.page).unwrap()[0].copy;
+    let mut document = session.document().clone();
+    let graph = document.graph();
+    let [source] = of_kind(&document, o::KIND.id)[..] else {
+        panic!("one source");
+    };
+    assert_eq!(transforms::page_of(graph, source), None);
+    assert!(!ops::selectable(&document, source));
+    assert_eq!(transforms::page_of(graph, pasted), Some(new.page));
+    assert!(ops::selectable(&document, pasted));
+    // The instance deleted, its source goes, and all that drew it.
+    ops::delete(&mut document, pasted).unwrap();
+    assert_eq!(document.graph(), empty.graph());
+}
+
+/// Review of #312: a paste where the source of an instance still was copied the fill the source
+/// had lost since, which fed nothing.
+#[test]
+fn a_paste_copies_nothing_that_feeds_nothing() {
+    let Scene { mut doc, up, .. } = scene();
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    let mut session = Session::new(doc);
+    copy(&mut session, &[instance]);
+    session
+        .run("Set fill", |document| ops::set_fill(document, up, None))
+        .unwrap();
+    let page = ops::active_page(session.document()).unwrap();
+    let nodes = session.document().graph().nodes().count();
+    let pasted = session.paste_objects(page).unwrap();
+    // The instance alone, showing its source as it is now.
+    assert_eq!(session.document().graph().nodes().count(), nodes + 1);
+    let graph = session.document().graph();
+    let source = graph.links_into(SocketRef::new(
+        pasted[0].copy,
+        instance_object::SOURCE.index(),
+    ));
+    assert_eq!(graph.link_of(source[0]).unwrap().from.node, up);
+}
+
+/// Review of #312: a group parented to its member closes a cycle whose newest link, the
+/// parent's, is the invalid one; its copy made the links in the order of the nodes, and the
+/// copied group's content became the invalid one: it drew nothing.
+#[test]
+fn a_copy_keeps_which_link_of_a_cycle_is_invalid() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).unwrap().stack;
+    let member = square(&mut doc, stack, 10.0, (40.0, 40.0));
+    let group = ops::group(&mut doc, &[member]).unwrap();
+    doc.link(
+        SocketRef::new(group, g::WORLD.index()),
+        SocketRef::new(member, o::PARENT.index()),
+    )
+    .unwrap();
+    let before = shown(&doc, 0).len();
+    assert_eq!(before, 1);
+    let copy = ops::duplicate(&mut doc, &[group], SHIFT).unwrap()[0];
+    assert_eq!(shown(&doc, 0).len(), 2);
+    assert_moved(&doc, copy, SHIFT);
+}
+
+/// Review of #312: objects copied from two pages were pasted with the first one's shift, the
+/// second off the page that held it.
+#[test]
+fn objects_of_two_pages_are_pasted_each_where_it_lay_on_its_own() {
+    let mut doc = Document::new();
+    let first = ops::add_page(&mut doc).unwrap();
+    let second = ops::add_page(&mut doc).unwrap();
+    let apart = Vector::new(297.0 + ops::PAGE_GAP, 0.0);
+    let a = square(&mut doc, first.stack, 10.0, (40.0, 40.0));
+    let b = square(&mut doc, second.stack, 10.0, (apart.x + 60.0, 80.0));
+    let mut session = Session::new(doc);
+    copy(&mut session, &[a, b]);
+    let pasted = session.paste_objects(first.page).unwrap();
+    let document = session.document();
+    assert_eq!(objects_of(document, first.stack).len(), 3);
+    // The first lies there still: a step further, both.
+    assert_moved(document, pasted[0], COPY_STEP);
+    assert_moved(document, pasted[1], COPY_STEP - apart);
+}
+
+/// Review of #312: one object whose space has no inverse (a parent scaled to nothing) made a
+/// whole duplicate fail.
+#[test]
+fn an_object_whose_space_has_no_inverse_is_copied_where_it_is() {
+    let Scene {
+        mut doc, up, down, ..
+    } = scene();
+    set(&mut doc, up, o::SCALE.index(), Vector::new(0.0, 0.0));
+    // With its parent, the child's copy follows the parent's: both move, bottom first.
+    let copies = ops::duplicate(&mut doc, &[down, up], SHIFT).unwrap();
+    assert_eq!(
+        copies.iter().map(|copy| copy.of).collect::<Vec<_>>(),
+        [up, down]
+    );
+    assert_moved(&doc, copies[0], SHIFT);
+    assert_moved(&doc, copies[1], SHIFT);
+    // Alone, it stays where it is.
+    let alone = ops::duplicate(&mut doc, &[down], SHIFT).unwrap()[0];
+    assert!(close(
+        transforms::world(doc.graph(), alone.copy),
+        transforms::world(doc.graph(), down),
+        1e-9
+    ));
+}
+
+#[test]
+fn a_linked_copy_of_a_group_holding_an_instance_shows_it_further() {
+    let Scene {
+        mut doc, stack, up, ..
+    } = scene();
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    let beside = square(&mut doc, stack, 3.0, (150.0, 20.0));
+    let group = ops::group(&mut doc, &[instance, beside]).unwrap();
+    let before = shown(&doc, 0);
+    let copy = ops::duplicate_linked(&mut doc, &[group], SHIFT).unwrap()[0];
+    assert_moved(&doc, copy, SHIFT);
+    let after = shown(&doc, 0);
+    // Two more draws, each as one of the group's shifted.
+    let added: Vec<_> = after
+        .iter()
+        .filter(|look| !before.contains(look))
+        .map(|&(_, place, color)| (place, color))
+        .collect();
+    let held = [instance, beside];
+    let mut expected: Vec<_> = before
+        .iter()
+        .filter(|look| look.0.is_some_and(|object| held.contains(&object)))
+        .map(|&(_, [x, y, width], color)| {
+            #[allow(clippy::cast_possible_truncation, reason = "a small shift")]
+            let [dx, dy] = [SHIFT.x, SHIFT.y].map(|value| (value * 1000.0).round() as i64);
+            ([x + dx, y + dy, width], color)
+        })
+        .collect();
+    let mut added = added;
+    added.sort_by_key(|(place, _)| *place);
+    expected.sort_by_key(|(place, _)| *place);
+    assert_eq!(added, expected);
 }

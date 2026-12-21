@@ -107,6 +107,18 @@ fn link(
     entry: Option<MergeEntry>,
 ) -> Result<LinkId, OpError> {
     let id = doc.graph_mut().new_link_id();
+    link_as(doc, id, from, to, position, entry)
+}
+
+/// [`link`], the link's id given ([`crate::Graph::new_link_id`]).
+fn link_as(
+    doc: &mut Document,
+    id: LinkId,
+    from: SocketRef,
+    to: SocketRef,
+    position: Option<usize>,
+    entry: Option<MergeEntry>,
+) -> Result<LinkId, OpError> {
     let position = position.unwrap_or(usize::MAX);
     doc.apply(Edit::Link(PlacedLink {
         link: Link { id, from, to },
@@ -558,7 +570,8 @@ pub fn type_of(doc: &Document, object: NodeId) -> Option<&str> {
 }
 
 /// Whether `object` can be selected by what selects many objects at once (Select All, Invert):
-/// it is shown, its Visible input on and no collection hiding it, and no collection locks it.
+/// it lies on a page ([`transforms::page_of`]; not an object kept aside to feed others), it is
+/// shown, its Visible input on and no collection hiding it, and no collection locks it.
 #[must_use]
 pub fn selectable(doc: &Document, object: NodeId) -> bool {
     let graph = doc.graph();
@@ -569,7 +582,10 @@ pub fn selectable(doc: &Document, object: NodeId) -> bool {
         .node(object)
         .is_some_and(|node| matches!(node.input(sockets.visible), Some(Value::Bool(false))));
     let collections = doc.collections();
-    !hidden && !collections.hides(object) && !collections.locks(object)
+    !hidden
+        && !collections.hides(object)
+        && !collections.locks(object)
+        && transforms::page_of(graph, object).is_some()
 }
 
 /// The node linked into the geometry of `object`.
@@ -1426,6 +1442,24 @@ pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> 
     })
 }
 
+/// Puts `object` at `world`: in its location, rotation and scale, and what those cannot tell, a
+/// skew, in its parent inverse.
+///
+/// # Errors
+///
+/// [`OpError::Degenerate`] when its space cannot be inverted (a scale of zero up its chain),
+/// and nothing changed; or when an edit fails.
+fn put_at(doc: &mut Document, object: NodeId, world: Affine) -> Result<(), OpError> {
+    let space = transforms::space(doc.graph(), object);
+    let to_space = space.inverse().ok_or(OpError::Degenerate)?;
+    set_parent_inverse(doc, object, Affine::IDENTITY)?;
+    set_local(doc, object, (to_space * world).decompose().transform)?;
+    if transforms::close(transforms::world(doc.graph(), object), world, 1e-9) {
+        return Ok(());
+    }
+    keep_world(doc, object, world, space)
+}
+
 /// Sets `object`'s parent inverse so that its world transform stays `world` in a new `space`.
 fn keep_world(
     doc: &mut Document,
@@ -1547,7 +1581,8 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
 pub enum ClearParent {
     /// The child takes its local transform in its new space (its group's, or none).
     Clear,
-    /// The child keeps its world placement, baked into its location, rotation and scale.
+    /// The child keeps its world placement, baked into its location, rotation and scale; what
+    /// those cannot tell, a skew, stays in its parent inverse.
     KeepTransform,
     /// The parent stays; its inverse goes, so the child moves by its parent's transform.
     Inverse,
@@ -1571,13 +1606,11 @@ pub fn clear_parent(doc: &mut Document, child: NodeId, mode: ClearParent) -> Res
                 doc.apply(Edit::Unlink(id))?;
             }
         }
-        set_parent_inverse(doc, child, Affine::IDENTITY)?;
         if mode == ClearParent::KeepTransform {
-            let space = transforms::space(doc.graph(), child);
-            let local = space.inverse().ok_or(OpError::Degenerate)? * world_before;
-            set_local(doc, child, local.decompose().transform)?;
+            put_at(doc, child, world_before)
+        } else {
+            set_parent_inverse(doc, child, Affine::IDENTITY)
         }
-        Ok(())
     })
 }
 
@@ -1672,7 +1705,8 @@ pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Resul
 /// Deletes `object` (X, Delete), with what only it uses: its geometry chain, its paints and the
 /// values that feed only them, and for a group its stack and every member, deleted the same
 /// way. Its children stay where they are, their parent cleared (Blender's *Keep Transform*);
-/// instances of it lose their source; it leaves its stacks and collections.
+/// instances of it lose their source; it leaves its stacks and collections. Objects kept aside
+/// in no page that only it uses go with it: the source of an instance pasted without its own.
 ///
 /// # Errors
 ///
@@ -1710,7 +1744,7 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         }
         // The object, and every node whose outputs only feed what goes: its own upstream,
         // found up the links into what goes. A node feeding two that go is met again when the
-        // second goes.
+        // second goes. Objects stay, but those kept aside in no page to feed others.
         let graph = doc.graph();
         let mut doomed = std::collections::BTreeSet::from([object]);
         let mut next = vec![object];
@@ -1725,8 +1759,9 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                         .map(|link| link.to.node)
                         .all(|to| doomed.contains(&to))
                 };
+                let kept = || transforms::page_of(graph, source).is_none();
                 if !doomed.contains(&source)
-                    && placement(graph, source).is_none()
+                    && (placement(graph, source).is_none() || kept())
                     && feeds_what_goes()
                 {
                     doomed.insert(source);

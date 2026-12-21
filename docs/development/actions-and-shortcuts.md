@@ -259,10 +259,13 @@ follows the copy of its parent. What an object took of one left out (its parent,
 source, a color two paints share), its copy still takes. Linked copies are instances, which show
 what becomes of their source. The copies become the selection, the active object's active.
 
-**A paste** puts copies where the objects lay on their own page, a step (5 mm) further for each
-copy that still lies there: after a cut, exactly where they were. An object whose parent or group
-is gone stays where it was in the world. In a document opened since, copies bring along what they
-took of nodes left out, an instance's source or a pattern's motif, in no stack of its own.
+**A paste** puts each copy where its object lay on its own page, all a step (5 mm) further for
+each copy of the first still lying there: after a cut, exactly where they were. An object whose
+parent or group is gone stays where it was in the world, and one whose space has no inverse (a
+parent scaled to nothing) where its copy is made. In a document opened since, copies bring along
+what they took of nodes left out, an instance's source or a pattern's motif, in no page's stack:
+Select All passes them over, and they go with the last object using them. Node groups do not go
+to another document yet.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,
@@ -294,7 +297,9 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
   cancel exactly.
 - **Copies:** Shift+D and Alt+D duplicate the selected objects first and move the copies, in one
   step named after both; Escape takes the copies back, and the redo panel moves them again
-  (`transform::Added`). The Shift of Shift+D slows nothing until it is pressed again.
+  (`transform::Added`). The copies move as G moves a selection (a member whose parent lies
+  outside follows that parent), and snap by the points of their objects, which stay targets.
+  The Shift of Shift+D slows nothing until it is pressed again.
 - **Guides:** a cross at the pivot, the axis across the canvas, a dashed line to the pointer
   for rotations and scales, outlined to show on light pages; the pointer wraps and shows the
   move, rotate or scale glyph.

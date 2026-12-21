@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use koebi_geom::{Affine, Transform, Vector};
 
 use crate::graph::{Graph, KindRef, LinkStatus, NodeId, Settings, SocketRef};
-use crate::kinds::{group_object, instance_object, merge, path_object};
+use crate::kinds::{group_object, instance_object, merge, page, path_object};
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
 #[derive(Clone, Copy, Debug)]
@@ -189,6 +189,29 @@ pub fn stack_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .links_from(SocketRef::new(object, sockets.layer))
         .map(|link| link.to.node)
         .find(|stack| is_kind(graph, *stack, merge::KIND.id))
+}
+
+/// The page whose stack holds `object`, directly or through the groups that hold it. `None` for
+/// an object in no page's stack: one kept aside to feed others (an instance's source, a
+/// pattern's motif), or in a loop of groups. Allocates nothing.
+pub fn page_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
+    // A loop of groups is found as Brent finds one, as in [`world`].
+    let (mut held, mut mark, mut steps, mut power) = (object, object, 0_u32, 1_u32);
+    while let Some(group) = group_of(graph, held) {
+        if group == mark {
+            return None;
+        }
+        held = group;
+        steps += 1;
+        if steps == power {
+            (mark, steps, power) = (held, 0, power.saturating_mul(2));
+        }
+    }
+    let stack = stack_of(graph, held)?;
+    graph
+        .links_from(SocketRef::new(stack, merge::LAYER.index()))
+        .map(|link| link.to.node)
+        .find(|&page| is_kind(graph, page, page::KIND.id))
 }
 
 /// The object `object` lies under directly: its parent, else its group. The first of its
