@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::{Affine, Transform, Vector};
 
-use crate::graph::{Graph, KindRef, LinkId, LinkStatus, NodeId, Settings, SocketRef};
+use crate::graph::{Graph, KindRef, LinkStatus, NodeId, Settings, SocketRef};
 use crate::kinds::{group_object, instance_object, merge, path_object};
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
@@ -156,17 +156,8 @@ pub fn locks(graph: &Graph, object: NodeId) -> Locks {
 
 /// The object `object` has as parent: the source of a valid link into its Parent input.
 pub fn parent(graph: &Graph, object: NodeId) -> Option<NodeId> {
-    placement(graph, object)?;
-    parent_within(graph, &graph.statuses(), object)
-}
-
-/// [`parent`], the links' `statuses` worked out already.
-fn parent_within(
-    graph: &Graph,
-    statuses: &BTreeMap<LinkId, LinkStatus>,
-    object: NodeId,
-) -> Option<NodeId> {
     let sockets = placement(graph, object)?;
+    let statuses = graph.statuses();
     graph
         .links_into(SocketRef::new(object, sockets.parent))
         .iter()
@@ -206,28 +197,27 @@ pub fn above(graph: &Graph, object: NodeId) -> Option<NodeId> {
     parent(graph, object).or_else(|| group_of(graph, object))
 }
 
-/// The objects whose parent is `object` ([`parent`]), in the graph's order: the links'
-/// statuses worked out once for all, not once per object.
+/// The objects whose parent is `object` ([`parent`]), in the graph's order: found down the
+/// links from its world transform.
 pub fn children(graph: &Graph, object: NodeId) -> Vec<NodeId> {
-    let statuses = graph.statuses();
-    graph
-        .nodes()
-        .map(crate::Node::id)
-        .filter(|&child| parent_within(graph, &statuses, child) == Some(object))
-        .collect()
+    let Some(sockets) = placement(graph, object) else {
+        return Vec::new();
+    };
+    let linked = graph.links_from(SocketRef::new(object, sockets.world));
+    let mut children: Vec<NodeId> = linked
+        .map(|link| link.to.node)
+        .filter(|&child| parent(graph, child) == Some(object))
+        .collect();
+    children.sort_unstable();
+    children.dedup();
+    children
 }
 
-/// What every object lies under directly ([`above`]), by object: the links' statuses worked
-/// out once for all, not once per object.
+/// What every object lies under directly ([`above`]), by object.
 pub fn hierarchy(graph: &Graph) -> BTreeMap<NodeId, NodeId> {
-    let statuses = graph.statuses();
-    graph
-        .nodes()
-        .filter_map(|node| {
-            let object = node.id();
-            let up = parent_within(graph, &statuses, object).or_else(|| group_of(graph, object))?;
-            Some((object, up))
-        })
+    let objects = graph.nodes().map(crate::Node::id);
+    objects
+        .filter_map(|object| Some((object, above(graph, object)?)))
         .collect()
 }
 
@@ -235,35 +225,44 @@ pub(crate) fn is_kind(graph: &Graph, node: NodeId, id: &str) -> bool {
     graph.node(node).is_some_and(|n| n.kind().id() == id)
 }
 
-/// An object's space: its parent's world transform, else its group's, else the identity.
+/// An object's space: its parent's world transform, else its group's, else the identity
+/// ([`world`]).
 pub fn space(graph: &Graph, object: NodeId) -> Affine {
-    space_within(graph, object, &mut BTreeSet::new())
+    above(graph, object).map_or(Affine::IDENTITY, |up| world(graph, up))
 }
 
-/// An object's world transform: `space × parent_inverse × local`. The identity for a node that
-/// is not an object, or one on a cycle of parents.
+/// An object's world transform: `space × parent_inverse × local`, up the objects it lies
+/// under ([`above`]) to one in no space, or to one whose location, rotation and scale are not
+/// values. The identity for a node that is not an object, or one whose chain loops (a group
+/// parented to one of its members). Allocates nothing.
 pub fn world(graph: &Graph, object: NodeId) -> Affine {
-    world_within(graph, object, &mut BTreeSet::new())
-}
-
-fn world_within(graph: &Graph, object: NodeId, seen: &mut BTreeSet<NodeId>) -> Affine {
-    let Some(local) = local(graph, object) else {
+    let Some(mut world) = placed(graph, object) else {
         return Affine::IDENTITY;
     };
-    if !seen.insert(object) {
-        return Affine::IDENTITY;
+    // A loop is found as Brent finds one: a mark left at each power of two steps, which the
+    // walk meets again once the power exceeds the loop's length.
+    let (mut current, mut mark, mut steps, mut power) = (object, object, 0_u32, 1_u32);
+    while let Some(up) = above(graph, current) {
+        if up == mark {
+            return Affine::IDENTITY;
+        }
+        let Some(placed) = placed(graph, up) else {
+            break;
+        };
+        world = placed * world;
+        current = up;
+        steps += 1;
+        if steps == power {
+            (mark, steps, power) = (current, 0, power.saturating_mul(2));
+        }
     }
-    let world =
-        space_within(graph, object, seen) * parent_inverse(graph, object) * local.to_affine();
-    seen.remove(&object);
     world
 }
 
-fn space_within(graph: &Graph, object: NodeId, seen: &mut BTreeSet<NodeId>) -> Affine {
-    if let Some(parent) = parent(graph, object) {
-        return world_within(graph, parent, seen);
-    }
-    group_of(graph, object).map_or(Affine::IDENTITY, |group| world_within(graph, group, seen))
+/// `parent_inverse × local` of `object`: its world transform in its space. `None` when it is
+/// no object, or its location, rotation or scale is not a value.
+fn placed(graph: &Graph, object: NodeId) -> Option<Affine> {
+    Some(parent_inverse(graph, object) * local(graph, object)?.to_affine())
 }
 
 /// The objects `object` lies under, nearest first: its parent, its parent's parent, or its

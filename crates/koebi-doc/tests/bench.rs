@@ -15,7 +15,7 @@ use koebi_core::LinearRgba;
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{fill, path_object};
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::{Document, Edit, NodeId, SocketRef, Value};
+use koebi_doc::{Document, Edit, NodeId, SocketRef, Value, transforms};
 use koebi_geom::Vector;
 
 /// Runs of each measure, after one to warm up.
@@ -137,6 +137,26 @@ fn baseline() {
         "one object moved, evaluated again",
         moved,
         &format!("{evaluated} outputs computed"),
+    );
+    // Chains of ten parents (issue #336): each object's place, up its chain.
+    for chain in objects.chunks(10) {
+        for pair in chain.windows(2) {
+            ops::parent(&mut doc, pair[1], pair[0]).expect("a parent");
+        }
+    }
+    let graph = doc.graph();
+    let mut far = 0.0;
+    let worlds = measure(|| {
+        far = objects
+            .iter()
+            .map(|&object| transforms::world(graph, object).coefficients[4])
+            .fold(0.0, f64::max);
+    });
+    row(
+        "10 000 objects",
+        "every world transform, in chains of ten parents",
+        worlds,
+        &format!("{far:.0} the farthest"),
     );
     println!("BENCH-END");
 }

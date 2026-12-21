@@ -72,6 +72,46 @@ const PAGES: [(Page, &str); 6] = [
     (Page::Language, "Settings › Language"),
 ];
 
+/// Runs of each operation over many objects, each on a document of its own.
+const OPERATION_RUNS: usize = 5;
+
+/// Object mode's operations over 1 000 selected objects of 10 000 paths (issue #336): each
+/// object's place and parent are looked up, and each object deleted with what only it uses.
+fn operations_over_many_objects() {
+    use koebi_doc::ops::{self, Shape};
+    use koebi_doc::{Selection, Session};
+    use koebi_geom::{Path, Point, Vector};
+
+    use crate::operations::{self, object};
+
+    let (mut document, page) = ops::new_document().expect("a document");
+    let mut selection = Selection::default();
+    for i in 0..10_000_u32 {
+        let at = Point::new(f64::from(i % 100) * 3.0, f64::from(i / 100) * 3.0);
+        let square = Path::rectangle(koebi_geom::Rect::from_origin_size(
+            at,
+            Vector::new(2.0, 2.0),
+        ));
+        let object =
+            ops::add_shape(&mut document, page.stack, Shape::Path(square)).expect("a path object");
+        if i % 10 == 0 {
+            selection.select(object);
+        }
+    }
+    document.select(selection, "Select");
+    document.reset_history();
+    for (action, name) in [(&object::JOIN, "Join"), (&object::DELETE, "Delete")] {
+        let mut times = Vec::with_capacity(OPERATION_RUNS);
+        for _ in 0..OPERATION_RUNS {
+            let mut session = Session::new(document.clone());
+            let start = Instant::now();
+            operations::run(action.id, &mut session).expect("it runs");
+            times.push(start.elapsed());
+        }
+        row("10 000 paths, 1 000 selected", name, &mut times, None);
+    }
+}
+
 /// Builds the scene of the gallery in a window of `size`.
 fn gallery_frame(
     gallery: &mut Gallery,
@@ -193,6 +233,8 @@ fn baseline() {
         &mut times,
         None,
     );
+
+    operations_over_many_objects();
 
     // Text laid out in paragraphs, Latin and Japanese.
     let fonts = Fonts::with_embedded();
