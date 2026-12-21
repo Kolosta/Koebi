@@ -607,10 +607,45 @@ impl Evaluator {
         &self.programs
     }
 
+    /// The bounds of what `object` shows in the world, as the programs draw it: its fills'
+    /// outlines, its strokes' geometry (their widths count the pixels of a view), the regions its
+    /// patterns and instanced fills fill. A group's are its members', an instance's its
+    /// source's where it shows it. `None` when it shows nothing, or is not an object. What it
+    /// evaluates stays in the caches.
+    pub fn bounds(&mut self, doc: &Document, object: NodeId) -> Option<Rect> {
+        let layer = transforms::placement(doc.graph(), object)?.layer;
+        let context = self.sync(doc);
+        match self.pull(&context, object, layer).0 {
+            Out::Layer(layer) => layer_bounds(&layer),
+            _ => None,
+        }
+    }
+
     /// Evaluates `doc` again after a change.
     fn update(&mut self, doc: &Document) {
         let graph = doc.graph();
         let stamp = (graph.clock(), graph.structure());
+        let context = self.sync(doc);
+        self.evaluate(&context);
+        self.stamp = Some((stamp, doc.collections().clone()));
+        // What no output holds any more: outlines of geometry gone, pages removed.
+        self.outlines
+            .forget(|(geometry, _)| Arc::strong_count(geometry) == 1);
+        self.placed
+            .outlines
+            .forget(|(outline, _, _)| Arc::strong_count(outline) == 1);
+        self.generated
+            .layers
+            .forget(|(layer, _)| Arc::strong_count(layer) == 1);
+        let programs = &self.programs;
+        self.pages
+            .retain(|page, _| programs.iter().any(|program| program.page == *page));
+    }
+
+    /// Marks what changed in `doc` since the caches were last brought up to it, to compute
+    /// again; returns the context to evaluate it in.
+    fn sync<'a>(&mut self, doc: &'a Document) -> Context<'a> {
+        let graph = doc.graph();
         // What changed since: nodes of a later revision; links whose status changed with the
         // structure; objects, when collections did.
         let changed: Vec<NodeId> = graph
@@ -649,22 +684,8 @@ impl Evaluator {
             }
         }
         self.seen = graph.clock();
-        let context = Context { doc, statuses };
-        self.evaluate(&context);
-        self.statuses = Some(context.statuses);
-        self.stamp = Some((stamp, doc.collections().clone()));
-        // What no output holds any more: outlines of geometry gone, pages removed.
-        self.outlines
-            .forget(|(geometry, _)| Arc::strong_count(geometry) == 1);
-        self.placed
-            .outlines
-            .forget(|(outline, _, _)| Arc::strong_count(outline) == 1);
-        self.generated
-            .layers
-            .forget(|(layer, _)| Arc::strong_count(layer) == 1);
-        let programs = &self.programs;
-        self.pages
-            .retain(|page, _| programs.iter().any(|program| program.page == *page));
+        self.statuses = Some(Arc::clone(&statuses));
+        Context { doc, statuses }
     }
 
     fn evaluate(&mut self, context: &Context<'_>) {
@@ -1847,6 +1868,43 @@ struct PageProgram {
     position: Vector,
     clip: bool,
     program: Arc<Program>,
+}
+
+/// The bounds of what `layer` shows, in the world ([`Evaluator::bounds`]); `None` when it shows
+/// nothing.
+fn layer_bounds(layer: &LayerValue) -> Option<Rect> {
+    let shown = |bounds: Rect| (!bounds.is_empty()).then_some(bounds);
+    match layer {
+        LayerValue::Empty => None,
+        LayerValue::Draw(draw) => shown(draw.outline.bounds()),
+        LayerValue::ViewStroke(stroke) => shown(stroke.geometry.bounds()),
+        LayerValue::Pattern(pattern) => shown(pattern.bounds),
+        LayerValue::Instanced(instanced) => shown(instanced.bounds.transformed(instanced.frame)),
+        LayerValue::Merge(layers) => layers
+            .iter()
+            .filter_map(|(layer, _)| layer_bounds(layer))
+            .reduce(Rect::union),
+        LayerValue::Blend {
+            backdrop, source, ..
+        } => [backdrop, source]
+            .into_iter()
+            .filter_map(|layer| layer_bounds(layer))
+            .reduce(Rect::union),
+        LayerValue::Mask {
+            content,
+            coverage,
+            invert,
+        } => {
+            let content = layer_bounds(content)?;
+            match &**coverage {
+                // Shown only inside an outline: where both are.
+                CoverageValue::Outline { outline, .. } if !invert => {
+                    shown(content.intersection(outline.bounds()))
+                }
+                _ => Some(content),
+            }
+        }
+    }
 }
 
 /// A page of `size` whose top left corner is at `position`.

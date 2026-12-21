@@ -957,3 +957,80 @@ fn a_stroke_carries_its_repeats_and_marks() {
         assert!(line.contains(middle + Vector::new(4.0, 0.0), FillRule::NonZero));
     }
 }
+
+/// Whether two bounds are one, within a millionth.
+fn same_bounds(a: koebi_geom::Rect, b: koebi_geom::Rect) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    near(a.min.x, b.min.x)
+        && near(a.min.y, b.min.y)
+        && near(a.max.x, b.max.x)
+        && near(a.max.y, b.max.y)
+}
+
+/// A square `side` wide in `stack`, its center at `center`.
+fn square_at(doc: &mut Document, stack: NodeId, side: f64, center: Vector) -> NodeId {
+    let square =
+        ops::add_shape(doc, stack, Shape::Rectangle(Vector::new(side, side))).expect("a square");
+    ops::set_location(doc, square, center).expect("placed");
+    square
+}
+
+#[test]
+fn bounds_are_what_an_object_shows_in_the_world() {
+    use koebi_geom::{Point, Rect};
+
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let a = square_at(&mut doc, stack, 10.0, Vector::new(40.0, 40.0));
+    let b = square_at(&mut doc, stack, 4.0, Vector::new(70.0, 20.0));
+    let rect = |x0, y0, x1, y1| Rect::new(Point::new(x0, y0), Point::new(x1, y1));
+    let mut evaluator = Evaluator::new();
+    let bounds = evaluator.bounds(&doc, a).expect("a square shows");
+    assert!(
+        same_bounds(bounds, rect(35.0, 35.0, 45.0, 45.0)),
+        "{bounds:?}"
+    );
+    // A group's are its members', as the group places them.
+    let group = ops::group(&mut doc, &[a, b]).expect("a group");
+    let both = rect(35.0, 18.0, 72.0, 45.0);
+    let bounds = evaluator.bounds(&doc, group).expect("a group shows");
+    assert!(same_bounds(bounds, both), "{bounds:?}");
+    ops::set_location(
+        &mut doc,
+        group,
+        both.center().to_vector() + Vector::new(5.0, 0.0),
+    )
+    .expect("moved");
+    let moved = rect(40.0, 18.0, 77.0, 45.0);
+    let bounds = evaluator.bounds(&doc, group).expect("a group shows");
+    assert!(same_bounds(bounds, moved), "{bounds:?}");
+    // What the evaluator kept, the programs read as they are.
+    let program = &evaluator.programs(&doc)[0];
+    let drawn = draws(program)
+        .iter()
+        .map(|draw| draw.outline.bounds())
+        .reduce(Rect::union)
+        .expect("draws");
+    assert!(same_bounds(drawn, moved), "{drawn:?}");
+    // An instance's, where it shows its source: in the group, above it.
+    let instance = ops::duplicate_linked(&mut doc, &[a], Vector::new(0.0, 100.0))
+        .expect("an instance")[0]
+        .copy;
+    let bounds = evaluator.bounds(&doc, instance).expect("an instance shows");
+    assert!(
+        same_bounds(bounds, rect(40.0, 135.0, 50.0, 145.0)),
+        "{bounds:?}"
+    );
+    // Nothing for what shows nothing, or is no object.
+    let hidden = ops::add_collection(&mut doc, "Hidden", None).expect("a collection");
+    ops::link_to_collection(&mut doc, hidden, b).expect("in it");
+    ops::set_collection_visible(&mut doc, hidden, false).expect("hidden");
+    let bounds = evaluator.bounds(&doc, group).expect("a group shows");
+    assert!(
+        same_bounds(bounds, rect(40.0, 35.0, 50.0, 145.0)),
+        "{bounds:?}"
+    );
+    ops::link_to_collection(&mut doc, hidden, a).expect("in it");
+    assert_eq!(evaluator.bounds(&doc, a), None);
+    assert_eq!(evaluator.bounds(&doc, stack), None);
+}
