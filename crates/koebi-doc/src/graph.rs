@@ -7,7 +7,7 @@
 
 use core::marker::PhantomData;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use koebi_geom::{Affine, Path, Point};
 
@@ -410,6 +410,20 @@ pub struct Graph {
     clock: u64,
     /// Advanced when nodes or links are added or removed: what links' statuses depend on.
     structure: u64,
+    /// The links' statuses for this structure, once asked for.
+    statuses: Statuses,
+}
+
+/// The links' statuses ([`Graph::statuses`]), worked out when first asked for after a change of
+/// the graph's structure, and shared until the next.
+#[derive(Clone, Default)]
+struct Statuses(OnceLock<Arc<BTreeMap<LinkId, LinkStatus>>>);
+
+/// Shown alike whether worked out or not: equal graphs show alike.
+impl core::fmt::Debug for Statuses {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Statuses").finish_non_exhaustive()
+    }
 }
 
 /// Graphs are equal when their nodes, links and groups are: the next id, which never goes
@@ -440,6 +454,13 @@ impl Graph {
         self.structure
     }
 
+    /// Advances the structure's revision: nodes or links came or went, and the links' statuses
+    /// are worked out again when next asked for.
+    fn restructured(&mut self) {
+        self.structure += 1;
+        self.statuses = Statuses::default();
+    }
+
     /// The last revision given to a node: it changes whenever anything a node's outputs depend
     /// on does.
     pub const fn clock(&self) -> u64 {
@@ -458,7 +479,7 @@ impl Graph {
     pub fn add(&mut self, kind: KindRef, name: impl Into<String>) -> NodeId {
         let id = NodeId(self.fresh());
         self.clock += 1;
-        self.structure += 1;
+        self.restructured();
         let node = Self::made(id, kind, name.into(), self.clock);
         self.nodes.insert(id, node);
         id
@@ -589,7 +610,7 @@ impl Graph {
     /// Removes node `id` and its links.
     pub fn remove(&mut self, id: NodeId) -> Option<Removed> {
         let node = self.nodes.remove(&id)?;
-        self.structure += 1;
+        self.restructured();
         let touching: Vec<LinkId> = self
             .into
             .range(SocketRef::new(id, 0)..=SocketRef::new(id, usize::MAX))
@@ -674,7 +695,7 @@ impl Graph {
         list.insert(position.min(list.len()), id);
         self.out_of.entry(from).or_default().push(id);
         self.touch(to.node);
-        self.structure += 1;
+        self.restructured();
         Ok(Linked { id, replaced })
     }
 
@@ -699,7 +720,7 @@ impl Graph {
             entries.remove(&id);
         }
         self.touch(link.to.node);
-        self.structure += 1;
+        self.restructured();
         Some(link)
     }
 
@@ -721,7 +742,22 @@ impl Graph {
     /// The status of every link: valid (and how it converts) or invalid (and why). Links are
     /// taken in the order they were made, so that of the links closing a cycle, the newest is
     /// the invalid one.
-    pub fn statuses(&self) -> BTreeMap<LinkId, LinkStatus> {
+    ///
+    /// Worked out when first asked for after a node or a link came or went, then kept: asking
+    /// again costs nothing and allocates nothing.
+    pub fn statuses(&self) -> &BTreeMap<LinkId, LinkStatus> {
+        self.shared_statuses()
+    }
+
+    /// [`Self::statuses`], shared: what an evaluation keeps to compare with the next.
+    pub(crate) fn shared_statuses(&self) -> &Arc<BTreeMap<LinkId, LinkStatus>> {
+        self.statuses
+            .0
+            .get_or_init(|| Arc::new(self.work_out_statuses()))
+    }
+
+    /// The links' statuses, worked out from the links ([`Self::statuses`]).
+    fn work_out_statuses(&self) -> BTreeMap<LinkId, LinkStatus> {
         let mut statuses = BTreeMap::new();
         let mut downstream: BTreeMap<NodeId, BTreeSet<NodeId>> = BTreeMap::new();
         for link in self.links.values() {
@@ -824,7 +860,7 @@ impl Graph {
         let id = node.id;
         self.nodes.insert(id, node);
         self.touch(id);
-        self.structure += 1;
+        self.restructured();
         true
     }
 
@@ -849,7 +885,7 @@ impl Graph {
             list.insert(position.min(list.len()), link.id);
             self.out_of.entry(link.from).or_default().push(link.id);
             self.touch(link.to.node);
-            self.structure += 1;
+            self.restructured();
         }
         fits
     }

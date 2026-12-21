@@ -532,8 +532,8 @@ pub struct Evaluator {
     placed: PlacedOutlines,
     /// What instanced fills generated.
     generated: Generated,
-    /// The links' statuses, and the graph structure they were computed for.
-    statuses: Option<(u64, std::collections::BTreeMap<LinkId, LinkStatus>)>,
+    /// The links' statuses the last evaluation read: those of the graph's structure then.
+    statuses: Option<Arc<std::collections::BTreeMap<LinkId, LinkStatus>>>,
     /// What the last programs were evaluated from: the graph's clock and structure, and the
     /// collections.
     stamp: Option<((u64, u64), crate::collection::Collections)>,
@@ -577,7 +577,7 @@ impl Default for Evaluator {
 /// The context of one evaluation: the document and its links' statuses.
 struct Context<'a> {
     doc: &'a Document,
-    statuses: std::collections::BTreeMap<LinkId, LinkStatus>,
+    statuses: Arc<std::collections::BTreeMap<LinkId, LinkStatus>>,
 }
 
 impl Evaluator {
@@ -621,22 +621,19 @@ impl Evaluator {
         for node in changed {
             self.invalidate_node(node);
         }
-        let statuses = match self.statuses.take() {
-            Some((structure, statuses)) if structure == graph.structure() => statuses,
-            Some((_, old)) => {
-                let new = graph.statuses();
-                let moved: Vec<NodeId> = new
-                    .iter()
-                    .filter(|(id, status)| old.get(id) != Some(status))
-                    .filter_map(|(id, _)| graph.link_of(*id).map(|link| link.to.node))
-                    .collect();
-                for node in moved {
-                    self.invalidate_node(node);
-                }
-                new
+        let statuses = Arc::clone(graph.shared_statuses());
+        if let Some(old) = self.statuses.take()
+            && !Arc::ptr_eq(&old, &statuses)
+        {
+            let moved: Vec<NodeId> = statuses
+                .iter()
+                .filter(|(id, status)| old.get(id) != Some(status))
+                .filter_map(|(id, _)| graph.link_of(*id).map(|link| link.to.node))
+                .collect();
+            for node in moved {
+                self.invalidate_node(node);
             }
-            None => graph.statuses(),
-        };
+        }
         if self
             .stamp
             .as_ref()
@@ -654,7 +651,7 @@ impl Evaluator {
         self.seen = graph.clock();
         let context = Context { doc, statuses };
         self.evaluate(&context);
-        self.statuses = Some((graph.structure(), context.statuses));
+        self.statuses = Some(context.statuses);
         self.stamp = Some((stamp, doc.collections().clone()));
         // What no output holds any more: outlines of geometry gone, pages removed.
         self.outlines

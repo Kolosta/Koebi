@@ -1,10 +1,11 @@
-//! The application asks for the programs every frame: when nothing changed, the answer costs a
-//! comparison and allocates nothing (CLAUDE.md, *Hot paths*; ADR 0026 counts it).
+//! The application asks for the programs every frame, and for objects' places as it draws
+//! their marks: when nothing changed, the answers allocate nothing (CLAUDE.md, *Hot paths*;
+//! ADR 0026 counts it).
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::{Document, Edit, Value};
-use koebi_geom::Vector;
+use koebi_doc::{Document, Edit, Value, transforms};
+use koebi_geom::{Affine, Vector};
 
 #[global_allocator]
 static ALLOCATOR: koebi_testkit::CountingAllocator = koebi_testkit::CountingAllocator;
@@ -46,5 +47,49 @@ fn programs_asked_for_again_allocate_nothing() {
             assert_eq!(evaluator.programs(&doc)[0].revision(), edited);
         }
     });
+    assert_eq!(count, 0, "asking again allocated {count} times");
+}
+
+/// Issue #336: an object's parent and world transform took the links' statuses from scratch,
+/// a set and a walk per link, at each level of its chain.
+#[test]
+fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let square = || Shape::Rectangle(Vector::new(2.0, 2.0));
+    let objects: Vec<_> = (0..6_u32)
+        .map(|i| {
+            let object = ops::add_shape(&mut doc, page.stack, square()).expect("a shape");
+            let at = Vector::new(f64::from(i), f64::from(i * i));
+            ops::set_location(&mut doc, object, at).expect("a location");
+            object
+        })
+        .collect();
+    // A chain of parents, in a group.
+    for pair in objects[..4].windows(2) {
+        ops::parent(&mut doc, pair[1], pair[0]).expect("a parent");
+    }
+    let group = ops::group(&mut doc, &objects[4..]).expect("a group");
+    ops::parent(&mut doc, group, objects[3]).expect("a parent");
+    let graph = doc.graph();
+    let deepest = objects[5];
+    let first = (
+        transforms::parent(graph, objects[3]),
+        transforms::world(graph, deepest),
+    );
+    let (count, places) = koebi_testkit::allocations(|| {
+        (0..100)
+            .map(|_| {
+                (
+                    transforms::parent(graph, objects[3]),
+                    transforms::world(graph, deepest),
+                    transforms::space(graph, deepest),
+                )
+            })
+            .fold(0, |same, (parent, world, space)| {
+                same + usize::from((parent, world) == first && space != Affine::IDENTITY)
+            })
+    });
+    assert_eq!(places, 100);
     assert_eq!(count, 0, "asking again allocated {count} times");
 }

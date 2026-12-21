@@ -1702,29 +1702,31 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                 c.members.remove(&object);
             })?;
         }
-        // The object, and every node whose outputs only feed what goes: its own upstream.
+        // The object, and every node whose outputs only feed what goes: its own upstream,
+        // found up the links into what goes. A node feeding two that go is met again when the
+        // second goes.
+        let graph = doc.graph();
         let mut doomed = std::collections::BTreeSet::from([object]);
-        loop {
-            let graph = doc.graph();
-            let more: Vec<NodeId> = graph
-                .nodes()
-                .filter(|node| {
-                    !doomed.contains(&node.id()) && placement(graph, node.id()).is_none()
-                })
-                .filter(|node| {
-                    let mut consumers = graph
-                        .links()
-                        .filter(|link| link.from.node == node.id())
+        let mut next = vec![object];
+        while let Some(node) = next.pop() {
+            let sources = graph.links_of(node).filter(|link| link.to.node == node);
+            for source in sources.map(|link| link.from.node) {
+                let feeds_what_goes = || {
+                    let consumers = graph
+                        .links_of(source)
+                        .filter(|link| link.from.node == source);
+                    consumers
                         .map(|link| link.to.node)
-                        .peekable();
-                    consumers.peek().is_some() && consumers.all(|to| doomed.contains(&to))
-                })
-                .map(crate::Node::id)
-                .collect();
-            if more.is_empty() {
-                break;
+                        .all(|to| doomed.contains(&to))
+                };
+                if !doomed.contains(&source)
+                    && placement(graph, source).is_none()
+                    && feeds_what_goes()
+                {
+                    doomed.insert(source);
+                    next.push(source);
+                }
             }
-            doomed.extend(more);
         }
         for node in doomed {
             doc.apply(Edit::RemoveNode(node))?;
