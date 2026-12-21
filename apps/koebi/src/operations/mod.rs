@@ -7,8 +7,8 @@
 //! gesture, owned by the editor that started it, and comes with the tools that start it.
 //!
 //! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
-//! in a menu runs its operation, which polls first. Object mode's operations are in [`object`],
-//! Edit mode's in [`edit`], its selection's in [`edit::select`] and
+//! in a menu runs its operation, which polls first. Object mode's operations are in [`object`]
+//! and [`object::copies`], Edit mode's in [`edit`], its selection's in [`edit::select`] and
 //! [`edit::element_mode`], Line Mark mode's in [`line_mark`]. Some come through menus
 //! ([`Menu`]), which keys open over the canvas too ([`MENUS`]).
 //!
@@ -156,6 +156,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
     OPERATIONS
         .iter()
         .chain(&object::OPERATIONS)
+        .chain(&object::copies::OPERATIONS)
         .chain(&edit::OPERATIONS)
         .chain(&edit::select::OPERATIONS)
         .chain(&edit::element_mode::OPERATIONS)

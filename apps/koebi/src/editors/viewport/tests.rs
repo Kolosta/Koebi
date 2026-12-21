@@ -22,6 +22,7 @@ mod extrude;
 mod line_mark_paste;
 mod line_mark_transforms;
 mod line_marks;
+mod object_copies;
 mod object_keys;
 mod sidebar;
 mod sidebar_marks;
@@ -1297,7 +1298,7 @@ fn context_menu(harness: &mut Harness, at: Vec2, path: &[usize]) {
 fn the_canvas_context_menu_defines_the_preview() {
     let mut harness = Harness::new();
     // Nothing selected: the Viewport menu; Define Preview ▸ Whole Page, at once.
-    context_menu(&mut harness, Vec2::new(300.0, 200.0), &[7, 0]);
+    context_menu(&mut harness, Vec2::new(300.0, 200.0), &[9, 0]);
     assert_eq!(harness.chosen, Some(PreviewZone::FirstPage));
     // A right click on a ruler opens nothing: the menu is the canvas's.
     harness.move_to(Vec2::new(300.0, 6.0));
@@ -1308,7 +1309,7 @@ fn the_canvas_context_menu_defines_the_preview() {
     harness.button(MouseButton::Right, false);
     harness.frame();
     // Zone… starts the zone tool.
-    context_menu(&mut harness, Vec2::new(300.0, 200.0), &[7, 1]);
+    context_menu(&mut harness, Vec2::new(300.0, 200.0), &[9, 1]);
     assert!(harness.view.zone.is_editing());
     harness.press(Key::Escape);
     harness.frame();
@@ -1378,11 +1379,11 @@ fn the_context_menu_adds_selects_moves_the_cursor_and_deletes() {
     context_menu(&mut harness, at, &[3]);
     assert_eq!(harness.session.selection().objects(), [rectangle]);
     // The Object menu: Cursor to Selected, then Delete.
-    context_menu(&mut harness, at, &[12]);
+    context_menu(&mut harness, at, &[17]);
     let cursor = harness.session.context().cursor;
     assert!(cursor.placed);
     assert!(same_point(cursor.position, Point::new(148.5, 105.0)));
-    context_menu(&mut harness, at, &[9]);
+    context_menu(&mut harness, at, &[14]);
     assert_eq!(path_objects(&harness).len(), 0);
     assert_eq!(
         harness.session.document().undo_labels().collect::<Vec<_>>(),

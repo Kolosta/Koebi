@@ -344,6 +344,57 @@ fn delete_takes_the_selected_objects_and_empties_the_selection_in_one_step() {
     assert!(session.document().graph().node(a).is_some());
 }
 
+#[test]
+fn copies_need_a_selection_and_a_paste_something_copied() {
+    use super::copies::{COPY, CUT, DUPLICATE, PASTE};
+
+    let (mut document, page) = ops::new_document().unwrap();
+    let a = rectangle(&mut document, page.stack);
+    let b = rectangle(&mut document, page.stack);
+    document.reset_history();
+    let mut session = Session::new(document);
+    let can = |action: &ActionDef, session: &Session| find(action.id).unwrap().poll(session);
+    for action in [&COPY, &CUT, &PASTE, &DUPLICATE] {
+        assert!(!can(action, &session), "{}", action.id);
+    }
+    select(&mut session, &[a, b]);
+    assert!(can(&COPY, &session) && can(&CUT, &session) && can(&DUPLICATE, &session));
+    assert!(!can(&PASTE, &session));
+    // Copying changes nothing: no step.
+    let steps = session.document().undo_labels().count();
+    assert_eq!(run(COPY.id, &mut session), Some(Outcome::Done(None)));
+    assert_eq!(session.document().undo_labels().count(), steps);
+    // Pasted, the copies are selected, the active object's active.
+    select(&mut session, &[b, a]);
+    assert_eq!(run(PASTE.id, &mut session), Some(Outcome::Done(None)));
+    let pasted = session.selection().objects().to_vec();
+    assert_eq!(pasted.len(), 2);
+    assert!(!pasted.contains(&a) && !pasted.contains(&b));
+    assert_eq!(session.selection().active(), Some(pasted[0]));
+    // Cut takes them away, and what was copied before: one step.
+    assert_eq!(run(CUT.id, &mut session), Some(Outcome::Done(None)));
+    assert!(session.selection().is_empty());
+    let graph = session.document().graph();
+    assert!(pasted.iter().all(|&object| graph.node(object).is_none()));
+    assert_eq!(
+        run(UNDO.id, &mut session),
+        Some(Outcome::Done(Some("Undone: Cut.".to_owned())))
+    );
+    assert_eq!(session.selection().objects(), pasted);
+    // In another document, what was copied still pastes.
+    let (other, _) = ops::new_document().unwrap();
+    session.replace(other);
+    assert_eq!(run(PASTE.id, &mut session), Some(Outcome::Done(None)));
+    assert_eq!(session.selection().objects().len(), 2);
+    // Edit mode and Line Mark mode copy and paste what they edit, not objects.
+    for mode in [Mode::Edit, Mode::LineMark] {
+        session.set_mode(mode).unwrap();
+        for action in [&COPY, &CUT, &PASTE, &DUPLICATE] {
+            assert!(!can(action, &session), "{} in {mode:?}", action.id);
+        }
+    }
+}
+
 /// Asserts `got` is `want` but for rounding.
 #[track_caller]
 fn assert_near(got: Point, want: Point) {

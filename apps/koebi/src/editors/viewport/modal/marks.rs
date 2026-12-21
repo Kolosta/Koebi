@@ -239,7 +239,7 @@ impl MarkModal {
             Kind::Scale => &["x", "y"],
         };
         self.typed.describe(tr(action(self.kind).label), names);
-        let modifiers = ui.input().modifiers();
+        let invert = ui.input().modifiers().ctrl();
         let Self {
             kind,
             owner,
@@ -261,7 +261,7 @@ impl MarkModal {
                     objects.typed(*kind, typed)
                 } else {
                     let pointed = objects.pointed(*kind, pointer, (maps.to_screen)(*pivot));
-                    snapped_increments(session, pointed, modifiers.ctrl(), modifiers.shift())
+                    snapped_increments(session, pointed, invert, pointer.precise())
                 };
                 let document = session.gesture(*owner)?;
                 objects.apply(document, change).err()

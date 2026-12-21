@@ -51,7 +51,7 @@ use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
 use koebi_core::expr::{DEGREE, MILLIMETER};
 use koebi_ui::NumberField;
-use modal::{Done, End, Kind, Maps, MarkModal, Modal, ModalStyle, Transform};
+use modal::{Done, End, Maps, MarkModal, Modal, ModalStyle, Transform};
 
 use crate::cursor_2d::{self, CursorStyle, Placing};
 use crate::snap::SnapView;
@@ -1324,7 +1324,7 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
     };
     let owner = tools::owner(shown.editor);
     let (label, bounds) = (done.label(), done.bounds);
-    if transform::redo(shown.session, owner, label, bounds, done.extrude, change) {
+    if transform::redo(shown.session, owner, label, bounds, done.added, change) {
         view.last = Some((Done { change, ..done }, shown.session.document().revision()));
     }
 }
@@ -1355,9 +1355,10 @@ fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
     })
 }
 
-/// Starts G, R or S when its key comes with the pointer over the canvas: a transform owned by
-/// this viewport, of the selection, or in Line Mark mode of the selected marks `lines` show.
-/// `maps` go from the area to the document and back.
+/// Starts G, R or S when its key comes with the pointer over the canvas, or E, Shift+D or Alt+D,
+/// which add what they move: a transform owned by this viewport, of the selection, or in Line
+/// Mark mode of the selected marks `lines` show. `maps` go from the area to the document and
+/// back.
 fn start_transform(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -1375,29 +1376,15 @@ fn start_transform(
         return MarkModal::begin(kind, shown.session, owner, at, lines, maps.to_screen)
             .map(|modal| Transform::Marks(Box::new(modal)));
     }
-    let extrude = ui.triggered(&modal::EXTRUDE);
-    let kind = [
-        (&modal::MOVE, Kind::Move),
-        (&modal::ROTATE, Kind::Rotate),
-        (&modal::SCALE, Kind::Scale),
-        (&modal::EDIT_MOVE, Kind::Move),
-        (&modal::EDIT_ROTATE, Kind::Rotate),
-        (&modal::EDIT_SCALE, Kind::Scale),
-    ]
-    .into_iter()
-    .find_map(|(action, kind)| ui.triggered(action).then_some(kind));
-    if kind.is_none() && !extrude {
-        return None;
-    }
+    let start = modal::STARTS
+        .iter()
+        .find_map(|(action, start)| ui.triggered(action).then_some(*start))?;
     let at = free_pointer(ui, area, blocked)?;
     let owner = tools::owner(shown.editor);
-    let Some(kind) = kind.filter(|_| !extrude) else {
-        return Modal::extrude(shown.session, owner, at, maps.to_document, shown.pages)
-            .map(|modal| Transform::Selection(Box::new(modal)));
-    };
     let bounds = crate::selection::selected_bounds(shown.session.document(), shown.pages)
         .map(|bounds| bounds.min.midpoint(bounds.max));
-    Modal::begin(kind, shown.session, owner, at, bounds, shown.pages)
+    let (session, to_document) = (&mut *shown.session, maps.to_document);
+    Modal::begin(start, session, owner, at, bounds, to_document, shown.pages)
         .map(|modal| Transform::Selection(Box::new(modal)))
 }
 

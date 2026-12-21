@@ -1,6 +1,6 @@
 //! Object mode's operations ([ADR 0032]): which objects are selected, and what becomes of them.
 //! Every object, none or the others; those related to the active one; the selected objects
-//! deleted, or their paths joined into the active one.
+//! deleted, or their paths joined into the active one. Those that copy them are in [`copies`].
 //!
 //! - **Selecting is a step of the history,** which changes nothing in the document. What
 //!   selects many objects at once leaves those hidden or locked ([`ops::selectable`]).
@@ -32,6 +32,8 @@ use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use super::{APPLICATION, Menu, Operation, Outcome};
 use crate::editors::viewport::OBJECT_MODE;
+
+pub(crate) mod copies;
 
 /// An action of Object mode, `defaults` its shortcuts.
 const fn action(
@@ -192,6 +194,10 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &SELECT_SAME_TYPE,
         &SELECT_SAME_COLLECTION,
         &SELECT_SAME_COLOR,
+        &copies::COPY,
+        &copies::CUT,
+        &copies::PASTE,
+        &copies::DUPLICATE,
         &DELETE,
         &JOIN,
     ],
@@ -448,11 +454,10 @@ impl Choice {
     }
 }
 
-/// Deletes the selected objects, and the selection with them, in one step.
-fn delete(session: &mut Session) -> Outcome {
-    let selected = session.selection().objects().to_vec();
-    let deleted = session.run(n_!("Delete"), |document| {
-        for object in selected {
+/// Deletes `objects`, and the selection with them, in one step named `label`.
+fn delete(session: &mut Session, objects: &[NodeId], label: &'static str) -> Outcome {
+    let deleted = session.run(label, |document| {
+        for &object in objects {
             // A member of a group deleted before it is gone already.
             if document.graph().node(object).is_some() {
                 ops::delete(document, object)?;
@@ -550,7 +555,10 @@ impl Operation for ObjectChange {
     fn run(&self, session: &mut Session) -> Outcome {
         match self.change {
             Change::Select(choice) => choice.run(session),
-            Change::Delete => delete(session),
+            Change::Delete => {
+                let objects = session.selection().objects().to_vec();
+                delete(session, &objects, n_!("Delete"))
+            }
             Change::Join => join(session),
         }
     }

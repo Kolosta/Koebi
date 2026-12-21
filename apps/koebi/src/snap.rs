@@ -321,6 +321,17 @@ impl Snapper {
         }
     }
 
+    /// The snapper of copies the pages do not draw yet, lying over the objects they copy, which
+    /// `copied` says: the points of those move, and every object drawn is a target.
+    pub(crate) fn of_copies(pages: &[Arc<Program>], copied: &dyn Fn(NodeId) -> bool) -> Self {
+        Self {
+            targets: Targets::gather(pages, &|_| false),
+            moving: Targets::moving_vertices(pages, copied),
+            snapped: None,
+            candidates: Vec::with_capacity(CANDIDATES),
+        }
+    }
+
     /// The snapper of points and handles moving: `moving`, where they lie in the world; the
     /// targets are what `pages` draw but the objects `moves` says move, and the points `still`
     /// left in place.

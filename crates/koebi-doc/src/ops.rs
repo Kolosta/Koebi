@@ -7,6 +7,8 @@
 //! layer entering one stack. On a customized cluster it changes only what it owns, and says
 //! what it cannot do ([`OpError::Customized`]).
 
+mod copies;
+
 use std::sync::Arc;
 
 use koebi_core::LinearRgba;
@@ -26,6 +28,10 @@ use crate::marks::{MarkShape, StrokeMark, StrokeSettings};
 use crate::session::{DefaultStroke, DefaultStyle, MarkRef};
 use crate::transforms::{self, Locks, is_kind, placement};
 use crate::value::{BlendMode, SocketValue, StrokeUnits, Value};
+
+pub use copies::{
+    COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
+};
 
 /// Why an operation did not apply. The document is unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,6 +107,18 @@ fn link(
     entry: Option<MergeEntry>,
 ) -> Result<LinkId, OpError> {
     let id = doc.graph_mut().new_link_id();
+    link_as(doc, id, from, to, position, entry)
+}
+
+/// [`link`], the link's id given ([`crate::Graph::new_link_id`]).
+fn link_as(
+    doc: &mut Document,
+    id: LinkId,
+    from: SocketRef,
+    to: SocketRef,
+    position: Option<usize>,
+    entry: Option<MergeEntry>,
+) -> Result<LinkId, OpError> {
     let position = position.unwrap_or(usize::MAX);
     doc.apply(Edit::Link(PlacedLink {
         link: Link { id, from, to },
@@ -552,7 +570,8 @@ pub fn type_of(doc: &Document, object: NodeId) -> Option<&str> {
 }
 
 /// Whether `object` can be selected by what selects many objects at once (Select All, Invert):
-/// it is shown, its Visible input on and no collection hiding it, and no collection locks it.
+/// it lies on a page ([`transforms::page_of`]; not an object kept aside to feed others), it is
+/// shown, its Visible input on and no collection hiding it, and no collection locks it.
 #[must_use]
 pub fn selectable(doc: &Document, object: NodeId) -> bool {
     let graph = doc.graph();
@@ -563,7 +582,10 @@ pub fn selectable(doc: &Document, object: NodeId) -> bool {
         .node(object)
         .is_some_and(|node| matches!(node.input(sockets.visible), Some(Value::Bool(false))));
     let collections = doc.collections();
-    !hidden && !collections.hides(object) && !collections.locks(object)
+    !hidden
+        && !collections.hides(object)
+        && !collections.locks(object)
+        && transforms::page_of(graph, object).is_some()
 }
 
 /// The node linked into the geometry of `object`.
@@ -1420,6 +1442,29 @@ pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> 
     })
 }
 
+/// Puts `object` at `world`: in its location, rotation and scale, and what those cannot tell, a
+/// skew, in its parent inverse. A scale of zero of its own cannot carry a skew, which is lost.
+///
+/// # Errors
+///
+/// [`OpError::Degenerate`] when its space cannot be inverted (a scale of zero up its chain),
+/// and nothing changed; or when an edit fails.
+fn put_at(doc: &mut Document, object: NodeId, world: Affine) -> Result<(), OpError> {
+    let to_space = transforms::space(doc.graph(), object)
+        .inverse()
+        .ok_or(OpError::Degenerate)?;
+    let local = (to_space * world).decompose().transform;
+    set_parent_inverse(doc, object, Affine::IDENTITY)?;
+    set_local(doc, object, local)?;
+    if transforms::close(transforms::world(doc.graph(), object), world, 1e-9) {
+        return Ok(());
+    }
+    match local.to_affine().inverse() {
+        Some(to_local) => set_parent_inverse(doc, object, to_space * world * to_local),
+        None => Ok(()),
+    }
+}
+
 /// Sets `object`'s parent inverse so that its world transform stays `world` in a new `space`.
 fn keep_world(
     doc: &mut Document,
@@ -1541,7 +1586,8 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
 pub enum ClearParent {
     /// The child takes its local transform in its new space (its group's, or none).
     Clear,
-    /// The child keeps its world placement, baked into its location, rotation and scale.
+    /// The child keeps its world placement, baked into its location, rotation and scale; what
+    /// those cannot tell, a skew, stays in its parent inverse.
     KeepTransform,
     /// The parent stays; its inverse goes, so the child moves by its parent's transform.
     Inverse,
@@ -1565,13 +1611,11 @@ pub fn clear_parent(doc: &mut Document, child: NodeId, mode: ClearParent) -> Res
                 doc.apply(Edit::Unlink(id))?;
             }
         }
-        set_parent_inverse(doc, child, Affine::IDENTITY)?;
         if mode == ClearParent::KeepTransform {
-            let space = transforms::space(doc.graph(), child);
-            let local = space.inverse().ok_or(OpError::Degenerate)? * world_before;
-            set_local(doc, child, local.decompose().transform)?;
+            put_at(doc, child, world_before)
+        } else {
+            set_parent_inverse(doc, child, Affine::IDENTITY)
         }
-        Ok(())
     })
 }
 
@@ -1666,7 +1710,8 @@ pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Resul
 /// Deletes `object` (X, Delete), with what only it uses: its geometry chain, its paints and the
 /// values that feed only them, and for a group its stack and every member, deleted the same
 /// way. Its children stay where they are, their parent cleared (Blender's *Keep Transform*);
-/// instances of it lose their source; it leaves its stacks and collections.
+/// instances of it lose their source; it leaves its stacks and collections. Objects kept aside
+/// in no page that only it uses go with it: the source of an instance pasted without its own.
 ///
 /// # Errors
 ///
@@ -1695,16 +1740,9 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                 }
             }
         }
-        // Its collections forget it.
-        let collections: Vec<CollectionId> = doc.collections().of(object).map(|c| c.id).collect();
-        for collection in collections {
-            edit_collection(doc, collection, |c| {
-                c.members.remove(&object);
-            })?;
-        }
         // The object, and every node whose outputs only feed what goes: its own upstream,
         // found up the links into what goes. A node feeding two that go is met again when the
-        // second goes.
+        // second goes. Objects stay, but those kept aside in no page to feed others.
         let graph = doc.graph();
         let mut doomed = std::collections::BTreeSet::from([object]);
         let mut next = vec![object];
@@ -1719,8 +1757,9 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                         .map(|link| link.to.node)
                         .all(|to| doomed.contains(&to))
                 };
+                let kept = || transforms::page_of(graph, source).is_none();
                 if !doomed.contains(&source)
-                    && placement(graph, source).is_none()
+                    && (placement(graph, source).is_none() || kept())
                     && feeds_what_goes()
                 {
                     doomed.insert(source);
@@ -1728,184 +1767,26 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                 }
             }
         }
+        // Their collections forget the objects that go.
+        let mut forgotten: std::collections::BTreeMap<CollectionId, Vec<NodeId>> =
+            std::collections::BTreeMap::new();
+        for &node in &doomed {
+            for collection in doc.collections().of(node) {
+                forgotten.entry(collection.id).or_default().push(node);
+            }
+        }
+        for (collection, nodes) in forgotten {
+            edit_collection(doc, collection, |c| {
+                for node in &nodes {
+                    c.members.remove(node);
+                }
+            })?;
+        }
         for node in doomed {
             doc.apply(Edit::RemoveNode(node))?;
         }
         Ok(())
     })
-}
-
-/// Duplicates `object` (Shift+D): its node, its geometry chain and its paints copied, what
-/// feeds them from outside still linked; the copy enters the same stack just above it, and the
-/// same collections. Returns the copy.
-///
-/// # Errors
-///
-/// When `object` is not a path object in one stack, or an edit fails.
-pub fn duplicate(doc: &mut Document, object: NodeId) -> Result<NodeId, OpError> {
-    check_path_object(doc, object)?;
-    let (entry_id, stack) = stack_entry(doc, object)?;
-    transaction(doc, "Duplicate", |doc| {
-        // The geometry chain and the paints are the object's own: copied.
-        let copy = copy_with_inputs(doc, object, &|_, input| {
-            let own = input.to.index == path_object::GEOMETRY.index()
-                || input.to.index == path_object::PAINTS.index();
-            own.then_some(input.from)
-        })?;
-        enter_above(doc, object, copy, entry_id, stack)?;
-        Ok(copy)
-    })
-}
-
-/// Duplicates `object` linked (Alt+D): an instance object of its local layer, placed as it
-/// is, entering the same stack just above it and the same collections. Returns the instance.
-///
-/// # Errors
-///
-/// When `object` is not a path object in one stack, or an edit fails.
-pub fn duplicate_linked(doc: &mut Document, object: NodeId) -> Result<NodeId, OpError> {
-    check_path_object(doc, object)?;
-    let (entry_id, stack) = stack_entry(doc, object)?;
-    transaction(doc, "Duplicate linked", |doc| {
-        let instance = add(doc, instance_object::KIND)?;
-        let from = placement(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
-        let to = placement(doc.graph(), instance).ok_or(OpError::WrongKind(instance))?;
-        let source = doc
-            .graph()
-            .node(object)
-            .ok_or(OpError::NoNode(object))?
-            .clone();
-        for (a, b) in [
-            (from.location, to.location),
-            (from.rotation, to.rotation),
-            (from.scale, to.scale),
-            (
-                path_object::OPACITY.index(),
-                instance_object::OPACITY.index(),
-            ),
-            (
-                path_object::VISIBLE.index(),
-                instance_object::VISIBLE.index(),
-            ),
-        ] {
-            let value = source.input(a).cloned().unwrap_or(Value::None);
-            set_input(doc, instance, b, value)?;
-        }
-        doc.apply(Edit::SetSettings {
-            node: instance,
-            settings: Box::new(source.settings.clone()),
-        })?;
-        for id in doc
-            .graph()
-            .links_into(SocketRef::new(object, from.parent))
-            .to_vec()
-        {
-            let parent_link = *doc.graph().link_of(id).ok_or(EditError::NoLink(id))?;
-            link(
-                doc,
-                parent_link.from,
-                SocketRef::new(instance, to.parent),
-                None,
-                None,
-            )?;
-        }
-        link(
-            doc,
-            SocketRef::new(object, path_object::LOCAL_LAYER.index()),
-            SocketRef::new(instance, instance_object::SOURCE.index()),
-            None,
-            None,
-        )?;
-        enter_above(doc, object, instance, entry_id, stack)?;
-        Ok(instance)
-    })
-}
-
-/// Puts `copy` in `stack` just above `original` (whose entry is `entry_id`), with the same
-/// entry, and in the same collections.
-fn enter_above(
-    doc: &mut Document,
-    original: NodeId,
-    copy: NodeId,
-    entry_id: LinkId,
-    stack: NodeId,
-) -> Result<(), OpError> {
-    let position = doc.graph().position_of(entry_id).unwrap_or(0);
-    let entry = doc.graph().merge_entry(entry_id);
-    let layer = placement(doc.graph(), copy)
-        .ok_or(OpError::WrongKind(copy))?
-        .layer;
-    link(
-        doc,
-        SocketRef::new(copy, layer),
-        SocketRef::new(stack, merge::LAYERS.index()),
-        Some(position + 1),
-        entry,
-    )?;
-    for collection in doc
-        .collections()
-        .of(original)
-        .map(|c| c.id)
-        .collect::<Vec<_>>()
-    {
-        edit_collection(doc, collection, |c| {
-            c.members.insert(copy);
-        })?;
-    }
-    Ok(())
-}
-
-/// Copies `node` with its incoming links: the inputs `chain` names are fed by copies of their
-/// sources (recursively), the others by the same sources. Returns the copy.
-fn copy_with_inputs(
-    doc: &mut Document,
-    node: NodeId,
-    chain: &dyn Fn(&Document, &Link) -> Option<SocketRef>,
-) -> Result<NodeId, OpError> {
-    let copy = doc
-        .graph_mut()
-        .copy_node(node)
-        .ok_or(OpError::NoNode(node))?;
-    let id = copy.id();
-    doc.apply(Edit::AddNode(Box::new(copy)))?;
-    let incoming: Vec<Link> = doc
-        .graph()
-        .links()
-        .filter(|link| link.to.node == node)
-        .copied()
-        .collect();
-    let mut ordered: Vec<(usize, Link)> = incoming
-        .into_iter()
-        .map(|link| (doc.graph().position_of(link.id).unwrap_or(0), link))
-        .collect();
-    ordered.sort_by_key(|(position, link)| (link.to.index, *position));
-    for (_, incoming) in ordered {
-        let source = match chain(doc, &incoming) {
-            Some(from) => {
-                // A geometry chain or a paint: copied, its own sources linked as they are,
-                // geometry chains copied all the way up.
-                let upstream = copy_with_inputs(doc, from.node, &|doc, input| {
-                    let geometry = doc
-                        .graph()
-                        .node(input.from.node)
-                        .and_then(|n| n.kind().output(input.from.index))
-                        == Some(crate::SocketType::Geometry);
-                    geometry.then_some(input.from)
-                })?;
-                SocketRef::new(upstream, from.index)
-            }
-            None => incoming.from,
-        };
-        let entry = doc.graph().merge_entry(incoming.id);
-        link(
-            doc,
-            source,
-            SocketRef::new(id, incoming.to.index),
-            None,
-            entry,
-        )?;
-    }
-    Ok(id)
 }
 
 /// Applies `change` to a copy of collection `id`, as one edit.

@@ -724,6 +724,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -1187,6 +1188,29 @@ msgstr ""
 msgid ""
 "Adds the point another way while it follows the pointer: beyond "
 "the end or into its segment, into a segment or on a new branch."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Duplicate & Move"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Copies the selected objects and moves the copies with the pointer, "
+"until a click confirms."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Duplicate Linked & Move"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Copies the selected objects and moves the copies with the pointer, "
+"until a click confirms. The copies show what becomes of their "
+"originals."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
@@ -2284,6 +2308,7 @@ msgid "Camera"
 msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/object/copies.rs
 msgid "Duplicate"
 msgstr ""
 
@@ -2766,6 +2791,43 @@ msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Copy"
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Copies the selected objects, to paste them on any page or in "
+"another document."
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Cut"
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid "Copies the selected objects, then deletes them."
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Paste"
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Puts the objects copied on the active page, above the others, "
+"where they lay on their own."
+msgstr ""
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Copies the selected objects a little further, each just above "
+"its original."
 msgstr ""
 
 #: apps/koebi/src/operations/object.rs
@@ -5200,23 +5262,11 @@ msgid "Deletes the selection, or the word after the caret."
 msgstr ""
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Copy"
-msgstr ""
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copies the selected text to the clipboard."
 msgstr ""
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Cut"
-msgstr ""
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copies the selected text to the clipboard and deletes it."
-msgstr ""
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Paste"
 msgstr ""
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs

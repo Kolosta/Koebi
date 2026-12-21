@@ -103,9 +103,9 @@ fn every_operation_undoes_and_redoes() {
     round_trip(&mut doc);
     ops::clear_parent(&mut doc, triangle, ClearParent::KeepTransform).unwrap();
     round_trip(&mut doc);
-    let copy = ops::duplicate(&mut doc, triangle).unwrap();
+    let copy = ops::duplicate(&mut doc, &[triangle], Vector::ZERO).unwrap()[0].copy;
     round_trip(&mut doc);
-    ops::duplicate_linked(&mut doc, copy).unwrap();
+    ops::duplicate_linked(&mut doc, &[copy], Vector::ZERO).unwrap();
     round_trip(&mut doc);
     ops::ungroup(&mut doc, group).unwrap();
     round_trip(&mut doc);
@@ -186,7 +186,8 @@ fn random_sequences_unwind_to_the_start_and_wind_back() {
                 }
                 5 if !objects.is_empty() => {
                     let o = objects[random.below(objects.len())];
-                    ops::duplicate(&mut doc, o).map(|copy| objects.push(copy))
+                    ops::duplicate(&mut doc, &[o], Vector::new(5.0, 5.0))
+                        .map(|copies| objects.extend(copies.iter().map(|copy| copy.copy)))
                 }
                 6 if !objects.is_empty() => {
                     let o = objects[random.below(objects.len())];
@@ -532,6 +533,80 @@ fn deleting_takes_the_object_and_what_only_it_uses() {
     assert_eq!(doc.content(), before.content());
     // Not an object: refused.
     assert!(ops::delete(&mut doc, stack).is_err());
+}
+
+/// Review of #312: Keep Transformation dropped what a location, rotation and scale cannot tell:
+/// the skew of a turned child under a parent scaled unevenly since.
+#[test]
+fn clearing_a_parent_keeps_a_skewed_placement() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let parent = ops::add_shape(&mut doc, stack, square.clone()).expect("parent");
+    let child = ops::add_shape(&mut doc, stack, square).expect("child");
+    place(&mut doc, parent, (40.0, 10.0), 0.2, (1.0, 1.0));
+    place(&mut doc, child, (70.0, 30.0), 0.7, (1.0, 2.0));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    place(&mut doc, parent, (40.0, 10.0), 0.2, (3.0, 1.0));
+    let world = transforms::world(doc.graph(), child);
+    ops::clear_parent(&mut doc, child, ClearParent::KeepTransform).expect("cleared");
+    assert_eq!(transforms::parent(doc.graph(), child), None);
+    assert!(close(transforms::world(doc.graph(), child), world, 1e-9));
+    // What a location, rotation and scale tell is in them: the skew alone is left over.
+    let local = transforms::local(doc.graph(), child).expect("an object");
+    let over = transforms::parent_inverse(doc.graph(), child);
+    assert!(close(over * local.to_affine(), world, 1e-9));
+    round_trip(&mut doc);
+}
+
+/// Review of #312: Keep Transformation failed, and the delete of a parent with it, for a turned
+/// child flat on one axis under a parent scaled unevenly: what its location, rotation and scale
+/// could not tell had no parent inverse to go in.
+#[test]
+fn deleting_the_parent_of_a_child_flat_on_one_axis_keeps_it() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let parent = ops::add_shape(&mut doc, stack, square.clone()).expect("parent");
+    let child = ops::add_shape(&mut doc, stack, square).expect("child");
+    ops::parent(&mut doc, child, parent).expect("parented");
+    place(&mut doc, parent, (40.0, 10.0), 0.0, (2.0, 1.0));
+    place(&mut doc, child, (20.0, 30.0), 0.5, (0.0, 1.0));
+    let origin = transforms::world(doc.graph(), child) * Point::ORIGIN;
+    ops::delete(&mut doc, parent).expect("deleted");
+    assert_eq!(transforms::parent(doc.graph(), child), None);
+    let kept = transforms::world(doc.graph(), child) * Point::ORIGIN;
+    assert!(
+        (kept - origin).length() < 1e-9,
+        "{kept:?} is not {origin:?}"
+    );
+    round_trip(&mut doc);
+}
+
+/// Review of #312: an object in no page that only an instance used went with the instance, but
+/// its collections kept its id.
+#[test]
+fn deleting_an_instance_takes_its_source_out_of_its_collections() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let source = ops::add_shape(&mut doc, stack, square).expect("source");
+    let copies = ops::duplicate_linked(&mut doc, &[source], Vector::ZERO).expect("an instance");
+    let collection = ops::add_collection(&mut doc, "Sources", None).expect("a collection");
+    ops::link_to_collection(&mut doc, collection, source).expect("in the collection");
+    // Out of its page, the source only feeds the instance.
+    let graph = doc.graph();
+    let entered = graph
+        .links()
+        .find(|link| link.from.node == source && link.to.node == stack);
+    let entered = entered.expect("the source in the stack").id;
+    doc.apply(koebi_doc::Edit::Unlink(entered))
+        .expect("unlinked");
+    ops::delete(&mut doc, copies[0].copy).expect("deleted");
+    assert!(doc.graph().node(source).is_none());
+    let collection = doc.collections().get(collection).expect("the collection");
+    assert!(collection.members.is_empty());
+    round_trip(&mut doc);
 }
 
 #[test]

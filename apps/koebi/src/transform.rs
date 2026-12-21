@@ -23,8 +23,9 @@
 //!   selected parts'. Moves snap the selected parts, onto the drawing and the points left in
 //!   place.
 //!
-//! An extrusion ([`Extrude`], [`Gesture::extrude`]) adds a point from the active one, selects
-//! it alone and holds it, in one transaction: a gesture that moves it then, as G does.
+//! A gesture may add to the document what it moves ([`Added`], [`Gesture::adding`]), in one
+//! transaction: a point extruded from the active one, or copies of the selected objects, whole
+//! or linked, selected alone and held, which move then as with G.
 //!
 //! The snap pie's moves of the selection place each object's origin, or in Edit mode each
 //! selected point or handle's end, where it says ([`place_each`]), and read the selection's
@@ -33,10 +34,10 @@
 use std::sync::Arc;
 
 use koebi_doc::eval::Program;
-use koebi_doc::ops::Shape;
+use koebi_doc::ops::{ObjectCopy, OpError, Shape};
 use koebi_doc::session::{Element, Orientation, Owner, Pivot};
 use koebi_doc::transforms::{self, Locks};
-use koebi_doc::{Graph, Mode, NodeId, Session, ops};
+use koebi_doc::{Document, Graph, Mode, NodeId, Selection, Session, ops};
 use koebi_geom::{Affine, Part, Path, Point, Transform, Vector, extrusions, joined, map_parts};
 use koebi_i18n::n_;
 
@@ -53,8 +54,29 @@ pub(crate) enum Change {
     Scale(Vector),
 }
 
-/// An extrusion from the active point, Edit mode's E: what [`Gesture::extrude`] adds before
-/// moving it.
+/// What a gesture adds to the document, to move it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Added {
+    /// A point extruded, Edit mode's E.
+    Point(Extrude),
+    /// Copies of the selected objects (Shift+D).
+    Copies,
+    /// Linked copies of them (Alt+D).
+    LinkedCopies,
+}
+
+impl Added {
+    /// The undo step's name, added and moved.
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Point(_) => n_!("Extrude"),
+            Self::Copies => n_!("Duplicate & Move"),
+            Self::LinkedCopies => n_!("Duplicate Linked & Move"),
+        }
+    }
+}
+
+/// An extrusion from the active point: what [`Gesture::adding`] adds it by.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Extrude {
     /// The point it grows from.
@@ -154,8 +176,12 @@ impl HeldPath {
 /// What a gesture holds.
 #[derive(Clone, Debug, PartialEq)]
 enum Holding {
-    /// Objects.
-    Objects(Vec<HeldObject>),
+    /// Objects, and when they are copies the gesture added (Shift+D, Alt+D), the objects they
+    /// copy: what the pages drawn before show of them.
+    Objects {
+        objects: Vec<HeldObject>,
+        copied: Vec<NodeId>,
+    },
     /// The selected points and handles of paths, and where they lay in the world.
     Elements {
         paths: Vec<HeldPath>,
@@ -201,34 +227,32 @@ impl Gesture {
         Some(gesture)
     }
 
-    /// Opens `owner`'s gesture *Extrude*: adds the point `extrude` says, selects it alone and
-    /// active, and holds it. `None`, nothing changed, when the point it grows from is gone or
-    /// allows no extrusion, or another editor's gesture is in progress.
-    pub(crate) fn extrude(session: &mut Session, owner: Owner, extrude: Extrude) -> Option<Self> {
-        let from = extrude.from;
-        let mut path = Path::clone(ops::path_of(session.document(), from.object)?);
-        let at = (from.subpath as usize, from.anchor as usize);
-        let ways = extrusions(&path, at, extrude.toward);
-        let how = *ways.get(extrude.turn.checked_rem(ways.len())?)?;
-        let (subpath, anchor) = koebi_geom::extrude(&mut path, at, how)?;
-        let added = Element {
-            object: from.object,
-            subpath: u32::try_from(subpath).ok()?,
-            anchor: u32::try_from(anchor).ok()?,
-            part: Part::Point,
-        };
-        let mut selection = session.selection().clone();
-        selection.clear_elements();
-        selection.select_element(added);
-        selection.set_active_element(Some(added));
+    /// Opens `owner`'s gesture over what it adds first, selected alone, as [`Self::begin`] does
+    /// over the selection. `None`, nothing changed, when nothing can be added so or moved, or
+    /// another editor's gesture is in progress.
+    pub(crate) fn adding(
+        session: &mut Session,
+        owner: Owner,
+        added: Added,
+        bounds: Option<Point>,
+    ) -> Option<Self> {
         let began = session.document().revision();
-        session.begin(owner, n_!("Extrude")).ok()?;
-        let reshaped = session
+        session.begin(owner, added.label()).ok()?;
+        let gesture = session
             .gesture(owner)
-            .is_some_and(|document| ops::reshape(document, from.object, Shape::Path(path)).is_ok());
-        let gesture = (reshaped && session.select(owner, selection).is_ok())
-            .then(|| Self::hold(session, owner, None, began))
-            .flatten();
+            .and_then(|document| match added {
+                Added::Point(extrude) => Some((extruded(document, extrude)?, Vec::new())),
+                Added::Copies => copied(document, ops::duplicate),
+                Added::LinkedCopies => copied(document, ops::duplicate_linked),
+            })
+            .filter(|(selection, _)| session.select(owner, selection.clone()).is_ok())
+            .and_then(|(_, copied)| {
+                let mut gesture = Self::hold(session, owner, bounds, began)?;
+                if let Holding::Objects { copied: held, .. } = &mut gesture.holding {
+                    *held = copied;
+                }
+                Some(gesture)
+            });
         if gesture.is_none() {
             session.cancel(owner);
         }
@@ -258,7 +282,10 @@ impl Gesture {
                 let median = mean(&origins)?;
                 let active = active_origin(session);
                 (
-                    Holding::Objects(objects),
+                    Holding::Objects {
+                        objects,
+                        copied: Vec::new(),
+                    },
                     median,
                     bounds.unwrap_or(median),
                     active,
@@ -338,7 +365,7 @@ impl Gesture {
     /// one held so; or its path's parts are held.
     pub(crate) fn moves(&self, graph: &Graph, object: NodeId) -> bool {
         match &self.holding {
-            Holding::Objects(objects) => {
+            Holding::Objects { objects, .. } => {
                 // An object whose location is locked stays, and so does what lies under it.
                 let moving = |id: NodeId| {
                     objects
@@ -356,7 +383,15 @@ impl Gesture {
     pub(crate) fn snapper(&self, pages: &[Arc<Program>], graph: &Graph) -> Snapper {
         let moves = |object| self.moves(graph, object);
         match &self.holding {
-            Holding::Objects(_) => Snapper::new(pages, &moves),
+            // Copies lie over their objects, which the pages drawn before them show: those
+            // points move, and the objects stay to land on. Children left uncopied stay.
+            Holding::Objects { copied, .. } if !copied.is_empty() => {
+                let copied = |object: NodeId| copied.contains(&object);
+                let shows_a_copy =
+                    |object| copied(object) || transforms::groups(graph, object).any(copied);
+                Snapper::of_copies(pages, &shows_a_copy)
+            }
+            Holding::Objects { .. } => Snapper::new(pages, &moves),
             Holding::Elements { paths, points } => {
                 // The points that stay: neither held, nor carried by a junction held.
                 let mut still = Vec::new();
@@ -413,7 +448,7 @@ impl Gesture {
             Center::Individual => own,
         };
         match &self.holding {
-            Holding::Objects(objects) => {
+            Holding::Objects { objects, .. } => {
                 for held in objects {
                     let result = match change {
                         Change::Move(_) if held.locks.location => Ok(()),
@@ -715,8 +750,48 @@ fn place_parts(session: &mut Session, label: &str, to: &dyn Fn(Point) -> Point) 
         .is_ok()
 }
 
+/// Adds the point `extrude` says to its path: the selection, that point alone and active.
+/// `None` when the point it grows from is gone, or allows no extrusion.
+fn extruded(document: &mut Document, extrude: Extrude) -> Option<Selection> {
+    let from = extrude.from;
+    let mut path = Path::clone(ops::path_of(document, from.object)?);
+    let at = (from.subpath as usize, from.anchor as usize);
+    let ways = extrusions(&path, at, extrude.toward);
+    let how = *ways.get(extrude.turn.checked_rem(ways.len())?)?;
+    let (subpath, anchor) = koebi_geom::extrude(&mut path, at, how)?;
+    let added = Element {
+        object: from.object,
+        subpath: u32::try_from(subpath).ok()?,
+        anchor: u32::try_from(anchor).ok()?,
+        part: Part::Point,
+    };
+    ops::reshape(document, from.object, Shape::Path(path)).ok()?;
+    let mut selection = document.selection().clone();
+    selection.clear_elements();
+    selection.select_element(added);
+    selection.set_active_element(Some(added));
+    Some(selection)
+}
+
+/// How objects are copied: whole ([`ops::duplicate`]) or linked ([`ops::duplicate_linked`]).
+type Duplicate = fn(&mut Document, &[NodeId], Vector) -> Result<Vec<ObjectCopy>, OpError>;
+
+/// Copies the selected objects in place by `duplicate`: the selection, the copies alone, and
+/// the objects copied.
+fn copied(document: &mut Document, duplicate: Duplicate) -> Option<(Selection, Vec<NodeId>)> {
+    let graph = document.graph();
+    let objects = document.selection().objects().iter().copied();
+    let objects: Vec<NodeId> = objects.filter(|&o| graph.node(o).is_some()).collect();
+    let copies = duplicate(document, &objects, Vector::ZERO)
+        .inspect_err(|error| koebi_core::warn!("the objects could not be duplicated: {error:?}"))
+        .ok()?;
+    let mut selection = document.selection().clone();
+    selection.select_copies(&copies);
+    Some((selection, copies.iter().map(|copy| copy.of).collect()))
+}
+
 /// Does `change` again in place of the last step, as `owner`'s gesture named `label` with the
-/// selection's bounds centered at `bounds` then, after `extrude` when the step extruded: the
+/// selection's bounds centered at `bounds` then, over what the step `added` when it did: the
 /// redo panel's adjustment. False when there is nothing to undo, or nothing selected moves, or
 /// the change done again edits nothing.
 pub(crate) fn redo(
@@ -724,14 +799,14 @@ pub(crate) fn redo(
     owner: Owner,
     label: &str,
     bounds: Option<Point>,
-    extrude: Option<Extrude>,
+    added: Option<Added>,
     change: Change,
 ) -> bool {
     if session.undo() != Ok(true) {
         return false;
     }
-    let gesture = match extrude {
-        Some(extrude) => Gesture::extrude(session, owner, extrude),
+    let gesture = match added {
+        Some(added) => Gesture::adding(session, owner, added, bounds),
         None => Gesture::begin(session, owner, label, bounds),
     };
     let Some(mut gesture) = gesture else {
@@ -790,6 +865,34 @@ mod tests {
     }
 
     #[test]
+    fn copies_are_added_by_a_gesture_that_can_begin_only() {
+        let (mut session, parent, _, other) = session();
+        // Nothing selected: nothing added, no step.
+        assert!(Gesture::adding(&mut session, OWNER, Added::Copies, None).is_none());
+        assert_eq!(session.document().undo_labels().count(), 0);
+        assert_eq!(session.owner(), None);
+        // Another editor's gesture in progress: the same.
+        select(&mut session, &[parent, other]);
+        let nodes = session.document().graph().nodes().count();
+        let moving = Gesture::begin(&mut session, Owner(9), "Move", None).expect("a move");
+        assert!(Gesture::adding(&mut session, OWNER, Added::LinkedCopies, None).is_none());
+        assert_eq!(session.owner(), Some(Owner(9)));
+        assert_eq!(session.document().graph().nodes().count(), nodes);
+        assert!(!moving.commit(&mut session));
+        // Free, the copies are held, and they snap by their objects' points.
+        let copies =
+            Gesture::adding(&mut session, OWNER, Added::Copies, None).expect("copies held");
+        assert!(
+            matches!(&copies.holding, Holding::Objects { copied, .. } if *copied == [parent, other])
+        );
+        assert!(copies.commit(&mut session));
+        assert_eq!(
+            session.document().undo_labels().last(),
+            Some("Duplicate & Move")
+        );
+    }
+
+    #[test]
     fn a_move_follows_the_motion_from_its_start_and_is_one_step() {
         let (mut session, parent, child, other) = session();
         select(&mut session, &[parent, child, other]);
@@ -797,7 +900,7 @@ mod tests {
         let mut moving =
             Gesture::begin(&mut session, OWNER, "Move", None).expect("something moves");
         // The child moves with its parent: it is not moved twice.
-        assert!(matches!(&moving.holding, Holding::Objects(objects) if objects.len() == 2));
+        assert!(matches!(&moving.holding, Holding::Objects { objects, .. } if objects.len() == 2));
         for step in [
             Vector::new(5.0, 0.0),
             Vector::new(12.0, -3.0),
@@ -1019,7 +1122,8 @@ mod tests {
         let extrude = Extrude::toward(&session, Point::new(130.0, 50.0)).unwrap();
         assert_eq!(extrude.from, point(object, 0, 2));
         assert_eq!(extrude.toward, Vector::new(10.0, 0.0));
-        let mut gesture = Gesture::extrude(&mut session, OWNER, extrude).unwrap();
+        let mut gesture =
+            Gesture::adding(&mut session, OWNER, Added::Point(extrude), None).unwrap();
         assert_eq!(session.selection().elements(), [point(object, 0, 3)]);
         assert_eq!(
             session.selection().active_element(),
@@ -1038,7 +1142,7 @@ mod tests {
             OWNER,
             "Extrude",
             None,
-            Some(extrude),
+            Some(Added::Point(extrude)),
             Change::Move(Vector::new(-4.0, 0.0))
         ));
         assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0, 16.0]]);
@@ -1057,7 +1161,8 @@ mod tests {
         let (mut session, object) = extruding();
         let first = Extrude::toward(&session, Point::new(130.0, 50.0)).unwrap();
         // The next way from an end: into its segment, before it.
-        let gesture = Gesture::extrude(&mut session, OWNER, first.next()).unwrap();
+        let gesture =
+            Gesture::adding(&mut session, OWNER, Added::Point(first.next()), None).unwrap();
         assert_eq!(xs(&session, object), [vec![0.0, 10.0, 20.0, 20.0]]);
         assert_eq!(session.selection().elements(), [point(object, 0, 2)]);
         gesture.cancel(&mut session);
@@ -1070,7 +1175,8 @@ mod tests {
         selection.set_active_element(Some(point(object, 0, 1)));
         session.select(OWNER, selection).unwrap();
         let middle = Extrude::toward(&session, Point::new(110.0, 80.0)).unwrap();
-        let gesture = Gesture::extrude(&mut session, OWNER, middle.next()).unwrap();
+        let gesture =
+            Gesture::adding(&mut session, OWNER, Added::Point(middle.next()), None).unwrap();
         gesture.commit(&mut session);
         assert_eq!(
             xs(&session, object),

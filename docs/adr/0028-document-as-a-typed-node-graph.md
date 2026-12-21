@@ -154,7 +154,8 @@ ported.
     stays theirs, unapplied.
   - **Clear Parent** (Alt+P) offers:
     - *Clear Parent*: the child takes its local transform in the identity space;
-    - *Clear and Keep Transformation*: its world transform is baked into its local one;
+    - *Clear and Keep Transformation*: its world transform is baked into its local one, and a
+      skew its location, rotation and scale cannot tell stays in its parent inverse;
     - *Clear Parent Inverse*.
 - **Apply (Ctrl+A)**, as in Blender: Location, Rotation, Scale, or All bakes those parts into
   the geometry and resets them. The object keeps its look: its *original* scale becomes the

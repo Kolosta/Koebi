@@ -723,6 +723,7 @@ msgstr "カーブツールを選び、カーブをフリーハンドで描きま
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -1187,6 +1188,29 @@ msgid ""
 "Adds the point another way while it follows the pointer: beyond "
 "the end or into its segment, into a segment or on a new branch."
 msgstr "ポインターに従っている間、点を別の方法で追加します：端の先またはそのセグメントの中、セグメントの中または新しい枝に。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Duplicate & Move"
+msgstr "複製して移動"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Copies the selected objects and moves the copies with the pointer, "
+"until a click confirms."
+msgstr "選択したオブジェクトをコピーし、クリックで確定するまでコピーをポインターで移動します。"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/transform.rs
+msgid "Duplicate Linked & Move"
+msgstr "リンク複製して移動"
+
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid ""
+"Copies the selected objects and moves the copies with the pointer, "
+"until a click confirms. The copies show what becomes of their "
+"originals."
+msgstr "選択したオブジェクトをコピーし、クリックで確定するまでコピーをポインターで移動します。コピーは元のオブジェクトの変更を反映します。"
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Constrain to X"
@@ -2283,6 +2307,7 @@ msgid "Camera"
 msgstr "カメラ"
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/object/copies.rs
 msgid "Duplicate"
 msgstr "複製"
 
@@ -2766,6 +2791,43 @@ msgstr "取り消し：{step}。"
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
 msgstr "やり直し：{step}。"
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Copy"
+msgstr "コピー"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Copies the selected objects, to paste them on any page or in "
+"another document."
+msgstr "選択したオブジェクトをコピーします。どのページにも、別のドキュメントにも貼り付けられます。"
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Cut"
+msgstr "切り取り"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid "Copies the selected objects, then deletes them."
+msgstr "選択したオブジェクトをコピーしてから削除します。"
+
+#: apps/koebi/src/operations/object/copies.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Paste"
+msgstr "貼り付け"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Puts the objects copied on the active page, above the others, "
+"where they lay on their own."
+msgstr "コピーしたオブジェクトを、アクティブなページのほかのオブジェクトの上に、元のページでの位置に貼り付けます。"
+
+#: apps/koebi/src/operations/object/copies.rs
+msgid ""
+"Copies the selected objects a little further, each just above "
+"its original."
+msgstr "選択したオブジェクトを少しずらしてコピーし、それぞれ元のすぐ上に置きます。"
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
@@ -5218,24 +5280,12 @@ msgid "Deletes the selection, or the word after the caret."
 msgstr "選択範囲、またはキャレットの後ろの単語を削除します。"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Copy"
-msgstr "コピー"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copies the selected text to the clipboard."
 msgstr "選択したテキストをクリップボードにコピーします。"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Cut"
-msgstr "切り取り"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copies the selected text to the clipboard and deletes it."
 msgstr "選択したテキストをクリップボードにコピーして削除します。"
-
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Paste"
-msgstr "貼り付け"
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Replaces the selection with the clipboard's text."

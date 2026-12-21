@@ -260,6 +260,31 @@ impl Node {
     pub fn input(&self, index: usize) -> Option<&Value> {
         self.inputs.get(index)
     }
+
+    /// The node as one of `kind`: its id, name, settings and place, and the values of its inputs
+    /// that `moved` pairs with inputs of `kind` of the same type; the others as `kind` starts
+    /// them.
+    pub(crate) fn as_kind(
+        &self,
+        kind: &'static NodeKind,
+        moved: impl Iterator<Item = (usize, usize)>,
+    ) -> Self {
+        let name = self.name.clone();
+        let mut node = Graph::made(self.id, KindRef::Static(kind), name, self.revision);
+        for (from, to) in moved {
+            debug_assert_eq!(
+                self.kind.input(from).map(|(socket, _)| socket),
+                node.kind.input(to).map(|(socket, _)| socket),
+                "inputs moved between kinds have one type",
+            );
+            if let (Some(value), Some(input)) = (self.inputs.get(from), node.inputs.get_mut(to)) {
+                input.clone_from(value);
+            }
+        }
+        node.settings = self.settings.clone();
+        node.position = self.position;
+        node
+    }
 }
 
 /// A node seen as its kind `K`, to read its inputs by `K`'s typed handles.
@@ -833,12 +858,16 @@ impl Graph {
         self.nodes.remove(&id).expect("just added")
     }
 
-    /// A copy of node `id` with a fresh id, not yet in the graph: same kind, values, settings
-    /// and place, unlinked.
-    pub fn copy_node(&mut self, id: NodeId) -> Option<Node> {
-        let mut copy = self.nodes.get(&id)?.clone();
+    /// A copy of `node` with a fresh id, not yet in the graph: same kind, values, settings and
+    /// place, unlinked.
+    pub(crate) fn copy_node(&mut self, node: &Node) -> Node {
+        let mut copy = node.clone();
         copy.id = NodeId(self.fresh());
-        Some(copy)
+        // Its links' entries stay with them.
+        if let Settings::Merge(entries) = &mut copy.settings {
+            entries.clear();
+        }
+        copy
     }
 
     /// A fresh link id, for an [`crate::Edit::Link`].

@@ -109,6 +109,11 @@ pub(super) struct Follow {
     effective: Vec2,
     /// Whether a frame ran it already: the motion of the frame it starts in came before it.
     running: bool,
+    /// Whether Shift is held since it began, as the key that began it may ask (Shift+D): it
+    /// means nothing more until it is pressed again.
+    held: bool,
+    /// Whether Shift is held for precision.
+    precise: bool,
 }
 
 impl Follow {
@@ -119,19 +124,20 @@ impl Follow {
             cursor: VirtualCursor::new(at),
             effective: Vec2::ZERO,
             running: false,
+            held: true,
+            precise: false,
         }
     }
 
     /// Follows this frame's motion of the pointer, wrapped in the canvas `area`, a tenth of it
-    /// under Shift; holds the pointer.
+    /// under Shift ([`Self::precise`]); holds the pointer.
     pub(super) fn follow(&mut self, ui: &mut Ui<'_>, area: Rect) {
         let motion = ui.wrap_pointer(&mut self.cursor, area);
+        let shift = ui.input().modifiers().shift();
+        self.held &= shift;
+        self.precise = shift && !self.held;
         if self.running {
-            let slow = if ui.input().modifiers().shift() {
-                0.1
-            } else {
-                1.0
-            };
+            let slow = if self.precise { 0.1 } else { 1.0 };
             self.effective += motion * slow;
         } else {
             // The pointer was where the transform starts: what it did before does not count.
@@ -159,6 +165,11 @@ impl Follow {
     /// The cursor drawn.
     pub(super) const fn cursor(&self) -> VirtualCursor {
         self.cursor
+    }
+
+    /// Whether Shift asks for precision this frame.
+    pub(super) const fn precise(&self) -> bool {
+        self.precise
     }
 
     /// Whether a frame followed it already.

@@ -26,6 +26,7 @@ use crate::document::Document;
 use crate::graph::NodeId;
 use crate::instanced::StampMode;
 use crate::marks::{MarkObject, MarkPhase, MarkShape, StrokeMark};
+use crate::ops::{self, ObjectCopy, OpError};
 
 /// What clicking edits, and which tools and shortcuts apply.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -158,6 +159,17 @@ impl Selection {
                 self.objects.push(object);
             }
         }
+    }
+
+    /// Selects `copies` in place of all else: the active object's copy active, or the topmost.
+    pub fn select_copies(&mut self, copies: &[ObjectCopy]) {
+        let active = copies
+            .iter()
+            .find(|copy| Some(copy.of) == self.active)
+            .or(copies.last());
+        self.clear();
+        self.extend(copies.iter().map(|copy| copy.copy));
+        self.set_active(active.map(|active| active.copy));
     }
 
     /// Deselects `object`; the active object stays the last active one.
@@ -740,6 +752,10 @@ impl Session {
     pub fn replace(&mut self, document: Document) -> Document {
         self.document.cancel();
         self.owner = None;
+        if let Some(mut objects) = self.clipboard.take_objects() {
+            objects.leave();
+            self.clipboard.copy_objects(objects);
+        }
         core::mem::replace(&mut self.document, document)
     }
 
@@ -848,6 +864,29 @@ impl Session {
                 Err(RunError::Failed(error))
             }
         }
+    }
+
+    /// Pastes the objects copied on `page` ([`ops::paste_objects`]) and selects the copies
+    /// ([`Selection::select_copies`]), as one undo step. Returns each with its copy, bottom
+    /// first; nothing when none were copied.
+    ///
+    /// # Errors
+    ///
+    /// [`RunError::Busy`] while a gesture is in progress, or what kept them from pasting.
+    pub fn paste_objects(&mut self, page: NodeId) -> Result<Vec<ObjectCopy>, RunError<OpError>> {
+        // Out of the clipboard for the time of the paste, which notes there where copies lie.
+        let Some(mut objects) = self.clipboard.take_objects() else {
+            return Ok(Vec::new());
+        };
+        let pasted = self.run("Paste", |document| {
+            let copies = ops::paste_objects(document, &mut objects, page)?;
+            let mut selection = document.selection().clone();
+            selection.select_copies(&copies);
+            document.select(selection, "Select");
+            Ok(copies)
+        });
+        self.clipboard.copy_objects(objects);
+        pasted
     }
 
     /// Replaces the selection, as a step of the history that does not change the document.
