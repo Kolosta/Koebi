@@ -181,6 +181,16 @@ pub fn group_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .find(|group| is_kind(graph, *group, group_object::KIND.id))
 }
 
+/// The groups that hold `object`, nearest first. A loop of groups stops before the first met
+/// again.
+pub fn groups(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    let mut seen = BTreeSet::from([object]);
+    core::iter::successors(Some(object), move |&current| {
+        group_of(graph, current).filter(|group| seen.insert(*group))
+    })
+    .skip(1)
+}
+
 /// The stack (a Merge) `object`'s layer enters: its page's or its group's. `None` when it
 /// enters none.
 pub fn stack_of(graph: &Graph, object: NodeId) -> Option<NodeId> {

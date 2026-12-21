@@ -537,6 +537,56 @@ fn a_copy_keeps_which_link_of_a_cycle_is_invalid() {
     assert_moved(&doc, copy, SHIFT);
 }
 
+/// Review of #312: a member parented to its own group closes a cycle whose newest link, the
+/// parent's, is the invalid one; its copy alone entered the group's stack last, and that link
+/// became the invalid one: the copy drew nothing.
+#[test]
+fn a_member_parented_to_its_group_and_copied_alone_shows() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).unwrap().stack;
+    let member = square(&mut doc, stack, 10.0, (40.0, 40.0));
+    let group = ops::group(&mut doc, &[member]).unwrap();
+    doc.link(
+        SocketRef::new(group, g::WORLD.index()),
+        SocketRef::new(member, o::PARENT.index()),
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, 0).len(), 1);
+    let copy = ops::duplicate(&mut doc, &[member], SHIFT).unwrap()[0];
+    let shown = shown(&doc, 0);
+    assert_eq!(shown.len(), 2);
+    assert_eq!(shown[1].0, Some(copy.copy));
+    assert_moved(&doc, copy, SHIFT);
+}
+
+/// Review of #312: the source of an instance pasted where it was gone came back in its
+/// collections, which kept its id once it went with the instance.
+#[test]
+fn a_source_kept_aside_joins_no_collection() {
+    let Scene { mut doc, up, .. } = scene();
+    let collection = ops::add_collection(&mut doc, "Sources", None).unwrap();
+    ops::link_to_collection(&mut doc, collection, up).unwrap();
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    let mut session = Session::new(doc);
+    copy(&mut session, &[instance]);
+    session
+        .run("Delete", |document| ops::delete(document, up))
+        .unwrap();
+    let page = ops::active_page(session.document()).unwrap();
+    let pasted = session.paste_objects(page).unwrap()[0].copy;
+    let members = |session: &Session| {
+        let collections = session.document().collections();
+        let members = &collections.get(collection).unwrap().members;
+        members.iter().copied().collect::<Vec<_>>()
+    };
+    // The instances, as their source was; not the source come back.
+    assert_eq!(members(&session), [instance, pasted]);
+    session
+        .run("Delete", |document| ops::delete(document, pasted))
+        .unwrap();
+    assert_eq!(members(&session), [instance]);
+}
+
 /// Review of #312: objects copied from two pages were pasted with the first one's shift, the
 /// second off the page that held it.
 #[test]

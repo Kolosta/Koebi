@@ -208,3 +208,48 @@ fn the_copies_of_shift_d_snap_by_their_corners_onto_their_originals() {
         start + across
     );
 }
+
+/// Review of #312: the copies of Shift+D snapped by the points of children left uncopied, which
+/// do not move.
+#[test]
+fn the_copies_of_shift_d_snap_by_none_of_the_children_left_uncopied() {
+    use koebi_doc::ops::{self, Shape};
+    use koebi_doc::session::SnapTargets;
+
+    let (mut harness, [_, _, rectangle]) = edited(Vec2::new(800.0, 600.0));
+    let stack = transforms::stack_of(harness.session.document().graph(), rectangle).unwrap();
+    // A child of the rectangle, and a square one of whose corners the child's would reach.
+    harness
+        .session
+        .run("Add", |document| {
+            let mut square = |(x, y): (f64, f64)| {
+                let side = Shape::Rectangle(Vector::new(10.0, 10.0));
+                let square = ops::add_shape(document, stack, side)?;
+                ops::set_location(document, square, Vector::new(x, y))?;
+                Ok::<_, ops::OpError>(square)
+            };
+            let child = square((250.0, 220.0))?;
+            square((320.0, 230.0))?;
+            ops::parent(document, child, rectangle)
+        })
+        .unwrap();
+    select(&mut harness, &[rectangle]);
+    let snapping = &mut harness.session.context_mut().snapping;
+    snapping.enabled = true;
+    snapping.targets = SnapTargets::VERTEX;
+    harness.frame();
+    let start = origin(&harness, rectangle);
+    // The child's corner (255, 225), brought a few pixels off the square's (315, 225).
+    let across = Vector::new(60.0, 0.0);
+    let off = harness.view.to_screen_f32(harness.area(), FROM + across) + Vec2::new(3.0, -2.0);
+    let to = harness.under(off);
+    duplicate(&mut harness, Modifiers::LEFT_SHIFT, FROM, to);
+    let copy = only(&harness);
+    let followed = start + (to - FROM);
+    assert!(
+        same_point(origin(&harness, copy), followed),
+        "{:?} is not {:?}",
+        origin(&harness, copy),
+        followed
+    );
+}

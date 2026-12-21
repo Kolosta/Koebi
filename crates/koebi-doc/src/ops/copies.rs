@@ -15,11 +15,12 @@
 //! - **Kept aside** ([`CopiedObjects`]), copies outlive the objects, and their document: they
 //!   hold all that draws them, down to the objects that feed them without being copied (an
 //!   instance's source, a pattern's motif). Pasted where those are still, they are linked to
-//!   them; elsewhere, those gone come along where they were, in no page's stack: nothing
-//!   selects them ([`super::selectable`]), and they go with the last object using them
-//!   ([`super::delete`]). Node groups do not go to another document yet.
-//! - **Links keep their order:** the copies' links are made in the order of the originals', so
-//!   that of links closing a cycle, the copy's invalid one is the original's.
+//!   them; elsewhere, those gone come along where they were, in no page's stack and no
+//!   collection: nothing selects them ([`super::selectable`]), and they go with the last object
+//!   using them ([`super::delete`]). Node groups do not go to another document yet.
+//! - **Links keep their order:** the copies' links, those into their stacks with them, are made
+//!   in the order of the originals', so that of links closing a cycle, the copy's invalid one is
+//!   the original's.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,7 +28,7 @@ use koebi_geom::{Affine, Point, Vector};
 
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, edit_collection,
-    instance_object, is_kind, link, link_as, merge, page_bounds, page_stack, pages, path_object,
+    instance_object, is_kind, link_as, merge, page_bounds, page_stack, pages, path_object,
     placement, put_at, set_input, stack_entry, transaction, transforms,
 };
 use crate::collection::CollectionId;
@@ -128,13 +129,14 @@ pub fn paste_objects(
     let shift = |object: &CopiedObject| position - object.page + steps;
     let (taken, at_home) = (&copied.copied, copied.at_home);
     let pasted = transaction(doc, "Paste", |doc| {
-        let copies = taken.insert(doc, at_home)?;
-        for &top in &taken.tops {
-            let layer = layer_of(doc.graph(), copy_of(&copies, top)?)?;
-            let entry = taken.entries.get(&top).copied();
-            let to = SocketRef::new(stack, merge::LAYERS.index());
-            link(doc, layer, to, None, Some(entry.unwrap_or_default()))?;
-        }
+        let copies = taken.insert(doc, at_home, &|_, top| {
+            let entered = taken.entries.get(&top).and_then(|entered| entered.entry);
+            Ok(Entering {
+                stack,
+                position: None,
+                entry: Some(entered.unwrap_or_default()),
+            })
+        })?;
         taken.settle(doc, &copies, &shift)?;
         taken.pairs(&copies)
     })?;
@@ -211,8 +213,25 @@ struct Copied {
     objects: Vec<CopiedObject>,
     /// Those no group among them holds, bottom first.
     tops: Vec<NodeId>,
-    /// How those composite in their stack.
-    entries: BTreeMap<NodeId, MergeEntry>,
+    /// How those entered their stack.
+    entries: BTreeMap<NodeId, Entered>,
+}
+
+/// How an object entered its stack.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Entered {
+    /// The link, which orders its copy's among the copies' links.
+    link: LinkId,
+    /// How it composited.
+    entry: Option<MergeEntry>,
+}
+
+/// Where the copy of an object enters a stack, worked out as its link is made.
+struct Entering {
+    stack: NodeId,
+    /// Its place among the stack's layers; `None` on top.
+    position: Option<usize>,
+    entry: Option<MergeEntry>,
 }
 
 /// A node taken, with its own id.
@@ -250,7 +269,7 @@ struct CopiedObject {
     world: Affine,
     /// Where the page it lay on was: what a paste shifts it by.
     page: Vector,
-    /// The collections it was in.
+    /// The collections it was in; none when kept, which lies on no page.
     collections: Vec<CollectionId>,
 }
 
@@ -268,7 +287,9 @@ impl Copied {
         let order: Vec<NodeId> = pages(doc).collect();
         let mut tops: Vec<(Vec<usize>, NodeId)> = asked
             .iter()
-            .filter(|&&object| !groups(graph, object).any(|group| asked.contains(&group)))
+            .filter(|&&object| {
+                !transforms::groups(graph, object).any(|group| asked.contains(&group))
+            })
             .map(|&object| (place_in(graph, &order, object), object))
             .collect();
         tops.sort();
@@ -320,15 +341,20 @@ impl Copied {
                         carried: above.get(&id).is_some_and(|up| taken.contains(up)),
                         world: transforms::world(graph, id),
                         page: page(id),
-                        collections: doc.collections().of(id).map(|c| c.id).collect(),
+                        collections: if kept {
+                            Vec::new()
+                        } else {
+                            doc.collections().of(id).map(|c| c.id).collect()
+                        },
                     }
                 })
                 .collect(),
             entries: tops
                 .iter()
                 .filter_map(|&top| {
-                    let (entry, _) = stack_entry(doc, top).ok()?;
-                    Some((top, graph.merge_entry(entry)?))
+                    let (link, _) = stack_entry(doc, top).ok()?;
+                    let entry = graph.merge_entry(link);
+                    Some((top, Entered { link, entry }))
                 })
                 .collect(),
             tops,
@@ -336,7 +362,8 @@ impl Copied {
     }
 
     /// Adds copies to `doc`, linked among themselves and, `at_home`, to what the document holds
-    /// of what was left out; returns each copy by the id of what it copies.
+    /// of what was left out, those of the tops into the stacks `enter` says; returns each copy
+    /// by the id of what it copies.
     ///
     /// # Errors
     ///
@@ -345,6 +372,7 @@ impl Copied {
         &self,
         doc: &mut Document,
         at_home: bool,
+        enter: &dyn Fn(&Document, NodeId) -> Result<Entering, OpError>,
     ) -> Result<BTreeMap<NodeId, NodeId>, OpError> {
         let copied = self.inserted(doc.graph(), at_home);
         let mut copies = BTreeMap::new();
@@ -375,19 +403,34 @@ impl Copied {
             let from = SocketRef::new(from, link.from.index);
             placed.push((link, from, SocketRef::new(to, link.to.index)));
         }
-        // Ids given in the originals' order, then links made in each input's.
+        // Ids given in the originals' order, the tops' links into their stacks among them; then
+        // links made in each input's.
+        let entered = self.tops.iter().map(|top| self.entries.get(top));
         let mut ids: Vec<(Option<LinkId>, usize)> = placed
             .iter()
+            .map(|(link, ..)| link.order)
+            .chain(entered.map(|entered| entered.map(|entered| entered.link)))
             .enumerate()
-            .map(|(index, (link, ..))| (link.order, index))
+            .map(|(index, order)| (order, index))
             .collect();
         ids.sort_unstable();
-        let mut given = vec![None; placed.len()];
+        let mut given = vec![None; ids.len()];
         for (_, index) in ids {
             given[index] = Some(doc.graph_mut().new_link_id());
         }
-        for ((link, from, to), id) in placed.into_iter().zip(given.into_iter().flatten()) {
+        let (for_links, for_tops) = given.split_at(placed.len());
+        for ((link, from, to), &id) in placed.into_iter().zip(for_links.iter().flatten()) {
             link_as(doc, id, from, to, None, link.entry)?;
+        }
+        for (&top, &id) in self.tops.iter().zip(for_tops.iter().flatten()) {
+            let Entering {
+                stack,
+                position,
+                entry,
+            } = enter(doc, top)?;
+            let layer = layer_of(doc.graph(), copy_of(&copies, top)?)?;
+            let to = SocketRef::new(stack, merge::LAYERS.index());
+            link_as(doc, id, layer, to, position, entry)?;
         }
         Ok(copies)
     }
@@ -419,15 +462,15 @@ impl Copied {
     /// Adds copies to the document they were taken of, each just above its original, `shift`
     /// away.
     fn place_above(&self, doc: &mut Document, shift: Vector) -> Result<Vec<ObjectCopy>, OpError> {
-        let copies = self.insert(doc, true)?;
-        for &top in &self.tops {
-            let (entry_id, stack) = stack_entry(doc, top)?;
-            let position = doc.graph().position_of(entry_id).unwrap_or(0);
-            let entry = doc.graph().merge_entry(entry_id);
-            let layer = layer_of(doc.graph(), copy_of(&copies, top)?)?;
-            let to = SocketRef::new(stack, merge::LAYERS.index());
-            link(doc, layer, to, Some(position + 1), entry)?;
-        }
+        let copies = self.insert(doc, true, &|doc, top| {
+            let (entered, stack) = stack_entry(doc, top)?;
+            let position = doc.graph().position_of(entered).unwrap_or(0);
+            Ok(Entering {
+                stack,
+                position: Some(position + 1),
+                entry: doc.graph().merge_entry(entered),
+            })
+        })?;
         self.settle(doc, &copies, &|_| shift)?;
         self.pairs(&copies)
     }
@@ -627,20 +670,11 @@ fn comes_along(graph: &Graph, link: &Link) -> bool {
     )
 }
 
-/// The groups that hold `object`, nearest first.
-fn groups(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
-    let mut seen = BTreeSet::from([object]);
-    core::iter::successors(Some(object), move |&current| {
-        transforms::group_of(graph, current).filter(|group| seen.insert(*group))
-    })
-    .skip(1)
-}
-
 /// Where `object` draws among all: its page's place in `pages`, then those of the groups that
 /// hold it in their stacks, from the outermost, then its own.
 fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Vec<usize> {
     let mut places: Vec<usize> = core::iter::once(object)
-        .chain(groups(graph, object))
+        .chain(transforms::groups(graph, object))
         .filter_map(|held| {
             let sockets = placement(graph, held)?;
             graph

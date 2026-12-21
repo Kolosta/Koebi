@@ -1443,21 +1443,26 @@ pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> 
 }
 
 /// Puts `object` at `world`: in its location, rotation and scale, and what those cannot tell, a
-/// skew, in its parent inverse.
+/// skew, in its parent inverse. A scale of zero of its own cannot carry a skew, which is lost.
 ///
 /// # Errors
 ///
 /// [`OpError::Degenerate`] when its space cannot be inverted (a scale of zero up its chain),
 /// and nothing changed; or when an edit fails.
 fn put_at(doc: &mut Document, object: NodeId, world: Affine) -> Result<(), OpError> {
-    let space = transforms::space(doc.graph(), object);
-    let to_space = space.inverse().ok_or(OpError::Degenerate)?;
+    let to_space = transforms::space(doc.graph(), object)
+        .inverse()
+        .ok_or(OpError::Degenerate)?;
+    let local = (to_space * world).decompose().transform;
     set_parent_inverse(doc, object, Affine::IDENTITY)?;
-    set_local(doc, object, (to_space * world).decompose().transform)?;
+    set_local(doc, object, local)?;
     if transforms::close(transforms::world(doc.graph(), object), world, 1e-9) {
         return Ok(());
     }
-    keep_world(doc, object, world, space)
+    match local.to_affine().inverse() {
+        Some(to_local) => set_parent_inverse(doc, object, to_space * world * to_local),
+        None => Ok(()),
+    }
 }
 
 /// Sets `object`'s parent inverse so that its world transform stays `world` in a new `space`.
@@ -1735,13 +1740,6 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                 }
             }
         }
-        // Its collections forget it.
-        let collections: Vec<CollectionId> = doc.collections().of(object).map(|c| c.id).collect();
-        for collection in collections {
-            edit_collection(doc, collection, |c| {
-                c.members.remove(&object);
-            })?;
-        }
         // The object, and every node whose outputs only feed what goes: its own upstream,
         // found up the links into what goes. A node feeding two that go is met again when the
         // second goes. Objects stay, but those kept aside in no page to feed others.
@@ -1768,6 +1766,21 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
                     next.push(source);
                 }
             }
+        }
+        // Their collections forget the objects that go.
+        let mut forgotten: std::collections::BTreeMap<CollectionId, Vec<NodeId>> =
+            std::collections::BTreeMap::new();
+        for &node in &doomed {
+            for collection in doc.collections().of(node) {
+                forgotten.entry(collection.id).or_default().push(node);
+            }
+        }
+        for (collection, nodes) in forgotten {
+            edit_collection(doc, collection, |c| {
+                for node in &nodes {
+                    c.members.remove(node);
+                }
+            })?;
         }
         for node in doomed {
             doc.apply(Edit::RemoveNode(node))?;
