@@ -76,7 +76,9 @@ pub(crate) fn run(save: bool) -> Result<()> {
          *CPU scene* builds the scene of a screen, as each frame does (warm, 200 frames). \
          *Text layout* lays a sample paragraph out at 600 px. *Offscreen frame* records the \
          frame, waits for the GPU and reads the image back (40 frames, after the two that \
-         store glyphs and icons). See issue #30.\n"
+         store glyphs and icons). See issue #30. *Join* and *Delete* run Object mode's \
+         operations over 1 000 selected paths of 10 000, each on a document of its own (5 \
+         runs); see issue #336.\n"
     );
     for line in &table {
         let _ = writeln!(report, "{line}");
@@ -98,7 +100,8 @@ pub(crate) fn run(save: bool) -> Result<()> {
         report,
         "Evaluation of `koebi-doc` into per-page programs (11 runs after a warm-up), on a page \
          of 10 000 rectangles with a fill each: from nothing, then again with one evaluator \
-         that keeps its caches. See issue #261.\n"
+         that keeps its caches (see issue #261); then every object's world transform, the \
+         objects parented in chains of ten (see issue #336).\n"
     );
     for line in &document {
         let _ = writeln!(report, "{line}");

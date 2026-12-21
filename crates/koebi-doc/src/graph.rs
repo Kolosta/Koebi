@@ -416,8 +416,15 @@ pub struct Graph {
 
 /// The links' statuses ([`Graph::statuses`]), worked out when first asked for after a change of
 /// the graph's structure, and shared until the next.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 struct Statuses(OnceLock<Arc<BTreeMap<LinkId, LinkStatus>>>);
+
+/// Shown alike whether worked out or not: equal graphs show alike.
+impl core::fmt::Debug for Statuses {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Statuses").finish_non_exhaustive()
+    }
+}
 
 /// Graphs are equal when their nodes, links and groups are: the next id, which never goes
 /// back, is not part of what they hold.

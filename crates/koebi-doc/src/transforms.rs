@@ -232,22 +232,24 @@ pub fn space(graph: &Graph, object: NodeId) -> Affine {
 }
 
 /// An object's world transform: `space × parent_inverse × local`, up the objects it lies
-/// under ([`above`]) to one in no space, or to one whose location, rotation and scale are not
-/// values. The identity for a node that is not an object, or one whose chain loops (a group
-/// parented to one of its members). Allocates nothing.
+/// under ([`above`]) to one in no space, or to one whose location, rotation or scale is not a
+/// value. The identity for a node that is not an object. Allocates nothing.
+///
+/// A chain that loops (a group parented to one of its members) stops before the first object
+/// met again, as evaluation does: those under the loop are drawn where this places them.
 pub fn world(graph: &Graph, object: NodeId) -> Affine {
     let Some(mut world) = placed(graph, object) else {
         return Affine::IDENTITY;
     };
-    // A loop is found as Brent finds one: a mark left at each power of two steps, which the
-    // walk meets again once the power exceeds the loop's length.
-    let (mut current, mut mark, mut steps, mut power) = (object, object, 0_u32, 1_u32);
+    // Brent's walk: a mark left at each power of two steps, which the walk meets again once
+    // the mark lies on a loop and the power reaches the loop's length.
+    let (mut current, mut mark, mut steps, mut power) = (object, object, 0_usize, 1_usize);
     while let Some(up) = above(graph, current) {
         if up == mark {
-            return Affine::IDENTITY;
+            return looping(graph, object, steps + 1);
         }
         let Some(placed) = placed(graph, up) else {
-            break;
+            return world;
         };
         world = placed * world;
         current = up;
@@ -255,6 +257,31 @@ pub fn world(graph: &Graph, object: NodeId) -> Affine {
         if steps == power {
             (mark, steps, power) = (current, 0, power.saturating_mul(2));
         }
+    }
+    world
+}
+
+/// The world transform of `object`, whose chain loops `length` objects long: the objects
+/// before the first met again. Two walks a loop apart meet where it starts.
+fn looping(graph: &Graph, object: NodeId, length: usize) -> Affine {
+    let next = |node: NodeId| above(graph, node).unwrap_or(node);
+    let mut ahead = object;
+    for _ in 0..length {
+        ahead = next(ahead);
+    }
+    // Before the loop: as many as walk until both meet.
+    let (mut behind, mut before) = (object, 0);
+    while behind != ahead {
+        (behind, ahead, before) = (next(behind), next(ahead), before + 1);
+    }
+    let mut world = Affine::IDENTITY;
+    let mut current = object;
+    for _ in 0..before + length {
+        let Some(placed) = placed(graph, current) else {
+            break;
+        };
+        world = placed * world;
+        current = next(current);
     }
     world
 }

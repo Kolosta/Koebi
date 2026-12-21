@@ -138,10 +138,13 @@ fn baseline() {
         moved,
         &format!("{evaluated} outputs computed"),
     );
-    // Chains of ten parents (issue #336): each object's place, up its chain.
+    // Chains of ten parents (issue #336): each object's place, up its chain. Linked as is:
+    // parenting works the statuses out again for each link.
     for chain in objects.chunks(10) {
         for pair in chain.windows(2) {
-            ops::parent(&mut doc, pair[1], pair[0]).expect("a parent");
+            let world = SocketRef::new(pair[0], path_object::WORLD.index());
+            let parent = SocketRef::new(pair[1], path_object::PARENT.index());
+            doc.link(world, parent).expect("a parent");
         }
     }
     let graph = doc.graph();

@@ -535,6 +535,40 @@ fn deleting_takes_the_object_and_what_only_it_uses() {
 }
 
 #[test]
+fn deleting_takes_a_value_it_alone_uses_however_many_times() {
+    use koebi_doc::kinds::{color, fill, stroke};
+
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let a = ops::add_shape(&mut doc, stack, square.clone()).expect("a");
+    let b = ops::add_shape(&mut doc, stack, square).expect("b");
+    let stroke_of_a = ops::add_stroke(&mut doc, a).expect("a stroke");
+    let paint = |doc: &Document, object: NodeId| {
+        let graph = doc.graph();
+        let paints = graph.links_into(koebi_doc::SocketRef::new(object, o::PAINTS.index()));
+        graph.link_of(paints[0]).expect("a fill").from.node
+    };
+    let (fill_of_a, fill_of_b) = (paint(&doc, a), paint(&doc, b));
+    // One color for a's fill and stroke, another for a's fill... and b's.
+    let only_a = doc.add_node(color::KIND).expect("a color");
+    let shared = doc.add_node(color::KIND).expect("a color");
+    let into = |node: NodeId, index: usize| koebi_doc::SocketRef::new(node, index);
+    for (from, to) in [
+        (only_a, into(fill_of_a, fill::COLOR.index())),
+        (only_a, into(stroke_of_a, stroke::COLOR.index())),
+        (shared, into(fill_of_a, fill::OPACITY.index())),
+        (shared, into(fill_of_b, fill::COLOR.index())),
+    ] {
+        doc.link(into(from, 0), to).expect("a link");
+    }
+    ops::delete(&mut doc, a).expect("deleted");
+    assert!(doc.graph().node(only_a).is_none());
+    assert!(doc.graph().node(shared).is_some());
+    assert!(doc.graph().node(fill_of_b).is_some());
+}
+
+#[test]
 fn deleting_a_parent_keeps_its_children_in_place_and_a_group_takes_its_members() {
     let mut doc = Document::new();
     let stack = page(&mut doc);
