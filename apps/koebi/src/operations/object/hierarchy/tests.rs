@@ -1,0 +1,186 @@
+use koebi_doc::ops::Shape;
+use koebi_doc::{Document, Selection};
+use koebi_geom::Vector;
+
+use super::*;
+use crate::operations::{APPLICATION, find, run};
+
+/// A square 10 wide on `stack`, its center at (`x`, `y`).
+fn square(document: &mut Document, stack: NodeId, (x, y): (f64, f64)) -> NodeId {
+    let shape = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let square = ops::add_shape(document, stack, shape).unwrap();
+    ops::set_location(document, square, Vector::new(x, y)).unwrap();
+    square
+}
+
+/// Selects `objects` alone, the last active.
+fn select(session: &mut Session, objects: &[NodeId]) {
+    let mut selection = Selection::default();
+    for &object in objects {
+        selection.select(object);
+    }
+    session.select(APPLICATION, selection).unwrap();
+}
+
+/// The labels of the steps to undo, the last first.
+fn steps(session: &Session) -> Vec<String> {
+    let labels = session.document().undo_labels().map(str::to_owned);
+    let mut labels: Vec<String> = labels.collect();
+    labels.reverse();
+    labels
+}
+
+/// A session over two squares on a page, `a` and `b`, with no step.
+fn session() -> (Session, NodeId, NodeId, NodeId) {
+    let (mut document, page) = ops::new_document().unwrap();
+    let a = square(&mut document, page.stack, (20.0, 20.0));
+    let b = square(&mut document, page.stack, (60.0, 20.0));
+    document.reset_history();
+    (Session::new(document), page.stack, a, b)
+}
+
+#[test]
+fn group_and_ungroup_select_what_they_make_as_steps() {
+    let (mut session, _, a, b) = session();
+    assert!(!find(GROUP.id).unwrap().poll(&session));
+    select(&mut session, &[a, b]);
+    assert!(find(GROUP.id).unwrap().poll(&session));
+    assert!(!find(UNGROUP.id).unwrap().poll(&session));
+    assert_eq!(run(GROUP.id, &mut session), Some(Outcome::Done(None)));
+    let &[group] = session.selection().objects() else {
+        panic!("the group alone selected");
+    };
+    assert_eq!(session.selection().active(), Some(group));
+    assert!(is_group(&session, group));
+    assert_eq!(run(UNGROUP.id, &mut session), Some(Outcome::Done(None)));
+    assert_eq!(session.selection().objects(), [a, b]);
+    assert!(session.document().graph().node(group).is_none());
+    assert_eq!(steps(&session)[..3], ["Ungroup", "Group", "Select"]);
+}
+
+#[test]
+fn a_group_that_would_lie_in_what_a_member_shows_is_refused_and_said() {
+    use koebi_doc::kinds::{instance_object, merge};
+    use koebi_doc::{SocketRef, ops::OpError};
+
+    let (mut document, page) = ops::new_document().unwrap();
+    let t = square(&mut document, page.stack, (20.0, 20.0));
+    let holder = ops::group(&mut document, &[t]).unwrap();
+    let instance = document.add_node(instance_object::KIND).unwrap();
+    let source = SocketRef::new(instance, instance_object::SOURCE.index());
+    document
+        .link(SocketRef::new(holder, group_object::LAYER.index()), source)
+        .unwrap();
+    let layer = SocketRef::new(instance, instance_object::LAYER.index());
+    let stack = SocketRef::new(page.stack, merge::LAYERS.index());
+    document.link(layer, stack).unwrap();
+    ops::move_in_stack(&mut document, instance, 0).unwrap();
+    assert_eq!(
+        ops::group(&mut document.clone(), &[instance, t]),
+        Err(OpError::Cycle)
+    );
+    document.reset_history();
+    let mut session = Session::new(document);
+    select(&mut session, &[instance, t]);
+    let before = steps(&session);
+    assert!(matches!(
+        run(GROUP.id, &mut session),
+        Some(Outcome::Refused(_))
+    ));
+    assert_eq!(steps(&session), before);
+}
+
+#[test]
+fn parent_to_active_parents_the_others_and_says_which_it_could_not() {
+    let (mut document, page) = ops::new_document().unwrap();
+    let member = square(&mut document, page.stack, (20.0, 20.0));
+    let group = ops::group(&mut document, &[member]).unwrap();
+    let other = square(&mut document, page.stack, (60.0, 20.0));
+    document.reset_history();
+    let mut session = Session::new(document);
+    // The active object alone: no other to parent.
+    select(&mut session, &[member]);
+    assert!(!find(PARENT_TO_ACTIVE.id).unwrap().poll(&session));
+    // The group holds the active member: refused, and said; no step.
+    select(&mut session, &[group, member]);
+    let before = steps(&session);
+    let refused = run(PARENT_TO_ACTIVE.id, &mut session);
+    assert_eq!(
+        refused,
+        Some(Outcome::Refused(
+            "1 object could not be parented: the active one lies under it, or shows it.".to_owned()
+        ))
+    );
+    assert_eq!(steps(&session), before);
+    // With another one, that one is parented, in one step.
+    select(&mut session, &[group, other, member]);
+    let said = run(PARENT_TO_ACTIVE.id, &mut session);
+    assert!(matches!(said, Some(Outcome::Done(Some(_)))), "{said:?}");
+    let graph = session.document().graph();
+    assert_eq!(transforms::parent(graph, other), Some(member));
+    assert_eq!(transforms::parent(graph, group), None);
+    assert_eq!(steps(&session)[0], "Parent to Active");
+}
+
+#[test]
+fn clear_parent_runs_for_children_alone_in_each_way() {
+    use koebi_doc::transforms::close;
+
+    let (mut session, _, a, b) = session();
+    select(&mut session, &[a, b]);
+    for action in [&CLEAR, &CLEAR_KEEP_TRANSFORM, &CLEAR_INVERSE] {
+        assert!(!find(action.id).unwrap().poll(&session));
+    }
+    select(&mut session, &[b, a]);
+    assert_eq!(
+        run(PARENT_TO_ACTIVE.id, &mut session),
+        Some(Outcome::Done(None))
+    );
+    // The parent moved: the child follows.
+    session
+        .run("Move", |document| {
+            ops::set_location(document, a, Vector::new(30.0, 25.0))
+        })
+        .unwrap();
+    let world = |session: &Session| transforms::world(session.document().graph(), b);
+    let placed = world(&session);
+    for (action, label) in [
+        (&CLEAR, "Clear Parent"),
+        (&CLEAR_KEEP_TRANSFORM, "Clear and Keep Transformation"),
+        (&CLEAR_INVERSE, "Clear Parent Inverse"),
+    ] {
+        assert!(find(action.id).unwrap().poll(&session));
+        assert_eq!(run(action.id, &mut session), Some(Outcome::Done(None)));
+        assert_eq!(steps(&session)[0], label);
+        let graph = session.document().graph();
+        let parent = transforms::parent(graph, b);
+        match action.id {
+            id if id == CLEAR.id => {
+                // Back where its own transform puts it.
+                assert_eq!(parent, None);
+                assert!(!close(world(&session), placed, 1e-9));
+            }
+            id if id == CLEAR_KEEP_TRANSFORM.id => {
+                assert_eq!(parent, None);
+                assert!(close(world(&session), placed, 1e-9));
+            }
+            _ => {
+                // The parent stays; the child moves by its whole transform.
+                assert_eq!(parent, Some(a));
+                assert!(!close(world(&session), placed, 1e-9));
+            }
+        }
+        assert!(session.undo().unwrap());
+        assert!(close(world(&session), placed, 1e-9));
+    }
+}
+
+#[test]
+fn only_object_mode_groups_and_parents() {
+    let (mut session, _, a, b) = session();
+    select(&mut session, &[a, b]);
+    session.set_mode(Mode::Edit).unwrap();
+    for action in [&GROUP, &PARENT_TO_ACTIVE] {
+        assert!(!find(action.id).unwrap().poll(&session));
+    }
+}

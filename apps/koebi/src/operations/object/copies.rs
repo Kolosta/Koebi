@@ -19,7 +19,7 @@ use koebi_i18n::n_;
 use koebi_input::{ActionDef, Shortcut};
 
 use super::super::{Operation, Outcome};
-use super::{action, delete};
+use super::{action, delete, selected};
 
 /// Copies the selected objects.
 pub(crate) static COPY: ActionDef = action(
@@ -119,7 +119,7 @@ impl Operation for CopyChange {
             Change::Copy => copy(session, &objects),
             Change::Cut => match copy(session, &objects) {
                 Outcome::Done(_) => delete(session, &objects, n_!("Cut")),
-                Outcome::Nothing => Outcome::Nothing,
+                other => other,
             },
             Change::Paste => paste(session),
             Change::Duplicate => {
@@ -137,13 +137,6 @@ impl Operation for CopyChange {
             }
         }
     }
-}
-
-/// The selected objects the document holds.
-fn selected(session: &Session) -> impl Iterator<Item = NodeId> + '_ {
-    let graph = session.document().graph();
-    let objects = session.selection().objects().iter().copied();
-    objects.filter(|&object| graph.node(object).is_some())
 }
 
 /// Keeps `objects` aside in the clipboard.

@@ -376,6 +376,7 @@ msgid "Deletes the selected rows and what they hold."
 msgstr "Supprime les lignes sélectionnées et ce qu'elles contiennent."
 
 #: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Group"
 msgstr "Grouper"
 
@@ -741,6 +742,7 @@ msgstr "Choisit l'outil Courbe, pour tracer une courbe à main levée."
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -1005,6 +1007,7 @@ msgid "Transforms along the 2D cursor's axes."
 msgstr "Transforme selon les axes du curseur 2D."
 
 #: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Parent"
 msgstr "Parent"
 
@@ -2981,6 +2984,97 @@ msgid ""
 msgstr ""
 "Copie les objets sélectionnés un peu plus loin, chacun juste "
 "au-dessus de son original."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Puts the selected objects in a new group, where the topmost of them lay."
+msgstr ""
+"Place les objets sélectionnés dans un nouveau groupe, là où "
+"se trouvait le plus haut d’entre eux."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Ungroup"
+msgstr "Dégrouper"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Puts the members of the selected groups in their place, and "
+"removes the groups."
+msgstr ""
+"Place les membres des groupes sélectionnés à leur place, et "
+"supprime les groupes."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Parent to Active"
+msgstr "Parenter à l’actif"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Parents the other selected objects to the active one: each keeps "
+"its place and its own transform."
+msgstr ""
+"Parente les autres objets sélectionnés à l’objet actif : chacun "
+"garde sa place et sa propre transformation."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear Parent"
+msgstr "Effacer le parent"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Opens the menu of the ways to clear the parents of the selected objects."
+msgstr "Ouvre le menu des façons d’effacer les parents des objets sélectionnés."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Clears the parents of the selected objects: each takes its own "
+"transform in its group's space."
+msgstr ""
+"Efface les parents des objets sélectionnés : chacun prend sa "
+"propre transformation dans l’espace de son groupe."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear and Keep Transformation"
+msgstr "Effacer et garder la transformation"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Clears the parents of the selected objects, each keeping its "
+"place in the world."
+msgstr ""
+"Efface les parents des objets sélectionnés, chacun gardant sa "
+"place dans le monde."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear Parent Inverse"
+msgstr "Effacer l’inverse du parent"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Keeps the parents of the selected objects, without what held "
+"each in place when parented: it moves by its parent's transform."
+msgstr ""
+"Garde les parents des objets sélectionnés, sans ce qui tenait "
+"chacun en place lors du parentage : il se déplace de toute la "
+"transformation de son parent."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Not grouped: the group would lie in what one of the objects shows."
+msgstr ""
+"Non groupés : le groupe se trouverait dans ce que l’un des objets "
+"montre."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object could not be parented: the active one lies under "
+"it, or shows it."
+msgid_plural ""
+"{count} objects could not be parented: the active one lies under "
+"them, or shows them."
+msgstr[0] ""
+"{count} objet n’a pas pu être parenté : l’actif se trouve sous "
+"lui, ou le montre."
+msgstr[1] ""
+"{count} objets n’ont pas pu être parentés : l’actif se trouve "
+"sous eux, ou les montre."
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."

@@ -77,8 +77,9 @@ Every change of the document goes through an operation ([ADR 0032](../adr/0032-e
   `OPERATIONS`: the history's in `operations`, Object mode's in `object`, Edit mode's in `edit`
   and `edit::select` (`operations::all` reads them all): each window runs the operations whose
   actions the keymap triggered, and menus ask for one by its action's id
-  (`AppCommand::Operation`). What it reports shows in the Info editor. A poll runs every frame a
-  menu shows it: it allocates nothing, and leaves what costs to the run.
+  (`AppCommand::Operation`). What it reports shows in the Info editor: what it did, or as a
+  warning why it changed nothing (`Outcome::Refused`). A poll runs every frame a menu shows it:
+  it allocates nothing, and leaves what costs to the run.
 - **Menus of operations** (`operations::Menu`) are submenus of the canvas's context menu;
   `operations::MENUS` lists those a key opens where the pointer is, each in its mode.
 - **One-shot operations** change the document in one undo step, `Session::run`, committed or
@@ -236,8 +237,9 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   which picking never finds; dots at their origins, dashed lines to their parents, and the
   dashed bounds of groups and instances.
 
-Object mode's operations (`operations/object.rs`, `operations/object/copies.rs`); what selects
-many objects at once leaves those hidden or locked by their collections (`ops::selectable`):
+Object mode's operations (`operations/object.rs`, `operations/object/copies.rs`,
+`operations/object/hierarchy.rs`); what selects many objects at once leaves those hidden or
+locked by their collections (`ops::selectable`):
 
 | Key | Action | Does |
 |---|---|---|
@@ -252,6 +254,10 @@ many objects at once leaves those hidden or locked by their collections (`ops::s
 | Ctrl+D | Duplicate | copies the selected objects 5 mm right and down, each just above its original (`koebi_doc::ops::duplicate`) |
 | Shift+D, Alt+D | Duplicate & Move, Duplicate Linked & Move | copies them, whole or linked, and moves the copies as G does ([Transforms](#transforms)) |
 | X, Delete | Delete | the selected objects with what only they use (`koebi_doc::ops::delete`); their children stay where they are |
+| Ctrl+G | Group | the selected objects in a new group where the topmost of them lay, the group selected (`koebi_doc::ops::group`, below) |
+| Ctrl+Alt+G | Ungroup | the members of the selected groups in their place, selected in their stead (`koebi_doc::ops::ungroup`) |
+| Ctrl+P | Parent to Active | the other selected objects parented to the active one, each keeping its place and its own location, rotation and scale (`koebi_doc::ops::parent`) |
+| Alt+P | Clear Parent ▸ | *Clear Parent*, *Clear and Keep Transformation*, *Clear Parent Inverse* for the selected objects that have a parent (`koebi_doc::ops::clear_parent`) |
 
 **Copies** (`koebi_doc::ops::copies`) come with the nodes that draw them: geometry, paints, and
 for a group every member; links among them are their own, so that a child copied with its parent
@@ -266,6 +272,17 @@ parent scaled to nothing) where its copy is made. In a document opened since, co
 what they took of nodes left out, an instance's source or a pattern's motif, in no page's stack:
 Select All passes them over, and they go with the last object using them. Node groups do not go
 to another document yet.
+
+**Groups and parents** keep every object where it lies in the world, Blender's way (ADR 0028).
+A group takes the objects of any stacks into the stack of the topmost of them, in their order;
+those a group among them holds go with that group. Its origin is the center of what they show
+(`koebi_doc::eval::Evaluator::bounds`), and moving it carries the members that have no parent of
+their own. Ungrouping clears the parent of the group's children (*Keep Transformation*), members
+or not. Parenting keeps the child's own location, rotation and scale through its parent inverse.
+What would close a cycle is refused and the Info editor says why: a group lying in what one of
+its members shows (an instance of the group holding it), a parent lying under its child, as
+under a parent or a group, or showing it. Parent to Active parents the others still, and says
+how many it could not.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,

@@ -1,6 +1,8 @@
 //! Object mode's keys over a viewport: Ctrl+I inverts the selection, Shift+G opens *Select
 //! Grouped* where the pointer is (steady frames with it open allocate nothing), Ctrl+J joins
-//! the selected paths into the active one, which Edit mode then edits whole.
+//! the selected paths into the active one, which Edit mode then edits whole. Ctrl+G and
+//! Ctrl+Alt+G group and ungroup, Ctrl+P parents to the active object, Alt+P opens *Clear
+//! Parent*.
 
 use koebi_core::Vec2;
 use koebi_core::input::{Key, Modifiers};
@@ -15,6 +17,9 @@ use super::{PRIMARY, choose_in};
 /// The *Select Grouped* menu's items: its title, *Select Children*, *Select Immediate
 /// Children*, *Select Parent*, *Select Siblings*, a line, then this.
 const SAME_TYPE: usize = 6;
+
+/// The *Clear Parent* menu's items: its title, *Clear Parent*, then this.
+const KEEP_TRANSFORM: usize = 2;
 
 /// The selected objects, sorted.
 fn selected(harness: &super::Harness) -> Vec<koebi_doc::NodeId> {
@@ -92,4 +97,63 @@ fn steady_frames_with_select_grouped_open_allocate_nothing() {
     }
     let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
     assert_eq!(count, 0, "allocations with Select Grouped open");
+}
+
+#[test]
+fn ctrl_g_groups_ctrl_alt_g_ungroups_ctrl_p_parents_and_alt_p_clears() {
+    use koebi_doc::transforms;
+
+    let (mut harness, [curve, nurbs, rectangle]) = edited(Vec2::new(800.0, 600.0));
+    let graph = |harness: &super::Harness| harness.session.document().graph().clone();
+    // Ctrl+G: the group alone selected, its origin at the center of what they show.
+    select(&mut harness, &[nurbs, rectangle]);
+    chord(&mut harness, PRIMARY, Key::G);
+    let &[group] = harness.session.selection().objects() else {
+        panic!("the group alone selected");
+    };
+    assert_eq!(
+        transforms::group_of(&graph(&harness), rectangle),
+        Some(group)
+    );
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Group")
+    );
+    // Ctrl+Alt+G: its members in its place, selected.
+    chord(&mut harness, PRIMARY.union(Modifiers::LEFT_ALT), Key::G);
+    assert_eq!(selected(&harness), [nurbs, rectangle]);
+    assert!(graph(&harness).node(group).is_none());
+    // Ctrl+P: the other selected objects parented to the active one.
+    select(&mut harness, &[rectangle, nurbs, curve]);
+    chord(&mut harness, PRIMARY, Key::P);
+    let parented = graph(&harness);
+    assert_eq!(transforms::parent(&parented, rectangle), Some(curve));
+    assert_eq!(transforms::parent(&parented, nurbs), Some(curve));
+    // Alt+P: Clear Parent's menu where the pointer is; Clear and Keep Transformation.
+    select(&mut harness, &[rectangle]);
+    let placed = transforms::world(&graph(&harness), rectangle);
+    harness.move_to(at(&harness, Point::new(150.0, 40.0)));
+    harness.frame();
+    harness.hold(Modifiers::LEFT_ALT);
+    harness.press(Key::P);
+    harness.hold(Modifiers::NONE);
+    harness.frame();
+    assert!(harness.view.context.is_open(), "Alt+P opens its menu");
+    choose_in(
+        &mut harness,
+        |view| view.context.highlighted(),
+        &[KEEP_TRANSFORM],
+    );
+    let cleared = graph(&harness);
+    assert_eq!(transforms::parent(&cleared, rectangle), None);
+    assert_eq!(transforms::parent(&cleared, nurbs), Some(curve));
+    assert!(transforms::close(
+        transforms::world(&cleared, rectangle),
+        placed,
+        1e-9
+    ));
+    assert_eq!(
+        harness.session.document().undo_labels().last(),
+        Some("Clear and Keep Transformation")
+    );
 }

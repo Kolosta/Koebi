@@ -364,6 +364,7 @@ msgid "Deletes the selected rows and what they hold."
 msgstr ""
 
 #: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Group"
 msgstr ""
 
@@ -725,6 +726,7 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
@@ -989,6 +991,7 @@ msgid "Transforms along the 2D cursor's axes."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Parent"
 msgstr ""
 
@@ -2829,6 +2832,78 @@ msgid ""
 "Copies the selected objects a little further, each just above "
 "its original."
 msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Puts the selected objects in a new group, where the topmost of them lay."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Ungroup"
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Puts the members of the selected groups in their place, and "
+"removes the groups."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Parent to Active"
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Parents the other selected objects to the active one: each keeps "
+"its place and its own transform."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear Parent"
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Opens the menu of the ways to clear the parents of the selected objects."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Clears the parents of the selected objects: each takes its own "
+"transform in its group's space."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear and Keep Transformation"
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Clears the parents of the selected objects, each keeping its "
+"place in the world."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear Parent Inverse"
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"Keeps the parents of the selected objects, without what held "
+"each in place when parented: it moves by its parent's transform."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Not grouped: the group would lie in what one of the objects shows."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object could not be parented: the active one lies under "
+"it, or shows it."
+msgid_plural ""
+"{count} objects could not be parented: the active one lies under "
+"them, or shows them."
+msgstr[0] ""
+msgstr[1] ""
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
