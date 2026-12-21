@@ -91,7 +91,10 @@ fn a_group_lies_where_its_topmost_member_lay_its_origin_at_the_center_of_their_b
     assert_at(&doc, &[low, high], &placed);
     // The center of their bounds: the turned square's corners, and the small one's.
     let reach = 5.0 * (0.3_f64.cos() + 0.3_f64.sin());
-    let center = Point::new((40.0 - reach + 82.0) / 2.0, (40.0 - reach + 62.0) / 2.0);
+    let center = Point::new(
+        f64::midpoint(40.0 - reach, 82.0),
+        f64::midpoint(40.0 - reach, 62.0),
+    );
     assert!((origin(&doc, group) - center).length() < 1e-9);
     // The group carries them.
     ops::set_location(&mut doc, group, center.to_vector() + Vector::new(10.0, 0.0)).expect("moved");
