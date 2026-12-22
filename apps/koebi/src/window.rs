@@ -331,6 +331,7 @@ impl AppWindow {
                         design,
                         window: area,
                         titles: EditorKind::titles(),
+                        operation: None,
                     };
                     view.set_window(area);
                     // The status bar along the bottom, the workspace above it.
@@ -340,6 +341,9 @@ impl AppWindow {
                     {
                         koebi_core::profile_scope!("ui.workspace");
                         ui.workspace(view, workspace, work, &mut host);
+                    }
+                    if let Some(id) = host.operation {
+                        *command = Some(AppCommand::Operation(id));
                     }
                     let bar = Rect::from_min_max(Vec2::new(rest.min.x, split), rest.max);
                     {
@@ -643,6 +647,7 @@ mod tests {
                     design: &mut design,
                     window: area,
                     titles: EditorKind::titles(),
+                    operation: None,
                 };
                 view.set_window(area);
                 let bar = ui.styles().status_bar.height.min(rest.height());

@@ -511,6 +511,7 @@ impl KoebiApp {
         let session = self.interface.content.document.session_mut();
         match operations::run(id, session) {
             Some(Outcome::Done(Some(text))) => self.report_with(Level::Info, &text),
+            Some(Outcome::Refused(text)) => self.report_with(Level::Warn, &text),
             Some(Outcome::Done(None)) => self.redraw_all(),
             Some(Outcome::Nothing) | None => {}
         }

@@ -215,6 +215,8 @@ struct Harness {
     marks: crate::selection::SelectionMarks,
     /// The preview zone the last frame chose.
     chosen: Option<PreviewZone>,
+    /// What the operation a menu chose told, in the last frame that chose one.
+    said: Option<crate::operations::Outcome>,
 }
 
 impl Harness {
@@ -245,6 +247,7 @@ impl Harness {
             evaluator: koebi_doc::eval::Evaluator::new(),
             marks: crate::selection::SelectionMarks::default(),
             chosen: None,
+            said: None,
         };
         // The first frame frames the page and lays out the zones the keymap reads.
         harness.frame();
@@ -281,7 +284,7 @@ impl Harness {
         scene.clear();
         self.views.begin_frame();
         self.state.set_window(self.rect);
-        {
+        let chosen = {
             let pages: &[std::sync::Arc<koebi_doc::eval::Program>] = if self.pages.is_empty() {
                 self.evaluator.programs(self.session.document())
             } else {
@@ -303,15 +306,24 @@ impl Harness {
                 window: self.rect,
                 views: &mut self.views,
             };
-            self.chosen = show(
+            show(
                 &mut ui,
                 WidgetId::new("viewport"),
                 self.rect,
                 &self.design,
                 &mut self.view,
                 shown,
-            );
-        }
+            )
+        };
+        // As the window does after its frame: the operation chosen runs.
+        self.chosen = match chosen {
+            Some(Chosen::Zone(zone)) => Some(zone),
+            Some(Chosen::Operation(id)) => {
+                self.said = crate::operations::run(id, &mut self.session);
+                None
+            }
+            None => None,
+        };
         self.input.end_frame();
     }
 
@@ -1379,16 +1391,55 @@ fn the_context_menu_adds_selects_moves_the_cursor_and_deletes() {
     context_menu(&mut harness, at, &[3]);
     assert_eq!(harness.session.selection().objects(), [rectangle]);
     // The Object menu: Cursor to Selected, then Delete.
-    context_menu(&mut harness, at, &[17]);
+    context_menu(&mut harness, at, &[21]);
     let cursor = harness.session.context().cursor;
     assert!(cursor.placed);
     assert!(same_point(cursor.position, Point::new(148.5, 105.0)));
-    context_menu(&mut harness, at, &[14]);
+    context_menu(&mut harness, at, &[18]);
     assert_eq!(path_objects(&harness).len(), 0);
     assert_eq!(
         harness.session.document().undo_labels().collect::<Vec<_>>(),
         ["Add rectangle", "Select", "Select", "Delete"]
     );
+}
+
+/// Regression (#312): an operation chosen in the context menu says what its key would say: a
+/// refusal, in the Info editor.
+#[test]
+fn operations_chosen_in_the_context_menu_say_why_they_were_refused() {
+    use koebi_doc::ops;
+
+    let mut harness = Harness::new();
+    // P on the page, T in a group parented to P; both selected, T active.
+    let (mut document, page) = ops::new_document().unwrap();
+    let square = |document: &mut koebi_doc::Document, x: f64| {
+        let shape = ops::Shape::Rectangle(Vector::new(10.0, 10.0));
+        let square = ops::add_shape(document, page.stack, shape).unwrap();
+        ops::set_location(document, square, Vector::new(x, 40.0)).unwrap();
+        square
+    };
+    let p = square(&mut document, 40.0);
+    let t = square(&mut document, 80.0);
+    let holder = ops::group(&mut document, &[t]).unwrap();
+    ops::parent(&mut document, holder, p).unwrap();
+    let mut selection = document.selection().clone();
+    selection.select(p);
+    selection.select(t);
+    document.select(selection, "Select");
+    document.reset_history();
+    harness.session = Session::new(document);
+    harness.frame();
+    let at = harness.area().center();
+    let refused =
+        |harness: &Harness| matches!(harness.said, Some(crate::operations::Outcome::Refused(_)));
+    // Group: the group would go in the holder, under P.
+    context_menu(&mut harness, at, &[13]);
+    assert!(refused(&harness), "{:?}", harness.said);
+    // Parent ▸ Parent to Active: P lies above T.
+    harness.said = None;
+    context_menu(&mut harness, at, &[15, 0]);
+    assert!(refused(&harness), "{:?}", harness.said);
+    assert_eq!(harness.session.document().undo_labels().count(), 0);
 }
 
 /// The world bounds of what the program draws for `object`.
@@ -2820,7 +2871,8 @@ fn the_add_menu_and_the_object_menu_golden() {
     };
     let mut offscreen = Offscreen::new(&gpu);
     let (selected, _) = with_a_selected_rectangle();
-    let mut harness = Harness::sized(Vec2::new(480.0, 400.0));
+    // High enough for the whole Object menu.
+    let mut harness = Harness::sized(Vec2::new(480.0, 460.0));
     harness.session = selected.session;
     harness.generation += 1;
     let mut evaluator = koebi_doc::eval::Evaluator::new();

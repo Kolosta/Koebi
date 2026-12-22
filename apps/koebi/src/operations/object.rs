@@ -1,6 +1,7 @@
 //! Object mode's operations ([ADR 0032]): which objects are selected, and what becomes of them.
 //! Every object, none or the others; those related to the active one; the selected objects
-//! deleted, or their paths joined into the active one. Those that copy them are in [`copies`].
+//! deleted, or their paths joined into the active one. Those that copy them are in [`copies`],
+//! those that group and parent them in [`hierarchy`].
 //!
 //! - **Selecting is a step of the history,** which changes nothing in the document. What
 //!   selects many objects at once leaves those hidden or locked ([`ops::selectable`]).
@@ -34,6 +35,7 @@ use super::{APPLICATION, Menu, Operation, Outcome};
 use crate::editors::viewport::OBJECT_MODE;
 
 pub(crate) mod copies;
+pub(crate) mod hierarchy;
 
 /// An action of Object mode, `defaults` its shortcuts.
 const fn action(
@@ -200,6 +202,13 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &copies::DUPLICATE,
         &DELETE,
         &JOIN,
+        &hierarchy::GROUP,
+        &hierarchy::UNGROUP,
+        &hierarchy::PARENT_TO_ACTIVE,
+        &hierarchy::CLEAR_PARENT_MENU,
+        &hierarchy::CLEAR,
+        &hierarchy::CLEAR_KEEP_TRANSFORM,
+        &hierarchy::CLEAR_INVERSE,
     ],
 };
 
@@ -475,6 +484,13 @@ fn delete(session: &mut Session, objects: &[NodeId], label: &'static str) -> Out
             Outcome::Nothing
         }
     }
+}
+
+/// The selected objects the document holds.
+fn selected(session: &Session) -> impl Iterator<Item = NodeId> + '_ {
+    let graph = session.document().graph();
+    let objects = session.selection().objects().iter().copied();
+    objects.filter(|&object| graph.node(object).is_some())
 }
 
 /// Puts the paths of the selected path objects into the active one's, where they lie, and

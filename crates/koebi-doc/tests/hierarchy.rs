@@ -1,0 +1,352 @@
+//! Groups and parents: objects grouped from any stack and ungrouped, parented and cleared, their
+//! places in the world kept, on nested groups, each step undone to the document it changed.
+
+use koebi_doc::kinds::{group_object as g, instance_object, merge, path_object as o};
+use koebi_doc::ops::{self, ClearParent, OpError, Shape};
+use koebi_doc::transforms::{self, close};
+use koebi_doc::{Collections, Document, Graph, NodeId, SocketRef, Value};
+use koebi_geom::{Affine, Point, Vector};
+
+/// A square `side` wide in `stack`, its center at (`x`, `y`).
+fn square(doc: &mut Document, stack: NodeId, side: f64, (x, y): (f64, f64)) -> NodeId {
+    let shape = Shape::Rectangle(Vector::new(side, side));
+    let square = ops::add_shape(doc, stack, shape).expect("a square");
+    ops::set_location(doc, square, Vector::new(x, y)).expect("placed");
+    square
+}
+
+fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
+    ops::set_property(doc, node, index, value).expect("an input of the node");
+}
+
+/// What a document holds, to compare after undoing.
+fn content(doc: &Document) -> (Graph, Collections) {
+    let (graph, collections) = doc.content();
+    (graph.clone(), collections.clone())
+}
+
+/// The layers of `stack`, bottom first.
+fn layers(doc: &Document, stack: NodeId) -> Vec<NodeId> {
+    let graph = doc.graph();
+    let links = graph.links_into(SocketRef::new(stack, merge::LAYERS.index()));
+    links
+        .iter()
+        .map(|&id| graph.link_of(id).expect("a link").from.node)
+        .collect()
+}
+
+/// The stack `group` holds its members in.
+fn content_of(doc: &Document, group: NodeId) -> NodeId {
+    let graph = doc.graph();
+    let links = graph.links_into(SocketRef::new(group, g::CONTENT.index()));
+    graph.link_of(links[0]).expect("a content").from.node
+}
+
+fn world(doc: &Document, object: NodeId) -> Affine {
+    transforms::world(doc.graph(), object)
+}
+
+/// Asserts that each of `objects` lies at its world of `worlds`.
+fn assert_at(doc: &Document, objects: &[NodeId], worlds: &[Affine]) {
+    for (&object, &expected) in objects.iter().zip(worlds) {
+        let world = world(doc, object);
+        assert!(
+            close(world, expected, 1e-9),
+            "{object:?}: {world:?} is not {expected:?}"
+        );
+    }
+}
+
+fn worlds(doc: &Document, objects: &[NodeId]) -> Vec<Affine> {
+    objects.iter().map(|&object| world(doc, object)).collect()
+}
+
+/// Where `object`'s origin lies in the world.
+fn origin(doc: &Document, object: NodeId) -> Point {
+    world(doc, object) * Point::ORIGIN
+}
+
+/// Undoes `steps` steps, which must all undo.
+fn undo(doc: &mut Document, steps: usize) {
+    for _ in 0..steps {
+        assert!(doc.undo(), "a step to undo");
+    }
+}
+
+#[test]
+fn a_group_lies_where_its_topmost_member_lay_its_origin_at_the_center_of_their_bounds() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let a = square(&mut doc, stack, 10.0, (20.0, 20.0));
+    let low = square(&mut doc, stack, 10.0, (40.0, 40.0));
+    let b = square(&mut doc, stack, 10.0, (60.0, 20.0));
+    let high = square(&mut doc, stack, 4.0, (80.0, 60.0));
+    let c = square(&mut doc, stack, 10.0, (100.0, 20.0));
+    set(&mut doc, low, o::ROTATION.index(), Value::Float(0.3));
+    let before = content(&doc);
+    let placed = worlds(&doc, &[low, high]);
+    let group = ops::group(&mut doc, &[high, low]).expect("a group");
+    assert_eq!(layers(&doc, stack), [a, b, group, c]);
+    assert_eq!(layers(&doc, content_of(&doc, group)), [low, high]);
+    assert_at(&doc, &[low, high], &placed);
+    // The center of their bounds: the turned square's corners, and the small one's.
+    let reach = 5.0 * (0.3_f64.cos() + 0.3_f64.sin());
+    let center = Point::new(
+        f64::midpoint(40.0 - reach, 82.0),
+        f64::midpoint(40.0 - reach, 62.0),
+    );
+    assert!((origin(&doc, group) - center).length() < 1e-9);
+    // The group carries them.
+    ops::set_location(&mut doc, group, center.to_vector() + Vector::new(10.0, 0.0)).expect("moved");
+    let by = Affine::translate(Vector::new(10.0, 0.0));
+    assert_at(&doc, &[low, high], &[by * placed[0], by * placed[1]]);
+    undo(&mut doc, 2);
+    assert_eq!(content(&doc), before);
+}
+
+#[test]
+fn objects_of_two_stacks_are_grouped_in_the_topmost_ones() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let lone = square(&mut doc, stack, 10.0, (20.0, 20.0));
+    let x = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let y = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let outer = ops::group(&mut doc, &[x, y]).expect("a group");
+    set(&mut doc, outer, g::ROTATION.index(), Value::Float(0.4));
+    set(
+        &mut doc,
+        outer,
+        g::SCALE.index(),
+        Value::Vector(Vector::new(2.0, 1.0)),
+    );
+    let before = content(&doc);
+    let placed = worlds(&doc, &[lone, y]);
+    // The member of the group lies higher: the new group goes in the group, where it lay.
+    let group = ops::group(&mut doc, &[lone, y]).expect("a group");
+    assert_eq!(layers(&doc, stack), [outer]);
+    assert_eq!(layers(&doc, content_of(&doc, outer)), [x, group]);
+    assert_eq!(layers(&doc, content_of(&doc, group)), [lone, y]);
+    assert_at(&doc, &[lone, y], &placed);
+    undo(&mut doc, 1);
+    assert_eq!(content(&doc), before);
+    // The lone square on top: the new group goes on the page, where it lay.
+    ops::move_in_stack(&mut doc, lone, 1).expect("moved up");
+    let group = ops::group(&mut doc, &[lone, y]).expect("a group");
+    assert_eq!(layers(&doc, stack), [outer, group]);
+    assert_eq!(layers(&doc, content_of(&doc, outer)), [x]);
+    assert_eq!(layers(&doc, content_of(&doc, group)), [y, lone]);
+    assert_at(&doc, &[lone, y], &placed);
+}
+
+#[test]
+fn a_group_and_what_it_holds_group_as_the_group() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let x = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let y = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let inner = ops::group(&mut doc, &[y]).expect("a group");
+    let outer = ops::group(&mut doc, &[x, inner]).expect("a group");
+    let group = ops::group(&mut doc, &[y, outer, x]).expect("a group");
+    assert_eq!(layers(&doc, stack), [group]);
+    assert_eq!(layers(&doc, content_of(&doc, group)), [outer]);
+    assert_eq!(layers(&doc, content_of(&doc, outer)), [x, inner]);
+    assert_eq!(layers(&doc, content_of(&doc, inner)), [y]);
+}
+
+#[test]
+fn a_group_that_would_feed_one_of_its_members_is_refused() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let t = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let u = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let holder = ops::group(&mut doc, &[t, u]).expect("a group");
+    // An instance showing the group, below it on the page.
+    let instance = doc.add_node(instance_object::KIND).expect("an instance");
+    doc.link(
+        SocketRef::new(holder, g::LAYER.index()),
+        SocketRef::new(instance, instance_object::SOURCE.index()),
+    )
+    .expect("its source");
+    doc.link(
+        SocketRef::new(instance, instance_object::LAYER.index()),
+        SocketRef::new(stack, merge::LAYERS.index()),
+    )
+    .expect("on the page");
+    ops::move_in_stack(&mut doc, instance, 0).expect("moved down");
+    let before = content(&doc);
+    let steps = doc.undo_labels().count();
+    // The member lies higher: the group would go in the group the instance shows.
+    assert_eq!(ops::group(&mut doc, &[instance, t]), Err(OpError::Cycle));
+    assert_eq!(content(&doc), before);
+    assert_eq!(doc.undo_labels().count(), steps);
+}
+
+#[test]
+fn a_member_with_a_parent_of_its_own_follows_it_still() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let parent = square(&mut doc, stack, 10.0, (20.0, 20.0));
+    let child = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let other = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    set(&mut doc, parent, o::ROTATION.index(), Value::Float(0.2));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    let placed = worlds(&doc, &[child, other]);
+    let group = ops::group(&mut doc, &[child, other]).expect("a group");
+    assert_eq!(transforms::parent(doc.graph(), child), Some(parent));
+    assert_at(&doc, &[child, other], &placed);
+    // The group moves the other alone; the parent moves the child.
+    let by = Vector::new(0.0, 15.0);
+    let at = origin(&doc, group).to_vector();
+    ops::set_location(&mut doc, group, at + by).expect("moved");
+    let moved = Affine::translate(by);
+    assert_at(&doc, &[child, other], &[placed[0], moved * placed[1]]);
+    ops::set_location(&mut doc, parent, Vector::new(20.0, 20.0) + by).expect("moved");
+    assert_at(&doc, &[child], &[moved * placed[0]]);
+}
+
+#[test]
+fn ungrouping_keeps_the_group_s_children_where_they_are() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let below = square(&mut doc, stack, 10.0, (10.0, 10.0));
+    let x = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let y = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let z = square(&mut doc, stack, 4.0, (70.0, 70.0));
+    let inner = ops::group(&mut doc, &[y]).expect("a group");
+    let outer = ops::group(&mut doc, &[x, inner, z]).expect("a group");
+    let outside = square(&mut doc, stack, 8.0, (120.0, 40.0));
+    set(&mut doc, outer, g::ROTATION.index(), Value::Float(0.4));
+    set(
+        &mut doc,
+        outer,
+        g::SCALE.index(),
+        Value::Vector(Vector::new(2.0, 1.0)),
+    );
+    // One outside the group parented to it, one member parented to another.
+    ops::parent(&mut doc, outside, outer).expect("parented");
+    ops::parent(&mut doc, z, x).expect("parented");
+    // Its own group is a member's space already: no parent.
+    assert_eq!(ops::parent(&mut doc, x, outer), Err(OpError::Cycle));
+    let held = [x, inner, y, z, outside];
+    let placed = worlds(&doc, &held);
+    let before = content(&doc);
+    let members = ops::ungroup(&mut doc, outer).expect("ungrouped");
+    assert_eq!(members, [x, inner, z]);
+    assert_eq!(layers(&doc, stack), [below, x, inner, z, outside]);
+    assert_eq!(layers(&doc, content_of(&doc, inner)), [y]);
+    assert_at(&doc, &held, &placed);
+    assert_eq!(transforms::parent(doc.graph(), outside), None);
+    assert_eq!(transforms::parent(doc.graph(), z), Some(x));
+    undo(&mut doc, 1);
+    assert_eq!(content(&doc), before);
+}
+
+#[test]
+fn a_parent_lying_under_the_child_or_showing_it_is_refused() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let member = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let group = ops::group(&mut doc, &[member]).expect("a group");
+    let source = square(&mut doc, stack, 6.0, (20.0, 20.0));
+    let instance = ops::duplicate_linked(&mut doc, &[source], Vector::new(0.0, 30.0))
+        .expect("an instance")[0]
+        .copy;
+    let before = content(&doc);
+    let steps = doc.undo_labels().count();
+    for (child, parent) in [
+        (member, member),
+        (group, member),
+        (member, group),
+        (source, instance),
+    ] {
+        assert_eq!(
+            ops::parent(&mut doc, child, parent),
+            Err(OpError::Cycle),
+            "{child:?} to {parent:?}"
+        );
+        assert_eq!(content(&doc), before);
+    }
+    assert_eq!(doc.undo_labels().count(), steps);
+}
+
+#[test]
+fn parents_across_groups_carry_their_children_until_cleared() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let child = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let a = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let parent = square(&mut doc, stack, 10.0, (20.0, 90.0));
+    let b = square(&mut doc, stack, 6.0, (40.0, 90.0));
+    let first = ops::group(&mut doc, &[child, a]).expect("a group");
+    let second = ops::group(&mut doc, &[parent, b]).expect("a group");
+    set(&mut doc, first, g::ROTATION.index(), Value::Float(0.5));
+    set(
+        &mut doc,
+        first,
+        g::SCALE.index(),
+        Value::Vector(Vector::new(2.0, 1.0)),
+    );
+    set(&mut doc, second, g::ROTATION.index(), Value::Float(-0.3));
+    let before = content(&doc);
+    let placed = world(&doc, child);
+    let local = transforms::local(doc.graph(), child).expect("an object");
+    ops::parent(&mut doc, child, parent).expect("parented");
+    assert_at(&doc, &[child], &[placed]);
+    assert_eq!(transforms::local(doc.graph(), child), Some(local));
+    // Its parent's group turned, the child goes round with the parent.
+    let parent_before = world(&doc, parent);
+    set(&mut doc, second, g::ROTATION.index(), Value::Float(0.6));
+    let carried = world(&doc, parent) * parent_before.inverse().expect("placed") * placed;
+    assert_at(&doc, &[child], &[carried]);
+    // Cleared, it takes its own transform in its group's space.
+    ops::clear_parent(&mut doc, child, ClearParent::Clear).expect("cleared");
+    assert_eq!(transforms::parent(doc.graph(), child), None);
+    let own = world(&doc, first) * local.to_affine();
+    assert_at(&doc, &[child], &[own]);
+    undo(&mut doc, 3);
+    assert_eq!(content(&doc), before);
+}
+
+/// Regression (#312): a group lying under one of its members, through the parent of the group
+/// it would go in, is refused.
+#[test]
+fn a_group_that_would_lie_under_one_of_its_members_is_refused() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let p = square(&mut doc, stack, 10.0, (20.0, 20.0));
+    let t = square(&mut doc, stack, 6.0, (60.0, 40.0));
+    let holder = ops::group(&mut doc, &[t]).expect("a group");
+    ops::parent(&mut doc, holder, p).expect("parented");
+    let before = content(&doc);
+    let steps = doc.undo_labels().count();
+    // The group would go in the holder, under p: p would lie under it, and it under p.
+    assert_eq!(ops::group(&mut doc, &[p, t]), Err(OpError::Cycle));
+    assert_eq!(content(&doc), before);
+    assert_eq!(doc.undo_labels().count(), steps);
+}
+
+/// Regression (#312): ungrouping a group that has a parent keeps its members where they are,
+/// in the stack they go to.
+#[test]
+fn ungrouping_a_parented_group_keeps_its_members_where_they_are() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let p = square(&mut doc, stack, 10.0, (100.0, 0.0));
+    set(&mut doc, p, o::ROTATION.index(), Value::Float(0.3));
+    let a = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let b = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let c = square(&mut doc, stack, 4.0, (70.0, 70.0));
+    let inner = ops::group(&mut doc, &[a, b]).expect("a group");
+    let outer = ops::group(&mut doc, &[inner, c]).expect("a group");
+    set(&mut doc, outer, g::ROTATION.index(), Value::Float(-0.2));
+    ops::parent(&mut doc, inner, p).expect("parented");
+    let placed = worlds(&doc, &[a, b, c]);
+    // Into the outer group's stack: its members' space is the outer group's.
+    assert_eq!(ops::ungroup(&mut doc, inner), Ok(vec![a, b]));
+    assert_at(&doc, &[a, b, c], &placed);
+    // Onto the page.
+    ops::parent(&mut doc, outer, p).expect("parented");
+    let placed = worlds(&doc, &[a, b, c]);
+    assert_eq!(ops::ungroup(&mut doc, outer), Ok(vec![a, b, c]));
+    assert_at(&doc, &[a, b, c], &placed);
+}

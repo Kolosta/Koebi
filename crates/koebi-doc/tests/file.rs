@@ -6,11 +6,14 @@ use std::path::{Path, PathBuf};
 
 use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{fill, path_object};
+use koebi_doc::kinds::{fill, group_object, merge, path_object};
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::transforms::Locks;
-use koebi_doc::{BlendMode, ColorTag, Document, Edit, NodeId, SocketRef, Value};
-use koebi_geom::Vector;
+use koebi_doc::transforms::{self, Locks};
+use koebi_doc::{
+    BlendMode, ColorTag, Document, Edit, Link, MergeEntry, NodeId, PlacedLink, Settings, SocketRef,
+    Value,
+};
+use koebi_geom::{Point, Vector};
 
 fn sample(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -22,6 +25,95 @@ fn sample(name: &str) -> PathBuf {
 fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
     doc.apply(Edit::SetInput { node, index, value })
         .expect("a value of its type");
+}
+
+/// Links `from` to `to` at `position` (appended past the end), with `entry` for a Merge: the
+/// link made, then made again in its place.
+fn link(
+    doc: &mut Document,
+    from: SocketRef,
+    to: SocketRef,
+    position: usize,
+    entry: Option<MergeEntry>,
+) {
+    let id = doc.link(from, to).expect("a link that fits");
+    doc.apply(Edit::Unlink(id)).expect("unlinked");
+    let link = Link { id, from, to };
+    doc.apply(Edit::Link(PlacedLink {
+        link,
+        position,
+        entry,
+    }))
+    .expect("linked again");
+}
+
+/// `members`, bottom first in `stack`, grouped as version 1 grouped them: the group's origin at
+/// the middle of theirs, its stack linked last. `ops::group` has changed since; the sample keeps
+/// what it wrote then.
+fn grouped_as_in_version_1(doc: &mut Document, stack: NodeId, members: [NodeId; 2]) -> NodeId {
+    let graph = doc.graph();
+    let entered = members.map(|member| {
+        graph
+            .links()
+            .find(|link| link.from.node == member && link.to.node == stack)
+            .expect("in the stack")
+            .id
+    });
+    let top = graph.position_of(entered[1]).expect("in the stack");
+    let middle = members
+        .iter()
+        .map(|&member| (transforms::world(graph, member) * Point::ORIGIN).to_vector())
+        .fold(Vector::ZERO, |sum, origin| sum + origin)
+        / 2.0;
+    let content = doc.add_node(merge::KIND).expect("added");
+    let group = doc.add_node(group_object::KIND).expect("added");
+    set(
+        doc,
+        group,
+        group_object::LOCATION.index(),
+        Value::Vector(middle),
+    );
+    link(
+        doc,
+        SocketRef::new(content, merge::LAYER.index()),
+        SocketRef::new(group, group_object::CONTENT.index()),
+        usize::MAX,
+        None,
+    );
+    let space = transforms::world(doc.graph(), group);
+    for (member, id) in members.into_iter().zip(entered) {
+        let entry = doc.graph().merge_entry(id);
+        let world = transforms::world(doc.graph(), member);
+        doc.apply(Edit::Unlink(id)).expect("unlinked");
+        link(
+            doc,
+            SocketRef::new(member, path_object::LAYER.index()),
+            SocketRef::new(content, merge::LAYERS.index()),
+            usize::MAX,
+            entry,
+        );
+        let local = transforms::local(doc.graph(), member).expect("an object");
+        let parent_inverse = space.inverse().expect("a group placed")
+            * world
+            * local.to_affine().inverse().expect("a shape placed");
+        let settings = Box::new(Settings::Object {
+            parent_inverse,
+            locks: Locks::default(),
+        });
+        doc.apply(Edit::SetSettings {
+            node: member,
+            settings,
+        })
+        .expect("set");
+    }
+    link(
+        doc,
+        SocketRef::new(group, group_object::LAYER.index()),
+        SocketRef::new(stack, merge::LAYERS.index()),
+        top - 1,
+        Some(MergeEntry::default()),
+    );
+    group
 }
 
 /// The document of the version 1 sample: two shapes, one tinted and blended, a stroke, a
@@ -58,7 +150,7 @@ fn version_1() -> DocumentFile {
     );
     ops::add_stroke(&mut doc, circle).expect("a stroke");
     ops::set_blend(&mut doc, circle, BlendMode::Multiply).expect("a blend");
-    let group = ops::group(&mut doc, &[square, circle]).expect("a group");
+    let group = grouped_as_in_version_1(&mut doc, page.stack, [square, circle]);
     let parts = ops::add_collection(&mut doc, "Parts", None).expect("a collection");
     ops::set_collection_color(&mut doc, parts, ColorTag::Green).expect("a color");
     ops::link_to_collection(&mut doc, parts, group).expect("linked");

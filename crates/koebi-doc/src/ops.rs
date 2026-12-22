@@ -12,12 +12,15 @@ mod copies;
 use std::sync::Arc;
 
 use koebi_core::LinearRgba;
-use koebi_geom::{Affine, Path, Transform, Vector};
+use koebi_geom::{Affine, Path, Point, Rect, Transform, Vector};
 
 use crate::collection::{Collection, CollectionId, ColorTag};
 use crate::document::Document;
 use crate::edit::{Edit, EditError, PlacedLink};
-use crate::graph::{KindRef, Link, LinkId, MergeEntry, NodeId, Settings, SocketRef};
+use crate::eval::Evaluator;
+use crate::graph::{
+    Graph, KindRef, Link, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef,
+};
 use crate::kind::NodeKind;
 use crate::kinds::{
     document, ellipse, fill, group_object, instance_object, instanced_fill, merge, page, path_data,
@@ -42,7 +45,7 @@ pub enum OpError {
     WrongKind(NodeId),
     /// The cluster is customized where the operation would act: why.
     Customized(&'static str),
-    /// It would make an object its own ancestor.
+    /// It would close a cycle: an object its own ancestor, or what it shows feeding it.
     Cycle,
     /// A transform that cannot be undone (a scale of 0).
     Degenerate,
@@ -1356,90 +1359,167 @@ pub fn move_in_stack(doc: &mut Document, object: NodeId, position: usize) -> Res
     transaction(doc, "Move in stack", |doc| relink_at(doc, id, position))
 }
 
-/// Groups `objects`, which share one stack, into a group object in their place; returns the
-/// group. Its origin is the middle of its members' origins; their world placements stay.
+/// Groups `objects` into a new group object; returns the group. Those a group among them holds
+/// go with it. The group takes the place of the topmost of the others in its stack; those of
+/// other stacks leave theirs for it. They keep their order, how they composite and their places
+/// in the world; those with a parent of their own follow it still. The group's origin is the
+/// center of what they show ([`Evaluator::bounds`]), or the middle of their origins when they
+/// show nothing.
 ///
 /// # Errors
 ///
-/// When the objects are not all in one stack, or an edit fails.
+/// When one of them is not an object, or not in one stack; [`OpError::Cycle`] when the group
+/// would feed one of them (an instance among them showing what the group would lie in) or lie
+/// under one of them (the group it would go in parented to one), and nothing changed; or when
+/// an edit fails.
 pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> {
-    let first = *objects
-        .first()
+    let members = Member::gather(doc, objects)?;
+    let top = members
+        .last()
         .ok_or(OpError::Customized("nothing to group"))?;
-    let (_, stack) = stack_entry(doc, first)?;
-    let mut members = Vec::with_capacity(objects.len());
-    for &object in objects {
-        let (id, other) = stack_entry(doc, object)?;
-        if other != stack {
-            return Err(OpError::Customized("the objects are in different stacks"));
-        }
-        let position = doc.graph().position_of(id).unwrap_or(0);
-        members.push((position, object, id));
-    }
-    members.sort_unstable_by_key(|(position, ..)| *position);
-    members.dedup_by_key(|(_, object, _)| *object);
+    let (top_entered, stack) = stack_entry(doc, top.object)?;
+    let mut evaluator = Evaluator::new();
+    let bounds = members
+        .iter()
+        .filter_map(|member| evaluator.bounds(doc, member.object))
+        .reduce(Rect::union);
+    let origin = bounds.map_or_else(|| Member::middle(&members), Rect::center);
     transaction(doc, "Group", |doc| {
-        // In the stack, the group takes the place of its topmost member.
-        let top = members.last().map_or(0, |(position, ..)| *position);
-        let below = top + 1 - members.len();
-        let origins: Vec<Vector> = members
-            .iter()
-            .map(|(_, object, _)| {
-                let world = transforms::world(doc.graph(), *object);
-                world.apply(koebi_geom::Point::ORIGIN).to_vector()
-            })
-            .collect();
-        #[allow(clippy::cast_precision_loss, reason = "a count of objects")]
-        let count = origins.len() as f64;
-        let middle = origins.iter().fold(Vector::ZERO, |sum, v| sum + *v) / count;
-        let space = transforms::space(doc.graph(), first);
         let content = add(doc, merge::KIND)?;
         let group = add(doc, group_object::KIND)?;
-        // The group's own location, in the space its members had.
-        let inverse_space = space.inverse().ok_or(OpError::Degenerate)?;
-        let location = inverse_space.apply(middle.to_point()).to_vector();
+        let mut made = Vec::with_capacity(members.len() + 2);
+        made.push(link(
+            doc,
+            SocketRef::new(content, merge::LAYER.index()),
+            SocketRef::new(group, group_object::CONTENT.index()),
+            None,
+            None,
+        )?);
+        // Just above the topmost: where it lay, once the members leave.
+        let above = doc.graph().position_of(top_entered).map(|top| top + 1);
+        made.push(link(
+            doc,
+            SocketRef::new(group, group_object::LAYER.index()),
+            SocketRef::new(stack, merge::LAYERS.index()),
+            above,
+            Some(MergeEntry::default()),
+        )?);
+        let to_space = transforms::space(doc.graph(), group)
+            .inverse()
+            .ok_or(OpError::Degenerate)?;
+        let location = (to_space * origin).to_vector();
         set_input(
             doc,
             group,
             group_object::LOCATION.index(),
             location.into_value(),
         )?;
-        link(
-            doc,
-            SocketRef::new(content, merge::LAYER.index()),
-            SocketRef::new(group, group_object::CONTENT.index()),
-            None,
-            None,
-        )?;
         let group_world = transforms::world(doc.graph(), group);
-        for (_, object, id) in &members {
-            let entry = doc.graph().merge_entry(*id);
-            let (world_before, parented) = (
-                transforms::world(doc.graph(), *object),
-                transforms::parent(doc.graph(), *object).is_some(),
-            );
-            doc.apply(Edit::Unlink(*id))?;
-            let sockets = placement(doc.graph(), *object).ok_or(OpError::WrongKind(*object))?;
-            link(
+        for member in &members {
+            let entry = doc.graph().merge_entry(member.entered);
+            doc.apply(Edit::Unlink(member.entered))?;
+            let layer = placement(doc.graph(), member.object)
+                .ok_or(OpError::WrongKind(member.object))?
+                .layer;
+            made.push(link(
                 doc,
-                SocketRef::new(*object, sockets.layer),
+                SocketRef::new(member.object, layer),
                 SocketRef::new(content, merge::LAYERS.index()),
                 None,
                 entry,
-            )?;
-            if !parented {
-                keep_world(doc, *object, world_before, group_world)?;
+            )?);
+            if !member.parented {
+                keep_world(doc, member.object, member.world, group_world)?;
             }
         }
-        link(
-            doc,
-            SocketRef::new(group, group_object::LAYER.index()),
-            SocketRef::new(stack, merge::LAYERS.index()),
-            Some(below),
-            Some(MergeEntry::default()),
-        )?;
+        let graph = doc.graph();
+        let statuses = graph.statuses();
+        let valid = |id: &LinkId| matches!(statuses.get(id), Some(LinkStatus::Valid(_)));
+        // Nor a loop of transforms: the group under one of its members, through the parent of
+        // the group it went in. A new loop runs through the group, whose links are new.
+        let looped = transforms::ancestors(graph, group)
+            .any(|above| transforms::above(graph, above) == Some(group));
+        if looped || !made.iter().all(valid) {
+            return Err(OpError::Cycle);
+        }
         Ok(group)
     })
+}
+
+/// An object to group, as it was.
+struct Member {
+    object: NodeId,
+    /// Its link into its stack.
+    entered: LinkId,
+    world: Affine,
+    /// Whether it has a parent of its own, which it follows.
+    parented: bool,
+}
+
+impl Member {
+    /// The members of a group of `objects`, bottom first: those no group among them holds.
+    fn gather(doc: &Document, objects: &[NodeId]) -> Result<Vec<Self>, OpError> {
+        let graph = doc.graph();
+        if let Some(&other) = objects
+            .iter()
+            .find(|&&object| placement(graph, object).is_none())
+        {
+            return Err(OpError::WrongKind(other));
+        }
+        let asked: std::collections::BTreeSet<NodeId> = objects.iter().copied().collect();
+        let pages: Vec<NodeId> = pages(doc).collect();
+        let mut members = Vec::with_capacity(asked.len());
+        for &object in &asked {
+            if transforms::groups(graph, object).any(|group| asked.contains(&group)) {
+                continue;
+            }
+            let (entered, _) = stack_entry(doc, object)?;
+            let member = Self {
+                object,
+                entered,
+                world: transforms::world(graph, object),
+                parented: transforms::parent(graph, object).is_some(),
+            };
+            members.push((place_in(graph, &pages, object), member));
+        }
+        members.sort_by(|(a, _), (b, _)| a.cmp(b));
+        Ok(members.into_iter().map(|(_, member)| member).collect())
+    }
+
+    /// The middle of the members' origins in the world.
+    fn middle(members: &[Self]) -> Point {
+        let sum = members
+            .iter()
+            .fold(Vector::ZERO, |sum, member| sum + member.world.translation());
+        #[allow(clippy::cast_precision_loss, reason = "a count of objects")]
+        let count = members.len().max(1) as f64;
+        (sum / count).to_point()
+    }
+}
+
+/// Where `object` draws among all: its page's place in `pages`, then those of the groups that
+/// hold it in their stacks, from the outermost, then its own. Ordered so, objects go bottom
+/// first.
+fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Vec<usize> {
+    let mut places: Vec<usize> = core::iter::once(object)
+        .chain(transforms::groups(graph, object))
+        .filter_map(|held| {
+            let sockets = placement(graph, held)?;
+            graph
+                .links_from(SocketRef::new(held, sockets.layer))
+                .find(|link| is_kind(graph, link.to.node, merge::KIND.id))
+                .and_then(|link| graph.position_of(link.id))
+        })
+        .collect();
+    let page = transforms::page_of(graph, object);
+    places.push(
+        pages
+            .iter()
+            .position(|&held| Some(held) == page)
+            .unwrap_or(pages.len()),
+    );
+    places.reverse();
+    places
 }
 
 /// Puts `object` at `world`: in its location, rotation and scale, and what those cannot tell, a
@@ -1480,7 +1560,8 @@ fn keep_world(
 }
 
 /// Ungroups `group`: its members take its place in its stack, their world placements kept,
-/// and the group goes. Returns the members, bottom first.
+/// and the group goes. Its children, members or not, keep theirs, their parent cleared
+/// (Blender's *Keep Transform*). Returns the members, bottom first.
 ///
 /// # Errors
 ///
@@ -1501,8 +1582,11 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
         .filter(|node| is_kind(doc.graph(), *node, merge::KIND.id))
         .ok_or(OpError::Customized("the group's content is not a stack"))?;
     transaction(doc, "Ungroup", |doc| {
+        // Its children keep their place in the world, members among them.
+        for child in transforms::children(doc.graph(), group) {
+            clear_parent(doc, child, ClearParent::KeepTransform)?;
+        }
         let position = doc.graph().position_of(entry_id).unwrap_or(0);
-        let outer = transforms::space(doc.graph(), group);
         let members_links = doc
             .graph()
             .links_into(SocketRef::new(content, merge::LAYERS.index()))
@@ -1513,7 +1597,9 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
             let object = link_value.from.node;
             let entry = doc.graph().merge_entry(*id);
             let world_before = transforms::world(doc.graph(), object);
-            let parented = transforms::parent(doc.graph(), object).is_some();
+            // A layer that is no object keeps no place.
+            let placed = placement(doc.graph(), object).is_some()
+                && transforms::parent(doc.graph(), object).is_none();
             doc.apply(Edit::Unlink(*id))?;
             link(
                 doc,
@@ -1522,8 +1608,10 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
                 Some(position + offset),
                 entry,
             )?;
-            if !parented {
-                keep_world(doc, object, world_before, outer)?;
+            if placed {
+                // In the space of the stack it went to: its group's, not the group's parent's.
+                let space = transforms::space(doc.graph(), object);
+                keep_world(doc, object, world_before, space)?;
             }
             members.push(object);
         }
@@ -1548,17 +1636,18 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
 ///
 /// # Errors
 ///
-/// When either is not an object, the parent lies below the child, or an edit fails.
+/// When either is not an object; [`OpError::Cycle`] when the parent lies under the child (as
+/// under a parent or a group) or shows it, and nothing changed; or when an edit fails.
+///
+/// The link's status is a node's, not a transform's: a parent that reads the child's group
+/// through links of its own (that group as its parent) closes a loop of links, refused too,
+/// though their transforms would not loop.
 pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), OpError> {
     let sockets = placement(doc.graph(), child).ok_or(OpError::WrongKind(child))?;
     let parent_sockets = placement(doc.graph(), parent).ok_or(OpError::WrongKind(parent))?;
-    // No cycle: the child must not lie above the parent.
-    let mut above = Some(parent);
-    while let Some(node) = above {
-        if node == child {
-            return Err(OpError::Cycle);
-        }
-        above = transforms::parent(doc.graph(), node);
+    // No cycle: the child must not lie above the parent, as its parent or its group.
+    if parent == child || transforms::ancestors(doc.graph(), parent).any(|above| above == child) {
+        return Err(OpError::Cycle);
     }
     transaction(doc, "Parent", |doc| {
         let world_before = transforms::world(doc.graph(), child);
@@ -1569,13 +1658,20 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
         {
             doc.apply(Edit::Unlink(id))?;
         }
-        link(
+        let made = link(
             doc,
             SocketRef::new(parent, parent_sockets.world),
             SocketRef::new(child, sockets.parent),
             None,
             None,
         )?;
+        // Nor through what the parent shows: an instance of the child.
+        if !matches!(
+            doc.graph().statuses().get(&made),
+            Some(LinkStatus::Valid(_))
+        ) {
+            return Err(OpError::Cycle);
+        }
         let parent_world = transforms::world(doc.graph(), parent);
         keep_world(doc, child, world_before, parent_world)
     })
@@ -1721,7 +1817,7 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         return Err(OpError::WrongKind(object));
     }
     transaction(doc, "Delete", |doc| {
-        let objects = |graph: &crate::Graph| -> Vec<NodeId> {
+        let objects = |graph: &Graph| -> Vec<NodeId> {
             graph
                 .nodes()
                 .map(crate::Node::id)

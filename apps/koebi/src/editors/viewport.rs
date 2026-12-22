@@ -835,8 +835,18 @@ pub(crate) struct Shown<'a> {
     pub(crate) views: &'a mut CanvasViews,
 }
 
-/// Draws a viewport in `rect` and applies its input. Returns the preview zone chosen from the
-/// canvas's context menu, once chosen.
+/// What a viewport's menus chose, for the window to carry out after its frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Chosen {
+    /// The document's preview zone.
+    Zone(PreviewZone),
+    /// An operation, by its action's id: the application runs it as it runs a key's, and the
+    /// Info editor says what it tells (a refusal, a count).
+    Operation(&'static str),
+}
+
+/// Draws a viewport in `rect` and applies its input. Returns what its menus chose: a preview
+/// zone, an operation.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -844,7 +854,7 @@ pub(crate) fn show(
     design: &DesignSystem,
     view: &mut View,
     mut shown: Shown<'_>,
-) -> Option<PreviewZone> {
+) -> Option<Chosen> {
     let style = Style::resolve(design);
     // Side rulers are as wide as four digits and a sign.
     let digits = ui.text_width("-8888", &ui.styles().text.detail);
@@ -935,7 +945,7 @@ pub(crate) fn show(
                 );
                 let busy = view.placing.is_some() || view.pie.is_open();
                 if tool.is_editing() {
-                    chosen = tool.edit(ui, area, view, &style.zone);
+                    chosen = tool.edit(ui, area, view, &style.zone).map(Chosen::Zone);
                 } else if busy {
                     // Nothing else reads the canvas's input meanwhile.
                 } else if let Some(modal) = &mut view.modal {
@@ -1012,7 +1022,7 @@ pub(crate) fn show(
                     cursor_2d::draw(ui.scene(), style.cursor, &cursor, center);
                 }
                 match pages::show(ui, id, area, view, &style.pages, &mut shown, idle) {
-                    Some(pages::Defined::Preview(zone)) => chosen = Some(zone),
+                    Some(pages::Defined::Preview(zone)) => chosen = Some(Chosen::Zone(zone)),
                     Some(pages::Defined::Zone(page)) => tool.start_on(shown.zone, page),
                     None => {}
                 }

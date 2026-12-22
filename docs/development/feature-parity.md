@@ -56,8 +56,8 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Duplicate (5 mm right and down), Duplicate & Move, Duplicate Linked & Move | Ctrl+D, Shift+D, Alt+D | 2 |
 | Select All, Deselect All | A, Alt+A | 2 |
 | Delete (objects; vertices in Edit mode; marks in Line Mark mode) | X, Delete | 2 |
-| Group, Ungroup | Ctrl+G, Ctrl+Alt+G | 2 |
-| Parent to Active, Clear Parent | Ctrl+P, Alt+P | 2 |
+| Group (objects of any stack, origin at the center of their bounds), Ungroup | Ctrl+G, Ctrl+Alt+G | 2 |
+| Parent to Active, Clear Parent (Clear, Clear and Keep Transformation, Clear Parent Inverse); cycles refused | Ctrl+P, Alt+P | 2 |
 | Snap pie: Selection to Cursor, to Active, to Grid; Cursor to Active, to Selected, to World Origin, to Page Origin, to Grid | Shift+S | 2 |
 | Set Origin: Origin to Geometry, Geometry to Origin, Origin to 2D Cursor; Apply Scale | | 2 |
 | Copy, Cut, Paste objects, on any page and in another document | Ctrl+C, Ctrl+X, Ctrl+V | 2 |

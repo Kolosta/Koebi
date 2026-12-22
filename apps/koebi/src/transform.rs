@@ -384,12 +384,22 @@ impl Gesture {
         let moves = |object| self.moves(graph, object);
         match &self.holding {
             // Copies lie over their objects, which the pages drawn before them show: those
-            // points move, and the objects stay to land on. Children left uncopied stay.
+            // points move, and the objects stay to land on. What has a copy: those copied, and
+            // the members of their groups. Of those, the copy moves when one copied carries it
+            // up a chain of objects that all have copies: a parent left out (a child left
+            // uncopied) holds it where it was, whatever carries that parent.
             Holding::Objects { copied, .. } if !copied.is_empty() => {
                 let copied = |object: NodeId| copied.contains(&object);
-                let shows_a_copy =
-                    |object| copied(object) || transforms::groups(graph, object).any(copied);
-                Snapper::of_copies(pages, &shows_a_copy)
+                let has_copy = |object: &NodeId| {
+                    copied(*object) || transforms::groups(graph, *object).any(copied)
+                };
+                let moves = |object| {
+                    core::iter::once(object)
+                        .chain(transforms::ancestors(graph, object))
+                        .take_while(has_copy)
+                        .any(copied)
+                };
+                Snapper::of_copies(pages, &moves)
             }
             Holding::Objects { .. } => Snapper::new(pages, &moves),
             Holding::Elements { paths, points } => {

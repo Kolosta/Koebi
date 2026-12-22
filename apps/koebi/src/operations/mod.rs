@@ -7,8 +7,8 @@
 //! gesture, owned by the editor that started it, and comes with the tools that start it.
 //!
 //! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
-//! in a menu runs its operation, which polls first. Object mode's operations are in [`object`]
-//! and [`object::copies`], Edit mode's in [`edit`], its selection's in [`edit::select`] and
+//! in a menu runs its operation, which polls first. Object mode's operations are in [`object`],
+//! [`object::copies`] and [`object::hierarchy`], Edit mode's in [`edit`], its selection's in [`edit::select`] and
 //! [`edit::element_mode`], Line Mark mode's in [`line_mark`]. Some come through menus
 //! ([`Menu`]), which keys open over the canvas too ([`MENUS`]).
 //!
@@ -67,6 +67,8 @@ pub(crate) enum Outcome {
     Done(Option<String>),
     /// It found nothing to do.
     Nothing,
+    /// It changed nothing, for what the text says: a warning.
+    Refused(String),
 }
 
 /// A change of the session, run by an action.
@@ -91,8 +93,12 @@ pub(crate) struct Menu {
 }
 
 /// The menus keys open over the canvas, with the actions opening them: each in its mode.
-pub(crate) static MENUS: [(&ActionDef, &Menu); 4] = [
+pub(crate) static MENUS: [(&ActionDef, &Menu); 5] = [
     (&object::SELECT_GROUPED_MENU, &object::SELECT_GROUPED),
+    (
+        &object::hierarchy::CLEAR_PARENT_MENU,
+        &object::hierarchy::CLEAR_PARENT,
+    ),
     (&edit::HANDLES_MENU, &edit::HANDLES),
     (&edit::MERGE_MENU, &edit::MERGE),
     (&edit::DELETE_MENU, &edit::DELETE),
@@ -157,6 +163,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
         .iter()
         .chain(&object::OPERATIONS)
         .chain(&object::copies::OPERATIONS)
+        .chain(&object::hierarchy::OPERATIONS)
         .chain(&edit::OPERATIONS)
         .chain(&edit::select::OPERATIONS)
         .chain(&edit::element_mode::OPERATIONS)

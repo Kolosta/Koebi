@@ -29,7 +29,7 @@ use koebi_geom::{Affine, Point, Vector};
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, edit_collection,
     instance_object, is_kind, link_as, merge, page_bounds, page_stack, pages, path_object,
-    placement, put_at, set_input, stack_entry, transaction, transforms,
+    place_in, placement, put_at, set_input, stack_entry, transaction, transforms,
 };
 use crate::collection::CollectionId;
 use crate::graph::{Graph, KindRef, Link, Node};
@@ -668,30 +668,6 @@ fn comes_along(graph: &Graph, link: &Link) -> bool {
         output,
         Some(SocketType::Geometry | SocketType::Paint | SocketType::Coverage | SocketType::Layer)
     )
-}
-
-/// Where `object` draws among all: its page's place in `pages`, then those of the groups that
-/// hold it in their stacks, from the outermost, then its own.
-fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Vec<usize> {
-    let mut places: Vec<usize> = core::iter::once(object)
-        .chain(transforms::groups(graph, object))
-        .filter_map(|held| {
-            let sockets = placement(graph, held)?;
-            graph
-                .links_from(SocketRef::new(held, sockets.layer))
-                .find(|link| is_kind(graph, link.to.node, merge::KIND.id))
-                .and_then(|link| graph.position_of(link.id))
-        })
-        .collect();
-    let page = transforms::page_of(graph, object);
-    places.push(
-        pages
-            .iter()
-            .position(|&held| Some(held) == page)
-            .unwrap_or(pages.len()),
-    );
-    places.reverse();
-    places
 }
 
 #[cfg(test)]
