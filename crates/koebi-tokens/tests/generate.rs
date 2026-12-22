@@ -2,10 +2,6 @@
 //! the built-in themes. `tests/contrast.rs` checks every component's contrast over a grid of
 //! backgrounds, accents and modes.
 
-// Token constants of the last groups sit at the end of a chain of group starts: evaluating
-// them goes deeper than the default limit on some hosts.
-#![recursion_limit = "256"]
-
 use koebi_core::{Color, Oklch};
 use koebi_design::value::Definition;
 use koebi_design::{DesignSystem, Layers, Scope, ThemeId};
