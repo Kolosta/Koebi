@@ -394,6 +394,40 @@ msgstr ""
 msgid "Project"
 msgstr ""
 
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Rename Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Hide Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Make Collection Unselectable"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Make Collection Selectable"
+msgstr ""
+
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"
 msgstr ""
@@ -1212,10 +1246,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Move page"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Rename"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
@@ -2496,10 +2526,6 @@ msgstr ""
 msgid ""
 "Selects every point of the subpaths of the selected points, "
 "and of the subpaths joined to them by a shared point."
-msgstr ""
-
-#: apps/koebi/src/operations/edit/select.rs
-msgid "Hide"
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs

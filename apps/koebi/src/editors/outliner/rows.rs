@@ -4,13 +4,17 @@
 //! - **The project** at the root holds the collections at the top, each listing the
 //!   collections inside it first, then its members in alphabetical order; then the objects in
 //!   no collection; then the pages.
-//! - **Objects nest under what they lie under** ([`transforms::above`]): their parent, under a
-//!   dotted line, else their group, under a plain one. An object shows under it wherever it
-//!   shows; in a collection that holds them both, only there.
+//! - **Objects nest under what they lie under** ([`transforms::above`]): their parent, else
+//!   their group. A group's line is plain, also along children parented to it; any other
+//!   object's is dotted. An object shows under what it lies under wherever that shows; in a
+//!   collection that holds them both, only there.
 //! - **Many to many:** an object in two collections shows in both, as one object: its rows are
 //!   selected together.
 //! - **Keys:** a row's key mixes its parent row's with what it shows, so that folds and the
 //!   selection stay with it while the document changes elsewhere.
+//! - **Built again** only when the document's outline changes
+//!   ([`Document::outline_revision`]); a value that changes (an eye) only works out again which
+//!   rows are hidden and dimmed ([`Rows::restyle`]), without sorting or allocating.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 
@@ -79,7 +83,8 @@ pub(crate) struct Row {
     pub(crate) kind: Kind,
     /// The line along its children.
     pub(crate) guide: Guide,
-    /// Whether what it shows is hidden by its own eye.
+    /// Whether what it shows is hidden by its own eye (an eye a link drives hides nothing
+    /// here: what the link gives is known once the document is evaluated).
     pub(crate) hidden: bool,
     /// Whether it shows dimmed: hidden, by its eye or a collection, or inside what is.
     pub(crate) dimmed: bool,
@@ -105,6 +110,8 @@ pub(crate) struct Rows {
     below: Vec<(NodeId, NodeId)>,
     /// Scratch space: the members of a collection, the objects in none.
     listed: Vec<NodeId>,
+    /// Scratch space: whether the last row at each depth is dimmed.
+    dims: Vec<bool>,
 }
 
 impl Rows {
@@ -127,7 +134,7 @@ impl Rows {
         self.list.get(self.keys[at].1 as usize)
     }
 
-    /// Builds the rows of `doc` anew.
+    /// Builds the rows of `doc` anew, then [`Rows::restyle`]s them.
     pub(crate) fn build(&mut self, doc: &Document) {
         self.list.clear();
         self.names.clear();
@@ -155,14 +162,11 @@ impl Rows {
             Target::Project,
             Kind::Project,
             Guide::Line,
-            false,
-            false,
             "",
         );
         let project = self.list[0].key;
-        let tops: Vec<CollectionId> = doc.collections().children(None).map(|c| c.id).collect();
-        for collection in tops {
-            self.collection(doc, collection, 1, project, false);
+        for collection in doc.collections().children(None) {
+            self.collection(doc, collection.id, 1, project);
         }
         // The objects in no collection that lie under nothing.
         let mut loose = core::mem::take(&mut self.listed);
@@ -177,22 +181,13 @@ impl Rows {
         );
         loose.sort_by(|&a, &b| by_name(doc, a, b));
         for &object in &loose {
-            self.object(doc, object, 1, project, false);
+            self.object(doc, object, 1, project);
         }
         self.listed = loose;
         for page in ops::pages(doc) {
             let name = graph.node(page).map_or("", |node| node.name.as_str());
             let key = mix(project ^ mix(identity(Target::Page(page))));
-            self.push_keyed(
-                key,
-                1,
-                Target::Page(page),
-                Kind::Page,
-                Guide::Line,
-                false,
-                false,
-                name,
-            );
+            self.push_keyed(key, 1, Target::Page(page), Kind::Page, Guide::Line, name);
         }
 
         self.keys.clear();
@@ -203,22 +198,45 @@ impl Rows {
                 .map(|(index, row)| (row.key, u32::try_from(index).unwrap_or(u32::MAX))),
         );
         self.keys.sort_unstable_by_key(|&(key, _)| key);
+        self.restyle(doc);
+    }
+
+    /// Works out which rows are hidden, by their own eye, and dimmed: hidden, by their eye or a
+    /// collection, or inside what is. After every edit, without building the rows again.
+    pub(crate) fn restyle(&mut self, doc: &Document) {
+        let mut above = core::mem::take(&mut self.dims);
+        above.clear();
+        for row in &mut self.list {
+            let depth = usize::from(row.depth);
+            above.resize(depth, false);
+            let inside = depth.checked_sub(1).is_some_and(|parent| above[parent]);
+            let (hidden, hides) = match row.target {
+                Target::Object(object) => (
+                    ops::visibility(doc, object)
+                        .is_some_and(|shown| !shown.visible && !shown.linked),
+                    doc.collections().hides(object),
+                ),
+                Target::Collection(id) => (
+                    doc.collections()
+                        .get(id)
+                        .is_some_and(|found| !found.visible),
+                    false,
+                ),
+                Target::Project | Target::Page(_) => (false, false),
+            };
+            row.hidden = hidden;
+            row.dimmed = inside || hidden || hides;
+            above.push(row.dimmed);
+        }
+        self.dims = above;
     }
 
     /// The row of `collection` at `depth`, under the row `parent`, then the collections inside
-    /// it and its members; all dimmed when `dimmed`.
-    fn collection(
-        &mut self,
-        doc: &Document,
-        collection: CollectionId,
-        depth: u16,
-        parent: u64,
-        dimmed: bool,
-    ) {
+    /// it and its members.
+    fn collection(&mut self, doc: &Document, collection: CollectionId, depth: u16, parent: u64) {
         let Some(found) = doc.collections().get(collection) else {
             return;
         };
-        let hidden = !found.visible;
         let guide = match found.color {
             ColorTag::None => Guide::Line,
             tag => Guide::Tag(tag),
@@ -229,18 +247,10 @@ impl Rows {
             Target::Collection(collection),
             Kind::Collection(found.color),
             guide,
-            hidden,
-            dimmed || hidden,
             &found.name,
         );
-        let dimmed = dimmed || hidden;
-        let inside: Vec<CollectionId> = doc
-            .collections()
-            .children(Some(collection))
-            .map(|c| c.id)
-            .collect();
-        for child in inside {
-            self.collection(doc, child, depth + 1, key, dimmed);
+        for child in doc.collections().children(Some(collection)) {
+            self.collection(doc, child.id, depth + 1, key);
         }
         // Its members on a page, but those under another of its members, which list them.
         let mut members = core::mem::take(&mut self.listed);
@@ -254,14 +264,13 @@ impl Rows {
         members.sort_by(|&a, &b| by_name(doc, a, b));
         // Objects list no collection: the scratch space goes back once they are listed.
         for &member in &members {
-            self.object(doc, member, depth + 1, key, dimmed);
+            self.object(doc, member, depth + 1, key);
         }
         self.listed = members;
     }
 
-    /// The row of `object` at `depth`, under the row `parent`, then what lies under it; all
-    /// dimmed when `dimmed`.
-    fn object(&mut self, doc: &Document, object: NodeId, depth: u16, parent: u64, dimmed: bool) {
+    /// The row of `object` at `depth`, under the row `parent`, then what lies under it.
+    fn object(&mut self, doc: &Document, object: NodeId, depth: u16, parent: u64) {
         if depth > MAX_DEPTH {
             return;
         }
@@ -269,8 +278,6 @@ impl Rows {
         let Some(node) = graph.node(object) else {
             return;
         };
-        let hidden = ops::visibility(doc, object).is_some_and(|shown| !shown.visible);
-        let dimmed = dimmed || hidden || doc.collections().hides(object);
         let kind = kind_of(doc, object);
         let guide = if kind == Kind::Group {
             Guide::Line
@@ -283,21 +290,18 @@ impl Rows {
             Target::Object(object),
             kind,
             guide,
-            hidden,
-            dimmed,
             &node.name,
         );
         let start = self.below.partition_point(|&(above, _)| above < object);
         let end = self.below.partition_point(|&(above, _)| above <= object);
         for index in start..end {
             let child = self.below[index].1;
-            self.object(doc, child, depth + 1, key, dimmed);
+            self.object(doc, child, depth + 1, key);
         }
     }
 
     /// Pushes a row under `parent`, its key mixed from `parent`'s and what it shows; returns
     /// the key.
-    #[allow(clippy::too_many_arguments, reason = "the parts of one row")]
     fn push_under(
         &mut self,
         parent: u64,
@@ -305,16 +309,14 @@ impl Rows {
         target: Target,
         kind: Kind,
         guide: Guide,
-        hidden: bool,
-        dimmed: bool,
         name: &str,
     ) -> u64 {
         let key = mix(parent ^ mix(identity(target)));
-        self.push_keyed(key, depth, target, kind, guide, hidden, dimmed, name);
+        self.push_keyed(key, depth, target, kind, guide, name);
         key
     }
 
-    #[allow(clippy::too_many_arguments, reason = "the parts of one row")]
+    /// Pushes a row of key `key`; [`Rows::restyle`] works out whether it is hidden and dimmed.
     fn push_keyed(
         &mut self,
         key: u64,
@@ -322,8 +324,6 @@ impl Rows {
         target: Target,
         kind: Kind,
         guide: Guide,
-        hidden: bool,
-        dimmed: bool,
         name: &str,
     ) {
         let start = u32::try_from(self.names.len()).unwrap_or(u32::MAX);
@@ -335,8 +335,8 @@ impl Rows {
             target,
             kind,
             guide,
-            hidden,
-            dimmed,
+            hidden: false,
+            dimmed: false,
             name: (start, end),
         });
     }

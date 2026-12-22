@@ -509,7 +509,11 @@ fn overlays_menu(
         return;
     }
     let units = Units::ALL.map(|units| MenuItem::action(units.label()).radio(units == view.units));
-    let selected = !document.session_mut().selection().is_empty();
+    // What the cursor can go to: selected collections lie nowhere.
+    let selection = document.session_mut().selection();
+    let selected = !(selection.objects().is_empty()
+        && selection.elements().is_empty()
+        && selection.marks().is_empty());
     let items = [
         MenuItem::Title(tr("Overlays")),
         MenuItem::action(tr("Grid")).checked(view.overlays.grid),

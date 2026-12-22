@@ -412,6 +412,40 @@ msgstr ""
 msgid "Project"
 msgstr "Projet"
 
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr "Renommer"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Rename Collection"
+msgstr "Renommer la collection"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr "Masquer"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show"
+msgstr "Afficher"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Hide Collection"
+msgstr "Masquer la collection"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show Collection"
+msgstr "Afficher la collection"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Make Collection Unselectable"
+msgstr "Rendre la collection non sélectionnable"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Make Collection Selectable"
+msgstr "Rendre la collection sélectionnable"
+
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"
 msgstr "Lisse"
@@ -1269,10 +1303,6 @@ msgstr "1080 × 1350 px"
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Move page"
 msgstr "Déplacer la page"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Rename"
-msgstr "Renommer"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Custom…"
@@ -2603,10 +2633,6 @@ msgid ""
 msgstr ""
 "Sélectionne tous les points des sous-chemins des points sélectionnés, "
 "et des sous-chemins qui leur sont reliés par un point partagé."
-
-#: apps/koebi/src/operations/edit/select.rs
-msgid "Hide"
-msgstr "Masquer"
 
 #: apps/koebi/src/operations/edit/select.rs
 msgid ""

@@ -37,8 +37,9 @@ use koebi_workspace::EditorId;
 
 use rows::{Guide, Kind, Row, Rows, Target};
 
-/// The toggles at the rows' ends, under the list's id.
-const ENDS: u64 = 1;
+/// The toggles at the rows' ends, under the list's id: a number the list's own parts do not
+/// use ("ends").
+const ENDS: u64 = u64::from_le_bytes(*b"ends\0\0\0\0");
 
 /// The outliner: its keys apply where the pointer is over one.
 pub(crate) const OUTLINER: Context = Context::new("outliner");
@@ -109,18 +110,23 @@ pub(crate) struct View {
     /// The list: folds, the selection of its rows, the active row, the scroll position.
     pub(crate) list: ListState,
     rows: Rows,
-    /// The document generation and revision the rows were built from.
+    /// The document generation and outline revision the rows were built from.
     built: Option<(u64, u64)>,
+    /// The document revision the rows' hidden and dimmed marks were worked out at.
+    styled: Option<u64>,
     /// The document generation and focus revision the list's selection follows.
     synced: Option<(u64, u64)>,
 }
 
 /// What an Outliner shows and edits for one frame.
 pub(crate) struct Shown<'a> {
+    /// The editor showing the Outliner: whose selections it makes ([`owner`]).
     pub(crate) editor: EditorId,
     /// The document's generation: another document shows anew.
     pub(crate) generation: u64,
+    /// The session of the document shown, edited by the Outliner.
     pub(crate) session: &'a mut Session,
+    /// The design system, for the Outliner's own colors.
     pub(crate) design: &'a DesignSystem,
 }
 
@@ -197,16 +203,30 @@ struct Ends<'a> {
 }
 
 impl Ends<'_> {
-    /// The toggle `toggle` of `row` in the slot `slot`, `on` or off, drawn and clicked.
-    fn toggle(&mut self, ui: &mut Ui<'_>, row: &Row, toggle: Toggle, on: bool, slot: Rect) {
+    /// The toggle `toggle` of `row` in the slot `slot`, `on` or off, drawn and clicked. A
+    /// toggle a link drives (`driven`) shows it, and takes clicks without changing.
+    #[allow(clippy::too_many_arguments, reason = "a toggle's state and place")]
+    fn toggle(
+        &mut self,
+        ui: &mut Ui<'_>,
+        row: &Row,
+        toggle: Toggle,
+        on: bool,
+        driven: bool,
+        slot: Rect,
+    ) {
         let id = self.id.with(row.key).with(toggle as u64);
         let response = ui.interact(id, slot);
+        let clicked = response.clicked && !driven;
+        // Drawn as the click leaves it: the switch applies after the frame.
+        let on = on != clicked;
         let icon = match (toggle, on) {
             (Toggle::Visible, true) => koebi_icons::actions::EYE,
             (Toggle::Visible, false) => koebi_icons::actions::EYE_CLOSED,
             (Toggle::Selectable, _) => koebi_icons::tools::SELECT,
         };
-        let color = match (on, response.hovered) {
+        let color = match (on, response.hovered && !driven) {
+            _ if driven => self.style.toggle_off,
             (_, true) => self.style.toggle_hover,
             (true, false) => self.style.toggle,
             (false, false) => self.style.toggle_off,
@@ -219,7 +239,7 @@ impl Ends<'_> {
             icon,
             color,
         );
-        if response.clicked {
+        if clicked {
             self.clicked = Some((row.target, toggle));
         }
     }
@@ -243,8 +263,9 @@ impl ListDelegate for Ends<'_> {
                 let Some(shown) = ops::visibility(self.document, object) else {
                     return 0.0;
                 };
-                // A link drives it: the eye shows what it is, and the click changes nothing.
-                self.toggle(ui, &row, Toggle::Visible, shown.visible, slot(0.0));
+                // A link drives it: the eye shows it open and dimmed, and changes nothing.
+                let visible = shown.visible || shown.linked;
+                self.toggle(ui, &row, Toggle::Visible, visible, shown.linked, slot(0.0));
                 side * 2.0
             }
             Target::Collection(id) => {
@@ -252,8 +273,8 @@ impl ListDelegate for Ends<'_> {
                     return 0.0;
                 };
                 let (visible, selectable) = (collection.visible, collection.selectable);
-                self.toggle(ui, &row, Toggle::Visible, visible, slot(0.0));
-                self.toggle(ui, &row, Toggle::Selectable, selectable, slot(1.0));
+                self.toggle(ui, &row, Toggle::Visible, visible, false, slot(0.0));
+                self.toggle(ui, &row, Toggle::Selectable, selectable, false, slot(1.0));
                 side * 2.0
             }
             Target::Project | Target::Page(_) => 0.0,
@@ -352,7 +373,7 @@ pub(crate) fn show(
         view.list.rename(key, name);
     }
     if response.selection_changed {
-        select(view, session, editor);
+        select(view, session, editor, response.clicked);
     }
     if let Some((target, toggle)) = clicked {
         switch(session, target, toggle);
@@ -366,17 +387,26 @@ pub(crate) fn show(
     fold_all(view, ui.triggered(&FOLD_ALL), ui.triggered(&UNFOLD_ALL));
 }
 
-/// Builds the rows again when the document changed, and follows the session's selection when
-/// it changed.
+/// Builds the rows again when the document's outline changed, works out their marks again when
+/// anything else did, and follows the session's selection when it changed.
 fn refresh(view: &mut View, document: &Document, generation: u64) {
-    let built = (generation, document.revision());
+    // Another document: what this one folded or scrolled means nothing there (its ids start
+    // again, and so would its rows' keys).
+    if view.built.is_some_and(|(shown, _)| shown != generation) {
+        view.list = ListState::new();
+    }
+    let built = (generation, document.outline_revision());
     if view.built != Some(built) {
         view.rows.build(document);
         view.built = Some(built);
+        view.styled = Some(document.revision());
         // Rows gone for good leave the folds and the selection; the selection follows again.
         let rows = &view.rows;
         view.list.retain(|key| rows.of(key).is_some());
         view.synced = None;
+    } else if view.styled != Some(document.revision()) {
+        view.rows.restyle(document);
+        view.styled = Some(document.revision());
     }
     let synced = (generation, document.focus_revision());
     if view.synced != Some(synced) {
@@ -423,15 +453,23 @@ fn follow(view: &mut View, selection: &Selection) {
 }
 
 /// Makes the session's selection what the list's rows say: their objects and collections, the
-/// active row's object active. A page's row makes it the active page.
-fn select(view: &mut View, session: &mut Session, editor: EditorId) {
+/// active row's object active. A page's row makes it the active page. A row `clicked` left
+/// deselected deselects what it shows, with its other rows (an object in two collections).
+fn select(view: &mut View, session: &mut Session, editor: EditorId, clicked: Option<u64>) {
+    // Whatever happens, the rows show the session's selection from the next frame: an object's
+    // rows together, a row the session does not take (a page, the project) not selected.
+    view.synced = None;
     let previous = session.document().selection().clone();
     let mut selection = previous.clone();
     selection.clear();
     let list = &view.list;
+    let dropped = clicked
+        .filter(|&key| !list.is_selected(key))
+        .and_then(|key| view.rows.of(key))
+        .map(|row| row.target);
     let mut objects = Vec::new();
     for row in view.rows.rows() {
-        if !list.is_selected(row.key) {
+        if !list.is_selected(row.key) || Some(row.target) == dropped {
             continue;
         }
         match row.target {
@@ -452,24 +490,25 @@ fn select(view: &mut View, session: &mut Session, editor: EditorId) {
     );
     selection.extend(objects);
     let active = list.active().and_then(|key| view.rows.of(key));
+    // The active object stays while its rows stay selected.
+    let kept = previous
+        .active()
+        .filter(|&object| selection.contains(object));
     match active.map(|row| row.target) {
-        Some(Target::Object(object)) => selection.set_active(Some(object)),
-        Some(Target::Page(page)) => selection.set_page(Some(page)),
-        Some(Target::Collection(_) | Target::Project) | None => {
-            // The active object stays while its row stays selected.
-            selection.set_active(
-                previous
-                    .active()
-                    .filter(|&object| selection.contains(object)),
-            );
+        Some(Target::Object(object)) => {
+            let shown = Some(object).filter(|&object| selection.contains(object));
+            selection.set_active(shown.or(kept));
         }
+        Some(Target::Page(page)) => {
+            selection.set_page(Some(page));
+            selection.set_active(kept);
+        }
+        Some(Target::Collection(_) | Target::Project) | None => selection.set_active(kept),
     }
-    if previous == selection {
-        return;
-    }
-    if session.select(owner(editor), selection).is_err() {
-        // A gesture of another editor holds the session: the rows show the selection again.
-        view.synced = None;
+    if previous != selection {
+        // Refused while another editor's gesture holds the session: the rows show its
+        // selection again.
+        let _ = session.select(owner(editor), selection);
     }
 }
 
@@ -485,9 +524,9 @@ fn rename(view: &View, session: &mut Session, key: u64) {
     }
     let renamed = match row.target {
         Target::Object(node) | Target::Page(node) => {
-            session.run("Rename", |document| ops::rename(document, node, name))
+            session.run(n_!("Rename"), |document| ops::rename(document, node, name))
         }
-        Target::Collection(collection) => session.run("Rename collection", |document| {
+        Target::Collection(collection) => session.run(n_!("Rename Collection"), |document| {
             ops::rename_collection(document, collection, name)
         }),
         Target::Project => return,
@@ -508,7 +547,11 @@ fn switch(session: &mut Session, target: Target, toggle: Toggle) {
             if shown.linked {
                 return;
             }
-            let label = if shown.visible { "Hide" } else { "Show" };
+            let label = if shown.visible {
+                n_!("Hide")
+            } else {
+                n_!("Show")
+            };
             session.run(label, |document| {
                 ops::set_visible(document, object, !shown.visible)
             })
@@ -519,12 +562,26 @@ fn switch(session: &mut Session, target: Target, toggle: Toggle) {
             };
             let (visible, selectable) = (collection.visible, collection.selectable);
             match toggle {
-                Toggle::Visible => session.run("Show or hide collection", |document| {
-                    ops::set_collection_visible(document, id, !visible)
-                }),
-                Toggle::Selectable => session.run("Collection selectability", |document| {
-                    ops::set_collection_selectable(document, id, !selectable)
-                }),
+                Toggle::Visible => {
+                    let label = if visible {
+                        n_!("Hide Collection")
+                    } else {
+                        n_!("Show Collection")
+                    };
+                    session.run(label, |document| {
+                        ops::set_collection_visible(document, id, !visible)
+                    })
+                }
+                Toggle::Selectable => {
+                    let label = if selectable {
+                        n_!("Make Collection Unselectable")
+                    } else {
+                        n_!("Make Collection Selectable")
+                    };
+                    session.run(label, |document| {
+                        ops::set_collection_selectable(document, id, !selectable)
+                    })
+                }
             }
         }
         (Target::Object(_) | Target::Project | Target::Page(_), _) => return,

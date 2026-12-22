@@ -52,7 +52,7 @@ impl Operation for Delete {
 
     fn run(&self, session: &mut Session) -> Outcome {
         let selection = session.document().selection().clone();
-        let deleted = session.run("Delete", |document| {
+        let deleted = session.run(n_!("Delete"), |document| {
             for &object in selection.objects() {
                 // A member of a group deleted before it is gone already.
                 if document.graph().node(object).is_some() {

@@ -393,6 +393,40 @@ msgstr "アクティブなオブジェクトの行を含むものを展開し、
 msgid "Project"
 msgstr "プロジェクト"
 
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr "名前を変更"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Rename Collection"
+msgstr "コレクション名を変更"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr "隠す"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show"
+msgstr "表示"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Hide Collection"
+msgstr "コレクションを隠す"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show Collection"
+msgstr "コレクションを表示"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Make Collection Unselectable"
+msgstr "コレクションを選択不可にする"
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Make Collection Selectable"
+msgstr "コレクションを選択可能にする"
+
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"
 msgstr "スムーズ"
@@ -1212,10 +1246,6 @@ msgstr "1080 × 1350 px"
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Move page"
 msgstr "ページを移動"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Rename"
-msgstr "名前を変更"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Custom…"
@@ -2496,10 +2526,6 @@ msgid ""
 "Selects every point of the subpaths of the selected points, "
 "and of the subpaths joined to them by a shared point."
 msgstr "選択した点のサブパスと、共有する点でそれにつながるサブパスのすべての点を選択します。"
-
-#: apps/koebi/src/operations/edit/select.rs
-msgid "Hide"
-msgstr "隠す"
 
 #: apps/koebi/src/operations/edit/select.rs
 msgid ""
