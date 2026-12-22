@@ -626,6 +626,23 @@ impl Evaluator {
         }
     }
 
+    /// The bounds of path object `object`'s geometry in its own space, before its transform:
+    /// its outline's, strokes left out. `None` when it has no geometry, or is not a path object.
+    /// What it evaluates stays in the caches.
+    pub fn geometry_bounds(&mut self, doc: &Document, object: NodeId) -> Option<Rect> {
+        if !transforms::is_kind(doc.graph(), object, path_object::KIND.id) {
+            return None;
+        }
+        let context = self.sync(doc);
+        match self
+            .pull(&context, object, path_object::LOCAL_GEOMETRY.index())
+            .0
+        {
+            Out::Geometry(geometry) => Some(geometry.bounds()).filter(|bounds| !bounds.is_empty()),
+            _ => None,
+        }
+    }
+
     /// Evaluates `doc` again after a change.
     fn update(&mut self, doc: &Document) {
         let graph = doc.graph();

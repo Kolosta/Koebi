@@ -283,6 +283,39 @@ impl Path {
         }
     }
 
+    /// The path placed by `by`: each anchor's point, and its handles by the linear part.
+    /// Under a transform that keeps angles ([`Affine::is_conformal`]) every anchor keeps its
+    /// kind. Under another (a non-uniform scale, a skew), handles of equal lengths and automatic
+    /// ones no longer follow their rule: symmetric and auto anchors become smooth, so that the
+    /// path keeps its shape when an edit next settles it. Vector handles, a third of the way to
+    /// the neighbours, follow any affine transform and keep their kind.
+    #[must_use]
+    pub fn transformed(&self, by: Affine) -> Self {
+        let conformal = by.is_conformal();
+        let subpaths = self
+            .subpaths
+            .iter()
+            .map(|subpath| Subpath {
+                anchors: subpath
+                    .anchors
+                    .iter()
+                    .map(|anchor| {
+                        let mut placed = anchor.transformed(by);
+                        if !conformal
+                            && matches!(placed.kind, HandleKind::Symmetric | HandleKind::Auto)
+                        {
+                            placed.kind = HandleKind::Smooth;
+                        }
+                        placed
+                    })
+                    .collect(),
+                closed: subpath.closed,
+                spline: subpath.spline,
+            })
+            .collect();
+        Self { subpaths }
+    }
+
     /// A rectangle: four corners, closed.
     pub fn rectangle(bounds: Rect) -> Self {
         let corners = [
@@ -381,6 +414,84 @@ impl Path {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether two paths' contours lie on each other, sampled along each segment.
+    fn same_curves(a: &Contours, b: &Contours) {
+        assert_eq!(a.contours().len(), b.contours().len());
+        for (a, b) in a.contours().iter().zip(b.contours()) {
+            assert_eq!(a.segments().len(), b.segments().len());
+            for (a, b) in a.segments().iter().zip(b.segments()) {
+                for i in 0..=20 {
+                    let t = f64::from(i) / 20.0;
+                    let gap = (a.eval(t) - b.eval(t)).length();
+                    assert!(gap < 1e-9, "{gap} at {t}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_path_placed_keeps_its_shape_and_its_kinds_while_angles_stay() {
+        let anchors = [
+            HandleKind::Corner,
+            HandleKind::Smooth,
+            HandleKind::Symmetric,
+            HandleKind::Auto,
+            HandleKind::Vector,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, kind)| {
+            let x = 20.0 * f64::from(u8::try_from(index).unwrap());
+            Anchor {
+                handle_in: Some(Vector::new(-6.0, 2.0)),
+                handle_out: Some(Vector::new(6.0, -2.0)),
+                kind,
+                ..Anchor::corner(Point::new(x, x * 0.5))
+            }
+        })
+        .collect();
+        let bezier = Subpath {
+            anchors,
+            closed: true,
+            spline: Spline::Bezier,
+        };
+        let nurbs = Subpath {
+            spline: Spline::NURBS,
+            closed: false,
+            ..bezier.clone()
+        };
+        let path = Path {
+            subpaths: vec![bezier, nurbs],
+        };
+        let kinds = |path: &Path| -> Vec<HandleKind> {
+            path.subpaths[0]
+                .anchors
+                .iter()
+                .map(|anchor| anchor.kind)
+                .collect()
+        };
+        let turned = Affine::translate(Vector::new(4.0, 1.0))
+            * Affine::rotate(0.4)
+            * Affine::scale(-1.5, 1.5);
+        let placed = path.transformed(turned);
+        same_curves(&placed.contours(), &path.contours().transformed(turned));
+        assert_eq!(kinds(&placed), kinds(&path));
+        // Stretched: handles of equal lengths, or set by the neighbours, are freed.
+        let stretched = Affine::scale(3.0, 1.0);
+        let placed = path.transformed(stretched);
+        same_curves(&placed.contours(), &path.contours().transformed(stretched));
+        assert_eq!(
+            kinds(&placed),
+            [
+                HandleKind::Corner,
+                HandleKind::Smooth,
+                HandleKind::Smooth,
+                HandleKind::Smooth,
+                HandleKind::Vector,
+            ]
+        );
+    }
 
     #[test]
     fn an_exact_ellipse_is_exact_and_an_editable_one_close() {
