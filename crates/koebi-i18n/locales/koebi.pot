@@ -154,7 +154,7 @@ msgstr ""
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr ""
 
@@ -352,97 +352,46 @@ msgstr ""
 msgid "Properties"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/object.rs
-msgid "Delete"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Deletes the selected rows and what they hold."
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Puts the selected rows in a new group, where the first of them was."
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Unfolds every group of the outliner, when all are folded."
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Unfolds every row of the outliner that holds others, when all "
+"are folded."
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "when every group is folded"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "when every row is folded"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Fold all"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Folds every group of the outliner, when one is unfolded."
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Folds every row of the outliner that holds others, the project's "
+"aside, when one is unfolded."
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "when a group is unfolded"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "when a row is unfolded"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Document"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show Active"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Background"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Unfolds what holds the active object's row and scrolls it to "
+"the middle of the outliner."
 msgstr ""
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Sketch"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Construction"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/settings/keymaps/binding.rs
-msgid "Gesture"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Ink"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/settings/colors.rs
-msgid "Colors"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Flats"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Shadows"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/editors/properties.rs
-msgid "Notes"
-msgstr ""
-
-#. TRANSLATORS: the name of a new group of layers, a noun.
-#: apps/koebi/src/editors/outliner.rs
-msgctxt "layer"
-msgid "Group"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Project"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
@@ -472,6 +421,10 @@ msgstr ""
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Name"
+msgstr ""
+
+#: apps/koebi/src/editors/properties.rs
+msgid "Notes"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
@@ -728,6 +681,7 @@ msgstr ""
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
 msgstr ""
@@ -2316,6 +2270,13 @@ msgid "Duplicate"
 msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+msgid "Delete"
+msgstr ""
+
+#: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Join"
 msgstr ""
@@ -2834,6 +2795,10 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
 msgstr ""
 
@@ -3011,6 +2976,13 @@ msgid ""
 "one, where they lie, and deletes them."
 msgstr ""
 
+#: apps/koebi/src/operations/outliner.rs
+msgid ""
+"Deletes the selected objects, with what only they use, and the "
+"selected collections; the objects of a collection stay in the "
+"document."
+msgstr ""
+
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
 msgstr ""
@@ -3105,6 +3077,10 @@ msgstr ""
 msgid ""
 "The colors chosen here make the theme again, every step keeping "
 "its contrast."
+msgstr ""
+
+#: apps/koebi/src/settings/colors.rs
+msgid "Colors"
 msgstr ""
 
 #: apps/koebi/src/settings/colors.rs
@@ -3731,6 +3707,10 @@ msgstr ""
 
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Key"
+msgstr ""
+
+#: apps/koebi/src/settings/keymaps/binding.rs
+msgid "Gesture"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/binding.rs

@@ -162,7 +162,7 @@ msgstr "Plume, pendant le tracé d'une courbe"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr "Arborescence"
 
@@ -364,100 +364,53 @@ msgstr "Galerie"
 msgid "Properties"
 msgstr "Propriétés"
 
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/object.rs
-msgid "Delete"
-msgstr "Supprimer"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Deletes the selected rows and what they hold."
-msgstr "Supprime les lignes sélectionnées et ce qu'elles contiennent."
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr "Grouper"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Puts the selected rows in a new group, where the first of them was."
-msgstr ""
-"Place les lignes sélectionnées dans un nouveau groupe, à la "
-"place de la première."
-
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
 msgstr "Tout déplier"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Unfolds every group of the outliner, when all are folded."
-msgstr "Déplie tous les groupes de l'arborescence, quand tous sont repliés."
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Unfolds every row of the outliner that holds others, when all "
+"are folded."
+msgstr ""
+"Déplie toutes les lignes de l’arborescence qui en contiennent "
+"d’autres, quand toutes sont repliées."
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "when every group is folded"
-msgstr "quand tous les groupes sont repliés"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "when every row is folded"
+msgstr "quand toutes les lignes sont repliées"
 
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Fold all"
 msgstr "Tout replier"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Folds every group of the outliner, when one is unfolded."
-msgstr "Replie tous les groupes de l'arborescence, quand l'un d'eux est déplié."
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Folds every row of the outliner that holds others, the project's "
+"aside, when one is unfolded."
+msgstr ""
+"Replie toutes les lignes de l’arborescence qui en contiennent "
+"d’autres, sauf celle du projet, quand l’une est dépliée."
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "when a group is unfolded"
-msgstr "quand un groupe est déplié"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "when a row is unfolded"
+msgstr "quand une ligne est dépliée"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Document"
-msgstr "Document"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show Active"
+msgstr "Afficher l’actif"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Background"
-msgstr "Arrière-plan"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Unfolds what holds the active object's row and scrolls it to "
+"the middle of the outliner."
+msgstr ""
+"Déplie ce qui contient la ligne de l’objet actif et la fait "
+"défiler au milieu de l’arborescence."
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Sketch"
-msgstr "Esquisse"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Construction"
-msgstr "Construction"
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/settings/keymaps/binding.rs
-msgid "Gesture"
-msgstr "Geste"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Ink"
-msgstr "Encrage"
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/settings/colors.rs
-msgid "Colors"
-msgstr "Couleurs"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Flats"
-msgstr "Aplats"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Shadows"
-msgstr "Ombres"
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/editors/properties.rs
-msgid "Notes"
-msgstr "Notes"
-
-#. TRANSLATORS: the name of a new group of layers, a noun.
-#: apps/koebi/src/editors/outliner.rs
-msgctxt "layer"
-msgid "Group"
-msgstr "Groupe"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Project"
+msgstr "Projet"
 
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"
@@ -487,6 +440,10 @@ msgstr "Objet"
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Name"
 msgstr "Nom"
+
+#: apps/koebi/src/editors/properties.rs
+msgid "Notes"
+msgstr "Notes"
 
 #: apps/koebi/src/editors/properties.rs
 msgid "What the object is for"
@@ -744,6 +701,7 @@ msgstr "Choisit l'outil Courbe, pour tracer une courbe à main levée."
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
 msgstr "Sélectionner"
@@ -2396,6 +2354,13 @@ msgid "Duplicate"
 msgstr "Dupliquer"
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+msgid "Delete"
+msgstr "Supprimer"
+
+#: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Join"
 msgstr "Joindre"
@@ -2986,6 +2951,10 @@ msgstr ""
 "au-dessus de son original."
 
 #: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr "Grouper"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
 msgstr ""
 "Place les objets sélectionnés dans un nouveau groupe, là où "
@@ -3202,6 +3171,16 @@ msgstr ""
 "Place les chemins des objets chemins sélectionnés dans l'objet "
 "actif, là où ils se trouvent, et les supprime."
 
+#: apps/koebi/src/operations/outliner.rs
+msgid ""
+"Deletes the selected objects, with what only they use, and the "
+"selected collections; the objects of a collection stay in the "
+"document."
+msgstr ""
+"Supprime les objets sélectionnés, avec ce qu’eux seuls utilisent, "
+"et les collections sélectionnées ; les objets d’une collection "
+"restent dans le document."
+
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
 msgstr "Les couleurs telles que le thème les définit"
@@ -3312,6 +3291,10 @@ msgid ""
 msgstr ""
 "Les couleurs choisies ici refont le thème, chaque palier gardant "
 "son contraste."
+
+#: apps/koebi/src/settings/colors.rs
+msgid "Colors"
+msgstr "Couleurs"
 
 #: apps/koebi/src/settings/colors.rs
 msgid "Hue palettes"
@@ -4018,6 +4001,10 @@ msgstr "La valeur de l'application, sauf si ce raccourci a la sienne"
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Key"
 msgstr "Touche"
+
+#: apps/koebi/src/settings/keymaps/binding.rs
+msgid "Gesture"
+msgstr "Geste"
 
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Choose a key"
@@ -5779,6 +5766,53 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Deletes the selected rows and what they hold."
+#~ msgstr "Supprime les lignes sélectionnées et ce qu'elles contiennent."
+
+#~ msgid "Puts the selected rows in a new group, where the first of them was."
+#~ msgstr ""
+#~ "Place les lignes sélectionnées dans un nouveau groupe, à la "
+#~ "place de la première."
+
+#~ msgid "Unfolds every group of the outliner, when all are folded."
+#~ msgstr "Déplie tous les groupes de l'arborescence, quand tous sont repliés."
+
+#~ msgid "when every group is folded"
+#~ msgstr "quand tous les groupes sont repliés"
+
+#~ msgid "Folds every group of the outliner, when one is unfolded."
+#~ msgstr ""
+#~ "Replie tous les groupes de l'arborescence, quand l'un d'eux "
+#~ "est déplié."
+
+#~ msgid "when a group is unfolded"
+#~ msgstr "quand un groupe est déplié"
+
+#~ msgid "Document"
+#~ msgstr "Document"
+
+#~ msgid "Background"
+#~ msgstr "Arrière-plan"
+
+#~ msgid "Sketch"
+#~ msgstr "Esquisse"
+
+#~ msgid "Construction"
+#~ msgstr "Construction"
+
+#~ msgid "Ink"
+#~ msgstr "Encrage"
+
+#~ msgid "Flats"
+#~ msgstr "Aplats"
+
+#~ msgid "Shadows"
+#~ msgstr "Ombres"
+
+#~ msgctxt "layer"
+#~ msgid "Group"
+#~ msgstr "Groupe"
 
 #~ msgid "Not grouped: the group would lie in what one of the objects shows."
 #~ msgstr ""

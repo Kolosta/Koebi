@@ -1,0 +1,386 @@
+//! The rows of an Outliner in Collections mode ([ADR 0028]), built from the document when it
+//! changes and kept between frames otherwise.
+//!
+//! - **The project** at the root holds the collections at the top, each listing the
+//!   collections inside it first, then its members in alphabetical order; then the objects in
+//!   no collection; then the pages.
+//! - **Objects nest under what they lie under** ([`transforms::above`]): their parent, under a
+//!   dotted line, else their group, under a plain one. An object shows under it wherever it
+//!   shows; in a collection that holds them both, only there.
+//! - **Many to many:** an object in two collections shows in both, as one object: its rows are
+//!   selected together.
+//! - **Keys:** a row's key mixes its parent row's with what it shows, so that folds and the
+//!   selection stay with it while the document changes elsewhere.
+//!
+//! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
+
+use core::cmp::Ordering;
+
+use koebi_doc::kinds::{ellipse, group_object, instance_object, polygon, rectangle};
+use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops, transforms};
+
+/// What a row shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// The project: the document itself, at the root.
+    Project,
+    /// A collection.
+    Collection(CollectionId),
+    /// An object.
+    Object(NodeId),
+    /// A page.
+    Page(NodeId),
+}
+
+/// What kind of thing a row shows, for its icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// The project.
+    Project,
+    /// A collection, with its color tag.
+    Collection(ColorTag),
+    /// A group object.
+    Group,
+    /// An instance object.
+    Instance,
+    /// A path object made by a rectangle.
+    Rectangle,
+    /// A path object made by an ellipse.
+    Ellipse,
+    /// A path object made by a polygon.
+    Polygon,
+    /// A path object of its own points.
+    Path,
+    /// A page.
+    Page,
+}
+
+/// How the line along a row's children looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Guide {
+    /// Plain: what a project, a collection without a color, a group or a page holds.
+    Line,
+    /// In the color of a collection's tag.
+    Tag(ColorTag),
+    /// Dotted: the children of a parent.
+    Dotted,
+}
+
+/// A row of the Outliner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Row {
+    /// Its key in the list.
+    pub(crate) key: u64,
+    /// How deep it lies: the project at 0.
+    pub(crate) depth: u16,
+    /// What it shows.
+    pub(crate) target: Target,
+    /// Its icon.
+    pub(crate) kind: Kind,
+    /// The line along its children.
+    pub(crate) guide: Guide,
+    /// Whether what it shows is hidden by its own eye.
+    pub(crate) hidden: bool,
+    /// Whether it shows dimmed: hidden, by its eye or a collection, or inside what is.
+    pub(crate) dimmed: bool,
+    /// Where its name lies in the names of the rows.
+    name: (u32, u32),
+}
+
+/// The deepest an object nests: deeper ones would only come from a loop, which edits refuse.
+const MAX_DEPTH: u16 = 256;
+
+/// The rows of an Outliner, depth first, and what building them reuses.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Rows {
+    /// The rows, depth first.
+    list: Vec<Row>,
+    /// The rows' names, one after the other.
+    names: String,
+    /// The rows' keys, sorted, each with its row: what a key shows.
+    keys: Vec<(u64, u32)>,
+    /// The objects on a page, with what each lies under.
+    objects: Vec<(NodeId, Option<NodeId>)>,
+    /// What each object lies under and the object, by what it lies under then by name.
+    below: Vec<(NodeId, NodeId)>,
+    /// Scratch space: the members of a collection, the objects in none.
+    listed: Vec<NodeId>,
+}
+
+impl Rows {
+    /// The rows, depth first.
+    pub(crate) fn rows(&self) -> &[Row] {
+        &self.list
+    }
+
+    /// The name of `row`.
+    pub(crate) fn name(&self, row: &Row) -> &str {
+        let (start, end) = row.name;
+        self.names
+            .get(start as usize..end as usize)
+            .unwrap_or_default()
+    }
+
+    /// The row of key `key`.
+    pub(crate) fn of(&self, key: u64) -> Option<&Row> {
+        let at = self.keys.binary_search_by_key(&key, |&(key, _)| key).ok()?;
+        self.list.get(self.keys[at].1 as usize)
+    }
+
+    /// Builds the rows of `doc` anew.
+    pub(crate) fn build(&mut self, doc: &Document) {
+        self.list.clear();
+        self.names.clear();
+        let graph = doc.graph();
+        self.objects.clear();
+        self.objects.extend(
+            graph
+                .nodes()
+                .map(koebi_doc::Node::id)
+                .filter(|&id| transforms::page_of(graph, id).is_some())
+                .map(|id| (id, transforms::above(graph, id))),
+        );
+        self.below.clear();
+        self.below.extend(
+            self.objects
+                .iter()
+                .filter_map(|&(object, above)| Some((above?, object))),
+        );
+        self.below
+            .sort_by(|a, b| a.0.cmp(&b.0).then_with(|| by_name(doc, a.1, b.1)));
+
+        self.push_keyed(
+            mix(identity(Target::Project)),
+            0,
+            Target::Project,
+            Kind::Project,
+            Guide::Line,
+            false,
+            false,
+            "",
+        );
+        let project = self.list[0].key;
+        let tops: Vec<CollectionId> = doc.collections().children(None).map(|c| c.id).collect();
+        for collection in tops {
+            self.collection(doc, collection, 1, project, false);
+        }
+        // The objects in no collection that lie under nothing.
+        let mut loose = core::mem::take(&mut self.listed);
+        loose.clear();
+        loose.extend(
+            self.objects
+                .iter()
+                .filter(|&&(object, above)| {
+                    above.is_none() && doc.collections().of(object).next().is_none()
+                })
+                .map(|&(object, _)| object),
+        );
+        loose.sort_by(|&a, &b| by_name(doc, a, b));
+        for &object in &loose {
+            self.object(doc, object, 1, project, false);
+        }
+        self.listed = loose;
+        for page in ops::pages(doc) {
+            let name = graph.node(page).map_or("", |node| node.name.as_str());
+            let key = mix(project ^ mix(identity(Target::Page(page))));
+            self.push_keyed(
+                key,
+                1,
+                Target::Page(page),
+                Kind::Page,
+                Guide::Line,
+                false,
+                false,
+                name,
+            );
+        }
+
+        self.keys.clear();
+        self.keys.extend(
+            self.list
+                .iter()
+                .enumerate()
+                .map(|(index, row)| (row.key, u32::try_from(index).unwrap_or(u32::MAX))),
+        );
+        self.keys.sort_unstable_by_key(|&(key, _)| key);
+    }
+
+    /// The row of `collection` at `depth`, under the row `parent`, then the collections inside
+    /// it and its members; all dimmed when `dimmed`.
+    fn collection(
+        &mut self,
+        doc: &Document,
+        collection: CollectionId,
+        depth: u16,
+        parent: u64,
+        dimmed: bool,
+    ) {
+        let Some(found) = doc.collections().get(collection) else {
+            return;
+        };
+        let hidden = !found.visible;
+        let guide = match found.color {
+            ColorTag::None => Guide::Line,
+            tag => Guide::Tag(tag),
+        };
+        let key = self.push_under(
+            parent,
+            depth,
+            Target::Collection(collection),
+            Kind::Collection(found.color),
+            guide,
+            hidden,
+            dimmed || hidden,
+            &found.name,
+        );
+        let dimmed = dimmed || hidden;
+        let inside: Vec<CollectionId> = doc
+            .collections()
+            .children(Some(collection))
+            .map(|c| c.id)
+            .collect();
+        for child in inside {
+            self.collection(doc, child, depth + 1, key, dimmed);
+        }
+        // Its members on a page, but those under another of its members, which list them.
+        let mut members = core::mem::take(&mut self.listed);
+        members.clear();
+        let graph = doc.graph();
+        members.extend(found.members.iter().copied().filter(|&member| {
+            transforms::page_of(graph, member).is_some()
+                && transforms::above(graph, member)
+                    .is_none_or(|above| !found.members.contains(&above))
+        }));
+        members.sort_by(|&a, &b| by_name(doc, a, b));
+        // Objects list no collection: the scratch space goes back once they are listed.
+        for &member in &members {
+            self.object(doc, member, depth + 1, key, dimmed);
+        }
+        self.listed = members;
+    }
+
+    /// The row of `object` at `depth`, under the row `parent`, then what lies under it; all
+    /// dimmed when `dimmed`.
+    fn object(&mut self, doc: &Document, object: NodeId, depth: u16, parent: u64, dimmed: bool) {
+        if depth > MAX_DEPTH {
+            return;
+        }
+        let graph = doc.graph();
+        let Some(node) = graph.node(object) else {
+            return;
+        };
+        let hidden = ops::visibility(doc, object).is_some_and(|shown| !shown.visible);
+        let dimmed = dimmed || hidden || doc.collections().hides(object);
+        let kind = kind_of(doc, object);
+        let guide = if kind == Kind::Group {
+            Guide::Line
+        } else {
+            Guide::Dotted
+        };
+        let key = self.push_under(
+            parent,
+            depth,
+            Target::Object(object),
+            kind,
+            guide,
+            hidden,
+            dimmed,
+            &node.name,
+        );
+        let start = self.below.partition_point(|&(above, _)| above < object);
+        let end = self.below.partition_point(|&(above, _)| above <= object);
+        for index in start..end {
+            let child = self.below[index].1;
+            self.object(doc, child, depth + 1, key, dimmed);
+        }
+    }
+
+    /// Pushes a row under `parent`, its key mixed from `parent`'s and what it shows; returns
+    /// the key.
+    #[allow(clippy::too_many_arguments, reason = "the parts of one row")]
+    fn push_under(
+        &mut self,
+        parent: u64,
+        depth: u16,
+        target: Target,
+        kind: Kind,
+        guide: Guide,
+        hidden: bool,
+        dimmed: bool,
+        name: &str,
+    ) -> u64 {
+        let key = mix(parent ^ mix(identity(target)));
+        self.push_keyed(key, depth, target, kind, guide, hidden, dimmed, name);
+        key
+    }
+
+    #[allow(clippy::too_many_arguments, reason = "the parts of one row")]
+    fn push_keyed(
+        &mut self,
+        key: u64,
+        depth: u16,
+        target: Target,
+        kind: Kind,
+        guide: Guide,
+        hidden: bool,
+        dimmed: bool,
+        name: &str,
+    ) {
+        let start = u32::try_from(self.names.len()).unwrap_or(u32::MAX);
+        self.names.push_str(name);
+        let end = u32::try_from(self.names.len()).unwrap_or(u32::MAX);
+        self.list.push(Row {
+            key,
+            depth,
+            target,
+            kind,
+            guide,
+            hidden,
+            dimmed,
+            name: (start, end),
+        });
+    }
+}
+
+/// What a row shows, as one number: its kind in the top byte.
+fn identity(target: Target) -> u64 {
+    match target {
+        Target::Project => 1 << 56,
+        Target::Collection(id) => (2 << 56) ^ id.0,
+        Target::Object(id) => (3 << 56) ^ id.0,
+        Target::Page(id) => (4 << 56) ^ id.0,
+    }
+}
+
+/// Spreads the bits of `value` (`SplitMix64`'s finalizer): keys of nearby ids lie far apart.
+const fn mix(value: u64) -> u64 {
+    let mut z = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+/// `a` before `b` by name, case left out, then by id: the alphabetical order of Carto and
+/// Blender, the same every time.
+fn by_name(doc: &Document, a: NodeId, b: NodeId) -> Ordering {
+    let name = |id: NodeId| doc.graph().node(id).map_or("", |node| node.name.as_str());
+    let (first, second) = (name(a), name(b));
+    first
+        .chars()
+        .flat_map(char::to_lowercase)
+        .cmp(second.chars().flat_map(char::to_lowercase))
+        .then_with(|| first.cmp(second))
+        .then_with(|| a.cmp(&b))
+}
+
+/// The icon of `object`: by what makes its geometry, or its own kind.
+fn kind_of(doc: &Document, object: NodeId) -> Kind {
+    match ops::type_of(doc, object) {
+        Some(id) if id == group_object::KIND.id => Kind::Group,
+        Some(id) if id == instance_object::KIND.id => Kind::Instance,
+        Some(id) if id == rectangle::KIND.id => Kind::Rectangle,
+        Some(id) if id == ellipse::KIND.id => Kind::Ellipse,
+        Some(id) if id == polygon::KIND.id => Kind::Polygon,
+        _ => Kind::Path,
+    }
+}
