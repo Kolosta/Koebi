@@ -118,18 +118,17 @@ impl Collections {
     }
 
     /// Collection `id`, then the collections above it, up to the top. A cycle (which edits
-    /// refuse) would stop at the first repeat.
+    /// refuse) would stop once it has given as many collections as there are.
     fn ancestry(&self, id: CollectionId) -> impl Iterator<Item = &Collection> {
-        let mut seen = BTreeSet::new();
+        // Counting, not remembering what it met: nothing is allocated, and the Outliner and
+        // the viewports ask for every object.
         let mut next = Some(id);
         core::iter::from_fn(move || {
             let current = self.collections.get(&next?)?;
-            if !seen.insert(current.id) {
-                return None;
-            }
             next = current.parent;
             Some(current)
         })
+        .take(self.collections.len())
     }
 
     /// Whether `ancestor` is `id` or lies above it.

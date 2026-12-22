@@ -57,6 +57,8 @@ pub struct Document {
     changed: bool,
     /// Advanced by every edit applied, undone, redone or rolled back.
     revision: u64,
+    /// Advanced by the edits that change the outline ([`Document::outline_revision`]).
+    outline: u64,
 }
 
 impl Default for Document {
@@ -79,6 +81,7 @@ impl Document {
             limit: HISTORY,
             changed: false,
             revision: 0,
+            outline: 0,
         }
     }
 
@@ -123,6 +126,14 @@ impl Document {
     /// redone included.
     pub const fn focus_revision(&self) -> u64 {
         self.focus.revision
+    }
+
+    /// The revision of the document's outline: it changes when nodes or links come or go, when
+    /// a node is renamed and when collections change, undone and redone included. Values,
+    /// settings, places in the Node Graph, the selection and the mode leave it: what lists the
+    /// document (the Outliner) builds its rows again only when it changes.
+    pub const fn outline_revision(&self) -> u64 {
+        self.outline
     }
 
     /// Replaces the selection: in the open transaction, or as a step named `label` that does
@@ -235,15 +246,7 @@ impl Document {
             self.begin("Edit");
         }
         let target = edit.target();
-        let result = edit::apply(
-            &mut self.graph,
-            &mut self.collections,
-            &mut self.focus,
-            edit,
-        );
-        if result.is_ok() {
-            self.revision += 1;
-        }
+        let result = self.put(edit);
         if let (Ok(inverse), Some(open)) = (&result, &mut self.open) {
             // A savepoint keeps every inverse, to revert its own edits exactly.
             if let Some(savepoint) = self.savepoints.last_mut() {
@@ -297,14 +300,8 @@ impl Document {
         };
         for edit in savepoint.revert {
             // Inverses of edits that applied always apply: the document is as they left it.
-            edit::apply(
-                &mut self.graph,
-                &mut self.collections,
-                &mut self.focus,
-                edit,
-            )
-            .expect("an inverse applies to the document its edit left");
-            self.revision += 1;
+            self.put(edit)
+                .expect("an inverse applies to the document its edit left");
         }
         if let Some(open) = &mut self.open {
             let added = open.revert.len().saturating_sub(savepoint.recorded);
@@ -363,19 +360,31 @@ impl Document {
         true
     }
 
+    /// Applies `edit` to the graph, the collections and the focus, and advances the revisions
+    /// it changes; returns its inverse.
+    fn put(&mut self, edit: Edit) -> Result<Edit, EditError> {
+        let outlines = edit.outlines();
+        let inverse = edit::apply(
+            &mut self.graph,
+            &mut self.collections,
+            &mut self.focus,
+            edit,
+        )?;
+        self.revision += 1;
+        if outlines {
+            self.outline += 1;
+        }
+        Ok(inverse)
+    }
+
     /// Applies a transaction's edits, and returns the transaction that reverts them.
     fn toggle(&mut self, transaction: Transaction) -> Transaction {
         let mut back = Vec::with_capacity(transaction.revert.len());
         for edit in transaction.revert {
             // Inverses of edits that applied always apply: the document is as they left it.
-            let inverse = edit::apply(
-                &mut self.graph,
-                &mut self.collections,
-                &mut self.focus,
-                edit,
-            )
-            .expect("an inverse applies to the document its edit left");
-            self.revision += 1;
+            let inverse = self
+                .put(edit)
+                .expect("an inverse applies to the document its edit left");
             back.insert(0, inverse);
         }
         Transaction {
@@ -424,5 +433,53 @@ impl Document {
     /// The graph and collections alone, without history: for comparing documents.
     pub fn content(&self) -> (&Graph, &Collections) {
         (&self.graph, &self.collections)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::ops::{self, Shape};
+    use crate::{Document, Selection};
+    use koebi_geom::Vector;
+
+    #[test]
+    fn the_outline_revision_follows_nodes_names_and_collections_not_values_or_the_selection() {
+        let (mut doc, page) = ops::new_document().unwrap();
+        let shape = Shape::Rectangle(Vector::new(10.0, 10.0));
+        let mut outline = doc.outline_revision();
+        let mut changed = |doc: &Document| {
+            let now = doc.outline_revision();
+            let moved = now != outline;
+            outline = now;
+            moved
+        };
+        let object = ops::add_shape(&mut doc, page.stack, shape).unwrap();
+        assert!(changed(&doc));
+        // A value, the selection: the document changes, its outline does not.
+        let revision = doc.revision();
+        ops::set_visible(&mut doc, object, false).unwrap();
+        let mut selection = Selection::default();
+        selection.select(object);
+        doc.select(selection, "Select");
+        assert_ne!(doc.revision(), revision);
+        assert!(!changed(&doc));
+        ops::rename(&mut doc, object, "Sun").unwrap();
+        assert!(changed(&doc));
+        let collection = ops::add_collection(&mut doc, "Sky", None).unwrap();
+        assert!(changed(&doc));
+        ops::link_to_collection(&mut doc, collection, object).unwrap();
+        assert!(changed(&doc));
+        // Undone and redone: the same.
+        assert!(doc.undo());
+        assert!(changed(&doc));
+        assert!(doc.redo());
+        assert!(changed(&doc));
+        // The link, the collection and the name undone; then the selection and the eye.
+        for _ in 0..3 {
+            assert!(doc.undo());
+        }
+        assert!(changed(&doc));
+        assert!(doc.undo() && doc.undo());
+        assert!(!changed(&doc));
     }
 }
