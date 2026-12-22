@@ -161,6 +161,9 @@ impl Ui<'_> {
                 ListSelection::Multiple if modifiers.alt() => state.add(item.id),
                 ListSelection::Single | ListSelection::Multiple => state.select_only(item.id),
             };
+            if selection != ListSelection::None {
+                response.clicked = Some(item.id);
+            }
             let style = self.styles().list;
             let now = self.input().time();
             if state.last_click.is_some_and(|(id, at)| {

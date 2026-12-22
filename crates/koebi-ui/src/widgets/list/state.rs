@@ -153,9 +153,10 @@ impl ListState {
         self.active = id;
     }
 
-    /// Renames row `id`: a text field over its label, starting with `text` all selected, until
-    /// Enter keeps it ([`ListResponse::renamed`](super::ListResponse::renamed)) or Escape, a
-    /// press elsewhere or the row's leaving ends it without a change.
+    /// Renames row `id`: a text field over its label, starting with `text` all selected. Enter
+    /// or a press elsewhere keeps the text ([`ListResponse::renamed`](super::ListResponse::renamed)),
+    /// and so does the row's folding or scrolling out of sight; Escape, or the row's going for
+    /// good ([`ListState::retain`]), ends it without a change.
     pub fn rename(&mut self, id: u64, text: &str) {
         text.clone_into(&mut self.rename_text);
         self.renaming = Some((id, false));
@@ -399,7 +400,9 @@ impl ListState {
         self.visible().find(|row| row.id == id).copied()
     }
 
-    /// Scrolls row `centering` asked for to the middle of a view `view_height` high.
+    /// Scrolls row `centering` asked for to the middle of a view `view_height` high. Rows lie
+    /// where they go from the first frame of a fold's animation: a row unfolded as it is asked
+    /// for is centered at once.
     pub(super) fn center_asked(&mut self, row_height: f32, view_height: f32) {
         let Some(id) = self.centering.take() else {
             return;
