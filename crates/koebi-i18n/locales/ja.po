@@ -2909,6 +2909,133 @@ msgid_plural ""
 "would close a loop."
 msgstr[0] "{count} 個のオブジェクトをアクティブに親子付けできませんでした：ループができてしまいます。"
 
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Origin to Geometry"
+msgstr "原点をジオメトリへ移動"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Moves the origins of the selected objects to the center of their "
+"geometry; they stay where they are."
+msgstr "選択したオブジェクトの原点をジオメトリの中心へ移動します。オブジェクトはその場に残ります。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Geometry to Origin"
+msgstr "ジオメトリを原点へ移動"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Moves the geometry of the selected objects onto their origins, "
+"the center of each there; their children stay."
+msgstr "選択したオブジェクトのジオメトリを、それぞれの中心が原点に来るように移動します。子は動きません。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Origin to 2D Cursor"
+msgstr "原点を2Dカーソルへ移動"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Moves the origins of the selected objects to the 2D cursor; "
+"they stay where they are."
+msgstr "選択したオブジェクトの原点を2Dカーソルへ移動します。オブジェクトはその場に残ります。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Set Origin Menu"
+msgstr "原点を設定のメニュー"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Opens the menu of the ways to set the origins of the selected objects."
+msgstr "選択したオブジェクトの原点を設定する方法のメニューを開きます。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Location"
+msgstr "位置を適用"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the locations of the selected objects into what they hold: "
+"their origins go to the world's, and they stay where they are."
+msgstr "選択したオブジェクトの位置を、その中身に焼き込みます。原点はワールドの原点へ移り、オブジェクトはその場に残ります。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Rotation"
+msgstr "回転を適用"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the rotations of the selected objects into what they hold; "
+"they look the same."
+msgstr "選択したオブジェクトの回転を、その中身に焼き込みます。見た目は変わりません。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Scale"
+msgstr "スケールを適用"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the scales of the selected objects into what they hold, "
+"their strokes as thick; they look the same."
+msgstr "選択したオブジェクトのスケールを、その中身に焼き込みます。線の太さも保たれ、見た目は変わりません。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply All Transforms"
+msgstr "全トランスフォームを適用"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the locations, rotations and scales of the selected objects "
+"into what they hold; they look the same."
+msgstr "選択したオブジェクトの位置・回転・スケールを、その中身に焼き込みます。見た目は変わりません。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Menu"
+msgstr "適用のメニュー"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Opens the menu of what to bake of the selected objects' transforms "
+"into what they hold."
+msgstr "選択したオブジェクトのトランスフォームのうち、中身に焼き込むものを選ぶメニューを開きます。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Set Origin"
+msgstr "原点を設定"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply"
+msgstr "適用"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: a scale of zero flattens it."
+msgid_plural ""
+"{count} objects were left as they were: a scale of zero flattens "
+"them."
+msgstr[0] "{count} 個のオブジェクトはそのままです：スケールがゼロで平らになっています。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object was left as it was: instances or patterns show "
+"it, and would change."
+msgid_plural ""
+"{count} objects were left as they were: instances or patterns "
+"show them, and would change."
+msgstr[0] "{count} 個のオブジェクトはそのままです：インスタンスやパターンがそれを表示しており、変わってしまうためです。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: links drive its transform."
+msgid_plural ""
+"{count} objects were left as they were: links drive their transforms."
+msgstr[0] "{count} 個のオブジェクトはそのままです：リンクがトランスフォームを制御しています。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object's strokes or fills changed: others share them, "
+"links drive them, or they are laid out anew."
+msgid_plural ""
+"{count} objects' strokes or fills changed: others share them, "
+"links drive them, or they are laid out anew."
+msgstr[0] "{count} 個のオブジェクトの線や塗りが変わりました：ほかと共有されているか、リンクで制御されているか、配置し直されています。"
+
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
 msgstr "ドキュメントのすべてのオブジェクトを選択します。アクティブなオブジェクトはそのままです。"
@@ -5430,6 +5557,15 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "{count} object's strokes or fills changed: others share them, "
+#~ "links drive them, or they are laid out from its origin."
+#~ msgid_plural ""
+#~ "{count} objects' strokes or fills changed: others share them, "
+#~ "links drive them, or they are laid out from their origins."
+#~ msgstr[0] ""
+#~ "{count} 個のオブジェクトの線や塗りが変わりました：ほかと共有されているか、リンクで制御されているか、原点を基準に配置されています。"
 
 #~ msgid "Not grouped: the group would lie in what one of the objects shows."
 #~ msgstr "グループ化しませんでした：グループが、オブジェクトの一つが表示するものの中に入ってしまいます。"

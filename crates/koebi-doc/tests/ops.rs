@@ -197,6 +197,7 @@ fn random_sequences_unwind_to_the_start_and_wind_back() {
                         [Apply::Location, Apply::Rotation, Apply::Scale, Apply::All]
                             [random.below(4)],
                     )
+                    .map(|_| ())
                 }
                 7 if !objects.is_empty() => {
                     let o = objects[random.below(objects.len())];

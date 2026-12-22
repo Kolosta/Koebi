@@ -1,7 +1,8 @@
 //! Object mode's operations ([ADR 0032]): which objects are selected, and what becomes of them.
 //! Every object, none or the others; those related to the active one; the selected objects
 //! deleted, or their paths joined into the active one. Those that copy them are in [`copies`],
-//! those that group and parent them in [`hierarchy`].
+//! those that group and parent them in [`hierarchy`], those that set their origins and apply
+//! their transforms in [`origin`].
 //!
 //! - **Selecting is a step of the history,** which changes nothing in the document. What
 //!   selects many objects at once leaves those hidden or locked ([`ops::selectable`]).
@@ -36,6 +37,7 @@ use crate::editors::viewport::OBJECT_MODE;
 
 pub(crate) mod copies;
 pub(crate) mod hierarchy;
+pub(crate) mod origin;
 
 /// An action of Object mode, `defaults` its shortcuts.
 const fn action(
@@ -209,6 +211,15 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &hierarchy::CLEAR,
         &hierarchy::CLEAR_KEEP_TRANSFORM,
         &hierarchy::CLEAR_INVERSE,
+        &origin::SET_ORIGIN_MENU,
+        &origin::ORIGIN_TO_GEOMETRY,
+        &origin::GEOMETRY_TO_ORIGIN,
+        &origin::ORIGIN_TO_CURSOR,
+        &origin::APPLY_MENU,
+        &origin::APPLY_LOCATION,
+        &origin::APPLY_ROTATION,
+        &origin::APPLY_SCALE,
+        &origin::APPLY_ALL,
     ],
 };
 

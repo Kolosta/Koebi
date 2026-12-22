@@ -2911,6 +2911,137 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Origin to Geometry"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Moves the origins of the selected objects to the center of their "
+"geometry; they stay where they are."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Geometry to Origin"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Moves the geometry of the selected objects onto their origins, "
+"the center of each there; their children stay."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Origin to 2D Cursor"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Moves the origins of the selected objects to the 2D cursor; "
+"they stay where they are."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Set Origin Menu"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Opens the menu of the ways to set the origins of the selected objects."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Location"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the locations of the selected objects into what they hold: "
+"their origins go to the world's, and they stay where they are."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Rotation"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the rotations of the selected objects into what they hold; "
+"they look the same."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Scale"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the scales of the selected objects into what they hold, "
+"their strokes as thick; they look the same."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply All Transforms"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Bakes the locations, rotations and scales of the selected objects "
+"into what they hold; they look the same."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Menu"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"Opens the menu of what to bake of the selected objects' transforms "
+"into what they hold."
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Set Origin"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply"
+msgstr ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: a scale of zero flattens it."
+msgid_plural ""
+"{count} objects were left as they were: a scale of zero flattens "
+"them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object was left as it was: instances or patterns show "
+"it, and would change."
+msgid_plural ""
+"{count} objects were left as they were: instances or patterns "
+"show them, and would change."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: links drive its transform."
+msgid_plural ""
+"{count} objects were left as they were: links drive their transforms."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object's strokes or fills changed: others share them, "
+"links drive them, or they are laid out anew."
+msgid_plural ""
+"{count} objects' strokes or fills changed: others share them, "
+"links drive them, or they are laid out anew."
+msgstr[0] ""
+msgstr[1] ""
+
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
 msgstr ""

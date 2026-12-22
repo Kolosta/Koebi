@@ -93,6 +93,16 @@ impl Affine {
         ]))
     }
 
+    /// Whether it keeps angles: a rotation and a uniform scale, mirrored or not, then a
+    /// translation. Shapes keep their proportions under it, and every length scales alike.
+    pub fn is_conformal(self) -> bool {
+        let [a, b, c, d, _, _] = self.coefficients;
+        let (first, second) = (a.hypot(b), c.hypot(d));
+        let scale = first.max(second);
+        let tolerance = 1e-12 * scale;
+        (a * c + b * d).abs() <= tolerance * scale && (first - second).abs() <= tolerance
+    }
+
     /// Whether every coefficient is finite.
     pub fn is_finite(self) -> bool {
         self.coefficients.iter().all(|value| value.is_finite())
@@ -223,6 +233,16 @@ mod tests {
             .iter()
             .zip(b.coefficients)
             .all(|(x, y)| (x - y).abs() <= tolerance)
+    }
+
+    #[test]
+    fn rotations_uniform_scales_and_mirrors_keep_angles_other_scales_and_skews_do_not() {
+        let turned = Affine::translate(Vector::new(3.0, -2.0)) * Affine::rotate(0.7);
+        assert!((turned * Affine::scale(2.5, 2.5)).is_conformal());
+        assert!((turned * Affine::scale(-2.5, 2.5)).is_conformal());
+        assert!(Affine::IDENTITY.is_conformal());
+        assert!(!(turned * Affine::scale(2.0, 1.0)).is_conformal());
+        assert!(!Affine::new([1.0, 0.0, 0.5, 1.0, 0.0, 0.0]).is_conformal());
     }
 
     #[test]

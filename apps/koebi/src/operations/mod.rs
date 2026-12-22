@@ -93,12 +93,17 @@ pub(crate) struct Menu {
 }
 
 /// The menus keys open over the canvas, with the actions opening them: each in its mode.
-pub(crate) static MENUS: [(&ActionDef, &Menu); 5] = [
+pub(crate) static MENUS: [(&ActionDef, &Menu); 7] = [
     (&object::SELECT_GROUPED_MENU, &object::SELECT_GROUPED),
     (
         &object::hierarchy::CLEAR_PARENT_MENU,
         &object::hierarchy::CLEAR_PARENT,
     ),
+    (
+        &object::origin::SET_ORIGIN_MENU,
+        &object::origin::SET_ORIGIN,
+    ),
+    (&object::origin::APPLY_MENU, &object::origin::APPLY),
     (&edit::HANDLES_MENU, &edit::HANDLES),
     (&edit::MERGE_MENU, &edit::MERGE),
     (&edit::DELETE_MENU, &edit::DELETE),
@@ -164,6 +169,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
         .chain(&object::OPERATIONS)
         .chain(&object::copies::OPERATIONS)
         .chain(&object::hierarchy::OPERATIONS)
+        .chain(&object::origin::OPERATIONS)
         .chain(&edit::OPERATIONS)
         .chain(&edit::select::OPERATIONS)
         .chain(&edit::element_mode::OPERATIONS)
