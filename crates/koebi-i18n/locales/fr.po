@@ -3016,12 +3016,16 @@ msgstr ""
 "garde sa place et sa propre transformation."
 
 #: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Clear Parent"
-msgstr "Effacer le parent"
+msgid "Clear Parent Menu"
+msgstr "Menu Effacer le parent"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Opens the menu of the ways to clear the parents of the selected objects."
 msgstr "Ouvre le menu des façons d’effacer les parents des objets sélectionnés."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear Parent"
+msgstr "Effacer le parent"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
@@ -3057,24 +3061,26 @@ msgstr ""
 "transformation de son parent."
 
 #: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Not grouped: the group would lie in what one of the objects shows."
+msgid ""
+"Not grouped: the group would close a loop, lying under one of "
+"the objects or in what one shows."
 msgstr ""
-"Non groupés : le groupe se trouverait dans ce que l’un des objets "
-"montre."
+"Non groupés : le groupe fermerait une boucle, sous l’un des "
+"objets ou dans ce que l’un d’eux montre."
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
-"{count} object could not be parented: the active one lies under "
-"it, or shows it."
+"{count} object could not be parented to the active one: it would "
+"close a loop."
 msgid_plural ""
-"{count} objects could not be parented: the active one lies under "
-"them, or shows them."
+"{count} objects could not be parented to the active one: each "
+"would close a loop."
 msgstr[0] ""
-"{count} objet n’a pas pu être parenté : l’actif se trouve sous "
-"lui, ou le montre."
+"{count} objet n’a pas pu être parenté à l’actif : cela fermerait "
+"une boucle."
 msgstr[1] ""
-"{count} objets n’ont pas pu être parentés : l’actif se trouve "
-"sous eux, ou les montre."
+"{count} objets n’ont pas pu être parentés à l’actif : chacun "
+"fermerait une boucle."
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
@@ -5773,6 +5779,24 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Not grouped: the group would lie in what one of the objects shows."
+#~ msgstr ""
+#~ "Non groupés : le groupe se trouverait dans ce que l’un des objets "
+#~ "montre."
+
+#~ msgid ""
+#~ "{count} object could not be parented: the active one lies under "
+#~ "it, or shows it."
+#~ msgid_plural ""
+#~ "{count} objects could not be parented: the active one lies under "
+#~ "them, or shows them."
+#~ msgstr[0] ""
+#~ "{count} objet n’a pas pu être parenté : l’actif se trouve sous "
+#~ "lui, ou le montre."
+#~ msgstr[1] ""
+#~ "{count} objets n’ont pas pu être parentés : l’actif se trouve "
+#~ "sous eux, ou les montre."
 
 #~ msgid "Half Thickness"
 #~ msgstr "½ épaisseur"

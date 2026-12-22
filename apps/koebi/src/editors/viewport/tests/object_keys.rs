@@ -5,14 +5,14 @@
 //! Parent*.
 
 use koebi_core::Vec2;
-use koebi_core::input::{Key, Modifiers};
+use koebi_core::input::{Key, Modifiers, MouseButton};
 use koebi_doc::ops;
 use koebi_doc::session::Part;
 use koebi_geom::Point;
 
 use super::edit_mode::{at, edited, select, tab};
 use super::edit_select::chord;
-use super::{PRIMARY, choose_in};
+use super::{PRIMARY, choose_in, click_at};
 
 /// The *Select Grouped* menu's items: its title, *Select Children*, *Select Immediate
 /// Children*, *Select Parent*, *Select Siblings*, a line, then this.
@@ -20,6 +20,9 @@ const SAME_TYPE: usize = 6;
 
 /// The *Clear Parent* menu's items: its title, *Clear Parent*, then this.
 const KEEP_TRANSFORM: usize = 2;
+
+/// The Object menu's *Parent* submenu.
+const PARENT: usize = 15;
 
 /// The selected objects, sorted.
 fn selected(harness: &super::Harness) -> Vec<koebi_doc::NodeId> {
@@ -78,6 +81,51 @@ fn ctrl_j_joins_the_selected_paths_which_edit_mode_edits_whole() {
         .iter()
         .filter(|element| element.part == Part::Point);
     assert_eq!(points.count(), 6);
+}
+
+#[test]
+fn steady_frames_with_clear_parent_or_the_parent_menu_open_allocate_nothing() {
+    let (mut harness, [curve, nurbs, rectangle]) = edited(Vec2::new(800.0, 600.0));
+    // A child with a parent selected: the polls take their whole way.
+    harness
+        .session
+        .run("Parent", |document| ops::parent(document, rectangle, curve))
+        .unwrap();
+    select(&mut harness, &[rectangle, nurbs, curve]);
+    let at = at(&harness, Point::new(150.0, 40.0));
+    harness.move_to(at);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_ALT);
+    harness.press(Key::P);
+    harness.hold(Modifiers::NONE);
+    harness.frame();
+    assert!(harness.view.context.is_open());
+    let mut scene = koebi_render::Scene::new();
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    assert_eq!(count, 0, "allocations with Clear Parent open");
+    harness.press(Key::Escape);
+    harness.frame();
+    // The Object menu, its Parent submenu open.
+    click_at(&mut harness, at, MouseButton::Right);
+    assert!(harness.view.context.is_open());
+    for _ in 0..24 {
+        if harness.view.context.highlighted() == Some(PARENT) {
+            break;
+        }
+        harness.press(Key::Down);
+        harness.frame();
+    }
+    assert_eq!(harness.view.context.highlighted(), Some(PARENT));
+    harness.press(Key::Right);
+    harness.frame();
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    assert_eq!(count, 0, "allocations with the Parent menu open");
 }
 
 #[test]

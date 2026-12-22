@@ -77,8 +77,10 @@ Every change of the document goes through an operation ([ADR 0032](../adr/0032-e
   `OPERATIONS`: the history's in `operations`, Object mode's in `object`, Edit mode's in `edit`
   and `edit::select` (`operations::all` reads them all): each window runs the operations whose
   actions the keymap triggered, and menus ask for one by its action's id
-  (`AppCommand::Operation`). What it reports shows in the Info editor: what it did, or as a
-  warning why it changed nothing (`Outcome::Refused`). A poll runs every frame a menu shows it:
+  (`AppCommand::Operation`): the canvas's context menu returns its choice
+  (`viewport::Chosen::Operation`), which the window carries out after its frame as a key's. What
+  it reports shows in the Info editor, from a key or a menu alike: what it did, or as a warning
+  why it changed nothing (`Outcome::Refused`). A poll runs every frame a menu shows it:
   it allocates nothing, and leaves what costs to the run.
 - **Menus of operations** (`operations::Menu`) are submenus of the canvas's context menu;
   `operations::MENUS` lists those a key opens where the pointer is, each in its mode.
@@ -279,10 +281,11 @@ those a group among them holds go with that group. Its origin is the center of w
 (`koebi_doc::eval::Evaluator::bounds`), and moving it carries the members that have no parent of
 their own. Ungrouping clears the parent of the group's children (*Keep Transformation*), members
 or not. Parenting keeps the child's own location, rotation and scale through its parent inverse.
-What would close a cycle is refused and the Info editor says why: a group lying in what one of
-its members shows (an instance of the group holding it), a parent lying under its child, as
-under a parent or a group, or showing it. Parent to Active parents the others still, and says
-how many it could not.
+What would close a loop is refused and the Info editor says so: a group lying in what one of its
+members shows (an instance of the group holding it) or under one of them (through the parent of
+the group it goes in), a parent lying under its child, as under a parent or a group, or showing
+it. Parent to Active parents the others still, and says how many it could not. Ungrouping selects
+the members Select All would take: neither hidden nor locked.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,

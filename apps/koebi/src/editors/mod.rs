@@ -290,6 +290,9 @@ pub(crate) struct Host<'a> {
     pub(crate) window: Rect,
     /// [`EditorKind::titles`], read once a frame.
     pub(crate) titles: [&'static str; 6],
+    /// The operation an editor's menu chose this frame, by its action's id: the window runs it
+    /// after the frame as it runs a key's, and the Info editor says what it tells.
+    pub(crate) operation: Option<&'static str>,
 }
 
 impl EditorHost for Host<'_> {
@@ -379,10 +382,10 @@ impl EditorHost for Host<'_> {
                     window: self.window,
                     views: self.views,
                 };
-                if let Some(zone) =
-                    viewport::show(ui, id, rect, self.design, &mut entry.viewport, shown)
-                {
-                    content.document.set_zone(zone);
+                match viewport::show(ui, id, rect, self.design, &mut entry.viewport, shown) {
+                    Some(viewport::Chosen::Zone(zone)) => content.document.set_zone(zone),
+                    Some(viewport::Chosen::Operation(id)) => self.operation = Some(id),
+                    None => {}
                 }
             }
             EditorKind::Properties => properties::show(
@@ -490,6 +493,7 @@ mod tests {
             design: &mut design,
             window: Rect::ZERO,
             titles: EditorKind::titles(),
+            operation: None,
         };
         host.copied(a, b);
         assert_eq!(host.title(b), "Outliner");
@@ -515,6 +519,7 @@ mod tests {
             design: &mut design,
             window: Rect::ZERO,
             titles: EditorKind::titles(),
+            operation: None,
         };
         // A curve being drawn in viewport a, which then shows the Outliner: its gesture ends,
         // and the other editors may edit again.

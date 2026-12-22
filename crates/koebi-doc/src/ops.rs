@@ -1638,6 +1638,10 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
 ///
 /// When either is not an object; [`OpError::Cycle`] when the parent lies under the child (as
 /// under a parent or a group) or shows it, and nothing changed; or when an edit fails.
+///
+/// The link's status is a node's, not a transform's: a parent that reads the child's group
+/// through links of its own (that group as its parent) closes a loop of links, refused too,
+/// though their transforms would not loop.
 pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), OpError> {
     let sockets = placement(doc.graph(), child).ok_or(OpError::WrongKind(child))?;
     let parent_sockets = placement(doc.graph(), parent).ok_or(OpError::WrongKind(parent))?;

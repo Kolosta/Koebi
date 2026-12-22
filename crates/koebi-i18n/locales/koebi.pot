@@ -2858,11 +2858,15 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Clear Parent"
+msgid "Clear Parent Menu"
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Opens the menu of the ways to clear the parents of the selected objects."
+msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear Parent"
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
@@ -2892,16 +2896,18 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Not grouped: the group would lie in what one of the objects shows."
+msgid ""
+"Not grouped: the group would close a loop, lying under one of "
+"the objects or in what one shows."
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
-"{count} object could not be parented: the active one lies under "
-"it, or shows it."
+"{count} object could not be parented to the active one: it would "
+"close a loop."
 msgid_plural ""
-"{count} objects could not be parented: the active one lies under "
-"them, or shows them."
+"{count} objects could not be parented to the active one: each "
+"would close a loop."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -5,16 +5,17 @@
 //!   objects of other stacks with them; its origin is the center of what they show
 //!   ([`ops::group`]). The group becomes the selection.
 //! - **Ungroup** (Ctrl+Alt+G) puts the members of the selected groups in their place
-//!   ([`ops::ungroup`]); they become selected in their group's stead.
+//!   ([`ops::ungroup`]); those Select All would take become selected in their group's stead.
 //! - **Parent to Active** (Ctrl+P) parents the other selected objects to the active one, each
 //!   keeping its own location, rotation and scale ([`ops::parent`]).
 //! - **Clear Parent** (Alt+P opens its menu) clears the parents of the selected objects: the
 //!   child takes its own transform in its group's space, or keeps its place in the world, or
 //!   keeps its parent without the inverse that held it in place ([`ops::clear_parent`]).
 //!
-//! What would close a cycle is refused, and the Info editor says why: a group lying in what one
-//! of its members shows, a parent lying under its child (as under a parent or a group) or
-//! showing it.
+//! What would close a loop is refused, and the Info editor says so, whether the operation ran
+//! from its key or from a menu: a group lying in what one of its members shows, or under one of
+//! them (through the parent of the group it goes in); a parent lying under its child (as under
+//! a parent or a group) or showing it.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-node-graph.md
 
@@ -58,7 +59,7 @@ pub(crate) static PARENT_TO_ACTIVE: ActionDef = action(
 /// Opens the *Clear Parent* menu.
 pub(crate) static CLEAR_PARENT_MENU: ActionDef = action(
     "object.clear-parent-menu",
-    n_!("Clear Parent"),
+    n_!("Clear Parent Menu"),
     n_!("Opens the menu of the ways to clear the parents of the selected objects."),
     &[Shortcut::key(Key::P).with(ModifierKey::Alt)],
 );
@@ -215,7 +216,8 @@ fn group(session: &mut Session) -> Outcome {
     match grouped {
         Ok(()) => Outcome::Done(None),
         Err(RunError::Failed(OpError::Cycle)) => Outcome::Refused(
-            tr("Not grouped: the group would lie in what one of the objects shows.").to_owned(),
+            tr("Not grouped: the group would close a loop, lying under one of the objects or in what one shows.")
+                .to_owned(),
         ),
         Err(error) => failed("grouped", &error),
     }
@@ -230,8 +232,11 @@ fn ungroup(session: &mut Session) -> Outcome {
         let mut selection = document.selection().clone();
         for group in groups {
             selection.deselect(group);
+            // Its objects, as Select All would: not a layer of another kind, a hidden object.
             for member in ops::ungroup(document, group)? {
-                selection.select(member);
+                if ops::selectable(document, member) {
+                    selection.select(member);
+                }
             }
         }
         document.select(selection, n_!("Select"));
@@ -268,8 +273,8 @@ fn parent(session: &mut Session) -> Outcome {
     });
     let said = |count: u64| {
         let text = trn(
-            "{count} object could not be parented: the active one lies under it, or shows it.",
-            "{count} objects could not be parented: the active one lies under them, or shows them.",
+            "{count} object could not be parented to the active one: it would close a loop.",
+            "{count} objects could not be parented to the active one: each would close a loop.",
             count,
         );
         fill(text, &[("count", &count)])

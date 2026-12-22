@@ -31,7 +31,7 @@ use koebi_ui::{MenuItem, MenuState, PointerButton, Ui, WidgetId};
 use super::add;
 use super::snap_pie::Snap;
 use super::zone::ZoneTool;
-use super::{PLACE_CURSOR, Shown, Style, View, around};
+use super::{Chosen, PLACE_CURSOR, Shown, Style, View, around};
 use crate::operations::object::copies::{COPY, CUT, DUPLICATE, PASTE};
 use crate::operations::object::hierarchy::{GROUP, PARENT, UNGROUP};
 use crate::operations::object::{
@@ -229,9 +229,10 @@ impl ContextMenu {
     }
 }
 
-/// Shows the context menu while it is open, kept inside the window, and runs its choice.
-/// Returns the preview zone chosen: the whole page at once; a zone through `zone`'s tool, once
-/// it keeps one.
+/// Shows the context menu while it is open, kept inside the window, and carries out its
+/// choice. Returns what the window carries out: an operation chosen, which runs as its key's
+/// would, saying what it tells; the preview zone chosen, the whole page at once (a zone goes
+/// through `zone`'s tool).
 pub(super) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -239,7 +240,7 @@ pub(super) fn show(
     zone: &mut ZoneTool,
     style: &Style,
     shown: &mut Shown<'_>,
-) -> Option<PreviewZone> {
+) -> Option<Chosen> {
     if !view.context.menu.is_open() {
         return None;
     }
@@ -305,10 +306,10 @@ pub(super) fn show(
         let chosen = path[0]
             .checked_sub(1)
             .and_then(|index| menu.items.get(index));
-        if let Some(Some(action)) = chosen {
-            operations::run(action.id, shown.session);
-        }
-        return None;
+        return match chosen {
+            Some(Some(action)) => Some(Chosen::Operation(action.id)),
+            _ => None,
+        };
     }
     match (entries.get(path[0]).copied(), path.get(1).copied()) {
         (Some(Entry::Add), Some(index)) => {
@@ -318,22 +319,19 @@ pub(super) fn show(
             }
             None
         }
-        (Some(Entry::Operation(action)), None) => {
-            operations::run(action.id, shown.session);
-            None
-        }
-        (Some(Entry::Menu(menu)), Some(index)) => {
-            if let Some(Some(action)) = menu.items.get(index) {
-                operations::run(action.id, shown.session);
-            }
-            None
-        }
+        (Some(Entry::Operation(action)), None) => Some(Chosen::Operation(action.id)),
+        (Some(Entry::Menu(menu)), Some(index)) => match menu.items.get(index) {
+            Some(Some(action)) => Some(Chosen::Operation(action.id)),
+            _ => None,
+        },
         (Some(Entry::Snap(snap)), None) => {
             let around = around(view, style, shown);
             snap.run(shown.session, around);
             None
         }
-        (Some(Entry::DefinePreview), Some(WHOLE_PAGE)) => Some(PreviewZone::FirstPage),
+        (Some(Entry::DefinePreview), Some(WHOLE_PAGE)) => {
+            Some(Chosen::Zone(PreviewZone::FirstPage))
+        }
         (Some(Entry::DefinePreview), Some(ZONE)) => {
             if let Some(page) = shown.page {
                 zone.start_on(shown.zone, page);

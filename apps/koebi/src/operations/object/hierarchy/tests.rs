@@ -108,7 +108,7 @@ fn parent_to_active_parents_the_others_and_says_which_it_could_not() {
     assert_eq!(
         refused,
         Some(Outcome::Refused(
-            "1 object could not be parented: the active one lies under it, or shows it.".to_owned()
+            "1 object could not be parented to the active one: it would close a loop.".to_owned()
         ))
     );
     assert_eq!(steps(&session), before);
@@ -182,5 +182,38 @@ fn only_object_mode_groups_and_parents() {
     session.set_mode(Mode::Edit).unwrap();
     for action in [&GROUP, &PARENT_TO_ACTIVE] {
         assert!(!find(action.id).unwrap().poll(&session));
+    }
+}
+
+#[test]
+fn ungrouping_nested_groups_selects_their_objects_whichever_comes_first() {
+    use koebi_doc::Value;
+    use koebi_doc::kinds::path_object;
+
+    for inner_first in [true, false] {
+        let (mut document, page) = ops::new_document().unwrap();
+        let a = square(&mut document, page.stack, (20.0, 20.0));
+        let b = square(&mut document, page.stack, (60.0, 20.0));
+        let c = square(&mut document, page.stack, (100.0, 20.0));
+        let inner = ops::group(&mut document, &[a, b]).unwrap();
+        let outer = ops::group(&mut document, &[inner, c]).unwrap();
+        // Hidden: ungrouped, it stays unselected, as Select All would leave it.
+        let visible = path_object::VISIBLE.index();
+        ops::set_property(&mut document, c, visible, Value::Bool(false)).unwrap();
+        document.reset_history();
+        let mut session = Session::new(document);
+        let groups = if inner_first {
+            [inner, outer]
+        } else {
+            [outer, inner]
+        };
+        select(&mut session, &groups);
+        assert_eq!(run(UNGROUP.id, &mut session), Some(Outcome::Done(None)));
+        let mut objects = session.selection().objects().to_vec();
+        objects.sort_unstable();
+        assert_eq!(objects, [a, b], "inner first: {inner_first}");
+        let graph = session.document().graph();
+        assert!(graph.node(inner).is_none() && graph.node(outer).is_none());
+        assert_eq!(steps(&session), ["Ungroup", "Select"]);
     }
 }
