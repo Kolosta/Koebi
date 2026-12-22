@@ -1369,8 +1369,9 @@ pub fn move_in_stack(doc: &mut Document, object: NodeId, position: usize) -> Res
 /// # Errors
 ///
 /// When one of them is not an object, or not in one stack; [`OpError::Cycle`] when the group
-/// would feed one of them (an instance among them showing what the group would lie in), and
-/// nothing changed; or when an edit fails.
+/// would feed one of them (an instance among them showing what the group would lie in) or lie
+/// under one of them (the group it would go in parented to one), and nothing changed; or when
+/// an edit fails.
 pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> {
     let members = Member::gather(doc, objects)?;
     let top = members
@@ -1431,9 +1432,14 @@ pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> 
                 keep_world(doc, member.object, member.world, group_world)?;
             }
         }
-        let statuses = doc.graph().statuses();
+        let graph = doc.graph();
+        let statuses = graph.statuses();
         let valid = |id: &LinkId| matches!(statuses.get(id), Some(LinkStatus::Valid(_)));
-        if !made.iter().all(valid) {
+        // Nor a loop of transforms: the group under one of its members, through the parent of
+        // the group it went in. A new loop runs through the group, whose links are new.
+        let looped = transforms::ancestors(graph, group)
+            .any(|above| transforms::above(graph, above) == Some(group));
+        if looped || !made.iter().all(valid) {
             return Err(OpError::Cycle);
         }
         Ok(group)
@@ -1581,7 +1587,6 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
             clear_parent(doc, child, ClearParent::KeepTransform)?;
         }
         let position = doc.graph().position_of(entry_id).unwrap_or(0);
-        let outer = transforms::space(doc.graph(), group);
         let members_links = doc
             .graph()
             .links_into(SocketRef::new(content, merge::LAYERS.index()))
@@ -1604,7 +1609,9 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
                 entry,
             )?;
             if placed {
-                keep_world(doc, object, world_before, outer)?;
+                // In the space of the stack it went to: its group's, not the group's parent's.
+                let space = transforms::space(doc.graph(), object);
+                keep_world(doc, object, world_before, space)?;
             }
             members.push(object);
         }

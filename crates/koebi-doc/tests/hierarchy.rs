@@ -306,3 +306,47 @@ fn parents_across_groups_carry_their_children_until_cleared() {
     undo(&mut doc, 3);
     assert_eq!(content(&doc), before);
 }
+
+/// Regression (#312): a group lying under one of its members, through the parent of the group
+/// it would go in, is refused.
+#[test]
+fn a_group_that_would_lie_under_one_of_its_members_is_refused() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let p = square(&mut doc, stack, 10.0, (20.0, 20.0));
+    let t = square(&mut doc, stack, 6.0, (60.0, 40.0));
+    let holder = ops::group(&mut doc, &[t]).expect("a group");
+    ops::parent(&mut doc, holder, p).expect("parented");
+    let before = content(&doc);
+    let steps = doc.undo_labels().count();
+    // The group would go in the holder, under p: p would lie under it, and it under p.
+    assert_eq!(ops::group(&mut doc, &[p, t]), Err(OpError::Cycle));
+    assert_eq!(content(&doc), before);
+    assert_eq!(doc.undo_labels().count(), steps);
+}
+
+/// Regression (#312): ungrouping a group that has a parent keeps its members where they are,
+/// in the stack they go to.
+#[test]
+fn ungrouping_a_parented_group_keeps_its_members_where_they_are() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let p = square(&mut doc, stack, 10.0, (100.0, 0.0));
+    set(&mut doc, p, o::ROTATION.index(), Value::Float(0.3));
+    let a = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let b = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let c = square(&mut doc, stack, 4.0, (70.0, 70.0));
+    let inner = ops::group(&mut doc, &[a, b]).expect("a group");
+    let outer = ops::group(&mut doc, &[inner, c]).expect("a group");
+    set(&mut doc, outer, g::ROTATION.index(), Value::Float(-0.2));
+    ops::parent(&mut doc, inner, p).expect("parented");
+    let placed = worlds(&doc, &[a, b, c]);
+    // Into the outer group's stack: its members' space is the outer group's.
+    assert_eq!(ops::ungroup(&mut doc, inner), Ok(vec![a, b]));
+    assert_at(&doc, &[a, b, c], &placed);
+    // Onto the page.
+    ops::parent(&mut doc, outer, p).expect("parented");
+    let placed = worlds(&doc, &[a, b, c]);
+    assert_eq!(ops::ungroup(&mut doc, outer), Ok(vec![a, b, c]));
+    assert_at(&doc, &[a, b, c], &placed);
+}

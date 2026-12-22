@@ -1034,3 +1034,32 @@ fn bounds_are_what_an_object_shows_in_the_world() {
     assert_eq!(evaluator.bounds(&doc, a), None);
     assert_eq!(evaluator.bounds(&doc, stack), None);
 }
+
+/// Regression (#312): bounds asked between programs, as collections change, leave the caches
+/// as the programs need them: an object hidden is drawn by none, shown again by both.
+#[test]
+fn bounds_and_programs_share_caches_through_collections_changing() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let a = square_at(&mut doc, stack, 10.0, Vector::new(40.0, 40.0));
+    let b = square_at(&mut doc, stack, 4.0, Vector::new(70.0, 20.0));
+    let hiding = ops::add_collection(&mut doc, "Hiding", None).expect("a collection");
+    ops::link_to_collection(&mut doc, hiding, a).expect("in it");
+    let drawn =
+        |evaluator: &mut Evaluator, doc: &Document| draws(&evaluator.programs(doc)[0]).len();
+    // Bounds before any program, then the collection hidden: the programs leave it out.
+    let mut evaluator = Evaluator::new();
+    assert!(evaluator.bounds(&doc, a).is_some());
+    ops::set_collection_visible(&mut doc, hiding, false).expect("hidden");
+    assert_eq!(drawn(&mut evaluator, &doc), 1);
+    // Programs while shown, bounds while hidden, then shown again by an undo and an edit
+    // elsewhere: the programs draw it.
+    let mut evaluator = Evaluator::new();
+    assert!(doc.undo(), "the hiding undone");
+    assert_eq!(drawn(&mut evaluator, &doc), 2);
+    ops::set_collection_visible(&mut doc, hiding, false).expect("hidden");
+    assert_eq!(evaluator.bounds(&doc, a), None);
+    assert!(doc.undo(), "the hiding undone");
+    ops::set_location(&mut doc, b, Vector::new(80.0, 20.0)).expect("moved");
+    assert_eq!(drawn(&mut evaluator, &doc), 2);
+}

@@ -520,7 +520,8 @@ pub struct Evaluator {
     dirty: IdSet<Key>,
     /// Each multi-input's sources as last read.
     gathered: IdMap<Key, Gathered>,
-    /// The graph's clock at the last evaluation: nodes of a later revision changed since.
+    /// The graph's clock when the caches were last brought up to the document ([`Self::sync`]):
+    /// nodes of a later revision changed since.
     seen: u64,
     /// The outputs being pulled: one met again lies on a cycle, and gives nothing.
     pulling: IdSet<Key>,
@@ -534,6 +535,9 @@ pub struct Evaluator {
     generated: Generated,
     /// The links' statuses the last evaluation read: those of the graph's structure then.
     statuses: Option<Arc<std::collections::BTreeMap<LinkId, LinkStatus>>>,
+    /// The collections the caches were last brought up to: what they hid is cached hidden.
+    /// Apart from [`Self::stamp`], which the programs alone set: bounds bring the caches up too.
+    collections: Option<crate::collection::Collections>,
     /// What the last programs were evaluated from: the graph's clock and structure, and the
     /// collections.
     stamp: Option<((u64, u64), crate::collection::Collections)>,
@@ -564,6 +568,7 @@ impl Default for Evaluator {
             placed: PlacedOutlines::default(),
             generated: Generated::default(),
             statuses: None,
+            collections: None,
             stamp: None,
             programs: Vec::new(),
             pages: IdMap::default(),
@@ -647,14 +652,16 @@ impl Evaluator {
     fn sync<'a>(&mut self, doc: &'a Document) -> Context<'a> {
         let graph = doc.graph();
         // What changed since: nodes of a later revision; links whose status changed with the
-        // structure; objects, when collections did.
-        let changed: Vec<NodeId> = graph
-            .nodes()
-            .filter(|node| node.revision() > self.seen)
-            .map(crate::Node::id)
-            .collect();
-        for node in changed {
-            self.invalidate_node(node);
+        // structure; objects, when collections did. Nothing to look for when the clock stood.
+        if graph.clock() > self.seen {
+            let changed: Vec<NodeId> = graph
+                .nodes()
+                .filter(|node| node.revision() > self.seen)
+                .map(crate::Node::id)
+                .collect();
+            for node in changed {
+                self.invalidate_node(node);
+            }
         }
         let statuses = Arc::clone(graph.shared_statuses());
         if let Some(old) = self.statuses.take()
@@ -669,19 +676,19 @@ impl Evaluator {
                 self.invalidate_node(node);
             }
         }
-        if self
-            .stamp
-            .as_ref()
-            .is_some_and(|(_, collections)| collections != doc.collections())
-        {
-            let objects: Vec<NodeId> = graph
-                .nodes()
-                .map(crate::Node::id)
-                .filter(|node| transforms::placement(graph, *node).is_some())
-                .collect();
-            for object in objects {
-                self.invalidate_node(object);
+        // Collections change apart from the clock: compared with those the caches hold.
+        if self.collections.as_ref() != Some(doc.collections()) {
+            if self.collections.is_some() {
+                let objects: Vec<NodeId> = graph
+                    .nodes()
+                    .map(crate::Node::id)
+                    .filter(|node| transforms::placement(graph, *node).is_some())
+                    .collect();
+                for object in objects {
+                    self.invalidate_node(object);
+                }
             }
+            self.collections = Some(doc.collections().clone());
         }
         self.seen = graph.clock();
         self.statuses = Some(Arc::clone(&statuses));
