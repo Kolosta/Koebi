@@ -285,10 +285,11 @@ impl Path {
 
     /// The path placed by `by`: each anchor's point, and its handles by the linear part.
     /// Under a transform that keeps angles ([`Affine::is_conformal`]) every anchor keeps its
-    /// kind. Under another (a non-uniform scale, a skew), handles of equal lengths and automatic
-    /// ones no longer follow their rule: symmetric and auto anchors become smooth, so that the
-    /// path keeps its shape when an edit next settles it. Vector handles, a third of the way to
-    /// the neighbours, follow any affine transform and keep their kind.
+    /// kind. Under another (a non-uniform scale, a skew), automatic handles no longer follow
+    /// their rule, which the neighbours' distances set: auto anchors become smooth, so that the
+    /// path keeps its shape when an edit next settles it. Opposite handles stay opposite under
+    /// any linear map, and vector handles, a third of the way to the neighbours, follow any
+    /// affine transform: symmetric and vector anchors keep their kind.
     #[must_use]
     pub fn transformed(&self, by: Affine) -> Self {
         let conformal = by.is_conformal();
@@ -301,9 +302,7 @@ impl Path {
                     .iter()
                     .map(|anchor| {
                         let mut placed = anchor.transformed(by);
-                        if !conformal
-                            && matches!(placed.kind, HandleKind::Symmetric | HandleKind::Auto)
-                        {
+                        if !conformal && placed.kind == HandleKind::Auto {
                             placed.kind = HandleKind::Smooth;
                         }
                         placed
@@ -477,7 +476,7 @@ mod tests {
         let placed = path.transformed(turned);
         same_curves(&placed.contours(), &path.contours().transformed(turned));
         assert_eq!(kinds(&placed), kinds(&path));
-        // Stretched: handles of equal lengths, or set by the neighbours, are freed.
+        // Stretched: handles set by the neighbours are freed; opposite ones stay opposite.
         let stretched = Affine::scale(3.0, 1.0);
         let placed = path.transformed(stretched);
         same_curves(&placed.contours(), &path.contours().transformed(stretched));
@@ -486,7 +485,7 @@ mod tests {
             [
                 HandleKind::Corner,
                 HandleKind::Smooth,
-                HandleKind::Smooth,
+                HandleKind::Symmetric,
                 HandleKind::Smooth,
                 HandleKind::Vector,
             ]
