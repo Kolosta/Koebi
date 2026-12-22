@@ -364,6 +364,31 @@ msgstr "Galerie"
 msgid "Properties"
 msgstr "Propriétés"
 
+#: apps/koebi/src/editors/outliner/ends.rs
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr "Masquer"
+
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Show"
+msgstr "Afficher"
+
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Hide Collection"
+msgstr "Masquer la collection"
+
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Show Collection"
+msgstr "Afficher la collection"
+
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Make Collection Unselectable"
+msgstr "Rendre la collection non sélectionnable"
+
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Make Collection Selectable"
+msgstr "Rendre la collection sélectionnable"
+
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
 msgstr "Tout déplier"
@@ -420,31 +445,6 @@ msgstr "Renommer"
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Rename Collection"
 msgstr "Renommer la collection"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-#: apps/koebi/src/operations/edit/select.rs
-msgid "Hide"
-msgstr "Masquer"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Show"
-msgstr "Afficher"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Hide Collection"
-msgstr "Masquer la collection"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Show Collection"
-msgstr "Afficher la collection"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Make Collection Unselectable"
-msgstr "Rendre la collection non sélectionnable"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Make Collection Selectable"
-msgstr "Rendre la collection sélectionnable"
 
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"

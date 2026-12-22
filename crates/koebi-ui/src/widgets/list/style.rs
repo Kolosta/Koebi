@@ -7,8 +7,8 @@ use koebi_design::Resolve;
 use koebi_design::value::Curve;
 use koebi_tokens::{component, semantic};
 
-/// Colors and metrics of [`Ui::list`], from the `component.list-row.*`, `component.outliner.*`
-/// and `component.table.row.*` tokens.
+/// Colors and metrics of [`Ui::list`](crate::Ui::list), from the `component.list-row.*`,
+/// `component.outliner.*` and `component.table.row.*` tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ListStyle {
     /// Height of a row.
