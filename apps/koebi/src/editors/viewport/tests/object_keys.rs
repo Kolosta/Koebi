@@ -12,7 +12,7 @@ use koebi_geom::Point;
 
 use super::edit_mode::{at, edited, select, tab};
 use super::edit_select::chord;
-use super::{PRIMARY, choose_in, click_at};
+use super::{PRIMARY, choose_in, click_at, context_menu};
 
 /// The *Select Grouped* menu's items: its title, *Select Children*, *Select Immediate
 /// Children*, *Select Parent*, *Select Siblings*, a line, then this.
@@ -23,6 +23,12 @@ const KEEP_TRANSFORM: usize = 2;
 
 /// The Object menu's *Parent* submenu.
 const PARENT: usize = 15;
+
+/// The Object menu's *Set Origin* submenu.
+const SET_ORIGIN: usize = 16;
+
+/// The *Apply* menu's items: its title, *Apply Location*, *Apply Rotation*, then this.
+const APPLY_SCALE: usize = 3;
 
 /// The selected objects, sorted.
 fn selected(harness: &super::Harness) -> Vec<koebi_doc::NodeId> {
@@ -126,6 +132,71 @@ fn steady_frames_with_clear_parent_or_the_parent_menu_open_allocate_nothing() {
     }
     let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
     assert_eq!(count, 0, "allocations with the Parent menu open");
+}
+
+/// A frame with the pointer over document point (150, 40), then `modifiers` and `key`.
+fn keys_at_the_page(harness: &mut super::Harness, modifiers: Modifiers, key: Key) {
+    harness.move_to(at(harness, Point::new(150.0, 40.0)));
+    harness.frame();
+    harness.hold(modifiers);
+    harness.press(key);
+    harness.hold(Modifiers::NONE);
+    harness.frame();
+}
+
+#[test]
+fn ctrl_a_applies_and_the_context_menu_sets_origins() {
+    use koebi_doc::kinds::path_object;
+    use koebi_doc::{Value, transforms};
+    use koebi_geom::Vector;
+
+    let (mut harness, [_, _, rectangle]) = edited(Vec2::new(800.0, 600.0));
+    let scale = path_object::SCALE.index();
+    harness
+        .session
+        .run("Scale", |document| {
+            ops::set_property(
+                document,
+                rectangle,
+                scale,
+                Value::Vector(Vector::new(2.0, 2.0)),
+            )
+        })
+        .unwrap();
+    select(&mut harness, &[rectangle]);
+    // Ctrl+A: Apply's menu where the pointer is; Apply Scale.
+    keys_at_the_page(&mut harness, PRIMARY, Key::A);
+    assert!(harness.view.context.is_open(), "Ctrl+A opens its menu");
+    choose_in(
+        &mut harness,
+        |view| view.context.highlighted(),
+        &[APPLY_SCALE],
+    );
+    let document = harness.session.document();
+    let local = transforms::local(document.graph(), rectangle).unwrap();
+    assert_eq!(local.scale, Vector::new(1.0, 1.0));
+    assert_eq!(document.undo_labels().last(), Some("Apply Scale"));
+    // The context menu: Set Origin ▸ Origin to 2D Cursor.
+    let cursor = Point::new(120.0, 30.0);
+    harness.session.context_mut().cursor.position = cursor;
+    let pointer = at(&harness, Point::new(150.0, 40.0));
+    context_menu(&mut harness, pointer, &[SET_ORIGIN, 2]);
+    let world = transforms::world(harness.session.document().graph(), rectangle);
+    assert!(((world * Point::ORIGIN) - cursor).length() < 1e-9);
+}
+
+#[test]
+fn steady_frames_with_apply_open_allocate_nothing() {
+    let (mut harness, [curve, nurbs, rectangle]) = edited(Vec2::new(800.0, 600.0));
+    select(&mut harness, &[rectangle, nurbs, curve]);
+    keys_at_the_page(&mut harness, PRIMARY, Key::A);
+    assert!(harness.view.context.is_open());
+    let mut scene = koebi_render::Scene::new();
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    assert_eq!(count, 0, "allocations with Apply open");
 }
 
 #[test]

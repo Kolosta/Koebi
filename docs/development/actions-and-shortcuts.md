@@ -178,7 +178,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   group, adds nothing: it chooses the Shape tool's or the Curve tool's Free variant, to draw.
 - **The canvas's context menu** (the right button, `editors/viewport/context.rs`) follows the
   mode and the selection: in Object mode the *Object* menu when something is selected (*Add ▸*,
-  *Select All*, *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Join*, *Delete*,
+  *Select All*, *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Cut*, *Copy*, *Paste*,
+  *Duplicate*, *Group*, *Ungroup*, *Parent ▸*, *Set Origin ▸*, *Join*, *Delete*,
   *Selection to Cursor*, *Cursor to Selected*), the
   *Viewport* menu otherwise (*Add ▸*, *Select All*, *Cursor to World Origin*); both end with
   *Define Preview ▸*. Items that cannot run are dimmed; the palette and the pages' names have
@@ -240,8 +241,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   dashed bounds of groups and instances.
 
 Object mode's operations (`operations/object.rs`, `operations/object/copies.rs`,
-`operations/object/hierarchy.rs`); what selects many objects at once leaves those hidden or
-locked by their collections (`ops::selectable`):
+`operations/object/hierarchy.rs`, `operations/object/origin.rs`); what selects many objects at
+once leaves those hidden or locked by their collections (`ops::selectable`):
 
 | Key | Action | Does |
 |---|---|---|
@@ -260,6 +261,8 @@ locked by their collections (`ops::selectable`):
 | Ctrl+Alt+G | Ungroup | the members of the selected groups in their place, selected in their stead (`koebi_doc::ops::ungroup`) |
 | Ctrl+P | Parent to Active | the other selected objects parented to the active one, each keeping its place and its own location, rotation and scale (`koebi_doc::ops::parent`) |
 | Alt+P | Clear Parent ▸ | *Clear Parent*, *Clear and Keep Transformation*, *Clear Parent Inverse* for the selected objects that have a parent (`koebi_doc::ops::clear_parent`) |
+| (context menu) | Set Origin ▸ | *Origin to Geometry*, *Geometry to Origin*, *Origin to 2D Cursor* for the selected paths and groups (`koebi_doc::ops::set_origin`, below) |
+| Ctrl+A | Apply ▸ | *Location*, *Rotation*, *Scale*, *All Transforms* baked into the selected paths and groups (`koebi_doc::ops::apply_transform`, below) |
 
 **Copies** (`koebi_doc::ops::copies`) come with the nodes that draw them: geometry, paints, and
 for a group every member; links among them are their own, so that a child copied with its parent
@@ -286,6 +289,20 @@ members shows (an instance of the group holding it) or under one of them (throug
 the group it goes in), a parent lying under its child, as under a parent or a group, or showing
 it. Parent to Active parents the others still, and says how many it could not. Ungrouping selects
 the members Select All would take: neither hidden nor locked.
+
+**Origins and Apply** leave each object where it looks, Blender's way, each a step for all the
+selected paths and groups. *Origin to Geometry* and *Origin to 2D Cursor* move the origin alone:
+the object's location changes, what it holds moves the other way, its children stay. The center
+of a path is that of its outline, strokes left out, a group's that of what its members show.
+*Geometry to Origin* moves what the object holds onto its origin, its children staying. *Apply*
+bakes the location, the rotation, the scale or all three into what the object holds and resets
+them: a path's points take it exactly, as a rectangle, an ellipse or a polygon do when they stay
+one (a rectangle along its axes, a polygon turned and scaled evenly); what they cannot take goes
+through one *Transform Geometry* node. A group passes it to its members without a parent of their
+own. Strokes in document units that the object alone uses scale with it (their width, taper,
+dashes and the lengths of their marks), so that they look as thick; those in the view's pixels
+keep their width anyway. Patterns and instanced fills pinned to the object are not compensated.
+An object a scale of zero flattens is left as it was, and the Info editor says how many.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,

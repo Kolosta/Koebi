@@ -34,6 +34,7 @@ use super::zone::ZoneTool;
 use super::{Chosen, PLACE_CURSOR, Shown, Style, View, around};
 use crate::operations::object::copies::{COPY, CUT, DUPLICATE, PASTE};
 use crate::operations::object::hierarchy::{GROUP, PARENT, UNGROUP};
+use crate::operations::object::origin::SET_ORIGIN;
 use crate::operations::object::{
     DELETE, DESELECT_ALL, JOIN, SELECT_ALL, SELECT_GROUPED, SELECT_INVERT,
 };
@@ -60,7 +61,7 @@ enum Entry {
 }
 
 /// The Object menu: Object mode, something selected.
-static OBJECT: [Entry; 24] = [
+static OBJECT: [Entry; 25] = [
     Entry::Title(n_!("Object")),
     Entry::Add,
     Entry::Separator,
@@ -77,6 +78,7 @@ static OBJECT: [Entry; 24] = [
     Entry::Operation(&GROUP),
     Entry::Operation(&UNGROUP),
     Entry::Menu(&PARENT),
+    Entry::Menu(&SET_ORIGIN),
     Entry::Separator,
     Entry::Operation(&JOIN),
     Entry::Operation(&DELETE),

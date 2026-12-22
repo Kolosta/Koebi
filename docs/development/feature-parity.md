@@ -59,7 +59,7 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Group (objects of any stack, origin at the center of their bounds), Ungroup | Ctrl+G, Ctrl+Alt+G | 2 |
 | Parent to Active, Clear Parent (Clear, Clear and Keep Transformation, Clear Parent Inverse); cycles refused | Ctrl+P, Alt+P | 2 |
 | Snap pie: Selection to Cursor, to Active, to Grid; Cursor to Active, to Selected, to World Origin, to Page Origin, to Grid | Shift+S | 2 |
-| Set Origin: Origin to Geometry, Geometry to Origin, Origin to 2D Cursor; Apply Scale | | 2 |
+| Set Origin: Origin to Geometry, Geometry to Origin, Origin to 2D Cursor; Apply Location, Rotation, Scale, All Transforms, strokes as thick | RMB, Ctrl+A | 2 |
 | Copy, Cut, Paste objects, on any page and in another document | Ctrl+C, Ctrl+X, Ctrl+V | 2 |
 | Context menus: Object, Vertex, Viewport (Add ▸, Select All, Deselect All, 2D Cursor to Origin / to Selection), driven by the selection | RMB | 2 |
 | Object eyedropper for pickers in property editors | | 2 |
