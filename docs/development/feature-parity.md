@@ -62,7 +62,6 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Set Origin: Origin to Geometry, Geometry to Origin, Origin to 2D Cursor; Apply Location, Rotation, Scale, All Transforms, strokes as thick | RMB, Ctrl+A | 2 |
 | Copy, Cut, Paste objects, on any page and in another document | Ctrl+C, Ctrl+X, Ctrl+V | 2 |
 | Context menus: Object, Vertex, Viewport (Add ▸, Select All, Deselect All, 2D Cursor to Origin / to Selection), driven by the selection | RMB | 2 |
-| Object eyedropper for pickers in property editors | | 2 |
 
 ### Edit mode
 
@@ -153,7 +152,7 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Modifiers: Add Modifier; panels with enabled, close, drag to reorder; Array (transform, line, circle), Along Path (content, distribution, placement), Boolean (operation, operand) | 3 |
 | Document: unit system, color mode, print technique | 3 |
 | Color rows: picker with original and current, over white and black, RGBA, HSVA, CMYK, hex, document swatches | 3 |
-| Object pickers with search and eyedropper | 3 |
+| Object pickers with search and eyedropper, a pick operation working in any Viewport or Outliner and in any window (ADR 0032), built with the first picker that uses it | 3 |
 | Fill and Stroke editors (the same panels for the selection, or the defaults with nothing selected), Strokes & Fills editor (paint order) | 3 |
 | Gradients, image paints | L |
 | Palette (swatches with CMYK, spot inks, print order, overprint) and Colour Usage editors | L |
