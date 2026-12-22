@@ -565,6 +565,27 @@ fn the_keyboard_scrolls_to_the_active_row() {
     assert_eq!(harness.list.scroll().offset().y, 40.0);
 }
 
+#[test]
+fn a_row_asked_for_scrolls_to_the_middle_as_far_as_the_list_scrolls() {
+    // Seven rows, 140 high, in a view 100 high: the list scrolls 40 at most.
+    let mut harness = Harness::with_height(ListOptions::TREE, 100.0);
+    let mut centered = |id: u64| {
+        harness.list.center(id);
+        harness.frame();
+        harness.list.scroll().offset().y
+    };
+    // The fourth row's middle, 70 down, in the view's middle, 50 down.
+    assert_eq!(centered(4), 20.0);
+    assert_eq!(centered(7), 40.0);
+    assert_eq!(centered(1), 0.0);
+    // A row inside a folded one does not show: the list stays where it was.
+    harness.list.set_folded(3, true);
+    harness.settle();
+    harness.list.center(4);
+    harness.frame();
+    assert_eq!(harness.list.scroll().offset().y, 0.0);
+}
+
 /// Where rows dragged in `state` would go for the pointer at `at` in the content.
 fn target(state: &ListState, options: &ListOptions, rules: &Rules, at: Vec2) -> Option<DropPlace> {
     let metrics = Metrics {

@@ -84,6 +84,8 @@ pub struct ListState {
     pub(super) rename_drawn: bool,
     /// The row a rename kept a new name for this frame.
     pub(super) renamed: Option<u64>,
+    /// The row to scroll to the middle of the list when it next lays out.
+    pub(super) centering: Option<u64>,
     /// The layout of this frame (see the `layout` module), its height, and scratch space.
     pub(super) rows: Vec<Row>,
     pub(super) height: f32,
@@ -172,6 +174,12 @@ impl ListState {
     /// Ends the rename in progress without a change.
     pub fn cancel_rename(&mut self) {
         self.renaming = None;
+    }
+
+    /// Scrolls the list to show row `id` in its middle, as far as it scrolls, when it next
+    /// lays out: a row hidden inside a folded one shows only once the application unfolds it.
+    pub fn center(&mut self, id: u64) {
+        self.centering = Some(id);
     }
 
     /// The rows of the drag in progress, or of the last drop, in display order: a dragged
@@ -389,6 +397,20 @@ impl ListState {
     fn active_row(&self) -> Option<Row> {
         let id = self.active?;
         self.visible().find(|row| row.id == id).copied()
+    }
+
+    /// Scrolls row `centering` asked for to the middle of a view `view_height` high.
+    pub(super) fn center_asked(&mut self, row_height: f32, view_height: f32) {
+        let Some(id) = self.centering.take() else {
+            return;
+        };
+        let Some(top) = self.visible().find(|row| row.id == id).map(|row| row.top) else {
+            return;
+        };
+        let overflow = (self.height - view_height).max(0.0);
+        let y = (top + row_height * 0.5 - view_height * 0.5).clamp(0.0, overflow);
+        let offset = self.scroll.offset();
+        self.scroll.set_offset(Vec2::new(offset.x, y));
     }
 
     /// Scrolls the least that shows the active row in a viewport `view_height` high.

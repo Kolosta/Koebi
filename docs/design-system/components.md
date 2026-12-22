@@ -396,11 +396,22 @@ One component draws every list of the application (outliner, layers, color usage
   (`outliner.tree-line.*`).
 - **Selection** lives in `ListState`, with the folds, the active row and the scroll position:
   a click selects a row and makes it active, Ctrl (Command on Apple platforms) adds or removes
-  one, Shift selects the visible rows from the last row clicked, and a click on the empty
-  space clears the selection. Double clicks and secondary presses come back in the
-  `ListResponse` (`double_clicked`, `context_menu`). Over the list, the keyboard walks the
-  rows: `list.next`, `list.previous`, `list.extend-next`, `list.extend-previous`,
-  `list.unfold`, `list.fold` and `list.select-all` (arrows, Shift and arrows, Ctrl+A).
+  one, Shift selects the visible rows from the last row clicked, Alt adds one and leaves the
+  active row, and a click on the empty space clears the selection. Double clicks and secondary
+  presses come back in the `ListResponse` (`double_clicked`, `context_menu`); a secondary
+  press selects its row unless `ListOptions::secondary_selects` is off (the Outliner's right
+  click leaves the selection). Over the list, the keyboard walks the rows: `list.next`,
+  `list.previous`, `list.extend-next`, `list.extend-previous`, `list.unfold`, `list.fold` and
+  `list.select-all` (arrows, Shift and arrows, Ctrl+A). `ListState::center` scrolls a row to
+  the middle.
+- **Renaming**: `ListState::rename(id, text)` puts a text field over the row's label, its text
+  all selected; Enter gives `ListResponse::renamed`, and the application reads the name in
+  `ListState::rename_text`; Escape ends it without one. A row folded out of sight keeps what
+  was typed; a row gone for good ends its rename.
+- **Dimmed rows and dots**: `ListItem::with_dimmed` fades a row's label, icon and count
+  (`list-row.dimmed.opacity`), for what is hidden. With `ListOptions::dots`, a column before
+  the rows (`list-row.dot.slot`) holds a dot on the rows `ListItem::with_dot` marks
+  (`list-row.dot.*`): the Outliner's active object.
 - **Drag and drop**: past `semantic.input.drag-threshold`, a press drags its row, or the
   topmost rows of the selection when the row was selected; the selection itself does not
   change. Where the pointer is in a row picks before it (top quarter), into it (middle half)

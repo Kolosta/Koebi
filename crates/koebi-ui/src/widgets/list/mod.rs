@@ -589,6 +589,7 @@ impl Ui<'_> {
             // A fold is opening or closing: the next frame continues it.
             self.request_redraw_after(Duration::from_millis(16));
         }
+        state.center_asked(row_height, rect.height());
         let viewport = rect;
         let metrics = Metrics {
             row_height,
