@@ -3,7 +3,8 @@
 //! closed lines.
 
 use super::*;
-use crate::marks::{Distribute, MarkPhase, StrokeMark};
+use crate::instanced::StampMode;
+use crate::marks::{Distribute, GapCap, MarkPhase, StrokeMark};
 
 fn straight(length: f64) -> Contours {
     let mut contours = Contours::default();

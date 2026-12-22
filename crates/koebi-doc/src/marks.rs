@@ -15,6 +15,7 @@
 //!   on a chord or following the line, on the side asked.
 //!
 //! This module holds the model: what the settings say, how their lengths scale and convert.
+//! [`decorate()`] works out where their objects land.
 //! Sizes and offsets are shares of the stroke's width unless told in document units. [`edit`]
 //! names an object's place in a mark, to change it there.
 
@@ -25,7 +26,7 @@ mod repeat;
 pub use decorate::{Decorations, decorate, mirrored};
 
 use koebi_core::LinearRgba;
-use koebi_geom::{Contour, DashAnchor, DashCenter, Dashes};
+use koebi_geom::{DashAnchor, DashCenter, Dashes};
 
 use crate::instanced::StampMode;
 use crate::value::BlendMode;
@@ -366,26 +367,6 @@ impl StrokeMark {
         }
         if first != percent {
             self.offset *= factor(percent, width);
-        }
-    }
-
-    /// Whether each of its objects shows mirrored on `contour`, its subpath in its object's
-    /// space ([`mirrored`]), pushed on `out` depth first: an object, then the objects at its
-    /// gap's ends. Each is read at the mark's place: an object shifted along the line, or at a
-    /// gap's end, is told apart only on the inside or the outside of an open subpath, and only
-    /// past where its bend changes side.
-    pub fn mirrored(&self, contour: &Contour, out: &mut Vec<bool>) {
-        /// `object` on `side` unless it has its own, at `at`, then its gap's ends.
-        fn push(object: &MarkObject, side: MarkSide, line: (&Contour, f64), out: &mut Vec<bool>) {
-            let side = object.side.map_or(side, |(side, _)| side);
-            out.push(mirrored(line.0, line.1, side));
-            for end in object.gap_objects.iter().flatten() {
-                push(end, side, line, out);
-            }
-        }
-        let at = self.at.clamp(0.0, 1.0) * contour.length();
-        for object in &self.objects {
-            push(object, self.side, (contour, at), out);
         }
     }
 }
