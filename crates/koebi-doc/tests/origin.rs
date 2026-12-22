@@ -16,7 +16,7 @@ use koebi_doc::{
     Collections, Document, Edit, Graph, NodeId, PatternAnchor, Settings, SocketRef, SocketValue,
     StrokeAlign, StrokeUnits, Value,
 };
-use koebi_geom::{Affine, Anchor, Contours, Dashes, Path, Point, Subpath, Vector};
+use koebi_geom::{Affine, Anchor, Contours, Dashes, Path, Point, Rect, Subpath, Vector};
 
 fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
     ops::set_property(doc, node, index, value).expect("an input of the node");
@@ -84,6 +84,8 @@ fn set_origin(doc: &mut Document, object: NodeId, how: SetOrigin) -> Result<Unke
 struct Look {
     outlines: Vec<Contours>,
     lattices: Vec<Lattice>,
+    /// The regions the patterns fill: motifs whose points lie there are drawn.
+    regions: Vec<Rect>,
 }
 
 fn look(doc: &Document, object: NodeId) -> Look {
@@ -91,6 +93,7 @@ fn look(doc: &Document, object: NodeId) -> Look {
     let mut look = Look {
         outlines: Vec::new(),
         lattices: Vec::new(),
+        regions: Vec::new(),
     };
     for program in evaluator.programs(doc) {
         for step in program.steps() {
@@ -104,8 +107,12 @@ fn look(doc: &Document, object: NodeId) -> Look {
                 Step::Pattern {
                     object: Some(of),
                     lattice,
+                    bounds,
                     ..
-                } if *of == object => look.lattices.push(*lattice),
+                } if *of == object => {
+                    look.lattices.push(*lattice);
+                    look.regions.push(*bounds);
+                }
                 _ => {}
             }
         }
@@ -122,7 +129,7 @@ fn runs_on(a: &Contours, b: &Contours) -> bool {
 }
 
 /// Whether `a` and `b` show the same: their outlines run where each other's do, their lattices
-/// lie and map their motifs alike.
+/// lie and map their motifs alike over the same regions.
 fn same_look(a: &Look, b: &Look) -> bool {
     let near_vector = |a: Vector, b: Vector| (a - b).length() < 1e-9;
     a.outlines.len() == b.outlines.len()
@@ -132,6 +139,11 @@ fn same_look(a: &Look, b: &Look) -> bool {
             .iter()
             .zip(&b.outlines)
             .all(|(a, b)| runs_on(a, b) && runs_on(b, a))
+        && a.regions.len() == b.regions.len()
+        && a.regions
+            .iter()
+            .zip(&b.regions)
+            .all(|(a, b)| near(a.min, b.min) && near(a.max, b.max))
         && a.lattices.iter().zip(&b.lattices).all(|(a, b)| {
             near(a.origin, b.origin)
                 && near_vector(a.a, b.a)
@@ -609,7 +621,7 @@ fn instances_follow_a_moved_origin_and_their_source_is_not_applied() {
 fn patterns_follow_their_object_and_their_motif() {
     let mut doc = Document::new();
     let stack = ops::add_page(&mut doc).expect("a page").stack;
-    let host = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(60.0, 40.0))).unwrap();
+    let host = ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(40.0, 15.0))).unwrap();
     let motif = ops::add_shape(&mut doc, stack, Shape::Path(triangle())).unwrap();
     let pattern = ops::add_pattern_fill(&mut doc, host, motif).expect("a pattern");
     set(
@@ -625,15 +637,27 @@ fn patterns_follow_their_object_and_their_motif() {
         Value::Float(0.5),
     );
     place(&mut doc, host, (100.0, 80.0), 0.4, (2.0, 2.0));
-    // Pinned to the object: its lattice takes a move, a turn and an even scale exactly.
+    // Pinned to the object: its lattice takes a move and an even scale exactly, and the region
+    // it fills with them.
     let looks = look(&doc, host);
     set_origin(&mut doc, host, SetOrigin::ToPoint(Point::new(90.0, 70.0))).expect("set");
     assert!(same_look(&look(&doc, host), &looks));
-    for what in [Apply::Rotation, Apply::All] {
-        let unkept = ops::apply_transform(&mut doc, host, what).expect("applied");
-        assert_eq!(unkept, Unkept::default());
-        assert!(same_look(&look(&doc, host), &looks), "{what:?}");
-    }
+    let unkept = ops::apply_transform(&mut doc, host, Apply::Scale).expect("applied");
+    assert_eq!(unkept, Unkept::default());
+    assert!(same_look(&look(&doc, host), &looks));
+    // A turn too, but the bounds of the turned ellipse are not the turned bounds: the region,
+    // and the motifs drawn, change (#312).
+    let unkept = ops::apply_transform(&mut doc, host, Apply::Rotation).expect("applied");
+    assert_eq!(unkept, Unkept { paints: 1 });
+    let turned = look(&doc, host);
+    assert!(same_look(
+        &Look {
+            regions: looks.regions.clone(),
+            ..turned
+        },
+        &looks
+    ));
+    assert!(!same_look(&look(&doc, host), &looks));
     // Its motif's origin moved: each motif still lies where it did, the lattice moved for it.
     let lattice = |doc: &Document| look(doc, host).lattices[0];
     let first = |lattice: Lattice, center: Point| {

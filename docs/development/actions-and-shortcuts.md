@@ -310,8 +310,10 @@ What cannot follow is said in the Info editor, as a warning when it leaves every
 was. An object stays as it was when a scale of zero flattens it, when links drive its location,
 rotation or scale, or, for *Apply*, when instances or patterns show it (Blender refuses to apply
 to data others use). An object changes, and is counted, when strokes or patterns other objects
-share or links drive keep their own lengths, or when instanced fills pinned to it are laid out
-anew from its origin.
+share or links drive keep their own lengths, when instanced fills pinned to it are laid out
+anew from its origin, or when *Apply* turns it: patterns and instanced fills fill the bounds of
+its own geometry, which a turn changes. The patterns showing an object keep each motif where it
+lay when its origin moves, though motifs may come or go at the edges of their regions.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,

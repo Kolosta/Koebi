@@ -125,7 +125,7 @@ fn what_could_not_follow_is_said_and_a_selection_left_whole_is_warned_of() {
     );
     select(&mut session, &[a, b]);
     let changed = "1 object's strokes or fills changed: others share them, links drive them, \
-        or they are laid out from its origin.";
+        or they are laid out anew.";
     assert_eq!(
         run(APPLY_SCALE.id, &mut session),
         Some(Outcome::Done(Some(format!("{shared} {changed}"))))

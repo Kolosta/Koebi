@@ -3030,12 +3030,11 @@ msgstr[0] "{count} 個のオブジェクトはそのままです：リンクが�
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
 "{count} object's strokes or fills changed: others share them, "
-"links drive them, or they are laid out from its origin."
+"links drive them, or they are laid out anew."
 msgid_plural ""
 "{count} objects' strokes or fills changed: others share them, "
-"links drive them, or they are laid out from their origins."
-msgstr[0] ""
-"{count} 個のオブジェクトの線や塗りが変わりました：ほかと共有されているか、リンクで制御されているか、原点を基準に配置されています。"
+"links drive them, or they are laid out anew."
+msgstr[0] "{count} 個のオブジェクトの線や塗りが変わりました：ほかと共有されているか、リンクで制御されているか、配置し直されています。"
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
@@ -5558,6 +5557,15 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "{count} object's strokes or fills changed: others share them, "
+#~ "links drive them, or they are laid out from its origin."
+#~ msgid_plural ""
+#~ "{count} objects' strokes or fills changed: others share them, "
+#~ "links drive them, or they are laid out from their origins."
+#~ msgstr[0] ""
+#~ "{count} 個のオブジェクトの線や塗りが変わりました：ほかと共有されているか、リンクで制御されているか、原点を基準に配置されています。"
 
 #~ msgid "Not grouped: the group would lie in what one of the objects shows."
 #~ msgstr "グループ化しませんでした：グループが、オブジェクトの一つが表示するものの中に入ってしまいます。"

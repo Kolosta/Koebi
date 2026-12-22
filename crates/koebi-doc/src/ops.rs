@@ -1738,7 +1738,8 @@ pub enum Apply {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Unkept {
     /// The object's paints that could not follow: strokes or patterns that other objects share
-    /// or that links drive, instanced fills laid out anew from its origin.
+    /// or that links drive; instanced fills laid out anew from its origin; patterns and instanced
+    /// fills that a turn or a skew lays out anew, as the bounds they fill change.
     pub paints: usize,
 }
 
@@ -1757,7 +1758,8 @@ pub struct Unkept {
 ///   areas), their widths, tapers, dashes, repeats and marks ([`StrokeSettings::scaled`]), so
 ///   that they stay as thick; patterns pinned to the object take the bake into their lattices.
 ///   Under a scale that is not uniform, neither can stay exactly as drawn, stretched. Instanced
-///   fills pinned to the object are laid out anew.
+///   fills pinned to the object are laid out anew, and so are patterns and instanced fills under
+///   a turn: they fill the bounds of the object's own geometry, which a turn changes.
 /// - **A group** bakes into its members that follow it.
 ///
 /// # Errors
@@ -1834,9 +1836,11 @@ impl SetOrigin {
 /// it: one for many objects evaluates the document once.
 ///
 /// Moving the origin keeps the object and its children where they lie, and the instances and
-/// patterns that show it, as Blender moves the other users of shared data. Moving the geometry
-/// moves the object alone, and what shows it. Nothing changes, and no step is made, when the
-/// object shows nothing to center or the origin lies there already.
+/// patterns that show it, as Blender moves the other users of shared data: each motif stays
+/// where it lay, though at the edges of a pattern's region, which the motifs' points decide,
+/// some may come or go. Moving the geometry moves the object alone, and what shows it. Nothing
+/// changes, and no step is made, when the object shows nothing to center or the origin lies
+/// there already.
 ///
 /// # Errors
 ///
@@ -2174,12 +2178,17 @@ fn bake_into(doc: &mut Document, node: NodeId, baked: Affine) -> Result<bool, Op
 /// Makes path object `object`'s paints follow `baked`, which moved its geometry in its own
 /// space: strokes measured in document units scale their lengths by its mean scale
 /// ([`scale_stroke`]), patterns pinned to it take it into their lattices ([`follow_lattice`]).
-/// Counts those that cannot: instanced fills pinned to it among them, laid out anew from its
-/// origin.
+/// Counts those that cannot: instanced fills pinned to it, laid out anew from its origin; and
+/// under a bake that turns or skews, every pattern and instanced fill, as they fill the bounds
+/// of the object's own geometry, which then change.
 fn follow_paints(doc: &mut Document, object: NodeId, baked: Affine) -> Result<Unkept, OpError> {
     let factor = baked.determinant().abs().sqrt();
     let axis = baked.apply_vector(Vector::new(1.0, 0.0));
     let turn = axis.y.atan2(axis.x);
+    // Along the axes, the bounds of what the bake moves are the bounds it moves.
+    let [xx, xy, yx, yy, ..] = baked.coefficients;
+    let reach = xx.abs().max(yy.abs());
+    let bounds_kept = xy.abs().max(yx.abs()) <= 1e-12 * reach;
     let graph = doc.graph();
     let mut paints: Vec<NodeId> = graph
         .links_into(SocketRef::new(object, path_object::PAINTS.index()))
@@ -2195,9 +2204,9 @@ fn follow_paints(doc: &mut Document, object: NodeId, baked: Affine) -> Result<Un
         let followed = if is_kind(graph, paint, stroke::KIND.id) {
             (factor - 1.0).abs() <= 1e-12 || scale_stroke(doc, paint, factor)?
         } else if is_kind(graph, paint, pattern_fill::KIND.id) {
-            follow_lattice(doc, paint, baked, factor, turn)?
+            follow_lattice(doc, paint, baked, factor, turn)? && bounds_kept
         } else if is_kind(graph, paint, instanced_fill::KIND.id) {
-            pinned_to_document(graph, paint, instanced_fill::ANCHOR.index())
+            pinned_to_document(graph, paint, instanced_fill::ANCHOR.index()) && bounds_kept
         } else {
             true
         };

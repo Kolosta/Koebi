@@ -295,8 +295,8 @@ impl Left {
             (
                 self.unkept,
                 trn(
-                    "{count} object's strokes or fills changed: others share them, links drive them, or they are laid out from its origin.",
-                    "{count} objects' strokes or fills changed: others share them, links drive them, or they are laid out from their origins.",
+                    "{count} object's strokes or fills changed: others share them, links drive them, or they are laid out anew.",
+                    "{count} objects' strokes or fills changed: others share them, links drive them, or they are laid out anew.",
                     self.unkept,
                 ),
             ),

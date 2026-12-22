@@ -3035,10 +3035,10 @@ msgstr[1] ""
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
 "{count} object's strokes or fills changed: others share them, "
-"links drive them, or they are laid out from its origin."
+"links drive them, or they are laid out anew."
 msgid_plural ""
 "{count} objects' strokes or fills changed: others share them, "
-"links drive them, or they are laid out from their origins."
+"links drive them, or they are laid out anew."
 msgstr[0] ""
 msgstr[1] ""
 
