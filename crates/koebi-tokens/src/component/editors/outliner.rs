@@ -96,6 +96,7 @@ koebi_design::tokens! {
     /// Outliner: color of a collection tagged pink.
     OUTLINER_COLLECTION_PINK = "outliner.collection.pink": Color ->
         semantic::TEXT_COLOR_MAGENTA_DEFAULT;
-    /// Outliner: color of a collection tagged brown, Blender's brown.
-    OUTLINER_COLLECTION_BROWN = "outliner.collection.brown": Color = hex("#A87A5A");
+    /// Outliner: color of a collection tagged brown.
+    OUTLINER_COLLECTION_BROWN = "outliner.collection.brown": Color ->
+        semantic::TEXT_COLOR_BROWN_DEFAULT;
 }

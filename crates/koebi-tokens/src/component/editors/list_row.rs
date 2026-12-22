@@ -79,5 +79,6 @@ koebi_design::tokens! {
     LIST_ROW_DOT_SIZE_DEFAULT = "list-row.dot.size.default": Dimension =
         px(5.0), range(2.0, 16.0);
     /// List row: color of a row's dot: the active object's, as its contour in the viewports.
-    LIST_ROW_DOT_COLOR_DEFAULT = "list-row.dot.color.default": Color = hex("#FFAA40");
+    LIST_ROW_DOT_COLOR_DEFAULT = "list-row.dot.color.default": Color ->
+        VIEWPORT_SELECTION_ACTIVE;
 }
