@@ -1,5 +1,6 @@
-//! Drawing a list: rows with their zebra and state backgrounds, lines, fold arrows, marks,
-//! labels and counts; the drop preview; the dragged rows' label near the pointer.
+//! Drawing a list: rows with their zebra and state backgrounds, dots, lines, fold arrows,
+//! marks, labels and counts, the field of a row being renamed; the drop preview; the dragged
+//! rows' label near the pointer.
 
 use crate::icon::icon_bounds;
 use core::f32::consts::FRAC_PI_2;
@@ -12,12 +13,13 @@ use super::layout::{Preview, Row, decimal};
 use super::state::ListState;
 use super::{
     BACKGROUND, FOLDS, ItemMark, ListContextMenu, ListDelegate, ListItem, ListOptions,
-    ListResponse, ListSelection, ListStyle, Metrics, ROWS, TreeGuide, primary_held,
+    ListResponse, ListSelection, ListStyle, Metrics, RENAME, ROWS, TreeGuide, primary_held,
 };
 use crate::id::WidgetId;
 use crate::input::PointerButton;
 use crate::text::Align;
 use crate::ui::Ui;
+use crate::widgets::text_field::{EditEnd, TextField};
 
 /// The deepest level whose line keeps the look its parent asks for; deeper ones are plain.
 const MAX_GUIDES: usize = 32;
@@ -319,16 +321,28 @@ impl Ui<'_> {
             }
         }
 
+        if options.dots && item.dot {
+            let center = Vec2::new(metrics.start - style.dot_slot * 0.5, rect.center().y);
+            let half = Vec2::splat(style.dot_size * 0.5);
+            self.scene.push_rect(
+                &RectPrimitive::new(Rect::from_min_max(center - half, center + half), style.dot)
+                    .with_corner_radius(style.dot_size * 0.5),
+            );
+        }
+
         let moving = state.is_dragging()
             && state
                 .dragged_ranges
                 .iter()
                 .any(|&(start, end)| (start..end).contains(&row.item));
-        let ink = if moving {
-            fade(style.label, style.drag_opacity)
-        } else {
-            style.label
-        };
+        // What the row shows, faded when it is dragged or dimmed.
+        let opacity = if moving { style.drag_opacity } else { 1.0 }
+            * if item.dimmed {
+                style.dimmed_opacity
+            } else {
+                1.0
+            };
+        let ink = fade(style.label, opacity);
         let icon_size = styles.icon.size;
         let mark_slot = Rect::from_min_max(
             Vec2::new(x, rect.min.y),
@@ -341,13 +355,20 @@ impl Ui<'_> {
                 x += icon_size + style.gap;
             }
             ItemMark::Tinted(icon, color) => {
-                self.icon(icon_bounds(mark_slot, icon_size), icon, color);
+                self.icon(
+                    icon_bounds(mark_slot, icon_size),
+                    icon,
+                    fade(color, opacity),
+                );
                 x += icon_size + style.gap;
             }
             ItemMark::Color(color) => {
                 self.scene.push_rect(
-                    &RectPrimitive::new(icon_bounds(mark_slot, style.swatch_size), color)
-                        .with_corner_radius(style.swatch_radius),
+                    &RectPrimitive::new(
+                        icon_bounds(mark_slot, style.swatch_size),
+                        fade(color, opacity),
+                    )
+                    .with_corner_radius(style.swatch_radius),
                 );
                 x += icon_size + style.gap;
             }
@@ -365,6 +386,22 @@ impl Ui<'_> {
         } else {
             end
         };
+        if let Some((renamed, started)) = state.renaming
+            && renamed == item.id
+            && !row.leaving
+        {
+            self.list_rename(
+                id,
+                state,
+                item.id,
+                started,
+                Rect::from_min_max(
+                    Vec2::new(x, rect.min.y),
+                    Vec2::new(label_end.max(x), rect.max.y),
+                ),
+            );
+            return;
+        }
         let mut digits = [0; 20];
         let count = (options.counts && row.hidden > 0).then(|| decimal(row.hidden, &mut digits));
         let count_width = count.map_or(0.0, |count| self.text_width(count, &styles.text.detail));
@@ -392,9 +429,42 @@ impl Ui<'_> {
                     Vec2::new(start + count_width, rect.max.y),
                 ),
                 &styles.text.detail,
-                style.count,
+                fade(style.count, opacity),
                 Align::Start,
             );
+        }
+    }
+
+    /// The field renaming row `row` over `rect`, where its label lies; its edit `started`
+    /// in an earlier frame. Enter (or a press elsewhere) keeps the text, Escape ends the rename
+    /// without a change.
+    fn list_rename(
+        &mut self,
+        id: WidgetId,
+        state: &mut ListState,
+        row: u64,
+        started: bool,
+        rect: Rect,
+    ) {
+        let field = id.with(RENAME).with(row);
+        if !started {
+            self.edit_text_field(field);
+            state.renaming = Some((row, true));
+        }
+        // The text moves into the field and back: its storage stays the list's.
+        let mut text = core::mem::take(&mut state.rename_text);
+        let edited = TextField::new(field, &mut text).show(self, rect);
+        state.rename_text = text;
+        state.rename_drawn = true;
+        match edited.ended {
+            Some(EditEnd::Confirmed) => {
+                state.renaming = None;
+                state.renamed = Some(row);
+            }
+            Some(EditEnd::Cancelled) => state.renaming = None,
+            // A field that stopped editing without saying how: nothing changes.
+            None if started && !edited.editing => state.renaming = None,
+            None => {}
         }
     }
 

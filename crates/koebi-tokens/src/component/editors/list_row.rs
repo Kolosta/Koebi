@@ -70,4 +70,14 @@ koebi_design::tokens! {
     /// List row: width of that line.
     LIST_ROW_DROP_LINE_WIDTH_DEFAULT = "list-row.drop-line.width.default": Dimension =
         px(2.0), range(1.0, 6.0);
+    /// List row: opacity of a dimmed row's content (an object hidden, or inside what is).
+    LIST_ROW_DIMMED_OPACITY = "list-row.dimmed.opacity": Number -> semantic::OPACITY_DISABLED;
+    /// List row: width of the column of dots before the rows, in lists that mark rows by one.
+    LIST_ROW_DOT_SLOT_DEFAULT = "list-row.dot.slot.default": Dimension =
+        px(10.0), range(4.0, 32.0);
+    /// List row: diameter of a row's dot.
+    LIST_ROW_DOT_SIZE_DEFAULT = "list-row.dot.size.default": Dimension =
+        px(5.0), range(2.0, 16.0);
+    /// List row: color of a row's dot: the active object's, as its contour in the viewports.
+    LIST_ROW_DOT_COLOR_DEFAULT = "list-row.dot.color.default": Color = hex("#FFAA40");
 }

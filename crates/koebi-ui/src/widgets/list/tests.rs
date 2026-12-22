@@ -804,3 +804,109 @@ fn folds_open_along_the_curve_of_their_token() {
     // Linear: a quarter of the time, a quarter of the way.
     assert!((row_of(&state, 3).openness - 0.25).abs() < 1e-3);
 }
+
+#[test]
+fn a_list_may_leave_its_selection_to_a_secondary_press() {
+    let mut harness = Harness::new(ListOptions {
+        secondary_selects: false,
+        ..ListOptions::TREE
+    });
+    harness.click(Harness::row(0));
+    let at = Harness::row(2);
+    harness.input.pointer_moved(at);
+    harness.frame();
+    harness.input.button(PointerButton::Secondary, true, at);
+    let response = harness.frame();
+    // The menu is about the row pressed; the selection stays as it was.
+    assert_eq!(
+        response.context_menu,
+        Some(ListContextMenu { at, row: Some(3) })
+    );
+    assert!(!response.selection_changed);
+    assert_eq!(harness.selected(), [1]);
+    assert_eq!(harness.list.active(), Some(1));
+}
+
+#[test]
+fn alt_adds_a_row_and_leaves_the_active_one() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.click(Harness::row(1));
+    harness.input.set_modifiers(Modifiers::LEFT_ALT);
+    let response = harness.click(Harness::row(5));
+    assert!(response.selection_changed);
+    assert_eq!(harness.selected(), [2, 6]);
+    assert_eq!(harness.list.active(), Some(2));
+    // A Shift range still starts from the row clicked last without Shift.
+    harness.input.set_modifiers(Modifiers::LEFT_SHIFT);
+    harness.click(Harness::row(3));
+    assert_eq!(harness.selected(), [2, 3, 4]);
+}
+
+#[test]
+fn a_rename_keeps_what_was_typed_on_enter_and_nothing_on_escape() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.list.rename(3, "Lights");
+    harness.frame();
+    assert_eq!(harness.list.renaming(), Some(3));
+    // The whole name is selected: typing replaces it.
+    harness.input.typed("Lamps");
+    harness.frame();
+    assert_eq!(harness.list.rename_text(), "Lamps");
+    harness
+        .input
+        .trigger(&crate::widgets::text_field::TEXT_CONFIRM);
+    let response = harness.frame();
+    assert_eq!(response.renamed, Some(3));
+    assert_eq!(harness.list.rename_text(), "Lamps");
+    assert_eq!(harness.list.renaming(), None);
+    assert_eq!(harness.frame().renamed, None);
+    // Escape ends the rename without a name.
+    harness.list.rename(6, "Cube");
+    harness.frame();
+    harness.input.typed("Box");
+    harness.frame();
+    harness
+        .input
+        .trigger(&crate::widgets::text_field::TEXT_CANCEL);
+    let response = harness.frame();
+    assert_eq!(response.renamed, None);
+    assert_eq!(harness.list.renaming(), None);
+}
+
+#[test]
+fn a_rename_ends_with_its_row_and_a_row_out_of_sight_keeps_its_text() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.list.rename(4, "Sun");
+    harness.frame();
+    harness.input.typed("Moon");
+    harness.frame();
+    // Folded away, the row no longer shows: what was typed stays, as a field no longer shown.
+    harness.list.set_folded(3, true);
+    let response = harness.frame();
+    assert_eq!(response.renamed, Some(4));
+    assert_eq!(harness.list.rename_text(), "Moon");
+    // A row that went away for good ends its rename.
+    harness.list.rename(7, "Notes");
+    harness.list.retain(|id| id != 7);
+    assert_eq!(harness.list.renaming(), None);
+}
+
+#[test]
+fn dots_lie_in_a_column_before_the_rows() {
+    let style = crate::test_styles().list;
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.items[1] = harness.items[1].with_dot(true);
+    harness.frame();
+    let without = harness.scene.rect_count();
+    // Without a column for them, dots do not show; with one, the row's dot does.
+    harness.options.dots = true;
+    harness.frame();
+    assert_eq!(harness.scene.rect_count(), without + 1);
+    // The rows' content moves past the column: the fold arrows with it.
+    let shifted = harness.arrow(0, 0) + Vec2::new(style.dot_slot, 0.0);
+    harness.input.pointer_moved(shifted);
+    harness.frame();
+    harness.input.primary_button(true, shifted);
+    harness.frame();
+    assert!(harness.list.is_folded(1));
+}

@@ -76,6 +76,14 @@ pub struct ListState {
     pub(super) dragged_ranges: Vec<(usize, usize)>,
     /// The last click, for double clicks.
     pub(super) last_click: Option<(u64, Duration)>,
+    /// The row being renamed, and whether its field has started editing.
+    pub(super) renaming: Option<(u64, bool)>,
+    /// The text of the rename in progress, or of the last one: its storage stays.
+    pub(super) rename_text: String,
+    /// Whether the field of the rename in progress was drawn this frame.
+    pub(super) rename_drawn: bool,
+    /// The row a rename kept a new name for this frame.
+    pub(super) renamed: Option<u64>,
     /// The layout of this frame (see the `layout` module), its height, and scratch space.
     pub(super) rows: Vec<Row>,
     pub(super) height: f32,
@@ -143,6 +151,29 @@ impl ListState {
         self.active = id;
     }
 
+    /// Renames row `id`: a text field over its label, starting with `text` all selected, until
+    /// Enter keeps it ([`ListResponse::renamed`](super::ListResponse::renamed)) or Escape, a
+    /// press elsewhere or the row's leaving ends it without a change.
+    pub fn rename(&mut self, id: u64, text: &str) {
+        text.clone_into(&mut self.rename_text);
+        self.renaming = Some((id, false));
+    }
+
+    /// The row being renamed.
+    pub fn renaming(&self) -> Option<u64> {
+        self.renaming.map(|(id, _)| id)
+    }
+
+    /// The text of the rename in progress, or the name the last one kept.
+    pub fn rename_text(&self) -> &str {
+        &self.rename_text
+    }
+
+    /// Ends the rename in progress without a change.
+    pub fn cancel_rename(&mut self) {
+        self.renaming = None;
+    }
+
     /// The rows of the drag in progress, or of the last drop, in display order: a dragged
     /// selection lists its topmost rows (their children move with them).
     pub fn dragged(&self) -> &[u64] {
@@ -169,6 +200,9 @@ impl ListState {
             if row.is_some_and(|id| !keep(id)) {
                 *row = None;
             }
+        }
+        if self.renaming.is_some_and(|(id, _)| !keep(id)) {
+            self.renaming = None;
         }
     }
 
@@ -240,6 +274,12 @@ impl ListState {
         }
         self.anchor = Some(id);
         true
+    }
+
+    /// Adds `id` to the selection, the active row staying (Alt+click). Returns whether it was
+    /// not selected.
+    pub(super) fn add(&mut self, id: u64) -> bool {
+        self.selected.insert(id)
     }
 
     /// Selects the visible rows from the anchor to `to` (added to the selection with `add`)
