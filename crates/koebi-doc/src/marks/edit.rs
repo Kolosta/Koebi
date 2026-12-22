@@ -184,7 +184,7 @@ impl StrokeMark {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{assert_drawn_alike, counted_apart, drawn};
+    use super::super::decorate::tests::{assert_drawn_alike, counted_apart, drawn};
     use super::*;
 
     /// Place `index` among the mark's own objects.
