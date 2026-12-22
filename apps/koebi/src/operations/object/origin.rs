@@ -4,20 +4,24 @@
 //!
 //! - **Set Origin** (its menu, in the canvas's context menu; no key by default) moves the
 //!   origins of the selected objects to the center of their geometry, or to the 2D cursor, the
-//!   objects and their children staying where they lie; or moves their geometry onto their
-//!   origins, their children staying ([`ops::set_origin`]).
+//!   objects, their children and their instances staying where they lie; or moves their
+//!   geometry onto their origins, their children staying ([`ops::set_origin`]).
 //! - **Apply** (Ctrl+A opens its menu) bakes the location, the rotation, the scale or the
-//!   whole transform of the selected objects into what they hold and resets it
+//!   whole transform of the selected objects into what they hold and resets it, a mirror kept
 //!   ([`ops::apply_transform`]): paths and shapes take it exactly where they can, strokes in
-//!   document units stay as thick.
+//!   document units stay as thick, patterns pinned to the objects follow.
 //!
-//! An object a scale of zero flattens is left as it was, and the Info editor says how many.
+//! The Info editor says how many objects were left as they were, and why: a scale of zero
+//! flattens them, instances or patterns show them and would change (Apply), links drive their
+//! transforms; and how many changed but for strokes or fills that could not follow. When every
+//! object was left, it warns.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-node-graph.md
 
 use koebi_core::input::Key;
+use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{group_object, path_object};
-use koebi_doc::ops::{self, Apply, OpError, SetOrigin};
+use koebi_doc::ops::{self, Apply, OpError, SetOrigin, Unkept};
 use koebi_doc::{Mode, NodeId, Session};
 use koebi_i18n::{fill, n_, trn};
 use koebi_input::{ActionDef, Shortcut};
@@ -198,42 +202,115 @@ impl Operation for OriginChange {
             .collect();
         let cursor = session.context().cursor.position;
         let change = self.change;
-        let changed = session.run(self.action.label, |document| {
-            let mut flat = 0_u64;
+        // One evaluation of the document for every center measured.
+        let mut evaluator = Evaluator::new();
+        let left = session.run(self.action.label, |document| {
+            let mut left = Left::default();
             for &object in &objects {
-                let done = match change {
-                    Change::ToGeometry => ops::set_origin(document, object, SetOrigin::ToGeometry),
-                    Change::GeometryToOrigin => {
-                        ops::set_origin(document, object, SetOrigin::GeometryToOrigin)
+                let how = match change {
+                    Change::ToGeometry => SetOrigin::ToGeometry,
+                    Change::GeometryToOrigin => SetOrigin::GeometryToOrigin,
+                    Change::ToCursor => SetOrigin::ToPoint(cursor),
+                    Change::Apply(what) => {
+                        left.count(ops::apply_transform(document, object, what))?;
+                        continue;
                     }
-                    Change::ToCursor => {
-                        ops::set_origin(document, object, SetOrigin::ToPoint(cursor))
-                    }
-                    Change::Apply(what) => ops::apply_transform(document, object, what),
                 };
-                match done {
-                    Ok(()) => {}
-                    // Nothing changed of it: the others still are.
-                    Err(OpError::Degenerate) => flat += 1,
-                    Err(error) => return Err(error),
-                }
+                left.count(ops::set_origin(document, &mut evaluator, object, how))?;
             }
-            Ok(flat)
+            Ok::<_, OpError>(left)
         });
-        match changed {
-            Ok(0) => Outcome::Done(None),
-            Ok(flat) => {
-                let text = trn(
-                    "{count} object was left as it was: a scale of zero flattens it.",
-                    "{count} objects were left as they were: a scale of zero flattens them.",
-                    flat,
-                );
-                Outcome::Done(Some(fill(text, &[("count", &flat)])))
-            }
+        match left {
+            Ok(left) => left.outcome(),
             Err(error) => {
                 koebi_core::warn!("the objects' origins or transforms did not change: {error:?}");
                 Outcome::Nothing
             }
+        }
+    }
+}
+
+/// What an operation on origins and applied transforms did with the selected objects, counted
+/// for the Info editor.
+#[derive(Clone, Copy, Debug, Default)]
+struct Left {
+    /// The objects it changed, or found nothing to change of.
+    done: u64,
+    /// Those of them whose strokes or fills could not follow.
+    unkept: u64,
+    /// The objects left as they were: a scale of zero flattens them.
+    flat: u64,
+    /// Left as they were: instances or patterns show them, and could not follow.
+    shared: u64,
+    /// Left as they were: links drive their transforms.
+    driven: u64,
+}
+
+impl Left {
+    /// Counts what became of one object; an error that leaves no object as it was ends the
+    /// operation.
+    fn count(&mut self, done: Result<Unkept, OpError>) -> Result<(), OpError> {
+        match done {
+            Ok(unkept) => {
+                self.done += 1;
+                self.unkept += u64::from(unkept.paints > 0);
+            }
+            // Nothing changed of it: the others still do.
+            Err(OpError::Degenerate) => self.flat += 1,
+            Err(OpError::Shared) => self.shared += 1,
+            Err(OpError::Driven) => self.driven += 1,
+            Err(error) => return Err(error),
+        }
+        Ok(())
+    }
+
+    /// What the Info editor says: nothing when every object was done in full, a warning when
+    /// none was.
+    fn outcome(self) -> Outcome {
+        let said: Vec<String> = [
+            (
+                self.flat,
+                trn(
+                    "{count} object was left as it was: a scale of zero flattens it.",
+                    "{count} objects were left as they were: a scale of zero flattens them.",
+                    self.flat,
+                ),
+            ),
+            (
+                self.shared,
+                trn(
+                    "{count} object was left as it was: instances or patterns show it, and would change.",
+                    "{count} objects were left as they were: instances or patterns show them, and would change.",
+                    self.shared,
+                ),
+            ),
+            (
+                self.driven,
+                trn(
+                    "{count} object was left as it was: links drive its transform.",
+                    "{count} objects were left as they were: links drive their transforms.",
+                    self.driven,
+                ),
+            ),
+            (
+                self.unkept,
+                trn(
+                    "{count} object's strokes or fills changed: others share them, links drive them, or they are laid out from its origin.",
+                    "{count} objects' strokes or fills changed: others share them, links drive them, or they are laid out from their origins.",
+                    self.unkept,
+                ),
+            ),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, text)| fill(text, &[("count", &count)]))
+        .collect();
+        if said.is_empty() {
+            Outcome::Done(None)
+        } else if self.done == 0 {
+            Outcome::Refused(said.join(" "))
+        } else {
+            Outcome::Done(Some(said.join(" ")))
         }
     }
 }

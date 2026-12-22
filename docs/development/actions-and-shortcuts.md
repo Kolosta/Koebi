@@ -291,18 +291,27 @@ it. Parent to Active parents the others still, and says how many it could not. U
 the members Select All would take: neither hidden nor locked.
 
 **Origins and Apply** leave each object where it looks, Blender's way, each a step for all the
-selected paths and groups. *Origin to Geometry* and *Origin to 2D Cursor* move the origin alone:
-the object's location changes, what it holds moves the other way, its children stay. The center
-of a path is that of its outline, strokes left out, a group's that of what its members show.
-*Geometry to Origin* moves what the object holds onto its origin, its children staying. *Apply*
-bakes the location, the rotation, the scale or all three into what the object holds and resets
-them: a path's points take it exactly, as a rectangle, an ellipse or a polygon do when they stay
-one (a rectangle along its axes, a polygon turned and scaled evenly); what they cannot take goes
-through one *Transform Geometry* node. A group passes it to its members without a parent of their
-own. Strokes in document units that the object alone uses scale with it (their width, taper,
-dashes and the lengths of their marks), so that they look as thick; those in the view's pixels
-keep their width anyway. Patterns and instanced fills pinned to the object are not compensated.
-An object a scale of zero flattens is left as it was, and the Info editor says how many.
+selected paths and groups; nothing to do makes no step. *Origin to Geometry* and *Origin to 2D
+Cursor* move the origin alone: the object's location changes, what it holds moves the other
+way, and its children, its instances and the patterns showing it stay where they lie. The
+center of a path is that of its outline, strokes left out, a group's that of what its members
+show. *Geometry to Origin* moves what the object holds onto its origin, its children staying,
+and what shows it with it. *Apply* bakes the location, the rotation, the scale or all three into
+what the object holds and resets them, a mirror excepted: a scale of -1 stays on its axis, as
+baked it would swap the sides of the strokes and marks. A path's points take the bake exactly,
+as a rectangle, an ellipse or a polygon do when they stay one (a rectangle along its axes, a
+polygon turned and scaled evenly); what they cannot take goes through one *Transform Geometry*
+node. A group passes it to its members without a parent of their own. Strokes in document units
+scale with the object (their width, taper, dashes and the lengths of their marks), so that they
+look as thick, and patterns pinned to it take the bake into their lattices; those in the view's
+pixels or pinned to the document need nothing.
+
+What cannot follow is said in the Info editor, as a warning when it leaves every object as it
+was. An object stays as it was when a scale of zero flattens it, when links drive its location,
+rotation or scale, or, for *Apply*, when instances or patterns show it (Blender refuses to apply
+to data others use). An object changes, and is counted, when strokes or patterns other objects
+share or links drive keep their own lengths, or when instanced fills pinned to it are laid out
+anew from its origin.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,

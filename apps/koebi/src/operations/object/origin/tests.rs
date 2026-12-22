@@ -1,5 +1,6 @@
+use koebi_doc::kinds::{float, stroke};
 use koebi_doc::ops::Shape;
-use koebi_doc::{Document, Selection, Value, transforms};
+use koebi_doc::{Document, Selection, SocketRef, Value, transforms};
 use koebi_geom::{Point, Vector};
 
 use super::*;
@@ -98,6 +99,53 @@ fn an_object_a_scale_of_zero_flattens_is_left_and_said() {
     // The other applied.
     let local = transforms::local(session.document().graph(), a).unwrap();
     assert_eq!(local.location, Vector::ZERO);
+}
+
+#[test]
+fn what_could_not_follow_is_said_and_a_selection_left_whole_is_warned_of() {
+    let (mut session, a, b) = session();
+    let scale = path_object::SCALE.index();
+    session
+        .run("Prepare", |document| {
+            // An instance of `a`: applying its scale would change it.
+            ops::duplicate_linked(document, &[a], Vector::new(0.0, 30.0))?;
+            // A stroke `b` shares with `a`: it cannot follow `b`'s scale.
+            let shared = ops::add_stroke(document, a)?;
+            let out = SocketRef::new(shared, stroke::PAINT.index());
+            document.link(out, SocketRef::new(b, path_object::PAINTS.index()))?;
+            let twice = Value::Vector(Vector::new(2.0, 2.0));
+            ops::set_property(document, b, scale, twice)
+        })
+        .unwrap();
+    select(&mut session, &[a]);
+    let shared = "1 object was left as it was: instances or patterns show it, and would change.";
+    assert_eq!(
+        run(APPLY_SCALE.id, &mut session),
+        Some(Outcome::Refused(shared.to_owned()))
+    );
+    select(&mut session, &[a, b]);
+    let changed = "1 object's strokes or fills changed: others share them, links drive them, \
+        or they are laid out from its origin.";
+    assert_eq!(
+        run(APPLY_SCALE.id, &mut session),
+        Some(Outcome::Done(Some(format!("{shared} {changed}"))))
+    );
+    let local = transforms::local(session.document().graph(), b).unwrap();
+    assert_eq!(local.scale, Vector::new(1.0, 1.0));
+    // Links drive its rotation: left as it was.
+    session
+        .run("Drive", |document| {
+            let number = document.add_node(float::KIND)?;
+            let rotation = SocketRef::new(b, path_object::ROTATION.index());
+            document.link(SocketRef::new(number, 0), rotation)
+        })
+        .unwrap();
+    select(&mut session, &[b]);
+    let driven = "1 object was left as it was: links drive its transform.";
+    assert_eq!(
+        run(APPLY_ROTATION.id, &mut session),
+        Some(Outcome::Refused(driven.to_owned()))
+    );
 }
 
 #[test]

@@ -186,7 +186,7 @@ fn ctrl_a_applies_and_the_context_menu_sets_origins() {
 }
 
 #[test]
-fn steady_frames_with_apply_open_allocate_nothing() {
+fn steady_frames_with_apply_or_set_origin_open_allocate_nothing() {
     let (mut harness, [curve, nurbs, rectangle]) = edited(Vec2::new(800.0, 600.0));
     select(&mut harness, &[rectangle, nurbs, curve]);
     keys_at_the_page(&mut harness, PRIMARY, Key::A);
@@ -197,6 +197,27 @@ fn steady_frames_with_apply_open_allocate_nothing() {
     }
     let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
     assert_eq!(count, 0, "allocations with Apply open");
+    harness.press(Key::Escape);
+    harness.frame();
+    // The Object menu, its Set Origin submenu open.
+    let at = at(&harness, Point::new(150.0, 40.0));
+    click_at(&mut harness, at, MouseButton::Right);
+    assert!(harness.view.context.is_open());
+    for _ in 0..24 {
+        if harness.view.context.highlighted() == Some(SET_ORIGIN) {
+            break;
+        }
+        harness.press(Key::Down);
+        harness.frame();
+    }
+    assert_eq!(harness.view.context.highlighted(), Some(SET_ORIGIN));
+    harness.press(Key::Right);
+    harness.frame();
+    for _ in 0..5 {
+        harness.frame_into(&mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame_into(&mut scene));
+    assert_eq!(count, 0, "allocations with Set Origin open");
 }
 
 #[test]

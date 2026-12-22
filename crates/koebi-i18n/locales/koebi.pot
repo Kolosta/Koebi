@@ -3015,6 +3015,33 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object was left as it was: instances or patterns show "
+"it, and would change."
+msgid_plural ""
+"{count} objects were left as they were: instances or patterns "
+"show them, and would change."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: links drive its transform."
+msgid_plural ""
+"{count} objects were left as they were: links drive their transforms."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object's strokes or fills changed: others share them, "
+"links drive them, or they are laid out from its origin."
+msgid_plural ""
+"{count} objects' strokes or fills changed: others share them, "
+"links drive them, or they are laid out from their origins."
+msgstr[0] ""
+msgstr[1] ""
+
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
 msgstr ""
