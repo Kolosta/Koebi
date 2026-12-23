@@ -135,8 +135,10 @@ struct Moved {
 /// Moves `objects` together to `place`, bottom first in the order given: within their stack or
 /// into another one, a page's or a group's. Their links keep their ids and entries (how they
 /// composite: blend mode, opacity, visibility), and they keep their places in the world; those
-/// with a parent of their own follow it still. Those a group among them holds go with it. A
-/// move that would leave every layer where it lies changes nothing: no undo step.
+/// with a parent of their own follow it still. Those a group among them holds go with it, and
+/// so do the masks one among them holds; the other masks are released first
+/// ([`super::release`]). A move that would leave every layer where it lies changes nothing: no
+/// undo step.
 ///
 /// # Errors
 ///
@@ -151,6 +153,17 @@ pub fn move_to_stack(
     objects: &[NodeId],
     place: StackPlace,
 ) -> Result<(), OpError> {
+    if !super::masks::has_strays(doc, objects) {
+        return move_layers(doc, objects, place);
+    }
+    transaction(doc, "Move in stack", |doc| {
+        super::masks::release_masks(doc, objects)?;
+        move_layers(doc, objects, place)
+    })
+}
+
+/// [`move_to_stack`], once the masks none of the others holds are released.
+fn move_layers(doc: &mut Document, objects: &[NodeId], place: StackPlace) -> Result<(), OpError> {
     let stack = place.stack();
     let graph = doc.graph();
     if graph.node(stack).is_none() {

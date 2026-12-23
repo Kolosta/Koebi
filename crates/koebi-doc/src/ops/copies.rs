@@ -2,8 +2,10 @@
 //! paste.
 //!
 //! - **A copied object** comes with the nodes that draw it: its geometry chain and its paints,
-//!   what it clips and its masks, for a group its stack and every member. What other nodes give those (a color two paints
-//!   share, a size a value drives) is still taken of them.
+//!   what it clips and its masks, for a group its stack and every member. What other nodes give
+//!   those (a color two paints share, a size a value drives) is still taken of them.
+//! - **Beside it**, a copy enters its original's stack just above it; the copy of a mask masks
+//!   the same object, just after it.
 //! - **Links among the copies** are their own: a child copied with its parent follows the copy
 //!   of its parent, an instance copied with its source shows the copy. What they took of an
 //!   object left out, its parent or an instance's source, they still take of it.
@@ -27,12 +29,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use koebi_geom::{Affine, Point, Vector};
 
 use super::{
-    Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, edit_collection,
-    instance_object, is_kind, link_as, merge, page_bounds, page_stack, pages, path_object,
-    place_in, placement, put_at, set_input, stack_entry, transaction, transforms,
+    Document, Edit, Held, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, add,
+    edit_collection, held, instance_object, is_kind, link, link_as, mask_object, masks, merge,
+    page_bounds, page_stack, pages, path_object, place_in, placement, put_at, set_input,
+    stack_entry, transaction, transforms,
 };
 use crate::collection::CollectionId;
 use crate::graph::{Graph, KindRef, Link, Node};
+use crate::kinds::layer_coverage;
 use crate::value::SocketType;
 
 /// How far from what lies under it a copy is put for both to show, in the world.
@@ -48,8 +52,8 @@ pub struct ObjectCopy {
 }
 
 /// Duplicates `objects` (Ctrl+D, Shift+D), `shift` away in the world: each copy enters its
-/// original's stack just above it, and its collections. Those a group among them holds are
-/// copied with it. Returns each of the others with its copy, bottom first.
+/// original's stack just above it, or for a mask the masks of the same object just after it,
+/// and its collections. Those a group among them holds are copied with it. Returns each of the others with its copy, bottom first.
 ///
 /// # Errors
 ///
@@ -131,7 +135,7 @@ pub fn paste_objects(
     let pasted = transaction(doc, "Paste", |doc| {
         let copies = taken.insert(doc, at_home, &|_, top| {
             let entered = taken.entries.get(&top).and_then(|entered| entered.entry);
-            Ok(Entering {
+            Ok(Entering::Stack {
                 stack,
                 position: None,
                 entry: Some(entered.unwrap_or_default()),
@@ -226,12 +230,21 @@ struct Entered {
     entry: Option<MergeEntry>,
 }
 
-/// Where the copy of an object enters a stack, worked out as its link is made.
-struct Entering {
-    stack: NodeId,
-    /// Its place among the stack's layers; `None` on top.
-    position: Option<usize>,
-    entry: Option<MergeEntry>,
+/// Where the copy of an object enters, worked out as its link is made.
+enum Entering {
+    /// A stack.
+    Stack {
+        stack: NodeId,
+        /// Its place among the stack's layers; `None` on top.
+        position: Option<usize>,
+        entry: Option<MergeEntry>,
+    },
+    /// An object's masks, through a Layer coverage of its own.
+    Mask {
+        target: NodeId,
+        /// Its place among the target's masks.
+        position: usize,
+    },
 }
 
 /// A node taken, with its own id.
@@ -423,14 +436,27 @@ impl Copied {
             link_as(doc, id, from, to, None, link.entry)?;
         }
         for (&top, &id) in self.tops.iter().zip(for_tops.iter().flatten()) {
-            let Entering {
-                stack,
-                position,
-                entry,
-            } = enter(doc, top)?;
             let layer = layer_of(doc.graph(), copy_of(&copies, top)?)?;
-            let to = SocketRef::new(stack, merge::LAYERS.index());
-            link_as(doc, id, layer, to, position, entry)?;
+            match enter(doc, top)? {
+                Entering::Stack {
+                    stack,
+                    position,
+                    entry,
+                } => {
+                    let to = SocketRef::new(stack, merge::LAYERS.index());
+                    link_as(doc, id, layer, to, position, entry)?;
+                }
+                Entering::Mask { target, position } => {
+                    let into = placement(doc.graph(), target)
+                        .map(|sockets| SocketRef::new(target, sockets.masks))
+                        .ok_or(OpError::WrongKind(target))?;
+                    let coverage = add(doc, layer_coverage::KIND)?;
+                    let of = SocketRef::new(coverage, layer_coverage::LAYER.index());
+                    link_as(doc, id, layer, of, None, None)?;
+                    let out = SocketRef::new(coverage, layer_coverage::COVERAGE.index());
+                    link(doc, out, into, Some(position), None)?;
+                }
+            }
         }
         Ok(copies)
     }
@@ -463,9 +489,17 @@ impl Copied {
     /// away.
     fn place_above(&self, doc: &mut Document, shift: Vector) -> Result<Vec<ObjectCopy>, OpError> {
         let copies = self.insert(doc, true, &|doc, top| {
+            if let Some(Held::Mask(target)) = held(doc, top) {
+                let graph = doc.graph();
+                let position = masks(doc, target)
+                    .find(|&(_, coverage)| mask_object(doc, coverage) == Some(top))
+                    .and_then(|(link, _)| graph.position_of(link))
+                    .map_or(usize::MAX, |at| at + 1);
+                return Ok(Entering::Mask { target, position });
+            }
             let (entered, stack) = stack_entry(doc, top)?;
             let position = doc.graph().position_of(entered).unwrap_or(0);
-            Ok(Entering {
+            Ok(Entering::Stack {
                 stack,
                 position: Some(position + 1),
                 entry: doc.graph().merge_entry(entered),

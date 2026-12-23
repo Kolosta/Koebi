@@ -1431,7 +1431,8 @@ pub fn move_in_stack(doc: &mut Document, object: NodeId, position: usize) -> Res
 }
 
 /// Groups `objects` into a new group object; returns the group. Those a group among them holds
-/// go with it. The group takes the place of the topmost of the others in its stack; those of
+/// go with it, and so do the masks one among them holds; the other masks are released first
+/// ([`release`]). The group takes the place of the topmost of the others in its stack; those of
 /// other stacks leave theirs for it. They keep their order, how they composite and their places
 /// in the world; those with a parent of their own follow it still. The group's origin is the
 /// center of what they show ([`Evaluator::bounds`]), or the middle of their origins when they
@@ -1444,6 +1445,17 @@ pub fn move_in_stack(doc: &mut Document, object: NodeId, position: usize) -> Res
 /// under one of them (the group it would go in parented to one), and nothing changed; or when
 /// an edit fails.
 pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> {
+    if !masks::has_strays(doc, objects) {
+        return group_layers(doc, objects);
+    }
+    transaction(doc, "Group", |doc| {
+        masks::release_masks(doc, objects)?;
+        group_layers(doc, objects)
+    })
+}
+
+/// [`group`], once the masks none of the others holds are released.
+fn group_layers(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> {
     let members = Member::gather(doc, objects)?;
     let top = members
         .last()

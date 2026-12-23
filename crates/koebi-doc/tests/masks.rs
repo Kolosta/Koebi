@@ -6,7 +6,7 @@
 use koebi_doc::eval::{Evaluator, Program, Step, StepCoverage, StepId};
 use koebi_doc::ops::{self, Held, OpError, Shape};
 use koebi_doc::transforms::{self, close};
-use koebi_doc::{Collections, Document, Graph, NodeId};
+use koebi_doc::{Collections, Document, Graph, MergeEntry, NodeId};
 use koebi_geom::{Affine, Vector};
 
 /// A document of one page holding the rectangles of `sizes`, each centered on its place, bottom
@@ -179,8 +179,9 @@ fn released_objects_go_back_above_what_held_them_and_an_empty_clip_stack_goes() 
     let worlds = [world(&doc, clipped), world(&doc, mask)];
     let before = content(&doc);
     ops::release(&mut doc, &[clipped, mask, top]).expect("released");
+    // Top first as they drew: its masks, then what it clipped.
     let order: Vec<NodeId> = ops::layers(&doc, stack).map(|(_, layer)| layer).collect();
-    assert_eq!(order, [host, mask, clipped, top]);
+    assert_eq!(order, [host, clipped, mask, top]);
     assert_eq!(ops::clip_stack(&doc, host), None);
     assert_eq!(ops::masks(&doc, host).count(), 0);
     assert!(close(world(&doc, clipped), worlds[0], 1e-9));
@@ -325,4 +326,140 @@ fn an_object_never_clips_or_masks_what_holds_it() {
         ops::clip_inside(&mut doc, &[inner], group),
         Err(OpError::WrongKind(group))
     );
+}
+
+#[test]
+fn released_together_objects_keep_the_order_they_drew_in() {
+    let (mut doc, stack, objects) = document(&[
+        (0.0, 0.0, 10.0),
+        (0.0, 0.0, 6.0),
+        (2.0, 0.0, 6.0),
+        (1.0, 0.0, 8.0),
+        (3.0, 0.0, 8.0),
+    ]);
+    let [host, low, high, first, second] = objects[..] else {
+        unreachable!()
+    };
+    ops::clip_inside(&mut doc, &[low, high], host).expect("clipped");
+    ops::use_as_mask(&mut doc, &[first, second], host).expect("masked");
+    // Asked in any order, they keep theirs: what was clipped bottom first, the masks over it,
+    // the first applied on top, as the Outliner lists them.
+    ops::release(&mut doc, &[high, second, low, first, high]).expect("released");
+    let order: Vec<NodeId> = ops::layers(&doc, stack).map(|(_, layer)| layer).collect();
+    assert_eq!(order, [host, low, high, second, first]);
+}
+
+#[test]
+fn what_a_mask_holds_releases_above_the_nearest_holder_in_a_stack() {
+    let (mut doc, stack, objects) = document(&[
+        (0.0, 0.0, 10.0),
+        (2.0, 0.0, 6.0),
+        (2.0, 0.0, 3.0),
+        (3.0, 0.0, 2.0),
+        (30.0, 0.0, 10.0),
+    ]);
+    let [target, mask, clipped, inner, other] = objects[..] else {
+        unreachable!()
+    };
+    // A mask clipping an object and masked itself, which no stack holds.
+    ops::use_as_mask(&mut doc, &[mask], target).expect("masked");
+    ops::clip_inside(&mut doc, &[clipped], mask).expect("clipped");
+    ops::use_as_mask(&mut doc, &[inner], mask).expect("masked");
+    assert_eq!(ops::held(&doc, clipped), Some(Held::Clipped(mask)));
+    assert_eq!(ops::held(&doc, inner), Some(Held::Mask(mask)));
+    let worlds = [world(&doc, clipped), world(&doc, inner)];
+    let before = content(&doc);
+    ops::release(&mut doc, &[clipped, inner]).expect("released");
+    let order: Vec<NodeId> = ops::layers(&doc, stack).map(|(_, layer)| layer).collect();
+    assert_eq!(order, [target, clipped, inner, other]);
+    assert_eq!(ops::held(&doc, mask), Some(Held::Mask(target)));
+    assert_eq!(ops::clip_stack(&doc, mask), None);
+    assert!(close(world(&doc, clipped), worlds[0], 1e-9));
+    assert!(close(world(&doc, inner), worlds[1], 1e-9));
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Moved to another object, the mask of a mask leaves it as well.
+    ops::use_as_mask(&mut doc, &[inner], other).expect("masked");
+    assert_eq!(ops::held(&doc, inner), Some(Held::Mask(other)));
+    assert_eq!(ops::masks(&doc, mask).count(), 0);
+    ops::clip_inside(&mut doc, &[clipped], other).expect("clipped");
+    assert_eq!(ops::held(&doc, clipped), Some(Held::Clipped(other)));
+}
+
+#[test]
+fn a_duplicated_mask_masks_the_same_object_and_a_grouped_one_leaves_it() {
+    let (mut doc, stack, objects) = document(&[(0.0, 0.0, 10.0), (3.0, 0.0, 4.0)]);
+    let [target, mask] = objects[..] else {
+        unreachable!()
+    };
+    ops::use_as_mask(&mut doc, &[mask], target).expect("masked");
+    let before = content(&doc);
+    let copy = ops::duplicate(&mut doc, &[mask], Vector::ZERO).expect("duplicated")[0].copy;
+    assert_eq!(ops::held(&doc, copy), Some(Held::Mask(target)));
+    let masking: Vec<Option<NodeId>> = ops::masks(&doc, target)
+        .map(|(_, coverage)| ops::mask_object(&doc, coverage))
+        .collect();
+    assert_eq!(masking, [Some(mask), Some(copy)]);
+    assert!(close(world(&doc, copy), world(&doc, mask), 1e-9));
+    let names = [(target, "target"), (mask, "mask"), (copy, "copy")];
+    assert_eq!(shown(&doc, &names), "mask(mask(target | mask) | copy)");
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Grouped with what it masks, it goes with it; alone, it is released first: one step.
+    let group = ops::group(&mut doc, &[target, mask]).expect("grouped");
+    assert_eq!(ops::held(&doc, mask), Some(Held::Mask(target)));
+    assert_eq!(ops::held(&doc, target), Some(Held::Member(group)));
+    assert!(doc.undo());
+    let place = world(&doc, mask);
+    let group = ops::group(&mut doc, &[mask]).expect("grouped");
+    assert_eq!(ops::held(&doc, mask), Some(Held::Member(group)));
+    assert_eq!(ops::masks(&doc, target).count(), 0);
+    assert!(close(world(&doc, mask), place, 1e-9));
+    let order: Vec<NodeId> = ops::layers(&doc, stack).map(|(_, layer)| layer).collect();
+    assert_eq!(order, [target, group]);
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Moved in a stack, it is released as well.
+    ops::move_to_stack(&mut doc, &[mask], ops::StackPlace::Top(stack)).expect("moved");
+    assert_eq!(ops::held(&doc, mask), None);
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Nothing to clip or mask with: nothing changes.
+    ops::clip_inside(&mut doc, &[], target).expect("nothing");
+    ops::use_as_mask(&mut doc, &[], target).expect("nothing");
+    assert_eq!(content(&doc), before);
+}
+
+#[test]
+fn layers_clipped_to_a_hidden_first_child_hide_with_it() {
+    let (mut doc, _, objects) = document(&[(0.0, 0.0, 10.0), (4.0, 0.0, 6.0)]);
+    let [frame, inside] = objects[..] else {
+        unreachable!()
+    };
+    let group = ops::group(&mut doc, &[frame, inside]).expect("grouped");
+    ops::set_clip_to_first(&mut doc, group, true).expect("clipping");
+    let names = [(frame, "frame"), (inside, "inside")];
+    assert_eq!(shown(&doc, &names), "[frame, mask(inside | outline)]");
+    let hidden = MergeEntry {
+        visible: false,
+        ..MergeEntry::default()
+    };
+    ops::set_entry(&mut doc, frame, hidden).expect("hidden");
+    assert_eq!(shown(&doc, &names), "");
+}
+
+#[test]
+fn a_holder_released_with_what_it_holds_leaves_first() {
+    let (mut doc, stack, objects) = document(&[(0.0, 0.0, 10.0), (0.0, 0.0, 6.0), (1.0, 0.0, 4.0)]);
+    let [host, clipped, mask] = objects[..] else {
+        unreachable!()
+    };
+    ops::clip_inside(&mut doc, &[clipped], host).expect("clipped");
+    ops::use_as_mask(&mut doc, &[mask], clipped).expect("masked");
+    // Asked first, the mask held by what host clips still leaves after it, and lies above it.
+    ops::release(&mut doc, &[mask, clipped]).expect("released");
+    assert_eq!(ops::held(&doc, clipped), None);
+    assert_eq!(ops::held(&doc, mask), None);
+    let order: Vec<NodeId> = ops::layers(&doc, stack).map(|(_, layer)| layer).collect();
+    assert_eq!(order, [host, clipped, mask]);
 }

@@ -1902,11 +1902,15 @@ fn holds(context: &Context<'_>, node: NodeId, sockets: Placement) -> bool {
 }
 
 /// `base` with `layers` over it, each shown only where `base` covers and compositing onto what
-/// lies below it as it would unclipped: its blend mode and opacity kept.
+/// lies below it as it would unclipped: its blend mode and opacity kept. Over a hidden base,
+/// they hide with it.
 fn clipped_over(
     base: (Arc<LayerValue>, MergeEntry),
     layers: &[(Arc<LayerValue>, MergeEntry)],
 ) -> Arc<LayerValue> {
+    if !base.1.visible {
+        return Arc::new(LayerValue::Merge(vec![base]));
+    }
     let coverage = coverage_of(&base.0);
     let mut merged = Vec::with_capacity(layers.len() + 1);
     merged.push(base);

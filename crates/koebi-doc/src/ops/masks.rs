@@ -148,7 +148,7 @@ pub fn set_clip_to_first(doc: &mut Document, group: NodeId, clip: bool) -> Resul
 /// Clips `objects` inside `host`, a path or instance object: at the top of its clip stack,
 /// made when it has none, bottom first in the order given. They keep how they composite and
 /// their places in the world, and lie under `host` from then on: they move with it. Masks among
-/// them are released first. One undo step.
+/// them are released first ([`move_to_stack`]). One undo step, none for no objects.
 ///
 /// # Errors
 ///
@@ -163,8 +163,10 @@ pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Resu
     if objects.contains(&host) {
         return Err(OpError::WrongKind(host));
     }
+    if objects.is_empty() {
+        return Ok(());
+    }
     transaction(doc, "Clip inside", |doc| {
-        release_masks(doc, objects)?;
         let stack = if let Some(stack) = clip_stack(doc, host) {
             stack
         } else {
@@ -180,7 +182,8 @@ pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Resu
 /// Makes `objects` masks of `target`, applied after those it has, in the order given: each
 /// leaves its stack, and a Layer coverage of its layer enters `target`'s masks. They keep their
 /// places in the world, and lie under `target` from then on: they move with it. Masks of
-/// another object move to `target`; those a group among them holds go with it. One undo step.
+/// another object move to `target`; those a group among them holds go with it. One undo step,
+/// none for no objects.
 ///
 /// # Errors
 ///
@@ -205,6 +208,9 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
         if !within && !masking.contains(&object) {
             masking.push(object);
         }
+    }
+    if masking.is_empty() {
+        return Ok(());
     }
     let invalid_before = invalid(graph);
     transaction(doc, "Use as mask", |doc| {
@@ -243,52 +249,115 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
 }
 
 /// Releases `objects`, each clipped in an object or masking one: back in the stack of the
-/// object that held it, just above that object, keeping its place in the world. The others are
-/// left as they are. One undo step, none when none is clipped or masks.
+/// object that held it, just above that object, keeping its place in the world. An object held
+/// by a mask, which lies in no stack, goes above the nearest of the objects holding it that
+/// does. Those released above the same object keep their order, top first as they drew: masks
+/// in the order they applied, then what was clipped. The others are left as they are. One undo
+/// step, none when none is clipped or masks.
 ///
 /// # Errors
 ///
-/// [`OpError::Customized`] when the object that held one is in no stack; or when an edit
-/// fails.
+/// [`OpError::Customized`] when none of the objects holding one lies in a stack; or when an
+/// edit fails.
 pub fn release(doc: &mut Document, objects: &[NodeId]) -> Result<(), OpError> {
-    let releasing: Vec<(NodeId, Held)> = objects
-        .iter()
-        .filter_map(|&object| Some((object, held(doc, object)?)))
-        .filter(|(_, how)| matches!(how, Held::Clipped(_) | Held::Mask(_)))
-        .collect();
+    let releasing = in_order(doc, objects, |_, _| true);
     if releasing.is_empty() {
         return Ok(());
     }
-    transaction(doc, "Release", |doc| {
-        for (object, how) in releasing {
-            // Released already, with a holder released before it.
-            if held(doc, object) != Some(how) {
-                continue;
-            }
-            release_one(doc, object, how)?;
-        }
-        Ok(())
+    transaction(doc, "Release", |doc| release_all(doc, releasing))
+}
+
+/// Whether a mask among `objects` is held by none of the others, which [`release_masks`]
+/// releases.
+pub(super) fn has_strays(doc: &Document, objects: &[NodeId]) -> bool {
+    !strays(doc, objects).is_empty()
+}
+
+/// Releases the masks among `objects` that none of the others holds, as [`release`] does: those
+/// one of them holds go with it.
+pub(super) fn release_masks(doc: &mut Document, objects: &[NodeId]) -> Result<(), OpError> {
+    let releasing = strays(doc, objects);
+    release_all(doc, releasing)
+}
+
+/// The masks among `objects` that none of the others holds, in the order [`release_all`] takes
+/// them.
+fn strays(doc: &Document, objects: &[NodeId]) -> Vec<((usize, usize), NodeId, Held)> {
+    let graph = doc.graph();
+    in_order(doc, objects, |object, how| {
+        matches!(how, Held::Mask(_))
+            && !transforms::holders(graph, object).any(|up| objects.contains(&up))
     })
 }
 
-/// Releases the masks among `objects`, those a mask among them holds left with it.
-fn release_masks(doc: &mut Document, objects: &[NodeId]) -> Result<(), OpError> {
-    for &object in objects {
-        if let Some(how @ Held::Mask(_)) = held(doc, object) {
-            release_one(doc, object, how)?;
+/// Those of `objects` clipped or masks that `keep` keeps, with how they are held, in the order
+/// [`release_all`] takes them: those held by fewer objects first, so that a holder leaves
+/// before what it holds, which goes above it then; then top first as they draw ([`rank`]), as
+/// each goes just above its anchor, so under those released there before it.
+fn in_order(
+    doc: &Document,
+    objects: &[NodeId],
+    keep: impl Fn(NodeId, Held) -> bool,
+) -> Vec<((usize, usize), NodeId, Held)> {
+    let graph = doc.graph();
+    let mut releasing: Vec<((usize, usize), NodeId, Held)> = objects
+        .iter()
+        .filter_map(|&object| {
+            let how = held(doc, object).filter(|&how| keep(object, how))?;
+            let depth = transforms::holders(graph, object).count();
+            Some(((depth, rank(doc, object, how)?), object, how))
+        })
+        .collect();
+    releasing.sort_unstable_by_key(|&(order, object, _)| (order, object));
+    releasing.dedup_by_key(|&mut (_, object, _)| object);
+    releasing
+}
+
+/// Releases each of `releasing` ([`in_order`]) still held as it was.
+fn release_all(
+    doc: &mut Document,
+    releasing: Vec<((usize, usize), NodeId, Held)>,
+) -> Result<(), OpError> {
+    for (_, object, how) in releasing {
+        // Released already, with a holder released before it.
+        if held(doc, object) != Some(how) {
+            continue;
         }
+        release_one(doc, object, how)?;
     }
     Ok(())
 }
 
-/// Releases `object`, held `how`: into the stack of the object holding it, just above it.
+/// Where `object`, clipped or a mask, lies among what its holder holds, top first as it draws:
+/// its masks in the order they apply, then what it clips, top first. `None` for a member of a
+/// group, which [`release`] leaves.
+fn rank(doc: &Document, object: NodeId, how: Held) -> Option<usize> {
+    match how {
+        Held::Member(_) => None,
+        Held::Mask(holder) => {
+            masks(doc, holder).position(|(_, coverage)| mask_object(doc, coverage) == Some(object))
+        }
+        Held::Clipped(holder) => {
+            let stack = clip_stack(doc, holder)?;
+            let below = super::stacks::layers(doc, stack)
+                .skip_while(|&(_, layer)| layer != object)
+                .count();
+            Some(masks(doc, holder).count() + below)
+        }
+    }
+}
+
+/// Releases `object`, held `how`: into the stack of the nearest object holding it that lies in
+/// one, just above that object.
 fn release_one(doc: &mut Document, object: NodeId, how: Held) -> Result<(), OpError> {
     let holder = how.holder();
-    let stack =
-        transforms::stack_of(doc.graph(), holder).ok_or(OpError::Customized("in no stack"))?;
+    let graph = doc.graph();
+    let (stack, anchor) = transforms::holders(graph, object)
+        .find_map(|up| Some((transforms::stack_of(graph, up)?, up)))
+        .ok_or(OpError::Customized("in no stack"))?;
     let place = StackPlace::Above {
         stack,
-        layer: holder,
+        layer: anchor,
     };
     match how {
         Held::Member(_) => Ok(()),
@@ -306,9 +375,9 @@ fn release_one(doc: &mut Document, object: NodeId, how: Held) -> Result<(), OpEr
                 .find(|&node| transforms::masked(graph, node) == Some(holder))
                 .ok_or(OpError::Customized("a mask through another node"))?;
             doc.apply(Edit::RemoveNode(coverage))?;
-            // Just above its holder's link.
+            // Just above its anchor's link.
             let position = super::stacks::layers(doc, stack)
-                .position(|(_, layer)| layer == holder)
+                .position(|(_, layer)| layer == anchor)
                 .map_or(usize::MAX, |at| at + 1);
             let into = SocketRef::new(stack, merge::LAYERS.index());
             link(

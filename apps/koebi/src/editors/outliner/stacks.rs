@@ -299,17 +299,9 @@ pub(super) fn apply(
     }
     let objects = &moving.objects;
     let done = match drop {
-        Drop::Stack(asked) => {
-            let masks: Vec<NodeId> = objects
-                .iter()
-                .copied()
-                .filter(|&object| matches!(ops::held(document, object), Some(Held::Mask(_))))
-                .collect();
-            session.run(n_!("Move in Stack"), |document| {
-                ops::release(document, &masks)?;
-                ops::move_to_stack(document, objects, asked)
-            })
-        }
+        Drop::Stack(asked) => session.run(n_!("Move in Stack"), |document| {
+            ops::move_to_stack(document, objects, asked)
+        }),
         Drop::Clip(host) => session.run(n_!("Clip Inside"), |document| {
             ops::clip_inside(document, objects, host)
         }),

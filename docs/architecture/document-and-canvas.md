@@ -34,8 +34,9 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
   with every blend mode, Erase and masks.
 - **Pages lie in the world**, each at its position, side by side by default, and their objects
   in world coordinates: moving a page moves what it holds. The canvas draws every page's
-  program; a page that clips its contents masks them by its rectangle, and picking ignores
-  what the mask hides. The active page is part of the selection, a step of the history.
+  program; a page that clips its contents masks them by its rectangle. Picking ignores what
+  masks hide, a page's or an object's, and what an object clips outside it. The active page is
+  part of the selection, a step of the history.
 - **The interface scales in spaces** (ADR 0030): the Node Graph's nodes are ordinary
   components inside a zoomed space.
 - **Files** are `.koebi` binary containers with an embedded preview (ADR 0031), known to

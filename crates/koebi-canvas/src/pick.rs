@@ -3,10 +3,13 @@
 //! pick a few exact tests.
 //!
 //! A pick tests the layers under the point, topmost first: the outline drawn (a stroke in pixels
-//! at the view's zoom level), by its fill rule, or within a tolerance of its edges. It returns the
-//! object of the first layer hit. Compositing does not count: a masked or erased layer is picked
-//! where its outline is.
+//! at the view's zoom level), by its fill rule, or within a tolerance of its edges, where the
+//! masks it lies in let it show ([`Masks`]): what an object clips, outside it, and what a mask
+//! hides are not found there. It returns the object of the first layer hit. Opacities do not
+//! count: a layer is picked where its outline is, however faint, and a mask covers where its
+//! outlines are, whatever their opacity.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use koebi_core::Extent;
@@ -31,12 +34,14 @@ pub(crate) struct Drawn {
     pub(crate) object: NodeId,
     /// The bounds of the page that clips it: outside, it shows nothing.
     pub(crate) clip: Option<Rect>,
+    /// The innermost mask it lies in, among the frame's [`PickMask`]s.
+    pub(crate) within: Option<u32>,
 }
 
 impl Drawn {
     /// Whether `point` lies in the outline, or within `reach` of its edges (document units),
-    /// inside the page that clips it.
-    fn hit(&self, point: Point, reach: f64) -> bool {
+    /// inside the page that clips it and where `masks` let it show.
+    fn hit(&self, point: Point, reach: f64, masks: Masks<'_>) -> bool {
         self.bounds.inflated(reach).contains(point)
             && self.clip.is_none_or(|clip| clip.contains(point))
             && (self.outline.contains(point, self.rule)
@@ -45,6 +50,95 @@ impl Drawn {
                         .outline
                         .nearest(point)
                         .is_some_and(|nearest| nearest.distance <= reach)))
+            && masks.show(self.within, point)
+    }
+}
+
+/// A mask layers lie in, as picking tests it: where it lets them show.
+#[derive(Clone, Debug)]
+pub(crate) struct PickMask {
+    /// Where it covers.
+    pub(crate) coverage: PickCoverage,
+    /// Whether it shows its content where it does not cover.
+    pub(crate) invert: bool,
+    /// The mask it lies in itself: always one before it.
+    pub(crate) parent: Option<u32>,
+}
+
+/// Where a mask covers, for picking.
+#[derive(Clone, Debug)]
+pub(crate) enum PickCoverage {
+    /// An outline, by its fill rule.
+    Outline {
+        outline: Arc<Contours>,
+        rule: FillRule,
+    },
+    /// Where the frame's layers in this range drew: their outlines ([`Shape`]).
+    Layers(Range<u32>),
+}
+
+/// The outline a layer drew, for the masks made of layers.
+#[derive(Clone, Debug)]
+pub(crate) struct Shape {
+    pub(crate) outline: Arc<Contours>,
+    pub(crate) rule: FillRule,
+    pub(crate) bounds: Rect,
+}
+
+impl Shape {
+    /// Whether `point` lies in it.
+    fn contains(&self, point: Point) -> bool {
+        self.bounds.contains(point) && self.outline.contains(point, self.rule)
+    }
+}
+
+/// The masks of a frame's layers, and the outline each of its layers drew: where layers show.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Masks<'a> {
+    pub(crate) list: &'a [PickMask],
+    /// Each layer's outline as drawn, by layer, `None` for one that drew nothing.
+    pub(crate) shapes: &'a [Option<Shape>],
+    /// The innermost mask each layer lies in, by layer.
+    pub(crate) inside: &'a [Option<u32>],
+}
+
+impl Masks<'_> {
+    /// Whether what lies in mask `within` shows at `point`: each mask from it outward covers
+    /// there, or does not when inverted.
+    fn show(self, within: Option<u32>, point: Point) -> bool {
+        self.show_after(within, None, point)
+    }
+
+    /// [`Self::show`], through the masks after mask `after` alone: those nested in its
+    /// coverage, for the layers of that coverage. A layer of a coverage covers where it shows
+    /// itself, through the masks it lies in there (a mask masked, or clipping an object).
+    fn show_after(self, mut within: Option<u32>, after: Option<u32>, point: Point) -> bool {
+        while let Some(at) = within.filter(|&at| after.is_none_or(|after| at > after))
+            && let Some(mask) = self.list.get(at as usize)
+        {
+            let covers = match &mask.coverage {
+                PickCoverage::Outline { outline, rule } => outline.contains(point, *rule),
+                // Each nested walk goes past a later mask: the walks end.
+                PickCoverage::Layers(range) => (range.start..range.end).any(|layer| {
+                    let index = layer as usize;
+                    self.shapes
+                        .get(index)
+                        .and_then(Option::as_ref)
+                        .is_some_and(|shape| shape.contains(point))
+                        && self.show_after(
+                            self.inside.get(index).copied().flatten(),
+                            Some(at),
+                            point,
+                        )
+                }),
+            };
+            if covers == mask.invert {
+                return false;
+            }
+            // Parents come first: the walk ends.
+            within = mask.parent.filter(|&parent| parent < at);
+        }
+        true
     }
 }
 
@@ -68,10 +162,11 @@ impl PickIndex {
     }
 
     /// The topmost object of `drawn` (seen through `view`) at `pixel` of the target, within
-    /// `tolerance` pixels (at most [`MAX_TOLERANCE`]); the index is built first if needed.
+    /// `tolerance` pixels (at most [`MAX_TOLERANCE`]), where `masks` let it show; the index is
+    /// built first if needed.
     pub(crate) fn pick(
         &mut self,
-        drawn: &[Drawn],
+        (drawn, masks): (&[Drawn], Masks<'_>),
         view: &View,
         pixel: [f64; 2],
         tolerance: f64,
@@ -81,7 +176,7 @@ impl PickIndex {
         }
         let point = view.to_document(pixel);
         let reach = tolerance.clamp(0.0, MAX_TOLERANCE) / view.zoom;
-        let hit = |layer: &&Drawn| layer.hit(point, reach);
+        let hit = |layer: &&Drawn| layer.hit(point, reach, masks);
         match bin_of(view.extent, pixel) {
             Some(bin) => {
                 let (start, end) = (self.starts[bin] as usize, self.starts[bin + 1] as usize);
@@ -160,7 +255,7 @@ fn bin_of(extent: Extent, pixel: [f64; 2]) -> Option<usize> {
 
 /// The columns and rows of bins `bounds` (document units) crosses in `view`; `None` when it
 /// misses the view.
-fn bins_of(view: &View, bounds: Rect) -> Option<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+fn bins_of(view: &View, bounds: Rect) -> Option<(Range<usize>, Range<usize>)> {
     let (low, high) = (view.to_target(bounds.min), view.to_target(bounds.max));
     let (width, height) = (f64::from(view.extent.width), f64::from(view.extent.height));
     if bounds.is_empty() || high[0] < 0.0 || high[1] < 0.0 || low[0] >= width || low[1] >= height {
@@ -195,6 +290,7 @@ mod tests {
             bounds,
             object: NodeId(object),
             clip: None,
+            within: None,
         }
     }
 
@@ -216,6 +312,7 @@ mod tests {
                 bounds: Rect::new(Point::new(10.0, 70.0), Point::new(30.0, 90.0)),
                 object: NodeId(4),
                 clip: None,
+                within: None,
             }
         };
         let drawn = vec![
@@ -227,29 +324,38 @@ mod tests {
         let mut index = PickIndex::default();
         let pixel = |x: f64, y: f64| view.to_target(Point::new(x, y));
         assert_eq!(
-            index.pick(&drawn, &view, pixel(35.0, 35.0), 0.0),
+            index.pick((&drawn, Masks::default()), &view, pixel(35.0, 35.0), 0.0),
             Some(NodeId(2))
         );
         assert_eq!(
-            index.pick(&drawn, &view, pixel(15.0, 15.0), 0.0),
+            index.pick((&drawn, Masks::default()), &view, pixel(15.0, 15.0), 0.0),
             Some(NodeId(1))
         );
-        assert_eq!(index.pick(&drawn, &view, pixel(65.0, 35.0), 0.0), None);
+        assert_eq!(
+            index.pick((&drawn, Masks::default()), &view, pixel(65.0, 35.0), 0.0),
+            None
+        );
         // Within the tolerance of an edge: 4 pixels are 2 units at a zoom of 2.
         assert_eq!(
-            index.pick(&drawn, &view, pixel(61.5, 35.0), 4.0),
+            index.pick((&drawn, Masks::default()), &view, pixel(61.5, 35.0), 4.0),
             Some(NodeId(2))
         );
-        assert_eq!(index.pick(&drawn, &view, pixel(62.5, 35.0), 4.0), None);
-        // The ring's hole is not the ring.
-        assert_eq!(index.pick(&drawn, &view, pixel(20.0, 80.0), 0.0), None);
         assert_eq!(
-            index.pick(&drawn, &view, pixel(27.0, 80.0), 0.0),
+            index.pick((&drawn, Masks::default()), &view, pixel(62.5, 35.0), 4.0),
+            None
+        );
+        // The ring's hole is not the ring.
+        assert_eq!(
+            index.pick((&drawn, Masks::default()), &view, pixel(20.0, 80.0), 0.0),
+            None
+        );
+        assert_eq!(
+            index.pick((&drawn, Masks::default()), &view, pixel(27.0, 80.0), 0.0),
             Some(NodeId(4))
         );
         // Outside the view, every layer is tested.
         assert_eq!(
-            index.pick(&drawn, &view, pixel(505.0, 505.0), 0.0),
+            index.pick((&drawn, Masks::default()), &view, pixel(505.0, 505.0), 0.0),
             Some(NodeId(3))
         );
         // The index files each layer in the bins it crosses, once each.

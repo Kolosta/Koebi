@@ -23,7 +23,7 @@ use koebi_doc::{BlendMode, NodeId};
 use koebi_geom::{Contours, FillRule, Path, Point, Rect, StrokeStyle, Vector};
 use koebi_gpu::{Pod, TextureRegion};
 
-use crate::pick::{Drawn, PickIndex};
+use crate::pick::{Drawn, Masks, PickCoverage, PickIndex, PickMask, Shape};
 use crate::store::{CellStore, Full, PreparedCell};
 use crate::strokes::{Level, ViewStrokes};
 use crate::view::View;
@@ -82,6 +82,12 @@ pub(crate) struct Frame {
     pub(crate) instances: Vec<CellInstance>,
     /// The view of the last build.
     view: Option<View>,
+    /// The masks layers lie in, for picking.
+    masks: Vec<PickMask>,
+    /// The innermost mask each layer lies in, by layer.
+    inside: Vec<Option<u32>>,
+    /// The outline each layer drew, by layer: where the masks made of layers cover.
+    shapes: Vec<Option<Shape>>,
     /// The layers in sight that paint an object, as drawn: what picking tests.
     drawn: Vec<Drawn>,
     /// Their bounds over the view, filed at the first pick after a build.
@@ -117,6 +123,7 @@ impl Frame {
         }
         self.instances.clear();
         self.ranges.clear();
+        self.shapes.clear();
         self.drawn.clear();
         self.index.invalidate();
         self.view = Some(*view);
@@ -164,6 +171,7 @@ impl Frame {
                         instances: &mut self.instances,
                     },
                 )?;
+                let within = self.inside.get(index).copied().flatten();
                 if let Some(object) = object
                     && drew
                 {
@@ -173,8 +181,14 @@ impl Frame {
                         bounds: *bounds,
                         object: *object,
                         clip,
+                        within,
                     });
                 }
+                self.shapes.push(drew.then(|| Shape {
+                    outline: Arc::clone(pick),
+                    rule: FillRule::NonZero,
+                    bounds: *bounds,
+                }));
                 self.ranges.push(start..count(&self.instances));
                 continue;
             }
@@ -193,6 +207,7 @@ impl Frame {
                     object,
                 } => {
                     let Some(outline) = strokes.outline(geometry, style, level, area) else {
+                        self.shapes.push(None);
                         self.ranges.push(start..start);
                         continue;
                     };
@@ -202,8 +217,9 @@ impl Frame {
                 Layer::Pattern { .. } => continue,
             };
             let (bounds, cells) = store.cells(outline, octave, area)?;
+            let drew = !cells.is_empty();
             if let Some(object) = object
-                && !cells.is_empty()
+                && drew
             {
                 self.drawn.push(Drawn {
                     outline: Arc::clone(outline),
@@ -211,8 +227,14 @@ impl Frame {
                     bounds,
                     object,
                     clip,
+                    within: self.inside.get(index).copied().flatten(),
                 });
             }
+            self.shapes.push(drew.then(|| Shape {
+                outline: Arc::clone(outline),
+                rule,
+                bounds,
+            }));
             emit(
                 &mut self.instances,
                 view,
@@ -296,7 +318,13 @@ impl Frame {
     /// pixels of its edges ([`crate::pick`]).
     pub(crate) fn pick(&mut self, pixel: [f64; 2], tolerance: f64) -> Option<NodeId> {
         let view = self.view.filter(|view| view.is_valid())?;
-        self.index.pick(&self.drawn, &view, pixel, tolerance)
+        let masks = Masks {
+            list: &self.masks,
+            shapes: &self.shapes,
+            inside: &self.inside,
+        };
+        self.index
+            .pick((&self.drawn, masks), &view, pixel, tolerance)
     }
 
     /// Walks `pages` into layers and the script that draws them: for each page, its background
@@ -305,6 +333,8 @@ impl Frame {
         self.layers.clear();
         self.motifs.clear();
         self.script.clear();
+        self.masks.clear();
+        self.inside.clear();
         self.clips.clear();
         self.revisions.clear();
         // The outlines of pages no longer shown go; those still shown are kept.
@@ -332,6 +362,7 @@ impl Frame {
                     color: premultiplied(background, 1.0),
                     object: None,
                 });
+                self.inside.push(None);
             }
             if let Some(root) = program.root() {
                 Walk {
@@ -339,6 +370,9 @@ impl Frame {
                     layers: &mut self.layers,
                     motifs: &mut self.motifs,
                     script: &mut self.script,
+                    masks: &mut self.masks,
+                    inside: &mut self.inside,
+                    within: None,
                     covering: 0,
                 }
                 .step(root, 0, false);
@@ -701,12 +735,25 @@ struct Walk<'a> {
     layers: &'a mut Vec<Layer>,
     motifs: &'a mut Vec<MotifLayer>,
     script: &'a mut Vec<Op>,
+    /// The masks layers lie in, for picking.
+    masks: &'a mut Vec<PickMask>,
+    /// The innermost mask each layer lies in, by layer.
+    inside: &'a mut Vec<Option<u32>>,
+    /// The innermost mask the walk is in the content of.
+    within: Option<u32>,
     /// How many coverages the walk is in: what they draw paints no object picking finds, as a
     /// mask is never picked (ADR 0028, *Masks and clips*).
     covering: usize,
 }
 
 impl Walk<'_> {
+    /// Adds `layer`, in the mask the walk is in, and draws it over the current target.
+    fn push(&mut self, layer: Layer) {
+        self.layers.push(layer);
+        self.inside.push(self.within);
+        self.script.push(Op::Draw(self.layers.len() - 1));
+    }
+
     /// `object`, or none inside a coverage.
     const fn picked(&self, object: Option<NodeId>) -> Option<NodeId> {
         if self.covering > 0 { None } else { object }
@@ -733,14 +780,13 @@ impl Walk<'_> {
                 self.motif(*motif, 1.0, lattice.motif, depth + 1);
                 if self.motifs.len() > start {
                     let pick = Arc::new(Path::rectangle(*bounds).contours());
-                    self.layers.push(Layer::Pattern {
+                    self.push(Layer::Pattern {
                         motifs: start..self.motifs.len(),
                         lattice: *lattice,
                         bounds: *bounds,
                         object: self.picked(*object),
                         pick,
                     });
-                    self.script.push(Op::Draw(self.layers.len() - 1));
                 }
             }
             Step::Merge(inputs) => {
@@ -779,23 +825,43 @@ impl Walk<'_> {
                 coverage,
                 invert,
             } => {
+                // Its content shows, and is picked, where its coverage lets it.
+                let mask = u32::try_from(self.masks.len()).unwrap_or(u32::MAX);
+                self.masks.push(PickMask {
+                    coverage: match coverage {
+                        StepCoverage::Outline { outline, rule } => PickCoverage::Outline {
+                            outline: Arc::clone(outline),
+                            rule: *rule,
+                        },
+                        StepCoverage::Layer(_) => PickCoverage::Layers(0..0),
+                    },
+                    invert: *invert,
+                    parent: self.within,
+                });
+                let outer = self.within.replace(mask);
                 self.script.push(Op::Push);
                 self.step(*content, depth + 1, true);
+                self.within = outer;
                 self.script.push(Op::Push);
                 match coverage {
                     StepCoverage::Outline { outline, rule } => {
-                        self.layers.push(Layer::Fill {
+                        self.push(Layer::Fill {
                             outline: Arc::clone(outline),
                             rule: *rule,
                             color: [1.0; 4],
                             object: None,
                         });
-                        self.script.push(Op::Draw(self.layers.len() - 1));
                     }
                     StepCoverage::Layer(layer) => {
+                        let first = self.layers.len();
                         self.covering += 1;
                         self.step(*layer, depth + 1, true);
                         self.covering -= 1;
+                        let index = |at: usize| u32::try_from(at).unwrap_or(u32::MAX);
+                        if let Some(made) = self.masks.get_mut(mask as usize) {
+                            made.coverage =
+                                PickCoverage::Layers(index(first)..index(self.layers.len()));
+                        }
                     }
                 }
                 self.script.push(Op::PopMask { invert: *invert });
@@ -920,8 +986,7 @@ impl Walk<'_> {
             },
             _ => return,
         };
-        self.layers.push(layer);
-        self.script.push(Op::Draw(self.layers.len() - 1));
+        self.push(layer);
     }
 }
 

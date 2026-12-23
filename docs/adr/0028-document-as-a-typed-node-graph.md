@@ -159,7 +159,7 @@ walk through them, and the views would have to recognize patterns of several nod
   - Dropping objects on a row's preview makes them its masks.
 - **Clip to first child.** A group's `Clip` input: the bottom layer of its stack clips the
   layers above it, by its coverage. Since it is a setting of the group, objects added to it
-  later are clipped too.
+  later are clipped too. Hidden in the stack, the bottom layer hides them with it.
 - **An object's layer** is evaluated in its own space, then placed by its world transform:
   1. its own drawing;
   2. what it clips, over it, inside the coverage of that drawing;
@@ -171,11 +171,17 @@ walk through them, and the views would have to recognize patterns of several nod
 - **What an object holds:** the objects it clips and its masks.
   - They lie under it (*Transforms, parents and groups* below), so they move, rotate and scale
     with it, as a group's members do.
-  - Deleting it deletes them, and duplicating it copies them.
+  - Deleting it deletes them, and duplicating it copies them. A mask duplicated alone gives a
+    mask of the same object, applied just after it.
   - *Release* puts one back in the stack of the object that held it, just above that object,
-    keeping its place in the world. A clip stack left empty is removed.
+    keeping its place in the world. What a mask holds goes above the nearest object holding
+    it that lies in a stack. Those released together keep the order they drew in, as the
+    Outliner lists them: masks above what was clipped. A holder released with what it holds
+    leaves first, and what it held goes above it. A clip stack left empty is removed.
+  - Moving a mask in a stack, or grouping it without the object it masks, releases it first.
 - **Picking** in the Viewport finds what a mask masks, never the mask: masks are selected in
-  the Outliner.
+  the Outliner. An object is found only where it shows: what an object clips, inside it, and
+  what masks hide, nowhere.
 
 ### Transforms, parents and groups
 
