@@ -147,20 +147,34 @@ impl Ui<'_> {
             let selectable = options.selection != ListSelection::None;
             let active = selectable && state.active == Some(item.id);
             let selected = selectable && state.is_selected(item.id);
+            // A found row lies on the search's colors, at rest too.
             let found = &style.found;
+            let [rest, hover, chosen, chosen_hover, current, current_hover] = if item.found {
+                [
+                    Some(found.background),
+                    Some(found.hover),
+                    Some(found.selected),
+                    Some(found.selected_hover),
+                    Some(found.active),
+                    Some(found.active_hover),
+                ]
+            } else {
+                [
+                    None,
+                    Some(style.hover),
+                    Some(style.selected),
+                    Some(style.selected_hover),
+                    Some(style.active),
+                    Some(style.active_hover),
+                ]
+            };
             let highlight = match (active, selected, hovered) {
-                (true, _, false) if item.found => Some(found.active),
-                (true, _, true) if item.found => Some(found.active_hover),
-                (false, true, false) if item.found => Some(found.selected),
-                (false, true, true) if item.found => Some(found.selected_hover),
-                (false, false, true) if item.found => Some(found.hover),
-                (false, false, false) if item.found => Some(found.background),
-                (true, _, false) => Some(style.active),
-                (true, _, true) => Some(style.active_hover),
-                (false, true, false) => Some(style.selected),
-                (false, true, true) => Some(style.selected_hover),
-                (false, false, true) => Some(style.hover),
-                (false, false, false) => None,
+                (true, _, false) => current,
+                (true, _, true) => current_hover,
+                (false, true, false) => chosen,
+                (false, true, true) => chosen_hover,
+                (false, false, true) => hover,
+                (false, false, false) => rest,
             };
             if let Some(color) = highlight {
                 let margin = Vec2::new(
@@ -420,11 +434,13 @@ impl Ui<'_> {
                 0.0
             })
         .max(0.0);
-        // A found row's label in the search's color; its icon keeps its own.
-        let text = if item.found {
-            fade(style.found.label, opacity)
-        } else {
-            ink
+        // A found row's label in the search's color, the active one's on its fill; its icon
+        // keeps its own.
+        let active = options.selection != ListSelection::None && state.active == Some(item.id);
+        let text = match (item.found, active) {
+            (true, true) => fade(style.found.active_label, opacity),
+            (true, false) => fade(style.found.label, opacity),
+            (false, _) => ink,
         };
         let drawn = self.label(
             item.label,

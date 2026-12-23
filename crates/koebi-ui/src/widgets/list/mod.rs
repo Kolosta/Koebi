@@ -125,11 +125,11 @@ pub static LIST_FOLD: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Fold, 5)),
 };
 
-/// Selects every row.
+/// Selects every row; while a search found rows, those alone.
 pub static LIST_SELECT_ALL: ActionDef = ActionDef {
     id: "list.select-all",
     label: "Select all",
-    description: "Selects every row of the list, folded ones included.",
+    description: "Selects every row of the list, folded ones included; while a search found rows, those alone.",
     context: LIST,
     defaults: &[Shortcut::key(Key::A).primary()],
     repeats: false,

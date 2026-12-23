@@ -471,6 +471,26 @@ fn the_keyboard_walks_rows_folds_and_selects_all() {
 }
 
 #[test]
+fn select_all_takes_the_rows_a_search_found_and_not_what_they_lie_under() {
+    // Regression test (#360): Select all took every row while a search hid most of them.
+    let mut harness = Harness::new(ListOptions::TREE);
+    // A row selected and active before the search, which the search hides.
+    let hidden = harness.items[6].id;
+    harness.list.set_selected(hidden, true);
+    harness.list.set_active(Some(hidden));
+    for index in [2, 4] {
+        harness.items[index] = harness.items[index].with_found(true);
+    }
+    harness.input.pointer_moved(Harness::row(0));
+    harness.frame();
+    harness.input.trigger(&LIST_SELECT_ALL);
+    harness.frame();
+    let found: Vec<u64> = [2, 4].map(|index| harness.items[index].id).to_vec();
+    assert_eq!(harness.selected(), found);
+    assert_eq!(harness.list.active(), found.first().copied());
+}
+
+#[test]
 fn the_keyboard_scrolls_to_the_active_row() {
     let mut harness = Harness::with_height(ListOptions::TREE, 100.0);
     harness.input.pointer_moved(Harness::row(0));

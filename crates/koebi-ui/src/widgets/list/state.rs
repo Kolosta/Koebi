@@ -311,14 +311,33 @@ impl ListState {
         true
     }
 
-    /// Selects every row. Returns whether a row was added.
+    /// Selects every row. While a search found rows, the selection becomes those rows, not
+    /// what they lie under: what the search hides leaves it, so that what acts on the selection
+    /// next acts on the rows shown. Returns whether the selection changed.
     pub(super) fn select_all(&mut self, items: &[ListItem<'_>]) -> bool {
         let before = self.selected.len();
-        self.selected.extend(items.iter().map(|item| item.id));
-        if self.active.is_none() {
-            self.active = items.first().map(|item| item.id);
+        let searched = items.iter().any(|item| item.found);
+        let all = items
+            .iter()
+            .filter(|item| item.found || !searched)
+            .map(|item| item.id);
+        let mut left = false;
+        if searched {
+            let kept = all.clone().filter(|id| self.selected.contains(id)).count();
+            left = kept != before;
+            self.selected.clear();
+            if self
+                .active
+                .is_some_and(|active| !all.clone().any(|id| id == active))
+            {
+                self.active = None;
+            }
         }
-        self.selected.len() != before
+        self.selected.extend(all.clone());
+        if self.active.is_none() {
+            self.active = all.clone().next();
+        }
+        left || self.selected.len() != before
     }
 
     /// Moves the active row to the next visible row (or the previous one), selecting it

@@ -402,8 +402,8 @@ One component draws every list of the application (outliner, layers, color usage
   press selects its row unless `ListOptions::secondary_selects` is off (the Outliner's right
   click leaves the selection). Over the list, the keyboard walks the rows: `list.next`,
   `list.previous`, `list.extend-next`, `list.extend-previous`, `list.unfold`, `list.fold` and
-  `list.select-all` (arrows, Shift and arrows, Ctrl+A). `ListState::center` scrolls a row to
-  the middle.
+  `list.select-all` (arrows, Shift and arrows, Ctrl+A; while some rows are found, the
+  selection becomes the found ones alone). `ListState::center` scrolls a row to the middle.
 - **Renaming**: `ListState::rename(id, text)` puts a text field over the row's label, its text
   all selected; Enter gives `ListResponse::renamed`, and the application reads the name in
   `ListState::rename_text`; Escape ends it without one. A row folded out of sight keeps what
@@ -413,7 +413,7 @@ One component draws every list of the application (outliner, layers, color usage
   the rows (`list-row.dot.slot`) holds a dot on the rows `ListItem::with_dot` marks
   (`list-row.dot.*`): the Outliner's active object. `ListItem::with_found` marks a row a
   search found: its background in every state and its label take `ListStyle::found`
-  (`outliner.row.search.*`).
+  (`outliner.row.search.*`), the active row's label its own color on its stronger fill.
 - **Drag and drop**: past `semantic.input.drag-threshold`, a press drags its row, or the
   topmost rows of the selection when the row was selected; the selection itself does not
   change. Where the pointer is in a row picks before it (top quarter), into it (middle half)

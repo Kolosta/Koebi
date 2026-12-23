@@ -154,20 +154,34 @@ fn dots_lie_in_a_column_before_the_rows() {
 }
 
 #[test]
-fn a_found_row_lies_on_the_search_background_in_every_state() {
+fn a_found_row_lies_on_the_search_s_colors_at_rest_selected_and_active() {
+    // Regression test (#360): a selected row among the found ones looked like the others.
     let mut harness = Harness::new(ListOptions::TREE);
+    let found = harness.styles.list.found;
+    assert_ne!(found.background, found.selected);
+    assert_ne!(found.selected, found.active);
+    let drawn = |harness: &Harness, color: Color| {
+        harness.scene.rect_fills().any(|fill| {
+            let wanted = color.premultiplied();
+            fill.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 1e-6)
+        })
+    };
+    // Neither selected nor under the pointer, a found row has a background of its own.
     harness.frame();
     let plain = harness.scene.rect_count();
-    // Neither selected nor under the pointer, a found row has a background of its own.
     harness.items[1] = harness.items[1].with_found(true);
     harness.frame();
     assert_eq!(harness.scene.rect_count(), plain + 1);
-    // Selected, it has one background, in the search's selected color, as any selected row has.
-    harness.items[1] = harness.items[1].with_found(false);
+    assert!(drawn(&harness, found.background));
+    // Selected, its one background is the search's selected color.
     harness.list.set_selected(2, true);
     harness.frame();
-    let selected = harness.scene.rect_count();
-    harness.items[1] = harness.items[1].with_found(true);
+    assert_eq!(harness.scene.rect_count(), plain + 1);
+    assert!(drawn(&harness, found.selected));
+    assert!(!drawn(&harness, found.background));
+    // Active, the search's active one.
+    harness.list.set_active(Some(2));
     harness.frame();
-    assert_eq!(harness.scene.rect_count(), selected);
+    assert!(drawn(&harness, found.active));
+    assert!(!drawn(&harness, found.selected));
 }

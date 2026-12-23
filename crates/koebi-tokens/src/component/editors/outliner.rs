@@ -44,29 +44,34 @@ koebi_design::tokens! {
     /// Outliner: length of the gaps of the dotted lines.
     OUTLINER_TREE_LINE_GAP_DEFAULT = "outliner.tree-line.gap.default": Dimension =
         px(2.0), range(1.0, 16.0);
-    /// Outliner: row search background visual.
+    /// Outliner: background of a row a search found, at rest. Its states go a step at a time
+    /// from the background, low enough that its text keeps the high-contrast theme's 7:1 on
+    /// every one, the selection two steps from rest so that it shows.
     OUTLINER_ROW_SEARCH_BACKGROUND_VISUAL = "outliner.row.search.background.visual": Color ->
-        semantic::ACCENT_COLOR_VISUAL_POSITIVE;
+        semantic::POSITIVE_COLOR_200;
     /// Outliner: row search background, hovered.
     OUTLINER_ROW_SEARCH_BACKGROUND_HOVER = "outliner.row.search.background.hover": Color ->
-        semantic::ACCENT_COLOR_HOVER_POSITIVE;
+        semantic::POSITIVE_COLOR_300;
     /// Outliner: row search background, selected.
     OUTLINER_ROW_SEARCH_BACKGROUND_SELECTED = "outliner.row.search.background.selected": Color ->
-        semantic::ACCENT_COLOR_SELECTED_POSITIVE;
+        semantic::POSITIVE_COLOR_400;
     /// Outliner: row search background, selected and hovered.
     OUTLINER_ROW_SEARCH_BACKGROUND_SELECTED_HOVER =
-        "outliner.row.search.background.selected-hover": Color ->
-        semantic::ACCENT_COLOR_HOVER_SELECTED_POSITIVE;
-    /// Outliner: row search background, active.
+        "outliner.row.search.background.selected-hover": Color -> semantic::POSITIVE_COLOR_500;
+    /// Outliner: row search background, active: the positive role's pressed fill, which its
+    /// content reads on (`outliner.row.search.text.active`).
     OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE = "outliner.row.search.background.active": Color ->
-        semantic::ACCENT_COLOR_ACTIVE_POSITIVE;
+        semantic::BACKGROUND_POSITIVE_PRESSED;
     /// Outliner: row search background, active and hovered.
     OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE_HOVER =
         "outliner.row.search.background.active-hover": Color ->
-        semantic::ACCENT_COLOR_ACTIVE_POSITIVE;
+        semantic::BACKGROUND_POSITIVE_PRESSED;
     /// Outliner: row search text color.
     OUTLINER_ROW_SEARCH_TEXT_DEFAULT = "outliner.row.search.text.default": Color ->
         semantic::ACCENT_COLOR_TEXT_POSITIVE;
+    /// Outliner: text color of the active row a search found, on its fill.
+    OUTLINER_ROW_SEARCH_TEXT_ACTIVE = "outliner.row.search.text.active": Color ->
+        semantic::TEXT_COLOR_ON_POSITIVE_DEFAULT;
     /// Outliner: a row's toggle (eye, selectable) that is on.
     OUTLINER_TOGGLE_COLOR_DEFAULT = "outliner.toggle.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;

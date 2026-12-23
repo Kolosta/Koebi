@@ -117,6 +117,8 @@ pub struct FoundColors {
     pub active_hover: Color,
     /// Color of its label.
     pub label: Color,
+    /// Color of its label while it is active, on its stronger fill.
+    pub active_label: Color,
 }
 
 impl FoundColors {
@@ -130,6 +132,7 @@ impl FoundColors {
             active: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE),
             active_hover: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE_HOVER),
             label: tokens.get(component::OUTLINER_ROW_SEARCH_TEXT_DEFAULT),
+            active_label: tokens.get(component::OUTLINER_ROW_SEARCH_TEXT_ACTIVE),
         }
     }
 }

@@ -890,6 +890,12 @@ impl Scene {
         self.rects.len()
     }
 
+    /// The fill of each rectangle, premultiplied, in the order pushed: what the tests of a
+    /// component check it drew.
+    pub fn rect_fills(&self) -> impl ExactSizeIterator<Item = [f32; 4]> + '_ {
+        self.rects.iter().map(|rect| rect.fill)
+    }
+
     /// Number of segments.
     pub fn line_count(&self) -> usize {
         self.lines.len()

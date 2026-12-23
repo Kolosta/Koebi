@@ -209,6 +209,64 @@ fn rows_hold_their_text_in_every_state_in_every_theme() {
     );
 }
 
+/// What the rows a search found guarantee: their text on each of their states, and their
+/// rest, selected and active states apart from each other.
+fn found_rows_failures(design: &DesignSystem, key: &str, label: &str) -> Vec<String> {
+    let mut failures = Vec::new();
+    let needed = if key == "high-contrast" { 7.0 } else { 4.5 };
+    let (text, active_text) = (
+        design.get(component::OUTLINER_ROW_SEARCH_TEXT_DEFAULT),
+        design.get(component::OUTLINER_ROW_SEARCH_TEXT_ACTIVE),
+    );
+    let states = [
+        component::OUTLINER_ROW_SEARCH_BACKGROUND_VISUAL,
+        component::OUTLINER_ROW_SEARCH_BACKGROUND_HOVER,
+        component::OUTLINER_ROW_SEARCH_BACKGROUND_SELECTED,
+        component::OUTLINER_ROW_SEARCH_BACKGROUND_SELECTED_HOVER,
+        component::OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE,
+        component::OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE_HOVER,
+    ];
+    for (index, state) in states.into_iter().enumerate() {
+        let text = if index >= 4 { active_text } else { text };
+        let ratio = text.contrast_ratio(design.get(state));
+        if ratio < needed {
+            failures.push(format!(
+                "{label}: found text on {}: {ratio:.2} < {needed}",
+                name(design, state)
+            ));
+        }
+    }
+    let [rest, _, selected, _, active, _] = states.map(|state| design.get(state));
+    for (what, one, other) in [
+        ("rest and selected", rest, selected),
+        ("selected and active", selected, active),
+        ("rest and active", rest, active),
+    ] {
+        let ratio = one.contrast_ratio(other);
+        if ratio < FOUND_APART {
+            failures.push(format!(
+                "{label}: found rows {what}: {ratio:.3} < {FOUND_APART}"
+            ));
+        }
+    }
+    failures
+}
+
+/// How far apart the states of a found row stay, as a contrast ratio.
+const FOUND_APART: f32 = 1.1;
+
+#[test]
+fn found_rows_tell_their_states_apart_in_every_theme() {
+    // Regression test (#360): a selected row among the found ones looked like the others.
+    let mut design = design();
+    let mut failures = Vec::new();
+    for (id, key) in themes(&design) {
+        design.set_active_theme(id).unwrap();
+        failures.extend(found_rows_failures(&design, &key, &key));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 #[test]
 fn text_and_icons_read_on_every_surface_in_every_theme() {
     let mut design = design();
@@ -502,6 +560,7 @@ fn generated_themes_keep_every_contrast() {
                         .map(|failure| format!("{label}: {failure}")),
                 );
                 failures.extend(generated_failures(&design, key, &label));
+                failures.extend(found_rows_failures(&design, key, &label));
             }
         }
     }
