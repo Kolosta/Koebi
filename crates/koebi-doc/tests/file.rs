@@ -215,12 +215,42 @@ fn version_3() -> DocumentFile {
     sample
 }
 
+/// The document of the version 4 sample: version 3's, and on its second page a square clipping
+/// a smaller one and masked by a third, and a group of two clipping to its first child.
+fn version_4() -> DocumentFile {
+    let mut sample = version_3();
+    let doc = &mut sample.document;
+    let stack = ops::pages(doc)
+        .nth(1)
+        .and_then(|page| ops::page_stack(doc, page))
+        .expect("the second page's stack");
+    let square = |doc: &mut Document, side: f64, x: f64| {
+        let shape = Shape::Rectangle(Vector::new(side, side));
+        let square = ops::add_shape(doc, stack, shape).expect("a square");
+        ops::set_location(doc, square, Vector::new(x, 0.0)).expect("placed");
+        square
+    };
+    let host = square(doc, 20.0, 0.0);
+    let clipped = square(doc, 10.0, 8.0);
+    let mask = square(doc, 15.0, -4.0);
+    ops::clip_inside(doc, &[clipped], host).expect("clipped");
+    ops::use_as_mask(doc, &[mask], host).expect("masked");
+    let frame = square(doc, 12.0, 40.0);
+    let inside = square(doc, 12.0, 46.0);
+    let group = ops::group(doc, &[frame, inside]).expect("grouped");
+    ops::set_clip_to_first(doc, group, true).expect("clipping");
+    doc.reset_history();
+    sample.meta.name = "Version 4".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 3] {
+fn kept() -> [(&'static str, DocumentFile, bool); 4] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
-        ("version-3.koebi", version_3(), true),
+        ("version-3.koebi", version_3(), false),
+        ("version-4.koebi", version_4(), true),
     ]
 }
 

@@ -10,7 +10,7 @@ use koebi_tokens::component;
 use koebi_ui::{ListItem, TreeGuide};
 
 use super::filter::Listing;
-use super::rows::{Guide, Kind, Rows, Target};
+use super::rows::{Badge, Guide, Kind, Rows, Target};
 use crate::editors::mark_shapes::shape_choice;
 
 /// The colors and metrics of the Outliner's own parts, from its tokens.
@@ -89,6 +89,14 @@ pub(super) fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option
     }
 }
 
+/// The icon of a row's `badge`.
+pub(super) const fn badge_icon(badge: Badge) -> koebi_icons::IconId {
+    match badge {
+        Badge::Clipped => koebi_icons::objects::CLIP,
+        Badge::Mask => koebi_icons::objects::MASK,
+    }
+}
+
 /// The name of a paint's row of `kind`, in the language shown.
 fn paint_name(kind: Kind) -> &'static str {
     match kind {
@@ -115,8 +123,8 @@ fn mark_look(document: &Document, mark: MarkRef) -> (&'static str, koebi_icons::
 }
 
 /// Fills `items` with the rows of `rows` that `listing` lists, from `document`: the active
-/// object's carry a dot, those a search found show it, objects' show previews when
-/// `previewed` (Layers mode). Paints and marks are named by their kinds and shapes, which their
+/// object's carry a dot, those a search found show it, masks and what objects clip their
+/// badges, objects' show previews when `previewed` (Layers mode). Paints and marks are named by their kinds and shapes, which their
 /// settings may change without the rows being built again.
 pub(super) fn items<'a>(
     rows: &'a Rows,
@@ -150,6 +158,7 @@ pub(super) fn items<'a>(
             .with_guide(guide)
             .with_dimmed(row.dimmed)
             .with_found(listed.found)
+            .with_badge(row.badge.map(badge_icon))
             .with_dot(matches!(row.target, Target::Object(object) if Some(object) == active));
         if let Some(icon) = mark {
             return Some(item.with_icon(icon));

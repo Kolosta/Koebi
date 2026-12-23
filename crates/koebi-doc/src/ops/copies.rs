@@ -2,7 +2,7 @@
 //! paste.
 //!
 //! - **A copied object** comes with the nodes that draw it: its geometry chain and its paints,
-//!   for a group its stack and every member. What other nodes give those (a color two paints
+//!   what it clips and its masks, for a group its stack and every member. What other nodes give those (a color two paints
 //!   share, a size a value drives) is still taken of them.
 //! - **Links among the copies** are their own: a child copied with its parent follows the copy
 //!   of its parent, an instance copied with its source shows the copy. What they took of an
@@ -288,7 +288,7 @@ impl Copied {
         let mut tops: Vec<(Vec<usize>, NodeId)> = asked
             .iter()
             .filter(|&&object| {
-                !transforms::groups(graph, object).any(|group| asked.contains(&group))
+                !transforms::holders(graph, object).any(|group| asked.contains(&group))
             })
             .map(|&object| (place_in(graph, &order, object), object))
             .collect();
@@ -646,9 +646,15 @@ pub(super) fn is_path(graph: &Graph, node: NodeId) -> bool {
     is_kind(graph, node, path_object::KIND.id)
 }
 
-/// Whether input `to` feeds what a path object draws, rather than its place.
+/// Whether input `to` feeds what a path object draws, rather than its place: its geometry, its
+/// paints, what it clips and its masks, which an instance of it shows through its source.
 pub(super) fn draws(graph: &Graph, to: SocketRef) -> bool {
-    let drawing = [path_object::GEOMETRY.index(), path_object::PAINTS.index()];
+    let drawing = [
+        path_object::GEOMETRY.index(),
+        path_object::PAINTS.index(),
+        path_object::CLIPPED.index(),
+        path_object::MASKS.index(),
+    ];
     drawing.contains(&to.index) && is_path(graph, to.node)
 }
 

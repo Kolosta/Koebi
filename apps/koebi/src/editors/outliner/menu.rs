@@ -32,7 +32,8 @@ mod act;
 mod entries;
 
 use koebi_core::{Color, Rect};
-use koebi_doc::kinds::page;
+use koebi_doc::kinds::{group_object, page};
+use koebi_doc::ops::Held;
 use koebi_doc::{CollectionId, ColorTag, Document, Mode, NodeId, Session, ops, transforms};
 use koebi_i18n::{n_, tr, trc};
 use koebi_ui::{ListContextMenu, MenuItem, MenuItems, MenuState, Ui, WidgetId};
@@ -45,8 +46,8 @@ use crate::editors::viewport::Chosen;
 use crate::editors::viewport::pages::SIZES;
 use crate::operations::polls;
 use entries::{
-    Entry, KINDS, LINKED_DATA, MAKE_SINGLE, MOST, On, SELECT_LINKED, SELECT_ORIGINAL, TAGS,
-    entries, kind,
+    Entry, HELD, KINDS, LINKED_DATA, MAKE_SINGLE, MOST, On, RELEASE, SELECT_LINKED,
+    SELECT_ORIGINAL, TAGS, entries, kind,
 };
 
 /// The most steps a collection of *Move to Collection* lies in: deeper ones line up there.
@@ -224,6 +225,11 @@ fn page_of(document: &Document, page: NodeId) -> Option<(koebi_geom::Vector, boo
     Some((node.get(page::SIZE), node.get(page::CLIP)))
 }
 
+/// Whether `object` is a group.
+fn is_group(document: &Document, object: NodeId) -> bool {
+    ops::type_of(document, object) == Some(group_object::KIND.id)
+}
+
 /// `item` with its icon in `color`, when there is one: a tag's swatch.
 fn swatch(item: MenuItem<'_>, color: Option<Color>) -> MenuItem<'_> {
     match color {
@@ -317,6 +323,20 @@ impl<'a> Parts<'a> {
             // Only objects in one stack composite there.
             Entry::BlendMode => MenuItem::submenu(tr("Blend Mode"), self.blends)
                 .enabled(free && any(&|object| ops::entry_of(document, object).is_some())),
+            Entry::Release => MenuItem::action(trc(HELD, RELEASE)).enabled(
+                free && any(&|object| {
+                    matches!(
+                        ops::held(document, object),
+                        Some(Held::Clipped(_) | Held::Mask(_))
+                    )
+                }),
+            ),
+            Entry::ClipToFirst => {
+                let group = |object| is_group(document, object);
+                action(n_!("Clip to First Child"))
+                    .enabled(free && any(&group))
+                    .checked(object.is_some_and(|object| ops::clips_to_first(document, object)))
+            }
         }
     }
 }

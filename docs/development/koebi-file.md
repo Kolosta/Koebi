@@ -153,7 +153,9 @@ it reports as an `Issue` while the document still opens:
 - **Older graph formats** are migrated record by record, by kind, as they are read
   (`content::MIGRATIONS`; none yet). An input a record lacks takes its initial value: format 1's
   pages, without `Position` and `Clip`, lie at the origin and do not clip, as they did. A setting
-  a record lacks takes its default: objects of formats 1 and 2 have nothing locked.
+  a record lacks takes its default: objects of formats 1 and 2 have nothing locked. Objects of
+  formats 1 to 3, without the inputs of masks and clips (format 4), clip nothing and have no
+  masks, and their groups do not clip to their first child.
 
 A document just opened has nothing to undo and is unchanged.
 

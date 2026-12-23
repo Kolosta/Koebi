@@ -251,10 +251,7 @@ fn ctrl_g_groups_ctrl_alt_g_ungroups_ctrl_p_parents_and_alt_p_clears() {
     let &[group] = harness.session.selection().objects() else {
         panic!("the group alone selected");
     };
-    assert_eq!(
-        transforms::group_of(&graph(&harness), rectangle),
-        Some(group)
-    );
+    assert_eq!(transforms::holder(&graph(&harness), rectangle), Some(group));
     assert_eq!(
         harness.session.document().undo_labels().last(),
         Some("Group")

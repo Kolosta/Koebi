@@ -50,7 +50,7 @@ use crate::kinds::{
     layer_coverage, mask, merge, page, path_data, path_object, pattern_fill, polygon, rectangle,
     stroke, transform, transform_geometry,
 };
-use crate::transforms;
+use crate::transforms::{self, Placement};
 use crate::value::{
     BlendMode, InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketValue, StrokeAlign,
     StrokeCap, StrokeJoin, StrokeUnits, Value,
@@ -890,10 +890,12 @@ impl Evaluator {
                         .insert(key);
                 }
             }
+            let graph = context.doc.graph();
             if reads.world
-                && let Some(group) = transforms::group_of(context.doc.graph(), node)
+                && let Some(holder) = transforms::holder(graph, node)
+                && let Some(sockets) = transforms::placement(graph, holder)
             {
-                let world = (group, group_object::WORLD.index());
+                let world = (holder, sockets.world);
                 self.consumers.entry(world).or_default().insert(key);
             }
             self.registered.insert(key, structure);
@@ -1369,7 +1371,7 @@ impl Evaluator {
             };
         }
         if is_path && output == path_object::LOCAL_LAYER.index() {
-            return Out::Layer(self.local_layer(context, node));
+            return Out::Layer(self.local_held(context, node, sockets));
         }
         if output != sockets.layer && output != SHOWN {
             return Out::None;
@@ -1405,6 +1407,7 @@ impl Evaluator {
             };
             Arc::new(transformed(&local, world, object, &mut self.placed))
         };
+        let placed = self.held(context, node, sockets, placed);
         if (opacity - 1.0).abs() < f64::EPSILON {
             Out::Layer(placed)
         } else {
@@ -1414,6 +1417,73 @@ impl Evaluator {
             };
             Out::Layer(Arc::new(LayerValue::Merge(vec![(placed, entry)])))
         }
+    }
+
+    /// Path object `node`'s layer in its own space, what it clips and its masks with it: placed
+    /// in the world to gather them, then brought back. Its paints alone when it holds nothing,
+    /// or when its world transform has no inverse.
+    fn local_held(
+        &mut self,
+        context: &Context<'_>,
+        node: NodeId,
+        sockets: Placement,
+    ) -> Arc<LayerValue> {
+        let local = self.local_layer(context, node);
+        if !holds(context, node, sockets) {
+            return local;
+        }
+        let world = self.world(context, node);
+        let Some(inverse) = world.inverse() else {
+            return local;
+        };
+        let placed = Arc::new(transformed(&local, world, None, &mut self.placed));
+        let held = self.held(context, node, sockets, placed);
+        Arc::new(transformed(&held, inverse, None, &mut self.placed))
+    }
+
+    /// `drawn`, what object `node` draws in the world, with what it holds (ADR 0028, *Masks
+    /// and clips*): what it clips over it, inside its coverage (for a group clipping to its
+    /// first child, the layers above its bottom one inside that one's), then its masks in order.
+    /// Masks that draw nothing are left out.
+    fn held(
+        &mut self,
+        context: &Context<'_>,
+        node: NodeId,
+        sockets: Placement,
+        drawn: Arc<LayerValue>,
+    ) -> Arc<LayerValue> {
+        let mut layer = drawn;
+        if let Some(clipped) = sockets.clipped {
+            if let Out::Layer(content) = self.input(context, node, clipped)
+                && layer_bounds(&content).is_some()
+            {
+                let layers = match content.as_ref() {
+                    LayerValue::Merge(layers) => layers.clone(),
+                    _ => vec![(content, MergeEntry::default())],
+                };
+                layer = clipped_over((layer, MergeEntry::default()), &layers);
+            }
+        } else if self
+            .value::<bool>(context, node, group_object::CLIP.index())
+            .unwrap_or(false)
+            && let LayerValue::Merge(layers) = layer.as_ref()
+            && let [bottom, above @ ..] = layers.as_slice()
+            && !above.is_empty()
+        {
+            layer = clipped_over(bottom.clone(), above);
+        }
+        for (_, mask) in self.inputs(context, node, sockets.masks) {
+            if let Out::Coverage(coverage) = mask
+                && covers(&coverage)
+            {
+                layer = Arc::new(LayerValue::Mask {
+                    content: layer,
+                    coverage,
+                    invert: false,
+                });
+            }
+        }
+        layer
     }
 
     /// A path object's paints over its geometry, in its own space.
@@ -1746,8 +1816,10 @@ impl Evaluator {
         let space = if parented {
             self.value::<Affine>(context, node, sockets.parent)
                 .unwrap_or(Affine::IDENTITY)
-        } else if let Some(group) = transforms::group_of(graph, node) {
-            match self.pull(context, group, group_object::WORLD.index()).0 {
+        } else if let Some(holder) = transforms::holder(graph, node)
+            && let Some(sockets) = transforms::placement(graph, holder)
+        {
+            match self.pull(context, holder, sockets.world).0 {
                 Out::Value(Value::Transform(world)) => world,
                 _ => Affine::IDENTITY,
             }
@@ -1797,10 +1869,15 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
                 group_object::CONTENT.index(),
                 sockets.opacity,
                 sockets.visible,
+                group_object::CLIP.index(),
+                sockets.masks,
             ],
             world: false,
         }
     } else if output == sockets.layer || output == SHOWN {
+        Reads { world: true, ..all }
+    } else if output == path_object::LOCAL_LAYER.index() && holds(context, node, sockets) {
+        // Gathered in the world, then brought back.
         Reads { world: true, ..all }
     } else if output == path_object::LOCAL_LAYER.index()
         || output == path_object::LOCAL_GEOMETRY.index()
@@ -1811,6 +1888,66 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
         }
     } else {
         Reads { world: true, ..all }
+    }
+}
+
+/// Whether object `node` holds something: a valid link into what it clips or its masks.
+fn holds(context: &Context<'_>, node: NodeId, sockets: Placement) -> bool {
+    let linked = |index: usize| {
+        valid_links(context, SocketRef::new(node, index))
+            .next()
+            .is_some()
+    };
+    sockets.clipped.is_some_and(linked) || linked(sockets.masks)
+}
+
+/// `base` with `layers` over it, each shown only where `base` covers and compositing onto what
+/// lies below it as it would unclipped: its blend mode and opacity kept.
+fn clipped_over(
+    base: (Arc<LayerValue>, MergeEntry),
+    layers: &[(Arc<LayerValue>, MergeEntry)],
+) -> Arc<LayerValue> {
+    let coverage = coverage_of(&base.0);
+    let mut merged = Vec::with_capacity(layers.len() + 1);
+    merged.push(base);
+    merged.extend(layers.iter().map(|(layer, entry)| {
+        let masked = LayerValue::Mask {
+            content: Arc::clone(layer),
+            coverage: Arc::clone(&coverage),
+            invert: false,
+        };
+        (Arc::new(masked), *entry)
+    }));
+    Arc::new(LayerValue::Merge(merged))
+}
+
+/// Where `layer` covers: its outline, exact, when it is a single opaque fill (merged alone as
+/// it is); else its opacity.
+fn coverage_of(layer: &Arc<LayerValue>) -> Arc<CoverageValue> {
+    let mut drawn = layer.as_ref();
+    while let LayerValue::Merge(layers) = drawn
+        && let [(inner, entry)] = layers.as_slice()
+        && *entry == MergeEntry::default()
+    {
+        drawn = inner;
+    }
+    Arc::new(match drawn {
+        LayerValue::Draw(draw) if draw.color.a >= 1.0 && draw.opacity >= 1.0 => {
+            CoverageValue::Outline {
+                outline: Arc::clone(&draw.outline),
+                rule: draw.rule,
+            }
+        }
+        _ => CoverageValue::Layer(Arc::clone(layer)),
+    })
+}
+
+/// Whether `coverage` covers anything: a layer that draws something, or an outline of some
+/// area.
+fn covers(coverage: &CoverageValue) -> bool {
+    match coverage {
+        CoverageValue::Layer(layer) => layer_bounds(layer).is_some(),
+        CoverageValue::Outline { outline, .. } => !outline.bounds().is_empty(),
     }
 }
 

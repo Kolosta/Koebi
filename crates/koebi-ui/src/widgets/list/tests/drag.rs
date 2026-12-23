@@ -10,6 +10,7 @@ fn target(state: &ListState, options: &ListOptions, rules: &Rules, at: Vec2) -> 
         row_height: ROW,
         indent: 16.0,
         start: 0.0,
+        preview: 16.0,
     };
     state
         .drop_target(&items(), options, &mut rules.clone(), at, metrics)
@@ -38,6 +39,85 @@ fn the_pointer_picks_before_into_or_after_a_row() {
     let state = dragging(2);
     let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
     assert_eq!(at(500.0), Some(DropPlace::After(7)));
+}
+
+#[test]
+fn over_a_preview_rows_go_onto_it_when_the_delegate_takes_them() {
+    let items: Vec<ListItem<'static>> = items()
+        .into_iter()
+        .map(|item| match item.id {
+            2 => item.with_preview(koebi_icons::interface::CHEVRON_RIGHT),
+            _ => item,
+        })
+        .collect();
+    let mut state = ListState::new();
+    lay_out(&mut state, &items, true, Duration::ZERO);
+    state.collect_dragged(&items, true, 7, false);
+    let metrics = Metrics {
+        row_height: ROW,
+        indent: 16.0,
+        start: 0.0,
+        preview: 16.0,
+    };
+    let at = |rules: &Rules, x: f32, y: f32| {
+        state
+            .drop_target(
+                &items,
+                &ListOptions::TREE,
+                &mut rules.clone(),
+                Vec2::new(x, y),
+                metrics,
+            )
+            .map(|(place, _)| place)
+    };
+    let mut rules = Rules {
+        onto: vec![2, 3],
+        ..Rules::default()
+    };
+    // Camera, one level deep, spans 20 to 40: its preview 32 to 48 after its arrow's slot, in
+    // the middle half of the row.
+    assert_eq!(at(&rules, 40.0, 26.0), Some(DropPlace::OnPreview(2)));
+    assert_eq!(at(&rules, 33.0, 34.0), Some(DropPlace::OnPreview(2)));
+    // Its edges stay between rows; beside it, the row's own places.
+    assert_eq!(at(&rules, 40.0, 22.0), Some(DropPlace::Before(2)));
+    assert_eq!(at(&rules, 40.0, 38.0), Some(DropPlace::After(2)));
+    assert_eq!(at(&rules, 60.0, 30.0), Some(DropPlace::Into(2)));
+    // Lights shows no preview: nothing to go onto.
+    assert_eq!(at(&rules, 40.0, 50.0), Some(DropPlace::Into(3)));
+    // A delegate that refuses the preview leaves the row's places.
+    rules.onto.clear();
+    assert_eq!(at(&rules, 40.0, 30.0), Some(DropPlace::Into(2)));
+}
+
+#[test]
+fn a_drop_onto_a_preview_fills_its_well_and_reports_it() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.items[1] = harness.items[1].with_preview(koebi_icons::interface::CHEVRON_RIGHT);
+    harness.rules.onto = vec![2];
+    let style = harness.styles.list;
+    let drop_target = style.drop_target.premultiplied();
+    let filled = |harness: &Harness| {
+        harness
+            .scene
+            .rect_fills()
+            .filter(|fill| {
+                fill.iter()
+                    .zip(drop_target)
+                    .all(|(a, b)| (a - b).abs() < 1e-6)
+            })
+            .count()
+    };
+    // Notes dragged over Camera's preview, past its arrow's slot.
+    let onto = Vec2::new(style.padding + 2.0 * style.indent + 2.0, 30.0);
+    harness.drag_to(Harness::row(6), onto);
+    harness.frame();
+    assert_eq!(filled(&harness), 1, "the well's fill");
+    harness.input.primary_button(false, onto);
+    let response = harness.frame();
+    assert_eq!(response.dropped, Some(DropPlace::OnPreview(2)));
+    // Once dropped, nothing stands out.
+    harness.frame();
+    assert_eq!(filled(&harness), 0);
 }
 
 #[test]

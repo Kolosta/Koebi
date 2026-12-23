@@ -339,6 +339,7 @@ impl Frame {
                     layers: &mut self.layers,
                     motifs: &mut self.motifs,
                     script: &mut self.script,
+                    covering: 0,
                 }
                 .step(root, 0, false);
             }
@@ -700,9 +701,17 @@ struct Walk<'a> {
     layers: &'a mut Vec<Layer>,
     motifs: &'a mut Vec<MotifLayer>,
     script: &'a mut Vec<Op>,
+    /// How many coverages the walk is in: what they draw paints no object picking finds, as a
+    /// mask is never picked (ADR 0028, *Masks and clips*).
+    covering: usize,
 }
 
 impl Walk<'_> {
+    /// `object`, or none inside a coverage.
+    const fn picked(&self, object: Option<NodeId>) -> Option<NodeId> {
+        if self.covering > 0 { None } else { object }
+    }
+
     /// Draws step `id` over the current target; `fresh` when that target is a group of the
     /// step's own, started for it and transparent, which a merge or a blend needs no other.
     fn step(&mut self, id: StepId, depth: usize, fresh: bool) {
@@ -728,7 +737,7 @@ impl Walk<'_> {
                         motifs: start..self.motifs.len(),
                         lattice: *lattice,
                         bounds: *bounds,
-                        object: *object,
+                        object: self.picked(*object),
                         pick,
                     });
                     self.script.push(Op::Draw(self.layers.len() - 1));
@@ -783,7 +792,11 @@ impl Walk<'_> {
                         });
                         self.script.push(Op::Draw(self.layers.len() - 1));
                     }
-                    StepCoverage::Layer(layer) => self.step(*layer, depth + 1, true),
+                    StepCoverage::Layer(layer) => {
+                        self.covering += 1;
+                        self.step(*layer, depth + 1, true);
+                        self.covering -= 1;
+                    }
                 }
                 self.script.push(Op::PopMask { invert: *invert });
             }
@@ -891,7 +904,7 @@ impl Walk<'_> {
                 outline: Arc::clone(outline),
                 rule: *rule,
                 color: premultiplied(*color, opacity * own),
-                object: *object,
+                object: self.picked(*object),
             },
             Step::ViewStroke(ViewStroke {
                 object,
@@ -903,7 +916,7 @@ impl Walk<'_> {
                 geometry: Arc::clone(geometry),
                 style: Arc::clone(style),
                 color: premultiplied(*color, opacity * own),
-                object: *object,
+                object: self.picked(*object),
             },
             _ => return,
         };
@@ -1089,5 +1102,41 @@ mod tests {
         );
         // The coverage drawn opaque, white.
         assert_eq!(alphas, [0.5, 1.0]);
+    }
+
+    #[test]
+    fn what_a_coverage_draws_paints_no_object_picking_finds() {
+        let of = |object: u64, step: Step| match step {
+            Step::Draw(draw) => Step::Draw(Draw {
+                object: Some(NodeId(object)),
+                ..draw
+            }),
+            other => other,
+        };
+        let masked = program(
+            vec![
+                of(1, draw(1.0)),
+                of(2, draw(1.0)),
+                Step::Mask {
+                    content: StepId(0),
+                    coverage: StepCoverage::Layer(StepId(1)),
+                    invert: false,
+                },
+            ],
+            2,
+        );
+        let mut frame = Frame::default();
+        frame.gather(core::slice::from_ref(&masked));
+        let objects: Vec<Option<NodeId>> = frame
+            .layers
+            .iter()
+            .map(|layer| match layer {
+                Layer::Fill { object, .. }
+                | Layer::Stroke { object, .. }
+                | Layer::Pattern { object, .. } => *object,
+            })
+            .collect();
+        // What it masks is picked where it lies; the mask, never.
+        assert_eq!(objects, [Some(NodeId(1)), None]);
     }
 }

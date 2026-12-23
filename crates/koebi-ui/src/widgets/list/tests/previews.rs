@@ -130,3 +130,41 @@ fn rows_one_unit_high_ask_for_a_preview_the_size_of_an_icon() {
     assert_eq!(pictures.asked, [(1, Extent::new(side, side))]);
     assert_eq!(scene.image_count(), 1);
 }
+
+#[test]
+fn a_badge_lies_after_the_mark_in_the_label_s_color() {
+    let styles = crate::test_styles();
+    let (mut scene, mut state, input) = (Scene::new(), UiState::new(), Input::new());
+    let items = [
+        ListItem::new(1, "Layer")
+            .with_icon(koebi_icons::interface::CHEVRON_RIGHT)
+            .with_badge(Some(koebi_icons::interface::CHEVRON_RIGHT)),
+        ListItem::new(2, "Layer")
+            .with_preview(koebi_icons::interface::CHEVRON_RIGHT)
+            .with_badge(Some(koebi_icons::interface::CHEVRON_RIGHT)),
+    ];
+    let mut list = ListState::new();
+    let rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(200.0, 100.0));
+    let mut ui = Ui::new(&mut scene, &styles, &input, &mut state);
+    ui.list(
+        LIST_ID,
+        rect,
+        &mut list,
+        &items,
+        &ListOptions::TREE,
+        &mut (),
+    );
+    drop(ui);
+    let icons: Vec<([f32; 4], [f32; 4])> = scene.icon_draws().collect();
+    assert_eq!(icons.len(), 4);
+    let (size, gap, label) = (styles.icon.size, styles.list.gap, styles.list.label);
+    // After an icon, one icon and a gap further, in the label's color.
+    let ([mark, ..], _) = icons[0];
+    let ([badge, ..], color) = icons[1];
+    assert!((badge - (mark + size + gap)).abs() < 0.5, "{mark} {badge}");
+    assert_eq!(color, [label.r, label.g, label.b, label.a]);
+    // After a preview, past its well.
+    let ([shown, ..], _) = icons[2];
+    let ([badge, ..], _) = icons[3];
+    assert!(badge > shown + size, "{shown} {badge}");
+}

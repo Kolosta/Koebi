@@ -32,7 +32,7 @@ impl Harness {
     }
 
     /// Presses the row at `from`, drags it to `to` and drops it there.
-    fn drag_to(&mut self, from: Vec2, to: Vec2) {
+    pub(super) fn drag_to(&mut self, from: Vec2, to: Vec2) {
         self.drag_from(from, to);
         self.drop_at(to);
     }
@@ -45,8 +45,8 @@ impl Harness {
     }
 
     /// The top edge of the first row showing `target`, or its bottom edge (`below`).
-    fn edge(&self, target: Target, below: bool) -> Vec2 {
-        let offset = self.styles.list.row_height * 0.4;
+    pub(super) fn edge(&self, target: Target, below: bool) -> Vec2 {
+        let offset = rows_height(&self.view, &self.design, &self.styles) * 0.4;
         let at = self.row(target, 0);
         Vec2::new(at.x, if below { at.y + offset } else { at.y - offset })
     }
@@ -154,7 +154,7 @@ fn drops_where_layers_lie_already_or_among_what_an_object_holds_are_settled() {
     let below_dot = row(Target::Object(order[at - 1]));
     let home = DropPlace::Before(below_dot);
     assert_eq!(place(&[dot], home), Some(home));
-    // On the middle of a row that is no group, nowhere yet.
+    // On Square's middle, Dot would clip inside it: Dot draws from Square, its parent.
     assert_eq!(
         place(&[dot], DropPlace::Into(row(Target::Object(square)))),
         None

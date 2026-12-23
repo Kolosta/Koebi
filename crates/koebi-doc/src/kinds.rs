@@ -170,9 +170,13 @@ pub mod path_object {
     /// Its fills and strokes, in paint order.
     pub const PAINTS: In<PathObject, Paint> = In::new(1);
     placement!(PathObject, 2);
+    /// What it clips: a stack of objects drawn over it, inside what it draws.
+    pub const CLIPPED: In<PathObject, Layer> = In::new(8);
+    /// Its masks, applied in order to what it draws and clips.
+    pub const MASKS: In<PathObject, Coverage> = In::new(9);
     /// Its layer, placed in the world.
     pub const LAYER: Out<PathObject, Layer> = Out::new(0);
-    /// Its layer in its own space, for instances.
+    /// Its layer in its own space, what it clips and its masks with it, for instances.
     pub const LOCAL_LAYER: Out<PathObject, Layer> = Out::new(1);
     /// Its geometry, placed in the world.
     pub const WORLD_GEOMETRY: Out<PathObject, Geometry> = Out::new(2);
@@ -195,6 +199,8 @@ pub mod path_object {
             PLACEMENT[3],
             PLACEMENT[4],
             PLACEMENT[5],
+            CLIPPED.decl("Clipped"),
+            MASKS.decl("Masks").multi(),
         ],
         outputs: &[
             LAYER.decl("Layer"),
@@ -213,6 +219,10 @@ pub mod group_object {
     /// Its children's stack, a Merge.
     pub const CONTENT: In<GroupObject, Layer> = In::new(0);
     placement!(GroupObject, 1);
+    /// Whether the bottom layer of its stack clips those above it: clip to first child.
+    pub const CLIP: In<GroupObject, bool> = In::new(7);
+    /// Its masks, applied in order to what it draws.
+    pub const MASKS: In<GroupObject, Coverage> = In::new(8);
     /// Its layer, placed in the world.
     pub const LAYER: Out<GroupObject, Layer> = Out::new(0);
     /// Its world transform: the space of its children without a parent of their own.
@@ -231,6 +241,8 @@ pub mod group_object {
             PLACEMENT[3],
             PLACEMENT[4],
             PLACEMENT[5],
+            CLIP.decl("Clip").initial(Initial::Bool(false)),
+            MASKS.decl("Masks").multi(),
         ],
         outputs: &[LAYER.decl("Layer"), WORLD.decl("World transform")],
     };
@@ -243,6 +255,10 @@ pub mod instance_object {
     /// The source: another object's local layer.
     pub const SOURCE: In<InstanceObject, Layer> = In::new(0);
     placement!(InstanceObject, 1);
+    /// What it clips: a stack of objects drawn over it, inside what it draws.
+    pub const CLIPPED: In<InstanceObject, Layer> = In::new(7);
+    /// Its masks, applied in order to what it draws and clips.
+    pub const MASKS: In<InstanceObject, Coverage> = In::new(8);
     /// Its layer, placed in the world.
     pub const LAYER: Out<InstanceObject, Layer> = Out::new(0);
     /// Its world transform.
@@ -261,6 +277,8 @@ pub mod instance_object {
             PLACEMENT[3],
             PLACEMENT[4],
             PLACEMENT[5],
+            CLIPPED.decl("Clipped"),
+            MASKS.decl("Masks").multi(),
         ],
         outputs: &[LAYER.decl("Layer"), WORLD.decl("World transform")],
     };

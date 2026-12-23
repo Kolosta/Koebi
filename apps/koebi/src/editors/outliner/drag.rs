@@ -67,7 +67,7 @@ pub(super) fn place(
     dragged: &[u64],
     place: DropPlace,
 ) -> Option<DropPlace> {
-    let (DropPlace::Before(key) | DropPlace::After(key) | DropPlace::Into(key)) = place;
+    let key = place.row();
     let index = rows.index_of(key)?;
     let row = rows.rows()[index];
     let (container, at) = match (place, row.target) {

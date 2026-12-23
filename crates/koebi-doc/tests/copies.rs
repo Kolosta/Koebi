@@ -184,9 +184,9 @@ fn duplicates_enter_above_their_originals_with_all_they_hold() {
     assert_eq!(transforms::parent(graph, down2), Some(up2));
     assert_eq!(transforms::children(graph, up), [down, deep]);
     let deep2 = transforms::children(graph, up2)[1];
-    let inner2 = transforms::group_of(graph, deep2).unwrap();
+    let inner2 = transforms::holder(graph, deep2).unwrap();
     assert_ne!(inner2, inner);
-    assert_eq!(transforms::group_of(graph, inner2), Some(outer2));
+    assert_eq!(transforms::holder(graph, inner2), Some(outer2));
     // Everything shows twice, the copies moved as one.
     let twice = looks(&shown(&doc, 0));
     let moved =

@@ -309,13 +309,13 @@ fn the_layers_menu_groups_blends_renames_and_deletes_in_one_step_each() {
         Some(BlendMode::Multiply)
     );
     // Rename starts renaming the row; Delete deletes the object.
-    harness.context(Some(Target::Object(clouds)), &[8]);
+    harness.context(Some(Target::Object(clouds)), &[11]);
     assert_eq!(harness.renaming(), Some((Target::Object(clouds), "Clouds")));
     harness.input.trigger(&koebi_ui::TEXT_CANCEL);
     harness.frame();
     // Moon, not selected, is selected alone first, a step of its own.
     let steps = harness.steps();
-    harness.context(Some(Target::Object(moon)), &[10]);
+    harness.context(Some(Target::Object(moon)), &[13]);
     assert!(harness.document().graph().node(moon).is_none());
     assert_eq!(harness.steps_since(steps).len(), 2);
 }
@@ -346,7 +346,7 @@ fn rename_in_the_menu_of_what_an_object_holds_renames_the_object() {
         object: square,
         paint: fill,
     };
-    harness.context(Some(paint), &[8]);
+    harness.context(Some(paint), &[11]);
     assert_eq!(harness.renaming(), Some((Target::Object(square), "Square")));
 }
 

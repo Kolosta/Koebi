@@ -1,9 +1,9 @@
 //! Stacks as the graph holds them ([ADR 0028]): a page's or a group's content is a Merge, its
-//! layers the links into the Merge's Layers input, bottom first; an object's place in a stack
-//! is the place of its layer's link there. What lists the layers ([`layers`], [`content_of`],
-//! [`stack_in`]) and what moves objects in and between stacks ([`move_to_stack`],
-//! [`stacks_feeding`]) read and change those links alone: nothing besides the graph keeps an
-//! order.
+//! layers the links into the Merge's Layers input, bottom first, and so is what an object clips
+//! (its clip stack); an object's place in a stack is the place of its layer's link there. What
+//! lists the layers ([`layers`], [`content_of`], [`stack_in`]) and what moves objects in and
+//! between stacks ([`move_to_stack`], [`feeding`]) read and change those links alone: nothing
+//! besides the graph keeps an order.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 
@@ -41,9 +41,9 @@ pub fn layers(
         .filter_map(move |&id| graph.link_of(id).map(|link| (id, link.from.node)))
 }
 
-/// What `holder`, a page or a group object, draws: the link into its content and the node it
-/// leaves, its stack (a Merge) on a canonical cluster. `None` for another node, or a content
-/// linked to nothing.
+/// What `holder` holds in a stack: a page's or a group object's content, what a path or
+/// instance object clips. The link into that input and the node it leaves, a stack (a Merge) on
+/// a canonical cluster. `None` for another node, or an input linked to nothing.
 #[must_use]
 pub fn content_of(doc: &Document, holder: NodeId) -> Option<(LinkId, NodeId)> {
     let graph = doc.graph();
@@ -52,13 +52,14 @@ pub fn content_of(doc: &Document, holder: NodeId) -> Option<(LinkId, NodeId)> {
     } else if is_kind(graph, holder, group_object::KIND.id) {
         group_object::CONTENT.index()
     } else {
-        return None;
+        placement(graph, holder)?.clipped?
     };
     let link = *graph.links_into(SocketRef::new(holder, input)).first()?;
     graph.link_of(link).map(|link| (link.id, link.from.node))
 }
 
-/// The stack `holder`, a page or a group object, draws: its content when that is a Merge.
+/// The stack `holder` holds ([`content_of`]): its content, or what it clips, when that is a
+/// Merge.
 #[must_use]
 pub fn stack_in(doc: &Document, holder: NodeId) -> Option<NodeId> {
     content_of(doc, holder)
@@ -66,19 +67,18 @@ pub fn stack_in(doc: &Document, holder: NodeId) -> Option<NodeId> {
         .filter(|&content| is_stack(doc, content))
 }
 
-/// The stacks `objects` draw from, sorted: the Merges upstream of them along valid links, those
-/// of the groups among them as those an instance among them shows. None of `objects` may go
-/// into one of them ([`move_to_stack`]): it would feed itself. Worked out once for objects
-/// that ask often where they may go, as a drag does.
+/// The nodes `objects` draw from, sorted, themselves among them: those upstream of them along
+/// valid links, the stacks of the groups among them as what an instance among them shows, what
+/// they clip and their masks. None of `objects` may go into a stack among them
+/// ([`move_to_stack`]), nor clip inside or mask an object among them
+/// ([`super::clip_inside`], [`super::use_as_mask`]): it would feed itself. Worked out once for
+/// objects that ask often where they may go, as a drag does.
 #[must_use]
-pub fn stacks_feeding(doc: &Document, objects: &[NodeId]) -> Vec<NodeId> {
+pub fn feeding(doc: &Document, objects: &[NodeId]) -> Vec<NodeId> {
     let graph = doc.graph();
     let statuses = graph.statuses();
     let valid = |link: &crate::Link| matches!(statuses.get(&link.id), Some(LinkStatus::Valid(_)));
-    upstream(graph, objects, valid)
-        .into_iter()
-        .filter(|&node| is_stack(doc, node))
-        .collect()
+    upstream(graph, objects, valid).into_iter().collect()
 }
 
 /// How `object` composites in its stack: its entry there (blend mode, opacity, visibility).
@@ -165,7 +165,7 @@ pub fn move_to_stack(
         if placement(graph, object).is_none() {
             return Err(OpError::WrongKind(object));
         }
-        let held = transforms::groups(graph, object).any(|group| asked.contains(&group));
+        let held = transforms::holders(graph, object).any(|group| asked.contains(&group));
         if held || moved.iter().any(|known| known.object == object) {
             continue;
         }
@@ -258,6 +258,7 @@ pub fn move_to_stack(
         if looped || !invalid(graph).is_subset(&invalid_before) {
             return Err(OpError::Cycle);
         }
-        Ok(())
+        let left: BTreeSet<NodeId> = moved.iter().map(|known| known.stack).collect();
+        super::masks::drop_emptied(doc, left)
     })
 }

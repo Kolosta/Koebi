@@ -231,6 +231,9 @@ pub struct ListItem<'a> {
     /// Found by a search: its background and label in the search's colors
     /// ([`ListStyle::found`]).
     pub found: bool,
+    /// An icon after its mark, before its label, in the label's color: what the row is to
+    /// the row it lies under (a mask, what an object clips).
+    pub badge: Option<IconId>,
 }
 
 impl<'a> ListItem<'a> {
@@ -245,7 +248,15 @@ impl<'a> ListItem<'a> {
             dimmed: false,
             dot: false,
             found: false,
+            badge: None,
         }
+    }
+
+    /// The same row, showing `badge` after its mark ([`ListItem::badge`]), or none.
+    #[must_use]
+    pub const fn with_badge(mut self, badge: Option<IconId>) -> Self {
+        self.badge = badge;
+        self
     }
 
     /// The same row, dimmed or not.
@@ -398,6 +409,20 @@ pub enum DropPlace {
     After(u64),
     /// Inside the row, after its children.
     Into(u64),
+    /// Onto the row's preview ([`ItemMark::Preview`]): a meaning of the delegate's own, such as
+    /// an Outliner's masks. Asked first while the pointer lies over a preview in the middle half
+    /// of its row, whose edges stay between rows; only its well stands out.
+    OnPreview(u64),
+}
+
+impl DropPlace {
+    /// The row the place lies at.
+    #[must_use]
+    pub const fn row(self) -> u64 {
+        match self {
+            Self::Before(row) | Self::After(row) | Self::Into(row) | Self::OnPreview(row) => row,
+        }
+    }
 }
 
 /// A secondary press on a list: open a context menu.
@@ -440,6 +465,8 @@ pub trait ListDelegate {
     /// Where the rows `dragged` (in display order) go when the pointer points at `place`:
     /// there, at another place (the collection a member's row lies in), or `None` when they
     /// may not go there. The list already refuses places inside the dragged rows themselves.
+    /// Over a row's preview, [`DropPlace::OnPreview`] is asked first: by default, the rows go
+    /// there, so a delegate that gives previews refuses it unless it means something.
     /// Asked for a few places each frame of a drag: the delegate may keep what it works out
     /// from `dragged` until they change.
     fn drop_at(&mut self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
@@ -494,6 +521,8 @@ struct Metrics {
     indent: f32,
     /// Where the rows' content starts, horizontally.
     start: f32,
+    /// The side of a row's preview ([`ItemMark::Preview`]).
+    preview: f32,
 }
 
 /// `true` when the platform's primary modifier is held: Ctrl, or Command on Apple platforms.
@@ -533,6 +562,7 @@ impl Ui<'_> {
             row_height,
             indent: if options.tree { style.indent } else { 0.0 },
             start: viewport.min.x + style.padding + if options.dots { style.dot_slot } else { 0.0 },
+            preview: (row_height - 2.0 * style.preview_inset).max(styles.icon.size),
         };
         if state.drag.is_none() && self.pointer_within(id) {
             response.selection_changed |=

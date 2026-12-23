@@ -391,7 +391,7 @@ impl Gesture {
             Holding::Objects { copied, .. } if !copied.is_empty() => {
                 let copied = |object: NodeId| copied.contains(&object);
                 let has_copy = |object: &NodeId| {
-                    copied(*object) || transforms::groups(graph, *object).any(copied)
+                    copied(*object) || transforms::holders(graph, *object).any(copied)
                 };
                 let moves = |object| {
                     core::iter::once(object)

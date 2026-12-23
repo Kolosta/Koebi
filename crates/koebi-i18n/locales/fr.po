@@ -685,6 +685,15 @@ msgid "Blend Mode"
 msgstr "Fusion"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+msgid "Release Layers"
+msgstr "Libérer les calques"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Clip to First Child"
+msgstr "Rogner au premier enfant"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Resize page"
 msgstr "Redimensionner la page"
@@ -746,6 +755,11 @@ msgstr "Sélectionner les liés"
 msgctxt "linked data"
 msgid "Make Single"
 msgstr "Rendre unique"
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgctxt "held layer"
+msgid "Release"
+msgstr "Libérer"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Linked Data"
@@ -905,6 +919,14 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/stacks.rs
 msgid "Move in Stack"
 msgstr "Déplacer dans la pile"
+
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Clip Inside"
+msgstr "Rogner à l'intérieur"
+
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Use as Mask"
+msgstr "Utiliser comme masque"
 
 #: apps/koebi/src/editors/outliner/sync.rs
 msgid "Cancel the sync"

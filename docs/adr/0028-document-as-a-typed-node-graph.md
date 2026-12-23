@@ -115,7 +115,8 @@ feed it.
   - its geometry: base path data, then the geometry modifiers in order;
   - its paint stack: a multi-input of fills and strokes, in paint order;
   - its local transform and a `Parent` transform;
-  - opacity and visibility.
+  - opacity and visibility;
+  - what it clips and its masks (see *Masks and clips* below).
 - **Outputs:**
   - `Layer` (placed in the world) and `Local layer`;
   - world and local geometry;
@@ -135,6 +136,47 @@ feed it.
   operations (below) produce and maintain it. A cluster that differs is *customized*. It
   renders the same way, since rendering only reads the graph, and the views mark it.
 
+### Masks and clips
+
+Affinity nests a layer in another in two ways, clipped inside it or masking it, and Carto's
+groups could clip to their first child. In Koebi all three are inputs of the object nodes.
+Stacks keep holding objects alone, so an object's place, blend mode and opacity stay one link
+into its stack whatever masks or clips it. Mask nodes inserted between objects and their stacks
+were the alternative: every operation that moves, groups or blends an object would have to
+walk through them, and the views would have to recognize patterns of several nodes.
+
+- **Clipped content.** A path or instance object has a `Clipped` input. It takes a layer:
+  canonically a stack (a Merge) of objects, the object's *clip stack*.
+  - That content is drawn over the object, only where the object's own drawing covers: the
+    coverage of its paints, before its opacity, as Affinity clips to a parent's pixels.
+  - Dropping objects on the middle of a row clips them there, on top.
+- **Masks.** Every object has a `Masks` multi-input of coverages, applied in order to what it
+  draws and clips.
+  - Canonically, each is a *Layer coverage* of another object's layer: that object no longer
+    draws, and its opacity says where the masked object shows.
+  - A mask that draws nothing, hidden by its eye or a collection or empty, masks nothing, as
+    Affinity turns a hidden mask off.
+  - Dropping objects on a row's preview makes them its masks.
+- **Clip to first child.** A group's `Clip` input: the bottom layer of its stack clips the
+  layers above it, by its coverage. Since it is a setting of the group, objects added to it
+  later are clipped too.
+- **An object's layer** is evaluated in its own space, then placed by its world transform:
+  1. its own drawing;
+  2. what it clips, over it, inside the coverage of that drawing;
+  3. its masks, in order;
+  4. its opacity;
+  5. nothing when hidden.
+
+  Its `Local layer` holds all of that, so an instance shows what it clips and its masks too.
+- **What an object holds:** the objects it clips and its masks.
+  - They lie under it (*Transforms, parents and groups* below), so they move, rotate and scale
+    with it, as a group's members do.
+  - Deleting it deletes them, and duplicating it copies them.
+  - *Release* puts one back in the stack of the object that held it, just above that object,
+    keeping its place in the world. A clip stack left empty is removed.
+- **Picking** in the Viewport finds what a mask masks, never the mask: masks are selected in
+  the Outliner.
+
 ### Transforms, parents and groups
 
 The maintainer's rule is Blender's. Carto's parent transforms had translation bugs and are not
@@ -143,8 +185,9 @@ ported.
 - **Local transform.** Every object has its geometry in its own space, and a local transform:
   location, rotation and scale. Its world transform is an affine in f64:
   `world = space × parent_inverse × local`.
-  - Its *space* is its parent's world transform if it has a parent. Otherwise it is its
-    group's world transform if it lies in a group, otherwise the identity.
+  - Its *space* is its parent's world transform if it has a parent. Otherwise it is the world
+    transform of the object that holds it, if one does: its group, the object it is clipped
+    in, or the object it masks. Otherwise it is the identity.
   - A non-uniform scale under a rotation shears in world space, as in Blender. Local values
     stay exact.
 - **Parenting (Ctrl+P)**, as in Blender:
@@ -183,9 +226,12 @@ ported.
 
 - **Layers mode** (Outliner):
   - For each page, the page stack's inputs from top to bottom, groups nesting their own
-    stacks, each object's paints below it.
-  - An object whose layer also feeds something else, such as a mask on another object,
-    appears again under that consumer: one object shown in two places, selected as one.
+    stacks. Under each object come its masks, then its clip stack from top to bottom, then
+    its paints.
+  - Badges mark clipped objects (the layers above a group's first child too, when it clips to
+    it) and masks.
+  - An object whose layer also feeds something else, such as a stack and another object's
+    masks, appears under each: one object shown in two places, selected as one.
   - A customized cluster carries a badge, with *Reset to automatic*.
 - **Collections mode** (Outliner): collections organize objects and stay outside the graph.
   - They form a tree, and membership is many to many.
@@ -212,7 +258,8 @@ keeps clusters canonical. Examples:
 - duplicate, duplicate linked;
 - add a modifier;
 - move to a collection;
-- *Use as mask of…*, *Drive from…*.
+- *Use as mask of…*, *Clip inside…*, *Release*, *Clip to first child*;
+- *Drive from…*.
 
 The Viewport, the Outliner and the property editors only call operations. On a customized
 cluster, an operation edits only what it owns; when it cannot, it reports why.

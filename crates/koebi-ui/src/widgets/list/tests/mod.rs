@@ -82,6 +82,8 @@ struct Rules {
     fixed: Vec<u64>,
     /// Rows no drop goes before, after or into.
     refused: Vec<u64>,
+    /// Rows whose previews take drops.
+    onto: Vec<u64>,
     toggled: Vec<u64>,
     /// Where the room for the end items of the last row drawn stops.
     end: f32,
@@ -95,7 +97,10 @@ impl ListDelegate for Rules {
     }
 
     fn drop_at(&mut self, _dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
-        let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+        let id = place.row();
+        if let DropPlace::OnPreview(_) = place {
+            return self.onto.contains(&id).then_some(place);
+        }
         if self.refused.contains(&id) {
             return None;
         }
@@ -106,7 +111,7 @@ impl ListDelegate for Rules {
             DropPlace::Into(id) => {
                 (self.containers.is_empty() || self.containers.contains(&id)).then_some(place)
             }
-            DropPlace::Before(_) | DropPlace::After(_) => Some(place),
+            DropPlace::Before(_) | DropPlace::After(_) | DropPlace::OnPreview(_) => Some(place),
         }
     }
 

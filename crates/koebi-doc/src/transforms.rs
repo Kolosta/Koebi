@@ -2,8 +2,9 @@
 //! chain each time, never stored and patched.
 //!
 //! An object's *space* is its parent's world transform when it has a parent (a valid link into
-//! its Parent input from another object's world transform); otherwise its group's world
-//! transform when it lies in a group; otherwise the identity. Its *local* transform is its
+//! its Parent input from another object's world transform); otherwise the world transform of
+//! the object holding it ([`holder`]: its group, the object it is clipped in, or the object it
+//! masks); otherwise the identity. Its *local* transform is its
 //! location, rotation and scale: the values its inputs hold (inputs driven by links are
 //! evaluated by #261).
 //!
@@ -16,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use koebi_geom::{Affine, Transform, Vector};
 
 use crate::graph::{Graph, KindRef, LinkStatus, NodeId, Settings, SocketRef};
-use crate::kinds::{group_object, instance_object, merge, page, path_object};
+use crate::kinds::{group_object, instance_object, layer_coverage, merge, page, path_object};
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
 #[derive(Clone, Copy, Debug)]
@@ -33,6 +34,10 @@ pub(crate) struct Placement {
     pub(crate) world: usize,
     /// Its layer output.
     pub(crate) layer: usize,
+    /// Its clip stack input: what it clips. `None` for a group, whose stack is its content.
+    pub(crate) clipped: Option<usize>,
+    /// Its masks input.
+    pub(crate) masks: usize,
 }
 
 /// The placement sockets of `node`, when it is an object.
@@ -50,6 +55,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
             visible: path_object::VISIBLE.index(),
             world: path_object::WORLD.index(),
             layer: path_object::LAYER.index(),
+            clipped: Some(path_object::CLIPPED.index()),
+            masks: path_object::MASKS.index(),
         })
     } else if kind.id == group_object::KIND.id {
         Some(Placement {
@@ -61,6 +68,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
             visible: group_object::VISIBLE.index(),
             world: group_object::WORLD.index(),
             layer: group_object::LAYER.index(),
+            clipped: None,
+            masks: group_object::MASKS.index(),
         })
     } else if kind.id == instance_object::KIND.id {
         Some(Placement {
@@ -72,6 +81,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
             visible: instance_object::VISIBLE.index(),
             world: instance_object::WORLD.index(),
             layer: instance_object::LAYER.index(),
+            clipped: Some(instance_object::CLIPPED.index()),
+            masks: instance_object::MASKS.index(),
         })
     } else {
         None
@@ -167,33 +178,59 @@ pub fn parent(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .find(|source| placement(graph, *source).is_some())
 }
 
-/// The group object whose stack `object`'s layer enters, if any.
-pub fn group_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
+/// The object holding `object`, which it lies under when it has no parent of its own: the
+/// group whose stack its layer enters, the object whose clip stack it enters, or the object it
+/// masks (its layer's coverage among that object's masks). The first its layer feeds; `None`
+/// when none does.
+pub fn holder(graph: &Graph, object: NodeId) -> Option<NodeId> {
     let sockets = placement(graph, object)?;
     graph
         .links_from(SocketRef::new(object, sockets.layer))
-        .find_map(|link| group_drawing(graph, link.to.node))
+        .find_map(|link| stack_holder(graph, link.to.node).or_else(|| masked(graph, link.to.node)))
 }
 
-/// The group object `stack` (a Merge) is the content of, the first one it feeds: what the
-/// objects entering it lie under ([`group_of`]). `None` for a page's stack alone, or a node that
-/// is no Merge.
-pub fn group_drawing(graph: &Graph, stack: NodeId) -> Option<NodeId> {
+/// The object whose objects `stack` (a Merge) holds: the group whose content it is, or the
+/// object whose clip stack it is, the first it feeds. `None` for a page's stack alone, or a
+/// node that is no Merge.
+pub fn stack_holder(graph: &Graph, stack: NodeId) -> Option<NodeId> {
     if !is_kind(graph, stack, merge::KIND.id) {
         return None;
     }
     graph
         .links_from(SocketRef::new(stack, merge::LAYER.index()))
-        .map(|link| link.to.node)
-        .find(|group| is_kind(graph, *group, group_object::KIND.id))
+        .map(|link| link.to)
+        .find(|to| holds_stack(graph, to.node, to.index))
+        .map(|to| to.node)
 }
 
-/// The groups that hold `object`, nearest first. A loop of groups stops before the first met
-/// again.
-pub fn groups(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+/// Whether input `input` of `node` holds a stack of objects: a group's content, or an
+/// object's clip stack.
+fn holds_stack(graph: &Graph, node: NodeId, input: usize) -> bool {
+    if is_kind(graph, node, group_object::KIND.id) {
+        return input == group_object::CONTENT.index();
+    }
+    placement(graph, node).is_some_and(|sockets| sockets.clipped == Some(input))
+}
+
+/// The object `coverage`, a Layer coverage, masks: the first object whose masks it enters.
+/// `None` for another node, or a coverage that masks no object.
+pub fn masked(graph: &Graph, coverage: NodeId) -> Option<NodeId> {
+    if !is_kind(graph, coverage, layer_coverage::KIND.id) {
+        return None;
+    }
+    graph
+        .links_from(SocketRef::new(coverage, layer_coverage::COVERAGE.index()))
+        .map(|link| link.to)
+        .find(|to| placement(graph, to.node).is_some_and(|sockets| sockets.masks == to.index))
+        .map(|to| to.node)
+}
+
+/// The objects that hold `object` ([`holder`]), nearest first. A loop of holders stops before
+/// the first met again.
+pub fn holders(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     let mut seen = BTreeSet::from([object]);
     core::iter::successors(Some(object), move |&current| {
-        group_of(graph, current).filter(|group| seen.insert(*group))
+        holder(graph, current).filter(|up| seen.insert(*up))
     })
     .skip(1)
 }
@@ -208,17 +245,17 @@ pub fn stack_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .find(|stack| is_kind(graph, *stack, merge::KIND.id))
 }
 
-/// The page whose stack holds `object`, directly or through the groups that hold it. `None` for
-/// an object in no page's stack: one kept aside to feed others (an instance's source, a
-/// pattern's motif), or in a loop of groups. Allocates nothing.
+/// The page whose stack holds `object`, directly or through the objects that hold it
+/// ([`holder`]). `None` for an object in no page's stack: one kept aside to feed others (an
+/// instance's source, a pattern's motif), or in a loop of holders. Allocates nothing.
 pub fn page_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
-    // A loop of groups is found as Brent finds one, as in [`world`].
+    // A loop of holders is found as Brent finds one, as in [`world`].
     let (mut held, mut mark, mut steps, mut power) = (object, object, 0_u32, 1_u32);
-    while let Some(group) = group_of(graph, held) {
-        if group == mark {
+    while let Some(up) = holder(graph, held) {
+        if up == mark {
             return None;
         }
-        held = group;
+        held = up;
         steps += 1;
         if steps == power {
             (mark, steps, power) = (held, 0, power.saturating_mul(2));
@@ -231,10 +268,10 @@ pub fn page_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .find(|&page| is_kind(graph, page, page::KIND.id))
 }
 
-/// The object `object` lies under directly: its parent, else its group. The first of its
-/// [`ancestors`].
+/// The object `object` lies under directly: its parent, else the object holding it
+/// ([`holder`]). The first of its [`ancestors`].
 pub fn above(graph: &Graph, object: NodeId) -> Option<NodeId> {
-    parent(graph, object).or_else(|| group_of(graph, object))
+    parent(graph, object).or_else(|| holder(graph, object))
 }
 
 /// The objects whose parent is `object` ([`parent`]), in the graph's order: found down the

@@ -78,6 +78,10 @@ pub(super) enum Entry {
     MakeSingle,
     /// *Blend Mode ▸*: how the objects composite in their stacks.
     BlendMode,
+    /// The objects clipped or masking out, each above what held it.
+    Release,
+    /// Whether the groups clip what they hold to their first child.
+    ClipToFirst,
 }
 
 /// The menu of a collection.
@@ -127,6 +131,12 @@ pub(super) const SELECT_ORIGINAL: &str = nc_!("linked data", "Select Original");
 pub(super) const SELECT_LINKED: &str = nc_!("linked data", "Select Linked");
 pub(super) const MAKE_SINGLE: &str = nc_!("linked data", "Make Single");
 
+/// The context of the Layers menu's *Release*: a key's release is another.
+pub(super) const HELD: &str = "held layer";
+
+/// The name of *Release*, in [`HELD`].
+pub(super) const RELEASE: &str = nc_!("held layer", "Release");
+
 /// The menu of an instance's linked data.
 static LINKED: [Entry; 4] = [
     Entry::Title(n_!("Linked Data")),
@@ -136,7 +146,7 @@ static LINKED: [Entry; 4] = [
 ];
 
 /// The menu of an object in Layers mode.
-static LAYER: [Entry; 11] = [
+static LAYER: [Entry; 14] = [
     Entry::Title(n_!("Layer")),
     Entry::Select,
     Entry::Deselect,
@@ -144,6 +154,9 @@ static LAYER: [Entry; 11] = [
     Entry::Selection(&GROUP),
     Entry::Selection(&UNGROUP),
     Entry::BlendMode,
+    Entry::Separator,
+    Entry::Release,
+    Entry::ClipToFirst,
     Entry::Separator,
     Entry::Rename,
     Entry::Selection(&DUPLICATE),

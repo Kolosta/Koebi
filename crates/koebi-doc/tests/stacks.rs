@@ -82,7 +82,7 @@ fn layers_and_contents_are_the_merges_links() {
     assert_eq!(from, page.stack);
     let link = doc.graph().link_of(content).expect("its link");
     assert_eq!(link.to.node, page.page);
-    assert_eq!(transforms::group_drawing(doc.graph(), page.stack), None);
+    assert_eq!(transforms::stack_holder(doc.graph(), page.stack), None);
     assert!(ops::is_stack(&doc, page.stack));
     let a = square(&mut doc, page.stack, 10.0, (0.0, 0.0));
     let b = square(&mut doc, page.stack, 10.0, (20.0, 0.0));
@@ -90,13 +90,13 @@ fn layers_and_contents_are_the_merges_links() {
     assert_eq!(layers(&doc, page.stack), [a, group]);
     assert_eq!(layers(&doc, stack_of(&doc, group)), [b]);
     let inside = stack_of(&doc, group);
-    assert_eq!(transforms::group_drawing(doc.graph(), inside), Some(group));
+    assert_eq!(transforms::stack_holder(doc.graph(), inside), Some(group));
     // Neither a page nor a group holds a content; a node that is no Merge lists no layers, and
     // nothing draws it as a stack.
     assert_eq!(ops::content_of(&doc, a), None);
     assert_eq!(ops::stack_in(&doc, a), None);
     assert_eq!(ops::layers(&doc, a).count(), 0);
-    assert_eq!(transforms::group_drawing(doc.graph(), a), None);
+    assert_eq!(transforms::stack_holder(doc.graph(), a), None);
     assert!(!ops::is_stack(&doc, a));
 }
 
@@ -164,7 +164,7 @@ fn objects_move_into_another_stack_where_they_lay_in_the_world() {
     ops::move_to_stack(&mut doc, &[lone], place).expect("moved in");
     assert_eq!(layers(&doc, stack), [group]);
     assert_eq!(layers(&doc, inside), [x, lone, y]);
-    assert_eq!(transforms::group_of(doc.graph(), lone), Some(group));
+    assert_eq!(transforms::holder(doc.graph(), lone), Some(group));
     assert_at(&doc, &[lone], &placed[..1]);
     assert_eq!(ops::entry_of(&doc, lone), Some(entry));
     // Out of it, to the top of the page.
@@ -251,14 +251,15 @@ fn a_group_going_inside_itself_or_into_what_its_instance_feeds_is_refused() {
         assert_eq!(content(&doc), before);
         assert_eq!(doc.undo_labels().count(), steps);
     }
-    // What a drag asks before it drops: the stacks each draws from, where it may not go.
-    let feeding = |object| ops::stacks_feeding(&doc, &[object]);
+    // What a drag asks before it drops: what each draws from, where it may not go.
+    let feeding = |object| ops::feeding(&doc, &[object]);
     for (object, place) in refused {
         assert!(feeding(object).contains(&place.stack()), "{object:?}");
     }
     assert!(!feeding(instance).contains(&stack));
-    assert_eq!(feeding(x), [] as [NodeId; 0]);
-    let all = ops::stacks_feeding(&doc, &[x, instance]);
+    assert!(feeding(x).contains(&x));
+    assert!(!feeding(x).iter().any(|&node| ops::is_stack(&doc, node)));
+    let all = ops::feeding(&doc, &[x, instance]);
     assert!(all.is_sorted() && all.contains(&stack_of(&doc, inner)));
 }
 
