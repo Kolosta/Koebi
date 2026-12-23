@@ -1,17 +1,19 @@
-//! The Outliner: the document as a tree of rows, in its Collections mode ([`rows`]), edited in
-//! place ([ADR 0032]).
+//! The Outliner: the document as a tree of rows, edited in place ([ADR 0032]), in one of two
+//! modes ([`mode`]): by collections or by stacks of layers.
 //!
-//! - **Rows** come from the document, built again only when it changes: the project, its
-//!   collections and their members, the objects in none, the pages; under each object what it
-//!   holds (its linked data, its paints and their marks) and the objects under it. An object
-//!   holding rows starts folded, as Blender's do. Hidden rows are dimmed, and what lies inside
-//!   them; the active object's rows carry a dot.
-//! - **The top bar** ([`bar`]) holds a search, a filter ([`filter`]) and the sync with a
-//!   viewport ([`sync`]): what they leave out gives its place to what lies under it; what the
+//! - **Rows** come from the document, built again only when it changes ([`rows`]). In
+//!   Collections mode: the project, its collections and their members, the objects in none, the
+//!   pages; objects under their parents and groups. In Layers mode: each page and the layers of
+//!   its stack, top first, groups nesting theirs, as the graph's Merges hold them. Under each
+//!   object what it holds (its linked data, its paints and their marks). An object holding rows
+//!   starts folded, as Blender's do. Hidden rows are dimmed, and what lies inside them; the
+//!   active object's rows carry a dot.
+//! - **The top bar** ([`bar`]) holds the mode, a search, a filter ([`filter`]) and the sync with
+//!   a viewport ([`sync`]): what they leave out gives its place to what lies under it; what the
 //!   search finds shows on the search's colors, with what it lies under. While a search is typed
 //!   the rows have a list of their own, nothing folded at first: the folds and the scroll
-//!   position of the whole list come back with it cleared. The rows built without collections
-//!   have a list of their own as well.
+//!   position of the whole list come back with it cleared. The rows built without collections,
+//!   and those of Layers mode, have lists of their own as well.
 //! - **The selection is the session's**, shared with every editor: a click selects, Ctrl
 //!   toggles, Shift selects a range from the active row, Alt adds a row and leaves the active
 //!   one; a click below the rows deselects; a right click leaves the selection as it is. An
@@ -22,16 +24,17 @@
 //! - **Renaming** in place: a double click on an object, a collection or a page; Enter keeps
 //!   the name, Escape the old one. A name is one undo step.
 //! - **Dragging** in Collections mode ([`drag`]): objects move into a collection or out to the
-//!   project, linked instead with the primary modifier; collections move into collections. A
-//!   single row slides and the rows open where it lands; several travel as a pill counting
-//!   them. Each drop is one undo step.
+//!   project, linked instead with the primary modifier; collections move into collections. In
+//!   Layers mode ([`stacks`]): objects move above or below a layer, into its stack, or into a
+//!   group. A single row slides and the rows open where it lands; several travel as a pill
+//!   counting them. Each drop is one undo step.
 //! - **Context menus** ([`menu`]): the right button over a collection, an object, a page, the
 //!   project or the empty space opens their menu; it selects nothing.
 //! - **Keys** where the pointer is over an Outliner: Delete ([`crate::operations::outliner`]),
 //!   Numpad . shows the active object's row in the middle, fold and unfold all, and the list's
 //!   own (arrows, Ctrl+A).
 //!
-//! Each Outliner keeps its own folds, scroll position, search, filter and sync ([`View`]).
+//! Each Outliner keeps its own mode, folds, scroll position, search, filter and sync ([`View`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
@@ -40,29 +43,32 @@ mod drag;
 mod edit;
 mod ends;
 pub(crate) mod filter;
+mod look;
 mod menu;
+pub(crate) mod mode;
 pub(crate) mod rows;
+mod stacks;
 mod summary;
 pub(crate) mod sync;
 #[cfg(test)]
 mod tests;
 
+use koebi_core::Rect;
 use koebi_core::input::Key;
-use koebi_core::{Color, Rect};
-use koebi_design::{DesignSystem, Resolve};
-use koebi_doc::session::{MarkRef, Owner};
-use koebi_doc::{ColorTag, Document, NodeId, Session, ops};
-use koebi_i18n::{n_, tr};
+use koebi_design::DesignSystem;
+use koebi_doc::session::Owner;
+use koebi_doc::{Document, NodeId, Session};
+use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Condition, Context, Hint, Shortcut};
-use koebi_tokens::component;
-use koebi_ui::{ListItem, ListOptions, ListState, TreeGuide, Ui, WidgetId};
+use koebi_ui::{ListItem, ListOptions, ListState, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use ends::{ENDS, Ends};
 use filter::{Filter, Listing, State};
-use rows::{Guide, Kind, Rows, Target};
+use look::{Style, icon_of};
+use mode::Mode;
+use rows::{Layout, Rows};
 
-use super::mark_shapes::shape_choice;
 use super::viewport::Chosen;
 
 /// The outliner: its keys apply where the pointer is over one.
@@ -129,17 +135,22 @@ pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((3 << 32) | u64::from(editor.get()))
 }
 
-/// What one Outliner keeps: its rows, the lists' states (folds, selection and scroll), its
-/// search, its filter and its sync.
+/// What one Outliner keeps: its mode, its rows, the lists' states (folds, selection and
+/// scroll), its search, its filter and its sync.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct View {
+    /// How it shows the document.
+    pub(crate) mode: Mode,
     /// The list without a search: folds, the selection of its rows, the active row, the scroll
     /// position.
     pub(crate) list: ListState,
     /// The same, for the rows built without collections.
     flat: ListState,
-    /// The rows of objects holding others each of those lists has met: they start folded.
-    met: [edit::Met; 2],
+    /// The same, in Layers mode.
+    layers: ListState,
+    /// The rows of objects holding others each of those lists has met, by [`Layout::index`]:
+    /// they start folded.
+    met: [edit::Met; 3],
     /// The list while a search is typed, nothing folded at first.
     found: ListState,
     rows: Rows,
@@ -155,9 +166,8 @@ pub(crate) struct View {
     waiting: bool,
     /// The top bar's own state.
     bar: bar::Bar,
-    /// The document generation and outline revision the rows were built from, with or without
-    /// collections.
-    built: Option<(u64, u64, bool)>,
+    /// The document generation and outline revision the rows were built from, and how.
+    built: Option<(u64, u64, Layout)>,
     /// The document revision the rows' hidden and dimmed marks were worked out at.
     styled: Option<u64>,
     /// What the rows were listed with: the document generation and outline revision, the
@@ -173,6 +183,8 @@ pub(crate) struct View {
     synced: Option<(u64, u64)>,
     /// Scratch space for the count of what dragged rows carry ([`drag::summarize`]).
     carried: drag::Carried,
+    /// What the rows dragged in Layers mode move ([`stacks::Moving`]).
+    moving: stacks::Moving,
     /// What each row listed holds, for the folded ones: worked out with the selection.
     summaries: summary::Summaries,
     /// Its context menu.
@@ -185,40 +197,68 @@ impl View {
         !self.searched.trim().is_empty()
     }
 
+    /// How its rows are built: by its mode, and the filter's collections.
+    fn layout(&self) -> Layout {
+        self.mode.layout(self.filter.collections())
+    }
+
     /// The list in use.
     fn current(&self) -> &ListState {
         if self.searching() {
-            &self.found
-        } else if self.filter.collections() {
-            &self.list
-        } else {
-            &self.flat
+            return &self.found;
+        }
+        match self.layout() {
+            Layout::Collections => &self.list,
+            Layout::Objects => &self.flat,
+            Layout::Layers => &self.layers,
         }
     }
 
     /// The list in use, the rows and those listed.
     fn parts(&mut self) -> (&mut ListState, &Rows, &Listing) {
+        let layout = self.layout();
         let list = if self.searching() {
             &mut self.found
-        } else if self.filter.collections() {
-            &mut self.list
         } else {
-            &mut self.flat
+            match layout {
+                Layout::Collections => &mut self.list,
+                Layout::Objects => &mut self.flat,
+                Layout::Layers => &mut self.layers,
+            }
         };
         (list, &self.rows, &self.listing)
     }
 
-    /// What the workspace saves of this Outliner: its filter, its search and its sync.
-    pub(crate) fn saved(&self) -> (Filter, &str, Option<EditorId>) {
-        (self.filter, &self.search, self.sync)
+    /// What the workspace saves of this Outliner: its mode, its filter, its search and its sync.
+    pub(crate) fn saved(&self) -> Saved<'_> {
+        Saved {
+            mode: self.mode,
+            filter: self.filter,
+            search: &self.search,
+            sync: self.sync,
+        }
     }
 
     /// Takes back what the workspace saved of this Outliner.
-    pub(crate) fn restore(&mut self, filter: Filter, search: &str, sync: Option<EditorId>) {
-        self.filter = filter;
-        search.clone_into(&mut self.search);
-        self.sync_with(sync);
+    pub(crate) fn restore(&mut self, saved: Saved<'_>) {
+        self.mode = saved.mode;
+        self.filter = saved.filter;
+        saved.search.clone_into(&mut self.search);
+        self.sync_with(saved.sync);
     }
+}
+
+/// What the workspace saves of an Outliner ([`View::saved`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Saved<'a> {
+    /// Its mode.
+    pub(crate) mode: Mode,
+    /// Its filter.
+    pub(crate) filter: Filter,
+    /// Its search.
+    pub(crate) search: &'a str,
+    /// The viewport it is synced with.
+    pub(crate) sync: Option<EditorId>,
 }
 
 /// What the objects' state `state` keeps depends on: the revision of the selection for the
@@ -249,51 +289,6 @@ pub(crate) struct Shown<'a> {
     pub(crate) window: Rect,
 }
 
-/// The colors of the Outliner's own parts, from its tokens.
-#[derive(Clone, Copy, Debug)]
-struct Style {
-    toggle: Color,
-    toggle_hover: Color,
-    toggle_off: Color,
-    tags: [Color; 8],
-}
-
-impl Style {
-    fn resolve(tokens: &impl Resolve) -> Self {
-        Self {
-            toggle: tokens.get(component::OUTLINER_TOGGLE_COLOR_DEFAULT),
-            toggle_hover: tokens.get(component::OUTLINER_TOGGLE_COLOR_HOVER),
-            toggle_off: tokens.get(component::OUTLINER_TOGGLE_COLOR_OFF),
-            tags: [
-                tokens.get(component::OUTLINER_COLLECTION_RED),
-                tokens.get(component::OUTLINER_COLLECTION_ORANGE),
-                tokens.get(component::OUTLINER_COLLECTION_YELLOW),
-                tokens.get(component::OUTLINER_COLLECTION_GREEN),
-                tokens.get(component::OUTLINER_COLLECTION_BLUE),
-                tokens.get(component::OUTLINER_COLLECTION_VIOLET),
-                tokens.get(component::OUTLINER_COLLECTION_PINK),
-                tokens.get(component::OUTLINER_COLLECTION_BROWN),
-            ],
-        }
-    }
-
-    /// The color of `tag`; `None` for no tag.
-    fn tag(&self, tag: ColorTag) -> Option<Color> {
-        let index = match tag {
-            ColorTag::None => return None,
-            ColorTag::Red => 0,
-            ColorTag::Orange => 1,
-            ColorTag::Yellow => 2,
-            ColorTag::Green => 3,
-            ColorTag::Blue => 4,
-            ColorTag::Violet => 5,
-            ColorTag::Pink => 6,
-            ColorTag::Brown => 7,
-        };
-        self.tags.get(index).copied()
-    }
-}
-
 /// The list's behaviours: a tree whose right clicks leave the selection, with a column for the
 /// active object's dot; its rows drag as [`drag`] says.
 const OPTIONS: ListOptions = ListOptions {
@@ -302,98 +297,6 @@ const OPTIONS: ListOptions = ListOptions {
     dots: true,
     ..ListOptions::TREE
 };
-
-/// The icon of a row of `kind`, and its color when it has one of its own. A mark's row shows
-/// its shape instead ([`mark_look`]): marks of every shape show as marks in a summary.
-fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option<Color>) {
-    match kind {
-        Kind::Project => (koebi_icons::objects::DOCUMENT, None),
-        Kind::Collection(tag) => (koebi_icons::objects::FOLDER, style.tag(tag)),
-        Kind::Group => (koebi_icons::objects::SHAPE_CATEGORY, None),
-        Kind::Instance => (koebi_icons::actions::NEW_INSTANCE, None),
-        Kind::Rectangle => (koebi_icons::shapes::RECTANGLE, None),
-        Kind::Ellipse => (koebi_icons::shapes::ELLIPSE, None),
-        Kind::Polygon => (koebi_icons::shapes::TRIANGLE, None),
-        Kind::Path => (koebi_icons::curves::BEZIER, None),
-        Kind::Page => (koebi_icons::objects::FRAME_FILLED, None),
-        Kind::Fill => (koebi_icons::tools::COLORIZE, None),
-        Kind::PatternFill => (koebi_icons::view::TEXTURE, None),
-        Kind::InstancedFill => (koebi_icons::view::BACKGROUND_DOT_SMALL, None),
-        Kind::Stroke => (koebi_icons::tools::DRAW, None),
-        Kind::Mark => (koebi_icons::modes::LINE_MARK, None),
-        Kind::Linked => (koebi_icons::actions::THREE_BALLS, None),
-    }
-}
-
-/// The name of a paint's row of `kind`, in the language shown.
-fn paint_name(kind: Kind) -> &'static str {
-    match kind {
-        Kind::PatternFill => tr("Pattern Fill"),
-        Kind::InstancedFill => tr("Instanced Fill"),
-        Kind::Stroke => tr("Stroke"),
-        _ => tr("Fill"),
-    }
-}
-
-/// The name and icon of `mark`'s row: its first object's shape, in the language shown; an
-/// empty mark's.
-fn mark_look(document: &Document, mark: MarkRef) -> (&'static str, koebi_icons::IconId) {
-    let first = ops::stroke_settings(document, mark.stroke)
-        .and_then(|settings| settings.marks.get(usize::try_from(mark.index).ok()?))
-        .and_then(|mark| mark.objects.first());
-    match first {
-        Some(object) => {
-            let (_, name, icon) = shape_choice(object.shape);
-            (tr(name), icon)
-        }
-        None => (tr("Empty Mark"), koebi_icons::marks::EMPTY),
-    }
-}
-
-/// Fills `items` with the rows of `rows` that `listing` lists, from `document`: the active
-/// object's carry a dot, those a search found show it. Paints and marks are named by their
-/// kinds and shapes, which their settings may change without the rows being built again.
-fn items<'a>(
-    rows: &'a Rows,
-    listing: &Listing,
-    document: &Document,
-    style: &Style,
-    items: &mut Vec<ListItem<'a>>,
-) {
-    items.clear();
-    let active = document.selection().active();
-    items.extend(listing.listed().iter().filter_map(|listed| {
-        let row = rows.at(listed.row)?;
-        let guide = match row.guide {
-            Guide::Line => TreeGuide::Line,
-            Guide::Dotted => TreeGuide::Dotted,
-            Guide::Tag(tag) => style.tag(tag).map_or(TreeGuide::Line, TreeGuide::Color),
-        };
-        // The project's row names it in the language shown.
-        let (name, mark) = match row.target {
-            Target::Project => (tr("Project"), None),
-            Target::Paint { .. } => (paint_name(row.kind), None),
-            Target::Mark { mark, .. } => {
-                let (name, icon) = mark_look(document, mark);
-                (name, Some(icon))
-            }
-            _ => (rows.name(row), None),
-        };
-        let item = ListItem::new(row.key, name)
-            .with_depth(listed.depth)
-            .with_guide(guide)
-            .with_dimmed(row.dimmed)
-            .with_found(listed.found)
-            .with_dot(matches!(row.target, Target::Object(object) if Some(object) == active));
-        if let Some(icon) = mark {
-            return Some(item.with_icon(icon));
-        }
-        Some(match icon_of(row.kind, style) {
-            (icon, Some(color)) => item.with_tinted_icon(icon, color),
-            (icon, None) => item.with_icon(icon),
-        })
-    }));
-}
 
 /// Draws an Outliner of `view` in `rect`, showing `shown`'s document, and applies its edits.
 /// `items` is reused from frame to frame. Returns what its menus chose for the window to carry
@@ -421,10 +324,11 @@ pub(crate) fn show(
     }
     let pointer_over = ui.pointer().is_some_and(|point| rect.contains(point));
     let link = drag::links(ui.input().modifiers());
+    let layout = view.layout();
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
         let document = session.document();
-        self::items(&view.rows, &view.listing, document, &style, &mut rows);
+        look::items(&view.rows, &view.listing, document, &style, &mut rows);
         let searching = view.searching();
         let mut ends = Ends {
             rows: &view.rows,
@@ -432,17 +336,20 @@ pub(crate) fn show(
             style,
             id: id.with(ENDS),
             clicked: None,
-            drags: view.filter.collections(),
+            layout,
             link,
             carried: &mut view.carried,
+            moving: &mut view.moving,
             summaries: &view.summaries,
         };
         let list = if searching {
             &mut view.found
-        } else if view.filter.collections() {
-            &mut view.list
         } else {
-            &mut view.flat
+            match layout {
+                Layout::Collections => &mut view.list,
+                Layout::Objects => &mut view.flat,
+                Layout::Layers => &mut view.layers,
+            }
         };
         let response = ui.zone(rect, OUTLINER, |ui| {
             ui.list(id, rect, list, &rows, &OPTIONS, &mut ends)
@@ -464,7 +371,24 @@ pub(crate) fn show(
         ends::switch(session, target, toggle);
     }
     if let Some(place) = response.dropped {
-        drag::apply(session, &view.rows, view.current().dragged(), place, link);
+        match layout {
+            Layout::Collections => {
+                drag::apply(session, &view.rows, view.current().dragged(), place, link);
+            }
+            Layout::Objects => {}
+            Layout::Layers => {
+                // Kept aside while the list's rows are read: taking it allocates nothing.
+                let mut moving = core::mem::take(&mut view.moving);
+                stacks::apply(
+                    session,
+                    &view.rows,
+                    &mut moving,
+                    view.current().dragged(),
+                    place,
+                );
+                view.moving = moving;
+            }
+        }
     }
     if let Some(press) = response.context_menu {
         view.menu.open(press, &view.rows);
@@ -480,7 +404,7 @@ pub(crate) fn show(
     chosen
 }
 
-/// Builds the rows again when the document's outline or the filter's collections changed,
+/// Builds the rows again when the document's outline, the mode or the filter's collections changed,
 /// works out their marks again when anything else did, lists them again when what the filter,
 /// the search or `pages` keep changed, and follows the session's selection when it changed:
 /// what the rows listed hold, by kind, is counted again then.
@@ -490,29 +414,39 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
     if view.built.is_some_and(|(shown, ..)| shown != generation) {
         view.list = ListState::new();
         view.flat = ListState::new();
+        view.layers = ListState::new();
         view.found = ListState::new();
         view.met = Default::default();
         view.menu.close();
     }
-    let collections = view.filter.collections();
-    let built = (generation, document.outline_revision(), collections);
+    let layout = view.layout();
+    let built = (generation, document.outline_revision(), layout);
     if view.built != Some(built) {
-        view.rows.build(document, collections);
+        view.rows.build(document, layout);
+        view.moving.forget();
         view.built = Some(built);
         view.styled = Some(document.revision());
         view.listed = None;
         // Rows gone for good leave the folds and the selection of the lists of these rows; the
-        // selection follows again. The other mode's list keeps its own until it shows again.
-        let rows = &view.rows;
-        let [met, flat_met] = &mut view.met;
-        let (list, met) = if collections {
-            (&mut view.list, met)
-        } else {
-            (&mut view.flat, flat_met)
+        // selection follows again. The other layouts' lists keep their own until they show
+        // again.
+        let View {
+            list,
+            flat,
+            layers,
+            found,
+            rows,
+            met,
+            ..
+        } = &mut *view;
+        let list = match layout {
+            Layout::Collections => list,
+            Layout::Objects => flat,
+            Layout::Layers => layers,
         };
         list.retain(|key| rows.of(key).is_some());
-        met.fold_new(list, rows);
-        view.found.retain(|key| rows.of(key).is_some());
+        met[layout.index()].fold_new(list, rows);
+        found.retain(|key| rows.of(key).is_some());
         view.synced = None;
     } else if view.styled != Some(document.revision()) {
         view.rows.restyle(document);

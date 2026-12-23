@@ -117,7 +117,10 @@ fn changes(
             }
             Target::Project | Target::Page(_) => return false,
             // What an object holds goes nowhere on its own.
-            Target::Paint { .. } | Target::Mark { .. } | Target::Linked { .. } => {}
+            Target::Paint { .. }
+            | Target::Mark { .. }
+            | Target::Linked { .. }
+            | Target::Layer(_) => {}
         }
     }
     changes
@@ -146,7 +149,8 @@ pub(super) fn landing(
         | Target::Page(_)
         | Target::Paint { .. }
         | Target::Mark { .. }
-        | Target::Linked { .. } => return Landing::moved(place),
+        | Target::Linked { .. }
+        | Target::Layer(_) => return Landing::moved(place),
     };
     let row = rows.rows()[index];
     match row.target {
@@ -166,7 +170,8 @@ pub(super) fn landing(
         | Target::Page(_)
         | Target::Paint { .. }
         | Target::Mark { .. }
-        | Target::Linked { .. } => Landing::moved(place),
+        | Target::Linked { .. }
+        | Target::Layer(_) => Landing::moved(place),
     }
 }
 
@@ -192,7 +197,8 @@ fn collection_slot(rows: &Rows, at: usize, id: CollectionId) -> DropPlace {
         | Target::Page(_)
         | Target::Paint { .. }
         | Target::Mark { .. }
-        | Target::Linked { .. } => true,
+        | Target::Linked { .. }
+        | Target::Layer(_) => true,
     });
     next.map_or(DropPlace::Into(rows.rows()[at].key), |(_, row)| {
         DropPlace::Before(row.key)
@@ -241,7 +247,8 @@ fn object_slot(
         | Target::Project
         | Target::Paint { .. }
         | Target::Mark { .. }
-        | Target::Linked { .. } => false,
+        | Target::Linked { .. }
+        | Target::Layer(_) => false,
         Target::Page(_) => true,
     });
     Some(
@@ -278,7 +285,8 @@ pub(super) fn summarize(
                 | Target::Page(_)
                 | Target::Paint { .. }
                 | Target::Mark { .. }
-                | Target::Linked { .. },
+                | Target::Linked { .. }
+                | Target::Layer(_),
                 _,
             ) => continue,
         };
@@ -312,7 +320,8 @@ pub(super) fn apply(
         | Target::Page(_)
         | Target::Paint { .. }
         | Target::Mark { .. }
-        | Target::Linked { .. } => None,
+        | Target::Linked { .. }
+        | Target::Layer(_) => None,
     }) else {
         return;
     };
@@ -364,7 +373,8 @@ pub(super) fn apply(
                 | Target::Page(_)
                 | Target::Paint { .. }
                 | Target::Mark { .. }
-                | Target::Linked { .. } => {}
+                | Target::Linked { .. }
+                | Target::Layer(_) => {}
             }
         }
         Ok::<(), ops::OpError>(())

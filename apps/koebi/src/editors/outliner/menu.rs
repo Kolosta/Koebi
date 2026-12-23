@@ -15,6 +15,13 @@
 //!   as its name in a viewport offers.
 //! - **The project and the empty space:** *Add Collection* at the top.
 //!
+//! In Layers mode:
+//!
+//! - **An object:** *Select* and *Deselect* it; *Group* and *Ungroup*, as their keys do; *Blend
+//!   Mode ▸*, how it composites in its stack; *Rename*, *Duplicate* and *Delete*.
+//! - **A layer that is no object:** *Rename*.
+//! - **A page, an instance's linked data** open the same menus; the empty space opens none.
+//!
 //! A choice acts on the row right-clicked, and on the selected ones of its kind when it is one
 //! of them ([`act`]). Each choice is one undo step, but an operation of the selection on an
 //! object right-clicked that is not selected: it selects the object alone first, a step of its
@@ -22,204 +29,28 @@
 //! dimmed. Each kind of menu opens over the item it chose last, never over another kind's.
 
 mod act;
+mod entries;
 
 use koebi_core::{Color, Rect};
 use koebi_doc::kinds::page;
 use koebi_doc::{CollectionId, ColorTag, Document, Mode, NodeId, Session, ops, transforms};
-use koebi_i18n::{n_, nc_, tr, trc};
-use koebi_input::ActionDef;
+use koebi_i18n::{n_, tr, trc};
 use koebi_ui::{ListContextMenu, MenuItem, MenuItems, MenuState, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
-use super::rows::{Rows, Target};
+use super::rows::{Layout, Rows, Target};
 use super::{Style, View};
+use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::viewport::Chosen;
 use crate::editors::viewport::pages::SIZES;
-use crate::operations::object::DELETE;
-use crate::operations::object::copies::{COPY, CUT, DUPLICATE, PASTE};
 use crate::operations::polls;
-
-/// What a menu was opened over.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum On {
-    /// The empty space below the rows.
-    Background,
-    /// The project's row.
-    Project,
-    /// A collection's row, with its key.
-    Collection(CollectionId, u64),
-    /// An object's row, with the collection it lies in (`None`: the project).
-    Object(NodeId, Option<CollectionId>),
-    /// A page's row, with its key.
-    Page(NodeId, u64),
-    /// An instance's linked data: the instance, and the object it shows.
-    Linked(NodeId, NodeId),
-}
-
-/// An entry of a menu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Entry {
-    /// The menu's title (a message to translate).
-    Title(&'static str),
-    /// A line between groups.
-    Separator,
-    /// A new collection, inside the one right-clicked or at the top.
-    AddCollection,
-    /// The row renamed in place.
-    Rename,
-    /// *Icon Color ▸*: the collections' color tags.
-    IconColor,
-    /// The collections removed, what they hold moved up.
-    Delete,
-    /// The collections removed with what they hold.
-    DeleteHierarchy,
-    /// The object selected, the active one staying.
-    Select,
-    /// The object deselected.
-    Deselect,
-    /// The operation of an action on the selection: the object right-clicked is selected alone
-    /// first when it is not selected.
-    Selection(&'static ActionDef),
-    /// The operation of an action on nothing selected: *Paste*.
-    Operation(&'static ActionDef),
-    /// *Move to Collection ▸*: the objects out of every collection but the one chosen.
-    MoveTo,
-    /// The objects out of every collection.
-    RemoveFromCollections,
-    /// A new collection holding the objects, out of every other.
-    NewCollection,
-    /// The objects' parents cleared, each keeping its place.
-    Unparent,
-    /// *Define Preview ▸ Whole Page / Zone…*.
-    DefinePreview,
-    /// *Resize ▸*: the sizes a page takes.
-    Resize,
-    /// Whether the page's content shows only inside it.
-    Clip,
-    /// The object an instance shows selected alone.
-    SelectOriginal,
-    /// The object an instance shows selected, with every instance showing it.
-    SelectLinked,
-    /// The instances made objects of their own.
-    MakeSingle,
-}
-
-/// The menu of a collection.
-static COLLECTION: [Entry; 7] = [
-    Entry::Title(n_!("Collection")),
-    Entry::AddCollection,
-    Entry::Rename,
-    Entry::IconColor,
-    Entry::Separator,
-    Entry::Delete,
-    Entry::DeleteHierarchy,
-];
-
-/// The menu of an object.
-static OBJECT: [Entry; 15] = [
-    Entry::Title(n_!("Object")),
-    Entry::Select,
-    Entry::Deselect,
-    Entry::Separator,
-    Entry::Selection(&CUT),
-    Entry::Selection(&COPY),
-    Entry::Operation(&PASTE),
-    Entry::Selection(&DUPLICATE),
-    Entry::Selection(&DELETE),
-    Entry::Separator,
-    Entry::MoveTo,
-    Entry::RemoveFromCollections,
-    Entry::NewCollection,
-    Entry::Separator,
-    Entry::Unparent,
-];
-
-/// The menu of a page.
-static PAGE: [Entry; 5] = [
-    Entry::Title(n_!("Page")),
-    Entry::DefinePreview,
-    Entry::Rename,
-    Entry::Resize,
-    Entry::Clip,
-];
-
-/// The context of the linked data's choices: Edit mode has a *Select Linked* of its own.
-const LINKED_DATA: &str = "linked data";
-
-/// The names of the linked data's choices, in [`LINKED_DATA`].
-const SELECT_ORIGINAL: &str = nc_!("linked data", "Select Original");
-const SELECT_LINKED: &str = nc_!("linked data", "Select Linked");
-const MAKE_SINGLE: &str = nc_!("linked data", "Make Single");
-
-/// The menu of an instance's linked data.
-static LINKED: [Entry; 4] = [
-    Entry::Title(n_!("Linked Data")),
-    Entry::SelectOriginal,
-    Entry::SelectLinked,
-    Entry::MakeSingle,
-];
-
-/// The menu of the project's row.
-static PROJECT: [Entry; 2] = [Entry::Title(n_!("Project")), Entry::AddCollection];
-
-/// The menu of the empty space.
-static BACKGROUND: [Entry; 2] = [Entry::Title(n_!("Outliner")), Entry::AddCollection];
-
-/// The most items a menu has.
-const MOST: usize = OBJECT.len();
-
-const _: () = assert!(
-    COLLECTION.len() <= MOST
-        && PAGE.len() <= MOST
-        && LINKED.len() <= MOST
-        && PROJECT.len() <= MOST
-        && BACKGROUND.len() <= MOST,
-    "every menu fits the items kept for it"
-);
-
-/// The tags *Icon Color* offers, with their names (messages to translate).
-const TAGS: [(ColorTag, &str); 9] = [
-    (ColorTag::None, n_!("None")),
-    (ColorTag::Red, n_!("Red")),
-    (ColorTag::Orange, n_!("Orange")),
-    (ColorTag::Yellow, n_!("Yellow")),
-    (ColorTag::Green, n_!("Green")),
-    (ColorTag::Blue, n_!("Blue")),
-    (ColorTag::Violet, n_!("Violet")),
-    (ColorTag::Pink, n_!("Pink")),
-    (ColorTag::Brown, n_!("Brown")),
-];
+use entries::{
+    Entry, KINDS, LINKED_DATA, MAKE_SINGLE, MOST, On, SELECT_LINKED, SELECT_ORIGINAL, TAGS,
+    entries, kind,
+};
 
 /// The most steps a collection of *Move to Collection* lies in: deeper ones line up there.
 const MOST_INDENT: u8 = 8;
-
-/// How many kinds of menus there are.
-const KINDS: usize = 6;
-
-/// The kind of menu opened over `on`, which keeps its own state: each opens over the item it
-/// chose last.
-const fn kind(on: On) -> usize {
-    match on {
-        On::Background => 0,
-        On::Project => 1,
-        On::Collection(..) => 2,
-        On::Object(..) => 3,
-        On::Page(..) => 4,
-        On::Linked(..) => 5,
-    }
-}
-
-/// The entries of the menu opened over `on`.
-fn entries(on: On) -> &'static [Entry] {
-    match on {
-        On::Background => &BACKGROUND,
-        On::Project => &PROJECT,
-        On::Collection(..) => &COLLECTION,
-        On::Object(..) => &OBJECT,
-        On::Page(..) => &PAGE,
-        On::Linked(..) => &LINKED,
-    }
-}
 
 /// An Outliner's context menu, kept between frames: one is open at a time.
 #[derive(Clone, Debug, Default)]
@@ -263,11 +94,24 @@ impl ContextMenu {
         }
     }
 
-    /// Opens the menu `press` asks for, over what `rows` show there.
+    /// Opens the menu `press` asks for, over what `rows` show there: in Layers mode, none
+    /// over the empty space.
     pub(super) fn open(&mut self, press: ListContextMenu, rows: &Rows) {
-        let on = match press.row.and_then(|key| rows.of(key)) {
+        let layers = rows.layout() == Layout::Layers;
+        let index = press.row.and_then(|key| rows.index_of(key));
+        let on = match index.and_then(|index| Some((index, rows.rows().get(index)?))) {
+            None if layers => return,
             None => On::Background,
-            Some(row) => match row.target {
+            Some((index, row)) => match row.target {
+                Target::Object(object) if layers => On::Layer(object, row.key),
+                // What an object holds stands for it, its object's row for its own: the row
+                // renamed.
+                Target::Paint { object, .. } | Target::Mark { object, .. } if layers => {
+                    let Some(at) = rows.object_row(index) else {
+                        return;
+                    };
+                    On::Layer(object, rows.rows()[at].key)
+                }
                 Target::Project => On::Project,
                 Target::Collection(collection) => On::Collection(collection, row.key),
                 // What an object holds stands for it.
@@ -284,6 +128,7 @@ impl ContextMenu {
                 }
                 Target::Linked { instance, source } => On::Linked(instance, source),
                 Target::Page(page) => On::Page(page, row.key),
+                Target::Layer(node) => On::Node(node, row.key),
             },
         };
         if let Some(open) = self.on.filter(|open| kind(*open) != kind(on)) {
@@ -309,7 +154,9 @@ fn exists(on: On, document: &Document) -> bool {
     match on {
         On::Background | On::Project => true,
         On::Collection(collection, _) => document.collections().get(collection).is_some(),
-        On::Object(node, _) | On::Page(node, _) => document.graph().node(node).is_some(),
+        On::Object(node, _) | On::Page(node, _) | On::Layer(node, _) | On::Node(node, _) => {
+            document.graph().node(node).is_some()
+        }
         // Made single, or showing another: its menu means nothing.
         On::Linked(instance, source) => ops::source_of(document, instance) == Some(source),
     }
@@ -397,6 +244,7 @@ struct Parts<'a> {
     define: &'a [MenuItem<'a>],
     sizes: &'a [MenuItem<'a>],
     moves: &'a [MenuItem<'a>],
+    blends: &'a [MenuItem<'a>],
 }
 
 impl<'a> Parts<'a> {
@@ -404,7 +252,7 @@ impl<'a> Parts<'a> {
     fn item(&self, entry: Entry) -> MenuItem<'a> {
         let (session, free) = (self.session, self.free);
         let object = match self.on {
-            On::Object(object, _) => Some(object),
+            On::Object(object, _) | On::Layer(object, _) => Some(object),
             _ => None,
         };
         let selected = object.is_some_and(|object| session.selection().contains(object));
@@ -466,6 +314,9 @@ impl<'a> Parts<'a> {
                 };
                 MenuItem::action(trc(LINKED_DATA, MAKE_SINGLE)).enabled(free && single)
             }
+            // Only objects in one stack composite there.
+            Entry::BlendMode => MenuItem::submenu(tr("Blend Mode"), self.blends)
+                .enabled(free && any(&|object| ops::entry_of(document, object).is_some())),
         }
     }
 }
@@ -546,6 +397,14 @@ pub(super) fn show(
             let close = size.is_some_and(|size| (preset - size).length() < 1e-6);
             MenuItem::action(tr(label)).radio(close)
         });
+        let blend = match on {
+            On::Layer(object, _) => ops::entry_of(document, object).map(|entry| entry.blend),
+            _ => None,
+        };
+        let blends: [MenuItem<'_>; BLENDS.len()] = core::array::from_fn(|index| {
+            let (mode, label) = BLENDS[index];
+            MenuItem::action(trc(BLEND, label)).radio(blend == Some(mode))
+        });
         let parts = Parts {
             session,
             on,
@@ -555,6 +414,7 @@ pub(super) fn show(
             define: &define,
             sizes: &sizes,
             moves,
+            blends: &blends,
         };
         let mut items = [MenuItem::Separator; MOST];
         for (item, &entry) in items.iter_mut().zip(entries) {

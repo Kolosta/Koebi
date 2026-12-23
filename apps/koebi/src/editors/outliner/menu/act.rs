@@ -11,6 +11,7 @@ use koebi_workspace::EditorId;
 
 use super::super::{View, edit, owner};
 use super::{Entry, On, TAGS, collections, objects, page_of};
+use crate::editors::blend_modes::BLENDS;
 use crate::editors::viewport::Chosen;
 use crate::editors::viewport::pages::SIZES;
 
@@ -35,7 +36,11 @@ pub(super) fn choose(
             };
             add(view, session, parent, &[], n_!("Add Collection"));
         }
-        (Entry::Rename, None, On::Collection(_, key) | On::Page(_, key)) => {
+        (
+            Entry::Rename,
+            None,
+            On::Collection(_, key) | On::Page(_, key) | On::Layer(_, key) | On::Node(_, key),
+        ) => {
             edit::start_renaming(view, key);
         }
         (Entry::IconColor, Some(index), On::Collection(collection, _)) => {
@@ -58,7 +63,7 @@ pub(super) fn choose(
         (Entry::DeleteHierarchy, None, On::Collection(collection, _)) => {
             remove(session, collection, true);
         }
-        (Entry::Select | Entry::Deselect, None, On::Object(object, _)) => {
+        (Entry::Select | Entry::Deselect, None, On::Object(object, _) | On::Layer(object, _)) => {
             let mut selection = session.selection().clone();
             if entry == Entry::Select {
                 let active = selection.active();
@@ -71,7 +76,7 @@ pub(super) fn choose(
                 koebi_core::warn!("the outliner's menu could not select: {error:?}");
             }
         }
-        (Entry::Selection(action), None, On::Object(object, _)) => {
+        (Entry::Selection(action), None, On::Object(object, _) | On::Layer(object, _)) => {
             if !session.selection().contains(object) {
                 let mut alone = session.selection().clone();
                 alone.clear();
@@ -127,6 +132,22 @@ pub(super) fn choose(
             run(session, n_!("Make Single"), |document| {
                 for &instance in &instances {
                     ops::make_single(document, instance)?;
+                }
+                Ok(())
+            });
+        }
+        (Entry::BlendMode, Some(index), On::Layer(object, _)) => {
+            let &(mode, _) = BLENDS.get(index)?;
+            let document = session.document();
+            // Those blended so already stay out of the step: choosing their mode changes nothing.
+            let targets: Vec<NodeId> = objects(session, object)
+                .filter(|&target| {
+                    ops::entry_of(document, target).is_some_and(|entry| entry.blend != mode)
+                })
+                .collect();
+            run(session, n_!("Blend Mode"), |document| {
+                for &target in &targets {
+                    ops::set_blend(document, target, mode)?;
                 }
                 Ok(())
             });

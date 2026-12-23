@@ -1,21 +1,13 @@
-//! The rows of an Outliner in Collections mode ([ADR 0028]), built from the document when it
-//! changes and kept between frames otherwise.
+//! The rows of an Outliner ([ADR 0028]), built from the document when it changes and kept
+//! between frames otherwise: in Collections mode in [`collections`], in Layers mode in
+//! [`layers`].
 //!
-//! - **The project** at the root holds the collections at the top, each listing the
-//!   collections inside it first, then its members in alphabetical order; then the objects in
-//!   no collection; then the pages. Without collections (the filter's), every object lying
-//!   under nothing follows the project, once, in alphabetical order.
-//! - **Objects nest under what they lie under** ([`transforms::above`]): their parent, else
-//!   their group. A group's line is plain, also along children parented to it; any other
-//!   object's is dotted. An object shows under what it lies under wherever that shows; in a
-//!   collection that holds them both, only there.
-//! - **Many to many:** an object in two collections shows in both, as one object: its rows are
-//!   selected together.
 //! - **What an object holds** comes first under it ([`Target::part`]): the object an instance
 //!   shows (its linked data), then a path object's paints, top first, each stroke with its
-//!   marks; then the objects under it.
-//! - **Keys:** a row's key mixes its parent row's with what it shows, so that folds and the
-//!   selection stay with it while the document changes elsewhere.
+//!   marks; then what lies under it.
+//! - **Keys:** a row's key mixes its parent row's with what it shows (in Layers mode, the link
+//!   it enters its stack by), so that folds and the selection stay with it while the document
+//!   changes elsewhere.
 //! - **Built again** only when the document's outline changes
 //!   ([`Document::outline_revision`]: a mark coming or going changes it); a value that changes
 //!   (an eye) only works out again which rows are hidden and dimmed ([`Rows::restyle`]),
@@ -30,7 +22,31 @@ use koebi_doc::kinds::{
     stroke,
 };
 use koebi_doc::session::MarkRef;
-use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops, transforms};
+use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops};
+
+mod collections;
+mod layers;
+
+/// How rows are built.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Layout {
+    /// Collections mode: the project, its collections, the objects in none, the pages.
+    #[default]
+    Collections,
+    /// Collections mode without collections (the filter's): every object lying under nothing
+    /// at the top, once.
+    Objects,
+    /// Layers mode ([`layers`]): each page and the layers of its stack, top first.
+    Layers,
+}
+
+impl Layout {
+    /// Where the layout lies among the three: each keeps a list of its own (folds, scroll
+    /// position).
+    pub(crate) const fn index(self) -> usize {
+        self as usize
+    }
+}
 
 /// What a row shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +80,9 @@ pub(crate) enum Target {
         /// What it shows.
         source: NodeId,
     },
+    /// A node entering a stack that is no object (Layers mode): a Merge, a stack of its own, or
+    /// another node making a layer, as a customized cluster has.
+    Layer(NodeId),
 }
 
 impl Target {
@@ -73,7 +92,11 @@ impl Target {
         match self {
             Self::Paint { object, .. } | Self::Mark { object, .. } => Some(object),
             Self::Linked { instance, .. } => Some(instance),
-            Self::Project | Self::Collection(_) | Self::Object(_) | Self::Page(_) => None,
+            Self::Project
+            | Self::Collection(_)
+            | Self::Object(_)
+            | Self::Page(_)
+            | Self::Layer(_) => None,
         }
     }
 
@@ -116,16 +139,21 @@ pub(crate) enum Kind {
     /// A stroke.
     Stroke,
     /// A mark: its icon and name are its first object's shape, which its settings hold
-    /// ([`super::items`]).
+    /// ([`super::look::items`]).
     Mark,
     /// An instance's linked data.
     Linked,
+    /// A Merge entering a stack: a stack of its own, its layers under it.
+    Stack,
+    /// Another node making a layer.
+    Layer,
 }
 
 /// How the line along a row's children looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Guide {
-    /// Plain: what a project, a collection without a color, a group, a page or a stroke holds.
+    /// Plain: what a project, a collection without a color, a group, a page, a stack or a
+    /// stroke holds.
     Line,
     /// In the color of a collection's tag.
     Tag(ColorTag),
@@ -151,8 +179,9 @@ pub(crate) struct Row {
     pub(crate) hidden: bool,
     /// Whether it shows dimmed: hidden, by its eye or a collection, or inside what is.
     pub(crate) dimmed: bool,
-    /// Where the row of the collection it lies in lies, or the project's (0): what a drop on
-    /// it goes into.
+    /// Where the row of what it lies in lies, what a drop beside it goes into: in Collections
+    /// mode, its collection's or the project's (0); in Layers mode, the row of the page, the
+    /// group or the stack whose stack holds it (0 for a page).
     pub(crate) container: u32,
     /// Where its name lies in the names of the rows.
     name: (u32, u32),
@@ -180,12 +209,19 @@ pub(crate) struct Rows {
     dims: Vec<bool>,
     /// Scratch space: the collections and the project above a row, with their depths.
     containers: Vec<(u16, u32)>,
+    /// How the rows were built.
+    layout: Layout,
 }
 
 impl Rows {
     /// The rows, depth first.
     pub(crate) fn rows(&self) -> &[Row] {
         &self.list
+    }
+
+    /// How the rows were built.
+    pub(crate) const fn layout(&self) -> Layout {
+        self.layout
     }
 
     /// The name of `row`.
@@ -213,68 +249,37 @@ impl Rows {
         Some(self.keys[at].1 as usize)
     }
 
-    /// Builds the rows of `doc` anew, with its `collections` or without them, then
-    /// [`Rows::restyle`]s them.
-    pub(crate) fn build(&mut self, doc: &Document, collections: bool) {
+    /// Where the row of the object that the row at `index` belongs to lies, for a row of what
+    /// an object holds ([`Target::part`]): the nearest row above showing that object, less deep.
+    pub(crate) fn object_row(&self, index: usize) -> Option<usize> {
+        let row = self.list.get(index)?;
+        let object = Target::Object(row.target.part()?);
+        self.list[..index]
+            .iter()
+            .rposition(|above| above.depth < row.depth && above.target == object)
+    }
+
+    /// Builds the rows of `doc` anew as `layout` lists them, then [`Rows::restyle`]s them.
+    pub(crate) fn build(&mut self, doc: &Document, layout: Layout) {
         self.list.clear();
         self.names.clear();
-        let graph = doc.graph();
-        self.objects.clear();
-        self.objects.extend(
-            graph
-                .nodes()
-                .map(koebi_doc::Node::id)
-                .filter(|&id| transforms::page_of(graph, id).is_some())
-                .map(|id| (id, transforms::above(graph, id))),
-        );
-        self.below.clear();
-        self.below.extend(
-            self.objects
-                .iter()
-                .filter_map(|&(object, above)| Some((above?, object))),
-        );
-        self.below
-            .sort_by(|a, b| a.0.cmp(&b.0).then_with(|| by_name(doc, a.1, b.1)));
-
-        self.push_keyed(
-            mix(identity(Target::Project)),
-            0,
-            Target::Project,
-            Kind::Project,
-            Guide::Line,
-            "",
-        );
-        let project = self.list[0].key;
-        if collections {
-            for collection in doc.collections().children(None) {
-                self.collection(doc, collection.id, 1, project);
+        self.layout = layout;
+        match layout {
+            Layout::Collections => self.collections(doc, true),
+            Layout::Objects => self.collections(doc, false),
+            Layout::Layers => self.layers(doc),
+        }
+        // What each row lies in: the nearest collection or project above it, or the nearest
+        // row holding a stack.
+        let holds = |row: &Row| match layout {
+            Layout::Collections | Layout::Objects => {
+                matches!(row.target, Target::Project | Target::Collection(_))
             }
-        }
-        // The objects that lie under nothing, in no collection when collections list the
-        // others.
-        let mut loose = core::mem::take(&mut self.listed);
-        loose.clear();
-        loose.extend(
-            self.objects
-                .iter()
-                .filter(|&&(object, above)| {
-                    above.is_none()
-                        && (!collections || doc.collections().of(object).next().is_none())
-                })
-                .map(|&(object, _)| object),
-        );
-        loose.sort_by(|&a, &b| by_name(doc, a, b));
-        for &object in &loose {
-            self.object(doc, object, 1, project);
-        }
-        self.listed = loose;
-        for page in ops::pages(doc) {
-            let name = graph.node(page).map_or("", |node| node.name.as_str());
-            let key = mix(project ^ mix(identity(Target::Page(page))));
-            self.push_keyed(key, 1, Target::Page(page), Kind::Page, Guide::Line, name);
-        }
-
-        // What each row lies in: the nearest collection or project above it.
+            Layout::Layers => {
+                matches!(row.target, Target::Page(_))
+                    || matches!(row.kind, Kind::Group | Kind::Stack)
+            }
+        };
         let mut containers = core::mem::take(&mut self.containers);
         containers.clear();
         for (index, row) in self.list.iter_mut().enumerate() {
@@ -285,7 +290,7 @@ impl Rows {
                 containers.pop();
             }
             row.container = containers.last().map_or(0, |&(_, at)| at);
-            if matches!(row.target, Target::Project | Target::Collection(_)) {
+            if holds(row) {
                 containers.push((row.depth, u32::try_from(index).unwrap_or(u32::MAX)));
             }
         }
@@ -326,7 +331,8 @@ impl Rows {
                 | Target::Page(_)
                 | Target::Paint { .. }
                 | Target::Mark { .. }
-                | Target::Linked { .. } => (false, false),
+                | Target::Linked { .. }
+                | Target::Layer(_) => (false, false),
             };
             row.hidden = hidden;
             row.dimmed = inside || hidden || hides;
@@ -335,79 +341,9 @@ impl Rows {
         self.dims = above;
     }
 
-    /// The row of `collection` at `depth`, under the row `parent`, then the collections inside
-    /// it and its members.
-    fn collection(&mut self, doc: &Document, collection: CollectionId, depth: u16, parent: u64) {
-        let Some(found) = doc.collections().get(collection) else {
-            return;
-        };
-        let guide = match found.color {
-            ColorTag::None => Guide::Line,
-            tag => Guide::Tag(tag),
-        };
-        let key = self.push_under(
-            parent,
-            depth,
-            Target::Collection(collection),
-            Kind::Collection(found.color),
-            guide,
-            &found.name,
-        );
-        for child in doc.collections().children(Some(collection)) {
-            self.collection(doc, child.id, depth + 1, key);
-        }
-        // Its members on a page, but those under another of its members, which list them.
-        let mut members = core::mem::take(&mut self.listed);
-        members.clear();
-        let graph = doc.graph();
-        members.extend(found.members.iter().copied().filter(|&member| {
-            transforms::page_of(graph, member).is_some()
-                && transforms::above(graph, member)
-                    .is_none_or(|above| !found.members.contains(&above))
-        }));
-        members.sort_by(|&a, &b| by_name(doc, a, b));
-        // Objects list no collection: the scratch space goes back once they are listed.
-        for &member in &members {
-            self.object(doc, member, depth + 1, key);
-        }
-        self.listed = members;
-    }
-
-    /// The row of `object` at `depth`, under the row `parent`, then what lies under it.
-    fn object(&mut self, doc: &Document, object: NodeId, depth: u16, parent: u64) {
-        if depth > MAX_DEPTH {
-            return;
-        }
-        let graph = doc.graph();
-        let Some(node) = graph.node(object) else {
-            return;
-        };
-        let kind = kind_of(doc, object);
-        let guide = if kind == Kind::Group {
-            Guide::Line
-        } else {
-            Guide::Dotted
-        };
-        let key = self.push_under(
-            parent,
-            depth,
-            Target::Object(object),
-            kind,
-            guide,
-            &node.name,
-        );
-        self.parts(doc, object, depth + 1, key);
-        let start = self.below.partition_point(|&(above, _)| above < object);
-        let end = self.below.partition_point(|&(above, _)| above <= object);
-        for index in start..end {
-            let child = self.below[index].1;
-            self.object(doc, child, depth + 1, key);
-        }
-    }
-
     /// The rows of what `object` holds at `depth`, under its row `parent`: the object an
     /// instance shows, then a path object's paints, top first, each stroke with its marks in
-    /// their order. Their names come from the kinds as the rows show ([`super::items`]), but
+    /// their order. Their names come from the kinds as the rows show ([`super::look::items`]), but
     /// the linked data's, its source's.
     fn parts(&mut self, doc: &Document, object: NodeId, depth: u16, parent: u64) {
         let graph = doc.graph();
@@ -488,6 +424,7 @@ fn identity(target: Target) -> u64 {
         Target::Paint { paint, .. } => (5 << 56) ^ paint.0,
         Target::Mark { mark, .. } => (6 << 56) ^ u64::from(mark.index),
         Target::Linked { source, .. } => (7 << 56) ^ source.0,
+        Target::Layer(id) => (8 << 56) ^ id.0,
     }
 }
 
@@ -514,14 +451,19 @@ pub(crate) fn by_name(doc: &Document, a: NodeId, b: NodeId) -> Ordering {
 
 /// The icon of `object`: by what makes its geometry, or its own kind.
 fn kind_of(doc: &Document, object: NodeId) -> Kind {
-    match ops::type_of(doc, object) {
-        Some(id) if id == group_object::KIND.id => Kind::Group,
-        Some(id) if id == instance_object::KIND.id => Kind::Instance,
-        Some(id) if id == rectangle::KIND.id => Kind::Rectangle,
-        Some(id) if id == ellipse::KIND.id => Kind::Ellipse,
-        Some(id) if id == polygon::KIND.id => Kind::Polygon,
+    object_kind(doc, object).unwrap_or(Kind::Path)
+}
+
+/// The icon of `node` when it is an object ([`kind_of`]), `None` when it is not.
+fn object_kind(doc: &Document, node: NodeId) -> Option<Kind> {
+    Some(match ops::type_of(doc, node)? {
+        id if id == group_object::KIND.id => Kind::Group,
+        id if id == instance_object::KIND.id => Kind::Instance,
+        id if id == rectangle::KIND.id => Kind::Rectangle,
+        id if id == ellipse::KIND.id => Kind::Ellipse,
+        id if id == polygon::KIND.id => Kind::Polygon,
         _ => Kind::Path,
-    }
+    })
 }
 
 /// The icon of `paint`, by its kind.

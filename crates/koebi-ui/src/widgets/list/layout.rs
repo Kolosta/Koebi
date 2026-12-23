@@ -287,7 +287,7 @@ impl ListState {
         &self,
         items: &[ListItem<'_>],
         options: &ListOptions,
-        delegate: &impl ListDelegate,
+        delegate: &mut impl ListDelegate,
         at: Vec2,
         metrics: Metrics,
     ) -> Option<(DropPlace, Option<Preview>)> {
@@ -448,7 +448,7 @@ impl ListState {
     fn resolve(
         &self,
         items: &[ListItem<'_>],
-        delegate: &impl ListDelegate,
+        delegate: &mut impl ListDelegate,
         place: DropPlace,
     ) -> Option<DropPlace> {
         let inside = |place: DropPlace| {

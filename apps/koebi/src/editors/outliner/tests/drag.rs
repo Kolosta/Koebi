@@ -57,7 +57,7 @@ impl Harness {
 /// The rows of `document` in Collections mode, and the key of the `nth` row showing a target.
 fn rows_of(document: &Document) -> (Rows, impl Fn(&Rows, Target, usize) -> u64) {
     let mut rows = Rows::default();
-    rows.build(document, true);
+    rows.build(document, Layout::Collections);
     let key = |rows: &Rows, target: Target, nth: usize| {
         rows.rows()
             .iter()

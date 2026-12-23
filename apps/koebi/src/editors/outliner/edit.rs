@@ -24,9 +24,11 @@ pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selec
             Target::Object(object) => selection.contains(object),
             Target::Collection(collection) => selection.contains_collection(collection),
             Target::Mark { mark, .. } => selection.contains_mark(mark),
-            Target::Project | Target::Page(_) | Target::Paint { .. } | Target::Linked { .. } => {
-                false
-            }
+            Target::Project
+            | Target::Page(_)
+            | Target::Paint { .. }
+            | Target::Linked { .. }
+            | Target::Layer(_) => false,
         };
         if selected {
             list.set_selected(row.key, true);
@@ -41,7 +43,11 @@ pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selec
         Target::Mark { object, mark } => {
             selection.active() == Some(object) && selection.contains_mark(mark)
         }
-        Target::Project | Target::Page(_) | Target::Paint { .. } | Target::Linked { .. } => false,
+        Target::Project
+        | Target::Page(_)
+        | Target::Paint { .. }
+        | Target::Linked { .. }
+        | Target::Layer(_) => false,
     };
     let listed = || {
         listing
@@ -104,7 +110,7 @@ pub(super) fn select(
                 selection.select_mark(mark);
             }
             Target::Collection(collection) => selection.select_collection(collection),
-            Target::Project | Target::Page(_) => {}
+            Target::Project | Target::Page(_) | Target::Layer(_) => {}
         }
     }
     // The objects selected before keep their order; new ones follow in the rows' order.
@@ -152,7 +158,7 @@ pub(super) fn rename(view: &View, session: &mut Session, key: u64) {
         return;
     }
     let renamed = match row.target {
-        Target::Object(node) | Target::Page(node) => {
+        Target::Object(node) | Target::Page(node) | Target::Layer(node) => {
             session.run(n_!("Rename"), |document| ops::rename(document, node, name))
         }
         Target::Collection(collection) => session.run(n_!("Rename Collection"), |document| {
@@ -167,13 +173,13 @@ pub(super) fn rename(view: &View, session: &mut Session, key: u64) {
     }
 }
 
-/// Starts renaming row `key` in place: an object's, a collection's, a page's.
+/// Starts renaming row `key` in place: an object's, a collection's, a page's, a layer's.
 pub(super) fn start_renaming(view: &mut View, key: u64) {
     let (list, rows, _) = view.parts();
     if let Some(row) = rows.of(key)
         && matches!(
             row.target,
-            Target::Object(_) | Target::Collection(_) | Target::Page(_)
+            Target::Object(_) | Target::Collection(_) | Target::Page(_) | Target::Layer(_)
         )
     {
         list.rename(key, rows.name(row));

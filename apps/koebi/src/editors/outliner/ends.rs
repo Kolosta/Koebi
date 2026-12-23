@@ -1,16 +1,16 @@
 //! The toggles at the ends of the Outliner's rows: the eye of an object or a collection, and
 //! whether a collection's members can be selected. Each click is one undo step. What the list
-//! asks of the rows dragged goes to the [`super::drag`] rules, what a folded row holds to its
-//! [`super::summary`].
+//! asks of the rows dragged goes to the rules of the mode shown ([`super::drag`],
+//! [`super::stacks`]), what a folded row holds to its [`super::summary`].
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::{Document, Session, ops};
 use koebi_i18n::n_;
 use koebi_ui::{DropPlace, Landing, ListDelegate, ListItem, RowSummary, Ui, WidgetId};
 
-use super::rows::{Row, Rows, Target};
+use super::rows::{Layout, Row, Rows, Target};
 use super::summary::Summaries;
-use super::{Style, drag};
+use super::{Style, drag, stacks};
 
 /// The toggles at the rows' ends, under the list's id: a number the list's own parts do not
 /// use ("ends").
@@ -33,12 +33,14 @@ pub(super) struct Ends<'a> {
     pub(super) style: Style,
     pub(super) id: WidgetId,
     pub(super) clicked: Option<(Target, Toggle)>,
-    /// Whether rows drag: in Collections mode.
-    pub(super) drags: bool,
+    /// How the rows are built: what dragging them does. Without collections, they do not drag.
+    pub(super) layout: Layout,
     /// Whether dropped objects are linked instead of moved.
     pub(super) link: bool,
     /// Scratch space for the pill's count, kept from frame to frame.
     pub(super) carried: &'a mut drag::Carried,
+    /// What the rows dragged in Layers mode move, kept from frame to frame.
+    pub(super) moving: &'a mut stacks::Moving,
     /// What each row listed holds, by kind, for the folded ones.
     pub(super) summaries: &'a Summaries,
 }
@@ -88,15 +90,28 @@ impl Ends<'_> {
 
 impl ListDelegate for Ends<'_> {
     fn can_drag(&self, row: u64) -> bool {
-        self.drags && drag::can_drag(self.rows, row)
+        match self.layout {
+            Layout::Collections => drag::can_drag(self.rows, row),
+            Layout::Objects => false,
+            Layout::Layers => stacks::can_drag(self.rows, row),
+        }
     }
 
-    fn drop_at(&self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
-        drag::place(self.rows, self.document, self.link, dragged, place)
+    fn drop_at(&mut self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
+        match self.layout {
+            Layout::Collections => drag::place(self.rows, self.document, self.link, dragged, place),
+            Layout::Objects => None,
+            Layout::Layers => stacks::place(self.rows, self.document, self.moving, dragged, place),
+        }
     }
 
     fn lands(&self, dragged: u64, place: DropPlace) -> Landing {
-        drag::landing(self.rows, self.document, self.link, dragged, place)
+        match self.layout {
+            Layout::Layers => stacks::landing(self.rows, place),
+            Layout::Collections | Layout::Objects => {
+                drag::landing(self.rows, self.document, self.link, dragged, place)
+            }
+        }
     }
 
     fn summarize(&mut self, dragged: &[u64], summary: &mut RowSummary) {
@@ -154,7 +169,8 @@ impl ListDelegate for Ends<'_> {
             | Target::Page(_)
             | Target::Paint { .. }
             | Target::Mark { .. }
-            | Target::Linked { .. } => 0.0,
+            | Target::Linked { .. }
+            | Target::Layer(_) => 0.0,
         }
     }
 }
@@ -213,7 +229,8 @@ pub(super) fn switch(session: &mut Session, target: Target, toggle: Toggle) {
             | Target::Page(_)
             | Target::Paint { .. }
             | Target::Mark { .. }
-            | Target::Linked { .. },
+            | Target::Linked { .. }
+            | Target::Layer(_),
             _,
         ) => return,
     };

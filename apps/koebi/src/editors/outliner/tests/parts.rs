@@ -9,7 +9,8 @@ use koebi_doc::{Selection, SocketRef};
 use koebi_ui::PointerButton;
 
 use super::super::filter::{Filter, Kinds, Listing, State};
-use super::super::{Style, drag, items};
+use super::super::look::items;
+use super::super::{Style, drag};
 use super::*;
 
 /// The items of the Linked Data menu, by index.
@@ -100,7 +101,7 @@ fn labels(harness: &Harness) -> Vec<String> {
 /// What `filter` and `search` list of `document`.
 fn listed(document: &Document, filter: Filter, search: &str) -> Vec<Target> {
     let mut rows = Rows::default();
-    rows.build(document, filter.collections());
+    rows.build(document, Mode::Collections.layout(filter.collections()));
     let mut listing = Listing::default();
     listing.list(&rows, document, (filter, search), None);
     listing

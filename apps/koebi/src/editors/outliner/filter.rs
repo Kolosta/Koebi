@@ -3,14 +3,16 @@
 //! - **The filter** keeps objects, groups and pages or leaves them out, and keeps only the
 //!   objects in a state (visible, selected, active, selectable), or only those out of it
 //!   (*Invert*). Without collections, the rows are built without them ([`super::rows`]): every
-//!   object lies at the top, once.
+//!   object lies at the top, once. Collections mean nothing in Layers mode, whose layers that
+//!   are no objects the filter keeps.
 //! - **What the filter leaves out gives its place** to what lies under it: the children of an
 //!   object left out rise to its depth. What an object holds (its paints, marks and linked
 //!   data) lists with it, or not at all.
-//! - **The search** keeps the rows of objects, collections and pages whose name holds the
-//!   text, case left out, and the rows they lie under; they show as found. The project's row
+//! - **The search** keeps the rows of objects, collections, pages and layers whose name holds
+//!   the text, case left out, and the rows they lie under; they show as found. The project's row
 //!   always shows.
-//! - **A viewport synced** keeps only the pages it shows, and the objects on them.
+//! - **A viewport synced** keeps only the pages it shows, and the objects on them: in Layers
+//!   mode, the rows under their rows.
 //!
 //! Listing walks the rows at most three times (the filter, then the search from the end, then
 //! the depths shown) and allocates nothing once its buffers have grown.
@@ -18,7 +20,7 @@
 use koebi_doc::{Document, NodeId, ops, transforms};
 use koebi_i18n::nc_;
 
-use super::rows::{Kind, Row, Rows, Target};
+use super::rows::{Kind, Layout, Row, Rows, Target};
 
 /// The objects an Outliner keeps by their state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -133,18 +135,28 @@ impl Filter {
         self.kinds.contains(Kinds::COLLECTIONS)
     }
 
-    /// Whether it leaves something out: the filter's button shows it.
-    pub(crate) fn filters(self) -> bool {
-        // *Invert* means nothing while every state is kept.
+    /// Whether it leaves something out of rows built as `layout` says: the filter's button shows
+    /// it.
+    pub(crate) fn filters(self, layout: Layout) -> bool {
+        // *Invert* means nothing while every state is kept, collections nothing in Layers mode.
+        let collections = self.collections() || layout == Layout::Layers;
         let plain = Self {
             invert: self.invert && self.state != State::All,
+            kinds: self.kinds.with(Kinds::COLLECTIONS, collections),
             ..self
         };
         plain != Self::default()
     }
 
-    /// Whether `row` passes, the search aside, `pages` (sorted) the only pages kept when given.
-    fn passes(self, doc: &Document, row: &Row, pages: Option<&[NodeId]>) -> bool {
+    /// Whether `row` passes, the search aside, `pages` (sorted) the only pages kept when given;
+    /// `page` is the page whose row the row lies under in Layers mode.
+    fn passes(
+        self,
+        doc: &Document,
+        row: &Row,
+        pages: Option<&[NodeId]>,
+        page: Option<NodeId>,
+    ) -> bool {
         let on = |page: Option<NodeId>| {
             pages.is_none_or(|pages| page.is_some_and(|page| pages.binary_search(&page).is_ok()))
         };
@@ -155,9 +167,11 @@ impl Filter {
             | Target::Paint { .. }
             | Target::Mark { .. }
             | Target::Linked { .. } => true,
+            Target::Layer(_) => on(page),
             Target::Page(page) => self.kinds.contains(Kinds::PAGES) && on(Some(page)),
             Target::Object(object) => {
-                if !on(transforms::page_of(doc.graph(), object)) {
+                let page = page.or_else(|| transforms::page_of(doc.graph(), object));
+                if !on(page) {
                     return false;
                 }
                 let kind = if row.kind == Kind::Group {
@@ -221,17 +235,23 @@ impl Listing {
         let searching = !self.needle.is_empty();
         let all = rows.rows();
         self.flags.clear();
-        // Whether the last object passed: what it holds comes right after it.
+        // Whether the last object passed: what it holds comes right after it. In Layers mode,
+        // the page whose row the rows lie under.
         let mut object = true;
+        let layers = rows.layout() == Layout::Layers;
+        let mut page = None;
         self.flags.extend(all.iter().map(|row| {
+            if let (true, Target::Page(shown)) = (layers, row.target) {
+                page = Some(shown);
+            }
             let passes = if row.target.part().is_some() {
                 object
             } else {
-                filter.passes(doc, row, pages)
+                filter.passes(doc, row, pages, page)
             };
             let named = matches!(
                 row.target,
-                Target::Collection(_) | Target::Object(_) | Target::Page(_)
+                Target::Collection(_) | Target::Object(_) | Target::Page(_) | Target::Layer(_)
             );
             if matches!(row.target, Target::Object(_)) {
                 object = passes;
