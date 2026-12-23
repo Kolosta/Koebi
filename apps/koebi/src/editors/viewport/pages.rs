@@ -36,8 +36,9 @@ use crate::tools;
 /// A pixel, in document units: a 1/96 inch.
 const PX: f64 = 25.4 / 96.0;
 
-/// The sizes *Resize* offers, in document units.
-const SIZES: [(&str, Vector); 6] = [
+/// The sizes *Resize* offers, in document units, with their names (messages to translate):
+/// the Outliner's Page menu offers them too.
+pub(in crate::editors) const SIZES: [(&str, Vector); 6] = [
     (n_!("A4 Landscape"), Vector::new(297.0, 210.0)),
     (n_!("A4 Portrait"), Vector::new(210.0, 297.0)),
     (n_!("1920 × 1080 px"), Vector::new(1920.0 * PX, 1080.0 * PX)),

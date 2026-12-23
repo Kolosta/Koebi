@@ -441,8 +441,14 @@ impl EditorHost for Host<'_> {
                     session,
                     design: self.design,
                     pages: shown.is_some().then_some(content.scope.as_slice()),
+                    window: self.window,
                 };
-                outliner::show(ui, id, rect, &mut entry.outliner, shown, &mut content.items);
+                let outliner = &mut entry.outliner;
+                match outliner::show(ui, id, rect, outliner, shown, &mut content.items) {
+                    Some(viewport::Chosen::Zone(zone)) => content.document.set_zone(zone),
+                    Some(viewport::Chosen::Operation(id)) => self.operation = Some(id),
+                    None => {}
+                }
             }
             EditorKind::Info => info::show(
                 ui,

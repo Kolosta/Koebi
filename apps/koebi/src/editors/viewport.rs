@@ -63,7 +63,7 @@ mod add;
 mod context;
 pub(crate) mod header;
 pub(crate) mod modal;
-mod pages;
+pub(super) mod pages;
 mod rulers;
 mod sidebar;
 pub(crate) mod snap_pie;

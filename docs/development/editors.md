@@ -23,7 +23,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Kind | Shows | Shortcuts (keymap section) |
 |---|---|---|
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
-| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
+| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The components in real use, editing the template's object: property groups in collapsible panels (Object, Transform with a nested Delta transform, Visibility, Shading), text fields, vectors of number fields in millimetres and degrees, checkboxes, an opacity on a bar, a dropdown, an integer field and a button group (reset the transform, apply the delta); the panels scroll when they do not fit | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
@@ -55,8 +55,25 @@ built again only when the document changes (its revision):
   collection, is dimmed, with what it holds.
 - **Renaming**: a double click on an object, a collection or a page; Enter keeps the name, in
   one undo step, Escape the old one.
+- **Context menus** ([`menu.rs`](../../apps/koebi/src/editors/outliner/menu.rs)): the right
+  button opens the menu of what lies under the pointer, and selects nothing. A collection's:
+  *Add Collection* inside it, *Rename*, *Icon Color ▸* (the tags, each folder in its color),
+  *Delete* (what it holds moves up to its parent, as in Blender), *Delete Hierarchy* (the
+  collections inside it go too, and the objects no collection outside holds). An object's:
+  *Select*, *Deselect*; *Cut*, *Copy*, *Paste*, *Duplicate*, *Delete*, run as their keys;
+  *Move to Collection ▸* (the collections depth first, indented, out of every other),
+  *Remove from Collections*, *New Collection from Selection* (inside the collection the row
+  lies in), *Unparent* (each keeping its place). A page's: *Define Preview ▸ Whole Page*
+  (*Zone…* is drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The
+  project's and the empty space's: *Add Collection* at the top (dimmed while the rows list no
+  collections). A choice acts on the row right-clicked, and on the selected ones of its kind
+  when it is one of them. Each choice is one undo step, but an operation of the selection on an
+  object that is not selected: it selects the object alone first, a step of its own, as a
+  click would. A collection added is renamed at once, *Collection 1*, *Collection 2*… until a
+  name is typed. While another editor's gesture holds the session, every edit is dimmed. Each
+  kind of menu opens over the item it chose last, never over another kind's.
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
-  in one step, the objects of a collection staying; keypad . unfolds what holds the active
+  in one step, what a collection holds moving up to its parent; keypad . unfolds what holds the active
   object's row and centers it; keypad + and - unfold and fold every row.
 - **Dragging** (Collections mode): objects and collections drag, pages and the project do
   not. A drop anywhere on a collection's row goes into it, on any other row into the

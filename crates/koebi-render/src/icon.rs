@@ -103,6 +103,12 @@ const _: () = assert!(size_of::<IconInstance>() == 160);
 impl IconInstance {
     pub(crate) const STRIDE: u32 = 160;
 
+    /// Where it lies (x, y, width, height) and its first zone's color, gamma-encoded with
+    /// straight alpha (zero when the icon keeps its own colors).
+    pub(crate) fn drawn(&self) -> ([f32; 4], [f32; 4]) {
+        (self.rect, self.colors[0])
+    }
+
     pub(crate) fn from_primitive(primitive: &IconPrimitive) -> Self {
         let mut mask = 0_u32;
         let mut colors = [[0.0; 4]; ICON_ZONES];

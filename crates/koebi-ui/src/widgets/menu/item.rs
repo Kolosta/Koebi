@@ -4,6 +4,7 @@
 use koebi_input::Shortcut;
 
 use super::state::MAX_DEPTH;
+use koebi_core::Color;
 use koebi_icons::IconId;
 
 /// The mark shown before the label of an action.
@@ -19,12 +20,17 @@ pub enum MenuMark {
 }
 
 /// A choice of a menu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MenuAction<'a> {
     /// What it does.
     pub label: &'a str,
     /// An icon before the label.
     pub icon: Option<IconId>,
+    /// The icon's own color while enabled (a color tag's), instead of the menu's.
+    pub tint: Option<Color>,
+    /// How many steps its icon and label lie in from the others' (a level of a tree): a step
+    /// is an icon's room.
+    pub indent: u8,
     /// Its shortcut, shown at the end.
     pub shortcut: Option<&'a str>,
     /// A shortcut shown as key caps at the end, instead of text: the key a choice stands for.
@@ -40,7 +46,7 @@ pub struct MenuAction<'a> {
 }
 
 /// An item opening a submenu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Submenu<'a> {
     /// What the submenu holds.
     pub label: &'a str,
@@ -56,7 +62,7 @@ pub struct Submenu<'a> {
 ///
 /// Menus nest eight levels deep at most: the root and seven levels of submenus; a submenu of
 /// the eighth level shows disabled.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MenuItem<'a> {
     /// A choice.
     Action(MenuAction<'a>),
@@ -74,6 +80,8 @@ impl<'a> MenuItem<'a> {
         Self::Action(MenuAction {
             label,
             icon: None,
+            tint: None,
+            indent: 0,
             shortcut: None,
             caps: None,
             mark: MenuMark::None,
@@ -162,6 +170,32 @@ impl<'a> MenuItem<'a> {
         }
     }
 
+    /// The same choice, its icon drawn in `color` while it is enabled (a swatch of what it
+    /// sets): the icon is [`MenuItem::icon`]'s.
+    #[must_use]
+    pub const fn tinted(self, color: Color) -> Self {
+        match self {
+            Self::Action(mut action) => {
+                action.tint = Some(color);
+                Self::Action(action)
+            }
+            other => other,
+        }
+    }
+
+    /// The same choice, its icon and label `steps` icons' room in from the others': a level
+    /// of a tree listed flat.
+    #[must_use]
+    pub const fn indented(self, steps: u8) -> Self {
+        match self {
+            Self::Action(mut action) => {
+                action.indent = steps;
+                Self::Action(action)
+            }
+            other => other,
+        }
+    }
+
     /// The same choice, marked as the current one or not.
     #[must_use]
     pub const fn selected(self, selected: bool) -> Self {
@@ -219,7 +253,7 @@ impl<'a> MenuItem<'a> {
 /// known only at run time (font families, files) fills this list each frame, in storage kept
 /// from the frames before, instead of collecting a new one (CLAUDE.md, *Hot paths*). Once the
 /// list stops growing, a frame costs no allocation.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct MenuItems {
     /// Empty between frames: only its allocation is kept.
     storage: Vec<MenuItem<'static>>,

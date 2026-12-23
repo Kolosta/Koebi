@@ -911,6 +911,13 @@ impl Scene {
         self.icons.len()
     }
 
+    /// Where each icon lies (x, y, width, height, in logical pixels) and its first zone's
+    /// color, gamma-encoded with straight alpha (zero when it keeps its own colors), in the
+    /// order pushed: what the tests of a component check it drew.
+    pub fn icon_draws(&self) -> impl ExactSizeIterator<Item = ([f32; 4], [f32; 4])> + '_ {
+        self.icons.iter().map(IconInstance::drawn)
+    }
+
     /// Number of images.
     pub fn image_count(&self) -> usize {
         self.images.len()

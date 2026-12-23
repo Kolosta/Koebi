@@ -22,6 +22,8 @@
 //!   project, linked instead with the primary modifier; collections move into collections. A
 //!   single row slides and the rows open where it lands; several travel as a pill counting
 //!   them. Each drop is one undo step.
+//! - **Context menus** ([`menu`]): the right button over a collection, an object, a page, the
+//!   project or the empty space opens their menu; it selects nothing.
 //! - **Keys** where the pointer is over an Outliner: Delete ([`crate::operations::outliner`]),
 //!   Numpad . shows the active object's row in the middle, fold and unfold all, and the list's
 //!   own (arrows, Ctrl+A).
@@ -35,6 +37,7 @@ mod drag;
 mod edit;
 mod ends;
 pub(crate) mod filter;
+mod menu;
 pub(crate) mod rows;
 pub(crate) mod sync;
 #[cfg(test)]
@@ -54,6 +57,8 @@ use koebi_workspace::EditorId;
 use ends::{ENDS, Ends};
 use filter::{Filter, Listing, State};
 use rows::{Guide, Kind, Rows, Target};
+
+use super::viewport::Chosen;
 
 /// The outliner: its keys apply where the pointer is over one.
 pub(crate) const OUTLINER: Context = Context::new("outliner");
@@ -161,6 +166,8 @@ pub(crate) struct View {
     synced: Option<(u64, u64)>,
     /// Scratch space for the count of what dragged rows carry ([`drag::summarize`]).
     carried: drag::Carried,
+    /// Its context menu.
+    menu: menu::ContextMenu,
 }
 
 impl View {
@@ -229,6 +236,8 @@ pub(crate) struct Shown<'a> {
     /// The pages the viewport it is synced with shows, sorted: it lists only them and the
     /// objects on them. `None` lists everything.
     pub(crate) pages: Option<&'a [NodeId]>,
+    /// The window: its menus stay inside.
+    pub(crate) window: Rect,
 }
 
 /// The colors of the Outliner's own parts, from its tokens.
@@ -337,7 +346,8 @@ fn items<'a>(
 }
 
 /// Draws an Outliner of `view` in `rect`, showing `shown`'s document, and applies its edits.
-/// `items` is reused from frame to frame.
+/// `items` is reused from frame to frame. Returns what its menus chose for the window to carry
+/// out: an operation, a preview zone.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -345,16 +355,20 @@ pub(crate) fn show(
     view: &mut View,
     shown: Shown<'_>,
     items: &mut Vec<ListItem<'static>>,
-) {
+) -> Option<Chosen> {
     let Shown {
         editor,
         generation,
         session,
         design,
         pages,
+        window,
     } = shown;
     let style = Style::resolve(design);
     refresh(view, session.document(), generation, pages);
+    if let Some(added) = view.menu.added.take() {
+        edit::rename_added(view, added);
+    }
     let pointer_over = ui.pointer().is_some_and(|point| rect.contains(point));
     let link = drag::links(ui.input().modifiers());
     let mut rows = super::recycle(core::mem::take(items));
@@ -396,12 +410,7 @@ pub(crate) fn show(
         edit::rename(view, session, key);
     }
     if let Some(key) = response.double_clicked {
-        let (list, rows, _) = view.parts();
-        if let Some(row) = rows.of(key)
-            && row.target != Target::Project
-        {
-            list.rename(key, rows.name(row));
-        }
+        edit::start_renaming(view, key);
     }
     if response.selection_changed {
         edit::select(view, session, editor, response.clicked);
@@ -412,13 +421,18 @@ pub(crate) fn show(
     if let Some(place) = response.dropped {
         drag::apply(session, &view.rows, view.current().dragged(), place, link);
     }
+    if let Some(press) = response.context_menu {
+        view.menu.open(press, &view.rows);
+    }
+    let chosen = menu::show(ui, id, view, session, editor, &style, window);
     if !pointer_over || view.current().renaming().is_some() {
-        return;
+        return chosen;
     }
     if ui.triggered(&SHOW_ACTIVE) {
         edit::show_active(view, session.document());
     }
     edit::fold_all(view, ui.triggered(&FOLD_ALL), ui.triggered(&UNFOLD_ALL));
+    chosen
 }
 
 /// Builds the rows again when the document's outline or the filter's collections changed,
@@ -431,6 +445,7 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
         view.list = ListState::new();
         view.flat = ListState::new();
         view.found = ListState::new();
+        view.menu.close();
     }
     let collections = view.filter.collections();
     let built = (generation, document.outline_revision(), collections);

@@ -445,8 +445,11 @@ One component draws every list of the application (outliner, layers, color usage
 - **Items** (`MenuItem`): actions with an icon, a label, a shortcut hint, a check or radio
   mark (`MenuMark`, set with `.checked(on)` or `.radio(on)`), disabled or marked as the
   current choice (`.selected(true)`), explained in a tooltip when the pointer rests on its
-  row (`.tooltip(text)`); submenus (`MenuItem::submenu(label, &items)`), eight
-  levels deep at most; separators and titles.
+  row (`.tooltip(text)`), its icon in a color of its own while it is enabled (`.tinted(color)`:
+  a swatch of what it sets), its icon and label lying in by steps of an icon's room
+  (`.indented(steps)`: a tree listed flat); submenus (`MenuItem::submenu(label, &items)`),
+  eight levels deep at most; separators and titles. A menu listing names (`MenuItems::with`)
+  reuses its storage from frame to frame.
   Columns line up across a menu: marks, icons, labels, shortcuts, submenu arrows.
 - **Rows**: an item is one interface unit high, and items lie against each other. Its highlight
   is smaller: `menu.item-gap` between two highlights and `menu.item.margin.horizontal` from the

@@ -1,7 +1,8 @@
 //! What the Outliner's rows do to the session and to the list: the selection both ways,
-//! renaming, showing the active object's row, folding every row.
+//! renaming (a collection a menu added at once), showing the active object's row, folding
+//! every row.
 
-use koebi_doc::{Document, Selection, Session, ops};
+use koebi_doc::{CollectionId, Document, Selection, Session, ops};
 use koebi_i18n::n_;
 use koebi_ui::ListState;
 use koebi_workspace::EditorId;
@@ -140,6 +141,44 @@ pub(super) fn rename(view: &View, session: &mut Session, key: u64) {
     if let Err(error) = renamed {
         koebi_core::warn!("the row could not be renamed: {error:?}");
     }
+}
+
+/// Starts renaming row `key` in place, unless it is the project's.
+pub(super) fn start_renaming(view: &mut View, key: u64) {
+    let (list, rows, _) = view.parts();
+    if let Some(row) = rows.of(key)
+        && row.target != Target::Project
+    {
+        list.rename(key, rows.name(row));
+    }
+}
+
+/// Starts renaming the row of `collection`, which a menu just added, when it is listed: what
+/// holds it unfolds, and it scrolls to the middle.
+pub(super) fn rename_added(view: &mut View, collection: CollectionId) {
+    let (list, rows, listing) = view.parts();
+    let target = Target::Collection(collection);
+    let Some(at) = rows.rows().iter().position(|row| row.target == target) else {
+        return;
+    };
+    let at = u32::try_from(at).unwrap_or(u32::MAX);
+    let Some(row) = rows
+        .at(at)
+        .filter(|_| listing.listed().iter().any(|l| l.row == at))
+    else {
+        return;
+    };
+    // The rows of the collections above it, up to the project's.
+    let mut container = row.container;
+    while let Some(above) = rows.at(container) {
+        list.set_folded(above.key, false);
+        if container == 0 {
+            break;
+        }
+        container = above.container;
+    }
+    list.rename(row.key, rows.name(row));
+    list.center(row.key);
 }
 
 /// Unfolds the rows listed above the active object's first listed row and scrolls it to the

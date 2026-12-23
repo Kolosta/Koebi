@@ -187,7 +187,7 @@ fn outliners_and_viewports_share_the_selection_and_wait_for_each_other_s_gesture
 }
 
 /// Renders frames offscreen.
-struct Offscreen<'a> {
+pub(super) struct Offscreen<'a> {
     gpu: &'a koebi_testkit::HeadlessGpu,
     renderer: koebi_render::Renderer2D,
 }
@@ -195,7 +195,7 @@ struct Offscreen<'a> {
 impl<'a> Offscreen<'a> {
     const FORMAT: koebi_gpu::TextureFormat = koebi_gpu::TextureFormat::Rgba8Unorm;
 
-    fn new(gpu: &'a koebi_testkit::HeadlessGpu) -> Self {
+    pub(super) fn new(gpu: &'a koebi_testkit::HeadlessGpu) -> Self {
         let mut renderer =
             koebi_render::Renderer2D::new(&gpu.device, Self::FORMAT).expect("a renderer");
         renderer.set_fonts(Fonts::with_embedded());
@@ -206,7 +206,7 @@ impl<'a> Offscreen<'a> {
     }
 
     /// A frame of `harness`.
-    fn render(&mut self, harness: &mut Harness) -> koebi_testkit::Image {
+    pub(super) fn render(&mut self, harness: &mut Harness) -> koebi_testkit::Image {
         harness.frame();
         let background: Color = harness
             .design
