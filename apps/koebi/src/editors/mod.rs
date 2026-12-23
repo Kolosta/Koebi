@@ -2,9 +2,10 @@
 //!
 //! Each editor keeps a state for every kind it has shown: switching its type and back finds
 //! it as it was. The gallery shows the component sheet; the [`viewport`] shows the document,
-//! drawn by the canvas, on a camera that pans and zooms without limit; the other kinds are
-//! templates: [`outliner`] and [`info`] (on the list and tree view), [`timeline`] (scrolling
-//! both ways) and [`properties`] (the components in real use, editing the document's object).
+//! drawn by the canvas, on a camera that pans and zooms without limit; the [`outliner`] shows
+//! it as a tree of rows and edits it; the other kinds are templates: [`info`] (on the list and
+//! tree view), [`timeline`] (scrolling both ways) and [`properties`] (the components in real
+//! use, editing the document's object).
 
 pub(crate) mod info;
 pub(crate) mod outliner;
@@ -24,7 +25,6 @@ use crate::canvas::CanvasViews;
 use crate::document::DocumentState;
 use crate::gallery::Gallery;
 use crate::messages::Messages;
-use outliner::Tree;
 use timeline::Playhead;
 
 /// An empty vector of rows on the allocation of `items`: rows borrow the data they show for
@@ -112,7 +112,7 @@ pub(crate) struct Entry {
     id: EditorId,
     kind: EditorKind,
     viewport: viewport::View,
-    outliner: ListState,
+    outliner: outliner::View,
     info: ListState,
     timeline: timeline::View,
     properties: properties::View,
@@ -124,7 +124,7 @@ impl Entry {
             id,
             kind,
             viewport: viewport::View::default(),
-            outliner: ListState::new(),
+            outliner: outliner::View::default(),
             info: ListState::new(),
             timeline: timeline::View::default(),
             properties: properties::View::default(),
@@ -253,8 +253,6 @@ pub(crate) struct Content {
     /// The document the viewports show.
     pub(crate) document: DocumentState,
     pub(crate) gallery: Gallery,
-    /// The document the outliners show.
-    pub(crate) tree: Tree,
     /// The messages the Info editors show.
     pub(crate) messages: Messages,
     /// The frames the timelines show, and the current one.
@@ -270,7 +268,6 @@ impl Content {
         Self {
             document: DocumentState::new(),
             gallery: Gallery::new(),
-            tree: Tree::template(),
             messages: Messages::new(),
             playhead: Playhead::new(),
             object: properties::Object::template(),
@@ -347,14 +344,16 @@ impl EditorHost for Host<'_> {
         });
         match entry.kind {
             EditorKind::Gallery => content.gallery.show(ui, self.design, rect, self.window),
-            EditorKind::Outliner => outliner::show(
-                ui,
-                id,
-                rect,
-                &mut content.tree,
-                &mut entry.outliner,
-                &mut content.items,
-            ),
+            EditorKind::Outliner => {
+                let generation = content.document.generation();
+                let shown = outliner::Shown {
+                    editor,
+                    generation,
+                    session: content.document.session_mut(),
+                    design: self.design,
+                };
+                outliner::show(ui, id, rect, &mut entry.outliner, shown, &mut content.items);
+            }
             EditorKind::Info => info::show(
                 ui,
                 id,
@@ -545,7 +544,7 @@ mod tests {
         let mut main = Editors::default();
         let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(1));
         main.set(a, EditorKind::Outliner);
-        main.entry(a).outliner.set_folded(7, true);
+        main.entry(a).outliner.list.set_folded(7, true);
         let taken = main.entry_of(a);
         main.remove_editor(a);
         assert!(main.entries.is_empty());
@@ -554,7 +553,7 @@ mod tests {
         assert_eq!(workspace.editors().count(), 1);
         floating.adopt(b, taken);
         assert_eq!(floating.kind(b), EditorKind::Outliner);
-        assert!(floating.entry(b).outliner.is_folded(7));
+        assert!(floating.entry(b).outliner.list.is_folded(7));
     }
 
     #[test]
@@ -562,13 +561,13 @@ mod tests {
         let mut editors = Editors::default();
         let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
         editors.set(a, EditorKind::Outliner);
-        editors.entry(a).outliner.set_folded(7, true);
+        editors.entry(a).outliner.list.set_folded(7, true);
         editors.set(a, EditorKind::Info);
         editors.set(a, EditorKind::Outliner);
-        assert!(editors.entry(a).outliner.is_folded(7));
+        assert!(editors.entry(a).outliner.list.is_folded(7));
         // A split copies the state too.
         editors.copy(a, b);
         assert_eq!(editors.kind(b), EditorKind::Outliner);
-        assert!(editors.entry(b).outliner.is_folded(7));
+        assert!(editors.entry(b).outliner.list.is_folded(7));
     }
 }

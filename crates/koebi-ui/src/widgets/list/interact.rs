@@ -158,8 +158,12 @@ impl Ui<'_> {
                     state.select_range(item.id, primary_held(modifiers))
                 }
                 ListSelection::Multiple if primary_held(modifiers) => state.toggle(item.id),
+                ListSelection::Multiple if modifiers.alt() => state.add(item.id),
                 ListSelection::Single | ListSelection::Multiple => state.select_only(item.id),
             };
+            if selection != ListSelection::None {
+                response.clicked = Some(item.id);
+            }
             let style = self.styles().list;
             let now = self.input().time();
             if state.last_click.is_some_and(|(id, at)| {
@@ -172,7 +176,10 @@ impl Ui<'_> {
             }
         }
         if row.secondary_pressed && state.drag.is_none() {
-            if selection != ListSelection::None && !state.is_selected(item.id) {
+            if options.secondary_selects
+                && selection != ListSelection::None
+                && !state.is_selected(item.id)
+            {
                 response.selection_changed |= state.select_only(item.id);
             }
             response.context_menu = Some(ListContextMenu {

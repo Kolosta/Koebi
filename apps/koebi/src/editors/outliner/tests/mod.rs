@@ -1,0 +1,306 @@
+//! Tests of the Outliner (#360): [`rows`] from the document, the [`selection`] shared with the
+//! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), and a [`window`] of
+//! several editors, with the Outliner's image.
+
+mod editing;
+mod rows;
+mod selection;
+mod window;
+
+use std::time::Duration;
+
+use koebi_core::input::Modifiers;
+use koebi_core::{Rect, Vec2};
+use koebi_design::DesignSystem;
+use koebi_doc::ops::{self, Shape};
+use koebi_doc::session::Owner;
+use koebi_doc::{CollectionId, ColorTag, Document, NodeId, Session};
+use koebi_geom::Vector;
+use koebi_render::Scene;
+use koebi_text::Fonts;
+use koebi_ui::{Input, ListItem, Styles, Ui, UiState, WidgetId};
+use koebi_workspace::EditorId;
+
+use super::rows::{Row, Rows, Target};
+use super::{Shown, View, show};
+
+/// The objects and collections of [`sample`], by name.
+struct Sample {
+    document: Document,
+    back: CollectionId,
+    far: CollectionId,
+    front: CollectionId,
+    sky: NodeId,
+    tree: NodeId,
+    leaf: NodeId,
+    clouds: NodeId,
+    sun: NodeId,
+    moon: NodeId,
+}
+
+/// A document of every kind of row:
+/// - Back (blue) holds Sky and Ground, and Far inside it holds Hill;
+/// - Front holds Sky too, and Tree with Leaf, its child;
+/// - Clouds, a group of Cloud A and Cloud B, Sun and Moon (hidden) lie in no collection.
+fn sample() -> Sample {
+    let (mut document, page) = ops::new_document().unwrap();
+    let doc = &mut document;
+    let add = |doc: &mut Document, name: &str| {
+        let object =
+            ops::add_shape(doc, page.stack, Shape::Rectangle(Vector::new(10.0, 10.0))).unwrap();
+        ops::rename(doc, object, name).unwrap();
+        object
+    };
+    let [sky, ground, hill, tree, leaf, cloud_a, cloud_b, sun, moon] = [
+        "Sky", "Ground", "Hill", "Tree", "Leaf", "Cloud A", "Cloud B", "Sun", "Moon",
+    ]
+    .map(|name| add(doc, name));
+    let clouds = ops::group(doc, &[cloud_b, cloud_a]).unwrap();
+    ops::rename(doc, clouds, "Clouds").unwrap();
+    ops::parent(doc, leaf, tree).unwrap();
+    ops::set_visible(doc, moon, false).unwrap();
+    let back = ops::add_collection(doc, "Back", None).unwrap();
+    let far = ops::add_collection(doc, "Far", Some(back)).unwrap();
+    let front = ops::add_collection(doc, "Front", None).unwrap();
+    ops::set_collection_color(doc, back, ColorTag::Blue).unwrap();
+    for (collection, object) in [
+        (back, sky),
+        (back, ground),
+        (far, hill),
+        (front, sky),
+        (front, tree),
+        (front, leaf),
+    ] {
+        ops::link_to_collection(doc, collection, object).unwrap();
+    }
+    ops::rename(doc, page.page, "Page 1").unwrap();
+    Sample {
+        document,
+        back,
+        far,
+        front,
+        sky,
+        tree,
+        leaf,
+        clouds,
+        sun,
+        moon,
+    }
+}
+
+/// The rows' names, indented two spaces a level.
+fn outline(rows: &Rows) -> Vec<String> {
+    rows.rows()
+        .iter()
+        .map(|row| {
+            let name = match row.target {
+                Target::Project => "(project)",
+                _ => rows.name(row),
+            };
+            format!("{}{name}", "  ".repeat(usize::from(row.depth)))
+        })
+        .collect()
+}
+
+/// The names of the rows of `rows` for which `keep` holds.
+fn names(rows: &Rows, keep: impl Fn(&Row) -> bool) -> Vec<&str> {
+    rows.rows()
+        .iter()
+        .filter(|row| keep(row))
+        .map(|row| rows.name(row))
+        .collect()
+}
+
+/// The key of the first row showing `target`.
+fn key(rows: &Rows, target: Target) -> u64 {
+    rows.rows()
+        .iter()
+        .find(|row| row.target == target)
+        .expect("such a row")
+        .key
+}
+
+/// The middle of the label of the `nth` row showing `target` in an Outliner drawn in `rect`,
+/// nothing being folded.
+fn row_at(view: &View, styles: &Styles, rect: Rect, target: Target, nth: usize) -> Vec2 {
+    let index = view
+        .rows
+        .rows()
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.target == target)
+        .nth(nth)
+        .map(|(index, _)| index)
+        .expect("such a row");
+    #[allow(clippy::cast_precision_loss, reason = "a few rows")]
+    let y = styles.list.row_height * (index as f32 + 0.5);
+    rect.min + Vec2::new(rect.width() * 0.4, y)
+}
+
+/// An Outliner in a window of its own, frame by frame, the window's operations run after each.
+struct Harness {
+    session: Session,
+    /// The document's generation, as the window counts documents.
+    generation: u64,
+    view: View,
+    design: DesignSystem,
+    styles: Styles,
+    state: UiState,
+    input: Input,
+    items: Vec<ListItem<'static>>,
+    rect: Rect,
+    scene: Scene,
+}
+
+fn editor() -> EditorId {
+    EditorId::from_saved(4)
+}
+
+impl Harness {
+    fn new(document: Document) -> Self {
+        Self::sized(document, 480.0)
+    }
+
+    /// An Outliner `height` high.
+    fn sized(document: Document, height: f32) -> Self {
+        let design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
+        let mut state = UiState::new();
+        state.set_fonts(Fonts::with_embedded());
+        let mut input = Input::new();
+        input.set_time(Duration::from_secs(1));
+        let mut harness = Self {
+            session: Session::new(document),
+            generation: 0,
+            view: View::default(),
+            styles: Styles::resolve(&design),
+            design,
+            state,
+            input,
+            items: Vec::new(),
+            rect: Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, height)),
+            scene: Scene::new(),
+        };
+        harness.frame();
+        harness
+    }
+
+    fn frame(&mut self) {
+        self.scene.clear();
+        self.state.set_window(self.rect);
+        {
+            let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+            let shown = Shown {
+                editor: editor(),
+                generation: self.generation,
+                session: &mut self.session,
+                design: &self.design,
+            };
+            show(
+                &mut ui,
+                WidgetId::new("outliner"),
+                self.rect,
+                &mut self.view,
+                shown,
+                &mut self.items,
+            );
+        }
+        // As the window does after its frame: the operations triggered run.
+        for operation in crate::operations::all() {
+            if self.input.triggered(operation.action()) && operation.poll(&self.session) {
+                operation.run(&mut self.session);
+            }
+        }
+        self.input.end_frame();
+    }
+
+    fn row(&self, target: Target, nth: usize) -> Vec2 {
+        row_at(&self.view, &self.styles, self.rect, target, nth)
+    }
+
+    /// The middle of the toggle `slot` places from the end of the first row showing `target`:
+    /// 0 for the eye, 1 for the selectable toggle.
+    fn toggle(&self, target: Target, slot: f32) -> Vec2 {
+        let list = self.styles.list;
+        let end = self.rect.max.x - list.padding.max(self.styles.scroll.margin);
+        Vec2::new(end - list.row_height * (slot + 0.5), self.row(target, 0).y)
+    }
+
+    /// A click at `at` holding `modifiers`, a second after the last.
+    fn click(&mut self, at: Vec2, modifiers: Modifiers) {
+        self.input
+            .set_time(self.input.time() + Duration::from_secs(1));
+        self.press(at, modifiers);
+    }
+
+    /// Two clicks at `at`, at once.
+    fn double_click(&mut self, at: Vec2) {
+        self.click(at, Modifiers::NONE);
+        self.press(at, Modifiers::NONE);
+        self.frame();
+    }
+
+    fn press(&mut self, at: Vec2, modifiers: Modifiers) {
+        self.input.set_modifiers(modifiers);
+        self.input.pointer_moved(at);
+        self.frame();
+        self.input.primary_button(true, at);
+        self.input.primary_button(false, at);
+        self.frame();
+        self.input.set_modifiers(Modifiers::NONE);
+    }
+
+    /// Triggers `action` with the pointer over the Outliner.
+    fn trigger(&mut self, action: &'static koebi_input::ActionDef) {
+        self.input.pointer_moved(self.rect.center());
+        self.input.trigger(action);
+        self.frame();
+    }
+
+    fn document(&self) -> &Document {
+        self.session.document()
+    }
+
+    fn selected(&self) -> Vec<NodeId> {
+        let mut objects = self.document().selection().objects().to_vec();
+        objects.sort_unstable();
+        objects
+    }
+
+    fn active(&self) -> Option<NodeId> {
+        self.document().selection().active()
+    }
+
+    fn steps(&self) -> usize {
+        self.document().undo_labels().count()
+    }
+
+    /// Whether each row showing `target` shows selected.
+    fn rows_selected(&self, target: Target) -> Vec<bool> {
+        self.view
+            .rows
+            .rows()
+            .iter()
+            .filter(|row| row.target == target)
+            .map(|row| self.view.list.is_selected(row.key))
+            .collect()
+    }
+
+    fn key(&self, target: Target) -> u64 {
+        key(&self.view.rows, target)
+    }
+
+    /// Selects `objects` as another editor does, the last active.
+    fn select_elsewhere(&mut self, objects: &[NodeId]) {
+        let mut selection = self.document().selection().clone();
+        selection.clear();
+        for &object in objects {
+            selection.select(object);
+        }
+        self.session.select(Owner(1), selection).unwrap();
+    }
+}
+
+#[cfg(target_vendor = "apple")]
+const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
+#[cfg(not(target_vendor = "apple"))]
+const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;

@@ -22,6 +22,7 @@ use koebi_core::LinearRgba;
 use koebi_geom::Point;
 
 use crate::clipboard::Clipboard;
+use crate::collection::CollectionId;
 use crate::document::Document;
 use crate::graph::NodeId;
 use crate::instanced::StampMode;
@@ -66,7 +67,7 @@ pub struct MarkRef {
 }
 
 /// The selection: objects with the active one, Edit mode's elements and Line Mark mode's marks,
-/// and the active page.
+/// the collections the Outliner selects, and the active page.
 ///
 /// Ids may name nodes that a later edit removed: an undo can bring them back, selected as they
 /// were. Readers skip what the graph no longer holds.
@@ -84,6 +85,8 @@ pub struct Selection {
     active_element: Option<Element>,
     /// Line Mark mode's selected marks, sorted, each once.
     marks: Vec<MarkRef>,
+    /// Selected collections, sorted, each once: rows of the Outliners, in any mode.
+    collections: Vec<CollectionId>,
     /// The active page, where new objects go; `None` for the document's first.
     page: Option<NodeId>,
 }
@@ -137,7 +140,10 @@ impl Selection {
 
     /// Whether nothing is selected, in any mode.
     pub fn is_empty(&self) -> bool {
-        self.objects.is_empty() && self.elements.is_empty() && self.marks.is_empty()
+        self.objects.is_empty()
+            && self.elements.is_empty()
+            && self.marks.is_empty()
+            && self.collections.is_empty()
     }
 
     /// Selects `object` and makes it active.
@@ -201,13 +207,14 @@ impl Selection {
         }
     }
 
-    /// Deselects every object, element and mark; the last active object and the active page
-    /// are kept.
+    /// Deselects every object, element, mark and collection; the last active object and the
+    /// active page are kept.
     pub fn clear(&mut self) {
         self.objects.clear();
         self.active = None;
         self.clear_elements();
         self.marks.clear();
+        self.collections.clear();
     }
 
     /// Selects `element`, unless it is; the active element stays.
@@ -328,6 +335,30 @@ impl Selection {
     /// Whether `mark` is selected.
     pub fn contains_mark(&self, mark: MarkRef) -> bool {
         self.marks.binary_search(&mark).is_ok()
+    }
+
+    /// The selected collections, sorted.
+    pub fn collections(&self) -> &[CollectionId] {
+        &self.collections
+    }
+
+    /// Selects `collection`, unless it is.
+    pub fn select_collection(&mut self, collection: CollectionId) {
+        if let Err(at) = self.collections.binary_search(&collection) {
+            self.collections.insert(at, collection);
+        }
+    }
+
+    /// Deselects `collection`.
+    pub fn deselect_collection(&mut self, collection: CollectionId) {
+        if let Ok(at) = self.collections.binary_search(&collection) {
+            self.collections.remove(at);
+        }
+    }
+
+    /// Whether `collection` is selected.
+    pub fn contains_collection(&self, collection: CollectionId) -> bool {
+        self.collections.binary_search(&collection).is_ok()
     }
 }
 

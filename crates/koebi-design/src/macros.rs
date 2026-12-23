@@ -156,7 +156,10 @@ macro_rules! __token_group {
             }
 
             pub const START: u16 = $start;
-            pub const END: u16 = START + Index::__End as u16;
+            // From `$start`, not `START`: each group's end reads the previous group's end
+            // directly, so the chain of starts a token's index goes through is one constant
+            // deep per group, not two (the compiler's query depth is limited).
+            pub const END: u16 = $start + Index::__End as u16;
             pub const TOKENS: [$crate::schema::TokenInfo; Index::__End as usize] = [
                 $(
                     $crate::schema::TokenInfo::new(
@@ -284,7 +287,8 @@ macro_rules! typography {
             }
 
             pub const START: u16 = $start;
-            pub const END: u16 = START + Index::__End as u16 * 5;
+            // From `$start`, not `START`: one constant deep per group (see `__token_group`).
+            pub const END: u16 = $start + Index::__End as u16 * 5;
             pub const TOKENS: [$crate::schema::TokenInfo; Index::__End as usize * 5] = [
                 $(
                     $crate::__typography_field!(

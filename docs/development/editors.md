@@ -23,7 +23,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Kind | Shows | Shortcuts (keymap section) |
 |---|---|---|
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
-| Outliner | A template document (groups holding colored layers) in the list and tree view: folding, selection, reordering by drag and drop, rows going into groups only | Outliner: delete (X, Delete), group (Ctrl+G), unfold all (keypad +), fold all (keypad -) |
+| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The components in real use, editing the template's object: property groups in collapsible panels (Object, Transform with a nested Delta transform, Visibility, Shading), text fields, vectors of number fields in millimetres and degrees, checkboxes, an opacity on a bar, a dropdown, an integer field and a button group (reset the transform, apply the delta); the panels scroll when they do not fit | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
@@ -33,6 +33,33 @@ zone of the template's context (`viewport`, `outliner`, `info`, `timeline`). Lis
 own context inside it, which gives the list's keys (arrows, Ctrl+A) to every list; the same
 key may mean something else in another template (keypad + zooms a viewport, unfolds an
 outliner). The ctrl shortcuts use Command on Apple platforms.
+
+## Outliner
+
+The Outliner shows the document as a tree of rows ([`editors/outliner/`](../../apps/koebi/src/editors/outliner/)),
+built again only when the document changes (its revision):
+
+- **Collections mode**: the project at the root; each collection lists the collections inside
+  it, then its members by name; then the objects in no collection, then the pages. An object
+  nests what lies under it: its children under a dotted line, a group's members under a plain
+  one. An object in two collections shows in both, its rows selected together. A row's key
+  mixes its parent row's with what it shows, so folds and the selection stay through edits.
+- **Selection** is the session's (ADR 0032): a click selects, Ctrl toggles, Shift selects a
+  range, Alt adds a row and leaves the active one, a click below the rows deselects, a right
+  click leaves the selection. Collections are selected as objects are. What another editor
+  selects shows at once; while another editor's gesture holds the session, a click changes
+  nothing and the rows show the selection again.
+- **Rows** show the active object's dot, an icon by kind (a collection's in its color tag, the
+  line along its members too), and at their end the eye of objects and collections and the
+  selectable toggle of collections, each click one undo step. What is hidden, by its eye or a
+  collection, is dimmed, with what it holds.
+- **Renaming**: a double click on an object, a collection or a page; Enter keeps the name, in
+  one undo step, Escape the old one.
+- **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
+  in one step, the objects of a collection staying; keypad . unfolds what holds the active
+  object's row and centers it; keypad + and - unfold and fold every row.
+
+Each Outliner keeps its folds, selected rows and scroll position.
 
 ## Saved workspace and shortcuts
 

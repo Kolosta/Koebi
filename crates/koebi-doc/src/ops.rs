@@ -49,7 +49,8 @@ pub enum OpError {
     Cycle,
     /// A transform that cannot be undone (a scale of 0).
     Degenerate,
-    /// Links drive what the operation would set: an object's location, rotation or scale.
+    /// Links drive what the operation would set: an object's location, rotation or scale, or
+    /// whether it shows.
     Driven,
     /// What the operation would change shows elsewhere and could not follow: an object's
     /// instances or the patterns of it.
@@ -1352,6 +1353,53 @@ pub fn set_opacity(doc: &mut Document, object: NodeId, opacity: f64) -> Result<(
     let (id, _) = stack_entry(doc, object)?;
     let entry = doc.graph().merge_entry(id).unwrap_or_default();
     set_entry(doc, object, MergeEntry { opacity, ..entry })
+}
+
+/// How an object shows by its own Visible input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Visibility {
+    /// The input's value.
+    pub visible: bool,
+    /// Whether a link drives it: what shows is then the link's, which the value cannot change.
+    pub linked: bool,
+}
+
+/// How `object` shows by its Visible input; `None` when it is not an object. Collections may
+/// hide it still ([`Collections::hides`](crate::collection::Collections::hides)).
+#[must_use]
+pub fn visibility(doc: &Document, object: NodeId) -> Option<Visibility> {
+    let graph = doc.graph();
+    let sockets = placement(graph, object)?;
+    let node = graph.node(object)?;
+    let statuses = graph.statuses();
+    Some(Visibility {
+        visible: !matches!(node.input(sockets.visible), Some(Value::Bool(false))),
+        linked: graph
+            .links_into(SocketRef::new(object, sockets.visible))
+            .iter()
+            .any(|id| matches!(statuses.get(id), Some(LinkStatus::Valid(_)))),
+    })
+}
+
+/// Shows or hides `object` by its Visible input, as the Outliner's eye does.
+///
+/// # Errors
+///
+/// When `object` is not an object, a link drives its Visible input ([`OpError::Driven`]), or
+/// the edit fails.
+pub fn set_visible(doc: &mut Document, object: NodeId, visible: bool) -> Result<(), OpError> {
+    let current = visibility(doc, object).ok_or(OpError::WrongKind(object))?;
+    if current.linked {
+        return Err(OpError::Driven);
+    }
+    if current.visible == visible {
+        return Ok(());
+    }
+    let sockets = placement(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
+    let label = if visible { "Show" } else { "Hide" };
+    transaction(doc, label, |doc| {
+        set_input(doc, object, sockets.visible, Value::Bool(visible))
+    })
 }
 
 /// Moves `object` to `position` in its stack (0: at the bottom).

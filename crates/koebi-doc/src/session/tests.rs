@@ -92,6 +92,24 @@ fn elements_and_marks_are_kept_sorted_and_once() {
 }
 
 #[test]
+fn collections_are_kept_sorted_and_once_and_cleared_with_the_rest() {
+    let (a, b) = (CollectionId(5), CollectionId(2));
+    let mut selection = Selection::default();
+    selection.select_collection(a);
+    selection.select_collection(b);
+    selection.select_collection(a);
+    assert_eq!(selection.collections(), [b, a]);
+    assert!(!selection.is_empty());
+    selection.deselect_collection(b);
+    assert!(selection.contains_collection(a) && !selection.contains_collection(b));
+    // What deselects everything deselects collections too, as a click on the canvas does.
+    selection.select(NodeId(3));
+    selection.clear();
+    assert!(selection.is_empty());
+    assert_eq!(selection.last_active(), Some(NodeId(3)));
+}
+
+#[test]
 fn elements_toggle_and_keep_an_active_one_as_objects_do() {
     let element = |object, anchor, part| Element {
         object: NodeId(object),

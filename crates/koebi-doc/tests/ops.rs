@@ -1432,3 +1432,29 @@ fn marks_are_added_together_in_one_step_after_the_others() {
     assert_eq!(doc.undo_labels().count(), steps + 1);
     assert!(ops::add_marks(&mut doc, square, [NewMark::tick(0, 0.5)]).is_err());
 }
+
+/// The Outliner's eye: one step each way, none when it shows already.
+#[test]
+fn an_object_is_shown_and_hidden_by_its_visible_input_one_step_each() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let shape = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(2.0, 2.0))).unwrap();
+    let shown = ops::Visibility {
+        visible: true,
+        linked: false,
+    };
+    assert_eq!(ops::visibility(&doc, shape), Some(shown));
+    let steps = doc.undo_labels().count();
+    ops::set_visible(&mut doc, shape, true).unwrap();
+    assert_eq!(doc.undo_labels().count(), steps);
+    ops::set_visible(&mut doc, shape, false).unwrap();
+    assert_eq!(doc.undo_labels().last(), Some("Hide"));
+    assert!(!ops::selectable(&doc, shape));
+    assert_eq!(ops::visibility(&doc, shape).map(|v| v.visible), Some(false));
+    ops::set_visible(&mut doc, shape, true).unwrap();
+    assert_eq!(doc.undo_labels().last(), Some("Show"));
+    assert_eq!(doc.undo_labels().count(), steps + 2);
+    // What is not an object has no eye.
+    assert_eq!(ops::visibility(&doc, stack), None);
+    assert!(ops::set_visible(&mut doc, stack, false).is_err());
+}

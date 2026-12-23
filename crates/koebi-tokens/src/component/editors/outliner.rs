@@ -67,4 +67,36 @@ koebi_design::tokens! {
     /// Outliner: row search text color.
     OUTLINER_ROW_SEARCH_TEXT_DEFAULT = "outliner.row.search.text.default": Color ->
         semantic::ACCENT_COLOR_TEXT_POSITIVE;
+    /// Outliner: a row's toggle (eye, selectable) that is on.
+    OUTLINER_TOGGLE_COLOR_DEFAULT = "outliner.toggle.color.default": Color ->
+        semantic::TEXT_COLOR_SECONDARY_DEFAULT;
+    /// Outliner: a row's toggle under the pointer.
+    OUTLINER_TOGGLE_COLOR_HOVER = "outliner.toggle.color.hover": Color ->
+        semantic::TEXT_COLOR_PRIMARY_DEFAULT;
+    /// Outliner: a row's toggle that is off: what it shows is hidden, or cannot be selected.
+    OUTLINER_TOGGLE_COLOR_OFF = "outliner.toggle.color.off": Color ->
+        semantic::TEXT_COLOR_DISABLED_DEFAULT;
+    /// Outliner: color of a collection tagged red, its icon and the line along its rows.
+    OUTLINER_COLLECTION_RED = "outliner.collection.red": Color -> semantic::TEXT_COLOR_RED_DEFAULT;
+    /// Outliner: color of a collection tagged orange.
+    OUTLINER_COLLECTION_ORANGE = "outliner.collection.orange": Color ->
+        semantic::TEXT_COLOR_ORANGE_DEFAULT;
+    /// Outliner: color of a collection tagged yellow.
+    OUTLINER_COLLECTION_YELLOW = "outliner.collection.yellow": Color ->
+        semantic::TEXT_COLOR_YELLOW_DEFAULT;
+    /// Outliner: color of a collection tagged green.
+    OUTLINER_COLLECTION_GREEN = "outliner.collection.green": Color ->
+        semantic::TEXT_COLOR_GREEN_DEFAULT;
+    /// Outliner: color of a collection tagged blue.
+    OUTLINER_COLLECTION_BLUE = "outliner.collection.blue": Color ->
+        semantic::TEXT_COLOR_BLUE_DEFAULT;
+    /// Outliner: color of a collection tagged violet.
+    OUTLINER_COLLECTION_VIOLET = "outliner.collection.violet": Color ->
+        semantic::TEXT_COLOR_PURPLE_DEFAULT;
+    /// Outliner: color of a collection tagged pink.
+    OUTLINER_COLLECTION_PINK = "outliner.collection.pink": Color ->
+        semantic::TEXT_COLOR_MAGENTA_DEFAULT;
+    /// Outliner: color of a collection tagged brown.
+    OUTLINER_COLLECTION_BROWN = "outliner.collection.brown": Color ->
+        semantic::TEXT_COLOR_BROWN_DEFAULT;
 }

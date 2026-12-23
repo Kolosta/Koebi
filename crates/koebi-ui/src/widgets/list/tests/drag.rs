@@ -1,0 +1,184 @@
+//! Tests of dragging rows: where the pointer drops them, what the delegate allows, the drop,
+//! Escape, a dragged selection and scrolling against an edge.
+
+use super::*;
+
+/// Where rows dragged in `state` would go for the pointer at `at` in the content.
+fn target(state: &ListState, options: &ListOptions, rules: &Rules, at: Vec2) -> Option<DropPlace> {
+    let metrics = Metrics {
+        row_height: ROW,
+        indent: 16.0,
+        start: 0.0,
+    };
+    state
+        .drop_target(&items(), options, rules, at, metrics)
+        .map(|(place, _)| place)
+}
+
+/// A tree laid out with every row shown, dragging `dragged`.
+fn dragging(dragged: u64) -> ListState {
+    let mut state = ListState::new();
+    lay_out(&mut state, &items(), true, Duration::ZERO);
+    state.collect_dragged(&items(), true, dragged, false);
+    state
+}
+
+#[test]
+fn the_pointer_picks_before_into_or_after_a_row() {
+    let (state, rules) = (dragging(7), Rules::default());
+    let tree = ListOptions::TREE;
+    // Camera spans 20 to 40: its top quarter, middle half and bottom quarter.
+    let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
+    assert_eq!(at(22.0), Some(DropPlace::Before(2)));
+    assert_eq!(at(30.0), Some(DropPlace::Into(2)));
+    assert_eq!(at(37.0), Some(DropPlace::After(2)));
+    // Above the first row, and below the last.
+    assert_eq!(at(-5.0), Some(DropPlace::Before(1)));
+    let state = dragging(2);
+    let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
+    assert_eq!(at(500.0), Some(DropPlace::After(7)));
+}
+
+#[test]
+fn below_an_unfolded_parent_rows_go_first_inside() {
+    let (mut state, rules) = (dragging(7), Rules::default());
+    let tree = ListOptions::TREE;
+    let below_lights = Vec2::new(100.0, 57.0);
+    assert_eq!(
+        target(&state, &tree, &rules, below_lights),
+        Some(DropPlace::Before(4))
+    );
+    state.set_folded(3, true);
+    lay_out(&mut state, &items(), true, Duration::ZERO);
+    assert_eq!(
+        target(&state, &tree, &rules, below_lights),
+        Some(DropPlace::After(3))
+    );
+}
+
+#[test]
+fn below_the_last_child_the_indentation_picks_the_level() {
+    let (state, rules) = (dragging(7), Rules::default());
+    let tree = ListOptions::TREE;
+    // Below Fill (depth 2, the last child of Lights) and above Cube (depth 1).
+    let below_fill = |x: f32| target(&state, &tree, &rules, Vec2::new(x, 97.0));
+    assert_eq!(below_fill(40.0), Some(DropPlace::After(5)));
+    assert_eq!(below_fill(20.0), Some(DropPlace::After(3)));
+    assert_eq!(below_fill(5.0), Some(DropPlace::After(3)));
+    // Below Cube, the last child of Scene, above the top-level Notes.
+    let below_cube = |x: f32| target(&state, &tree, &rules, Vec2::new(x, 117.0));
+    assert_eq!(below_cube(20.0), Some(DropPlace::After(6)));
+    assert_eq!(below_cube(5.0), Some(DropPlace::After(1)));
+}
+
+#[test]
+fn rows_never_go_inside_themselves() {
+    let (state, rules) = (dragging(3), Rules::default());
+    assert_eq!(state.dragged(), [3]);
+    let tree = ListOptions::TREE;
+    let at = |x: f32, y: f32| target(&state, &tree, &rules, Vec2::new(x, y));
+    // Lights itself, its child Sun, and below its last child: nowhere.
+    assert_eq!(at(100.0, 50.0), None);
+    assert_eq!(at(100.0, 70.0), None);
+    assert_eq!(at(5.0, 97.0), None);
+    // Elsewhere, anywhere.
+    assert_eq!(at(100.0, 30.0), Some(DropPlace::Into(2)));
+    assert_eq!(at(100.0, 102.0), Some(DropPlace::Before(6)));
+}
+
+#[test]
+fn the_delegate_decides_where_rows_may_go() {
+    let state = dragging(7);
+    let rules = Rules {
+        containers: vec![1],
+        ..Rules::default()
+    };
+    let tree = ListOptions::TREE;
+    let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
+    // Camera takes no children: its halves are before and after it.
+    assert_eq!(at(26.0), Some(DropPlace::Before(2)));
+    assert_eq!(at(30.0), Some(DropPlace::After(2)));
+    assert_eq!(at(10.0), Some(DropPlace::Into(1)));
+    // A flat list never drops into rows.
+    let flat = ListOptions {
+        drag: true,
+        ..ListOptions::LIST
+    };
+    assert_eq!(
+        target(&state, &flat, &Rules::default(), Vec2::new(100.0, 30.0)),
+        Some(DropPlace::After(2))
+    );
+}
+
+#[test]
+fn dragging_a_row_drops_it_where_the_preview_shows() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    let into_lights = Vec2::new(150.0, 50.0);
+    harness.drag_to(Harness::row(1), into_lights);
+    assert!(harness.list.is_dragging());
+    assert_eq!(harness.state.cursor(), CursorShape::Move);
+    // Dragging an unselected row moves it alone and leaves the selection as it is.
+    assert_eq!(harness.selected(), Vec::<u64>::new());
+    // The drop line or frame, and the label near the pointer, are drawn.
+    let mut chain = Vec::new();
+    harness.state.chain_at(None, &mut chain);
+    assert_eq!(chain, [crate::OPERATION]);
+    harness.input.primary_button(false, into_lights);
+    let response = harness.frame();
+    assert_eq!(response.dropped, Some(DropPlace::Into(3)));
+    assert_eq!(harness.list.dragged(), [2]);
+    // A drop is no click: the selection stays.
+    assert!(!response.selection_changed);
+    assert!(!harness.list.is_dragging());
+    assert_eq!(harness.list.drag, None);
+}
+
+#[test]
+fn escape_cancels_a_drag_and_the_release_moves_nothing() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    let into_lights = Vec2::new(150.0, 50.0);
+    harness.drag_to(Harness::row(1), into_lights);
+    harness.input.trigger(&crate::OPERATION_CANCEL);
+    harness.frame();
+    assert!(!harness.list.is_dragging());
+    harness.input.primary_button(false, into_lights);
+    let response = harness.frame();
+    assert_eq!(response.dropped, None);
+    // The release ended a drag: it is no click.
+    assert_eq!(harness.selected(), Vec::<u64>::new());
+}
+
+#[test]
+fn dragging_a_selection_carries_its_topmost_rows() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.click(Harness::row(1));
+    harness.input.set_modifiers(primary());
+    harness.click(Harness::row(2));
+    harness.click(Harness::row(3));
+    harness.input.set_modifiers(Modifiers::NONE);
+    assert_eq!(harness.selected(), [2, 3, 4]);
+    let into_notes = Vec2::new(150.0, 130.0);
+    harness.drag_to(Harness::row(2), into_notes);
+    // Sun moves with Lights: it is not dragged on its own.
+    assert_eq!(harness.list.dragged(), [2, 3]);
+    harness.input.primary_button(false, into_notes);
+    assert_eq!(harness.frame().dropped, Some(DropPlace::Into(7)));
+    assert_eq!(harness.selected(), [2, 3, 4]);
+}
+
+#[test]
+fn dragging_against_the_bottom_edge_scrolls() {
+    let mut harness = Harness::with_height(ListOptions::TREE, 100.0);
+    let edge = Vec2::new(150.0, 99.0);
+    harness.drag_to(Harness::row(1), edge);
+    assert_eq!(harness.list.scroll().offset().y, 0.0);
+    harness.input.set_time(Duration::from_millis(100));
+    harness.frame();
+    // 0.95 of the speed at the edge, for a tenth of a second.
+    let expected = 0.95 * AUTO_SCROLL_ROWS_PER_SECOND * ROW * 0.1;
+    assert!((harness.list.scroll().offset().y - expected).abs() < 0.01);
+    assert!(harness.state.redraw_at().is_some());
+    harness.input.set_time(Duration::from_secs(2));
+    harness.frame();
+    assert_eq!(harness.list.scroll().offset().y, 40.0);
+}

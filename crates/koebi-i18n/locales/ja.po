@@ -154,7 +154,7 @@ msgstr "ペン（カーブを描いている間）"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr "アウトライナー"
 
@@ -351,98 +351,81 @@ msgstr "ギャラリー"
 msgid "Properties"
 msgstr "プロパティ"
 
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/object.rs
-msgid "Delete"
-msgstr "削除"
+#: apps/koebi/src/editors/outliner/ends.rs
+#: apps/koebi/src/operations/edit/select.rs
+msgid "Hide"
+msgstr "隠す"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Deletes the selected rows and what they hold."
-msgstr "選択した行とその中身を削除します。"
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Show"
+msgstr "表示"
 
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr "グループ化"
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Hide Collection"
+msgstr "コレクションを隠す"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Puts the selected rows in a new group, where the first of them was."
-msgstr "選択した行を新しいグループにまとめ、先頭の行があった位置に置きます。"
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Show Collection"
+msgstr "コレクションを表示"
 
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Make Collection Unselectable"
+msgstr "コレクションを選択不可にする"
+
+#: apps/koebi/src/editors/outliner/ends.rs
+msgid "Make Collection Selectable"
+msgstr "コレクションを選択可能にする"
+
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
 msgstr "すべて展開"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Unfolds every group of the outliner, when all are folded."
-msgstr "すべて折りたたまれているとき、アウトライナーのすべてのグループを展開します。"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Unfolds every row of the outliner that holds others, when all "
+"are folded."
+msgstr "アウトライナーでほかの行を含むすべての行を、すべて折りたたまれているときに展開します。"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "when every group is folded"
-msgstr "すべてのグループが折りたたまれているとき"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "when every row is folded"
+msgstr "すべての行が折りたたまれているとき"
 
-#: apps/koebi/src/editors/outliner.rs
+#: apps/koebi/src/editors/outliner/mod.rs
 msgid "Fold all"
 msgstr "すべて折りたたむ"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Folds every group of the outliner, when one is unfolded."
-msgstr "展開されたグループがあるとき、アウトライナーのすべてのグループを折りたたみます。"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Folds every row of the outliner that holds others, the project's "
+"aside, when one is unfolded."
+msgstr "アウトライナーでほかの行を含むすべての行を、プロジェクトの行を除いて、いずれかが展開されているときに折りたたみます。"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "when a group is unfolded"
-msgstr "展開されたグループがあるとき"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "when a row is unfolded"
+msgstr "いずれかの行が展開されているとき"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Document"
-msgstr "ドキュメント"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Show Active"
+msgstr "アクティブを表示"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Background"
-msgstr "背景"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid ""
+"Unfolds what holds the active object's row and scrolls it to "
+"the middle of the outliner."
+msgstr "アクティブなオブジェクトの行を含むものを展開し、その行をアウトライナーの中央までスクロールします。"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Sketch"
-msgstr "スケッチ"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Project"
+msgstr "プロジェクト"
 
-#: apps/koebi/src/editors/outliner.rs
-msgid "Construction"
-msgstr "下描き"
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr "名前を変更"
 
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/settings/keymaps/binding.rs
-msgid "Gesture"
-msgstr "ジェスチャー"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Ink"
-msgstr "ペン入れ"
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/settings/colors.rs
-msgid "Colors"
-msgstr "色"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Flats"
-msgstr "ベタ塗り"
-
-#: apps/koebi/src/editors/outliner.rs
-msgid "Shadows"
-msgstr "影"
-
-#: apps/koebi/src/editors/outliner.rs
-#: apps/koebi/src/editors/properties.rs
-msgid "Notes"
-msgstr "メモ"
-
-#. TRANSLATORS: the name of a new group of layers, a noun.
-#: apps/koebi/src/editors/outliner.rs
-msgctxt "layer"
-msgid "Group"
-msgstr "グループ"
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Rename Collection"
+msgstr "コレクション名を変更"
 
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"
@@ -472,6 +455,10 @@ msgstr "オブジェクト"
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Name"
 msgstr "名前"
+
+#: apps/koebi/src/editors/properties.rs
+msgid "Notes"
+msgstr "メモ"
 
 #: apps/koebi/src/editors/properties.rs
 msgid "What the object is for"
@@ -727,6 +714,7 @@ msgstr "カーブツールを選び、カーブをフリーハンドで描きま
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
 #: apps/koebi/src/tools/select.rs
 msgid "Select"
 msgstr "選択"
@@ -1258,10 +1246,6 @@ msgstr "1080 × 1350 px"
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Move page"
 msgstr "ページを移動"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Rename"
-msgstr "名前を変更"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Custom…"
@@ -2315,6 +2299,13 @@ msgid "Duplicate"
 msgstr "複製"
 
 #: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+msgid "Delete"
+msgstr "削除"
+
+#: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Join"
 msgstr "結合"
@@ -2535,10 +2526,6 @@ msgid ""
 "Selects every point of the subpaths of the selected points, "
 "and of the subpaths joined to them by a shared point."
 msgstr "選択した点のサブパスと、共有する点でそれにつながるサブパスのすべての点を選択します。"
-
-#: apps/koebi/src/operations/edit/select.rs
-msgid "Hide"
-msgstr "隠す"
 
 #: apps/koebi/src/operations/edit/select.rs
 msgid ""
@@ -2831,6 +2818,10 @@ msgid ""
 "Copies the selected objects a little further, each just above "
 "its original."
 msgstr "選択したオブジェクトを少しずらしてコピーし、それぞれ元のすぐ上に置きます。"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr "グループ化"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
@@ -3136,6 +3127,14 @@ msgid ""
 "one, where they lie, and deletes them."
 msgstr "選択したパスオブジェクトのパスを、その位置のままアクティブなオブジェクトに入れ、元のオブジェクトを削除します。"
 
+#: apps/koebi/src/operations/outliner.rs
+msgid ""
+"Deletes the selected objects, with what only they use, and the "
+"selected collections; the objects of a collection stay in the "
+"document."
+msgstr ""
+"選択したオブジェクトを、それらだけが使うものとともに削除し、選択したコレクションも削除します。コレクションのオブジェクトはドキュメントに残ります。"
+
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
 msgstr "テーマで定義されたとおりの色"
@@ -3231,6 +3230,10 @@ msgid ""
 "The colors chosen here make the theme again, every step keeping "
 "its contrast."
 msgstr "ここで選んだ色からテーマを作り直します。各段階のコントラストは保たれます。"
+
+#: apps/koebi/src/settings/colors.rs
+msgid "Colors"
+msgstr "色"
 
 #: apps/koebi/src/settings/colors.rs
 msgid "Hue palettes"
@@ -3868,6 +3871,10 @@ msgstr "このショートカットに個別の値がなければ、アプリケ
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Key"
 msgstr "キー"
+
+#: apps/koebi/src/settings/keymaps/binding.rs
+msgid "Gesture"
+msgstr "ジェスチャー"
 
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Choose a key"
@@ -5557,6 +5564,49 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Deletes the selected rows and what they hold."
+#~ msgstr "選択した行とその中身を削除します。"
+
+#~ msgid "Puts the selected rows in a new group, where the first of them was."
+#~ msgstr "選択した行を新しいグループにまとめ、先頭の行があった位置に置きます。"
+
+#~ msgid "Unfolds every group of the outliner, when all are folded."
+#~ msgstr "すべて折りたたまれているとき、アウトライナーのすべてのグループを展開します。"
+
+#~ msgid "when every group is folded"
+#~ msgstr "すべてのグループが折りたたまれているとき"
+
+#~ msgid "Folds every group of the outliner, when one is unfolded."
+#~ msgstr "展開されたグループがあるとき、アウトライナーのすべてのグループを折りたたみます。"
+
+#~ msgid "when a group is unfolded"
+#~ msgstr "展開されたグループがあるとき"
+
+#~ msgid "Document"
+#~ msgstr "ドキュメント"
+
+#~ msgid "Background"
+#~ msgstr "背景"
+
+#~ msgid "Sketch"
+#~ msgstr "スケッチ"
+
+#~ msgid "Construction"
+#~ msgstr "下描き"
+
+#~ msgid "Ink"
+#~ msgstr "ペン入れ"
+
+#~ msgid "Flats"
+#~ msgstr "ベタ塗り"
+
+#~ msgid "Shadows"
+#~ msgstr "影"
+
+#~ msgctxt "layer"
+#~ msgid "Group"
+#~ msgstr "グループ"
 
 #~ msgid ""
 #~ "{count} object's strokes or fills changed: others share them, "

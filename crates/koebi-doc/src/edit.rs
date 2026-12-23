@@ -97,6 +97,28 @@ impl Edit {
             _ => None,
         }
     }
+
+    /// Whether the edit changes the document's outline: the nodes and links that exist, their
+    /// names, the collections. Values, settings, places in the Node Graph, the selection and
+    /// the mode leave it.
+    pub(crate) const fn outlines(&self) -> bool {
+        match self {
+            Self::AddNode(_)
+            | Self::RemoveNode(_)
+            | Self::RestoreNode { .. }
+            | Self::Link(_)
+            | Self::Unlink(_)
+            | Self::Rename { .. }
+            | Self::AddCollection(_)
+            | Self::RemoveCollection(_)
+            | Self::SetCollection(_) => true,
+            Self::SetInput { .. }
+            | Self::SetSettings { .. }
+            | Self::Move { .. }
+            | Self::Select(_)
+            | Self::SetMode(_) => false,
+        }
+    }
 }
 
 /// Why an edit could not apply. The document is unchanged.

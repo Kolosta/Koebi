@@ -83,6 +83,9 @@ koebi_design::tokens! {
     /// Cyan text color for tagged content.
     TEXT_COLOR_CYAN_DEFAULT = "text.color.cyan.default": Color -> primitive::COLOR_CYAN_1300;
 
+    /// Brown text color for tagged content.
+    TEXT_COLOR_BROWN_DEFAULT = "text.color.brown.default": Color -> primitive::COLOR_BROWN_1300;
+
     /// Primary icon color.
     ICON_COLOR_PRIMARY_DEFAULT = "icon.color.primary.default": Color -> primitive::COLOR_GRAY_900;
 

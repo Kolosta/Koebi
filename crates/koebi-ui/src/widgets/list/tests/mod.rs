@@ -1,16 +1,22 @@
-//! Tests of lists: layout, folding and its animation, selection, keyboard, drop rules and
-//! dragging.
+//! Tests of lists: layout, folds, selection and the keyboard; [`folds`] tests folds that
+//! animate, [`drag`] dragging rows, and [`rows`] what lists do for rows of their own.
 
 use core::time::Duration;
 
 use koebi_core::input::{CursorShape, Modifiers};
 use koebi_core::{Rect, Vec2};
+use koebi_design::value::Curve;
 use koebi_render::Scene;
 use koebi_text::Fonts;
+use koebi_tokens::{component, semantic};
 
 use super::layout::{Row, decimal};
 use super::*;
 use crate::{Input, PointerButton, Styles, UiState};
+
+mod drag;
+mod folds;
+mod rows;
 
 const LIST_ID: WidgetId = WidgetId::new("outliner");
 
@@ -231,95 +237,6 @@ fn flat_lists_ignore_depths() {
     lay_out(&mut state, &items, false, Duration::ZERO);
     assert_eq!(ids(&state), [1, 2, 3, 4, 5, 6, 7]);
     assert!(state.rows.iter().all(|row| !row.parent && row.hidden == 0));
-}
-
-#[test]
-fn opening_folds_slide_their_rows_in() {
-    let mut state = ListState::new();
-    let items = items();
-    state.set_folded(3, true);
-    lay_out(&mut state, &items, true, Duration::ZERO);
-    state.fold_animated(3, false);
-    // The animation starts with the first layout after the change.
-    let start = Duration::from_secs(1);
-    assert!(lay_out(&mut state, &items, true, start));
-    assert_eq!(ids(&state), [1, 2, 3, 6, 7]);
-    assert!(lay_out(
-        &mut state,
-        &items,
-        true,
-        start + style().expand / 2
-    ));
-    assert_eq!(ids(&state), [1, 2, 3, 4, 5, 6, 7]);
-    // Half the time, as far as the expand curve says: the children show down to that line,
-    // cut there.
-    let openness = style().expand_curve.ease(0.5);
-    assert!(openness > 0.5, "the default curve eases out");
-    let line = 60.0 + 2.0 * ROW * openness;
-    let sun = row_of(&state, 4);
-    assert_eq!(sun.top, 60.0);
-    assert!((sun.clip - line).abs() < 0.01, "{sun:?}");
-    assert!((row_of(&state, 6).top - line).abs() < 0.01);
-    assert!(!sun.leaving);
-    assert!((row_of(&state, 3).openness - openness).abs() < 0.01);
-    // Done: back to the plain layout, and no more frames needed.
-    assert!(!lay_out(&mut state, &items, true, start + style().expand));
-    assert_eq!(tops(&state), [0.0, 20.0, 40.0, 60.0, 80.0, 100.0, 120.0]);
-    assert!(state.rows.iter().all(|row| row.clip == f32::INFINITY));
-}
-
-#[test]
-fn closing_folds_keep_their_rows_until_they_are_gone() {
-    let mut state = ListState::new();
-    let items = items();
-    lay_out(&mut state, &items, true, Duration::ZERO);
-    state.fold_animated(3, true);
-    let start = Duration::from_secs(1);
-    lay_out(&mut state, &items, true, start);
-    // From the start, the closing rows no longer count as visible.
-    let visible: Vec<u64> = state.visible().map(|row| row.id).collect();
-    assert_eq!(visible, [1, 2, 3, 6, 7]);
-    assert_eq!(row_of(&state, 3).hidden, 2);
-    lay_out(&mut state, &items, true, start + style().collapse / 2);
-    let line = 60.0 + 2.0 * ROW * (1.0 - style().collapse_curve.ease(0.5));
-    let fill = row_of(&state, 5);
-    assert!(fill.leaving);
-    assert!((fill.clip - line).abs() < 0.01);
-    assert!((row_of(&state, 6).top - line).abs() < 0.01);
-    lay_out(&mut state, &items, true, start + style().collapse);
-    assert_eq!(ids(&state), [1, 2, 3, 6, 7]);
-}
-
-#[test]
-fn folds_inside_animating_folds_are_cut_by_both() {
-    let mut state = ListState::new();
-    let items = items();
-    state.set_folded(3, true);
-    lay_out(&mut state, &items, true, Duration::ZERO);
-    // Lights opens while its parent closes.
-    state.fold_animated(3, false);
-    state.fold_animated(1, true);
-    let start = Duration::from_secs(1);
-    lay_out(&mut state, &items, true, start);
-    lay_out(&mut state, &items, true, start + Duration::from_millis(50));
-    let openness = |id: u64| {
-        state
-            .folds
-            .iter()
-            .find(|fold| fold.id == id)
-            .unwrap()
-            .current
-    };
-    let (scene, lights) = (openness(1), openness(3));
-    assert!(scene > 0.0 && scene < 1.0 && lights > 0.0 && lights < 1.0);
-    // Lights' rows end where Lights' fold has come to, inside Scene's fold, which ends
-    // after its rows (Cube included) at the share it has come to.
-    let lights_bottom = 60.0 + 2.0 * ROW * lights;
-    let scene_bottom = 20.0 + (lights_bottom + ROW - 20.0) * scene;
-    let sun = row_of(&state, 4);
-    assert!((sun.clip - lights_bottom.min(scene_bottom)).abs() < 0.01);
-    assert!(sun.leaving);
-    assert!((row_of(&state, 7).top - scene_bottom).abs() < 0.01);
 }
 
 #[test]
@@ -565,186 +482,6 @@ fn the_keyboard_scrolls_to_the_active_row() {
     assert_eq!(harness.list.scroll().offset().y, 40.0);
 }
 
-/// Where rows dragged in `state` would go for the pointer at `at` in the content.
-fn target(state: &ListState, options: &ListOptions, rules: &Rules, at: Vec2) -> Option<DropPlace> {
-    let metrics = Metrics {
-        row_height: ROW,
-        indent: 16.0,
-        start: 0.0,
-    };
-    state
-        .drop_target(&items(), options, rules, at, metrics)
-        .map(|(place, _)| place)
-}
-
-/// A tree laid out with every row shown, dragging `dragged`.
-fn dragging(dragged: u64) -> ListState {
-    let mut state = ListState::new();
-    lay_out(&mut state, &items(), true, Duration::ZERO);
-    state.collect_dragged(&items(), true, dragged, false);
-    state
-}
-
-#[test]
-fn the_pointer_picks_before_into_or_after_a_row() {
-    let (state, rules) = (dragging(7), Rules::default());
-    let tree = ListOptions::TREE;
-    // Camera spans 20 to 40: its top quarter, middle half and bottom quarter.
-    let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
-    assert_eq!(at(22.0), Some(DropPlace::Before(2)));
-    assert_eq!(at(30.0), Some(DropPlace::Into(2)));
-    assert_eq!(at(37.0), Some(DropPlace::After(2)));
-    // Above the first row, and below the last.
-    assert_eq!(at(-5.0), Some(DropPlace::Before(1)));
-    let state = dragging(2);
-    let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
-    assert_eq!(at(500.0), Some(DropPlace::After(7)));
-}
-
-#[test]
-fn below_an_unfolded_parent_rows_go_first_inside() {
-    let (mut state, rules) = (dragging(7), Rules::default());
-    let tree = ListOptions::TREE;
-    let below_lights = Vec2::new(100.0, 57.0);
-    assert_eq!(
-        target(&state, &tree, &rules, below_lights),
-        Some(DropPlace::Before(4))
-    );
-    state.set_folded(3, true);
-    lay_out(&mut state, &items(), true, Duration::ZERO);
-    assert_eq!(
-        target(&state, &tree, &rules, below_lights),
-        Some(DropPlace::After(3))
-    );
-}
-
-#[test]
-fn below_the_last_child_the_indentation_picks_the_level() {
-    let (state, rules) = (dragging(7), Rules::default());
-    let tree = ListOptions::TREE;
-    // Below Fill (depth 2, the last child of Lights) and above Cube (depth 1).
-    let below_fill = |x: f32| target(&state, &tree, &rules, Vec2::new(x, 97.0));
-    assert_eq!(below_fill(40.0), Some(DropPlace::After(5)));
-    assert_eq!(below_fill(20.0), Some(DropPlace::After(3)));
-    assert_eq!(below_fill(5.0), Some(DropPlace::After(3)));
-    // Below Cube, the last child of Scene, above the top-level Notes.
-    let below_cube = |x: f32| target(&state, &tree, &rules, Vec2::new(x, 117.0));
-    assert_eq!(below_cube(20.0), Some(DropPlace::After(6)));
-    assert_eq!(below_cube(5.0), Some(DropPlace::After(1)));
-}
-
-#[test]
-fn rows_never_go_inside_themselves() {
-    let (state, rules) = (dragging(3), Rules::default());
-    assert_eq!(state.dragged(), [3]);
-    let tree = ListOptions::TREE;
-    let at = |x: f32, y: f32| target(&state, &tree, &rules, Vec2::new(x, y));
-    // Lights itself, its child Sun, and below its last child: nowhere.
-    assert_eq!(at(100.0, 50.0), None);
-    assert_eq!(at(100.0, 70.0), None);
-    assert_eq!(at(5.0, 97.0), None);
-    // Elsewhere, anywhere.
-    assert_eq!(at(100.0, 30.0), Some(DropPlace::Into(2)));
-    assert_eq!(at(100.0, 102.0), Some(DropPlace::Before(6)));
-}
-
-#[test]
-fn the_delegate_decides_where_rows_may_go() {
-    let state = dragging(7);
-    let rules = Rules {
-        containers: vec![1],
-        ..Rules::default()
-    };
-    let tree = ListOptions::TREE;
-    let at = |y: f32| target(&state, &tree, &rules, Vec2::new(100.0, y));
-    // Camera takes no children: its halves are before and after it.
-    assert_eq!(at(26.0), Some(DropPlace::Before(2)));
-    assert_eq!(at(30.0), Some(DropPlace::After(2)));
-    assert_eq!(at(10.0), Some(DropPlace::Into(1)));
-    // A flat list never drops into rows.
-    let flat = ListOptions {
-        drag: true,
-        ..ListOptions::LIST
-    };
-    assert_eq!(
-        target(&state, &flat, &Rules::default(), Vec2::new(100.0, 30.0)),
-        Some(DropPlace::After(2))
-    );
-}
-
-#[test]
-fn dragging_a_row_drops_it_where_the_preview_shows() {
-    let mut harness = Harness::new(ListOptions::TREE);
-    let into_lights = Vec2::new(150.0, 50.0);
-    harness.drag_to(Harness::row(1), into_lights);
-    assert!(harness.list.is_dragging());
-    assert_eq!(harness.state.cursor(), CursorShape::Move);
-    // Dragging an unselected row moves it alone and leaves the selection as it is.
-    assert_eq!(harness.selected(), Vec::<u64>::new());
-    // The drop line or frame, and the label near the pointer, are drawn.
-    let mut chain = Vec::new();
-    harness.state.chain_at(None, &mut chain);
-    assert_eq!(chain, [crate::OPERATION]);
-    harness.input.primary_button(false, into_lights);
-    let response = harness.frame();
-    assert_eq!(response.dropped, Some(DropPlace::Into(3)));
-    assert_eq!(harness.list.dragged(), [2]);
-    // A drop is no click: the selection stays.
-    assert!(!response.selection_changed);
-    assert!(!harness.list.is_dragging());
-    assert_eq!(harness.list.drag, None);
-}
-
-#[test]
-fn escape_cancels_a_drag_and_the_release_moves_nothing() {
-    let mut harness = Harness::new(ListOptions::TREE);
-    let into_lights = Vec2::new(150.0, 50.0);
-    harness.drag_to(Harness::row(1), into_lights);
-    harness.input.trigger(&crate::OPERATION_CANCEL);
-    harness.frame();
-    assert!(!harness.list.is_dragging());
-    harness.input.primary_button(false, into_lights);
-    let response = harness.frame();
-    assert_eq!(response.dropped, None);
-    // The release ended a drag: it is no click.
-    assert_eq!(harness.selected(), Vec::<u64>::new());
-}
-
-#[test]
-fn dragging_a_selection_carries_its_topmost_rows() {
-    let mut harness = Harness::new(ListOptions::TREE);
-    harness.click(Harness::row(1));
-    harness.input.set_modifiers(primary());
-    harness.click(Harness::row(2));
-    harness.click(Harness::row(3));
-    harness.input.set_modifiers(Modifiers::NONE);
-    assert_eq!(harness.selected(), [2, 3, 4]);
-    let into_notes = Vec2::new(150.0, 130.0);
-    harness.drag_to(Harness::row(2), into_notes);
-    // Sun moves with Lights: it is not dragged on its own.
-    assert_eq!(harness.list.dragged(), [2, 3]);
-    harness.input.primary_button(false, into_notes);
-    assert_eq!(harness.frame().dropped, Some(DropPlace::Into(7)));
-    assert_eq!(harness.selected(), [2, 3, 4]);
-}
-
-#[test]
-fn dragging_against_the_bottom_edge_scrolls() {
-    let mut harness = Harness::with_height(ListOptions::TREE, 100.0);
-    let edge = Vec2::new(150.0, 99.0);
-    harness.drag_to(Harness::row(1), edge);
-    assert_eq!(harness.list.scroll().offset().y, 0.0);
-    harness.input.set_time(Duration::from_millis(100));
-    harness.frame();
-    // 0.95 of the speed at the edge, for a tenth of a second.
-    let expected = 0.95 * AUTO_SCROLL_ROWS_PER_SECOND * ROW * 0.1;
-    assert!((harness.list.scroll().offset().y - expected).abs() < 0.01);
-    assert!(harness.state.redraw_at().is_some());
-    harness.input.set_time(Duration::from_secs(2));
-    harness.frame();
-    assert_eq!(harness.list.scroll().offset().y, 40.0);
-}
-
 #[test]
 fn folded_rows_show_how_many_rows_they_hide() {
     let glyphs = |counts: bool| {
@@ -779,28 +516,4 @@ fn retain_forgets_rows_that_went_away() {
     assert!(!state.is_folded(3));
     assert_eq!(state.active(), None);
     assert_eq!(state.selected().collect::<Vec<_>>(), [5]);
-}
-
-#[test]
-fn folds_open_along_the_curve_of_their_token() {
-    let mut design =
-        koebi_design::DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
-    design
-        .set_value(
-            koebi_design::Scope::Global,
-            component::LIST_ROW_EXPAND_CURVE,
-            Curve::LINEAR,
-        )
-        .expect("a valid curve");
-    let style = ListStyle::resolve(&design);
-    let mut state = ListState::new();
-    let items = items();
-    state.set_folded(3, true);
-    state.lay_out(&items, true, ROW, Duration::ZERO, &style);
-    state.fold_animated(3, false);
-    let start = Duration::from_secs(1);
-    state.lay_out(&items, true, ROW, start, &style);
-    state.lay_out(&items, true, ROW, start + style.expand / 4, &style);
-    // Linear: a quarter of the time, a quarter of the way.
-    assert!((row_of(&state, 3).openness - 0.25).abs() < 1e-3);
 }

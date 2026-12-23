@@ -1,0 +1,218 @@
+//! A window of several editors around the Outliner, and the Outliner's image.
+
+use koebi_core::{Color, Extent};
+use koebi_ui::EditorHost;
+
+use super::*;
+use crate::canvas::CanvasViews;
+use crate::editors::{Content, EditorKind, Editors, Host};
+
+/// A viewport and two Outliners of one window, as the workspace draws them.
+struct Window {
+    editors: Editors,
+    content: Content,
+    views: CanvasViews,
+    design: DesignSystem,
+    styles: Styles,
+    state: UiState,
+    input: Input,
+    scene: Scene,
+}
+
+/// Where each editor of [`Window`] lies.
+const VIEWPORT: Rect = Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(400.0, 480.0));
+const LEFT: Rect = Rect::from_min_max(Vec2::new(400.0, 0.0), Vec2::new(720.0, 480.0));
+const RIGHT: Rect = Rect::from_min_max(Vec2::new(720.0, 0.0), Vec2::new(1040.0, 480.0));
+
+impl Window {
+    /// The editors in order: the viewport, the left Outliner, the right one.
+    fn ids() -> [EditorId; 3] {
+        [1, 2, 3].map(EditorId::from_saved)
+    }
+
+    fn new(document: Document) -> Self {
+        let mut editors = Editors::default();
+        let [viewport, left, right] = Self::ids();
+        editors.set(viewport, EditorKind::Viewport);
+        editors.set(left, EditorKind::Outliner);
+        editors.set(right, EditorKind::Outliner);
+        let mut content = Content::new();
+        content.document.session_mut().replace(document);
+        let design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
+        let mut state = UiState::new();
+        state.set_fonts(Fonts::with_embedded());
+        let mut window = Self {
+            editors,
+            content,
+            views: CanvasViews::default(),
+            styles: Styles::resolve(&design),
+            design,
+            state,
+            input: Input::new(),
+            scene: Scene::new(),
+        };
+        window.frame();
+        window
+    }
+
+    fn frame(&mut self) {
+        self.scene.clear();
+        self.views.begin_frame();
+        let whole = Rect::from_min_max(Vec2::ZERO, RIGHT.max);
+        self.state.set_window(whole);
+        let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+        let mut host = Host {
+            editors: &mut self.editors,
+            content: &mut self.content,
+            views: &mut self.views,
+            design: &mut self.design,
+            window: whole,
+            titles: EditorKind::titles(),
+            operation: None,
+        };
+        for (editor, rect) in Self::ids().into_iter().zip([VIEWPORT, LEFT, RIGHT]) {
+            host.content(&mut ui, editor, rect);
+        }
+        drop(ui);
+        self.input.end_frame();
+    }
+
+    fn view(&mut self, editor: EditorId) -> &View {
+        &self.editors.entry(editor).outliner
+    }
+
+    fn click(&mut self, editor: EditorId, rect: Rect, target: Target) {
+        let at = row_at(
+            &self.editors.entry(editor).outliner,
+            &self.styles,
+            rect,
+            target,
+            0,
+        );
+        self.input
+            .set_time(self.input.time() + Duration::from_secs(1));
+        self.input.pointer_moved(at);
+        self.frame();
+        self.input.primary_button(true, at);
+        self.input.primary_button(false, at);
+        self.frame();
+        self.frame();
+    }
+
+    fn session(&mut self) -> &mut Session {
+        self.content.document.session_mut()
+    }
+
+    fn selected(&mut self, editor: EditorId, target: Target) -> bool {
+        let view = self.view(editor);
+        view.list.is_selected(key(&view.rows, target))
+    }
+}
+
+#[test]
+fn outliners_and_viewports_share_the_selection_and_wait_for_each_other_s_gestures() {
+    let sample = sample();
+    let (tree, sun) = (sample.tree, sample.sun);
+    let mut window = Window::new(sample.document);
+    let [viewport, left, right] = Window::ids();
+    window.click(left, LEFT, Target::Object(tree));
+    assert_eq!(window.session().document().selection().objects(), [tree]);
+    // The other Outliner shows it.
+    assert!(window.selected(right, Target::Object(tree)));
+    // While the viewport moves objects, a click in an Outliner selects nothing, and the rows
+    // show the selection again.
+    window
+        .session()
+        .begin(crate::tools::owner(viewport), "Move")
+        .unwrap();
+    window.click(left, LEFT, Target::Object(sun));
+    assert_eq!(window.session().document().selection().objects(), [tree]);
+    assert!(!window.selected(left, Target::Object(sun)));
+    assert!(window.selected(left, Target::Object(tree)));
+    // Once the move is over, it does.
+    window.session().commit(crate::tools::owner(viewport));
+    window.click(left, LEFT, Target::Object(sun));
+    assert_eq!(window.session().document().selection().objects(), [sun]);
+    assert!(window.selected(right, Target::Object(sun)));
+}
+
+/// Renders frames offscreen.
+struct Offscreen<'a> {
+    gpu: &'a koebi_testkit::HeadlessGpu,
+    renderer: koebi_render::Renderer2D,
+}
+
+impl<'a> Offscreen<'a> {
+    const FORMAT: koebi_gpu::TextureFormat = koebi_gpu::TextureFormat::Rgba8Unorm;
+
+    fn new(gpu: &'a koebi_testkit::HeadlessGpu) -> Self {
+        let mut renderer =
+            koebi_render::Renderer2D::new(&gpu.device, Self::FORMAT).expect("a renderer");
+        renderer.set_fonts(Fonts::with_embedded());
+        renderer
+            .set_icons(koebi_icons::packed())
+            .expect("a valid icon set");
+        Self { gpu, renderer }
+    }
+
+    /// A frame of `harness`.
+    fn render(&mut self, harness: &mut Harness) -> koebi_testkit::Image {
+        harness.frame();
+        let background: Color = harness
+            .design
+            .get(koebi_tokens::component::EDITOR_BACKGROUND_COLOR_DEFAULT);
+        harness.scene.set_clear_color(background);
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the window's size in pixels"
+        )]
+        let extent = Extent::new(harness.rect.width() as u32, harness.rect.height() as u32);
+        let Self { gpu, renderer } = self;
+        let scene = &harness.scene;
+        gpu.render_offscreen(extent, Self::FORMAT, |encoder, target| {
+            renderer
+                .render(encoder, target, scene, 0, 1.0)
+                .expect("the frame rendered");
+        })
+        .expect("offscreen rendering")
+    }
+}
+
+#[test]
+fn the_outliner_in_collections_mode_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_outliner_in_collections_mode_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut sample = sample();
+    ops::set_collection_visible(&mut sample.document, sample.far, false).unwrap();
+    // Twelve rows of 20 in the image's 240.
+    ops::delete(&mut sample.document, sample.sun).unwrap();
+    let (sky, tree, clouds, far) = (sample.sky, sample.tree, sample.clouds, sample.far);
+    let mut harness = Harness::sized(sample.document, 240.0);
+    // Sky's two rows selected, Tree active with its dot; Far (hidden) and the Clouds folded,
+    // counting theirs.
+    harness.select_elsewhere(&[sky, tree]);
+    harness.frame();
+    for target in [Target::Object(clouds), Target::Collection(far)] {
+        let folded = harness.key(target);
+        harness.view.list.set_folded(folded, true);
+    }
+    for _ in 0..2 {
+        harness.frame();
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(10));
+    }
+    let image = offscreen.render(&mut harness);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    koebi_testkit::assert_golden_at(
+        &root.join("tests").join("golden"),
+        &std::env::temp_dir().join("koebi-golden-failures"),
+        "outliner_collections",
+        &image,
+        koebi_testkit::Tolerance::new(3, 8),
+    );
+    gpu.assert_no_validation_errors();
+}
