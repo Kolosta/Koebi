@@ -9,6 +9,12 @@ on:
         description: Days to keep the artifacts.
         type: number
         default: 14
+      platforms:
+        description: >-
+          Which packages to build: `all` (a release), `others` (all but Apple's) or `apple`
+          (macOS and iOS). CI builds Apple's apart while macOS runners are scarce (#367).
+        type: string
+        default: all
 
 permissions:
   contents: read
@@ -25,6 +31,7 @@ defaults:
 jobs:
   desktop:
     name: Package (${{ matrix.name }})
+    if: inputs.platforms != 'apple'
     strategy:
       fail-fast: false
       matrix:
@@ -33,28 +40,18 @@ jobs:
             os: windows-2025
             args: --target x86_64-pc-windows-msvc
             artifact: target/dist/*.zip
-            targets: ""
           - name: Linux
             os: ubuntu-24.04
             args: --target x86_64-unknown-linux-gnu
             artifact: target/dist/*.tar.gz
-            targets: ""
-          - name: macOS
-            os: macos-26
-            args: --universal
-            artifact: target/dist/*.zip
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: runner.os == 'Linux'
         uses: ./.github/actions/setup-linux-deps
-      - if: runner.os == 'macOS'
-        uses: ./.github/actions/setup-vulkan
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
-          target: ${{ matrix.targets }}
           cache-key: package
       - run: cargo xtask package ${{ matrix.args }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -64,8 +61,29 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
           if-no-files-found: error
 
+  macos:
+    name: Package (macOS)
+    if: inputs.platforms != 'others'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-vulkan
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          target: aarch64-apple-darwin,x86_64-apple-darwin
+          cache-key: package
+      - run: cargo xtask package --universal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: koebi-macOS
+          path: target/dist/*.zip
+          retention-days: ${{ inputs.retention-days }}
+          if-no-files-found: error
+
   android:
     name: Package (Android)
+    if: inputs.platforms != 'apple'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -116,6 +134,7 @@ jobs:
 
   ios:
     name: Package (iOS)
+    if: inputs.platforms != 'others'
     runs-on: macos-26
     timeout-minutes: 60
     env:

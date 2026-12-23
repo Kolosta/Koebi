@@ -61,10 +61,12 @@ merging until the rulesets are updated.
 
 **For now, the Apple jobs do not block** (#367): GitHub's macOS runners are scarce, and pull
 requests waited hours for one, or saw the jobs cancelled for want of one. `Test (macOS)` and
-`iOS` still run on every pull request and on `develop` and show their status, but `CI result`
-leaves them out. Check them before merging when they did run, and fix on `develop` what fails
-there. Once runners are available again, add `test-macos` and `ios` back to `ci-result`'s
-`needs` and remove this paragraph.
+`iOS` still run on every pull request and on `develop`, and Apple's packages (`Package
+(Apple)`, the `apple` platforms of `package.yml`) on `develop`; they show their status, but
+`CI result` leaves them out. Check them before merging when they did run, and fix on `develop`
+what fails there. A release still builds and needs every package. Once runners are available
+again, add `test-macos` and `ios` back to `ci-result`'s `needs`, drop `package-apple` and let
+`package` build `all` platforms, and remove this paragraph.
 
 ## Delivery
 
