@@ -39,6 +39,7 @@ fn a_right_click_leaves_the_selection_and_another_editor_s_shows_at_once() {
     let sample = sample();
     let (tree, leaf) = (sample.tree, sample.leaf);
     let mut harness = Harness::new(sample.document);
+    harness.unfold(Target::Object(tree));
     harness.click(harness.row(Target::Object(tree), 0), Modifiers::NONE);
     let at = harness.row(Target::Object(leaf), 0);
     harness.input.pointer_moved(at);

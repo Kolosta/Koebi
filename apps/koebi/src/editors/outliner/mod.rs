@@ -2,8 +2,10 @@
 //! place ([ADR 0032]).
 //!
 //! - **Rows** come from the document, built again only when it changes: the project, its
-//!   collections and their members, the objects in none, the pages. Hidden rows are dimmed,
-//!   and what lies inside them; the active object's rows carry a dot.
+//!   collections and their members, the objects in none, the pages; under each object what it
+//!   holds (its linked data, its paints and their marks) and the objects under it. An object
+//!   holding rows starts folded, as Blender's do. Hidden rows are dimmed, and what lies inside
+//!   them; the active object's rows carry a dot.
 //! - **The top bar** ([`bar`]) holds a search, a filter ([`filter`]) and the sync with a
 //!   viewport ([`sync`]): what they leave out gives its place to what lies under it; what the
 //!   search finds shows on the search's colors, with what it lies under. While a search is typed
@@ -13,7 +15,8 @@
 //! - **The selection is the session's**, shared with every editor: a click selects, Ctrl
 //!   toggles, Shift selects a range from the active row, Alt adds a row and leaves the active
 //!   one; a click below the rows deselects; a right click leaves the selection as it is. An
-//!   object's rows are selected together. What another editor selects shows here at once.
+//!   object's rows are selected together; the rows of what it holds select it, a mark's the
+//!   mark too. What another editor selects shows here at once.
 //! - **Each row's end** holds its toggles ([`ends`]): the eye of an object or a collection, and
 //!   whether a collection's members can be selected. Each click is one undo step.
 //! - **Renaming** in place: a double click on an object, a collection or a page; Enter keeps
@@ -39,6 +42,7 @@ mod ends;
 pub(crate) mod filter;
 mod menu;
 pub(crate) mod rows;
+mod summary;
 pub(crate) mod sync;
 #[cfg(test)]
 mod tests;
@@ -46,8 +50,8 @@ mod tests;
 use koebi_core::input::Key;
 use koebi_core::{Color, Rect};
 use koebi_design::{DesignSystem, Resolve};
-use koebi_doc::session::Owner;
-use koebi_doc::{ColorTag, Document, NodeId, Selection, Session};
+use koebi_doc::session::{MarkRef, Owner};
+use koebi_doc::{ColorTag, Document, NodeId, Session, ops};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Condition, Context, Hint, Shortcut};
 use koebi_tokens::component;
@@ -58,6 +62,7 @@ use ends::{ENDS, Ends};
 use filter::{Filter, Listing, State};
 use rows::{Guide, Kind, Rows, Target};
 
+use super::mark_shapes::shape_choice;
 use super::viewport::Chosen;
 
 /// The outliner: its keys apply where the pointer is over one.
@@ -133,6 +138,8 @@ pub(crate) struct View {
     pub(crate) list: ListState,
     /// The same, for the rows built without collections.
     flat: ListState,
+    /// The rows of objects holding others each of those lists has met: they start folded.
+    met: [edit::Met; 2],
     /// The list while a search is typed, nothing folded at first.
     found: ListState,
     rows: Rows,
@@ -166,6 +173,8 @@ pub(crate) struct View {
     synced: Option<(u64, u64)>,
     /// Scratch space for the count of what dragged rows carry ([`drag::summarize`]).
     carried: drag::Carried,
+    /// What each row listed holds, for the folded ones: worked out with the selection.
+    summaries: summary::Summaries,
     /// Its context menu.
     menu: menu::ContextMenu,
 }
@@ -294,7 +303,8 @@ const OPTIONS: ListOptions = ListOptions {
     ..ListOptions::TREE
 };
 
-/// The icon of a row of `kind`, and its color when it has one of its own.
+/// The icon of a row of `kind`, and its color when it has one of its own. A mark's row shows
+/// its shape instead ([`mark_look`]): marks of every shape show as marks in a summary.
 fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option<Color>) {
     match kind {
         Kind::Project => (koebi_icons::objects::DOCUMENT, None),
@@ -306,20 +316,52 @@ fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option<Color>) {
         Kind::Polygon => (koebi_icons::shapes::TRIANGLE, None),
         Kind::Path => (koebi_icons::curves::BEZIER, None),
         Kind::Page => (koebi_icons::objects::FRAME_FILLED, None),
+        Kind::Fill => (koebi_icons::tools::COLORIZE, None),
+        Kind::PatternFill => (koebi_icons::view::TEXTURE, None),
+        Kind::InstancedFill => (koebi_icons::view::BACKGROUND_DOT_SMALL, None),
+        Kind::Stroke => (koebi_icons::tools::DRAW, None),
+        Kind::Mark => (koebi_icons::modes::LINE_MARK, None),
+        Kind::Linked => (koebi_icons::actions::THREE_BALLS, None),
     }
 }
 
-/// Fills `items` with the rows of `rows` that `listing` lists: the active object's carry a
-/// dot, those a search found show it.
+/// The name of a paint's row of `kind`, in the language shown.
+fn paint_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::PatternFill => tr("Pattern Fill"),
+        Kind::InstancedFill => tr("Instanced Fill"),
+        Kind::Stroke => tr("Stroke"),
+        _ => tr("Fill"),
+    }
+}
+
+/// The name and icon of `mark`'s row: its first object's shape, in the language shown; an
+/// empty mark's.
+fn mark_look(document: &Document, mark: MarkRef) -> (&'static str, koebi_icons::IconId) {
+    let first = ops::stroke_settings(document, mark.stroke)
+        .and_then(|settings| settings.marks.get(usize::try_from(mark.index).ok()?))
+        .and_then(|mark| mark.objects.first());
+    match first {
+        Some(object) => {
+            let (_, name, icon) = shape_choice(object.shape);
+            (tr(name), icon)
+        }
+        None => (tr("Empty Mark"), koebi_icons::marks::EMPTY),
+    }
+}
+
+/// Fills `items` with the rows of `rows` that `listing` lists, from `document`: the active
+/// object's carry a dot, those a search found show it. Paints and marks are named by their
+/// kinds and shapes, which their settings may change without the rows being built again.
 fn items<'a>(
     rows: &'a Rows,
     listing: &Listing,
-    selection: &Selection,
+    document: &Document,
     style: &Style,
     items: &mut Vec<ListItem<'a>>,
 ) {
     items.clear();
-    let active = selection.active();
+    let active = document.selection().active();
     items.extend(listing.listed().iter().filter_map(|listed| {
         let row = rows.at(listed.row)?;
         let guide = match row.guide {
@@ -328,9 +370,14 @@ fn items<'a>(
             Guide::Tag(tag) => style.tag(tag).map_or(TreeGuide::Line, TreeGuide::Color),
         };
         // The project's row names it in the language shown.
-        let name = match row.target {
-            Target::Project => tr("Project"),
-            _ => rows.name(row),
+        let (name, mark) = match row.target {
+            Target::Project => (tr("Project"), None),
+            Target::Paint { .. } => (paint_name(row.kind), None),
+            Target::Mark { mark, .. } => {
+                let (name, icon) = mark_look(document, mark);
+                (name, Some(icon))
+            }
+            _ => (rows.name(row), None),
         };
         let item = ListItem::new(row.key, name)
             .with_depth(listed.depth)
@@ -338,6 +385,9 @@ fn items<'a>(
             .with_dimmed(row.dimmed)
             .with_found(listed.found)
             .with_dot(matches!(row.target, Target::Object(object) if Some(object) == active));
+        if let Some(icon) = mark {
+            return Some(item.with_icon(icon));
+        }
         Some(match icon_of(row.kind, style) {
             (icon, Some(color)) => item.with_tinted_icon(icon, color),
             (icon, None) => item.with_icon(icon),
@@ -374,13 +424,7 @@ pub(crate) fn show(
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
         let document = session.document();
-        self::items(
-            &view.rows,
-            &view.listing,
-            document.selection(),
-            &style,
-            &mut rows,
-        );
+        self::items(&view.rows, &view.listing, document, &style, &mut rows);
         let searching = view.searching();
         let mut ends = Ends {
             rows: &view.rows,
@@ -391,6 +435,7 @@ pub(crate) fn show(
             drags: view.filter.collections(),
             link,
             carried: &mut view.carried,
+            summaries: &view.summaries,
         };
         let list = if searching {
             &mut view.found
@@ -437,7 +482,8 @@ pub(crate) fn show(
 
 /// Builds the rows again when the document's outline or the filter's collections changed,
 /// works out their marks again when anything else did, lists them again when what the filter,
-/// the search or `pages` keep changed, and follows the session's selection when it changed.
+/// the search or `pages` keep changed, and follows the session's selection when it changed:
+/// what the rows listed hold, by kind, is counted again then.
 fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<&[NodeId]>) {
     // Another document: what this one folded or scrolled means nothing there (its ids start
     // again, and so would its rows' keys).
@@ -445,6 +491,7 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
         view.list = ListState::new();
         view.flat = ListState::new();
         view.found = ListState::new();
+        view.met = Default::default();
         view.menu.close();
     }
     let collections = view.filter.collections();
@@ -457,12 +504,14 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
         // Rows gone for good leave the folds and the selection of the lists of these rows; the
         // selection follows again. The other mode's list keeps its own until it shows again.
         let rows = &view.rows;
-        let list = if collections {
-            &mut view.list
+        let [met, flat_met] = &mut view.met;
+        let (list, met) = if collections {
+            (&mut view.list, met)
         } else {
-            &mut view.flat
+            (&mut view.flat, flat_met)
         };
         list.retain(|key| rows.of(key).is_some());
+        met.fold_new(list, rows);
         view.found.retain(|key| rows.of(key).is_some());
         view.synced = None;
     } else if view.styled != Some(document.revision()) {
@@ -498,6 +547,8 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
     if view.synced != Some(synced) {
         let (list, rows, listing) = view.parts();
         edit::follow(list, rows, listing, document.selection());
+        view.summaries
+            .count(&view.rows, &view.listing, document.selection());
         view.synced = Some(synced);
     }
 }

@@ -18,11 +18,11 @@
 use core::time::Duration;
 
 use koebi_core::{Color, Rect, Vec2};
-use koebi_icons::IconId;
 use koebi_render::RectPrimitive;
 
 use super::layout::{decimal, subtree_end};
 use super::state::ListState;
+use super::summary::RowSummary;
 use super::{DropPlace, ItemMark, ListDelegate, ListItem, ListStyle, Metrics};
 use crate::text::Align;
 use crate::ui::Ui;
@@ -44,48 +44,6 @@ impl Landing {
             at: Some(place),
             leaves: true,
         }
-    }
-}
-
-/// Most kinds of rows a pill counts.
-const SUMMARY_PARTS: usize = 4;
-
-/// What the pill carrying several dragged rows shows: an icon for each kind of row, with how
-/// many of the rows are of that kind; four kinds at most, in the order they came.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DragSummary {
-    parts: [Option<(IconId, usize)>; SUMMARY_PARTS],
-}
-
-impl DragSummary {
-    /// Counts `count` more rows of the kind `icon` shows; a fifth kind is left out.
-    pub fn add(&mut self, icon: IconId, count: usize) {
-        if count == 0 {
-            return;
-        }
-        for part in &mut self.parts {
-            match part {
-                Some((kind, total)) if *kind == icon => {
-                    *total += count;
-                    return;
-                }
-                Some(_) => {}
-                None => {
-                    *part = Some((icon, count));
-                    return;
-                }
-            }
-        }
-    }
-
-    /// The kinds counted, in the order they came, with their numbers.
-    pub fn parts(&self) -> impl Iterator<Item = (IconId, usize)> + '_ {
-        self.parts.iter().map_while(|part| *part)
-    }
-
-    /// Whether nothing was counted.
-    pub fn is_empty(&self) -> bool {
-        self.parts[0].is_none()
     }
 }
 
@@ -292,13 +250,15 @@ fn depth_at(items: &[ListItem<'_>], place: DropPlace) -> Option<u16> {
 
 impl Ui<'_> {
     /// The single row being dragged, over the others in the list's `viewport`: along the
-    /// pointer, held where it was pressed, at the level where it lands, with the number of
-    /// rows it carries. It leaves the row it goes into in sight, whose top is at `into`: below
-    /// it, or above it at the bottom of the list.
+    /// pointer, held where it was pressed, at the level where it lands, carrying its rows
+    /// folded: what they hold as `delegate` counts it, else how many they are. It leaves the
+    /// row it goes into in sight, whose top is at `into`: below it, or above it at the bottom
+    /// of the list.
     pub(super) fn list_sliding_row(
         &mut self,
         state: &ListState,
         items: &[ListItem<'_>],
+        delegate: &mut impl ListDelegate,
         metrics: Metrics,
         (viewport, into): (Rect, Option<f32>),
     ) {
@@ -347,12 +307,20 @@ impl Ui<'_> {
         let depth = state.drag_depth.unwrap_or(item.depth);
         let mut x = metrics.start + f32::from(depth) * metrics.indent + metrics.indent;
         x = self.list_mark(item.mark, x, rect, 1.0);
-        let mut digits = [0; 20];
         let carried = end - start - 1;
-        let count = (carried > 0).then(|| decimal(carried, &mut digits));
-        let count_width = count.map_or(0.0, |count| self.text_width(count, &styles.text.detail));
+        let mut summary = RowSummary::default();
+        if carried > 0 {
+            delegate.summarize_folded(item, &mut summary);
+        }
+        let mut digits = [0; 20];
+        let count = (carried > 0 && summary.is_empty()).then(|| decimal(carried, &mut digits));
+        let after = if summary.is_empty() {
+            count.map_or(0.0, |count| self.text_width(count, &styles.text.detail))
+        } else {
+            self.list_summary_width(&summary, false)
+        };
         let end_x = rect.max.x - style.padding;
-        let room = (end_x - x - count.map_or(0.0, |_| count_width + style.gap)).max(0.0);
+        let room = (end_x - x - if after > 0.0 { after + style.gap } else { 0.0 }).max(0.0);
         let drawn = self.label(
             item.label,
             Rect::from_min_max(Vec2::new(x, rect.min.y), Vec2::new(x + room, rect.max.y)),
@@ -360,18 +328,15 @@ impl Ui<'_> {
             style.label,
             Align::Start,
         );
+        let at = x + drawn + style.gap;
+        let after = Rect::from_min_max(
+            Vec2::new(at, rect.min.y),
+            Vec2::new((at + after).min(end_x.max(at)), rect.max.y),
+        );
         if let Some(count) = count {
-            let at = x + drawn + style.gap;
-            self.label(
-                count,
-                Rect::from_min_max(
-                    Vec2::new(at, rect.min.y),
-                    Vec2::new(at + count_width, rect.max.y),
-                ),
-                &styles.text.detail,
-                style.count,
-                Align::Start,
-            );
+            self.label(count, after, &styles.text.detail, style.count, Align::Start);
+        } else if !summary.is_empty() {
+            self.list_summary(&summary, after, false, 1.0);
         }
     }
 
@@ -393,7 +358,7 @@ impl Ui<'_> {
         else {
             return;
         };
-        let mut summary = DragSummary::default();
+        let mut summary = RowSummary::default();
         delegate.summarize(&state.dragged, &mut summary);
         if summary.is_empty() {
             // The dragged rows' items, where their ranges start.
@@ -407,7 +372,6 @@ impl Ui<'_> {
         }
         let styles = self.styles();
         let style = styles.list;
-        let icon_size = styles.icon.size;
         let at = Vec2::new(point.x + style.indent, point.y + metrics.row_height * 0.5);
         let mut digits = [0; 20];
         if summary.is_empty() {
@@ -436,42 +400,13 @@ impl Ui<'_> {
             return;
         }
         // Each kind: its icon, its number, a gap before the next.
-        let width = summary
-            .parts()
-            .map(|(_, count)| {
-                icon_size
-                    + style.gap
-                    + self.text_width(decimal(count, &mut digits), &styles.text.detail)
-            })
-            .sum::<f32>()
-            + style.gap * (summary.parts().count() - 1) as f32;
+        let width = self.list_summary_width(&summary, true);
         let pill = self.list_pill_background(at, width, metrics);
-        let mut x = pill.min.x + style.padding;
-        for (icon, count) in summary.parts() {
-            let slot = Rect::from_min_max(
-                Vec2::new(x, pill.min.y),
-                Vec2::new(x + icon_size, pill.max.y),
-            );
-            self.icon(
-                crate::icon::icon_bounds(slot, icon_size),
-                icon,
-                fade(style.label, style.drag_opacity),
-            );
-            x += icon_size + style.gap;
-            let count = decimal(count, &mut digits);
-            let count_width = self.text_width(count, &styles.text.detail);
-            self.label(
-                count,
-                Rect::from_min_max(
-                    Vec2::new(x, pill.min.y),
-                    Vec2::new(x + count_width, pill.max.y),
-                ),
-                &styles.text.detail,
-                fade(style.count, style.drag_opacity),
-                Align::Start,
-            );
-            x += count_width + style.gap;
-        }
+        let content = Rect::from_min_max(
+            Vec2::new(pill.min.x + style.padding, pill.min.y),
+            Vec2::new(pill.max.x - style.padding, pill.max.y),
+        );
+        self.list_summary(&summary, content, true, style.drag_opacity);
     }
 
     /// The pill's background from `at`, holding `content` wide: returns its rectangle.

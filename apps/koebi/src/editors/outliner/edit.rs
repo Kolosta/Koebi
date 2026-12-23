@@ -1,6 +1,8 @@
 //! What the Outliner's rows do to the session and to the list: the selection both ways,
 //! renaming (a collection a menu added at once), showing the active object's row, folding
-//! every row.
+//! every row, and the objects folded when first met ([`Met`]).
+
+use std::collections::HashSet;
 
 use koebi_doc::{CollectionId, Document, Selection, Session, ops};
 use koebi_i18n::n_;
@@ -11,8 +13,8 @@ use super::filter::{Listed, Listing};
 use super::rows::{Row, Rows, Target};
 use super::{View, owner};
 
-/// Selects in `list` the rows of what `selection` holds: every row of a selected object or
-/// collection, listed or not. The active row stays when it is listed and shows what is
+/// Selects in `list` the rows of what `selection` holds: every row of a selected object,
+/// collection or mark, listed or not. The active row stays when it is listed and shows what is
 /// active; else the active object's first row `listing` lists, or its first row.
 pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selection: &Selection) {
     let active = list.active();
@@ -21,7 +23,10 @@ pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selec
         let selected = match row.target {
             Target::Object(object) => selection.contains(object),
             Target::Collection(collection) => selection.contains_collection(collection),
-            Target::Project | Target::Page(_) => false,
+            Target::Mark { mark, .. } => selection.contains_mark(mark),
+            Target::Project | Target::Page(_) | Target::Paint { .. } | Target::Linked { .. } => {
+                false
+            }
         };
         if selected {
             list.set_selected(row.key, true);
@@ -32,7 +37,11 @@ pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selec
         Target::Collection(collection) => {
             selection.active().is_none() && selection.contains_collection(collection)
         }
-        Target::Project | Target::Page(_) => false,
+        // A mark's row clicked last stays active while its object is.
+        Target::Mark { object, mark } => {
+            selection.active() == Some(object) && selection.contains_mark(mark)
+        }
+        Target::Project | Target::Page(_) | Target::Paint { .. } | Target::Linked { .. } => false,
     };
     let listed = || {
         listing
@@ -54,9 +63,11 @@ pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selec
     }
 }
 
-/// Makes the session's selection what the list's rows say: their objects and collections, the
-/// active row's object active. A page's row makes it the active page. A row `clicked` left
-/// deselected deselects what it shows, with its other rows (an object in two collections).
+/// Makes the session's selection what the list's rows say: their objects, collections and
+/// marks, the active row's object active. The rows of what an object holds stand for it, and a
+/// mark's for its mark too. A page's row makes it the active page. A row `clicked` left
+/// deselected deselects what it shows, with its other rows (an object in two collections) and,
+/// an object's, the rows of what it holds.
 pub(super) fn select(
     view: &mut View,
     session: &mut Session,
@@ -74,13 +85,24 @@ pub(super) fn select(
         .filter(|&key| !list.is_selected(key))
         .and_then(|key| view.rows.of(key))
         .map(|row| row.target);
+    let dropped_object = match dropped {
+        Some(Target::Object(object)) => Some(object),
+        _ => None,
+    };
     let mut objects = Vec::new();
     for row in view.rows.rows() {
-        if !list.is_selected(row.key) || Some(row.target) == dropped {
+        let gone = Some(row.target) == dropped
+            || dropped_object.is_some_and(|object| row.target.part() == Some(object));
+        if !list.is_selected(row.key) || gone {
             continue;
         }
         match row.target {
-            Target::Object(object) => objects.push(object),
+            Target::Object(object) | Target::Paint { object, .. } => objects.push(object),
+            Target::Linked { instance, .. } => objects.push(instance),
+            Target::Mark { object, mark } => {
+                objects.push(object);
+                selection.select_mark(mark);
+            }
             Target::Collection(collection) => selection.select_collection(collection),
             Target::Project | Target::Page(_) => {}
         }
@@ -101,16 +123,16 @@ pub(super) fn select(
     let kept = previous
         .active()
         .filter(|&object| selection.contains(object));
-    match active.map(|row| row.target) {
-        Some(Target::Object(object)) => {
+    match active.map(|row| (row.target, row.target.object())) {
+        Some((_, Some(object))) => {
             let shown = Some(object).filter(|&object| selection.contains(object));
             selection.set_active(shown.or(kept));
         }
-        Some(Target::Page(page)) => {
+        Some((Target::Page(page), _)) => {
             selection.set_page(Some(page));
             selection.set_active(kept);
         }
-        Some(Target::Collection(_) | Target::Project) | None => selection.set_active(kept),
+        Some(_) | None => selection.set_active(kept),
     }
     if previous != selection {
         // Refused while another editor's gesture holds the session: the rows show its
@@ -136,18 +158,23 @@ pub(super) fn rename(view: &View, session: &mut Session, key: u64) {
         Target::Collection(collection) => session.run(n_!("Rename Collection"), |document| {
             ops::rename_collection(document, collection, name)
         }),
-        Target::Project => return,
+        Target::Project | Target::Paint { .. } | Target::Mark { .. } | Target::Linked { .. } => {
+            return;
+        }
     };
     if let Err(error) = renamed {
         koebi_core::warn!("the row could not be renamed: {error:?}");
     }
 }
 
-/// Starts renaming row `key` in place, unless it is the project's.
+/// Starts renaming row `key` in place: an object's, a collection's, a page's.
 pub(super) fn start_renaming(view: &mut View, key: u64) {
     let (list, rows, _) = view.parts();
     if let Some(row) = rows.of(key)
-        && row.target != Target::Project
+        && matches!(
+            row.target,
+            Target::Object(_) | Target::Collection(_) | Target::Page(_)
+        )
     {
         list.rename(key, rows.name(row));
     }
@@ -241,4 +268,30 @@ fn holding<'a>(rows: &'a Rows, listing: &'a Listing) -> impl Iterator<Item = u64
             .is_some_and(|next| next.depth > shown.depth);
         (holds && row.target != Target::Project).then_some(row.key)
     })
+}
+
+/// The rows of objects a list has met: those holding others start folded, as Blender's
+/// objects do, then keep the folds asked of them. One met holding nothing stays open as it
+/// comes to hold rows: what is put under it shows.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Met(HashSet<u64>);
+
+impl Met {
+    /// Folds in `list` the rows of `rows` of objects holding others that it meets for the
+    /// first time, and forgets the rows gone. Once the rows are built: they hold their keys.
+    pub(super) fn fold_new(&mut self, list: &mut ListState, rows: &Rows) {
+        self.0.retain(|&key| rows.of(key).is_some());
+        let all = rows.rows();
+        for (index, row) in all.iter().enumerate() {
+            if !matches!(row.target, Target::Object(_)) || !self.0.insert(row.key) {
+                continue;
+            }
+            if all
+                .get(index + 1)
+                .is_some_and(|next| next.depth > row.depth)
+            {
+                list.set_folded(row.key, true);
+            }
+        }
+    }
 }

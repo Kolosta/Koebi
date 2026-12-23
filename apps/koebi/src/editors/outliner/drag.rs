@@ -18,7 +18,7 @@ use koebi_core::input::{ModifierKey, Modifiers};
 use koebi_doc::{CollectionId, Document, NodeId, Session, ops, transforms};
 use koebi_i18n::n_;
 use koebi_input::ModifierRule;
-use koebi_ui::{DragSummary, DropPlace, Landing};
+use koebi_ui::{DropPlace, Landing, RowSummary};
 
 use super::rows::{Kind, Row, Rows, Target, by_name};
 
@@ -116,6 +116,8 @@ fn changes(
                 };
             }
             Target::Project | Target::Page(_) => return false,
+            // What an object holds goes nowhere on its own.
+            Target::Paint { .. } | Target::Mark { .. } | Target::Linked { .. } => {}
         }
     }
     changes
@@ -140,7 +142,11 @@ pub(super) fn landing(
     let container = match rows.rows()[at].target {
         Target::Collection(id) => Some(id),
         Target::Project => None,
-        Target::Object(_) | Target::Page(_) => return Landing::moved(place),
+        Target::Object(_)
+        | Target::Page(_)
+        | Target::Paint { .. }
+        | Target::Mark { .. }
+        | Target::Linked { .. } => return Landing::moved(place),
     };
     let row = rows.rows()[index];
     match row.target {
@@ -156,7 +162,11 @@ pub(super) fn landing(
                 leaves: directly && (!link || from.is_none()),
             }
         }
-        Target::Project | Target::Page(_) => Landing::moved(place),
+        Target::Project
+        | Target::Page(_)
+        | Target::Paint { .. }
+        | Target::Mark { .. }
+        | Target::Linked { .. } => Landing::moved(place),
     }
 }
 
@@ -177,7 +187,12 @@ fn children(rows: &Rows, index: usize) -> impl Iterator<Item = (usize, &Row)> {
 fn collection_slot(rows: &Rows, at: usize, id: CollectionId) -> DropPlace {
     let next = children(rows, at).find(|(_, row)| match row.target {
         Target::Collection(child) => child > id,
-        Target::Project | Target::Object(_) | Target::Page(_) => true,
+        Target::Project
+        | Target::Object(_)
+        | Target::Page(_)
+        | Target::Paint { .. }
+        | Target::Mark { .. }
+        | Target::Linked { .. } => true,
     });
     next.map_or(DropPlace::Into(rows.rows()[at].key), |(_, row)| {
         DropPlace::Before(row.key)
@@ -220,8 +235,13 @@ fn object_slot(
     };
     let next = children(rows, holder).find(|(_, row)| match row.target {
         Target::Object(other) => by_name(document, object, other).is_lt(),
-        // The objects follow the collections and come before the pages.
-        Target::Collection(_) | Target::Project => false,
+        // The objects follow the collections and come before the pages; what a holder holds
+        // of its own comes before its objects.
+        Target::Collection(_)
+        | Target::Project
+        | Target::Paint { .. }
+        | Target::Mark { .. }
+        | Target::Linked { .. } => false,
         Target::Page(_) => true,
     });
     Some(
@@ -242,7 +262,7 @@ pub(super) fn summarize(
     rows: &Rows,
     dragged: &[u64],
     icon_of: impl Fn(Kind) -> koebi_icons::IconId,
-    (carried, summary): (&mut Carried, &mut DragSummary),
+    (carried, summary): (&mut Carried, &mut RowSummary),
 ) {
     carried.clear();
     for (at, row) in (0..).zip(dragged.iter().filter_map(|&key| rows.of(key))) {
@@ -253,7 +273,14 @@ pub(super) fn summarize(
                 Kind::Rectangle | Kind::Ellipse | Kind::Polygon | Kind::Path,
             ) => (Some(object), Kind::Path),
             (Target::Object(object), kind) => (Some(object), kind),
-            (Target::Project | Target::Page(_), _) => continue,
+            (
+                Target::Project
+                | Target::Page(_)
+                | Target::Paint { .. }
+                | Target::Mark { .. }
+                | Target::Linked { .. },
+                _,
+            ) => continue,
         };
         carried.push((object, at, kind));
     }
@@ -281,7 +308,11 @@ pub(super) fn apply(
     let Some(container) = rows.of(key).and_then(|row| match row.target {
         Target::Collection(id) => Some(Some(id)),
         Target::Project => Some(None),
-        Target::Object(_) | Target::Page(_) => None,
+        Target::Object(_)
+        | Target::Page(_)
+        | Target::Paint { .. }
+        | Target::Mark { .. }
+        | Target::Linked { .. } => None,
     }) else {
         return;
     };
@@ -329,7 +360,11 @@ pub(super) fn apply(
                         ops::unlink_from_collection(document, from, object)?;
                     }
                 }
-                Target::Project | Target::Page(_) => {}
+                Target::Project
+                | Target::Page(_)
+                | Target::Paint { .. }
+                | Target::Mark { .. }
+                | Target::Linked { .. } => {}
             }
         }
         Ok::<(), ops::OpError>(())

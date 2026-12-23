@@ -1,6 +1,6 @@
-//! Tests of a single row sliding along the pointer, the rows making room where it lands, the
-//! delegate naming another place or landing, rows that do not drag, and the pill carrying
-//! several rows.
+//! Tests of a single row sliding along the pointer, carrying its rows folded, the rows making
+//! room where it lands, the delegate naming another place or landing, rows that do not drag,
+//! and the pill carrying several rows.
 
 use super::super::layout::Preview;
 use super::*;
@@ -62,6 +62,22 @@ fn a_single_row_slides_its_place_closing_and_the_rows_open_where_it_lands() {
     // The drag over, nothing makes room any more.
     assert_eq!(harness.list.lift, None);
     assert_eq!(harness.list.gaps, []);
+}
+
+#[test]
+fn a_sliding_row_carries_its_rows_folded_as_the_delegate_counts_them() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.state.set_fonts(Fonts::with_embedded());
+    // Lights, carrying Sun and Fill, over Notes.
+    harness.drag_to(Harness::row(2), Vec2::new(150.0, 130.0));
+    harness.settle();
+    assert_eq!(harness.list.dragged(), [3]);
+    let counted = (harness.scene.icon_count(), harness.scene.glyph_count());
+    harness.rules.summary.add(koebi_icons::shapes::RECTANGLE, 2);
+    harness.frame();
+    // "2" in both: after a shape's icon instead of alone.
+    assert_eq!(harness.scene.icon_count(), counted.0 + 1);
+    assert_eq!(harness.scene.glyph_count(), counted.1);
 }
 
 #[test]
@@ -154,8 +170,8 @@ fn rows_the_delegate_holds_do_not_drag() {
 }
 
 #[test]
-fn a_summary_counts_up_to_four_kinds_in_the_order_they_came() {
-    let mut summary = DragSummary::default();
+fn a_summary_counts_up_to_ten_kinds_in_the_order_they_came() {
+    let mut summary = RowSummary::default();
     assert!(summary.is_empty());
     let kinds = [
         koebi_icons::objects::FOLDER,
@@ -163,15 +179,33 @@ fn a_summary_counts_up_to_four_kinds_in_the_order_they_came() {
         koebi_icons::shapes::ELLIPSE,
         koebi_icons::objects::DOCUMENT,
         koebi_icons::curves::BEZIER,
+        koebi_icons::curves::FREE,
+        koebi_icons::curves::POLY_LINE,
+        koebi_icons::curves::NURBS_PATH,
+        koebi_icons::curves::NURBS_CIRCLE,
+        koebi_icons::curves::BEZIER_CIRCLE,
+        koebi_icons::curves::FOLLOW,
     ];
-    for kind in [0, 1, 0, 2, 3, 4] {
+    for kind in [0, 1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10] {
         summary.add(kinds[kind], 1);
     }
     summary.add(kinds[1], 0);
+    summary.add_selected(kinds[2], 2);
+    let parts: Vec<_> = summary
+        .parts()
+        .map(|part| (part.icon, part.count, part.selected))
+        .collect();
+    assert_eq!(parts.len(), 10);
     assert_eq!(
-        summary.parts().collect::<Vec<_>>(),
-        [(kinds[0], 2), (kinds[1], 1), (kinds[2], 1), (kinds[3], 1)]
+        parts[..4],
+        [
+            (kinds[0], 2, false),
+            (kinds[1], 1, false),
+            (kinds[2], 3, true),
+            (kinds[3], 1, false)
+        ]
     );
+    assert_eq!(parts[9], (kinds[9], 1, false));
 }
 
 #[test]

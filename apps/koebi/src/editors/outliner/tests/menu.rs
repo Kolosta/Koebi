@@ -38,7 +38,7 @@ mod item {
 
 impl Harness {
     /// A right click at `at`.
-    fn right_click(&mut self, at: Vec2) {
+    pub(super) fn right_click(&mut self, at: Vec2) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.input.pointer_moved(at);
@@ -52,7 +52,7 @@ impl Harness {
     /// A right click on the first row showing `target` (`None`: the empty space below the
     /// rows), then the item at `path` of the menu it opens, chosen with the keys.
     #[track_caller]
-    fn context(&mut self, target: Option<Target>, path: &[usize]) {
+    pub(super) fn context(&mut self, target: Option<Target>, path: &[usize]) {
         let at = target.map_or_else(|| self.below(), |target| self.row(target, 0));
         self.right_click(at);
         assert!(self.view.menu.is_open(), "{target:?} opens a menu");
@@ -61,7 +61,7 @@ impl Harness {
 
     /// Chooses the item at `path` of the open menu with the keys.
     #[track_caller]
-    fn choose(&mut self, path: &[usize]) {
+    pub(super) fn choose(&mut self, path: &[usize]) {
         for (depth, &item) in path.iter().enumerate() {
             for _ in 0..24 {
                 if self.view.menu.highlighted() == Some(item) {
@@ -90,7 +90,7 @@ impl Harness {
     }
 
     /// The undo steps since `steps`, oldest first.
-    fn steps_since(&self, steps: usize) -> Vec<&str> {
+    pub(super) fn steps_since(&self, steps: usize) -> Vec<&str> {
         self.document().undo_labels().skip(steps).collect()
     }
 
@@ -112,7 +112,7 @@ impl Harness {
     }
 
     /// The row being renamed, and the name it starts with.
-    fn renaming(&self) -> Option<(Target, &str)> {
+    pub(super) fn renaming(&self) -> Option<(Target, &str)> {
         let key = self.view.current().renaming()?;
         let row = self.view.rows.of(key)?;
         Some((row.target, self.view.current().rename_text()))
@@ -415,6 +415,7 @@ fn unparenting_from_a_menu_keeps_each_object_in_its_place() {
     let sample = sample();
     let (tree, leaf) = (sample.tree, sample.leaf);
     let mut harness = Harness::new(sample.document);
+    harness.unfold(Target::Object(tree));
     let world = |harness: &Harness| transforms::world(harness.document().graph(), leaf);
     let before = world(&harness);
     let steps = harness.steps();

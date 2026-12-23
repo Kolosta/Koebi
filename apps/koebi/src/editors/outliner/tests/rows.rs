@@ -64,5 +64,5 @@ fn hidden_rows_dim_what_lies_inside_them_and_keys_stay_through_edits() {
     ops::rename(&mut sample.document, sample.sun, "Aurora").unwrap();
     rows.build(&sample.document, true);
     assert_eq!(sorted(&rows), before);
-    assert_eq!(rows.name(&rows.rows()[10]), "Aurora");
+    assert_eq!(outline(&rows)[10], "  Aurora");
 }

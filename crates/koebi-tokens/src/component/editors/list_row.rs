@@ -54,6 +54,16 @@ koebi_design::tokens! {
     /// List row: color of the number of items a folded row hides.
     LIST_ROW_COUNT_COLOR_DEFAULT = "list-row.count.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;
+    /// List row: background of a kind of a folded row's summary that holds a selected row,
+    /// as selected rows are.
+    LIST_ROW_SUMMARY_SELECTED_BACKGROUND = "list-row.summary.selected.background": Color ->
+        semantic::ACCENT_COLOR_SELECTED_DEFAULT;
+    /// List row: space between that background and the kind's icon.
+    LIST_ROW_SUMMARY_SELECTED_PADDING = "list-row.summary.selected.padding": Dimension =
+        px(1.5), range(0.0, 8.0);
+    /// List row: corner radius of that background.
+    LIST_ROW_SUMMARY_SELECTED_CORNER_RADIUS = "list-row.summary.selected.corner-radius":
+        Dimension -> semantic::RADIUS_XS;
     /// List row: space between the row's top and bottom and its highlight (hovered, selected or
     /// active). The whole row stays under the pointer's reach.
     LIST_ROW_HIGHLIGHT_MARGIN_VERTICAL = "list-row.highlight.margin.vertical": Dimension =

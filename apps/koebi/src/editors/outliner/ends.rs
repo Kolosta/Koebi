@@ -1,13 +1,15 @@
 //! The toggles at the ends of the Outliner's rows: the eye of an object or a collection, and
 //! whether a collection's members can be selected. Each click is one undo step. What the list
-//! asks of the rows dragged goes to the [`super::drag`] rules.
+//! asks of the rows dragged goes to the [`super::drag`] rules, what a folded row holds to its
+//! [`super::summary`].
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::{Document, Session, ops};
 use koebi_i18n::n_;
-use koebi_ui::{DragSummary, DropPlace, Landing, ListDelegate, ListItem, Ui, WidgetId};
+use koebi_ui::{DropPlace, Landing, ListDelegate, ListItem, RowSummary, Ui, WidgetId};
 
 use super::rows::{Row, Rows, Target};
+use super::summary::Summaries;
 use super::{Style, drag};
 
 /// The toggles at the rows' ends, under the list's id: a number the list's own parts do not
@@ -37,6 +39,8 @@ pub(super) struct Ends<'a> {
     pub(super) link: bool,
     /// Scratch space for the pill's count, kept from frame to frame.
     pub(super) carried: &'a mut drag::Carried,
+    /// What each row listed holds, by kind, for the folded ones.
+    pub(super) summaries: &'a Summaries,
 }
 
 impl Ends<'_> {
@@ -95,13 +99,23 @@ impl ListDelegate for Ends<'_> {
         drag::landing(self.rows, self.document, self.link, dragged, place)
     }
 
-    fn summarize(&mut self, dragged: &[u64], summary: &mut DragSummary) {
+    fn summarize(&mut self, dragged: &[u64], summary: &mut RowSummary) {
         let style = &self.style;
         drag::summarize(
             self.rows,
             dragged,
             |kind| super::icon_of(kind, style).0,
             (self.carried, summary),
+        );
+    }
+
+    fn summarize_folded(&mut self, item: &ListItem<'_>, summary: &mut RowSummary) {
+        let style = &self.style;
+        self.summaries.summarize(
+            self.rows,
+            item.id,
+            |kind| super::icon_of(kind, style).0,
+            summary,
         );
     }
 
@@ -136,7 +150,11 @@ impl ListDelegate for Ends<'_> {
                 self.toggle(ui, &row, Toggle::Selectable, selectable, false, slot(1.0));
                 side * 2.0
             }
-            Target::Project | Target::Page(_) => 0.0,
+            Target::Project
+            | Target::Page(_)
+            | Target::Paint { .. }
+            | Target::Mark { .. }
+            | Target::Linked { .. } => 0.0,
         }
     }
 }
@@ -189,7 +207,15 @@ pub(super) fn switch(session: &mut Session, target: Target, toggle: Toggle) {
                 }
             }
         }
-        (Target::Object(_) | Target::Project | Target::Page(_), _) => return,
+        (
+            Target::Object(_)
+            | Target::Project
+            | Target::Page(_)
+            | Target::Paint { .. }
+            | Target::Mark { .. }
+            | Target::Linked { .. },
+            _,
+        ) => return,
     };
     if let Err(error) = switched {
         koebi_core::warn!("the toggle could not switch: {error:?}");

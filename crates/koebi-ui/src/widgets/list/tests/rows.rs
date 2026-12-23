@@ -1,6 +1,6 @@
 //! Tests of what lists do for rows that show something of their own (the Outliner): Alt,
 //! secondary presses that leave the selection, the row a click reports, renaming, dimmed rows,
-//! found rows, dots, centering.
+//! found rows, dots, centering, what folded rows hold.
 
 use super::*;
 
@@ -184,4 +184,77 @@ fn a_found_row_lies_on_the_search_s_colors_at_rest_selected_and_active() {
     harness.frame();
     assert!(drawn(&harness, found.active));
     assert!(!drawn(&harness, found.selected));
+}
+
+#[test]
+fn a_folded_row_shows_what_it_holds_in_place_of_how_many_rows_it_hides() {
+    let mut harness = Harness::new(ListOptions {
+        counts: true,
+        ..ListOptions::TREE
+    });
+    harness.state.set_fonts(Fonts::with_embedded());
+    harness.list.set_folded(1, true);
+    harness.frame();
+    let counted = (
+        harness.scene.icon_count(),
+        harness.scene.glyph_count(),
+        harness.scene.rect_count(),
+    );
+    harness.rules.summary.add(koebi_icons::objects::FOLDER, 1);
+    harness
+        .rules
+        .summary
+        .add_selected(koebi_icons::shapes::RECTANGLE, 3);
+    harness.frame();
+    // A folder alone, three shapes: "3" in place of "5", on the selected rows' background.
+    assert_eq!(harness.scene.icon_count(), counted.0 + 2);
+    assert_eq!(harness.scene.glyph_count(), counted.1);
+    assert_eq!(harness.scene.rect_count(), counted.2 + 1);
+    let selected = harness.styles.list.summary_selected.premultiplied();
+    assert!(
+        harness
+            .scene
+            .rect_fills()
+            .any(|fill| fill.iter().zip(selected).all(|(a, b)| (a - b).abs() < 1e-6))
+    );
+    // Unfolded, it shows nothing of what it holds.
+    harness.list.set_folded(1, false);
+    harness.frame();
+    let unfolded = harness.scene.icon_count();
+    harness.rules.summary = RowSummary::default();
+    harness.frame();
+    assert_eq!(harness.scene.icon_count(), unfolded);
+}
+
+#[test]
+fn a_summary_shows_the_kinds_that_fit_before_the_row_s_end_items() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.state.set_fonts(Fonts::with_embedded());
+    harness.rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(140.0, 160.0));
+    harness.list.set_folded(1, true);
+    harness.frame();
+    let arrows = harness.scene.icon_count();
+    let kinds = [
+        koebi_icons::objects::FOLDER,
+        koebi_icons::shapes::RECTANGLE,
+        koebi_icons::shapes::ELLIPSE,
+        koebi_icons::objects::DOCUMENT,
+        koebi_icons::curves::BEZIER,
+        koebi_icons::curves::FREE,
+        koebi_icons::curves::POLY_LINE,
+    ];
+    for icon in kinds {
+        harness.rules.summary.add(icon, 3);
+    }
+    harness.frame();
+    // Some kinds, not all, and none over the toggle at the row's end.
+    let shown = harness.scene.icon_count() - arrows;
+    assert!((1..kinds.len()).contains(&shown), "{shown} kinds shown");
+    let toggle = harness.rules.end - ROW;
+    assert!(
+        harness
+            .scene
+            .icon_draws()
+            .all(|([x, _, width, _], _)| x + width <= toggle)
+    );
 }

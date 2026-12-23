@@ -99,8 +99,8 @@ impl Edit {
     }
 
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
-    /// names, the collections. Values, settings, places in the Node Graph, the selection and
-    /// the mode leave it.
+    /// names, the collections. Values, settings (but the count of a stroke's marks,
+    /// [`Edit::marks`]), places in the Node Graph, the selection and the mode leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)
@@ -117,6 +117,18 @@ impl Edit {
             | Self::Move { .. }
             | Self::Select(_)
             | Self::SetMode(_) => false,
+        }
+    }
+
+    /// How many marks the stroke settings it sets hold; `None` for any other edit. A stroke's
+    /// marks are rows of the Outliner: when their count changes, so does the outline.
+    pub(crate) fn stroke_mark_count(&self) -> Option<usize> {
+        match self {
+            Self::SetSettings { settings, .. } => match settings.as_ref() {
+                Settings::Stroke(stroke) => Some(stroke.marks.len()),
+                _ => None,
+            },
+            _ => None,
         }
     }
 }

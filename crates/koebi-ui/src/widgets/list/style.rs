@@ -49,8 +49,14 @@ pub struct ListStyle {
     pub swatch_size: f32,
     /// Corner radius of a color mark.
     pub swatch_radius: f32,
-    /// Color of the number of rows a folded row hides.
+    /// Color of the number of rows a folded row hides, and of a summary's numbers.
     pub count: Color,
+    /// Background of a kind of a summary holding a selected row.
+    pub summary_selected: Color,
+    /// Space between that background and the kind's icon.
+    pub summary_padding: f32,
+    /// Corner radius of that background.
+    pub summary_radius: f32,
     /// Color of the lines from parents along their children.
     pub line: Color,
     /// Width of those lines.
@@ -160,6 +166,9 @@ impl ListStyle {
             swatch_size: tokens.get(component::LIST_ROW_SWATCH_SIZE_DEFAULT),
             swatch_radius: tokens.get(component::LIST_ROW_SWATCH_CORNER_RADIUS_DEFAULT),
             count: tokens.get(component::LIST_ROW_COUNT_COLOR_DEFAULT),
+            summary_selected: tokens.get(component::LIST_ROW_SUMMARY_SELECTED_BACKGROUND),
+            summary_padding: tokens.get(component::LIST_ROW_SUMMARY_SELECTED_PADDING),
+            summary_radius: tokens.get(component::LIST_ROW_SUMMARY_SELECTED_CORNER_RADIUS),
             line: tokens.get(component::OUTLINER_TREE_LINE_COLOR_DEFAULT),
             line_width: tokens.get(component::OUTLINER_TREE_LINE_WIDTH_DEFAULT),
             line_inset: tokens.get(component::OUTLINER_TREE_LINE_INSET_DEFAULT),

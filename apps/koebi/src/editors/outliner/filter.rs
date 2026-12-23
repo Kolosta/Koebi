@@ -5,9 +5,11 @@
 //!   (*Invert*). Without collections, the rows are built without them ([`super::rows`]): every
 //!   object lies at the top, once.
 //! - **What the filter leaves out gives its place** to what lies under it: the children of an
-//!   object left out rise to its depth.
-//! - **The search** keeps the rows whose name holds the text, case left out, and the rows they
-//!   lie under; they show as found. The project's row always shows.
+//!   object left out rise to its depth. What an object holds (its paints, marks and linked
+//!   data) lists with it, or not at all.
+//! - **The search** keeps the rows of objects, collections and pages whose name holds the
+//!   text, case left out, and the rows they lie under; they show as found. The project's row
+//!   always shows.
 //! - **A viewport synced** keeps only the pages it shows, and the objects on them.
 //!
 //! Listing walks the rows at most three times (the filter, then the search from the end, then
@@ -147,7 +149,12 @@ impl Filter {
             pages.is_none_or(|pages| page.is_some_and(|page| pages.binary_search(&page).is_ok()))
         };
         match row.target {
-            Target::Project | Target::Collection(_) => true,
+            // What an object holds lists with it ([`Listing::list`]).
+            Target::Project
+            | Target::Collection(_)
+            | Target::Paint { .. }
+            | Target::Mark { .. }
+            | Target::Linked { .. } => true,
             Target::Page(page) => self.kinds.contains(Kinds::PAGES) && on(Some(page)),
             Target::Object(object) => {
                 if !on(transforms::page_of(doc.graph(), object)) {
@@ -214,12 +221,22 @@ impl Listing {
         let searching = !self.needle.is_empty();
         let all = rows.rows();
         self.flags.clear();
+        // Whether the last object passed: what it holds comes right after it.
+        let mut object = true;
         self.flags.extend(all.iter().map(|row| {
-            let passes = filter.passes(doc, row, pages);
-            let found = searching
-                && passes
-                && row.target != Target::Project
-                && name_holds(rows.name(row), &self.needle);
+            let passes = if row.target.part().is_some() {
+                object
+            } else {
+                filter.passes(doc, row, pages)
+            };
+            let named = matches!(
+                row.target,
+                Target::Collection(_) | Target::Object(_) | Target::Page(_)
+            );
+            if matches!(row.target, Target::Object(_)) {
+                object = passes;
+            }
+            let found = searching && passes && named && name_holds(rows.name(row), &self.needle);
             (passes, found)
         }));
         // From the end: a row stays while searching when it or a row below it was found.

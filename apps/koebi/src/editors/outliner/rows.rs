@@ -11,17 +11,25 @@
 //!   collection that holds them both, only there.
 //! - **Many to many:** an object in two collections shows in both, as one object: its rows are
 //!   selected together.
+//! - **What an object holds** comes first under it ([`Target::part`]): the object an instance
+//!   shows (its linked data), then a path object's paints, top first, each stroke with its
+//!   marks; then the objects under it.
 //! - **Keys:** a row's key mixes its parent row's with what it shows, so that folds and the
 //!   selection stay with it while the document changes elsewhere.
 //! - **Built again** only when the document's outline changes
-//!   ([`Document::outline_revision`]); a value that changes (an eye) only works out again which
-//!   rows are hidden and dimmed ([`Rows::restyle`]), without sorting or allocating.
+//!   ([`Document::outline_revision`]: a mark coming or going changes it); a value that changes
+//!   (an eye) only works out again which rows are hidden and dimmed ([`Rows::restyle`]),
+//!   without sorting or allocating.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 
 use core::cmp::Ordering;
 
-use koebi_doc::kinds::{ellipse, group_object, instance_object, polygon, rectangle};
+use koebi_doc::kinds::{
+    ellipse, group_object, instance_object, instanced_fill, pattern_fill, polygon, rectangle,
+    stroke,
+};
+use koebi_doc::session::MarkRef;
 use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops, transforms};
 
 /// What a row shows.
@@ -35,6 +43,47 @@ pub(crate) enum Target {
     Object(NodeId),
     /// A page.
     Page(NodeId),
+    /// One of a path object's paints, a fill or a stroke.
+    Paint {
+        /// The path object.
+        object: NodeId,
+        /// The paint.
+        paint: NodeId,
+    },
+    /// A mark of one of a path object's strokes.
+    Mark {
+        /// The path object.
+        object: NodeId,
+        /// The mark.
+        mark: MarkRef,
+    },
+    /// The object an instance shows: its linked data.
+    Linked {
+        /// The instance.
+        instance: NodeId,
+        /// What it shows.
+        source: NodeId,
+    },
+}
+
+impl Target {
+    /// The object a row of what an object holds belongs to: its paints, its marks, its linked
+    /// data. These rows stand for it: they select it, they list with it.
+    pub(crate) const fn part(self) -> Option<NodeId> {
+        match self {
+            Self::Paint { object, .. } | Self::Mark { object, .. } => Some(object),
+            Self::Linked { instance, .. } => Some(instance),
+            Self::Project | Self::Collection(_) | Self::Object(_) | Self::Page(_) => None,
+        }
+    }
+
+    /// The object the row shows or belongs to ([`Target::part`]).
+    pub(crate) const fn object(self) -> Option<NodeId> {
+        match self {
+            Self::Object(object) => Some(object),
+            _ => self.part(),
+        }
+    }
 }
 
 /// What kind of thing a row shows, for its icon.
@@ -58,12 +107,25 @@ pub(crate) enum Kind {
     Path,
     /// A page.
     Page,
+    /// A solid fill.
+    Fill,
+    /// A pattern fill.
+    PatternFill,
+    /// An instanced fill.
+    InstancedFill,
+    /// A stroke.
+    Stroke,
+    /// A mark: its icon and name are its first object's shape, which its settings hold
+    /// ([`super::items`]).
+    Mark,
+    /// An instance's linked data.
+    Linked,
 }
 
 /// How the line along a row's children looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Guide {
-    /// Plain: what a project, a collection without a color, a group or a page holds.
+    /// Plain: what a project, a collection without a color, a group, a page or a stroke holds.
     Line,
     /// In the color of a collection's tag.
     Tag(ColorTag),
@@ -260,7 +322,11 @@ impl Rows {
                         .is_some_and(|found| !found.visible),
                     false,
                 ),
-                Target::Project | Target::Page(_) => (false, false),
+                Target::Project
+                | Target::Page(_)
+                | Target::Paint { .. }
+                | Target::Mark { .. }
+                | Target::Linked { .. } => (false, false),
             };
             row.hidden = hidden;
             row.dimmed = inside || hidden || hides;
@@ -330,11 +396,42 @@ impl Rows {
             guide,
             &node.name,
         );
+        self.parts(doc, object, depth + 1, key);
         let start = self.below.partition_point(|&(above, _)| above < object);
         let end = self.below.partition_point(|&(above, _)| above <= object);
         for index in start..end {
             let child = self.below[index].1;
             self.object(doc, child, depth + 1, key);
+        }
+    }
+
+    /// The rows of what `object` holds at `depth`, under its row `parent`: the object an
+    /// instance shows, then a path object's paints, top first, each stroke with its marks in
+    /// their order. Their names come from the kinds as the rows show ([`super::items`]), but
+    /// the linked data's, its source's.
+    fn parts(&mut self, doc: &Document, object: NodeId, depth: u16, parent: u64) {
+        let graph = doc.graph();
+        if let Some(source) = ops::source_of(doc, object) {
+            let name = graph.node(source).map_or("", |node| node.name.as_str());
+            let linked = Target::Linked {
+                instance: object,
+                source,
+            };
+            self.push_under(parent, depth, linked, Kind::Linked, Guide::Line, name);
+        }
+        for paint in ops::paints(doc, object).rev() {
+            let kind = paint_kind(doc, paint);
+            let target = Target::Paint { object, paint };
+            let key = self.push_under(parent, depth, target, kind, Guide::Line, "");
+            let marks = ops::stroke_settings(doc, paint).map_or(0, |settings| settings.marks.len());
+            for index in 0..u32::try_from(marks).unwrap_or(u32::MAX) {
+                let mark = MarkRef {
+                    stroke: paint,
+                    index,
+                };
+                let target = Target::Mark { object, mark };
+                self.push_under(key, depth + 1, target, Kind::Mark, Guide::Line, "");
+            }
         }
     }
 
@@ -388,6 +485,9 @@ fn identity(target: Target) -> u64 {
         Target::Collection(id) => (2 << 56) ^ id.0,
         Target::Object(id) => (3 << 56) ^ id.0,
         Target::Page(id) => (4 << 56) ^ id.0,
+        Target::Paint { paint, .. } => (5 << 56) ^ paint.0,
+        Target::Mark { mark, .. } => (6 << 56) ^ u64::from(mark.index),
+        Target::Linked { source, .. } => (7 << 56) ^ source.0,
     }
 }
 
@@ -421,5 +521,15 @@ fn kind_of(doc: &Document, object: NodeId) -> Kind {
         Some(id) if id == ellipse::KIND.id => Kind::Ellipse,
         Some(id) if id == polygon::KIND.id => Kind::Polygon,
         _ => Kind::Path,
+    }
+}
+
+/// The icon of `paint`, by its kind.
+fn paint_kind(doc: &Document, paint: NodeId) -> Kind {
+    match doc.graph().node(paint).map(|node| node.kind().id()) {
+        Some(id) if id == stroke::KIND.id => Kind::Stroke,
+        Some(id) if id == pattern_fill::KIND.id => Kind::PatternFill,
+        Some(id) if id == instanced_fill::KIND.id => Kind::InstancedFill,
+        _ => Kind::Fill,
     }
 }

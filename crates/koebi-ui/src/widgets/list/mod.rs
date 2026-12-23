@@ -11,7 +11,8 @@
 //!   slot and an indentation per level, an icon or a color, a label, and items aligned at the
 //!   end that the [`ListDelegate`] draws.
 //! - **Folding**: a click on the arrow folds or unfolds a row (with Shift, its whole subtree)
-//!   with an animation; a folded row shows how many rows it hides.
+//!   with an animation; a folded row shows how many rows it hides, or what the delegate
+//!   counts of them by kind ([`ListDelegate::summarize_folded`]).
 //! - **Selection**: a click selects a row and makes it active, Ctrl (Command on Apple
 //!   platforms) adds or removes one, Shift selects a range, Alt adds one and leaves the active
 //!   row as it is; a click on the empty space clears the selection. A secondary press selects
@@ -35,6 +36,7 @@ mod interact;
 mod layout;
 mod state;
 mod style;
+mod summary;
 
 #[cfg(test)]
 mod tests;
@@ -49,10 +51,11 @@ use crate::id::WidgetId;
 use crate::ui::Ui;
 use crate::widgets::repeating;
 use crate::widgets::scroll::ScrollAxes;
-pub use drag::{DragSummary, Landing};
+pub use drag::Landing;
 use koebi_icons::IconId;
 pub use state::ListState;
 pub use style::{FoundColors, ListStyle};
+pub use summary::{RowSummary, SummaryPart};
 
 /// A list: its keys apply where the pointer is over it.
 pub const LIST: Context = Context::new("list");
@@ -428,8 +431,16 @@ pub trait ListDelegate {
 
     /// Counts what the rows `dragged` carry by kind into `summary`, for the pill that carries
     /// several (each frame of their drag): by default, the rows by their icons.
-    fn summarize(&mut self, dragged: &[u64], summary: &mut DragSummary) {
+    fn summarize(&mut self, dragged: &[u64], summary: &mut RowSummary) {
         let _ = (dragged, summary);
+    }
+
+    /// Counts what the folded row `item` holds by kind into `summary`, shown after its label
+    /// in place of the number of rows it hides (each frame it shows folded, and as it slides
+    /// dragged alone), whatever [`ListOptions::counts`] says; the kinds past the row's room are
+    /// left out. By default nothing, and the number shows.
+    fn summarize_folded(&mut self, item: &ListItem<'_>, summary: &mut RowSummary) {
+        let _ = (item, summary);
     }
 
     /// Draws the items at the end of `item`'s row (visibility toggles, values), right-aligned

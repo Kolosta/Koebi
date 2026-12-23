@@ -1,6 +1,7 @@
 //! What the choices of the Outliner's context menus do: each acts on the row right-clicked,
 //! with the selected ones of its kind when it is one of them, in one undo step; a collection
-//! added is renamed once its row is built.
+//! added is renamed once its row is built. The linked data's selections act on what the
+//! instance shows alone.
 
 use koebi_doc::file::PreviewZone;
 use koebi_doc::ops::{self, ClearParent, OpError};
@@ -103,6 +104,29 @@ pub(super) fn choose(
             run(session, n_!("Unparent"), |document| {
                 for &child in &children {
                     ops::clear_parent(document, child, ClearParent::KeepTransform)?;
+                }
+                Ok(())
+            });
+        }
+        (Entry::SelectOriginal | Entry::SelectLinked, None, On::Linked(_, source)) => {
+            let mut selection = session.selection().clone();
+            selection.clear();
+            selection.select(source);
+            if entry == Entry::SelectLinked {
+                selection.extend(ops::instances_of(session.document(), source));
+            }
+            if let Err(error) = session.select(owner(editor), selection) {
+                koebi_core::warn!("the outliner's menu could not select: {error:?}");
+            }
+        }
+        (Entry::MakeSingle, None, On::Linked(instance, _)) => {
+            let document = session.document();
+            let instances: Vec<NodeId> = objects(session, instance)
+                .filter(|&instance| ops::can_make_single(document, instance))
+                .collect();
+            run(session, n_!("Make Single"), |document| {
+                for &instance in &instances {
+                    ops::make_single(document, instance)?;
                 }
                 Ok(())
             });

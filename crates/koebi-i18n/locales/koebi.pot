@@ -349,6 +349,45 @@ msgstr ""
 msgid "Deletes every message."
 msgstr ""
 
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Rectangle"
+msgstr ""
+
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Diamond"
+msgstr ""
+
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Triangle"
+msgstr ""
+
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Half Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Line"
+msgstr ""
+
+#: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/viewport/header/line_mark.rs
+msgid "Gap"
+msgstr ""
+
 #: apps/koebi/src/editors/mod.rs
 msgid "Gallery"
 msgstr ""
@@ -507,6 +546,10 @@ msgid "Unparent"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+msgid "Make Single"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Resize page"
 msgstr ""
@@ -552,6 +595,25 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu.rs
 msgid "Page"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgctxt "linked data"
+msgid "Select Original"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgctxt "linked data"
+msgid "Select Linked"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgctxt "linked data"
+msgid "Make Single"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Linked Data"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu.rs
@@ -681,6 +743,28 @@ msgstr ""
 msgid ""
 "Unfolds what holds the active object's row and scrolls it to "
 "the middle of the outliner."
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Pattern Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Instanced Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Empty Mark"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/sync.rs
@@ -862,22 +946,8 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/tools/shape.rs
-msgid "Rectangle"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/shape.rs
 msgid "Ellipse"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/tools/shape.rs
-msgid "Triangle"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
@@ -976,21 +1046,11 @@ msgid "Line Marks"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Circle"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
 msgid "Places a disc on the line."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 msgid "Places a rectangle across the line, bending with it."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Diamond"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
@@ -1002,26 +1062,11 @@ msgid "Places a triangle standing on the line."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Half Circle"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
 msgid "Places a half disc, its flat side on the line."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Line"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
 msgid "Places a bar standing out from the line."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/line_mark.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Gap"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
@@ -1050,14 +1095,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Set stroke"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Fill"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Stroke"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/paint.rs

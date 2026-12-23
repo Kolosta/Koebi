@@ -183,31 +183,34 @@ fn delete_waits_for_a_selection_and_for_another_editor_s_gesture() {
 }
 
 #[test]
-fn another_document_shows_with_nothing_folded() {
+fn another_document_shows_as_first_met() {
     let sample = sample();
-    let tree = sample.tree;
+    let (back, tree) = (Target::Collection(sample.back), Target::Object(sample.tree));
     let mut harness = Harness::new(sample.document);
-    let folded = harness.key(Target::Object(tree));
+    let (folded, unfolded) = (harness.key(back), harness.key(tree));
     harness.view.list.set_folded(folded, true);
-    harness.frame();
-    // The same document opened again: its ids, and its rows' keys, are the same.
+    harness.unfold(tree);
+    // The same document opened again: its ids, and its rows' keys, are the same; the folds
+    // asked of the other mean nothing, and its objects start folded again.
     harness.session.replace(super::sample().document);
     harness.generation += 1;
     harness.frame();
-    assert_eq!(harness.key(Target::Object(tree)), folded);
+    assert_eq!(harness.key(back), folded);
     assert!(!harness.view.list.is_folded(folded));
+    assert!(harness.view.list.is_folded(unfolded));
 }
 
 #[test]
 fn show_active_scrolls_the_active_row_to_the_middle() {
     let sample = sample();
     let leaf = sample.leaf;
-    // 16 rows of 20 in 120: Leaf, the tenth, 180 down, has its middle 130 below the top shown.
+    // Rows of 20 in 120: Leaf, the eleventh once Tree unfolds (under Tree's fill), 200 down,
+    // has its middle 150 below the top shown.
     let mut harness = Harness::sized(sample.document, 120.0);
     let row = harness.styles.list.row_height;
     harness.select_elsewhere(&[leaf]);
     harness.trigger(&SHOW_ACTIVE);
     harness.frame();
-    let middle = row * 9.5 - 60.0;
+    let middle = row * 10.5 - 60.0;
     assert_eq!(harness.view.list.scroll().offset().y, middle);
 }
