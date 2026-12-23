@@ -12,7 +12,7 @@ use core::time::Duration;
 use koebi_core::Vec2;
 
 use super::state::ListState;
-use super::{DropPlace, ListDelegate, ListItem, ListOptions, ListStyle, Metrics};
+use super::{DropPlace, ItemMark, ListDelegate, ListItem, ListOptions, ListStyle, Metrics};
 
 /// A row as laid out.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -67,6 +67,8 @@ pub(super) enum Preview {
     Line { y: f32, depth: u16 },
     /// The row whose top is at `top`, highlighted: the rows go into it.
     Into { top: f32 },
+    /// The preview of the row whose top is at `top`, highlighted: the rows go onto it.
+    Onto { top: f32 },
 }
 
 /// The index after the subtree of the item at `index`: the next item that is not deeper.
@@ -334,6 +336,24 @@ impl ListState {
         };
         let row = self.rows[position];
         let item = &items[row.item];
+        // Onto the row's preview first, while the pointer lies over it in the middle half of
+        // the row: its edges stay between rows.
+        let middle = (0.25..0.75).contains(&fraction);
+        if under.is_some() && middle && matches!(item.mark, ItemMark::Preview(_)) {
+            let depth = if options.tree { item.depth } else { 0 };
+            let left = (f32::from(depth) + 1.0) * metrics.indent;
+            let onto = DropPlace::OnPreview(item.id);
+            if (left..left + metrics.preview).contains(&at.x)
+                && let Some(resolved) = self.resolve(items, delegate, onto)
+            {
+                let preview = if resolved == onto {
+                    Some(Preview::Onto { top: row.top })
+                } else {
+                    self.preview_of(items, resolved, metrics)
+                };
+                return Some((resolved, preview));
+            }
+        }
         let before = (
             DropPlace::Before(item.id),
             Preview::Line {
@@ -378,7 +398,7 @@ impl ListState {
         place: DropPlace,
         metrics: Metrics,
     ) -> Option<Preview> {
-        let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+        let id = place.row();
         let position = self
             .rows
             .iter()
@@ -388,6 +408,7 @@ impl ListState {
         Some(match place {
             DropPlace::Before(_) => Preview::Line { y: row.top, depth },
             DropPlace::Into(_) => Preview::Into { top: row.top },
+            DropPlace::OnPreview(_) => Preview::Onto { top: row.top },
             DropPlace::After(_) => {
                 // Below the last row of its subtree that shows.
                 let end = subtree_end(items, row.item);
@@ -452,7 +473,7 @@ impl ListState {
         place: DropPlace,
     ) -> Option<DropPlace> {
         let inside = |place: DropPlace| {
-            let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+            let id = place.row();
             items
                 .iter()
                 .position(|item| item.id == id)

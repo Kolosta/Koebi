@@ -9,6 +9,7 @@
 
 mod copies;
 mod instances;
+mod masks;
 mod stacks;
 
 use std::sync::Arc;
@@ -38,8 +39,12 @@ pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
 pub use instances::{can_make_single, instances_of, make_single, source_of};
+pub use masks::{
+    Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
+    set_clip_to_first, use_as_mask,
+};
 pub use stacks::{
-    StackPlace, content_of, entry_of, is_stack, layers, move_to_stack, stack_in, stacks_feeding,
+    StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
 };
 
 /// Why an operation did not apply. The document is unchanged.
@@ -1426,7 +1431,8 @@ pub fn move_in_stack(doc: &mut Document, object: NodeId, position: usize) -> Res
 }
 
 /// Groups `objects` into a new group object; returns the group. Those a group among them holds
-/// go with it. The group takes the place of the topmost of the others in its stack; those of
+/// go with it, and so do the masks one among them holds; the other masks are released first
+/// ([`release`]). The group takes the place of the topmost of the others in its stack; those of
 /// other stacks leave theirs for it. They keep their order, how they composite and their places
 /// in the world; those with a parent of their own follow it still. The group's origin is the
 /// center of what they show ([`Evaluator::bounds`]), or the middle of their origins when they
@@ -1439,6 +1445,17 @@ pub fn move_in_stack(doc: &mut Document, object: NodeId, position: usize) -> Res
 /// under one of them (the group it would go in parented to one), and nothing changed; or when
 /// an edit fails.
 pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> {
+    if !masks::has_strays(doc, objects) {
+        return group_layers(doc, objects);
+    }
+    transaction(doc, "Group", |doc| {
+        masks::release_masks(doc, objects)?;
+        group_layers(doc, objects)
+    })
+}
+
+/// [`group`], once the masks none of the others holds are released.
+fn group_layers(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> {
     let members = Member::gather(doc, objects)?;
     let top = members
         .last()
@@ -1536,7 +1553,7 @@ impl Member {
         let pages: Vec<NodeId> = pages(doc).collect();
         let mut members = Vec::with_capacity(asked.len());
         for &object in &asked {
-            if transforms::groups(graph, object).any(|group| asked.contains(&group)) {
+            if transforms::holders(graph, object).any(|group| asked.contains(&group)) {
                 continue;
             }
             let (entered, _) = stack_entry(doc, object)?;
@@ -1568,7 +1585,7 @@ impl Member {
 /// first.
 fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Vec<usize> {
     let mut places: Vec<usize> = core::iter::once(object)
-        .chain(transforms::groups(graph, object))
+        .chain(transforms::holders(graph, object))
         .filter_map(|held| {
             let sockets = placement(graph, held)?;
             graph
@@ -2096,16 +2113,15 @@ fn bake(
     } else {
         Vec::new()
     };
+    // What it holds follows it, but those with a parent of their own: a group's members, what
+    // an object clips, its masks.
+    dependents.extend(graph.nodes().map(crate::Node::id).filter(|&node| {
+        transforms::parent(graph, node).is_none() && transforms::holder(graph, node) == Some(object)
+    }));
     let mut unkept = Unkept::default();
     if is_kind(graph, object, path_object::KIND.id) {
         bake_geometry(doc, object, baked)?;
         unkept = follow_paints(doc, object, baked)?;
-    } else {
-        // The members that follow it: those with no parent of their own.
-        dependents.extend(graph.nodes().map(crate::Node::id).filter(|&node| {
-            transforms::parent(graph, node).is_none()
-                && transforms::group_of(graph, node) == Some(object)
-        }));
     }
     for dependent in dependents {
         let inverse = transforms::parent_inverse(doc.graph(), dependent);
@@ -2420,12 +2436,10 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         for child in transforms::children(doc.graph(), object) {
             clear_parent(doc, child, ClearParent::KeepTransform)?;
         }
-        // A group's members go with it.
-        if is_kind(doc.graph(), object, group_object::KIND.id) {
-            for member in objects(doc.graph()) {
-                if transforms::group_of(doc.graph(), member) == Some(object) {
-                    delete(doc, member)?;
-                }
+        // What it holds goes with it: a group's members, what an object clips, its masks.
+        for member in objects(doc.graph()) {
+            if transforms::holder(doc.graph(), member) == Some(object) {
+                delete(doc, member)?;
             }
         }
         // The object, and every node whose outputs only feed what goes: its own upstream,
@@ -2433,6 +2447,15 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         // second goes. Objects stay, but those kept aside in no page to feed others.
         let graph = doc.graph();
         let mut doomed = std::collections::BTreeSet::from([object]);
+        // Masking, its coverages go too; a clip stack it leaves empty goes after it.
+        let layer = placement(graph, object).map(|sockets| SocketRef::new(object, sockets.layer));
+        let coverages = layer.into_iter().flat_map(|layer| graph.links_from(layer));
+        doomed.extend(
+            coverages
+                .map(|link| link.to.node)
+                .filter(|&node| transforms::masked(graph, node).is_some()),
+        );
+        let left = transforms::stack_of(graph, object);
         let mut next = vec![object];
         while let Some(node) = next.pop() {
             let sources = graph.links_of(node).filter(|link| link.to.node == node);
@@ -2473,7 +2496,7 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         for node in doomed {
             doc.apply(Edit::RemoveNode(node))?;
         }
-        Ok(())
+        masks::drop_emptied(doc, left)
     })
 }
 
@@ -2561,7 +2584,7 @@ pub fn delete_collection_hierarchy(doc: &mut Document, id: CollectionId) -> Resu
     for &member in outside.flat_map(|c| c.members.iter()) {
         let mut next = Some(member);
         while let Some(object) = next.filter(|&object| kept.insert(object)) {
-            next = transforms::group_of(graph, object);
+            next = transforms::holder(graph, object);
         }
     }
     // The collections inside it and itself, the deepest first: each goes once it holds no

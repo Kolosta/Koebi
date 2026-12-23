@@ -40,7 +40,11 @@ use crate::{Graph, kinds};
 /// - **3:** objects' settings may lock their location, rotation and scale (`lock-location`,
 ///   `lock-rotation`, `lock-scale`, each written only when set). An object of an older format
 ///   has none: nothing is locked, which is what it meant: no migration.
-pub(super) const GRAPH_FORMAT: u64 = 3;
+/// - **4:** objects have a `Masks` input, path and instance objects a `Clipped` input, groups a
+///   `Clip` input (ADR 0028, *Masks and clips*). An object of an older format lacks them and
+///   takes their initial values, nothing clipped or masked, which is what it meant: no
+///   migration.
+pub(super) const GRAPH_FORMAT: u64 = 4;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -53,7 +57,7 @@ pub(super) struct Migration {
     pub(super) apply: fn(&Record<'_>) -> RecordWriter,
 }
 
-/// Every migration, in format order. None yet: format 2 only added inputs.
+/// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by

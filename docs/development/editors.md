@@ -48,9 +48,16 @@ built again only when the document changes (its revision):
   a view of the graph's stacks and nothing besides (ADR 0028). Each page, in the document's
   order, holds the layers of its stack (the Merge linked into its content) top first, as they
   enter the Merge's Layers input; a group holds its own stack's the same way. Parenting does
-  not structure this view, the stacks do. A node entering a stack that is no object shows as
-  it is: a Merge as a stack of its own with its layers under it, another node as a layer,
-  named as the node is. A layer's row is keyed by the link it enters by, which a move keeps:
+  not structure this view, the stacks do. Under an object comes what it holds, top first as it
+  draws: its masks, in the order they apply, badged as masks (a rectangle with a hole); then
+  what it draws over itself: a group's stack, or what a path or an instance clips (its clip
+  stack), top first, badged as clipped (a frame with a quarter disk), as are the layers above
+  the first child of a group clipping to it; then what it draws itself (its linked data, its
+  paints). The badge lies between the row's preview and its label, in the label's color. A
+  node entering a stack that is no object shows as it is: a Merge as a stack of its own with
+  its layers under it, another node as a layer, named as the node is; a mask through another
+  node than an object's layer, as that node. A layer's row is keyed by the link it enters by
+  (a mask's, the link into what it masks), which a move keeps:
   its fold and selection follow it between stacks. A node met again (linked twice into a
   stack, held by two, or inside itself through a link kept invalid) shows its row each time,
   what it holds only the first: the rows stay as many as the links.
@@ -114,8 +121,11 @@ built again only when the document changes (its revision):
   kind of menu opens over the item it chose last, never over another kind's. In Layers mode,
   an object's menu (and its paints' and marks') holds *Select*, *Deselect*, *Group*,
   *Ungroup*, *Blend Mode ▸* (how it composites in its stack, its Merge entry; every selected
-  object when it is one, those blended so already left out of the step), *Rename*,
-  *Duplicate*, *Delete*; a layer that is no object's, *Rename*; pages and linked data open
+  object when it is one, those blended so already left out of the step), *Release* (the
+  objects clipped or masking out, each back in the stack of what held it, just above it;
+  *Release Layers* in the history), *Clip to First Child* (checked as the group right-clicked
+  is, every selected group made the other way), *Rename*, *Duplicate*, *Delete*; a layer that
+  is no object's, *Rename*; pages and linked data open
   their usual menus; the empty space opens none.
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
   in one step, what a collection holds moving up to its parent; keypad . unfolds what holds the active
@@ -136,16 +146,24 @@ built again only when the document changes (its revision):
   collections, shapes, groups and instances, an object once.
 - **Dragging** (Layers mode, [`stacks.rs`](../../apps/koebi/src/editors/outliner/stacks.rs)):
   objects drag, and move as Affinity's layers do through `ops::move_to_stack`, which only
-  relinks the Merges' inputs. At a row's edges they go into the stack that row lies in, above
-  or below it: their own, another group's, another page's. On the middle of a page's, a
-  group's or a stack's row, they go on top of its stack; on another row's middle, nowhere
-  (clips and masks come there). Beside what an object holds, they go below the object. They
-  keep their links (ids and entries: blend mode, opacity, visibility), their order as their
-  rows show and their places in the world; a group carries what it holds and never goes
-  inside itself. Where the move would loop is refused before the drop, as the move refuses it:
-  into a stack one of them draws from (an instance into what it shows), or under itself (into
-  a group parented to it). A drop that leaves every layer where it lies takes no step: a row
-  dragged back to where it lay goes home. Each drop is one undo step (*Move in Stack*). What
+  relinks the Merges' inputs. At a row's edges (its top and bottom quarters) they go into the
+  stack that row lies in, above or below it: their own, another group's, another page's, what
+  another object clips; masks among them are released first. On the middle of a page's, a
+  group's or a stack's row, they go on top of its stack; on the middle of another object's,
+  they clip inside it, on top of what it clips (`ops::clip_inside`, *Clip Inside*). Onto an
+  object's preview, in the middle half of its row, they mask it, after its masks
+  (`ops::use_as_mask`, *Use as Mask*): only the preview's well takes the drop's fill
+  (`DropPlace::OnPreview`); at the edges of a mask's row too, onto what it masks (masks
+  multiply: their order changes nothing). Beside what an object holds, they go below the
+  object; on its middle, nowhere. They keep their links (ids and entries: blend mode, opacity,
+  visibility), their order as their rows show and their places in the world; an object
+  carries what it holds (a group its stack, another what it clips, both their masks) and never
+  goes inside itself. Where the drop would loop is refused before it, as the operations refuse
+  it (`ops::feeding`): into a stack one of them draws from (an instance into what it shows),
+  inside or onto an object one of them draws from (what it holds, its parent), or under itself
+  (into a group parented to it). A drop that leaves every layer where it lies takes no step: a
+  row dragged back to where it lay goes home, and so do masks dropped onto what they mask
+  already. Each drop is one undo step (*Move in Stack*, *Clip Inside*, *Use as Mask*). What
   the rows dragged move is worked out once a drag (the list's delegate keeps it); where they
   go, asked every frame, allocates nothing, which a test counts.
 - **The top bar**: the mode (a dropdown showing its icon: *Collections* or *Layers*, per

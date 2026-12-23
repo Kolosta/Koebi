@@ -31,12 +31,14 @@ fn fade(color: Color, opacity: f32) -> Color {
     color.with_alpha(color.a * opacity)
 }
 
-/// Where a row lies: its position among the rows, its rectangle, and the top of the content.
+/// Where a row lies: its position among the rows, its rectangle, and the top of the content;
+/// whether the rows dragged go onto its preview.
 #[derive(Clone, Copy)]
 struct RowPlace {
     position: usize,
     rect: Rect,
     origin: f32,
+    onto: bool,
 }
 
 /// The line between rows at `y` from the top of a list's content scrolled to `origin`,
@@ -111,6 +113,11 @@ impl Ui<'_> {
             .and_then(|drag| drag.target);
         let into = match target {
             Some((DropPlace::Into(id), Some(Preview::Into { top }))) => Some((id, top)),
+            _ => None,
+        };
+        // Or the row whose preview they go onto.
+        let onto = match target {
+            Some((DropPlace::OnPreview(id), Some(Preview::Onto { .. }))) => Some(id),
             _ => None,
         };
         // The look of each ancestor's line, for the row being drawn: the last row seen at a
@@ -202,6 +209,7 @@ impl Ui<'_> {
                 position,
                 rect,
                 origin: origin.y,
+                onto: !row.leaving && onto == Some(item.id),
             };
             if cut < bottom {
                 // A row of an animating fold: cut at the fold's edge.
@@ -286,6 +294,7 @@ impl Ui<'_> {
             position,
             rect,
             origin,
+            onto,
         } = place;
         let styles = self.styles();
         let style = styles.list;
@@ -373,7 +382,7 @@ impl Ui<'_> {
                 1.0
             };
         let ink = fade(style.label, opacity);
-        x = self.list_mark(item, delegate, x, rect, opacity);
+        x = self.list_mark(item, delegate, (x, onto), rect, opacity);
 
         // Clear of the scrollbar, which lies over the rows and takes the pointer there.
         let end = rect.max.x - style.padding.max(styles.scroll.margin);
@@ -489,12 +498,40 @@ impl Ui<'_> {
     }
 
     /// The mark before `item`'s label (an icon, a color, a preview `delegate` gives) at `x` in
-    /// the row `rect`, at `opacity`; returns where the label starts.
+    /// the row `rect`, at `opacity`, then its badge; returns where the label starts. A preview
+    /// dragged rows would go onto (`targeted`) stands out.
     pub(super) fn list_mark(
         &mut self,
         item: &ListItem<'_>,
         delegate: &mut impl ListDelegate,
-        x: f32,
+        (x, targeted): (f32, bool),
+        rect: Rect,
+        opacity: f32,
+    ) -> f32 {
+        let after = self.list_mark_alone(item, delegate, (x, targeted), rect, opacity);
+        let Some(badge) = item.badge else {
+            return after;
+        };
+        let styles = self.styles();
+        let icon_size = styles.icon.size;
+        let slot = Rect::from_min_max(
+            Vec2::new(after, rect.min.y),
+            Vec2::new(after + icon_size, rect.max.y),
+        );
+        self.icon(
+            icon_bounds(slot, icon_size),
+            badge,
+            fade(styles.list.label, opacity),
+        );
+        after + icon_size + styles.list.gap
+    }
+
+    /// The mark before `item`'s label, as [`Ui::list_mark`] draws it, without its badge.
+    fn list_mark_alone(
+        &mut self,
+        item: &ListItem<'_>,
+        delegate: &mut impl ListDelegate,
+        (x, targeted): (f32, bool),
         rect: Rect,
         opacity: f32,
     ) -> f32 {
@@ -513,6 +550,23 @@ impl Ui<'_> {
                     Vec2::new(x, rect.center().y - side * 0.5),
                     Vec2::splat(side),
                 ));
+                if targeted {
+                    // The drop's fill around the well, as the row's highlight would be.
+                    let around = Rect::from_min_max(
+                        Vec2::new(
+                            well.min.x - style.preview_inset,
+                            rect.min.y + style.highlight_margin_vertical,
+                        ),
+                        Vec2::new(
+                            well.max.x + style.preview_inset,
+                            rect.max.y - style.highlight_margin_vertical,
+                        ),
+                    );
+                    self.scene.push_rect(
+                        &RectPrimitive::new(around, style.drop_target)
+                            .with_corner_radius(style.highlight_radius),
+                    );
+                }
                 self.list_preview(item, delegate, well, icon, opacity);
                 return x + side + style.gap;
             }

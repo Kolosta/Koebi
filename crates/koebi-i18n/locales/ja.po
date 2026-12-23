@@ -672,6 +672,15 @@ msgid "Blend Mode"
 msgstr "描画モード"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+msgid "Release Layers"
+msgstr "レイヤーを解除"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Clip to First Child"
+msgstr "最初の子でクリップ"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Resize page"
 msgstr "ページのサイズを変更"
@@ -733,6 +742,11 @@ msgstr "リンクを選択"
 msgctxt "linked data"
 msgid "Make Single"
 msgstr "シングルユーザー化"
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgctxt "held layer"
+msgid "Release"
+msgstr "解除"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Linked Data"
@@ -882,6 +896,14 @@ msgstr "各ページのレイヤースタックを上から順に表示し、グ
 #: apps/koebi/src/editors/outliner/stacks.rs
 msgid "Move in Stack"
 msgstr "スタック内で移動"
+
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Clip Inside"
+msgstr "内側にクリップ"
+
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Use as Mask"
+msgstr "マスクとして使用"
 
 #: apps/koebi/src/editors/outliner/sync.rs
 msgid "Cancel the sync"

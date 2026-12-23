@@ -228,22 +228,24 @@ impl ListState {
     /// The item before which a row dropped at `place` shows, when the rows show it: none
     /// inside a folded row or one out of sight.
     fn gap_before(&self, items: &[ListItem<'_>], place: DropPlace) -> Option<usize> {
-        let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+        let id = place.row();
         let row = self.rows.iter().find(|row| row.id == id && !row.leaving)?;
         match place {
             DropPlace::Before(_) => Some(row.item),
-            DropPlace::Into(_) if self.folded.contains(&id) => None,
-            DropPlace::After(_) | DropPlace::Into(_) => Some(subtree_end(items, row.item)),
+            DropPlace::Into(_) | DropPlace::OnPreview(_) if self.folded.contains(&id) => None,
+            DropPlace::After(_) | DropPlace::Into(_) | DropPlace::OnPreview(_) => {
+                Some(subtree_end(items, row.item))
+            }
         }
     }
 }
 
 /// The level a row dropped at `place` takes.
 fn depth_at(items: &[ListItem<'_>], place: DropPlace) -> Option<u16> {
-    let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+    let id = place.row();
     let depth = items.iter().find(|item| item.id == id)?.depth;
     Some(match place {
-        DropPlace::Into(_) => depth.saturating_add(1),
+        DropPlace::Into(_) | DropPlace::OnPreview(_) => depth.saturating_add(1),
         DropPlace::Before(_) | DropPlace::After(_) => depth,
     })
 }
@@ -306,7 +308,7 @@ impl Ui<'_> {
         );
         let depth = state.drag_depth.unwrap_or(item.depth);
         let mut x = metrics.start + f32::from(depth) * metrics.indent + metrics.indent;
-        x = self.list_mark(item, delegate, x, rect, 1.0);
+        x = self.list_mark(item, delegate, (x, false), rect, 1.0);
         let carried = end - start - 1;
         let mut summary = RowSummary::default();
         if carried > 0 {

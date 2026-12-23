@@ -2,9 +2,10 @@
 //! between frames otherwise: in Collections mode in [`collections`], in Layers mode in
 //! [`layers`].
 //!
-//! - **What an object holds** comes first under it ([`Target::part`]): the object an instance
-//!   shows (its linked data), then a path object's paints, top first, each stroke with its
-//!   marks; then what lies under it.
+//! - **What an object holds** comes under it ([`Target::part`]): the object an instance shows
+//!   (its linked data), then a path object's paints, top first, each stroke with its marks. In
+//!   Collections mode they come first, then what lies under it; in Layers mode, after its masks
+//!   and what it clips.
 //! - **Keys:** a row's key mixes its parent row's with what it shows (in Layers mode, the link
 //!   it enters its stack by), so that folds and the selection stay with it while the document
 //!   changes elsewhere.
@@ -149,6 +150,16 @@ pub(crate) enum Kind {
     Layer,
 }
 
+/// What a row's object is to the row it lies under, its badge (Layers mode).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Badge {
+    /// Clipped inside it: in its clip stack, or above the first child of a group clipping to
+    /// it.
+    Clipped,
+    /// One of its masks.
+    Mask,
+}
+
 /// How the line along a row's children looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Guide {
@@ -174,14 +185,17 @@ pub(crate) struct Row {
     pub(crate) kind: Kind,
     /// The line along its children.
     pub(crate) guide: Guide,
+    /// What its object is to the row it lies under, in Layers mode.
+    pub(crate) badge: Option<Badge>,
     /// Whether what it shows is hidden by its own eye (an eye a link drives hides nothing
     /// here: what the link gives is known once the document is evaluated).
     pub(crate) hidden: bool,
     /// Whether it shows dimmed: hidden, by its eye or a collection, or inside what is.
     pub(crate) dimmed: bool,
     /// Where the row of what it lies in lies, what a drop beside it goes into: in Collections
-    /// mode, its collection's or the project's (0); in Layers mode, the row of the page, the
-    /// group or the stack whose stack holds it (0 for a page).
+    /// mode, its collection's or the project's (0); in Layers mode, the row it lies under,
+    /// which holds it: the page, the group, the stack or the object whose stack holds it, the
+    /// object it masks, the object whose paint or mark it is (0 for a page).
     pub(crate) container: u32,
     /// Where its name lies in the names of the rows.
     name: (u32, u32),
@@ -269,16 +283,13 @@ impl Rows {
             Layout::Objects => self.collections(doc, false),
             Layout::Layers => self.layers(doc),
         }
-        // What each row lies in: the nearest collection or project above it, or the nearest
-        // row holding a stack.
+        // What each row lies in: the nearest collection or project above it, or the row it
+        // lies under.
         let holds = |row: &Row| match layout {
             Layout::Collections | Layout::Objects => {
                 matches!(row.target, Target::Project | Target::Collection(_))
             }
-            Layout::Layers => {
-                matches!(row.target, Target::Page(_))
-                    || matches!(row.kind, Kind::Group | Kind::Stack)
-            }
+            Layout::Layers => true,
         };
         let mut containers = core::mem::take(&mut self.containers);
         containers.clear();
@@ -406,6 +417,7 @@ impl Rows {
             target,
             kind,
             guide,
+            badge: None,
             hidden: false,
             dimmed: false,
             container: 0,

@@ -673,6 +673,15 @@ msgid "Blend Mode"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+msgid "Release Layers"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Clip to First Child"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Resize page"
 msgstr ""
@@ -733,6 +742,11 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Make Single"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgctxt "held layer"
+msgid "Release"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
@@ -882,6 +896,14 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/stacks.rs
 msgid "Move in Stack"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Clip Inside"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Use as Mask"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/sync.rs

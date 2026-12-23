@@ -10,7 +10,7 @@ use koebi_i18n::n_;
 use koebi_workspace::EditorId;
 
 use super::super::{View, edit, owner};
-use super::{Entry, On, TAGS, collections, objects, page_of};
+use super::{Entry, On, TAGS, collections, is_group, objects, page_of};
 use crate::editors::blend_modes::BLENDS;
 use crate::editors::viewport::Chosen;
 use crate::editors::viewport::pages::SIZES;
@@ -148,6 +148,26 @@ pub(super) fn choose(
             run(session, n_!("Blend Mode"), |document| {
                 for &target in &targets {
                     ops::set_blend(document, target, mode)?;
+                }
+                Ok(())
+            });
+        }
+        (Entry::Release, None, On::Layer(object, _)) => {
+            let targets: Vec<NodeId> = objects(session, object).collect();
+            run(session, n_!("Release Layers"), |document| {
+                ops::release(document, &targets)
+            });
+        }
+        (Entry::ClipToFirst, None, On::Layer(object, _)) => {
+            // As the row right-clicked shows, made the other way for every group.
+            let document = session.document();
+            let clip = !ops::clips_to_first(document, object);
+            let groups: Vec<NodeId> = objects(session, object)
+                .filter(|&group| is_group(document, group))
+                .collect();
+            run(session, n_!("Clip to First Child"), |document| {
+                for &group in &groups {
+                    ops::set_clip_to_first(document, group, clip)?;
                 }
                 Ok(())
             });
