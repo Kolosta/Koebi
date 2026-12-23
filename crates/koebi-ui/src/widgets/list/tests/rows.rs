@@ -1,6 +1,6 @@
 //! Tests of what lists do for rows that show something of their own (the Outliner): Alt,
 //! secondary presses that leave the selection, the row a click reports, renaming, dimmed rows,
-//! dots, centering.
+//! found rows, dots, centering.
 
 use super::*;
 
@@ -151,4 +151,23 @@ fn dots_lie_in_a_column_before_the_rows() {
     harness.input.primary_button(true, shifted);
     harness.frame();
     assert!(harness.list.is_folded(1));
+}
+
+#[test]
+fn a_found_row_lies_on_the_search_background_in_every_state() {
+    let mut harness = Harness::new(ListOptions::TREE);
+    harness.frame();
+    let plain = harness.scene.rect_count();
+    // Neither selected nor under the pointer, a found row has a background of its own.
+    harness.items[1] = harness.items[1].with_found(true);
+    harness.frame();
+    assert_eq!(harness.scene.rect_count(), plain + 1);
+    // Selected, it has one background, in the search's selected color, as any selected row has.
+    harness.items[1] = harness.items[1].with_found(false);
+    harness.list.set_selected(2, true);
+    harness.frame();
+    let selected = harness.scene.rect_count();
+    harness.items[1] = harness.items[1].with_found(true);
+    harness.frame();
+    assert_eq!(harness.scene.rect_count(), selected);
 }

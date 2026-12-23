@@ -411,7 +411,9 @@ One component draws every list of the application (outliner, layers, color usage
 - **Dimmed rows and dots**: `ListItem::with_dimmed` fades a row's label, icon and count
   (`list-row.dimmed.opacity`), for what is hidden. With `ListOptions::dots`, a column before
   the rows (`list-row.dot.slot`) holds a dot on the rows `ListItem::with_dot` marks
-  (`list-row.dot.*`): the Outliner's active object.
+  (`list-row.dot.*`): the Outliner's active object. `ListItem::with_found` marks a row a
+  search found: its background in every state and its label take `ListStyle::found`
+  (`outliner.row.search.*`).
 - **Drag and drop**: past `semantic.input.drag-threshold`, a press drags its row, or the
   topmost rows of the selection when the row was selected; the selection itself does not
   change. Where the pointer is in a row picks before it (top quarter), into it (middle half)

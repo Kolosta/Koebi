@@ -147,7 +147,14 @@ impl Ui<'_> {
             let selectable = options.selection != ListSelection::None;
             let active = selectable && state.active == Some(item.id);
             let selected = selectable && state.is_selected(item.id);
+            let found = &style.found;
             let highlight = match (active, selected, hovered) {
+                (true, _, false) if item.found => Some(found.active),
+                (true, _, true) if item.found => Some(found.active_hover),
+                (false, true, false) if item.found => Some(found.selected),
+                (false, true, true) if item.found => Some(found.selected_hover),
+                (false, false, true) if item.found => Some(found.hover),
+                (false, false, false) if item.found => Some(found.background),
                 (true, _, false) => Some(style.active),
                 (true, _, true) => Some(style.active_hover),
                 (false, true, false) => Some(style.selected),
@@ -413,11 +420,17 @@ impl Ui<'_> {
                 0.0
             })
         .max(0.0);
+        // A found row's label in the search's color; its icon keeps its own.
+        let text = if item.found {
+            fade(style.found.label, opacity)
+        } else {
+            ink
+        };
         let drawn = self.label(
             item.label,
             Rect::from_min_max(Vec2::new(x, rect.min.y), Vec2::new(x + room, rect.max.y)),
             &styles.text.label,
-            ink,
+            text,
             Align::Start,
         );
         if let Some(count) = count {
