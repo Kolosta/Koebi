@@ -486,6 +486,8 @@ impl Styles {
             &mut list.gap,
             &mut list.highlight_margin_vertical,
             &mut list.highlight_margin_horizontal,
+            &mut list.preview_inset,
+            &mut list.preview_padding,
         ]);
         let menu = &mut self.menu;
         snap(&mut [

@@ -104,6 +104,10 @@ koebi_design::tokens! {
     /// Outliner: color of a collection tagged brown.
     OUTLINER_COLLECTION_BROWN = "outliner.collection.brown": Color ->
         semantic::TEXT_COLOR_BROWN_DEFAULT;
+    /// Outliner: height of a row in Layers mode, about 2.4 list rows: room for the preview of
+    /// what it stands for.
+    OUTLINER_LAYERS_ROW_HEIGHT_DEFAULT = "outliner.layers.row-height.default": Dimension =
+        px(48.0), range(20.0, 128.0);
     /// Outliner: widest the search field of the top bar grows, filling the bar up to it.
     OUTLINER_SEARCH_WIDTH_MAX = "outliner.search.width.max": Dimension =
         px(240.0), range(80.0, 1200.0);

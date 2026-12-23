@@ -746,3 +746,60 @@ fn a_texture_region_copies_into_a_larger_texture() {
     );
     gpu.assert_no_validation_errors();
 }
+
+#[test]
+fn a_texture_region_copies_into_another_place_of_another_texture() {
+    let Some(gpu) = gpu_or_skip("a_texture_region_copies_into_another_place_of_another_texture")
+    else {
+        return;
+    };
+    // A picture drawn apart, put into a cell of an atlas: the rest of the atlas stays.
+    let picture = texture(&gpu.device, Extent::new(4, 2), TextureFormat::R8Unorm);
+    upload_whole(&gpu, &picture, &[1, 2, 3, 4, 5, 6, 7, 8]);
+    let atlas = texture(&gpu.device, Extent::new(4, 4), TextureFormat::R8Unorm);
+    gpu.device
+        .submit_and_wait(|encoder| {
+            encoder.texture_barrier(
+                &picture,
+                TextureState::ShaderRead,
+                TextureState::TransferSrc,
+            );
+            encoder.texture_barrier(&atlas, TextureState::Undefined, TextureState::TransferDst);
+            encoder.clear_texture(&atlas, [0.0; 4])?;
+            encoder.texture_barrier(&atlas, TextureState::TransferDst, TextureState::TransferDst);
+            // Its right half, into the atlas's bottom-left corner and, apart from it, its
+            // top-right one.
+            let half = TextureRegion::new(2, 0, 2, 2);
+            encoder.copy_texture_region_to_texture(&picture, &atlas, half, [0, 2])?;
+            let cell = TextureRegion::new(0, 0, 1, 1);
+            encoder.copy_texture_region_to_texture(&picture, &atlas, cell, [3, 0])?;
+            // Landing past the atlas's edge, or copying a texture into itself, is refused.
+            for (region, to) in [(half, [3, 2]), (half, [0, 3]), (cell, [u32::MAX, 0])] {
+                assert!(
+                    encoder
+                        .copy_texture_region_to_texture(&picture, &atlas, region, to)
+                        .is_err(),
+                    "{region:?} at {to:?}"
+                );
+            }
+            assert!(
+                encoder
+                    .copy_texture_region_to_texture(&atlas, &atlas, cell, [1, 1])
+                    .is_err()
+            );
+            encoder.texture_barrier(&atlas, TextureState::TransferDst, TextureState::ShaderRead);
+            encoder.texture_barrier(
+                &picture,
+                TextureState::TransferSrc,
+                TextureState::ShaderRead,
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        read_back(&gpu, &atlas),
+        [0, 0, 0, 1, 0, 0, 0, 0, 3, 4, 0, 0, 7, 8, 0, 0]
+    );
+    gpu.assert_no_validation_errors();
+}

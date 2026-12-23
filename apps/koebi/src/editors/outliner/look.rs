@@ -13,9 +13,11 @@ use super::filter::Listing;
 use super::rows::{Guide, Kind, Rows, Target};
 use crate::editors::mark_shapes::shape_choice;
 
-/// The colors of the Outliner's own parts, from its tokens.
+/// The colors and metrics of the Outliner's own parts, from its tokens.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Style {
+    /// The height of a row in Layers mode.
+    pub(super) layers_row_height: f32,
     /// A toggle's color.
     pub(super) toggle: Color,
     /// A toggle's color under the pointer.
@@ -27,9 +29,10 @@ pub(super) struct Style {
 }
 
 impl Style {
-    /// The colors `tokens` give.
+    /// The colors and metrics `tokens` give.
     pub(super) fn resolve(tokens: &impl Resolve) -> Self {
         Self {
+            layers_row_height: tokens.get(component::OUTLINER_LAYERS_ROW_HEIGHT_DEFAULT),
             toggle: tokens.get(component::OUTLINER_TOGGLE_COLOR_DEFAULT),
             toggle_hover: tokens.get(component::OUTLINER_TOGGLE_COLOR_HOVER),
             toggle_off: tokens.get(component::OUTLINER_TOGGLE_COLOR_OFF),
@@ -112,13 +115,15 @@ fn mark_look(document: &Document, mark: MarkRef) -> (&'static str, koebi_icons::
 }
 
 /// Fills `items` with the rows of `rows` that `listing` lists, from `document`: the active
-/// object's carry a dot, those a search found show it. Paints and marks are named by their
-/// kinds and shapes, which their settings may change without the rows being built again.
+/// object's carry a dot, those a search found show it, objects' show previews when
+/// `previewed` (Layers mode). Paints and marks are named by their kinds and shapes, which their
+/// settings may change without the rows being built again.
 pub(super) fn items<'a>(
     rows: &'a Rows,
     listing: &Listing,
     document: &Document,
     style: &Style,
+    previewed: bool,
     items: &mut Vec<ListItem<'a>>,
 ) {
     items.clear();
@@ -150,6 +155,9 @@ pub(super) fn items<'a>(
             return Some(item.with_icon(icon));
         }
         Some(match icon_of(row.kind, style) {
+            (icon, _) if previewed && matches!(row.target, Target::Object(_)) => {
+                item.with_preview(icon)
+            }
             (icon, Some(color)) => item.with_tinted_icon(icon, color),
             (icon, None) => item.with_icon(icon),
         })

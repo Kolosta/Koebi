@@ -50,6 +50,39 @@ fn programs_asked_for_again_allocate_nothing() {
     assert_eq!(count, 0, "asking again allocated {count} times");
 }
 
+#[test]
+fn previews_asked_for_again_allocate_nothing() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let objects: Vec<_> = (0..20)
+        .map(|i| {
+            let size = Vector::new(1.0 + f64::from(i), 2.0);
+            ops::add_shape(&mut doc, page.stack, Shape::Rectangle(size)).expect("a shape")
+        })
+        .collect();
+    let group = ops::group(&mut doc, &objects[..5]).expect("a group");
+    ops::set_visible(&mut doc, objects[10], false).expect("an eye");
+    let mut evaluator = Evaluator::new();
+    evaluator.programs(&doc);
+    let asked: Vec<_> = objects.iter().copied().chain([group]).collect();
+    let revisions: Vec<_> = asked
+        .iter()
+        .map(|&object| evaluator.preview(&doc, object).map(|p| p.revision()))
+        .collect();
+    assert!(revisions.iter().all(Option::is_some));
+    // Rows in sight ask for theirs every frame: the same previews, without allocating.
+    let (count, same) = koebi_testkit::allocations(|| {
+        (0..100).all(|_| {
+            evaluator.programs(&doc);
+            asked.iter().zip(&revisions).all(|(&object, revision)| {
+                evaluator.preview(&doc, object).map(|p| p.revision()) == *revision
+            })
+        })
+    });
+    assert!(same);
+    assert_eq!(count, 0, "asking again allocated {count} times");
+}
+
 /// Issue #336: an object's parent and world transform took the links' statuses from scratch,
 /// a set and a walk per link, at each level of its chain.
 #[test]

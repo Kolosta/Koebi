@@ -1,5 +1,6 @@
 //! Tests of lists: layout, folds, selection and the keyboard; [`folds`] tests folds that
-//! animate, [`drag`] dragging rows, and [`rows`] what lists do for rows of their own.
+//! animate, [`drag`] dragging rows, [`rows`] what lists do for rows of their own, and
+//! [`previews`] rows that show previews.
 
 use core::time::Duration;
 
@@ -16,6 +17,7 @@ use crate::{Input, PointerButton, Styles, UiState};
 
 mod drag;
 mod folds;
+mod previews;
 mod rows;
 mod slide;
 

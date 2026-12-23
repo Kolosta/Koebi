@@ -49,32 +49,48 @@ impl SwatchStyle {
         }
     }
 
-    /// Paints the checkerboard of a swatch occupying `rect`. The dark squares stay inside
-    /// the rounded corners: the board is inset by the distance between a corner and its arc.
+    /// Paints the checkerboard of a swatch occupying `rect`.
     fn checkerboard(&self, scene: &mut Scene, rect: Rect) {
-        scene.push_rect(
-            &RectPrimitive::new(rect, self.checker_light).with_corner_radius(self.corner_radius),
+        checkerboard(
+            scene,
+            rect,
+            self.corner_radius,
+            [self.checker_light, self.checker_dark],
+            self.checker_size,
         );
-        let size = self.checker_size;
-        let board = rect.inset(self.corner_radius.max(0.0) * (1.0 - FRAC_1_SQRT_2));
-        if size <= 0.0 || board.is_empty() {
-            return;
+    }
+}
+
+/// Paints a checkerboard over `rect` with corners of `radius`: its light squares (`colors[0]`)
+/// fill it, its dark ones (`colors[1]`) of side `size` lie over them, inside the rounded
+/// corners: the board is inset by the distance between a corner and its arc. What a swatch or
+/// a preview leaves transparent shows it.
+pub(crate) fn checkerboard(
+    scene: &mut Scene,
+    rect: Rect,
+    radius: f32,
+    [light, dark]: [Color; 2],
+    size: f32,
+) {
+    scene.push_rect(&RectPrimitive::new(rect, light).with_corner_radius(radius));
+    let board = rect.inset(radius.max(0.0) * (1.0 - FRAC_1_SQRT_2));
+    if size <= 0.0 || board.is_empty() {
+        return;
+    }
+    let mut y = board.min.y;
+    let mut row = 0_u32;
+    while y < board.max.y {
+        let mut x = board.min.x + if row.is_multiple_of(2) { size } else { 0.0 };
+        while x < board.max.x {
+            let max = Vec2::new((x + size).min(board.max.x), (y + size).min(board.max.y));
+            scene.push_rect(&RectPrimitive::new(
+                Rect::from_min_max(Vec2::new(x, y), max),
+                dark,
+            ));
+            x += 2.0 * size;
         }
-        let mut y = board.min.y;
-        let mut row = 0_u32;
-        while y < board.max.y {
-            let mut x = board.min.x + if row.is_multiple_of(2) { size } else { 0.0 };
-            while x < board.max.x {
-                let max = Vec2::new((x + size).min(board.max.x), (y + size).min(board.max.y));
-                scene.push_rect(&RectPrimitive::new(
-                    Rect::from_min_max(Vec2::new(x, y), max),
-                    self.checker_dark,
-                ));
-                x += 2.0 * size;
-            }
-            y += size;
-            row += 1;
-        }
+        y += size;
+        row += 1;
     }
 }
 

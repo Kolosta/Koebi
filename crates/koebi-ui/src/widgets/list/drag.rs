@@ -306,7 +306,7 @@ impl Ui<'_> {
         );
         let depth = state.drag_depth.unwrap_or(item.depth);
         let mut x = metrics.start + f32::from(depth) * metrics.indent + metrics.indent;
-        x = self.list_mark(item.mark, x, rect, 1.0);
+        x = self.list_mark(item, delegate, x, rect, 1.0);
         let carried = end - start - 1;
         let mut summary = RowSummary::default();
         if carried > 0 {
@@ -363,8 +363,9 @@ impl Ui<'_> {
         if summary.is_empty() {
             // The dragged rows' items, where their ranges start.
             for &(index, _) in &state.dragged_ranges {
-                if let Some(ItemMark::Icon(icon) | ItemMark::Tinted(icon, _)) =
-                    items.get(index).map(|item| item.mark)
+                if let Some(
+                    ItemMark::Icon(icon) | ItemMark::Tinted(icon, _) | ItemMark::Preview(icon),
+                ) = items.get(index).map(|item| item.mark)
                 {
                     summary.add(icon, 1);
                 }

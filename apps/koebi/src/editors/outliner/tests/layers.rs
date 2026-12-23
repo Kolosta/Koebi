@@ -412,6 +412,31 @@ fn sample_document() -> Document {
 }
 
 #[test]
+fn the_rows_of_objects_in_sight_ask_for_their_previews_in_layers_mode() {
+    let sample = sample();
+    let (sun, moon, clouds) = (sample.sun, sample.moon, sample.clouds);
+    // Three rows and a half of 48 in sight: the page's, the Moon's, the Sun's, the Clouds'.
+    let harness = Harness::sized(sample.document, 168.0);
+    assert_eq!(
+        harness.previews.asked().count(),
+        0,
+        "Collections rows show icons"
+    );
+    let mut harness = harness.in_layers();
+    let asked: Vec<NodeId> = harness.previews.asked().collect();
+    assert_eq!(asked, [moon, sun, clouds]);
+    // Unfolded, the Clouds' members lie below the view: theirs are not asked for.
+    harness.unfold(Target::Object(clouds));
+    harness.frame();
+    let asked: Vec<NodeId> = harness.previews.asked().collect();
+    assert_eq!(asked, [moon, sun, clouds]);
+    // Back to Collections mode: none.
+    harness.view.mode = Mode::Collections;
+    harness.frame();
+    assert_eq!(harness.previews.asked().count(), 0);
+}
+
+#[test]
 fn steady_frames_in_layers_mode_allocate_nothing() {
     let sample = sample();
     let (sky, clouds) = (sample.sky, sample.clouds);
@@ -424,6 +449,15 @@ fn steady_frames_in_layers_mode_allocate_nothing() {
     for _ in 0..3 {
         harness.frame();
     }
+    // Their previews drawn, as a window's GPU leaves them.
+    harness
+        .previews
+        .pretend_drawn(koebi_render::ImageId::from_raw(1));
+    harness.frame();
+    assert!(
+        harness.scene.image_count() > 0,
+        "the rows show their previews"
+    );
     let (count, ()) = koebi_testkit::allocations(|| harness.frame());
     assert_eq!(count, 0, "a steady frame of Layers mode allocates nothing");
 }

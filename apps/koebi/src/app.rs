@@ -803,7 +803,9 @@ impl KoebiApp {
         // The document the window's viewports show, evaluated again only where it changed, with
         // the selection's contours on top.
         let style = SelectionStyle::resolve(&interface.design);
-        let pages = interface.content.document.shown_pages(style);
+        let document = &mut interface.content.document;
+        document.previews(&mut shown.views.previews);
+        let pages = document.shown_pages(style);
         // The preview a save waits for, drawn in its window's frame.
         let preview = saving
             .as_mut()

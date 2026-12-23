@@ -23,6 +23,8 @@
 //!   moves its objects ([`crate::ops::move_page`]). A page that clips its content shows it
 //!   through a mask of its bounds.
 //! - **Visibility:** an object hidden by itself or by a collection draws nothing.
+//! - **Previews** ([`Evaluator::preview`]): what one object draws, as a program of its own over
+//!   a transparent page that fits it, kept as pages' are. One hidden shows what it would draw.
 //! - **Strokes in pixels** ([`StrokeUnits::Viewport`]) are not outlined here: their step,
 //!   [`ViewStroke`], carries the geometry placed in the world and the style in pixels, and the
 //!   canvas outlines it for each view's zoom.
@@ -367,6 +369,15 @@ pub struct Program {
 /// The next program's revision: revisions are unique in the process.
 static REVISIONS: AtomicU64 = AtomicU64::new(1);
 
+/// The outputs a node's caches may hold: its declared ones, its pass-through ones, and
+/// [`SHOWN`].
+const OUTPUTS: usize = 64;
+
+/// An object's layer as it draws when shown, whatever its eye and its collections say: what
+/// its preview shows. An output without a socket, past those of every object kind, so that the
+/// caches keep it as they keep the others; only objects compute it.
+const SHOWN: usize = OUTPUTS - 1;
+
 impl Program {
     /// The program of page `page` of `size` over `background`: `steps`, each after those it
     /// reads, and the step of the whole page (`None` when it draws nothing). It takes a new
@@ -545,6 +556,8 @@ pub struct Evaluator {
     programs: Vec<Arc<Program>>,
     /// Each page's last program and the layer, size and background it was made from.
     pages: IdMap<NodeId, PageProgram>,
+    /// Each previewed object's last preview and the layer it was made from.
+    previews: IdMap<NodeId, ObjectPreview>,
     /// The steps the last page flattened: what the next one reserves.
     steps_hint: usize,
     /// The tolerance of stroke outlines, in document units.
@@ -572,6 +585,7 @@ impl Default for Evaluator {
             stamp: None,
             programs: Vec::new(),
             pages: IdMap::default(),
+            previews: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
             stats: Stats::default(),
@@ -626,6 +640,27 @@ impl Evaluator {
         }
     }
 
+    /// What `object` draws, as a list's row shows it small: a program of its own
+    /// ([`Program::page`] is the object), over a transparent page that its bounds fill, a
+    /// group's members drawn with it. An object hidden by its eye or by a collection shows what
+    /// it would draw shown. `None` when it draws nothing, or is not an object.
+    ///
+    /// Asking again when nothing it draws changed gives the same program, revision included,
+    /// and allocates nothing: the canvas draws it again only when it changed.
+    pub fn preview(&mut self, doc: &Document, object: NodeId) -> Option<Arc<Program>> {
+        self.previewer(doc).preview(object)
+    }
+
+    /// What gives the previews of several objects of `doc` ([`Previewer::preview`]), the
+    /// document's changes taken in once for them all: what rows in sight ask for each frame.
+    pub fn previewer<'a>(&'a mut self, doc: &'a Document) -> Previewer<'a> {
+        let context = self.sync(doc);
+        Previewer {
+            evaluator: self,
+            context,
+        }
+    }
+
     /// The bounds of path object `object`'s geometry in its own space, before its transform:
     /// its outline's, strokes left out. `None` when it has no geometry, or is not a path object.
     /// What it evaluates stays in the caches.
@@ -662,6 +697,8 @@ impl Evaluator {
         let programs = &self.programs;
         self.pages
             .retain(|page, _| programs.iter().any(|program| program.page == *page));
+        self.previews
+            .retain(|object, _| transforms::placement(graph, *object).is_some());
     }
 
     /// Marks what changed in `doc` since the caches were last brought up to it, to compute
@@ -809,7 +846,7 @@ impl Evaluator {
     /// Marks every output of `node`, and what reads them, to compute again.
     fn invalidate_node(&mut self, node: NodeId) {
         // Its outputs: the declared ones, and as many pass-through ones as inputs at most.
-        let mut stack: Vec<Key> = (0..64)
+        let mut stack: Vec<Key> = (0..OUTPUTS)
             .map(|output| (node, output))
             .filter(|key| self.cache.contains_key(key))
             .collect();
@@ -962,6 +999,9 @@ impl Evaluator {
         let KindRef::Static(kind) = current.kind() else {
             return Out::None;
         };
+        if output == SHOWN && transforms::placement(context.doc.graph(), node).is_some() {
+            return self.object(context, node, output);
+        }
         // A pass-through output carries its input's value.
         if output >= kind.outputs.len() {
             let input = kind
@@ -1331,15 +1371,17 @@ impl Evaluator {
         if is_path && output == path_object::LOCAL_LAYER.index() {
             return Out::Layer(self.local_layer(context, node));
         }
-        if output != sockets.layer {
+        if output != sockets.layer && output != SHOWN {
             return Out::None;
         }
-        // The layer, placed in the world: nothing when hidden.
-        let visible = self
-            .value::<bool>(context, node, sockets.visible)
-            .unwrap_or(true);
-        if !visible || context.doc.collections().hides(node) {
-            return Out::Layer(Arc::new(LayerValue::Empty));
+        // The layer, placed in the world: nothing when hidden, but for its preview.
+        if output == sockets.layer {
+            let visible = self
+                .value::<bool>(context, node, sockets.visible)
+                .unwrap_or(true);
+            if !visible || context.doc.collections().hides(node) {
+                return Out::Layer(Arc::new(LayerValue::Empty));
+            }
         }
         let opacity = self
             .value::<f64>(context, node, sockets.opacity)
@@ -1749,7 +1791,7 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
             inputs: placement,
             world: true,
         }
-    } else if output == sockets.layer && is_group {
+    } else if (output == sockets.layer || output == SHOWN) && is_group {
         Reads {
             inputs: vec![
                 group_object::CONTENT.index(),
@@ -1758,7 +1800,7 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
             ],
             world: false,
         }
-    } else if output == sockets.layer {
+    } else if output == sockets.layer || output == SHOWN {
         Reads { world: true, ..all }
     } else if output == path_object::LOCAL_LAYER.index()
         || output == path_object::LOCAL_GEOMETRY.index()
@@ -1880,6 +1922,73 @@ impl Generated {
             .insert(key, (Arc::clone(layer), Arc::clone(&made)));
         made
     }
+}
+
+/// The previews of objects of one document as it stands ([`Evaluator::previewer`]).
+pub struct Previewer<'a> {
+    evaluator: &'a mut Evaluator,
+    context: Context<'a>,
+}
+
+impl std::fmt::Debug for Previewer<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Previewer").finish_non_exhaustive()
+    }
+}
+
+impl Previewer<'_> {
+    /// What `object` draws, as a program fit to its bounds ([`Evaluator::preview`]). A new
+    /// program that draws what the last one drew is the last one, revision included.
+    pub fn preview(&mut self, object: NodeId) -> Option<Arc<Program>> {
+        let Self { evaluator, context } = self;
+        let doc = context.doc;
+        let sockets = transforms::placement(doc.graph(), object)?;
+        let shown = evaluator
+            .value::<bool>(context, object, sockets.visible)
+            .unwrap_or(true)
+            && !doc.collections().hides(object);
+        // Shown, what it draws on its page; hidden, what it would draw there.
+        let output = if shown { sockets.layer } else { SHOWN };
+        let Out::Layer(layer) = evaluator.pull(context, object, output).0 else {
+            return None;
+        };
+        let last = evaluator.previews.get(&object);
+        if let Some(last) = last
+            && Arc::ptr_eq(&last.layer, &layer)
+        {
+            return last.program.clone();
+        }
+        evaluator.generated.tolerance = evaluator.tolerance;
+        let program = layer_bounds(&layer).map(|bounds| {
+            let mut steps = Vec::new();
+            let mut seen = IdMap::default();
+            let root = flatten(&layer, &mut steps, &mut seen, &mut evaluator.generated);
+            let size = Vector::new(bounds.width(), bounds.height());
+            let transparent = LinearRgba::new(0.0, 0.0, 0.0, 0.0);
+            let program = Program::new(object, size, transparent, steps, root);
+            Arc::new(program.placed(Vector::new(bounds.min.x, bounds.min.y), false))
+        });
+        // The same drawing again, as after an eye turned off and on: the same revision.
+        let program = match evaluator.previews.get(&object) {
+            Some(last) if last.program.as_deref() == program.as_deref() => last.program.clone(),
+            _ => program,
+        };
+        evaluator.previews.insert(
+            object,
+            ObjectPreview {
+                layer,
+                program: program.clone(),
+            },
+        );
+        program
+    }
+}
+
+/// An object's last preview ([`Evaluator::preview`]), and the layer it was made from.
+#[derive(Clone, Debug)]
+struct ObjectPreview {
+    layer: Arc<LayerValue>,
+    program: Option<Arc<Program>>,
 }
 
 /// A page's last program and what it was made from.

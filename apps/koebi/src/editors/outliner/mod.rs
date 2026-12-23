@@ -7,7 +7,9 @@
 //!   its stack, top first, groups nesting theirs, as the graph's Merges hold them. Under each
 //!   object what it holds (its linked data, its paints and their marks). An object holding rows
 //!   starts folded, as Blender's do. Hidden rows are dimmed, and what lies inside them; the
-//!   active object's rows carry a dot.
+//!   active object's rows carry a dot. Layers rows are taller: those of objects and groups show
+//!   a preview of what they draw, live, drawn by the canvas for the rows in sight
+//!   ([`crate::canvas::Previews`]).
 //! - **The top bar** ([`bar`]) holds the mode, a search, a filter ([`filter`]) and the sync with
 //!   a viewport ([`sync`]): what they leave out gives its place to what lies under it; what the
 //!   search finds shows on the search's colors, with what it lies under. While a search is typed
@@ -70,6 +72,7 @@ use mode::Mode;
 use rows::{Layout, Rows};
 
 use super::viewport::Chosen;
+use crate::canvas::Previews;
 
 /// The outliner: its keys apply where the pointer is over one.
 pub(crate) const OUTLINER: Context = Context::new("outliner");
@@ -287,6 +290,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) pages: Option<&'a [NodeId]>,
     /// The window: its menus stay inside.
     pub(crate) window: Rect,
+    /// The previews of objects the window's rows ask for.
+    pub(crate) previews: &'a mut Previews,
 }
 
 /// The list's behaviours: a tree whose right clicks leave the selection, with a column for the
@@ -297,6 +302,12 @@ const OPTIONS: ListOptions = ListOptions {
     dots: true,
     ..ListOptions::TREE
 };
+
+/// The height of the rows of `layout` at `scale` physical pixels per logical pixel, `None`
+/// for the list's own: Layers rows are taller, room for previews, on whole pixels.
+fn row_height(layout: Layout, style: &Style, scale: f32) -> Option<f32> {
+    (layout == Layout::Layers).then(|| koebi_ui::whole_pixels(style.layers_row_height, scale))
+}
 
 /// Draws an Outliner of `view` in `rect`, showing `shown`'s document, and applies its edits.
 /// `items` is reused from frame to frame. Returns what its menus chose for the window to carry
@@ -316,6 +327,7 @@ pub(crate) fn show(
         design,
         pages,
         window,
+        previews,
     } = shown;
     let style = Style::resolve(design);
     refresh(view, session.document(), generation, pages);
@@ -328,7 +340,15 @@ pub(crate) fn show(
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
         let document = session.document();
-        look::items(&view.rows, &view.listing, document, &style, &mut rows);
+        let previewed = layout == Layout::Layers;
+        look::items(
+            &view.rows,
+            &view.listing,
+            document,
+            &style,
+            previewed,
+            &mut rows,
+        );
         let searching = view.searching();
         let mut ends = Ends {
             rows: &view.rows,
@@ -341,6 +361,7 @@ pub(crate) fn show(
             carried: &mut view.carried,
             moving: &mut view.moving,
             summaries: &view.summaries,
+            previews,
         };
         let list = if searching {
             &mut view.found
@@ -351,8 +372,12 @@ pub(crate) fn show(
                 Layout::Layers => &mut view.layers,
             }
         };
+        let options = ListOptions {
+            row_height: row_height(layout, &style, ui.scale_factor()),
+            ..OPTIONS
+        };
         let response = ui.zone(rect, OUTLINER, |ui| {
-            ui.list(id, rect, list, &rows, &OPTIONS, &mut ends)
+            ui.list(id, rect, list, &rows, &options, &mut ends)
         });
         (response, ends.clicked)
     };
