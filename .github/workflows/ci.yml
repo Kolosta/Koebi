@@ -140,8 +140,6 @@ jobs:
             os: ubuntu-24.04
           - name: Windows
             os: windows-2025
-          - name: macOS
-            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -151,45 +149,27 @@ jobs:
       KOEBI_LOG: info
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: runner.os == 'Linux'
-        uses: ./.github/actions/setup-linux-deps
-      - uses: ./.github/actions/setup-vulkan
+      - uses: ./.github/actions/workspace-tests
         with:
-          device: "true"
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+          name: ${{ matrix.name }}
+
+  # The same tests on macOS, a job of its own so that `CI result` can leave it out while
+  # macOS runners are scarce (#367).
+  test-macos:
+    name: Test (macOS)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      KOEBI_REQUIRE_GPU: "1"
+      KOEBI_VALIDATION: required
+      KOEBI_LOG: info
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/workspace-tests
         with:
-          cache-key: test
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
-        with:
-          tool: nextest
-      - name: Build
-        run: cargo build --workspace --all-targets --locked
-      - name: Unit, integration, functional, regression and end-to-end tests
-        run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            # Real X11 windows on a virtual display, rendered by lavapipe.
-            xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" \
-              cargo nextest run --workspace --locked --profile ci
-          else
-            cargo nextest run --workspace --locked --profile ci
-          fi
-      - name: Doc tests
-        run: cargo test --workspace --doc --locked
-      - name: Annotate test failures
-        if: always()
-        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
-        with:
-          report_paths: target/nextest/ci/junit.xml
-          check_name: Tests (${{ matrix.name }})
-          annotate_only: true
-          detailed_summary: true
-      - name: Upload golden-image differences
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: golden-failures-${{ matrix.name }}
-          path: target/tmp/golden-failures/
-          if-no-files-found: ignore
+          name: macOS
 
   android:
     name: Android (build, emulator tests, APK)
@@ -305,11 +285,13 @@ jobs:
     with:
       retention-days: 14
 
-  # The single required status check of the branch rulesets.
+  # The single required status check of the branch rulesets. For now it leaves out the Apple
+  # jobs (`test-macos`, `ios`): macOS runners are scarce, and pull requests waited hours for
+  # one. They still run and report. Add them back here once runners are available (#367).
   ci-result:
     name: CI result
     if: always()
-    needs: [changes, fmt, lint, deny, typos, shaders, translations, test, android, ios, package]
+    needs: [changes, fmt, lint, deny, typos, shaders, translations, test, android, package]
     runs-on: ubuntu-24.04
     defaults:
       run:
