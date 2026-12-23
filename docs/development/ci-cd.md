@@ -25,11 +25,11 @@ updated by Dependabot. The Vulkan SDK version comes from `.github/vulkan-sdk-ver
 | Dependencies | Linux | `cargo deny check` (licenses, bans, advisories, sources) |
 | Spelling | Linux | typos |
 | Shaders | Linux | committed SPIR-V matches the GLSL (`cargo xtask shaders --check`) |
-| Test (Linux, Windows, macOS) | each OS | build, all tests with validation required, doctests |
+| Test (Linux, Windows, macOS) | each OS | build, all tests with validation required, doctests (`.github/actions/workspace-tests`; macOS is a job of its own) |
 | Android | Linux + emulator | Android clippy, APK, test binaries and APK smoke test on an emulator |
 | iOS | macOS + simulator | iOS clippy, device build, tests and app smoke test in a simulator |
 | Package | all | release artifacts (pushes only) |
-| CI result | Linux | aggregates every job: the required check |
+| CI result | Linux | aggregates every job but the Apple ones for now (see below): the required check |
 
 GPU drivers in CI: Mesa lavapipe on Linux (Ubuntu package) and Windows (mesa-dist-win), MoltenVK
 on macOS. `KOEBI_REQUIRE_GPU=1` turns any GPU skip into a failure. Two details matter:
@@ -58,6 +58,13 @@ The rulesets require exactly two checks:
 
 A new CI job must be added to the `needs` list of `ci-result`. Renaming these two jobs breaks
 merging until the rulesets are updated.
+
+**For now, the Apple jobs do not block** (#367): GitHub's macOS runners are scarce, and pull
+requests waited hours for one, or saw the jobs cancelled for want of one. `Test (macOS)` and
+`iOS` still run on every pull request and on `develop` and show their status, but `CI result`
+leaves them out. Check them before merging when they did run, and fix on `develop` what fails
+there. Once runners are available again, add `test-macos` and `ios` back to `ci-result`'s
+`needs` and remove this paragraph.
 
 ## Delivery
 
