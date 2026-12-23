@@ -58,6 +58,20 @@ built again only when the document changes (its revision):
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
   in one step, the objects of a collection staying; keypad . unfolds what holds the active
   object's row and centers it; keypad + and - unfold and fold every row.
+- **Dragging** (Collections mode): objects and collections drag, pages and the project do
+  not. A drop anywhere on a collection's row goes into it, on any other row into the
+  collection that row lies in, among the objects in none into the project; that row is
+  highlighted. An object moves out of the collection its dragged row lies in, its other
+  collections, its parent and its group keeping it, as in Blender: a selected object, dragged
+  through each of its rows, leaves each of their collections. With Ctrl (Command on Apple
+  platforms) held at the drop, it is linked and stays where it was too. Into the project, it
+  leaves the collection it was dragged from (linked there, it goes nowhere). A collection
+  moves inside the one it is dropped in, or to the top, never inside itself. A drop that
+  would change nothing is refused. Each drop is one undo step (*Move to Collection*, *Link
+  to Collection*, *Move to Project*, *Move Collection*); a selection dragged moves every
+  object it carries. A single row slides and the rows open where it will show, among the
+  collections by id then the objects by name; several travel as a pill counting
+  collections, shapes, groups and instances, an object once.
 - **The top bar**: a search field (filling the bar up to `outliner.search.width.max`), the
   sync with a viewport and the filter. The search keeps the rows whose name holds the text,
   case left out, on the search's colors (`outliner.row.search.*`: rest, hover, selection and

@@ -402,6 +402,22 @@ msgstr ""
 msgid "Invert"
 msgstr ""
 
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Move Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Link to Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Move to Project"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Move to Collection"
+msgstr ""
+
 #: apps/koebi/src/editors/outliner/edit.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"

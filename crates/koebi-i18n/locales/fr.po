@@ -414,6 +414,22 @@ msgstr "État des objets"
 msgid "Invert"
 msgstr "Inverser"
 
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Move Collection"
+msgstr "Déplacer la collection"
+
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Link to Collection"
+msgstr "Lier à la collection"
+
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Move to Project"
+msgstr "Déplacer vers le projet"
+
+#: apps/koebi/src/editors/outliner/drag.rs
+msgid "Move to Collection"
+msgstr "Déplacer vers la collection"
+
 #: apps/koebi/src/editors/outliner/edit.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"

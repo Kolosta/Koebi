@@ -1,8 +1,9 @@
 //! Tests of the Outliner (#360): [`rows`] from the document, the [`selection`] shared with the
 //! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), what the [`filter`]
-//! and the search list, the [`sync`] with a viewport, and a [`window`] of several editors,
-//! with the Outliner's images.
+//! and the search list, the [`sync`] with a viewport, rows moved by [`drag`], and a [`window`]
+//! of several editors, with the Outliner's images.
 
+mod drag;
 mod editing;
 mod filter;
 mod rows;

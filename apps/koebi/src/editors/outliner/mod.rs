@@ -18,6 +18,10 @@
 //!   whether a collection's members can be selected. Each click is one undo step.
 //! - **Renaming** in place: a double click on an object, a collection or a page; Enter keeps
 //!   the name, Escape the old one. A name is one undo step.
+//! - **Dragging** in Collections mode ([`drag`]): objects move into a collection or out to the
+//!   project, linked instead with the primary modifier; collections move into collections. A
+//!   single row slides and the rows open where it lands; several travel as a pill counting
+//!   them. Each drop is one undo step.
 //! - **Keys** where the pointer is over an Outliner: Delete ([`crate::operations::outliner`]),
 //!   Numpad . shows the active object's row in the middle, fold and unfold all, and the list's
 //!   own (arrows, Ctrl+A).
@@ -27,6 +31,7 @@
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 pub(crate) mod bar;
+mod drag;
 mod edit;
 mod ends;
 pub(crate) mod filter;
@@ -154,6 +159,8 @@ pub(crate) struct View {
     scoped: bool,
     /// The document generation and focus revision the list's selection follows.
     synced: Option<(u64, u64)>,
+    /// Scratch space for the count of what dragged rows carry ([`drag::summarize`]).
+    carried: drag::Carried,
 }
 
 impl View {
@@ -270,9 +277,9 @@ impl Style {
 }
 
 /// The list's behaviours: a tree whose right clicks leave the selection, with a column for the
-/// active object's dot. Rows are not dragged yet.
+/// active object's dot; its rows drag as [`drag`] says.
 const OPTIONS: ListOptions = ListOptions {
-    drag: false,
+    drag: true,
     secondary_selects: false,
     dots: true,
     ..ListOptions::TREE
@@ -349,6 +356,7 @@ pub(crate) fn show(
     let style = Style::resolve(design);
     refresh(view, session.document(), generation, pages);
     let pointer_over = ui.pointer().is_some_and(|point| rect.contains(point));
+    let link = drag::links(ui.input().modifiers());
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
         let document = session.document();
@@ -359,14 +367,18 @@ pub(crate) fn show(
             &style,
             &mut rows,
         );
+        let searching = view.searching();
         let mut ends = Ends {
             rows: &view.rows,
             document,
             style,
             id: id.with(ENDS),
             clicked: None,
+            drags: view.filter.collections(),
+            link,
+            carried: &mut view.carried,
         };
-        let list = if view.searching() {
+        let list = if searching {
             &mut view.found
         } else if view.filter.collections() {
             &mut view.list
@@ -396,6 +408,9 @@ pub(crate) fn show(
     }
     if let Some((target, toggle)) = clicked {
         ends::switch(session, target, toggle);
+    }
+    if let Some(place) = response.dropped {
+        drag::apply(session, &view.rows, view.current().dragged(), place, link);
     }
     if !pointer_over || view.current().renaming().is_some() {
         return;

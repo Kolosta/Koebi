@@ -300,3 +300,68 @@ fn the_outliner_s_search_golden() {
     );
     gpu.assert_no_validation_errors();
 }
+
+/// A frame of an Outliner 240 high (twelve rows) of [`sample`] with `selected` selected, the
+/// `nth` row of the object or collection named `from` dragged onto the row named `to` and held
+/// there until the rows settle, checked against the golden image `name`.
+fn assert_drag_golden(name: &str, selected: &[NodeId], (from, nth): (&str, usize), to: &str) {
+    let Some(gpu) = koebi_testkit::gpu_or_skip(name) else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let mut harness = Harness::sized(sample().document, 240.0);
+    harness.select_elsewhere(selected);
+    harness.frame();
+    let target = |named: &str| {
+        let rows = &harness.view.rows;
+        rows.rows()
+            .iter()
+            .find(|row| rows.name(row) == named)
+            .expect("a row of that name")
+            .target
+    };
+    let (from, to) = (target(from), target(to));
+    let (from, to) = (harness.row(from, nth), harness.row(to, 0));
+    harness.input.pointer_moved(from);
+    harness.frame();
+    harness.input.primary_button(true, from);
+    harness.frame();
+    harness.input.pointer_moved(to);
+    for _ in 0..3 {
+        harness.frame();
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(10));
+    }
+    assert!(harness.view.current().is_dragging());
+    let image = offscreen.render(&mut harness);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    koebi_testkit::assert_golden_at(
+        &root.join("tests").join("golden"),
+        &std::env::temp_dir().join("koebi-golden-failures"),
+        name,
+        &image,
+        koebi_testkit::Tolerance::new(3, 8),
+    );
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn a_row_sliding_in_the_outliner_golden() {
+    // Ground dragged from Back onto Front: its place in Back closes, room opens before Sky in
+    // Front, which is highlighted, and the row slides at Front's members' level.
+    assert_drag_golden("outliner_drag_row", &[], ("Ground", 0), "Front");
+}
+
+#[test]
+fn a_selection_dragged_in_the_outliner_golden() {
+    // Sky (through its two rows), Tree and the Clouds: a pill of two shapes and a group by
+    // the pointer, the rows faded in place, Back highlighted.
+    let sample = sample();
+    assert_drag_golden(
+        "outliner_drag_pill",
+        &[sample.sky, sample.tree, sample.clouds],
+        ("Tree", 0),
+        "Back",
+    );
+}
