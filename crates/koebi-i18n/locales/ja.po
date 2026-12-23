@@ -351,6 +351,49 @@ msgstr "ギャラリー"
 msgid "Properties"
 msgstr "プロパティ"
 
+#: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/settings/icons.rs
+msgid "Objects"
+msgstr "オブジェクト"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Groups"
+msgstr "グループ"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Pages"
+msgstr "ページ"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Collections"
+msgstr "コレクション"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/gallery/fields.rs
+msgid "Search"
+msgstr "検索"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Filter"
+msgstr "フィルター"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Invert"
+msgstr "反転"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Object State"
+msgstr "オブジェクトの状態"
+
+#: apps/koebi/src/editors/outliner/edit.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Rename"
+msgstr "名前を変更"
+
+#: apps/koebi/src/editors/outliner/edit.rs
+msgid "Rename Collection"
+msgstr "コレクション名を変更"
+
 #: apps/koebi/src/editors/outliner/ends.rs
 #: apps/koebi/src/operations/edit/select.rs
 msgid "Hide"
@@ -375,6 +418,31 @@ msgstr "コレクションを選択不可にする"
 #: apps/koebi/src/editors/outliner/ends.rs
 msgid "Make Collection Selectable"
 msgstr "コレクションを選択可能にする"
+
+#: apps/koebi/src/editors/outliner/filter.rs
+msgctxt "object state"
+msgid "All"
+msgstr "すべて"
+
+#: apps/koebi/src/editors/outliner/filter.rs
+msgctxt "object state"
+msgid "Visible"
+msgstr "表示中"
+
+#: apps/koebi/src/editors/outliner/filter.rs
+msgctxt "object state"
+msgid "Selected"
+msgstr "選択中"
+
+#: apps/koebi/src/editors/outliner/filter.rs
+msgctxt "object state"
+msgid "Active"
+msgstr "アクティブ"
+
+#: apps/koebi/src/editors/outliner/filter.rs
+msgctxt "object state"
+msgid "Selectable"
+msgstr "選択可能"
 
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
@@ -417,15 +485,6 @@ msgstr "アクティブなオブジェクトの行を含むものを展開し、
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Project"
 msgstr "プロジェクト"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Rename"
-msgstr "名前を変更"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Rename Collection"
-msgstr "コレクション名を変更"
 
 #: apps/koebi/src/editors/properties.rs
 msgid "Smooth"
@@ -2177,10 +2236,6 @@ msgid "Click a field to edit it; Tab moves to the next one"
 msgstr "フィールドをクリックして編集します。Tabで次のフィールドへ移動します"
 
 #: apps/koebi/src/gallery/fields.rs
-msgid "Search"
-msgstr "検索"
-
-#: apps/koebi/src/gallery/fields.rs
 msgid "Frequency"
 msgstr "頻度"
 
@@ -3610,10 +3665,6 @@ msgstr "モード"
 #: apps/koebi/src/settings/mod.rs
 msgid "Navigation"
 msgstr "ナビゲーション"
-
-#: apps/koebi/src/settings/icons.rs
-msgid "Objects"
-msgstr "オブジェクト"
 
 #: apps/koebi/src/settings/icons.rs
 msgid "Pivot Point"

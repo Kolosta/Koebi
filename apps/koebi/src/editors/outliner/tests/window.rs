@@ -162,12 +162,13 @@ impl<'a> Offscreen<'a> {
             .design
             .get(koebi_tokens::component::EDITOR_BACKGROUND_COLOR_DEFAULT);
         harness.scene.set_clear_color(background);
+        let window = harness.window();
         #[allow(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "the window's size in pixels"
         )]
-        let extent = Extent::new(harness.rect.width() as u32, harness.rect.height() as u32);
+        let extent = Extent::new(window.width() as u32, window.height() as u32);
         let Self { gpu, renderer } = self;
         let scene = &harness.scene;
         gpu.render_offscreen(extent, Self::FORMAT, |encoder, target| {
@@ -211,6 +212,39 @@ fn the_outliner_in_collections_mode_golden() {
         &root.join("tests").join("golden"),
         &std::env::temp_dir().join("koebi-golden-failures"),
         "outliner_collections",
+        &image,
+        koebi_testkit::Tolerance::new(3, 8),
+    );
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn the_outliner_s_search_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_outliner_s_search_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let sample = sample();
+    let (moon, clouds) = (sample.moon, sample.clouds);
+    let bar = Styles::resolve(&DesignSystem::new(&koebi_tokens::KOEBI).expect("a schema"))
+        .workspace
+        .top_bar_height;
+    let mut harness = Harness::sized(sample.document, 240.0 - bar).with_bar();
+    // Found rows in green, one selected, the active one with its dot; what they lie under plain.
+    harness.view.search.push('o');
+    harness.select_elsewhere(&[clouds, moon]);
+    for _ in 0..2 {
+        harness.frame();
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(10));
+    }
+    let image = offscreen.render(&mut harness);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    koebi_testkit::assert_golden_at(
+        &root.join("tests").join("golden"),
+        &std::env::temp_dir().join("koebi-golden-failures"),
+        "outliner_search",
         &image,
         koebi_testkit::Tolerance::new(3, 8),
     );

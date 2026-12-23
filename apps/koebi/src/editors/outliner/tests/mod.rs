@@ -1,8 +1,9 @@
 //! Tests of the Outliner (#360): [`rows`] from the document, the [`selection`] shared with the
-//! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), and a [`window`] of
-//! several editors, with the Outliner's image.
+//! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), what the [`filter`]
+//! and the search list, and a [`window`] of several editors, with the Outliner's image.
 
 mod editing;
+mod filter;
 mod rows;
 mod selection;
 mod window;
@@ -16,9 +17,9 @@ use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::Owner;
 use koebi_doc::{CollectionId, ColorTag, Document, NodeId, Session};
 use koebi_geom::Vector;
-use koebi_render::Scene;
+use koebi_render::{RectPrimitive, Scene};
 use koebi_text::Fonts;
-use koebi_ui::{Input, ListItem, Styles, Ui, UiState, WidgetId};
+use koebi_ui::{BarLayout, Input, ListItem, Styles, Ui, UiState, WidgetId};
 use koebi_workspace::EditorId;
 
 use super::rows::{Row, Rows, Target};
@@ -149,6 +150,8 @@ struct Harness {
     input: Input,
     items: Vec<ListItem<'static>>,
     rect: Rect,
+    /// The top bar, above the rows when it shows.
+    bar: Option<Rect>,
     scene: Scene,
 }
 
@@ -178,17 +181,51 @@ impl Harness {
             input,
             items: Vec::new(),
             rect: Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, height)),
+            bar: None,
             scene: Scene::new(),
         };
         harness.frame();
         harness
     }
 
+    /// The same Outliner with its top bar above it, the rows moved down.
+    fn with_bar(mut self) -> Self {
+        let height = self.styles.workspace.top_bar_height;
+        self.bar = Some(Rect::from_origin_size(
+            Vec2::ZERO,
+            Vec2::new(self.rect.width(), height),
+        ));
+        self.rect = self.rect.translate(Vec2::new(0.0, height));
+        self.frame();
+        self
+    }
+
+    fn window(&self) -> Rect {
+        self.bar.map_or(self.rect, |bar| self.rect.union(&bar))
+    }
+
     fn frame(&mut self) {
         self.scene.clear();
-        self.state.set_window(self.rect);
+        let window = self.window();
+        self.state.set_window(window);
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+            if let Some(bar) = self.bar {
+                // As an area draws its top bar.
+                let color = ui.styles().workspace.top_bar;
+                ui.scene().push_rect(&RectPrimitive::new(bar, color));
+                let gap = ui.styles().workspace.top_bar_gap;
+                let mut layout = BarLayout::new(bar, gap);
+                let id = WidgetId::new("outliner");
+                super::bar::show(
+                    &mut ui,
+                    id,
+                    &mut self.view,
+                    &mut layout,
+                    &self.design,
+                    window,
+                );
+            }
             let shown = Shown {
                 editor: editor(),
                 generation: self.generation,

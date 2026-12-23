@@ -4,6 +4,10 @@
 //! - **Rows** come from the document, built again only when it changes: the project, its
 //!   collections and their members, the objects in none, the pages. Hidden rows are dimmed,
 //!   and what lies inside them; the active object's rows carry a dot.
+//! - **The top bar** ([`bar`]) holds a search and a filter ([`filter`]): what they leave out
+//!   gives its place to what lies under it; what the search finds shows in green with what
+//!   it lies under. While a search is typed the rows have a list of their own, nothing folded
+//!   at first: the folds and the scroll position of the whole list come back with it cleared.
 //! - **The selection is the session's**, shared with every editor: a click selects, Ctrl
 //!   toggles, Shift selects a range from the active row, Alt adds a row and leaves the active
 //!   one; a click below the rows deselects; a right click leaves the selection as it is. An
@@ -16,11 +20,14 @@
 //!   Numpad . shows the active object's row in the middle, fold and unfold all, and the list's
 //!   own (arrows, Ctrl+A).
 //!
-//! Each Outliner keeps its own folds and scroll position ([`View`]).
+//! Each Outliner keeps its own folds, scroll position, search and filter ([`View`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+pub(crate) mod bar;
+mod edit;
 mod ends;
+mod filter;
 pub(crate) mod rows;
 #[cfg(test)]
 mod tests;
@@ -29,7 +36,7 @@ use koebi_core::input::Key;
 use koebi_core::{Color, Rect};
 use koebi_design::{DesignSystem, Resolve};
 use koebi_doc::session::Owner;
-use koebi_doc::{ColorTag, Document, Selection, Session, ops};
+use koebi_doc::{ColorTag, Document, Selection, Session};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Condition, Context, Hint, Shortcut};
 use koebi_tokens::component;
@@ -37,6 +44,7 @@ use koebi_ui::{ListItem, ListOptions, ListState, TreeGuide, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use ends::{ENDS, Ends};
+use filter::{Filter, Listing};
 use rows::{Guide, Kind, Rows, Target};
 
 /// The outliner: its keys apply where the pointer is over one.
@@ -102,18 +110,61 @@ pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((3 << 32) | u64::from(editor.get()))
 }
 
-/// What one Outliner keeps: its rows and the list's state, its folds, selection and scroll.
+/// What one Outliner keeps: its rows, the list's state (folds, selection and scroll), its
+/// search and its filter.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct View {
-    /// The list: folds, the selection of its rows, the active row, the scroll position.
+    /// The list without a search: folds, the selection of its rows, the active row, the scroll
+    /// position.
     pub(crate) list: ListState,
+    /// The list while a search is typed, nothing folded at first.
+    found: ListState,
     rows: Rows,
-    /// The document generation and outline revision the rows were built from.
-    built: Option<(u64, u64)>,
+    /// The rows listed, as the filter and the search keep them.
+    listing: Listing,
+    /// What the rows listed keep.
+    pub(crate) filter: Filter,
+    /// The search typed in the top bar.
+    pub(crate) search: String,
+    /// The top bar's own state.
+    bar: bar::Bar,
+    /// The document generation and outline revision the rows were built from, with or without
+    /// collections.
+    built: Option<(u64, u64, bool)>,
     /// The document revision the rows' hidden and dimmed marks were worked out at.
     styled: Option<u64>,
+    /// The document generation and revision, and the filter, the rows were listed with.
+    listed: Option<(u64, u64, Filter)>,
+    /// The search the rows were listed with.
+    searched: String,
     /// The document generation and focus revision the list's selection follows.
     synced: Option<(u64, u64)>,
+}
+
+impl View {
+    /// Whether the rows listed come from a search: [`View::found`] is the list then.
+    fn searching(&self) -> bool {
+        !self.searched.trim().is_empty()
+    }
+
+    /// The list in use.
+    fn current(&self) -> &ListState {
+        if self.searching() {
+            &self.found
+        } else {
+            &self.list
+        }
+    }
+
+    /// The list in use, the rows and those listed.
+    fn parts(&mut self) -> (&mut ListState, &Rows, &Listing) {
+        let list = if self.searching() {
+            &mut self.found
+        } else {
+            &mut self.list
+        };
+        (list, &self.rows, &self.listing)
+    }
 }
 
 /// What an Outliner shows and edits for one frame.
@@ -197,11 +248,19 @@ fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option<Color>) {
     }
 }
 
-/// Fills `items` with the rows of `rows`: the active object's carry a dot.
-fn items<'a>(rows: &'a Rows, selection: &Selection, style: &Style, items: &mut Vec<ListItem<'a>>) {
+/// Fills `items` with the rows of `rows` that `listing` lists: the active object's carry a
+/// dot, those a search found show it.
+fn items<'a>(
+    rows: &'a Rows,
+    listing: &Listing,
+    selection: &Selection,
+    style: &Style,
+    items: &mut Vec<ListItem<'a>>,
+) {
     items.clear();
     let active = selection.active();
-    items.extend(rows.rows().iter().map(|row| {
+    items.extend(listing.listed().iter().filter_map(|listed| {
+        let row = rows.at(listed.row)?;
         let guide = match row.guide {
             Guide::Line => TreeGuide::Line,
             Guide::Dotted => TreeGuide::Dotted,
@@ -213,14 +272,15 @@ fn items<'a>(rows: &'a Rows, selection: &Selection, style: &Style, items: &mut V
             _ => rows.name(row),
         };
         let item = ListItem::new(row.key, name)
-            .with_depth(row.depth)
+            .with_depth(listed.depth)
             .with_guide(guide)
             .with_dimmed(row.dimmed)
+            .with_found(listed.found)
             .with_dot(matches!(row.target, Target::Object(object) if Some(object) == active));
-        match icon_of(row.kind, style) {
+        Some(match icon_of(row.kind, style) {
             (icon, Some(color)) => item.with_tinted_icon(icon, color),
             (icon, None) => item.with_icon(icon),
-        }
+        })
     }));
 }
 
@@ -246,7 +306,13 @@ pub(crate) fn show(
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
         let document = session.document();
-        self::items(&view.rows, document.selection(), &style, &mut rows);
+        self::items(
+            &view.rows,
+            &view.listing,
+            document.selection(),
+            &style,
+            &mut rows,
+        );
         let mut ends = Ends {
             rows: &view.rows,
             document,
@@ -254,7 +320,11 @@ pub(crate) fn show(
             id: id.with(ENDS),
             clicked: None,
         };
-        let list = &mut view.list;
+        let list = if view.searching() {
+            &mut view.found
+        } else {
+            &mut view.list
+        };
         let response = ui.zone(rect, OUTLINER, |ui| {
             ui.list(id, rect, list, &rows, &OPTIONS, &mut ends)
         });
@@ -263,224 +333,79 @@ pub(crate) fn show(
     *items = super::recycle(rows);
 
     if let Some(key) = response.renamed {
-        rename(view, session, key);
+        edit::rename(view, session, key);
     }
-    if let Some(key) = response.double_clicked
-        && let Some(row) = view.rows.of(key)
-        && row.target != Target::Project
-    {
-        let name = view.rows.name(row);
-        view.list.rename(key, name);
+    if let Some(key) = response.double_clicked {
+        let (list, rows, _) = view.parts();
+        if let Some(row) = rows.of(key)
+            && row.target != Target::Project
+        {
+            list.rename(key, rows.name(row));
+        }
     }
     if response.selection_changed {
-        select(view, session, editor, response.clicked);
+        edit::select(view, session, editor, response.clicked);
     }
     if let Some((target, toggle)) = clicked {
         ends::switch(session, target, toggle);
     }
-    if !pointer_over || view.list.renaming().is_some() {
+    if !pointer_over || view.current().renaming().is_some() {
         return;
     }
     if ui.triggered(&SHOW_ACTIVE) {
-        show_active(view, session.document());
+        edit::show_active(view, session.document());
     }
-    fold_all(view, ui.triggered(&FOLD_ALL), ui.triggered(&UNFOLD_ALL));
+    edit::fold_all(view, ui.triggered(&FOLD_ALL), ui.triggered(&UNFOLD_ALL));
 }
 
-/// Builds the rows again when the document's outline changed, works out their marks again when
-/// anything else did, and follows the session's selection when it changed.
+/// Builds the rows again when the document's outline or the filter's collections changed,
+/// works out their marks again when anything else did, lists them again when the document, the
+/// filter or the search changed, and follows the session's selection when it changed.
 fn refresh(view: &mut View, document: &Document, generation: u64) {
     // Another document: what this one folded or scrolled means nothing there (its ids start
     // again, and so would its rows' keys).
-    if view.built.is_some_and(|(shown, _)| shown != generation) {
+    if view.built.is_some_and(|(shown, ..)| shown != generation) {
         view.list = ListState::new();
+        view.found = ListState::new();
     }
-    let built = (generation, document.outline_revision());
+    let built = (
+        generation,
+        document.outline_revision(),
+        view.filter.collections(),
+    );
     if view.built != Some(built) {
-        view.rows.build(document);
+        view.rows.build(document, view.filter.collections());
         view.built = Some(built);
         view.styled = Some(document.revision());
         // Rows gone for good leave the folds and the selection; the selection follows again.
         let rows = &view.rows;
         view.list.retain(|key| rows.of(key).is_some());
+        view.found.retain(|key| rows.of(key).is_some());
         view.synced = None;
     } else if view.styled != Some(document.revision()) {
         view.rows.restyle(document);
         view.styled = Some(document.revision());
     }
+    let listed = (generation, document.revision(), view.filter);
+    if view.listed != Some(listed) || view.searched != view.search {
+        let was = view.searching();
+        view.searched.clone_from(&view.search);
+        let now = view.searching();
+        if now && !was {
+            view.found = ListState::new();
+        }
+        if now != was {
+            // The other list shows: its rows follow the selection.
+            view.synced = None;
+        }
+        view.listing
+            .list(&view.rows, document, view.filter, &view.searched);
+        view.listed = Some(listed);
+    }
     let synced = (generation, document.focus_revision());
     if view.synced != Some(synced) {
-        follow(view, document.selection());
+        let (list, rows, _) = view.parts();
+        edit::follow(list, rows, document.selection());
         view.synced = Some(synced);
-    }
-}
-
-/// Selects the rows of what `selection` holds: every row of a selected object or collection.
-/// The active row stays when it shows what is selected; else the active object's first row.
-fn follow(view: &mut View, selection: &Selection) {
-    let View { list, rows, .. } = view;
-    let active = list.active();
-    list.clear_selection();
-    for row in rows.rows() {
-        let selected = match row.target {
-            Target::Object(object) => selection.contains(object),
-            Target::Collection(collection) => selection.contains_collection(collection),
-            Target::Project | Target::Page(_) => false,
-        };
-        if selected {
-            list.set_selected(row.key, true);
-        }
-    }
-    let shows = |key: u64| {
-        rows.of(key).is_some_and(|row| match row.target {
-            Target::Object(object) => selection.active() == Some(object),
-            Target::Collection(collection) => {
-                selection.active().is_none() && selection.contains_collection(collection)
-            }
-            Target::Project | Target::Page(_) => false,
-        })
-    };
-    let active = active.filter(|&key| shows(key)).or_else(|| {
-        let object = selection.active()?;
-        rows.rows()
-            .iter()
-            .find(|row| row.target == Target::Object(object))
-            .map(|row| row.key)
-    });
-    if active.is_some() {
-        list.set_active(active);
-    }
-}
-
-/// Makes the session's selection what the list's rows say: their objects and collections, the
-/// active row's object active. A page's row makes it the active page. A row `clicked` left
-/// deselected deselects what it shows, with its other rows (an object in two collections).
-fn select(view: &mut View, session: &mut Session, editor: EditorId, clicked: Option<u64>) {
-    // Whatever happens, the rows show the session's selection from the next frame: an object's
-    // rows together, a row the session does not take (a page, the project) not selected.
-    view.synced = None;
-    let previous = session.document().selection().clone();
-    let mut selection = previous.clone();
-    selection.clear();
-    let list = &view.list;
-    let dropped = clicked
-        .filter(|&key| !list.is_selected(key))
-        .and_then(|key| view.rows.of(key))
-        .map(|row| row.target);
-    let mut objects = Vec::new();
-    for row in view.rows.rows() {
-        if !list.is_selected(row.key) || Some(row.target) == dropped {
-            continue;
-        }
-        match row.target {
-            Target::Object(object) => objects.push(object),
-            Target::Collection(collection) => selection.select_collection(collection),
-            Target::Project | Target::Page(_) => {}
-        }
-    }
-    // The objects selected before keep their order; new ones follow in the rows' order.
-    let mut sorted = objects.clone();
-    sorted.sort_unstable();
-    selection.extend(
-        previous
-            .objects()
-            .iter()
-            .copied()
-            .filter(|object| sorted.binary_search(object).is_ok()),
-    );
-    selection.extend(objects);
-    let active = list.active().and_then(|key| view.rows.of(key));
-    // The active object stays while its rows stay selected.
-    let kept = previous
-        .active()
-        .filter(|&object| selection.contains(object));
-    match active.map(|row| row.target) {
-        Some(Target::Object(object)) => {
-            let shown = Some(object).filter(|&object| selection.contains(object));
-            selection.set_active(shown.or(kept));
-        }
-        Some(Target::Page(page)) => {
-            selection.set_page(Some(page));
-            selection.set_active(kept);
-        }
-        Some(Target::Collection(_) | Target::Project) | None => selection.set_active(kept),
-    }
-    if previous != selection {
-        // Refused while another editor's gesture holds the session: the rows show its
-        // selection again.
-        let _ = session.select(owner(editor), selection);
-    }
-}
-
-/// The name the list kept for row `key`, given to what it shows, in one undo step. An empty
-/// name, or the same, changes nothing.
-fn rename(view: &View, session: &mut Session, key: u64) {
-    let Some(row) = view.rows.of(key) else {
-        return;
-    };
-    let name = view.list.rename_text().trim();
-    if name.is_empty() || name == view.rows.name(row) {
-        return;
-    }
-    let renamed = match row.target {
-        Target::Object(node) | Target::Page(node) => {
-            session.run(n_!("Rename"), |document| ops::rename(document, node, name))
-        }
-        Target::Collection(collection) => session.run(n_!("Rename Collection"), |document| {
-            ops::rename_collection(document, collection, name)
-        }),
-        Target::Project => return,
-    };
-    if let Err(error) = renamed {
-        koebi_core::warn!("the row could not be renamed: {error:?}");
-    }
-}
-
-/// Unfolds the rows above the active object's first row and scrolls it to the middle, active
-/// in the list.
-fn show_active(view: &mut View, document: &Document) {
-    let Some(object) = document.selection().active() else {
-        return;
-    };
-    let rows = view.rows.rows();
-    let Some(at) = rows
-        .iter()
-        .position(|row| row.target == Target::Object(object))
-    else {
-        return;
-    };
-    // Its ancestors: the last row above it at each lower depth.
-    let mut depth = rows[at].depth;
-    for row in rows[..at].iter().rev() {
-        if row.depth < depth {
-            view.list.set_folded(row.key, false);
-            depth = row.depth;
-        }
-    }
-    view.list.set_active(Some(rows[at].key));
-    view.list.center(rows[at].key);
-}
-
-/// Folds every row that holds others (but the project) when `fold` was triggered and one is
-/// unfolded, unfolds them when `unfold` was and all are folded: each action acts under its
-/// condition, which excludes the other's, so that given one key the two fold what is
-/// unfolded, then unfold it again.
-fn fold_all(view: &mut View, fold: bool, unfold: bool) {
-    if !fold && !unfold {
-        return;
-    }
-    let rows = view.rows.rows();
-    let holds = |index: usize| {
-        rows.get(index + 1)
-            .is_some_and(|next| next.depth > rows[index].depth)
-            && rows[index].target != Target::Project
-    };
-    let unfolded =
-        (0..rows.len()).any(|index| holds(index) && !view.list.is_folded(rows[index].key));
-    let fold = unfolded && fold;
-    if fold || (!unfolded && unfold) {
-        for index in (0..rows.len()).filter(|&index| holds(index)) {
-            view.list.set_folded(rows[index].key, fold);
-        }
     }
 }

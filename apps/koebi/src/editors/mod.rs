@@ -410,14 +410,24 @@ impl EditorHost for Host<'_> {
     fn top_bar(&mut self, ui: &mut Ui<'_>, editor: EditorId, mut bar: BarLayout) {
         let id = WidgetId::new("editor").with(u64::from(editor.get()));
         let entry = self.editors.entry(editor);
-        if entry.kind == EditorKind::Viewport {
-            let edited = viewport::header::Edited {
-                editor,
-                document: &mut self.content.document,
-                design: self.design,
-                window: self.window,
-            };
-            viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, edited);
+        match entry.kind {
+            EditorKind::Viewport => {
+                let edited = viewport::header::Edited {
+                    editor,
+                    document: &mut self.content.document,
+                    design: self.design,
+                    window: self.window,
+                };
+                viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, edited);
+            }
+            EditorKind::Outliner => {
+                let outliner = &mut entry.outliner;
+                outliner::bar::show(ui, id, outliner, &mut bar, self.design, self.window);
+            }
+            EditorKind::Gallery
+            | EditorKind::Info
+            | EditorKind::Timeline
+            | EditorKind::Properties => {}
         }
     }
 

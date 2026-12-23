@@ -99,4 +99,7 @@ koebi_design::tokens! {
     /// Outliner: color of a collection tagged brown.
     OUTLINER_COLLECTION_BROWN = "outliner.collection.brown": Color ->
         semantic::TEXT_COLOR_BROWN_DEFAULT;
+    /// Outliner: widest the search field of the top bar grows, filling the bar up to it.
+    OUTLINER_SEARCH_WIDTH_MAX = "outliner.search.width.max": Dimension =
+        px(240.0), range(80.0, 1200.0);
 }

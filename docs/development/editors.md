@@ -23,7 +23,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Kind | Shows | Shortcuts (keymap section) |
 |---|---|---|
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
-| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
+| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click, a search and a filter in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The components in real use, editing the template's object: property groups in collapsible panels (Object, Transform with a nested Delta transform, Visibility, Shading), text fields, vectors of number fields in millimetres and degrees, checkboxes, an opacity on a bar, a dropdown, an integer field and a button group (reset the transform, apply the delta); the panels scroll when they do not fit | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
@@ -58,8 +58,17 @@ built again only when the document changes (its revision):
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
   in one step, the objects of a collection staying; keypad . unfolds what holds the active
   object's row and centers it; keypad + and - unfold and fold every row.
+- **The top bar**: a search field (filling the bar up to `outliner.search.width.max`) and the
+  filter. The search keeps the rows whose name holds the text, case left out, in the search's
+  green (`outliner.row.search.*`), and the rows they lie under; the project's row always
+  shows. The filter keeps or leaves out objects, groups, pages and collections, and keeps the
+  objects in a state (visible, selected, active, selectable) or, inverted, out of it. What
+  the filter leaves out gives its place to what lies under it; without collections, every
+  object lies at the top, once. While a search is typed, the rows have a list of their own,
+  nothing folded at first; the whole list's folds and scroll position come back with the
+  search cleared.
 
-Each Outliner keeps its folds, selected rows and scroll position.
+Each Outliner keeps its folds, selected rows, scroll position, search and filter.
 
 ## Saved workspace and shortcuts
 
