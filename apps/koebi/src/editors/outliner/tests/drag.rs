@@ -29,7 +29,7 @@ impl Harness {
     }
 
     /// The objects collection `id` holds.
-    fn members(&self, id: CollectionId) -> Vec<NodeId> {
+    pub(super) fn members(&self, id: CollectionId) -> Vec<NodeId> {
         let collection = self
             .document()
             .collections()

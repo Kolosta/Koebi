@@ -2499,25 +2499,153 @@ pub fn add_collection(
     })
 }
 
-/// Removes collection `id`: the collections inside it move up to its parent; its objects stay
-/// in the document.
+/// Removes collection `id`: the collections and objects inside it move up to its parent, as
+/// in Blender; at the top, its objects stay in the document, in the collections they are in
+/// besides.
 ///
 /// # Errors
 ///
-/// When it does not exist.
+/// When it does not exist, or an edit fails; nothing changes then.
 pub fn remove_collection(doc: &mut Document, id: CollectionId) -> Result<(), OpError> {
-    let parent = doc
-        .collections()
-        .get(id)
-        .ok_or(OpError::NoCollection(id))?
-        .parent;
+    let removed = doc.collections().get(id).ok_or(OpError::NoCollection(id))?;
+    let (parent, members) = (removed.parent, removed.members.clone());
     transaction(doc, "Remove collection", |doc| {
         let inside: Vec<CollectionId> =
             doc.collections().children(Some(id)).map(|c| c.id).collect();
         for child in inside {
             edit_collection(doc, child, |c| c.parent = parent)?;
         }
+        if let Some(parent) = parent
+            && !members.is_empty()
+        {
+            edit_collection(doc, parent, |c| c.members.extend(&members))?;
+        }
         doc.apply(Edit::RemoveCollection(id))?;
+        Ok(())
+    })
+}
+
+/// Deletes collection `id` with what it holds, as Blender's *Delete Hierarchy*: the
+/// collections inside it, and the objects in them that no collection outside it holds
+/// ([`delete`]); the others only leave them, and so do the groups holding one of them (a
+/// group deleted takes its members). An instance's source kept aside in no page goes with
+/// the instance, as [`delete`] says.
+///
+/// # Errors
+///
+/// When it does not exist, or an edit fails; nothing changes then.
+pub fn delete_collection_hierarchy(doc: &mut Document, id: CollectionId) -> Result<(), OpError> {
+    let collections = doc.collections();
+    if collections.get(id).is_none() {
+        return Err(OpError::NoCollection(id));
+    }
+    let graph = doc.graph();
+    // What a collection outside it holds, and the groups above each.
+    let mut kept = std::collections::BTreeSet::new();
+    let outside = collections
+        .iter()
+        .filter(|c| !collections.contains(id, c.id));
+    for &member in outside.flat_map(|c| c.members.iter()) {
+        let mut next = Some(member);
+        while let Some(object) = next.filter(|&object| kept.insert(object)) {
+            next = transforms::group_of(graph, object);
+        }
+    }
+    // The collections inside it and itself, the deepest first: each goes once it holds no
+    // other.
+    let mut inside: Vec<(usize, CollectionId)> = collections
+        .iter()
+        .filter(|c| collections.contains(id, c.id))
+        .map(|c| (depth_below(collections, id, c.id), c.id))
+        .collect();
+    inside.sort_unstable_by(|a, b| b.cmp(a));
+    let mut objects: Vec<NodeId> = inside
+        .iter()
+        .filter_map(|&(_, c)| collections.get(c))
+        .flat_map(|c| c.members.iter().copied())
+        .filter(|object| !kept.contains(object))
+        .collect();
+    objects.sort_unstable();
+    objects.dedup();
+    transaction(doc, "Delete hierarchy", |doc| {
+        for object in objects {
+            // A member of a group deleted before is gone already.
+            if doc.graph().node(object).is_some() {
+                delete(doc, object)?;
+            }
+        }
+        for (_, collection) in inside {
+            doc.apply(Edit::RemoveCollection(collection))?;
+        }
+        Ok(())
+    })
+}
+
+/// How many steps up from `id` reach `top`, which holds it.
+fn depth_below(
+    collections: &crate::collection::Collections,
+    top: CollectionId,
+    id: CollectionId,
+) -> usize {
+    let mut depth = 0;
+    let mut current = id;
+    while current != top {
+        // `top` holds it: the walk ends there (edits refuse loops).
+        let Some(parent) = collections.get(current).and_then(|c| c.parent) else {
+            break;
+        };
+        current = parent;
+        depth += 1;
+    }
+    depth
+}
+
+/// The first of *Collection 1*, *Collection 2*… no collection of `doc` is named, as Blender
+/// numbers new collections.
+pub fn new_collection_name(doc: &Document) -> String {
+    let collections = doc.collections();
+    let taken = |name: &str| collections.iter().any(|collection| collection.name == name);
+    // Of the count + 1 first numbers, one at least is free.
+    (1..=collections.iter().count() + 1)
+        .map(|number| format!("Collection {number}"))
+        .find(|name| !taken(name))
+        .unwrap_or_default()
+}
+
+/// Moves `object` to collection `to`, out of every other, as Blender's *Move to Collection*
+/// (`None`: out of every collection). Where it is already alone, nothing changes.
+///
+/// # Errors
+///
+/// When `to` does not exist, or an edit fails; nothing changes then.
+pub fn move_to_collection(
+    doc: &mut Document,
+    object: NodeId,
+    to: Option<CollectionId>,
+) -> Result<(), OpError> {
+    if let Some(to) = to
+        && doc.collections().get(to).is_none()
+    {
+        return Err(OpError::NoCollection(to));
+    }
+    let from: Vec<CollectionId> = doc
+        .collections()
+        .of(object)
+        .map(|collection| collection.id)
+        .filter(|&collection| Some(collection) != to)
+        .collect();
+    transaction(doc, "Move to collection", |doc| {
+        for collection in from {
+            unlink_from_collection(doc, collection, object)?;
+        }
+        if let Some(to) = to
+            && doc
+                .collections()
+                .of(object)
+                .all(|collection| collection.id != to)
+        {
+            link_to_collection(doc, to, object)?;
+        }
         Ok(())
     })
 }

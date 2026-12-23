@@ -611,6 +611,144 @@ fn deleting_an_instance_takes_its_source_out_of_its_collections() {
 }
 
 #[test]
+fn a_collection_removed_leaves_what_it_holds_to_its_parent() {
+    // Regression test (#360): the objects of a collection inside another lost every
+    // collection, and jumped to the project, while the collections inside it moved up to its
+    // parent.
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = || Shape::Rectangle(Vector::new(10.0, 10.0));
+    let (kept, alone) = (
+        ops::add_shape(&mut doc, stack, square()).expect("a shape"),
+        ops::add_shape(&mut doc, stack, square()).expect("a shape"),
+    );
+    let outer = ops::add_collection(&mut doc, "Outer", None).expect("a collection");
+    let middle = ops::add_collection(&mut doc, "Middle", Some(outer)).expect("a collection");
+    let inner = ops::add_collection(&mut doc, "Inner", Some(middle)).expect("a collection");
+    for object in [kept, alone] {
+        ops::link_to_collection(&mut doc, middle, object).expect("in the collection");
+    }
+    ops::link_to_collection(&mut doc, outer, kept).expect("in the collection");
+    let steps = doc.undo_labels().count();
+    ops::remove_collection(&mut doc, middle).expect("removed");
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    let collections = doc.collections();
+    assert!(collections.get(middle).is_none());
+    assert_eq!(collections.get(inner).and_then(|c| c.parent), Some(outer));
+    let members = &collections.get(outer).expect("the parent").members;
+    assert_eq!(
+        members.iter().copied().collect::<Vec<_>>(),
+        sorted([kept, alone])
+    );
+    round_trip(&mut doc);
+    // At the top, what it held goes to the project: in no collection.
+    ops::remove_collection(&mut doc, outer).expect("removed");
+    assert_eq!(doc.collections().of(alone).count(), 0);
+    assert_eq!(doc.collections().get(inner).and_then(|c| c.parent), None);
+    round_trip(&mut doc);
+}
+
+#[test]
+fn deleting_a_hierarchy_takes_its_collections_and_the_objects_only_they_hold() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = || Shape::Rectangle(Vector::new(10.0, 10.0));
+    let [inside, deeper, shared, loose] =
+        core::array::from_fn(|_| ops::add_shape(&mut doc, stack, square()).expect("a shape"));
+    let top = ops::add_collection(&mut doc, "Top", None).expect("a collection");
+    let child = ops::add_collection(&mut doc, "Child", Some(top)).expect("a collection");
+    let grandchild =
+        ops::add_collection(&mut doc, "Grandchild", Some(child)).expect("a collection");
+    let other = ops::add_collection(&mut doc, "Other", None).expect("a collection");
+    for (collection, object) in [
+        (top, inside),
+        (grandchild, deeper),
+        (child, shared),
+        (other, shared),
+    ] {
+        ops::link_to_collection(&mut doc, collection, object).expect("in the collection");
+    }
+    let steps = doc.undo_labels().count();
+    ops::delete_collection_hierarchy(&mut doc, top).expect("deleted");
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    let graph = doc.graph();
+    assert!(graph.node(inside).is_none() && graph.node(deeper).is_none());
+    // In a collection outside, it stays there; in none, it was never the hierarchy's.
+    assert!(graph.node(shared).is_some() && graph.node(loose).is_some());
+    let collections = doc.collections();
+    assert_eq!(
+        collections.iter().map(|c| c.id).collect::<Vec<_>>(),
+        [other]
+    );
+    assert_eq!(collections.of(shared).count(), 1);
+    round_trip(&mut doc);
+    assert!(ops::delete_collection_hierarchy(&mut doc, top).is_err());
+}
+
+#[test]
+fn deleting_a_hierarchy_keeps_a_group_holding_what_a_collection_outside_holds() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let square = || Shape::Rectangle(Vector::new(10.0, 10.0));
+    let [held, other] =
+        core::array::from_fn(|_| ops::add_shape(&mut doc, stack, square()).expect("a shape"));
+    let group = ops::group(&mut doc, &[held, other]).expect("a group");
+    let top = ops::add_collection(&mut doc, "Top", None).expect("a collection");
+    let outside = ops::add_collection(&mut doc, "Outside", None).expect("a collection");
+    ops::link_to_collection(&mut doc, top, group).expect("in the collection");
+    ops::link_to_collection(&mut doc, outside, held).expect("in the collection");
+    ops::delete_collection_hierarchy(&mut doc, top).expect("deleted");
+    // Deleting the group would take its member Outside holds: it only leaves Top.
+    let graph = doc.graph();
+    assert!(
+        [group, held, other]
+            .iter()
+            .all(|&o| graph.node(o).is_some())
+    );
+    assert_eq!(doc.collections().of(group).count(), 0);
+    assert!(doc.collections().get(top).is_none());
+    round_trip(&mut doc);
+}
+
+#[test]
+fn moving_to_a_collection_leaves_every_other_and_new_ones_are_numbered() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let object = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(10.0, 10.0)))
+        .expect("a shape");
+    assert_eq!(ops::new_collection_name(&doc), "Collection 1");
+    let [a, b, c] = ["Collection 1", "Collection 3", "C"]
+        .map(|name| ops::add_collection(&mut doc, name, None).expect("a collection"));
+    assert_eq!(ops::new_collection_name(&doc), "Collection 2");
+    for collection in [a, b] {
+        ops::link_to_collection(&mut doc, collection, object).expect("in the collection");
+    }
+    let steps = doc.undo_labels().count();
+    ops::move_to_collection(&mut doc, object, Some(c)).expect("moved");
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    let ids = |doc: &Document| {
+        doc.collections()
+            .of(object)
+            .map(|c| c.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&doc), [c]);
+    round_trip(&mut doc);
+    // Where it is already alone, nothing changes, and no step is made.
+    ops::move_to_collection(&mut doc, object, Some(c)).expect("moved");
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    ops::move_to_collection(&mut doc, object, None).expect("out of every collection");
+    assert_eq!(ids(&doc), []);
+    round_trip(&mut doc);
+}
+
+/// `objects`, sorted.
+fn sorted<const N: usize>(mut objects: [NodeId; N]) -> [NodeId; N] {
+    objects.sort_unstable();
+    objects
+}
+
+#[test]
 fn deleting_takes_a_value_it_alone_uses_however_many_times() {
     use koebi_doc::kinds::{color, fill, stroke};
 

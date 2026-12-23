@@ -185,6 +185,11 @@ pub(crate) fn find(id: &str) -> Option<&'static dyn Operation> {
     all().find(|operation| operation.action().id == id)
 }
 
+/// Whether the operation of `action` can run on `session` now: what a menu listing it dims.
+pub(crate) fn polls(action: &ActionDef, session: &Session) -> bool {
+    find(action.id).is_some_and(|operation| operation.poll(session))
+}
+
 /// Runs the operation of the action `id` on `session`, when it can run. `None` when there is no
 /// such operation or it cannot run now.
 pub(crate) fn run(id: &str, session: &mut Session) -> Option<Outcome> {

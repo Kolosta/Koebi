@@ -6,6 +6,7 @@
 mod drag;
 mod editing;
 mod filter;
+mod menu;
 mod rows;
 mod selection;
 mod sync;
@@ -16,6 +17,7 @@ use std::time::Duration;
 use koebi_core::input::Modifiers;
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
+use koebi_doc::file::PreviewZone;
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::Owner;
 use koebi_doc::{CollectionId, ColorTag, Document, NodeId, Session};
@@ -27,6 +29,7 @@ use koebi_workspace::EditorId;
 
 use super::rows::{Row, Rows, Target};
 use super::{Shown, View, show};
+use crate::editors::viewport::Chosen;
 
 /// The objects and collections of [`sample`], by name.
 struct Sample {
@@ -163,6 +166,8 @@ struct Harness {
     pages: Option<Vec<NodeId>>,
     /// Whether the window shows a viewport to sync with.
     viewports: bool,
+    /// The preview zone a menu chose last.
+    zone: Option<PreviewZone>,
     scene: Scene,
 }
 
@@ -195,6 +200,7 @@ impl Harness {
             bar: None,
             pages: None,
             viewports: true,
+            zone: None,
             scene: Scene::new(),
         };
         harness.frame();
@@ -221,6 +227,7 @@ impl Harness {
         self.scene.clear();
         let window = self.window();
         self.state.set_window(window);
+        let chosen;
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
             if let Some(bar) = self.bar {
@@ -245,8 +252,9 @@ impl Harness {
                 session: &mut self.session,
                 design: &self.design,
                 pages: self.pages.as_deref(),
+                window,
             };
-            show(
+            chosen = show(
                 &mut ui,
                 WidgetId::new("outliner"),
                 self.rect,
@@ -255,7 +263,15 @@ impl Harness {
                 &mut self.items,
             );
         }
-        // As the window does after its frame: the operations triggered run.
+        // As the window does after its frame: what a menu chose and the operations triggered
+        // run.
+        match chosen {
+            Some(Chosen::Operation(id)) => {
+                crate::operations::run(id, &mut self.session);
+            }
+            Some(Chosen::Zone(zone)) => self.zone = Some(zone),
+            None => {}
+        }
         for operation in crate::operations::all() {
             if self.input.triggered(operation.action()) && operation.poll(&self.session) {
                 operation.run(&mut self.session);

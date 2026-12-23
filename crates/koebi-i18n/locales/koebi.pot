@@ -154,6 +154,7 @@ msgstr ""
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr ""
@@ -415,10 +416,13 @@ msgid "Move to Project"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/drag.rs
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 msgid "Move to Collection"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/edit.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"
 msgstr ""
@@ -477,6 +481,170 @@ msgctxt "object state"
 msgid "Selectable"
 msgstr ""
 
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Add Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Icon Color"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Remove from Collections"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "New Collection from Selection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Unparent"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize page"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Clip Contents to Page"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Delete Hierarchy"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+msgid "Delete Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Collection"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Object"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Page"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Project"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/settings/keymaps/binding.rs
+#: crates/koebi-ui/src/widgets/capture_field.rs
+msgid "None"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Red"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Orange"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/settings/icons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Yellow"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Green"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Blue"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Violet"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Pink"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Brown"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+msgid "Delete"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Deselect"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Define Preview"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Whole Page"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Zone…"
+msgstr ""
+
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
 msgstr ""
@@ -515,10 +683,6 @@ msgid ""
 "the middle of the outliner."
 msgstr ""
 
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Project"
-msgstr ""
-
 #: apps/koebi/src/editors/outliner/sync.rs
 msgid "Cancel the sync"
 msgstr ""
@@ -542,13 +706,6 @@ msgstr ""
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/gallery/menus.rs
 msgid "Cube"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Object"
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs
@@ -809,16 +966,6 @@ msgstr ""
 msgid "Chooses the Curve tool, to draw a curve by hand."
 msgstr ""
 
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/object/copies.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr ""
-
 #: apps/koebi/src/editors/viewport/context.rs
 msgid "Path"
 msgstr ""
@@ -826,21 +973,6 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Line Marks"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Whole Page"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Zone…"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Define Preview"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
@@ -1352,19 +1484,7 @@ msgid "Custom…"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
-msgid "Resize"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Clip Contents to Page"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
 msgid "New Page"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Resize page"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
@@ -2070,33 +2190,7 @@ msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
-msgid "Blue"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
 msgid "Cyan"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Green"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/settings/icons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Yellow"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Orange"
-msgstr ""
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Red"
 msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
@@ -2392,13 +2486,6 @@ msgstr ""
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/object/copies.rs
 msgid "Duplicate"
-msgstr ""
-
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-msgid "Delete"
 msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
@@ -3231,8 +3318,8 @@ msgstr ""
 #: apps/koebi/src/operations/outliner.rs
 msgid ""
 "Deletes the selected objects, with what only they use, and the "
-"selected collections; the objects of a collection stay in the "
-"document."
+"selected collections; what a collection holds moves up to its "
+"parent."
 msgstr ""
 
 #: apps/koebi/src/settings/accessibility.rs
@@ -3930,11 +4017,6 @@ msgstr ""
 
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Key held"
-msgstr ""
-
-#: apps/koebi/src/settings/keymaps/binding.rs
-#: crates/koebi-ui/src/widgets/capture_field.rs
-msgid "None"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/binding.rs
@@ -4870,19 +4952,11 @@ msgid "Fuchsia"
 msgstr ""
 
 #: crates/koebi-tokens/src/palettes.rs
-msgid "Pink"
-msgstr ""
-
-#: crates/koebi-tokens/src/palettes.rs
 msgid "Turquoise"
 msgstr ""
 
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Cinnamon"
-msgstr ""
-
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Brown"
 msgstr ""
 
 #: crates/koebi-tokens/src/palettes.rs

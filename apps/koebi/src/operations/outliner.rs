@@ -1,8 +1,9 @@
 //! The Outliner's operations: what its keys do to the rows it selects.
 //!
 //! - **Delete** (X, Delete): the selected objects, with what only they use, and the selected
-//!   collections, in one step. The objects of a collection deleted stay in the document; the
-//!   collections inside it move up to its parent (Blender's *Delete*, not *Delete Hierarchy*).
+//!   collections, in one step. The collections and objects inside a collection deleted move
+//!   up to its parent; at the top, its objects stay in the document (Blender's *Delete*, not
+//!   *Delete Hierarchy*, which its context menu offers).
 
 use koebi_core::input::Key;
 use koebi_doc::Session;
@@ -18,7 +19,7 @@ pub(crate) static DELETE: ActionDef = ActionDef {
     id: "outliner.delete",
     label: n_!("Delete"),
     description: n_!(
-        "Deletes the selected objects, with what only they use, and the selected collections; the objects of a collection stay in the document."
+        "Deletes the selected objects, with what only they use, and the selected collections; what a collection holds moves up to its parent."
     ),
     context: OUTLINER,
     defaults: &[Shortcut::key(Key::X), Shortcut::key(Key::Delete)],

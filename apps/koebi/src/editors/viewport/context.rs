@@ -1,5 +1,5 @@
 //! The canvas's menus: its context menu (the right button), as Blender's, what it lists
-//! following the mode and the selection; and the menus keys open ([`operations::MENUS`]).
+//! following the mode and the selection; and the menus keys open ([`MENUS`]).
 //!
 //! - **Object mode, something selected:** the *Object* menu: *Add ▸*, *Select All*,
 //!   *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Cut*, *Copy*, *Paste*,
@@ -38,7 +38,7 @@ use crate::operations::object::origin::SET_ORIGIN;
 use crate::operations::object::{
     DELETE, DESELECT_ALL, JOIN, SELECT_ALL, SELECT_GROUPED, SELECT_INVERT,
 };
-use crate::operations::{self, MENUS, Menu, edit, line_mark};
+use crate::operations::{MENUS, Menu, edit, line_mark, polls};
 use crate::tools::Blocked;
 
 /// An entry of the context menu.
@@ -164,11 +164,6 @@ fn operations_into(menu: &Menu, session: &Session, out: &mut [MenuItem<'_>]) -> 
         });
     }
     menu.items.len().min(out.len())
-}
-
-/// Whether the operation of `action` can run on `session`.
-fn polls(action: &ActionDef, session: &Session) -> bool {
-    operations::find(action.id).is_some_and(|operation| operation.poll(session))
 }
 
 /// The *Define Preview* submenu's items.
@@ -363,7 +358,9 @@ mod tests {
         assert_eq!(entries(&session)[0], Entry::Title(n_!("Viewport")));
         let mut selection = Selection::default();
         selection.select(square);
-        session.select(operations::APPLICATION, selection).unwrap();
+        session
+            .select(crate::operations::APPLICATION, selection)
+            .unwrap();
         assert_eq!(entries(&session)[0], Entry::Title(n_!("Object")));
         session.set_mode(Mode::Edit).unwrap();
         assert_eq!(entries(&session)[0], Entry::Title(n_!("Path")));

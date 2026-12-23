@@ -192,7 +192,8 @@ pub(super) fn measure(ui: &mut Ui<'_>, items: &[MenuItem<'_>]) -> Columns {
     for item in items {
         match item {
             MenuItem::Action(action) => {
-                labels = labels.max(ui.text_width(action.label, &styles.text.label));
+                let indent = f32::from(action.indent) * (style.icon_size + style.icon_gap);
+                labels = labels.max(indent + ui.text_width(action.label, &styles.text.label));
                 if let Some(shortcut) = action.shortcut {
                     columns.shortcut = columns
                         .shortcut
@@ -378,6 +379,11 @@ fn draw_parts(
         MenuItem::Submenu(submenu) => (submenu.label, submenu.icon, None, None, MenuMark::None),
         _ => return,
     };
+    // A swatch keeps its color while the choice can be made.
+    let (tint, indent) = match item {
+        MenuItem::Action(action) => (action.tint.filter(|_| action.enabled), action.indent),
+        _ => (None, 0),
+    };
     let slot = |x: f32| {
         icon_bounds(
             Rect::from_min_max(
@@ -405,9 +411,10 @@ fn draw_parts(
         }
         x += style.icon_size + style.icon_gap;
     }
+    x += f32::from(indent) * (style.icon_size + style.icon_gap);
     if columns.icon {
         if let Some(icon) = icon {
-            ui.icon(slot(x), icon, colors.icon);
+            ui.icon(slot(x), icon, tint.unwrap_or(colors.icon));
         }
         x += style.icon_size + style.icon_gap;
     }

@@ -154,6 +154,7 @@ msgstr "ペン（カーブを描いている間）"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr "アウトライナー"
@@ -414,10 +415,13 @@ msgid "Move to Project"
 msgstr "プロジェクトへ移動"
 
 #: apps/koebi/src/editors/outliner/drag.rs
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 msgid "Move to Collection"
 msgstr "コレクションへ移動"
 
 #: apps/koebi/src/editors/outliner/edit.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"
 msgstr "名前を変更"
@@ -476,6 +480,170 @@ msgctxt "object state"
 msgid "Selectable"
 msgstr "選択可能"
 
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Add Collection"
+msgstr "コレクションを追加"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Icon Color"
+msgstr "アイコンの色"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Remove from Collections"
+msgstr "コレクションから除外"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "New Collection from Selection"
+msgstr "選択から新規コレクション"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Unparent"
+msgstr "親子関係を解除"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize page"
+msgstr "ページのサイズを変更"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Clip Contents to Page"
+msgstr "内容をページでクリップ"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Delete Hierarchy"
+msgstr "階層を削除"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+msgid "Delete Collection"
+msgstr "コレクションを削除"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "選択"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Collection"
+msgstr "コレクション"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Object"
+msgstr "オブジェクト"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Page"
+msgstr "ページ"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/mod.rs
+msgid "Project"
+msgstr "プロジェクト"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/settings/keymaps/binding.rs
+#: crates/koebi-ui/src/widgets/capture_field.rs
+msgid "None"
+msgstr "なし"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Red"
+msgstr "レッド"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Orange"
+msgstr "オレンジ"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/settings/icons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Yellow"
+msgstr "イエロー"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Green"
+msgstr "グリーン"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Blue"
+msgstr "ブルー"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Violet"
+msgstr "バイオレット"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Pink"
+msgstr "ピンク"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: crates/koebi-tokens/src/palettes.rs
+msgid "Brown"
+msgstr "ブラウン"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/gallery/menus.rs
+#: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+msgid "Delete"
+msgstr "削除"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+msgid "Deselect"
+msgstr "選択解除"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Define Preview"
+msgstr "プレビューを設定"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Resize"
+msgstr "サイズを変更"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Whole Page"
+msgstr "ページ全体"
+
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+msgid "Zone…"
+msgstr "範囲…"
+
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Unfold all"
 msgstr "すべて展開"
@@ -514,10 +682,6 @@ msgid ""
 "the middle of the outliner."
 msgstr "アクティブなオブジェクトの行を含むものを展開し、その行をアウトライナーの中央までスクロールします。"
 
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Project"
-msgstr "プロジェクト"
-
 #: apps/koebi/src/editors/outliner/sync.rs
 msgid "Cancel the sync"
 msgstr "同期を取り消す"
@@ -542,13 +706,6 @@ msgstr "自動スムーズ"
 #: apps/koebi/src/gallery/menus.rs
 msgid "Cube"
 msgstr "立方体"
-
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Object"
-msgstr "オブジェクト"
 
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/settings/customisation/components.rs
@@ -808,16 +965,6 @@ msgstr "カーブ"
 msgid "Chooses the Curve tool, to draw a curve by hand."
 msgstr "カーブツールを選び、カーブをフリーハンドで描きます。"
 
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/object/copies.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr "選択"
-
 #: apps/koebi/src/editors/viewport/context.rs
 msgid "Path"
 msgstr "パス"
@@ -826,21 +973,6 @@ msgstr "パス"
 #: apps/koebi/src/settings/icons.rs
 msgid "Line Marks"
 msgstr "ラインマーク"
-
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Whole Page"
-msgstr "ページ全体"
-
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Zone…"
-msgstr "範囲…"
-
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Define Preview"
-msgstr "プレビューを設定"
 
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
@@ -1351,20 +1483,8 @@ msgid "Custom…"
 msgstr "カスタム…"
 
 #: apps/koebi/src/editors/viewport/pages.rs
-msgid "Resize"
-msgstr "サイズを変更"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Clip Contents to Page"
-msgstr "内容をページでクリップ"
-
-#: apps/koebi/src/editors/viewport/pages.rs
 msgid "New Page"
 msgstr "新規ページ"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Resize page"
-msgstr "ページのサイズを変更"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
@@ -2069,34 +2189,8 @@ msgstr "注意"
 
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
-msgid "Blue"
-msgstr "ブルー"
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
 msgid "Cyan"
 msgstr "シアン"
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Green"
-msgstr "グリーン"
-
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/settings/icons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Yellow"
-msgstr "イエロー"
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Orange"
-msgstr "オレンジ"
-
-#: apps/koebi/src/gallery/buttons.rs
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Red"
-msgstr "レッド"
 
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
@@ -2392,13 +2486,6 @@ msgstr "カメラ"
 #: apps/koebi/src/operations/object/copies.rs
 msgid "Duplicate"
 msgstr "複製"
-
-#: apps/koebi/src/gallery/menus.rs
-#: apps/koebi/src/operations/edit.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-msgid "Delete"
-msgstr "削除"
 
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/object.rs
@@ -3225,10 +3312,9 @@ msgstr "選択したパスオブジェクトのパスを、その位置のまま
 #: apps/koebi/src/operations/outliner.rs
 msgid ""
 "Deletes the selected objects, with what only they use, and the "
-"selected collections; the objects of a collection stay in the "
-"document."
-msgstr ""
-"選択したオブジェクトを、それらだけが使うものとともに削除し、選択したコレクションも削除します。コレクションのオブジェクトはドキュメントに残ります。"
+"selected collections; what a collection holds moves up to its "
+"parent."
+msgstr "選択したオブジェクトを、それだけが使うものと一緒に削除し、選択したコレクションも削除します。コレクションの中身は親コレクションへ移ります。"
 
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Colors as the theme defines them"
@@ -3937,11 +4023,6 @@ msgstr "修飾キー"
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Key held"
 msgstr "押し続けるキー"
-
-#: apps/koebi/src/settings/keymaps/binding.rs
-#: crates/koebi-ui/src/widgets/capture_field.rs
-msgid "None"
-msgstr "なし"
 
 #: apps/koebi/src/settings/keymaps/binding.rs
 msgid "Press the key to hold"
@@ -4884,20 +4965,12 @@ msgid "Fuchsia"
 msgstr "フクシア"
 
 #: crates/koebi-tokens/src/palettes.rs
-msgid "Pink"
-msgstr "ピンク"
-
-#: crates/koebi-tokens/src/palettes.rs
 msgid "Turquoise"
 msgstr "ターコイズ"
 
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Cinnamon"
 msgstr "シナモン"
-
-#: crates/koebi-tokens/src/palettes.rs
-msgid "Brown"
-msgstr "ブラウン"
 
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Silver"
@@ -5655,6 +5728,13 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "Deletes the selected objects, with what only they use, and the "
+#~ "selected collections; the objects of a collection stay in the "
+#~ "document."
+#~ msgstr ""
+#~ "選択したオブジェクトを、それらだけが使うものとともに削除し、選択したコレクションも削除します。コレクションのオブジェクトはドキュメントに残ります。"
 
 #~ msgid "Click the viewport to sync with"
 #~ msgstr "同期するビューポートをクリック"
