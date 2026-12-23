@@ -425,7 +425,8 @@ One component draws every list of the application (outliner, layers, color usage
   indentation picks the level. The list refuses places inside the dragged rows;
   `ListDelegate::drop_at` refuses the rest or names the place a drop stands for (the
   Outliner's: into the collection a row lies in), and a refused place gives way to the next
-  one. A line (`list-row.drop-line.*`) previews a drop between rows; the row the rows go into
+  one; asked a few places every frame of a drag, it may keep what it works out from the rows
+  dragged until they change. A line (`list-row.drop-line.*`) previews a drop between rows; the row the rows go into
   is highlighted (`list-row.drop-target.background`, a step above a hovered row), whatever its
   state.
 - **A single row slides** along the pointer, held where it was pressed, on

@@ -26,6 +26,7 @@ use koebi_ui::{
 };
 
 use super::{CHANGE, Editing, Measure, rows};
+use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::mark_shapes::{SHAPES, shape_choice};
 
 /// The context of the composition modes' names.
@@ -46,30 +47,6 @@ const BENDS: [(MarkBend, &str); 3] = [
     (MarkBend::Hard, nc_!("mark bend", "Hard")),
     (MarkBend::Chord, nc_!("mark bend", "Chord")),
     (MarkBend::Follow, nc_!("mark bend", "Follow")),
-];
-
-/// The context of the blend modes' names.
-const BLEND: &str = "blend mode";
-
-/// The blend modes of a blended object, as its dropdown lists them.
-const BLENDS: [(BlendMode, &str); 17] = [
-    (BlendMode::Normal, nc_!("blend mode", "Normal")),
-    (BlendMode::Multiply, nc_!("blend mode", "Multiply")),
-    (BlendMode::Screen, nc_!("blend mode", "Screen")),
-    (BlendMode::Overlay, nc_!("blend mode", "Overlay")),
-    (BlendMode::Darken, nc_!("blend mode", "Darken")),
-    (BlendMode::Lighten, nc_!("blend mode", "Lighten")),
-    (BlendMode::ColorDodge, nc_!("blend mode", "Color Dodge")),
-    (BlendMode::ColorBurn, nc_!("blend mode", "Color Burn")),
-    (BlendMode::HardLight, nc_!("blend mode", "Hard Light")),
-    (BlendMode::SoftLight, nc_!("blend mode", "Soft Light")),
-    (BlendMode::Difference, nc_!("blend mode", "Difference")),
-    (BlendMode::Exclusion, nc_!("blend mode", "Exclusion")),
-    (BlendMode::Hue, nc_!("blend mode", "Hue")),
-    (BlendMode::Saturation, nc_!("blend mode", "Saturation")),
-    (BlendMode::Color, nc_!("blend mode", "Color")),
-    (BlendMode::Luminosity, nc_!("blend mode", "Luminosity")),
-    (BlendMode::Erase, nc_!("blend mode", "Erase")),
 ];
 
 /// The context of the caps' names.

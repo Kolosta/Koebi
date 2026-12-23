@@ -1,14 +1,18 @@
-//! The Outliner's top bar, after the editor type: the search field, filling the bar up to
-//! `outliner.search.width.max`, then the sync with a viewport and the filter at its right end.
+//! The Outliner's top bar, after the editor type: the mode, the search field, filling the bar
+//! up to `outliner.search.width.max`, then the sync with a viewport and the filter at its right
+//! end.
 //!
+//! - **The mode** ([`super::mode`]), a dropdown showing its icon: Collections or Layers. Each
+//!   mode keeps its own folds and scroll position.
 //! - **The search** lists what holds the text typed, and what that lies under
 //!   ([`super::filter`]), as the user types.
 //! - **The sync** waits for the viewport to sync with, then lists only the pages it shows
 //!   ([`super::sync`]); its button is pressed while it waits or syncs, and ends either. Without
 //!   a viewport in the window, it is off and nothing waits.
 //! - **The filter** opens a popup, its button pressed while it leaves something out: the kinds
-//!   of rows kept (objects, groups, pages, collections, each a toggle), the state of the objects
-//!   kept (one of five), and *Invert*, which keeps the objects out of that state instead.
+//!   of rows kept (objects, groups, pages, collections, each a toggle; collections not in
+//!   Layers mode), the state of the objects kept (one of five), and *Invert*, which keeps the
+//!   objects out of that state instead.
 //!
 //! What the bar changes is the Outliner's own: no undo step.
 
@@ -19,10 +23,13 @@ use koebi_design::DesignSystem;
 use koebi_i18n::{n_, tr, trc};
 use koebi_icons::IconId;
 use koebi_tokens::component;
-use koebi_ui::{Align, BarLayout, Button, MenuState, Placement, TextField, Ui, WidgetId};
+use koebi_ui::{
+    Align, BarLayout, Button, Dropdown, MenuItem, MenuState, Placement, TextField, Ui, WidgetId,
+};
 
 use super::View;
 use super::filter::{Filter, Kinds, State};
+use super::mode::Mode;
 
 /// The kinds of rows the filter keeps or leaves out, with their names and icons.
 const KINDS: [(Kinds, &str, IconId); 4] = [
@@ -63,21 +70,25 @@ pub(super) const KIND: u64 = 10;
 pub(super) const STATE: u64 = 20;
 /// The *Invert* toggle, under the filter's button.
 pub(super) const INVERT: u64 = 30;
+/// The mode's dropdown, under the bar's id.
+pub(super) const MODE_BUTTON: u64 = 4;
 
 /// The id of the top bar of the Outliner of id `editor`, apart from the list's parts.
 pub(super) fn id(editor: WidgetId) -> WidgetId {
     editor.with(u64::from_le_bytes(*b"top-bar\0"))
 }
 
-/// What the top bar keeps between frames: the filter's popup.
+/// What the top bar keeps between frames: the mode's menu and the filter's popup.
 #[derive(Clone, Debug)]
 pub(super) struct Bar {
+    mode: MenuState,
     filter: MenuState,
 }
 
 impl Default for Bar {
     fn default() -> Self {
         Self {
+            mode: MenuState::new(),
             filter: MenuState::new(),
         }
     }
@@ -100,6 +111,7 @@ pub(crate) fn show(
     }
     super::sync::wait(ui, id, window, view);
     let side = bar.rect().height();
+    mode_dropdown(ui, id.with(MODE_BUTTON), view, bar, window);
     let filter = bar.right(side);
     let sync = bar.right(side);
     let widest = design.get(component::OUTLINER_SEARCH_WIDTH_MAX);
@@ -110,6 +122,34 @@ pub(crate) fn show(
         .show(ui, search);
     sync_button(ui, id.with(SYNC_BUTTON), view, sync, viewports);
     filter_button(ui, id.with(FILTER_BUTTON), view, filter, window);
+}
+
+/// The mode's dropdown, from the left of `bar`, its menu inside `window`.
+fn mode_dropdown(
+    ui: &mut Ui<'_>,
+    id: WidgetId,
+    view: &mut View,
+    bar: &mut BarLayout,
+    window: Rect,
+) {
+    let current = view.mode;
+    let items = Mode::ALL.map(|mode| {
+        MenuItem::action(tr(mode.label()))
+            .icon(mode.icon())
+            .tooltip(tr(mode.tooltip()))
+            .selected(mode == current)
+    });
+    let dropdown = Dropdown::new(id, &mut view.bar.mode, &items).icon(current.icon());
+    let rect = bar.left(dropdown.size(ui).x);
+    if let Some(choice) = dropdown.show(ui, rect, window)
+        && let Some(&mode) = Mode::ALL.get(choice.index())
+        && mode != current
+    {
+        view.mode = mode;
+        // The dropdown was drawn before the change: the next frame shows it settled.
+        ui.request_redraw_after(Duration::ZERO);
+    }
+    ui.tooltip(id, tr("Display Mode"), rect);
 }
 
 /// The sync's button at `rect`, pressed while the Outliner waits for a viewport or is synced
@@ -141,7 +181,7 @@ fn sync_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, viewp
 fn filter_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, window: Rect) {
     Button::new(id)
         .icon(koebi_icons::actions::FILTER)
-        .selected(view.filter.filters())
+        .selected(view.filter.filters(view.layout()))
         .menu(&mut view.bar.filter, Placement::BELOW)
         .show(ui, rect);
     ui.tooltip(id, tr("Filter"), rect);
@@ -152,8 +192,13 @@ fn filter_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, win
         ui.styles().button.height,
         ui.styles().property_group.row_gap,
     );
+    // Collections mean nothing in Layers mode: the last kind is left out.
+    let kinds = match view.mode {
+        Mode::Collections => &KINDS[..],
+        Mode::Layers => &KINDS[..KINDS.len() - 1],
+    };
     // Two titles, the kinds, the states and Invert.
-    let rows = (2 + KINDS.len() + State::ALL.len() + 1) as f32;
+    let rows = (2 + kinds.len() + State::ALL.len() + 1) as f32;
     let size = Vec2::new(popup_width(ui), rows * row + (rows - 1.0) * gap);
     let filter = &mut view.filter;
     let before = *filter;
@@ -163,7 +208,7 @@ fn filter_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, win
         size,
         window,
         |ui, inside| {
-            settings(ui, id, inside, (row, gap), filter);
+            settings(ui, id, inside, (row, gap, kinds), filter);
         },
     );
     if *filter != before {
@@ -199,12 +244,13 @@ fn popup_width(ui: &mut Ui<'_>) -> f32 {
         .fold(0.0, f32::max)
 }
 
-/// The filter's settings, in `inside`, rows `row` high and `gap` apart.
+/// The filter's settings, in `inside`, rows `row` high and `gap` apart, with the toggles of
+/// `kinds`.
 fn settings(
     ui: &mut Ui<'_>,
     id: WidgetId,
     inside: Rect,
-    (row, gap): (f32, f32),
+    (row, gap, kinds): (f32, f32, &[(Kinds, &str, IconId)]),
     filter: &mut Filter,
 ) {
     let mut y = inside.min.y;
@@ -221,7 +267,7 @@ fn settings(
         ui.label(text, at, &font, color, Align::Start);
     };
     title(ui, tr("Filter"), next());
-    for (index, &(kind, label, icon)) in KINDS.iter().enumerate() {
+    for (index, &(kind, label, icon)) in kinds.iter().enumerate() {
         let mut kept = filter.kinds.contains(kind);
         Button::new(id.with(KIND + index as u64))
             .leading_icon(icon)

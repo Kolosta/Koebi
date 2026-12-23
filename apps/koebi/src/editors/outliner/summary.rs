@@ -3,7 +3,8 @@
 //! selected rows' background when one of them is selected ([`Summaries`]).
 //!
 //! - **The kinds:** collections, groups, shapes, instances; an instance's linked data; fills,
-//!   strokes, marks; pages. An object counts its strokes' marks too: they are its own.
+//!   strokes, marks; pages; in Layers mode, layers that are no objects. An object counts its
+//!   strokes' marks too: they are its own.
 //! - **What is listed counts:** what the filter and the search leave out does not.
 //! - **Worked out again** only when the rows listed or the selection change, into buffers kept
 //!   from frame to frame: a steady frame reads them.
@@ -27,10 +28,11 @@ enum Category {
     Strokes,
     Marks,
     Pages,
+    Layers,
 }
 
 /// How many kinds a summary counts.
-const CATEGORIES: usize = 9;
+const CATEGORIES: usize = 10;
 
 impl Category {
     /// Every kind, in the order a summary shows them.
@@ -44,6 +46,7 @@ impl Category {
         Self::Strokes,
         Self::Marks,
         Self::Pages,
+        Self::Layers,
     ];
 
     /// The kind of a row of `kind`; `None` for the project.
@@ -59,6 +62,7 @@ impl Category {
             Kind::Stroke => Self::Strokes,
             Kind::Mark => Self::Marks,
             Kind::Page => Self::Pages,
+            Kind::Stack | Kind::Layer => Self::Layers,
         })
     }
 
@@ -74,6 +78,7 @@ impl Category {
             Self::Strokes => Kind::Stroke,
             Self::Marks => Kind::Mark,
             Self::Pages => Kind::Page,
+            Self::Layers => Kind::Layer,
         }
     }
 }
@@ -121,7 +126,8 @@ impl Summaries {
                     Target::Project
                     | Target::Page(_)
                     | Target::Paint { .. }
-                    | Target::Linked { .. } => false,
+                    | Target::Linked { .. }
+                    | Target::Layer(_) => false,
                 };
                 // Its parent's, and a mark its object's too, past its stroke.
                 let marks = usize::from(category == Category::Marks);

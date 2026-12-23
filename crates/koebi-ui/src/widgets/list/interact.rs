@@ -60,7 +60,7 @@ impl Ui<'_> {
         state: &mut ListState,
         items: &[ListItem<'_>],
         options: &ListOptions,
-        delegate: &impl ListDelegate,
+        delegate: &mut impl ListDelegate,
         viewport: Rect,
         metrics: Metrics,
         response: &mut ListResponse,

@@ -172,11 +172,18 @@ pub fn group_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
     let sockets = placement(graph, object)?;
     graph
         .links_from(SocketRef::new(object, sockets.layer))
-        .filter_map(|link| {
-            let stack = link.to.node;
-            is_kind(graph, stack, merge::KIND.id).then_some(stack)
-        })
-        .flat_map(|stack| graph.links_from(SocketRef::new(stack, merge::LAYER.index())))
+        .find_map(|link| group_drawing(graph, link.to.node))
+}
+
+/// The group object `stack` (a Merge) is the content of, the first one it feeds: what the
+/// objects entering it lie under ([`group_of`]). `None` for a page's stack alone, or a node that
+/// is no Merge.
+pub fn group_drawing(graph: &Graph, stack: NodeId) -> Option<NodeId> {
+    if !is_kind(graph, stack, merge::KIND.id) {
+        return None;
+    }
+    graph
+        .links_from(SocketRef::new(stack, merge::LAYER.index()))
         .map(|link| link.to.node)
         .find(|group| is_kind(graph, *group, group_object::KIND.id))
 }

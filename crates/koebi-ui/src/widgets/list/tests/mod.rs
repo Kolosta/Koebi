@@ -71,7 +71,7 @@ fn row_of(state: &ListState, id: u64) -> Row {
 /// going into its container; lands a single row at `landing` when given; drags no row of
 /// `fixed`. Draws a toggle one row wide at the end of each row and records the rows whose
 /// toggle was clicked. A folded row holds what `summary` counts.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Rules {
     containers: Vec<u64>,
     /// Rows and the container a drop on them goes into.
@@ -92,7 +92,7 @@ impl ListDelegate for Rules {
         !self.fixed.contains(&row)
     }
 
-    fn drop_at(&self, _dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
+    fn drop_at(&mut self, _dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
         let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
         if self.refused.contains(&id) {
             return None;

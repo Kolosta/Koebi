@@ -417,7 +417,9 @@ pub trait ListDelegate {
     /// Where the rows `dragged` (in display order) go when the pointer points at `place`:
     /// there, at another place (the collection a member's row lies in), or `None` when they
     /// may not go there. The list already refuses places inside the dragged rows themselves.
-    fn drop_at(&self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
+    /// Asked for a few places each frame of a drag: the delegate may keep what it works out
+    /// from `dragged` until they change.
+    fn drop_at(&mut self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
         let _ = dragged;
         Some(place)
     }

@@ -9,6 +9,7 @@
 
 mod copies;
 mod instances;
+mod stacks;
 
 use std::sync::Arc;
 
@@ -37,6 +38,9 @@ pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
 pub use instances::{can_make_single, instances_of, make_single, source_of};
+pub use stacks::{
+    StackPlace, content_of, entry_of, is_stack, layers, move_to_stack, stack_in, stacks_feeding,
+};
 
 /// Why an operation did not apply. The document is unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -296,15 +300,12 @@ pub fn active_page(doc: &Document) -> Option<NodeId> {
     first
 }
 
-/// The stack of `page`: the Merge linked into its content, where its objects go.
+/// The stack of `page`: the Merge linked into its content, where its objects go ([`stack_in`]).
+/// `None` for a node that is no page.
 pub fn page_stack(doc: &Document, page: NodeId) -> Option<NodeId> {
-    let graph = doc.graph();
-    graph
-        .links_into(SocketRef::new(page, page::CONTENT.index()))
-        .iter()
-        .filter_map(|&id| graph.link_of(id))
-        .map(|link| link.from.node)
-        .find(|&node| is_kind(graph, node, merge::KIND.id))
+    is_kind(doc.graph(), page, page::KIND.id)
+        .then(|| stack_in(doc, page))
+        .flatten()
 }
 
 /// The position and size `page` holds (its own values, whatever links into them).

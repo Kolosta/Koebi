@@ -6,6 +6,7 @@ use koebi_i18n::trc;
 
 use super::super::bar;
 use super::super::filter::{Filter, Kinds, Listing, State};
+use super::super::rows::Layout;
 use super::*;
 
 /// The rows `filter` and `search` list in `document`, indented by the depth they show at, a
@@ -22,8 +23,18 @@ fn listed_on(
     search: &str,
     pages: Option<&[NodeId]>,
 ) -> Vec<String> {
+    listed_in(document, Mode::Collections, (filter, search), pages)
+}
+
+/// The same, in `mode`.
+pub(super) fn listed_in(
+    document: &Document,
+    mode: Mode,
+    (filter, search): (Filter, &str),
+    pages: Option<&[NodeId]>,
+) -> Vec<String> {
     let mut rows = Rows::default();
-    rows.build(document, filter.collections());
+    rows.build(document, mode.layout(filter.collections()));
     let mut listing = Listing::default();
     listing.list(&rows, document, (filter, search), pages);
     listing
@@ -66,12 +77,12 @@ fn in_state(state: State, invert: bool) -> Filter {
 fn by_default_every_row_is_listed_as_built() {
     let sample = sample();
     let mut rows = Rows::default();
-    rows.build(&sample.document, true);
+    rows.build(&sample.document, Layout::Collections);
     assert_eq!(
         listed(&sample.document, Filter::default(), ""),
         outline(&rows)
     );
-    assert!(!Filter::default().filters());
+    assert!(!Filter::default().filters(Layout::Collections));
 }
 
 #[test]
@@ -99,7 +110,7 @@ fn what_the_filter_leaves_out_gives_its_place_to_what_lies_under_it() {
             .map(String::as_str),
         Some("  Sun")
     );
-    assert!(without(Kinds::PAGES).filters());
+    assert!(without(Kinds::PAGES).filters(Layout::Collections));
 }
 
 #[test]
@@ -172,13 +183,13 @@ fn states_keep_the_objects_in_them_or_out_of_them() {
     assert_eq!(selectable[4], "  Moon");
     // Inverting every state changes nothing.
     let mut rows = Rows::default();
-    rows.build(document, true);
+    rows.build(document, Layout::Collections);
     assert_eq!(
         listed(document, in_state(State::All, true), ""),
         outline(&rows)
     );
-    assert!(!in_state(State::All, true).filters());
-    assert!(in_state(State::Active, false).filters());
+    assert!(!in_state(State::All, true).filters(Layout::Collections));
+    assert!(in_state(State::Active, false).filters(Layout::Collections));
 }
 
 #[test]
@@ -394,7 +405,10 @@ fn every_filter_search_and_page_scope_lists_a_tree_under_the_project() {
             .fold(Kinds::NONE, |kinds, (bit, kind)| {
                 kinds.with(*kind, bits & (1 << bit) != 0)
             });
-        rows.build(document, kinds.contains(Kinds::COLLECTIONS));
+        rows.build(
+            document,
+            Mode::Collections.layout(kinds.contains(Kinds::COLLECTIONS)),
+        );
         for (state, invert) in State::ALL
             .into_iter()
             .flat_map(|state| [(state, false), (state, true)])

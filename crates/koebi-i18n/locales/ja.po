@@ -154,7 +154,7 @@ msgstr "ペン（カーブを描いている間）"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr "アウトライナー"
@@ -332,6 +332,91 @@ msgstr "最近使ったドキュメントを開く"
 msgid "Save As…"
 msgstr "名前を付けて保存…"
 
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr "通常"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr "乗算"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr "スクリーン"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr "オーバーレイ"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr "比較（暗）"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr "比較（明）"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Color Dodge"
+msgstr "覆い焼きカラー"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Color Burn"
+msgstr "焼き込みカラー"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Hard Light"
+msgstr "ハードライト"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Soft Light"
+msgstr "ソフトライト"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr "差の絶対値"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr "除外"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr "色相"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr "彩度"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr "カラー"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr "輝度"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Erase"
+msgstr "消去"
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr "メッセージを削除"
@@ -409,6 +494,7 @@ msgid "Pages"
 msgstr "ページ"
 
 #: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/outliner/mode.rs
 msgid "Collections"
 msgstr "コレクション"
 
@@ -416,6 +502,10 @@ msgstr "コレクション"
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "検索"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Display Mode"
+msgstr "表示モード"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 msgid "No viewport to sync with in this window"
@@ -519,6 +609,33 @@ msgctxt "object state"
 msgid "Selectable"
 msgstr "選択可能"
 
+#: apps/koebi/src/editors/outliner/look.rs
+msgid "Pattern Fill"
+msgstr "パターン塗り"
+
+#: apps/koebi/src/editors/outliner/look.rs
+msgid "Instanced Fill"
+msgstr "インスタンス塗り"
+
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr "線"
+
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/outliner/look.rs
+msgid "Empty Mark"
+msgstr "空のマーク"
+
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "Project"
+msgstr "プロジェクト"
+
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 msgid "Add Collection"
@@ -547,6 +664,12 @@ msgstr "親子関係を解除"
 #: apps/koebi/src/editors/outliner/menu/act.rs
 msgid "Make Single"
 msgstr "シングルユーザー化"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Blend Mode"
+msgstr "描画モード"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/viewport/pages.rs
@@ -580,11 +703,11 @@ msgstr "コレクションを削除"
 msgid "Select"
 msgstr "選択"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Collection"
 msgstr "コレクション"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -592,81 +715,81 @@ msgstr "コレクション"
 msgid "Object"
 msgstr "オブジェクト"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Page"
 msgstr "ページ"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Select Original"
 msgstr "元を選択"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Select Linked"
 msgstr "リンクを選択"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Make Single"
 msgstr "シングルユーザー化"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Linked Data"
 msgstr "リンクデータ"
 
-#: apps/koebi/src/editors/outliner/menu.rs
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Project"
-msgstr "プロジェクト"
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+#: crates/koebi-ui/src/widgets/theme_card.rs
+msgid "Layer"
+msgstr "レイヤー"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/settings/keymaps/binding.rs
 #: crates/koebi-ui/src/widgets/capture_field.rs
 msgid "None"
 msgstr "なし"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Red"
 msgstr "レッド"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Orange"
 msgstr "オレンジ"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/settings/icons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Yellow"
 msgstr "イエロー"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Green"
 msgstr "グリーン"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Blue"
 msgstr "ブルー"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Violet"
 msgstr "バイオレット"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Pink"
 msgstr "ピンク"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Brown"
 msgstr "ブラウン"
@@ -744,27 +867,21 @@ msgid ""
 "the middle of the outliner."
 msgstr "アクティブなオブジェクトの行を含むものを展開し、その行をアウトライナーの中央までスクロールします。"
 
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Pattern Fill"
-msgstr "パターン塗り"
+#: apps/koebi/src/editors/outliner/mode.rs
+msgid "Layers"
+msgstr "レイヤー"
 
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Instanced Fill"
-msgstr "インスタンス塗り"
+#: apps/koebi/src/editors/outliner/mode.rs
+msgid "Shows the objects by their collections, under their parents and groups."
+msgstr "オブジェクトをコレクションごとに、親とグループの下に表示します。"
 
-#: apps/koebi/src/editors/outliner/mod.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Stroke"
-msgstr "線"
+#: apps/koebi/src/editors/outliner/mode.rs
+msgid "Shows each page's stack of layers, top first, groups nesting theirs."
+msgstr "各ページのレイヤースタックを上から順に表示し、グループはそれぞれのスタックを入れ子にします。"
 
-#: apps/koebi/src/editors/outliner/mod.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Fill"
-msgstr "塗り"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Empty Mark"
-msgstr "空のマーク"
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Move in Stack"
+msgstr "スタック内で移動"
 
 #: apps/koebi/src/editors/outliner/sync.rs
 msgid "Cancel the sync"
@@ -1631,91 +1748,6 @@ msgid "Follow"
 msgstr "追従"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Normal"
-msgstr "通常"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Multiply"
-msgstr "乗算"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Screen"
-msgstr "スクリーン"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Overlay"
-msgstr "オーバーレイ"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Darken"
-msgstr "比較（暗）"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Lighten"
-msgstr "比較（明）"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Color Dodge"
-msgstr "覆い焼きカラー"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Color Burn"
-msgstr "焼き込みカラー"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Hard Light"
-msgstr "ハードライト"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Soft Light"
-msgstr "ソフトライト"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Difference"
-msgstr "差の絶対値"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Exclusion"
-msgstr "除外"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Hue"
-msgstr "色相"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Saturation"
-msgstr "彩度"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Color"
-msgstr "カラー"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Luminosity"
-msgstr "輝度"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Erase"
-msgstr "消去"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgctxt "gap cap"
 msgid "Butt"
 msgstr "なし"
@@ -1764,10 +1796,6 @@ msgstr "長さ"
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Shape"
 msgstr "シェイプ"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Blend Mode"
-msgstr "描画モード"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Draws"
@@ -5721,10 +5749,6 @@ msgstr "準備完了"
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Scene"
 msgstr "シーン"
-
-#: crates/koebi-ui/src/widgets/theme_card.rs
-msgid "Layer"
-msgstr "レイヤー"
 
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Aa Title"

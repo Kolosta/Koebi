@@ -162,7 +162,7 @@ msgstr "Plume, pendant le tracé d'une courbe"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Outliner"
 msgstr "Arborescence"
@@ -345,6 +345,91 @@ msgstr "Ouvrir un document récent"
 msgid "Save As…"
 msgstr "Enregistrer sous…"
 
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Normal"
+msgstr "Normal"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Multiply"
+msgstr "Produit"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Screen"
+msgstr "Écran"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Overlay"
+msgstr "Incrustation"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Darken"
+msgstr "Obscurcir"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Lighten"
+msgstr "Éclaircir"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Color Dodge"
+msgstr "Densité couleur −"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Color Burn"
+msgstr "Densité couleur +"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Hard Light"
+msgstr "Lumière crue"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Soft Light"
+msgstr "Lumière tamisée"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Difference"
+msgstr "Différence"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Exclusion"
+msgstr "Exclusion"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Hue"
+msgstr "Teinte"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Saturation"
+msgstr "Saturation"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Color"
+msgstr "Couleur"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Luminosity"
+msgstr "Luminosité"
+
+#: apps/koebi/src/editors/blend_modes.rs
+msgctxt "blend mode"
+msgid "Erase"
+msgstr "Effacement"
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr "Supprimer les messages"
@@ -422,6 +507,7 @@ msgid "Pages"
 msgstr "Pages"
 
 #: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/outliner/mode.rs
 msgid "Collections"
 msgstr "Collections"
 
@@ -429,6 +515,10 @@ msgstr "Collections"
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "Rechercher"
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Display Mode"
+msgstr "Mode d’affichage"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 msgid "No viewport to sync with in this window"
@@ -532,6 +622,33 @@ msgctxt "object state"
 msgid "Selectable"
 msgstr "Sélectionnables"
 
+#: apps/koebi/src/editors/outliner/look.rs
+msgid "Pattern Fill"
+msgstr "Remplissage à motif"
+
+#: apps/koebi/src/editors/outliner/look.rs
+msgid "Instanced Fill"
+msgstr "Remplissage instancié"
+
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr "Contour"
+
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr "Remplissage"
+
+#: apps/koebi/src/editors/outliner/look.rs
+msgid "Empty Mark"
+msgstr "Marque vide"
+
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "Project"
+msgstr "Projet"
+
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 msgid "Add Collection"
@@ -560,6 +677,12 @@ msgstr "Retirer le parent"
 #: apps/koebi/src/editors/outliner/menu/act.rs
 msgid "Make Single"
 msgstr "Rendre unique"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Blend Mode"
+msgstr "Fusion"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/viewport/pages.rs
@@ -593,11 +716,11 @@ msgstr "Supprimer la collection"
 msgid "Select"
 msgstr "Sélectionner"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Collection"
 msgstr "Collection"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -605,81 +728,81 @@ msgstr "Collection"
 msgid "Object"
 msgstr "Objet"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Page"
 msgstr "Page"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Select Original"
 msgstr "Sélectionner l’original"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Select Linked"
 msgstr "Sélectionner les liés"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgctxt "linked data"
 msgid "Make Single"
 msgstr "Rendre unique"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Linked Data"
 msgstr "Données liées"
 
-#: apps/koebi/src/editors/outliner/menu.rs
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Project"
-msgstr "Projet"
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+#: crates/koebi-ui/src/widgets/theme_card.rs
+msgid "Layer"
+msgstr "Calque"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/settings/keymaps/binding.rs
 #: crates/koebi-ui/src/widgets/capture_field.rs
 msgid "None"
 msgstr "Aucune"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Red"
 msgstr "Rouge"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Orange"
 msgstr "Orange"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/settings/icons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Yellow"
 msgstr "Jaune"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Green"
 msgstr "Vert"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Blue"
 msgstr "Bleu"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Violet"
 msgstr "Violet"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Pink"
 msgstr "Rose"
 
-#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/outliner/menu/entries.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Brown"
 msgstr "Brun"
@@ -763,27 +886,25 @@ msgstr ""
 "Déplie ce qui contient la ligne de l’objet actif et la fait "
 "défiler au milieu de l’arborescence."
 
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Pattern Fill"
-msgstr "Remplissage à motif"
+#: apps/koebi/src/editors/outliner/mode.rs
+msgid "Layers"
+msgstr "Calques"
 
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Instanced Fill"
-msgstr "Remplissage instancié"
+#: apps/koebi/src/editors/outliner/mode.rs
+msgid "Shows the objects by their collections, under their parents and groups."
+msgstr ""
+"Montre les objets par leurs collections, sous leurs parents "
+"et leurs groupes."
 
-#: apps/koebi/src/editors/outliner/mod.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Stroke"
-msgstr "Contour"
+#: apps/koebi/src/editors/outliner/mode.rs
+msgid "Shows each page's stack of layers, top first, groups nesting theirs."
+msgstr ""
+"Montre la pile de calques de chaque page, le haut en premier, "
+"chaque groupe imbriquant la sienne."
 
-#: apps/koebi/src/editors/outliner/mod.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Fill"
-msgstr "Remplissage"
-
-#: apps/koebi/src/editors/outliner/mod.rs
-msgid "Empty Mark"
-msgstr "Marque vide"
+#: apps/koebi/src/editors/outliner/stacks.rs
+msgid "Move in Stack"
+msgstr "Déplacer dans la pile"
 
 #: apps/koebi/src/editors/outliner/sync.rs
 msgid "Cancel the sync"
@@ -1688,91 +1809,6 @@ msgid "Follow"
 msgstr "Suivre"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Normal"
-msgstr "Normal"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Multiply"
-msgstr "Produit"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Screen"
-msgstr "Écran"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Overlay"
-msgstr "Incrustation"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Darken"
-msgstr "Obscurcir"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Lighten"
-msgstr "Éclaircir"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Color Dodge"
-msgstr "Densité couleur −"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Color Burn"
-msgstr "Densité couleur +"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Hard Light"
-msgstr "Lumière crue"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Soft Light"
-msgstr "Lumière tamisée"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Difference"
-msgstr "Différence"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Exclusion"
-msgstr "Exclusion"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Hue"
-msgstr "Teinte"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Saturation"
-msgstr "Saturation"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Color"
-msgstr "Couleur"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Luminosity"
-msgstr "Luminosité"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgctxt "blend mode"
-msgid "Erase"
-msgstr "Effacement"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgctxt "gap cap"
 msgid "Butt"
 msgstr "Plat"
@@ -1821,10 +1857,6 @@ msgstr "Longueur"
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Shape"
 msgstr "Forme"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Blend Mode"
-msgstr "Fusion"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Draws"
@@ -6115,10 +6147,6 @@ msgstr "Prêt"
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Scene"
 msgstr "Scène"
-
-#: crates/koebi-ui/src/widgets/theme_card.rs
-msgid "Layer"
-msgstr "Calque"
 
 #: crates/koebi-ui/src/widgets/theme_card.rs
 msgid "Aa Title"

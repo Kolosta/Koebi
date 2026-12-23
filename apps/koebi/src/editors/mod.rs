@@ -7,6 +7,7 @@
 //! tree view), [`timeline`] (scrolling both ways) and [`properties`] (the components in real
 //! use, editing the document's object).
 
+mod blend_modes;
 pub(crate) mod info;
 mod mark_shapes;
 pub(crate) mod outliner;

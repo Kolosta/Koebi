@@ -2,15 +2,18 @@
 //! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), what the [`filter`]
 //! and the search list, the [`sync`] with a viewport, rows moved by [`drag`], the [`menu`]s,
 //! the rows of what objects hold ([`parts`]) and what folded rows show of it ([`summaries`]),
-//! and a [`window`] of several editors, with the Outliner's images.
+//! the [`layers`] mode (#369) and its rows dragged in [`stacks`], and a [`window`] of several
+//! editors, with the Outliner's images.
 
 mod drag;
 mod editing;
 mod filter;
+mod layers;
 mod menu;
 mod parts;
 mod rows;
 mod selection;
+mod stacks;
 mod summaries;
 mod sync;
 mod window;
@@ -30,7 +33,8 @@ use koebi_text::Fonts;
 use koebi_ui::{BarLayout, Input, ListItem, Styles, Ui, UiState, WidgetId};
 use koebi_workspace::EditorId;
 
-use super::rows::{Row, Rows, Target};
+use super::mode::Mode;
+use super::rows::{Layout, Row, Rows, Target};
 use super::{Shown, View, show};
 use crate::editors::viewport::Chosen;
 

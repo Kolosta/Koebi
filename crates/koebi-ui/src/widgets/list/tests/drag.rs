@@ -3,7 +3,8 @@
 
 use super::*;
 
-/// Where rows dragged in `state` would go for the pointer at `at` in the content.
+/// Where rows dragged in `state` would go for the pointer at `at` in the content, as a copy of
+/// `rules` decides.
 fn target(state: &ListState, options: &ListOptions, rules: &Rules, at: Vec2) -> Option<DropPlace> {
     let metrics = Metrics {
         row_height: ROW,
@@ -11,7 +12,7 @@ fn target(state: &ListState, options: &ListOptions, rules: &Rules, at: Vec2) -> 
         start: 0.0,
     };
     state
-        .drop_target(&items(), options, rules, at, metrics)
+        .drop_target(&items(), options, &mut rules.clone(), at, metrics)
         .map(|(place, _)| place)
 }
 

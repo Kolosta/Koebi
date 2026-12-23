@@ -44,6 +44,16 @@ built again only when the document changes (its revision):
   nests what lies under it: its children under a dotted line, a group's members under a plain
   one. An object in two collections shows in both, its rows selected together. A row's key
   mixes its parent row's with what it shows, so folds and the selection stay through edits.
+- **Layers mode** ([`rows/layers.rs`](../../apps/koebi/src/editors/outliner/rows/layers.rs)):
+  a view of the graph's stacks and nothing besides (ADR 0028). Each page, in the document's
+  order, holds the layers of its stack (the Merge linked into its content) top first, as they
+  enter the Merge's Layers input; a group holds its own stack's the same way. Parenting does
+  not structure this view, the stacks do. A node entering a stack that is no object shows as
+  it is: a Merge as a stack of its own with its layers under it, another node as a layer,
+  named as the node is. A layer's row is keyed by the link it enters by, which a move keeps:
+  its fold and selection follow it between stacks. A node met again (linked twice into a
+  stack, held by two, or inside itself through a link kept invalid) shows its row each time,
+  what it holds only the first: the rows stay as many as the links.
 - **What objects hold** lists under them, before their children: an instance's linked data
   (named after the object it shows), then a path object's paints top first (*Fill*, *Pattern
   Fill*, *Instanced Fill*, *Stroke*), each stroke's marks under it, named and drawn by their
@@ -52,8 +62,8 @@ built again only when the document changes (its revision):
   their object, have no toggles, are not renamed and do not drag (a drop on one goes where a
   drop on its object goes).
 - **Folded rows** show after their label what lies right under them, by kind, in a fixed
-  order: collections, groups, shapes, instances, linked data, fills, strokes, marks, pages
-  (an object's marks count with it). Each kind is an icon, with its number past one, on the
+  order: collections, groups, shapes, instances, linked data, fills, strokes, marks, pages,
+  layers that are no objects (an object's marks count with it). Each kind is an icon, with its number past one, on the
   selected rows' background when one of its rows is selected; what the filter leaves out
   does not count. A row dragged alone carries its rows the same way.
 - **Selection** is the session's (ADR 0032): a click selects, Ctrl toggles, Shift selects a
@@ -66,8 +76,8 @@ built again only when the document changes (its revision):
   line along its members too), and at their end the eye of objects and collections and the
   selectable toggle of collections, each click one undo step. What is hidden, by its eye or a
   collection, is dimmed, with what it holds.
-- **Renaming**: a double click on an object, a collection or a page; Enter keeps the name, in
-  one undo step, Escape the old one.
+- **Renaming**: a double click on an object, a collection, a page or a layer that is no
+  object; Enter keeps the name, in one undo step, Escape the old one.
 - **Context menus** ([`menu.rs`](../../apps/koebi/src/editors/outliner/menu.rs)): the right
   button opens the menu of what lies under the pointer, and selects nothing. A collection's:
   *Add Collection* inside it, *Rename*, *Icon Color ▸* (the tags, each folder in its color),
@@ -89,7 +99,12 @@ built again only when the document changes (its revision):
   object that is not selected: it selects the object alone first, a step of its own, as a
   click would. A collection added is renamed at once, *Collection 1*, *Collection 2*… until a
   name is typed. While another editor's gesture holds the session, every edit is dimmed. Each
-  kind of menu opens over the item it chose last, never over another kind's.
+  kind of menu opens over the item it chose last, never over another kind's. In Layers mode,
+  an object's menu (and its paints' and marks') holds *Select*, *Deselect*, *Group*,
+  *Ungroup*, *Blend Mode ▸* (how it composites in its stack, its Merge entry; every selected
+  object when it is one, those blended so already left out of the step), *Rename*,
+  *Duplicate*, *Delete*; a layer that is no object's, *Rename*; pages and linked data open
+  their usual menus; the empty space opens none.
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
   in one step, what a collection holds moving up to its parent; keypad . unfolds what holds the active
   object's row and centers it; keypad + and - unfold and fold every row.
@@ -107,18 +122,35 @@ built again only when the document changes (its revision):
   object it carries. A single row slides and the rows open where it will show, among the
   collections by id then the objects by name; several travel as a pill counting
   collections, shapes, groups and instances, an object once.
-- **The top bar**: a search field (filling the bar up to `outliner.search.width.max`), the
-  sync with a viewport and the filter. The search keeps the rows whose name holds the text,
+- **Dragging** (Layers mode, [`stacks.rs`](../../apps/koebi/src/editors/outliner/stacks.rs)):
+  objects drag, and move as Affinity's layers do through `ops::move_to_stack`, which only
+  relinks the Merges' inputs. At a row's edges they go into the stack that row lies in, above
+  or below it: their own, another group's, another page's. On the middle of a page's, a
+  group's or a stack's row, they go on top of its stack; on another row's middle, nowhere
+  (clips and masks come there). Beside what an object holds, they go below the object. They
+  keep their links (ids and entries: blend mode, opacity, visibility), their order as their
+  rows show and their places in the world; a group carries what it holds and never goes
+  inside itself. Where the move would loop is refused before the drop, as the move refuses it:
+  into a stack one of them draws from (an instance into what it shows), or under itself (into
+  a group parented to it). A drop that leaves every layer where it lies takes no step: a row
+  dragged back to where it lay goes home. Each drop is one undo step (*Move in Stack*). What
+  the rows dragged move is worked out once a drag (the list's delegate keeps it); where they
+  go, asked every frame, allocates nothing, which a test counts.
+- **The top bar**: the mode (a dropdown showing its icon: *Collections* or *Layers*, per
+  editor), a search field (filling the bar up to `outliner.search.width.max`), the sync with a
+  viewport and the filter. The search keeps the rows whose name holds the text,
   case left out, on the search's colors (`outliner.row.search.*`: rest, hover, selection and
   active row a step apart each, the active one on the positive role's pressed fill), and the
   rows they lie under; the project's row always shows. *Select all* (Ctrl+A) then selects the
   rows found alone, not what they lie under nor what the search hides. The filter keeps or leaves out objects, groups,
   pages and collections, and keeps the objects in a state (visible, selected, active,
   selectable) or, inverted, out of it. What the filter leaves out gives its place to what lies
-  under it; without collections, every object lies at the top, once. While a search is typed,
+  under it; without collections, every object lies at the top, once. Collections mean nothing
+  in Layers mode: the popup leaves their toggle out, and the button does not show them left
+  out. While a search is typed,
   the rows have a list of their own, nothing folded at first; the whole list's folds and
-  scroll position come back with the search cleared. The rows without collections have a
-  list of their own too: each mode keeps its folds.
+  scroll position come back with the search cleared. The rows without collections, and those
+  of Layers mode, have lists of their own too: each mode keeps its folds.
 - **The sync**: its button makes the Outliner wait for a viewport. Every viewport of the
   window lights under the pointer (`outliner.sync.*`) and takes the press, before its tools
   see it; a press anywhere else, a secondary press or Escape (`outliner.sync.cancel`) leaves
@@ -129,13 +161,15 @@ built again only when the document changes (its revision):
   its viewport lists what the viewport showed the frame before: a frame where the camera
   moved draws once more, even the last frame of an animated framing.
 
-Each Outliner keeps its folds, selected rows, scroll position, search, filter and sync; its
-folds are not saved yet (they are keyed by the document's ids).
+Each Outliner keeps its mode, folds, selected rows, scroll position, search, filter and sync;
+its folds are not saved yet (they are keyed by the document's ids, #370).
 
 ## Saved workspace and shortcuts
 
 The areas, the editors of each area, each editor's kind and what its Outliner keeps besides
-the defaults (filter, sync, search: `outliner <id> <kinds> <state> <invert> <sync> <search>`)
+the defaults (mode, filter, sync, search:
+`outliner <id> <mode> <kinds> <state> <invert> <sync> <search>`, lines saved before modes
+reading in Collections mode)
 are saved in `workspace.txt`, and
 the shortcuts that differ from their defaults in `shortcuts.txt`, next to `design.kds` in the
 data directory ([Gallery](../design-system/gallery.md#saved-state)). The workspace is saved a
