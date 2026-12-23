@@ -8,10 +8,12 @@
 //!   object left out rise to its depth.
 //! - **The search** keeps the rows whose name holds the text, case left out, and the rows they
 //!   lie under; they show as found. The project's row always shows.
+//! - **A viewport synced** keeps only the pages it shows, and the objects on them.
 //!
-//! Listing walks the rows twice and allocates nothing once its buffers have grown.
+//! Listing walks the rows at most three times (the filter, then the search from the end, then
+//! the depths shown) and allocates nothing once its buffers have grown.
 
-use koebi_doc::{Document, ops};
+use koebi_doc::{Document, NodeId, ops, transforms};
 use koebi_i18n::nc_;
 
 use super::rows::{Kind, Row, Rows, Target};
@@ -57,7 +59,7 @@ impl State {
     }
 
     /// Whether `object`, shown by `row`, is in this state in `doc`.
-    fn holds(self, doc: &Document, row: &Row, object: koebi_doc::NodeId) -> bool {
+    fn holds(self, doc: &Document, row: &Row, object: NodeId) -> bool {
         match self {
             Self::All => true,
             Self::Visible => !row.hidden && !doc.collections().hides(object),
@@ -83,6 +85,8 @@ impl Kinds {
     pub(crate) const COLLECTIONS: Self = Self(1 << 3);
     /// Every kind.
     pub(crate) const ALL: Self = Self(0b1111);
+    /// No kind.
+    pub(crate) const NONE: Self = Self(0);
 
     /// Whether every kind of `kinds` is kept.
     pub(crate) const fn contains(self, kinds: Self) -> bool {
@@ -137,12 +141,18 @@ impl Filter {
         plain != Self::default()
     }
 
-    /// Whether `row` passes, the search aside.
-    fn passes(self, doc: &Document, row: &Row) -> bool {
+    /// Whether `row` passes, the search aside, `pages` (sorted) the only pages kept when given.
+    fn passes(self, doc: &Document, row: &Row, pages: Option<&[NodeId]>) -> bool {
+        let on = |page: Option<NodeId>| {
+            pages.is_none_or(|pages| page.is_some_and(|page| pages.binary_search(&page).is_ok()))
+        };
         match row.target {
             Target::Project | Target::Collection(_) => true,
-            Target::Page(_) => self.kinds.contains(Kinds::PAGES),
+            Target::Page(page) => self.kinds.contains(Kinds::PAGES) && on(Some(page)),
             Target::Object(object) => {
+                if !on(transforms::page_of(doc.graph(), object)) {
+                    return false;
+                }
                 let kind = if row.kind == Kind::Group {
                     Kinds::GROUPS
                 } else {
@@ -174,9 +184,9 @@ pub(crate) struct Listing {
     listed: Vec<Listed>,
     /// For each row: whether it passes the filter, and whether the search found it.
     flags: Vec<(bool, bool)>,
-    /// Scratch space: for each depth, whether a row found lies below the last row there; then
-    /// the depth a child of the last row at each depth shows at.
+    /// Scratch space: for each depth, whether a row found lies below the last row there.
     found_below: Vec<bool>,
+    /// Scratch space: the depth a child of the last row at each depth shows at.
     depths: Vec<u16>,
     /// The search, lowercase.
     needle: String,
@@ -189,8 +199,14 @@ impl Listing {
     }
 
     /// Lists the rows of `rows` that `filter` and `search` keep, `doc` saying what state objects
-    /// are in.
-    pub(crate) fn list(&mut self, rows: &Rows, doc: &Document, filter: Filter, search: &str) {
+    /// are in; only the pages of `pages` (sorted) and their objects when it is given.
+    pub(crate) fn list(
+        &mut self,
+        rows: &Rows,
+        doc: &Document,
+        (filter, search): (Filter, &str),
+        pages: Option<&[NodeId]>,
+    ) {
         let search = search.trim();
         self.needle.clear();
         self.needle
@@ -199,11 +215,11 @@ impl Listing {
         let all = rows.rows();
         self.flags.clear();
         self.flags.extend(all.iter().map(|row| {
-            let passes = filter.passes(doc, row);
+            let passes = filter.passes(doc, row, pages);
             let found = searching
                 && passes
                 && row.target != Target::Project
-                && holds(rows.name(row), &self.needle);
+                && name_holds(rows.name(row), &self.needle);
             (passes, found)
         }));
         // From the end: a row stays while searching when it or a row below it was found.
@@ -245,7 +261,7 @@ impl Listing {
 }
 
 /// Whether `name` holds `needle` (lowercase), case left out.
-fn holds(name: &str, needle: &str) -> bool {
+fn name_holds(name: &str, needle: &str) -> bool {
     name.char_indices().any(|(start, _)| {
         let mut rest = name[start..].chars().flat_map(char::to_lowercase);
         needle.chars().all(|wanted| rest.next() == Some(wanted))
@@ -254,15 +270,15 @@ fn holds(name: &str, needle: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::holds;
+    use super::name_holds;
 
     #[test]
     fn names_hold_a_search_whatever_its_case() {
-        assert!(holds("Cloud A", "cloud"));
-        assert!(holds("Cloud A", "d a"));
-        assert!(holds("ÉTOILE", "étoi"));
-        assert!(holds("anything", ""));
-        assert!(!holds("Cloud", "clouds"));
-        assert!(!holds("", "a"));
+        assert!(name_holds("Cloud A", "cloud"));
+        assert!(name_holds("Cloud A", "d a"));
+        assert!(name_holds("ÉTOILE", "étoi"));
+        assert!(name_holds("anything", ""));
+        assert!(!name_holds("Cloud", "clouds"));
+        assert!(!name_holds("", "a"));
     }
 }

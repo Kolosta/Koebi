@@ -1,13 +1,18 @@
 //! The Outliner's top bar, after the editor type: the search field, filling the bar up to
-//! `outliner.search.width.max`, and the filter at its right end.
+//! `outliner.search.width.max`, then the sync with a viewport and the filter at its right end.
 //!
 //! - **The search** lists what holds the text typed, and what that lies under
 //!   ([`super::filter`]), as the user types.
+//! - **The sync** waits for the viewport to sync with, then lists only the pages it shows
+//!   ([`super::sync`]); its button is pressed while it waits or syncs, and ends either. Without
+//!   a viewport in the window, it is off and nothing waits.
 //! - **The filter** opens a popup, its button pressed while it leaves something out: the kinds
 //!   of rows kept (objects, groups, pages, collections, each a toggle), the state of the objects
 //!   kept (one of five), and *Invert*, which keeps the objects out of that state instead.
 //!
 //! What the bar changes is the Outliner's own: no undo step.
+
+use core::time::Duration;
 
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
@@ -43,6 +48,27 @@ const KINDS: [(Kinds, &str, IconId); 4] = [
     ),
 ];
 
+/// The search field, under the bar's id ([`id`]).
+pub(super) const SEARCH_FIELD: u64 = 1;
+/// The sync's button, under the bar's id.
+pub(super) const SYNC_BUTTON: u64 = 2;
+/// The filter's button, under the bar's id.
+pub(super) const FILTER_BUTTON: u64 = 3;
+/// The filter's popup, under the filter's button.
+pub(super) const POPUP: u64 = 1;
+/// The first kind's toggle, under the filter's button; the others follow in [`KINDS`]'s order.
+pub(super) const KIND: u64 = 10;
+/// The first state's button, under the filter's button; the others follow in
+/// [`State::ALL`]'s order.
+pub(super) const STATE: u64 = 20;
+/// The *Invert* toggle, under the filter's button.
+pub(super) const INVERT: u64 = 30;
+
+/// The id of the top bar of the Outliner of id `editor`, apart from the list's parts.
+pub(super) fn id(editor: WidgetId) -> WidgetId {
+    editor.with(u64::from_le_bytes(*b"top-bar\0"))
+}
+
 /// What the top bar keeps between frames: the filter's popup.
 #[derive(Clone, Debug)]
 pub(super) struct Bar {
@@ -57,26 +83,57 @@ impl Default for Bar {
     }
 }
 
-/// Draws the top bar of the Outliner of `view` in `bar`, its popup inside `window`.
+/// Draws the top bar of the Outliner of `view` in `bar`, its popup inside `window`;
+/// `viewports` says whether the window shows a viewport to sync with.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
     view: &mut View,
     bar: &mut BarLayout,
     design: &DesignSystem,
-    window: Rect,
+    (window, viewports): (Rect, bool),
 ) {
-    // The bar's parts, apart from the list's under the same editor id.
-    let id = id.with(u64::from_le_bytes(*b"top-bar\0"));
+    let id = self::id(id);
+    // The wait ends before the button shows it.
+    if !viewports {
+        view.stop_waiting();
+    }
+    super::sync::wait(ui, id, window, view);
     let side = bar.rect().height();
     let filter = bar.right(side);
+    let sync = bar.right(side);
     let widest = design.get(component::OUTLINER_SEARCH_WIDTH_MAX);
     let search = bar.left(bar.remaining().width().min(widest));
-    TextField::new(id.with(1), &mut view.search)
+    TextField::new(id.with(SEARCH_FIELD), &mut view.search)
         .icon(koebi_icons::interface::SEARCH)
         .placeholder(tr("Search"))
         .show(ui, search);
-    filter_button(ui, id.with(2), view, filter, window);
+    sync_button(ui, id.with(SYNC_BUTTON), view, sync, viewports);
+    filter_button(ui, id.with(FILTER_BUTTON), view, filter, window);
+}
+
+/// The sync's button at `rect`, pressed while the Outliner waits for a viewport or is synced
+/// with one: it ends either, or starts the wait, when the window shows `viewports`.
+fn sync_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, viewports: bool) {
+    let was = view.synced().is_some() || view.waits();
+    let mut on = was;
+    Button::new(id)
+        .icon(koebi_icons::editors::VIEWPORT)
+        .toggle(&mut on)
+        .enabled(viewports || was)
+        .show(ui, rect);
+    if on != was {
+        view.toggle_sync();
+    }
+    // While the Outliner waits, the wait covers the button: no tooltip shows.
+    let tip = if !viewports && !was {
+        tr("No viewport to sync with in this window")
+    } else if view.synced().is_some() {
+        tr("Stop syncing with the viewport")
+    } else {
+        tr("Sync with a viewport")
+    };
+    ui.tooltip(id, tip, rect);
 }
 
 /// The filter's button at `rect`, pressed while the filter leaves something out, and its
@@ -99,8 +156,9 @@ fn filter_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, win
     let rows = (2 + KINDS.len() + State::ALL.len() + 1) as f32;
     let size = Vec2::new(popup_width(ui), rows * row + (rows - 1.0) * gap);
     let filter = &mut view.filter;
+    let before = *filter;
     ui.popup(
-        id.with(1),
+        id.with(POPUP),
         &mut view.bar.filter,
         size,
         window,
@@ -108,10 +166,17 @@ fn filter_button(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, rect: Rect, win
             settings(ui, id, inside, (row, gap), filter);
         },
     );
+    if *filter != before {
+        // The filter's button, and a state's button above the one chosen, were drawn before
+        // the change: the next frame shows it settled.
+        ui.request_redraw_after(Duration::ZERO);
+    }
 }
 
-/// How wide the popup is: as its widest button asks.
+/// How wide the popup is: as its widest title or button asks.
 fn popup_width(ui: &mut Ui<'_>) -> f32 {
+    let font = ui.styles().text.detail.clone();
+    let titles = [tr("Filter"), tr("Object State")].map(|title| ui.text_width(title, &font));
     let kinds = KINDS.iter().map(|&(_, label, icon)| (label, Some(icon)));
     let states = State::ALL
         .iter()
@@ -130,6 +195,7 @@ fn popup_width(ui: &mut Ui<'_>) -> f32 {
             .size(ui)
             .x
         })
+        .chain(titles)
         .fold(0.0, f32::max)
 }
 
@@ -156,40 +222,43 @@ fn settings(
     };
     title(ui, tr("Filter"), next());
     for (index, &(kind, label, icon)) in KINDS.iter().enumerate() {
-        let kept = filter.kinds.contains(kind);
-        let clicked = Button::new(id.with(10 + index as u64))
+        let mut kept = filter.kinds.contains(kind);
+        Button::new(id.with(KIND + index as u64))
             .leading_icon(icon)
             .label(tr(label))
             .align(Align::Start)
-            .selected(kept)
-            .show(ui, next())
-            .clicked;
-        if clicked {
-            filter.kinds = filter.kinds.with(kind, !kept);
-        }
+            .toggle(&mut kept)
+            .show(ui, next());
+        filter.kinds = filter.kinds.with(kind, kept);
     }
     title(ui, tr("Object State"), next());
+    // One state at a time: the chosen one stays chosen when pressed again, another one shows
+    // chosen from the frame of the click on.
     for (index, &state) in State::ALL.iter().enumerate() {
-        let clicked = Button::new(id.with(20 + index as u64))
+        let button = Button::new(id.with(STATE + index as u64))
             .label(trc(State::CONTEXT, state.label()))
-            .align(Align::Start)
-            .selected(filter.state == state)
-            .show(ui, next())
-            .clicked;
-        if clicked {
-            filter.state = state;
+            .align(Align::Start);
+        if filter.state == state {
+            button.selected(true).show(ui, next());
+        } else {
+            let mut chosen = false;
+            button.toggle(&mut chosen).show(ui, next());
+            if chosen {
+                filter.state = state;
+            }
         }
     }
     // *Invert* means nothing while every state is kept.
-    let clicked = Button::new(id.with(30))
+    let applies = filter.state != State::All;
+    let mut invert = filter.invert && applies;
+    Button::new(id.with(INVERT))
         .leading_icon(koebi_icons::actions::SWAP_HORIZONTAL)
         .label(tr("Invert"))
         .align(Align::Start)
-        .selected(filter.invert && filter.state != State::All)
-        .enabled(filter.state != State::All)
-        .show(ui, next())
-        .clicked;
-    if clicked {
-        filter.invert = !filter.invert;
+        .toggle(&mut invert)
+        .enabled(applies)
+        .show(ui, next());
+    if applies {
+        filter.invert = invert;
     }
 }

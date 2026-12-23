@@ -147,9 +147,71 @@ impl Editors {
             .map_or(EditorKind::Viewport, |entry| entry.kind)
     }
 
-    /// Sets the kind of `editor`; the states of its other kinds stay.
+    /// Sets the kind of `editor`; the states of its other kinds stay. An Outliner stops waiting
+    /// for a viewport, and a viewport showing something else ends the syncs with it.
     pub(crate) fn set(&mut self, editor: EditorId, kind: EditorKind) {
-        self.entry(editor).kind = kind;
+        let entry = self.entry(editor);
+        if entry.kind != kind {
+            entry.outliner.stop_waiting();
+        }
+        entry.kind = kind;
+        if kind != EditorKind::Viewport {
+            self.end_syncs(&[editor]);
+        }
+    }
+
+    /// Ends the syncs of the Outliners with `viewports`.
+    fn end_syncs(&mut self, viewports: &[EditorId]) {
+        for entry in &mut self.entries {
+            if entry
+                .outliner
+                .synced()
+                .is_some_and(|viewport| viewports.contains(&viewport))
+            {
+                entry.outliner.sync_with(None);
+            }
+        }
+    }
+
+    /// Whether the window has a viewport, which an Outliner may sync with.
+    fn shows_viewport(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| entry.kind == EditorKind::Viewport)
+    }
+
+    /// Whether an Outliner of the window is synced with the viewport `editor`.
+    fn synced_with(&self, editor: EditorId) -> bool {
+        self.entries.iter().any(|entry| {
+            entry.kind == EditorKind::Outliner && entry.outliner.synced() == Some(editor)
+        })
+    }
+
+    /// The Outliner of the window waiting for a viewport to sync with.
+    fn waiting(&self) -> Option<EditorId> {
+        self.entries
+            .iter()
+            .find(|entry| entry.kind == EditorKind::Outliner && entry.outliner.waits())
+            .map(|entry| entry.id)
+    }
+
+    /// What the viewport the Outliner `editor` is synced with showed of the document in its
+    /// last frame; `None` when it is synced with none, or that one was not drawn yet.
+    fn scope(&self, editor: EditorId) -> Option<koebi_geom::Rect> {
+        let viewport = self
+            .get(editor)
+            .filter(|entry| entry.kind == EditorKind::Outliner)?
+            .outliner
+            .synced()?;
+        self.get(viewport)
+            .filter(|entry| entry.kind == EditorKind::Viewport)?
+            .viewport
+            .shown()
+    }
+
+    /// The entry of `editor`, if it has one.
+    fn get(&self, editor: EditorId) -> Option<&Entry> {
+        self.entries.iter().find(|entry| entry.id == editor)
     }
 
     /// The entry of `editor`, created as a viewport when missing.
@@ -166,11 +228,14 @@ impl Editors {
     fn copy(&mut self, source: EditorId, editor: EditorId) {
         let mut copy = self.entry(source).clone();
         copy.id = editor;
+        // The copy keeps the sync, but one Outliner at most waits for a viewport.
+        copy.outliner.stop_waiting();
         *self.entry(editor) = copy;
     }
 
     fn remove(&mut self, editors: &[EditorId]) {
         self.entries.retain(|entry| !editors.contains(&entry.id));
+        self.end_syncs(editors);
     }
 
     /// What `editor` is, to give it to another window's editors: its kind, and the state of every
@@ -184,9 +249,11 @@ impl Editors {
         self.remove(&[editor]);
     }
 
-    /// `editor` becomes what `entry` was in another window.
+    /// `editor` becomes what `entry` was in another window: an Outliner leaves its sync, the
+    /// viewport being the other window's.
     pub(crate) fn adopt(&mut self, editor: EditorId, mut entry: Entry) {
         entry.id = editor;
+        entry.outliner.sync_with(None);
         *self.entry(editor) = entry;
     }
 }
@@ -261,6 +328,8 @@ pub(crate) struct Content {
     pub(crate) object: properties::Object,
     /// The rows of the list being drawn.
     items: Vec<ListItem<'static>>,
+    /// The pages the viewport a synced Outliner follows shows, sorted.
+    scope: Vec<koebi_doc::NodeId>,
 }
 
 impl Content {
@@ -272,6 +341,7 @@ impl Content {
             playhead: Playhead::new(),
             object: properties::Object::template(),
             items: Vec::new(),
+            scope: Vec::new(),
         }
     }
 }
@@ -332,8 +402,11 @@ impl EditorHost for Host<'_> {
 
     fn content(&mut self, ui: &mut Ui<'_>, editor: EditorId, rect: Rect) {
         let id = WidgetId::new("editor").with(u64::from(editor.get()));
+        let waiting = self.editors.waiting();
+        let shown = self.editors.scope(editor);
         let content = &mut *self.content;
         let entry = self.editors.entry(editor);
+        let (mut picked, mut moved) = (None, false);
         let _scope = koebi_core::profile::scope(match entry.kind {
             EditorKind::Gallery => "editor.gallery",
             EditorKind::Outliner => "editor.outliner",
@@ -346,11 +419,28 @@ impl EditorHost for Host<'_> {
             EditorKind::Gallery => content.gallery.show(ui, self.design, rect, self.window),
             EditorKind::Outliner => {
                 let generation = content.document.generation();
+                let session = match shown {
+                    // The pages the viewport synced with shows, as the window evaluates them.
+                    Some(shown) => {
+                        let (session, pages, _) = content.document.editing();
+                        content.scope.clear();
+                        content.scope.extend(
+                            pages
+                                .iter()
+                                .filter(|page| page.bounds().intersects(shown))
+                                .map(|page| page.page()),
+                        );
+                        content.scope.sort_unstable();
+                        session
+                    }
+                    None => content.document.session_mut(),
+                };
                 let shown = outliner::Shown {
                     editor,
                     generation,
-                    session: content.document.session_mut(),
+                    session,
                     design: self.design,
+                    pages: shown.is_some().then_some(content.scope.as_slice()),
                 };
                 outliner::show(ui, id, rect, &mut entry.outliner, shown, &mut content.items);
             }
@@ -364,6 +454,12 @@ impl EditorHost for Host<'_> {
                 &mut content.items,
             ),
             EditorKind::Viewport => {
+                // Over the canvas while an Outliner waits for the viewport to sync with: it
+                // takes the press before the canvas's tools see it.
+                if let Some(outliner) = waiting {
+                    picked = Some((outliner, outliner::sync::target(ui, id, rect, self.design)));
+                }
+                let before = entry.viewport.shown();
                 let (page, generation, zone) = (
                     content.document.page(),
                     content.document.generation(),
@@ -386,6 +482,7 @@ impl EditorHost for Host<'_> {
                     Some(viewport::Chosen::Operation(id)) => self.operation = Some(id),
                     None => {}
                 }
+                moved = entry.viewport.shown() != before;
             }
             EditorKind::Properties => properties::show(
                 ui,
@@ -405,10 +502,30 @@ impl EditorHost for Host<'_> {
                 &mut entry.timeline,
             ),
         }
+        match picked {
+            Some((outliner, outliner::sync::Picked::Sync)) => {
+                self.editors
+                    .entry(outliner)
+                    .outliner
+                    .sync_with(Some(editor));
+                // The Outliner's bar showed it waiting this frame.
+                ui.request_redraw_after(core::time::Duration::ZERO);
+            }
+            Some((outliner, outliner::sync::Picked::Cancel)) => {
+                self.editors.entry(outliner).outliner.stop_waiting();
+            }
+            Some((_, outliner::sync::Picked::Nothing)) | None => {}
+        }
+        // An Outliner drawn before the viewport listed what it showed the frame before: even a
+        // frame without input, as the last of an animated framing, draws once more for it.
+        if moved && self.editors.synced_with(editor) {
+            ui.request_redraw_after(core::time::Duration::ZERO);
+        }
     }
 
     fn top_bar(&mut self, ui: &mut Ui<'_>, editor: EditorId, mut bar: BarLayout) {
         let id = WidgetId::new("editor").with(u64::from(editor.get()));
+        let viewports = self.editors.shows_viewport();
         let entry = self.editors.entry(editor);
         match entry.kind {
             EditorKind::Viewport => {
@@ -422,7 +539,8 @@ impl EditorHost for Host<'_> {
             }
             EditorKind::Outliner => {
                 let outliner = &mut entry.outliner;
-                outliner::bar::show(ui, id, outliner, &mut bar, self.design, self.window);
+                let window = (self.window, viewports);
+                outliner::bar::show(ui, id, outliner, &mut bar, self.design, window);
             }
             EditorKind::Gallery
             | EditorKind::Info
@@ -446,138 +564,4 @@ impl EditorHost for Host<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_default_workspace_holds_every_kind_of_editor() {
-        let (workspace, editors) = default_workspace();
-        workspace.check().unwrap();
-        assert_eq!(workspace.layout().len(), 5);
-        let mut kinds: Vec<_> = workspace
-            .editors()
-            .map(|editor| editors.kind(editor))
-            .collect();
-        kinds.sort_by_key(|kind| kind.title());
-        assert_eq!(
-            kinds,
-            [
-                EditorKind::Gallery,
-                EditorKind::Info,
-                EditorKind::Outliner,
-                EditorKind::Properties,
-                EditorKind::Timeline
-            ]
-        );
-    }
-
-    #[test]
-    fn the_dropdown_lists_every_kind_by_its_title() {
-        assert!(
-            EditorKind::ALL
-                .iter()
-                .zip(EditorKind::titles())
-                .all(|(kind, title)| kind.title() == title)
-        );
-        assert!(
-            EditorKind::ALL
-                .iter()
-                .zip(EditorKind::ICONS)
-                .all(|(kind, icon)| kind.icon() == icon)
-        );
-    }
-
-    #[test]
-    fn copies_keep_their_kind_and_removed_editors_go() {
-        let mut editors = Editors::default();
-        let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
-        editors.set(a, EditorKind::Outliner);
-        let mut content = Content::new();
-        let mut views = CanvasViews::default();
-        let mut design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
-        let mut host = Host {
-            editors: &mut editors,
-            content: &mut content,
-            views: &mut views,
-            design: &mut design,
-            window: Rect::ZERO,
-            titles: EditorKind::titles(),
-            operation: None,
-        };
-        host.copied(a, b);
-        assert_eq!(host.title(b), "Outliner");
-        assert_eq!(host.kind(b), 2);
-        host.set_kind(b, 5);
-        assert_eq!(host.title(b), "Timeline");
-        host.removed(&[a]);
-        assert_eq!(editors.kind(b), EditorKind::Timeline);
-        assert_eq!(editors.entries.len(), 1);
-    }
-
-    #[test]
-    fn an_editor_removed_or_showing_another_kind_ends_its_gesture() {
-        let mut editors = Editors::default();
-        let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
-        let mut content = Content::new();
-        let mut views = CanvasViews::default();
-        let mut design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
-        let mut host = Host {
-            editors: &mut editors,
-            content: &mut content,
-            views: &mut views,
-            design: &mut design,
-            window: Rect::ZERO,
-            titles: EditorKind::titles(),
-            operation: None,
-        };
-        // A curve being drawn in viewport a, which then shows the Outliner: its gesture ends,
-        // and the other editors may edit again.
-        let session = host.content.document.session_mut();
-        session.begin(crate::tools::owner(a), "Draw").unwrap();
-        host.set_kind(a, 2);
-        let session = host.content.document.session_mut();
-        assert!(session.may_edit(crate::tools::owner(b)));
-        // Viewport b, removed while it draws.
-        session.begin(crate::tools::owner(b), "Draw").unwrap();
-        host.removed(&[b]);
-        let session = host.content.document.session_mut();
-        assert!(session.may_edit(crate::tools::owner(a)));
-        // Another editor's gesture goes on when one is removed.
-        session.begin(crate::tools::owner(a), "Draw").unwrap();
-        host.removed(&[b]);
-        let session = host.content.document.session_mut();
-        assert!(!session.may_edit(crate::tools::owner(b)));
-    }
-
-    #[test]
-    fn an_editor_keeps_its_kind_and_state_in_another_window() {
-        let mut main = Editors::default();
-        let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(1));
-        main.set(a, EditorKind::Outliner);
-        main.entry(a).outliner.list.set_folded(7, true);
-        let taken = main.entry_of(a);
-        main.remove_editor(a);
-        assert!(main.entries.is_empty());
-        // The other window numbers its editors on its own: the same number is another editor.
-        let (workspace, mut floating) = default_floating();
-        assert_eq!(workspace.editors().count(), 1);
-        floating.adopt(b, taken);
-        assert_eq!(floating.kind(b), EditorKind::Outliner);
-        assert!(floating.entry(b).outliner.list.is_folded(7));
-    }
-
-    #[test]
-    fn editors_keep_the_state_of_each_kind_they_showed() {
-        let mut editors = Editors::default();
-        let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
-        editors.set(a, EditorKind::Outliner);
-        editors.entry(a).outliner.list.set_folded(7, true);
-        editors.set(a, EditorKind::Info);
-        editors.set(a, EditorKind::Outliner);
-        assert!(editors.entry(a).outliner.list.is_folded(7));
-        // A split copies the state too.
-        editors.copy(a, b);
-        assert_eq!(editors.kind(b), EditorKind::Outliner);
-        assert!(editors.entry(b).outliner.list.is_folded(7));
-    }
-}
+mod tests;

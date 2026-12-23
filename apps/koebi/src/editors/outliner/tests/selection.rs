@@ -101,3 +101,73 @@ fn a_page_s_row_makes_it_active_and_the_project_s_selects_nothing() {
     assert_eq!(harness.selected(), []);
     assert_eq!(harness.rows_selected(Target::Project), [false]);
 }
+
+/// The sample's Outliner, its search typed: the clouds and what they lie under listed.
+fn searching(sample: Sample, search: &str) -> Harness {
+    let mut harness = Harness::new(sample.document);
+    harness.view.search.push_str(search);
+    harness.frame();
+    harness
+}
+
+#[test]
+fn ctrl_keeps_what_a_search_leaves_out_selected_and_a_plain_click_drops_it() {
+    let sample = sample();
+    let (sun, tree, clouds) = (sample.sun, sample.tree, sample.clouds);
+    let mut harness = searching(sample, "cloud");
+    harness.select_elsewhere(&[sun, tree]);
+    harness.frame();
+    // Ctrl adds the clouds; Sun and Tree, which the search leaves out, stay selected.
+    harness.click(harness.row(Target::Object(clouds), 0), PRIMARY);
+    let mut expected = vec![sun, tree, clouds];
+    expected.sort_unstable();
+    assert_eq!(harness.selected(), expected);
+    assert_eq!(harness.active(), Some(clouds));
+    // A plain click selects the clouds alone.
+    harness.click(harness.row(Target::Object(clouds), 0), Modifiers::NONE);
+    assert_eq!(harness.selected(), [clouds]);
+}
+
+#[test]
+fn the_active_row_follows_the_active_object_among_the_rows_listed() {
+    let sample = sample();
+    let (sky, sun) = (sample.sky, sample.sun);
+    let mut harness = Harness::new(sample.document);
+    // Sky lies in Back and in Front: a click on its second row keeps that one active.
+    harness.click(harness.row(Target::Object(sky), 1), Modifiers::NONE);
+    let rows = &harness.view.rows;
+    let keys: Vec<u64> = rows
+        .rows()
+        .iter()
+        .filter(|row| row.target == Target::Object(sky))
+        .map(|row| row.key)
+        .collect();
+    assert_eq!(harness.view.list.active(), keys.get(1).copied());
+    // The search's list starts on its first row listed.
+    harness.view.search.push_str("sky");
+    harness.frame();
+    let active = harness.view.current().active();
+    assert_eq!(active, keys.first().copied());
+    assert!(listed_rows(&harness).contains(&active.expect("an active row")));
+    // Back to the whole list: the row clicked is active again.
+    harness.view.search.clear();
+    harness.frame();
+    assert_eq!(harness.view.list.active(), keys.get(1).copied());
+    // Another object made active elsewhere: its row.
+    harness.select_elsewhere(&[sun]);
+    harness.frame();
+    assert_eq!(
+        harness.view.list.active(),
+        Some(harness.key(Target::Object(sun)))
+    );
+}
+
+/// The keys of the rows listed.
+fn listed_rows(harness: &Harness) -> Vec<u64> {
+    let view = &harness.view;
+    view.listing
+        .listed()
+        .iter()
+        .filter_map(|listed| view.rows.at(listed.row).map(|row| row.key))
+        .collect()
+}

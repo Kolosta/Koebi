@@ -680,6 +680,15 @@ impl View {
         self.camera.center + (wide(point) - wide(area.center())) * (1.0 / self.camera.zoom)
     }
 
+    /// The part of the document the canvas showed in its last frame; `None` before one.
+    pub(crate) fn shown(&self) -> Option<koebi_geom::Rect> {
+        let area = self.area;
+        (!area.is_empty()).then(|| {
+            let corner = |point| self.to_document(area, point);
+            koebi_geom::Rect::new(corner(area.min), corner(area.max))
+        })
+    }
+
     /// Zooms by `factor`, keeping the document point under `anchor` (a screen point) in place.
     fn zoom_at(&mut self, area: Rect, anchor: Vec2, factor: f64) {
         if !(factor.is_finite() && factor > 0.0) {

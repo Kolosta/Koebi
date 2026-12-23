@@ -107,4 +107,14 @@ koebi_design::tokens! {
     /// Outliner: widest the search field of the top bar grows, filling the bar up to it.
     OUTLINER_SEARCH_WIDTH_MAX = "outliner.search.width.max": Dimension =
         px(240.0), range(80.0, 1200.0);
+    /// Outliner: what covers a viewport under the pointer while the Outliner waits for the one
+    /// to sync with.
+    OUTLINER_SYNC_HIGHLIGHT = "outliner.sync.highlight": Color -> ZONE_OVERLAY_JOIN_KEEP;
+    /// Outliner: the outline of that viewport.
+    OUTLINER_SYNC_FRAME = "outliner.sync.frame": Color -> ZONE_OVERLAY_JOIN_FRAME;
+    /// Outliner: width of that outline.
+    OUTLINER_SYNC_FRAME_WIDTH = "outliner.sync.frame-width": Dimension ->
+        ZONE_OVERLAY_JOIN_FRAME_WIDTH;
+    /// Outliner: radius of that viewport's bottom corners, those of its area.
+    OUTLINER_SYNC_RADIUS = "outliner.sync.radius": Dimension -> EDITOR_CORNER_RADIUS_DEFAULT;
 }

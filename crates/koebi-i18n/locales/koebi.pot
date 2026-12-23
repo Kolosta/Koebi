@@ -189,6 +189,10 @@ msgid "Preview zone tool"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+msgid "Outliner waiting for a viewport"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 msgid "Transforms"
 msgstr ""
 
@@ -375,15 +379,27 @@ msgid "Search"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
+msgid "No viewport to sync with in this window"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Stop syncing with the viewport"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/bar.rs
+msgid "Sync with a viewport"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/bar.rs
 msgid "Filter"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
-msgid "Invert"
+msgid "Object State"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
-msgid "Object State"
+msgid "Invert"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/edit.rs
@@ -485,6 +501,14 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/mod.rs
 msgid "Project"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/sync.rs
+msgid "Cancel the sync"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/sync.rs
+msgid "Stops waiting for the viewport to sync the outliner with."
 msgstr ""
 
 #: apps/koebi/src/editors/properties.rs

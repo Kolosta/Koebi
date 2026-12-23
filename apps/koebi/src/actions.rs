@@ -157,7 +157,7 @@ pub(crate) static GROUPS: [&ActionGroup; 26] = [
 /// Where the contexts of the shortcuts lie, for the shortcut editor and its conflicts: the
 /// window holds the workspace, which holds the editors; lists lie in any zone. Menus, fields
 /// being edited and operations take the whole input while they last: they never meet a zone.
-pub(crate) static CONTEXTS: [ContextInfo; 24] = [
+pub(crate) static CONTEXTS: [ContextInfo; 25] = [
     ContextInfo {
         context: APP,
         label: n_!("Application"),
@@ -257,6 +257,11 @@ pub(crate) static CONTEXTS: [ContextInfo; 24] = [
     ContextInfo {
         context: crate::editors::viewport::PREVIEW_ZONE,
         label: n_!("Preview zone tool"),
+        within: Within::Root,
+    },
+    ContextInfo {
+        context: crate::editors::outliner::sync::SYNC,
+        label: n_!("Outliner waiting for a viewport"),
         within: Within::Root,
     },
     ContextInfo {

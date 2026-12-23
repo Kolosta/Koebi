@@ -6,14 +6,14 @@ use koebi_i18n::n_;
 use koebi_ui::ListState;
 use koebi_workspace::EditorId;
 
-use super::filter::Listing;
-use super::rows::{Rows, Target};
+use super::filter::{Listed, Listing};
+use super::rows::{Row, Rows, Target};
 use super::{View, owner};
 
 /// Selects in `list` the rows of what `selection` holds: every row of a selected object or
-/// collection, listed or not. The active row stays when it shows what is selected; else the
-/// active object's first row.
-pub(super) fn follow(list: &mut ListState, rows: &Rows, selection: &Selection) {
+/// collection, listed or not. The active row stays when it is listed and shows what is
+/// active; else the active object's first row `listing` lists, or its first row.
+pub(super) fn follow(list: &mut ListState, rows: &Rows, listing: &Listing, selection: &Selection) {
     let active = list.active();
     list.clear_selection();
     for row in rows.rows() {
@@ -26,22 +26,28 @@ pub(super) fn follow(list: &mut ListState, rows: &Rows, selection: &Selection) {
             list.set_selected(row.key, true);
         }
     }
-    let shows = |key: u64| {
-        rows.of(key).is_some_and(|row| match row.target {
-            Target::Object(object) => selection.active() == Some(object),
-            Target::Collection(collection) => {
-                selection.active().is_none() && selection.contains_collection(collection)
-            }
-            Target::Project | Target::Page(_) => false,
-        })
+    let shows = |row: &Row| match row.target {
+        Target::Object(object) => selection.active() == Some(object),
+        Target::Collection(collection) => {
+            selection.active().is_none() && selection.contains_collection(collection)
+        }
+        Target::Project | Target::Page(_) => false,
     };
-    let active = active.filter(|&key| shows(key)).or_else(|| {
-        let object = selection.active()?;
-        rows.rows()
+    let listed = || {
+        listing
+            .listed()
             .iter()
-            .find(|row| row.target == Target::Object(object))
-            .map(|row| row.key)
-    });
+            .filter_map(|listed| rows.at(listed.row))
+    };
+    let active = active
+        .filter(|&key| listed().any(|row| row.key == key && shows(row)))
+        .or_else(|| {
+            let object = Target::Object(selection.active()?);
+            listed()
+                .find(|row| row.target == object)
+                .or_else(|| rows.rows().iter().find(|row| row.target == object))
+                .map(|row| row.key)
+        });
     if active.is_some() {
         list.set_active(active);
     }
@@ -144,23 +150,28 @@ pub(super) fn show_active(view: &mut View, document: &Document) {
     };
     let (list, rows, listing) = view.parts();
     let listed = listing.listed();
-    let key = |at: usize| rows.at(listed[at].row).map_or(0, |row| row.key);
-    let Some(at) = listed.iter().position(|listed| {
-        rows.at(listed.row)
-            .is_some_and(|row| row.target == Target::Object(object))
-    }) else {
+    let row_of = |shown: &Listed| rows.at(shown.row);
+    let Some(at) = listed
+        .iter()
+        .position(|shown| row_of(shown).is_some_and(|row| row.target == Target::Object(object)))
+    else {
+        return;
+    };
+    let Some(key) = row_of(&listed[at]).map(|row| row.key) else {
         return;
     };
     // Its ancestors: the last row above it at each lower depth.
     let mut depth = listed[at].depth;
-    for above in (0..at).rev() {
-        if listed[above].depth < depth {
-            list.set_folded(key(above), false);
-            depth = listed[above].depth;
+    for shown in listed[..at].iter().rev() {
+        if shown.depth < depth {
+            if let Some(row) = row_of(shown) {
+                list.set_folded(row.key, false);
+            }
+            depth = shown.depth;
         }
     }
-    list.set_active(Some(key(at)));
-    list.center(key(at));
+    list.set_active(Some(key));
+    list.center(key);
 }
 
 /// Folds every listed row that holds others (but the project) when `fold` was triggered and

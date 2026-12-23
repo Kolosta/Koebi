@@ -133,7 +133,7 @@ impl Preferences {
     pub(crate) fn is_dirty(&self, workspace: &Workspace, editors: &Editors) -> bool {
         self.workspace_file.is_some()
             && self.saved.as_ref().is_none_or(|(saved, kinds)| {
-                saved != workspace || !editors::saved::same_kinds(workspace, editors, kinds)
+                saved != workspace || !editors::saved::same_editors(workspace, editors, kinds)
             })
     }
 

@@ -1,11 +1,13 @@
 //! Tests of the Outliner (#360): [`rows`] from the document, the [`selection`] shared with the
 //! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), what the [`filter`]
-//! and the search list, and a [`window`] of several editors, with the Outliner's image.
+//! and the search list, the [`sync`] with a viewport, and a [`window`] of several editors,
+//! with the Outliner's images.
 
 mod editing;
 mod filter;
 mod rows;
 mod selection;
+mod sync;
 mod window;
 
 use std::time::Duration;
@@ -121,18 +123,22 @@ fn key(rows: &Rows, target: Target) -> u64 {
         .key
 }
 
-/// The middle of the label of the `nth` row showing `target` in an Outliner drawn in `rect`,
-/// nothing being folded.
+/// The middle of the label of the `nth` row listed showing `target` in an Outliner drawn in
+/// `rect`, nothing being folded.
 fn row_at(view: &View, styles: &Styles, rect: Rect, target: Target, nth: usize) -> Vec2 {
     let index = view
-        .rows
-        .rows()
+        .listing
+        .listed()
         .iter()
         .enumerate()
-        .filter(|(_, row)| row.target == target)
+        .filter(|(_, listed)| {
+            view.rows
+                .at(listed.row)
+                .is_some_and(|row| row.target == target)
+        })
         .nth(nth)
         .map(|(index, _)| index)
-        .expect("such a row");
+        .expect("such a row listed");
     #[allow(clippy::cast_precision_loss, reason = "a few rows")]
     let y = styles.list.row_height * (index as f32 + 0.5);
     rect.min + Vec2::new(rect.width() * 0.4, y)
@@ -152,6 +158,10 @@ struct Harness {
     rect: Rect,
     /// The top bar, above the rows when it shows.
     bar: Option<Rect>,
+    /// The pages a synced viewport shows, sorted.
+    pages: Option<Vec<NodeId>>,
+    /// Whether the window shows a viewport to sync with.
+    viewports: bool,
     scene: Scene,
 }
 
@@ -182,6 +192,8 @@ impl Harness {
             items: Vec::new(),
             rect: Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, height)),
             bar: None,
+            pages: None,
+            viewports: true,
             scene: Scene::new(),
         };
         harness.frame();
@@ -223,7 +235,7 @@ impl Harness {
                     &mut self.view,
                     &mut layout,
                     &self.design,
-                    window,
+                    (window, self.viewports),
                 );
             }
             let shown = Shown {
@@ -231,6 +243,7 @@ impl Harness {
                 generation: self.generation,
                 session: &mut self.session,
                 design: &self.design,
+                pages: self.pages.as_deref(),
             };
             show(
                 &mut ui,
@@ -318,7 +331,7 @@ impl Harness {
             .rows()
             .iter()
             .filter(|row| row.target == target)
-            .map(|row| self.view.list.is_selected(row.key))
+            .map(|row| self.view.current().is_selected(row.key))
             .collect()
     }
 

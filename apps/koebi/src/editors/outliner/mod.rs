@@ -4,10 +4,12 @@
 //! - **Rows** come from the document, built again only when it changes: the project, its
 //!   collections and their members, the objects in none, the pages. Hidden rows are dimmed,
 //!   and what lies inside them; the active object's rows carry a dot.
-//! - **The top bar** ([`bar`]) holds a search and a filter ([`filter`]): what they leave out
-//!   gives its place to what lies under it; what the search finds shows in green with what
-//!   it lies under. While a search is typed the rows have a list of their own, nothing folded
-//!   at first: the folds and the scroll position of the whole list come back with it cleared.
+//! - **The top bar** ([`bar`]) holds a search, a filter ([`filter`]) and the sync with a
+//!   viewport ([`sync`]): what they leave out gives its place to what lies under it; what the
+//!   search finds shows on the search's colors, with what it lies under. While a search is typed
+//!   the rows have a list of their own, nothing folded at first: the folds and the scroll
+//!   position of the whole list come back with it cleared. The rows built without collections
+//!   have a list of their own as well.
 //! - **The selection is the session's**, shared with every editor: a click selects, Ctrl
 //!   toggles, Shift selects a range from the active row, Alt adds a row and leaves the active
 //!   one; a click below the rows deselects; a right click leaves the selection as it is. An
@@ -20,15 +22,16 @@
 //!   Numpad . shows the active object's row in the middle, fold and unfold all, and the list's
 //!   own (arrows, Ctrl+A).
 //!
-//! Each Outliner keeps its own folds, scroll position, search and filter ([`View`]).
+//! Each Outliner keeps its own folds, scroll position, search, filter and sync ([`View`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 pub(crate) mod bar;
 mod edit;
 mod ends;
-mod filter;
+pub(crate) mod filter;
 pub(crate) mod rows;
+pub(crate) mod sync;
 #[cfg(test)]
 mod tests;
 
@@ -36,7 +39,7 @@ use koebi_core::input::Key;
 use koebi_core::{Color, Rect};
 use koebi_design::{DesignSystem, Resolve};
 use koebi_doc::session::Owner;
-use koebi_doc::{ColorTag, Document, Selection, Session};
+use koebi_doc::{ColorTag, Document, NodeId, Selection, Session};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Condition, Context, Hint, Shortcut};
 use koebi_tokens::component;
@@ -44,7 +47,7 @@ use koebi_ui::{ListItem, ListOptions, ListState, TreeGuide, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use ends::{ENDS, Ends};
-use filter::{Filter, Listing};
+use filter::{Filter, Listing, State};
 use rows::{Guide, Kind, Rows, Target};
 
 /// The outliner: its keys apply where the pointer is over one.
@@ -101,6 +104,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &SHOW_ACTIVE,
         &UNFOLD_ALL,
         &FOLD_ALL,
+        &sync::SYNC_CANCEL,
     ],
 };
 
@@ -110,13 +114,15 @@ pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((3 << 32) | u64::from(editor.get()))
 }
 
-/// What one Outliner keeps: its rows, the list's state (folds, selection and scroll), its
-/// search and its filter.
+/// What one Outliner keeps: its rows, the lists' states (folds, selection and scroll), its
+/// search, its filter and its sync.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct View {
     /// The list without a search: folds, the selection of its rows, the active row, the scroll
     /// position.
     pub(crate) list: ListState,
+    /// The same, for the rows built without collections.
+    flat: ListState,
     /// The list while a search is typed, nothing folded at first.
     found: ListState,
     rows: Rows,
@@ -126,6 +132,10 @@ pub(crate) struct View {
     pub(crate) filter: Filter,
     /// The search typed in the top bar.
     pub(crate) search: String,
+    /// The viewport it is synced with: it lists only the pages that one shows ([`sync`]).
+    sync: Option<EditorId>,
+    /// Whether it waits for the viewport to sync with.
+    waiting: bool,
     /// The top bar's own state.
     bar: bar::Bar,
     /// The document generation and outline revision the rows were built from, with or without
@@ -133,10 +143,15 @@ pub(crate) struct View {
     built: Option<(u64, u64, bool)>,
     /// The document revision the rows' hidden and dimmed marks were worked out at.
     styled: Option<u64>,
-    /// The document generation and revision, and the filter, the rows were listed with.
-    listed: Option<(u64, u64, Filter)>,
+    /// What the rows were listed with: the document generation and outline revision, the
+    /// revision of the objects' state the filter keeps ([`changes`]), and the filter.
+    listed: Option<(u64, u64, u64, Filter)>,
     /// The search the rows were listed with.
     searched: String,
+    /// The pages the rows were listed with, sorted, when they were listed for a viewport.
+    scope: Vec<NodeId>,
+    /// Whether the rows were listed for a viewport, with [`View::scope`]'s pages alone.
+    scoped: bool,
     /// The document generation and focus revision the list's selection follows.
     synced: Option<(u64, u64)>,
 }
@@ -151,8 +166,10 @@ impl View {
     fn current(&self) -> &ListState {
         if self.searching() {
             &self.found
-        } else {
+        } else if self.filter.collections() {
             &self.list
+        } else {
+            &self.flat
         }
     }
 
@@ -160,10 +177,35 @@ impl View {
     fn parts(&mut self) -> (&mut ListState, &Rows, &Listing) {
         let list = if self.searching() {
             &mut self.found
-        } else {
+        } else if self.filter.collections() {
             &mut self.list
+        } else {
+            &mut self.flat
         };
         (list, &self.rows, &self.listing)
+    }
+
+    /// What the workspace saves of this Outliner: its filter, its search and its sync.
+    pub(crate) fn saved(&self) -> (Filter, &str, Option<EditorId>) {
+        (self.filter, &self.search, self.sync)
+    }
+
+    /// Takes back what the workspace saved of this Outliner.
+    pub(crate) fn restore(&mut self, filter: Filter, search: &str, sync: Option<EditorId>) {
+        self.filter = filter;
+        search.clone_into(&mut self.search);
+        self.sync_with(sync);
+    }
+}
+
+/// What the objects' state `state` keeps depends on: the revision of the selection for the
+/// selected and the active ones, the document's for the visible and selectable ones (eyes,
+/// collections); nothing besides the outline for every object.
+fn changes(state: State, document: &Document) -> u64 {
+    match state {
+        State::All => 0,
+        State::Selected | State::Active => document.focus_revision(),
+        State::Visible | State::Selectable => document.revision(),
     }
 }
 
@@ -177,6 +219,9 @@ pub(crate) struct Shown<'a> {
     pub(crate) session: &'a mut Session,
     /// The design system, for the Outliner's own colors.
     pub(crate) design: &'a DesignSystem,
+    /// The pages the viewport it is synced with shows, sorted: it lists only them and the
+    /// objects on them. `None` lists everything.
+    pub(crate) pages: Option<&'a [NodeId]>,
 }
 
 /// The colors of the Outliner's own parts, from its tokens.
@@ -299,9 +344,10 @@ pub(crate) fn show(
         generation,
         session,
         design,
+        pages,
     } = shown;
     let style = Style::resolve(design);
-    refresh(view, session.document(), generation);
+    refresh(view, session.document(), generation, pages);
     let pointer_over = ui.pointer().is_some_and(|point| rect.contains(point));
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
@@ -322,8 +368,10 @@ pub(crate) fn show(
         };
         let list = if view.searching() {
             &mut view.found
-        } else {
+        } else if view.filter.collections() {
             &mut view.list
+        } else {
+            &mut view.flat
         };
         let response = ui.zone(rect, OUTLINER, |ui| {
             ui.list(id, rect, list, &rows, &OPTIONS, &mut ends)
@@ -359,53 +407,67 @@ pub(crate) fn show(
 }
 
 /// Builds the rows again when the document's outline or the filter's collections changed,
-/// works out their marks again when anything else did, lists them again when the document, the
-/// filter or the search changed, and follows the session's selection when it changed.
-fn refresh(view: &mut View, document: &Document, generation: u64) {
+/// works out their marks again when anything else did, lists them again when what the filter,
+/// the search or `pages` keep changed, and follows the session's selection when it changed.
+fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<&[NodeId]>) {
     // Another document: what this one folded or scrolled means nothing there (its ids start
     // again, and so would its rows' keys).
     if view.built.is_some_and(|(shown, ..)| shown != generation) {
         view.list = ListState::new();
+        view.flat = ListState::new();
         view.found = ListState::new();
     }
-    let built = (
-        generation,
-        document.outline_revision(),
-        view.filter.collections(),
-    );
+    let collections = view.filter.collections();
+    let built = (generation, document.outline_revision(), collections);
     if view.built != Some(built) {
-        view.rows.build(document, view.filter.collections());
+        view.rows.build(document, collections);
         view.built = Some(built);
         view.styled = Some(document.revision());
-        // Rows gone for good leave the folds and the selection; the selection follows again.
+        view.listed = None;
+        // Rows gone for good leave the folds and the selection of the lists of these rows; the
+        // selection follows again. The other mode's list keeps its own until it shows again.
         let rows = &view.rows;
-        view.list.retain(|key| rows.of(key).is_some());
+        let list = if collections {
+            &mut view.list
+        } else {
+            &mut view.flat
+        };
+        list.retain(|key| rows.of(key).is_some());
         view.found.retain(|key| rows.of(key).is_some());
         view.synced = None;
     } else if view.styled != Some(document.revision()) {
         view.rows.restyle(document);
         view.styled = Some(document.revision());
     }
-    let listed = (generation, document.revision(), view.filter);
-    if view.listed != Some(listed) || view.searched != view.search {
+    let listed = (
+        generation,
+        document.outline_revision(),
+        changes(view.filter.state, document),
+        view.filter,
+    );
+    let scope_changed =
+        view.scoped != pages.is_some() || pages.is_some_and(|pages| view.scope.as_slice() != pages);
+    if view.listed != Some(listed) || view.searched != view.search || scope_changed {
         let was = view.searching();
         view.searched.clone_from(&view.search);
-        let now = view.searching();
-        if now && !was {
+        if view.searching() && !was {
             view.found = ListState::new();
         }
-        if now != was {
-            // The other list shows: its rows follow the selection.
-            view.synced = None;
-        }
-        view.listing
-            .list(&view.rows, document, view.filter, &view.searched);
+        view.scope.clear();
+        view.scope.extend_from_slice(pages.unwrap_or_default());
+        view.scoped = pages.is_some();
+        let kept = (view.filter, view.searched.as_str());
+        let pages = view.scoped.then_some(view.scope.as_slice());
+        view.listing.list(&view.rows, document, kept, pages);
         view.listed = Some(listed);
+        // The active row may no longer be listed, or the other list shows: the selection
+        // follows again.
+        view.synced = None;
     }
     let synced = (generation, document.focus_revision());
     if view.synced != Some(synced) {
-        let (list, rows, _) = view.parts();
-        edit::follow(list, rows, document.selection());
+        let (list, rows, listing) = view.parts();
+        edit::follow(list, rows, listing, document.selection());
         view.synced = Some(synced);
     }
 }
