@@ -176,6 +176,28 @@ impl Default for MarkObject {
 }
 
 impl MarkObject {
+    /// This object with every length it counts in document units multiplied by `factor`: its
+    /// size and width, its along shift and its own offset; and so the objects at a gap's ends.
+    /// Shares of the stroke's width stay: the width scales them.
+    #[must_use]
+    pub fn scaled(&self, factor: f64) -> Self {
+        let mut scaled = self.clone();
+        if !scaled.percent {
+            scaled.size *= factor;
+            scaled.width *= factor;
+            scaled.along *= factor;
+            if let Some((_, offset)) = &mut scaled.side {
+                *offset *= factor;
+            }
+        }
+        for objects in &mut scaled.gap_objects {
+            for object in objects.iter_mut() {
+                *object = object.scaled(factor);
+            }
+        }
+        scaled
+    }
+
     /// An object of `shape` as Line Mark mode places it, sized from the stroke's width: a
     /// circle 200 % across; a rectangle 200 % square, following the line; a diamond and a half
     /// disc as large and a triangle 200 % wide and 150 % tall, rigid; a bar 50 % thick standing
@@ -300,6 +322,24 @@ pub struct StrokeMark {
 }
 
 impl StrokeMark {
+    /// This mark with every length it counts in document units multiplied by `factor`: the
+    /// dash or gap it centers, the distance between the groups after it, its offset when it
+    /// counts in lengths ([`Self::in_percent`]), its objects' ([`MarkObject::scaled`]). Where it
+    /// lies, a share of its subpath, stays.
+    #[must_use]
+    pub fn scaled(&self, factor: f64) -> Self {
+        let mut scaled = self.clone();
+        scaled.anchor_size = scaled.anchor_size.map(|size| size * factor);
+        scaled.repeat_pitch = scaled.repeat_pitch.map(|pitch| pitch * factor);
+        if !scaled.in_percent() {
+            scaled.offset *= factor;
+        }
+        for object in &mut scaled.objects {
+            *object = object.scaled(factor);
+        }
+        scaled
+    }
+
     /// Whether its distance from the line shows in shares of the stroke's width: as its first
     /// object counts, in shares without one. Each object reads the distance in its own unit.
     pub fn in_percent(&self) -> bool {
@@ -421,6 +461,31 @@ impl Default for StrokeRepeat {
 }
 
 impl StrokeRepeat {
+    /// This repeat with every length it counts in document units multiplied by `factor`: its
+    /// object's ([`MarkObject::scaled`]) and its offset, measured as the object's sizes are; the
+    /// distances its groups are laid out by (a density, groups per length, divided); where the
+    /// run starts, the distance between objects of a group, the trims. A count stays.
+    #[must_use]
+    pub fn scaled(&self, factor: f64) -> Self {
+        let mut scaled = self.clone();
+        scaled.object = self.object.scaled(factor);
+        if !self.object.percent {
+            scaled.offset *= factor;
+        }
+        scaled.distribute = match self.distribute {
+            Distribute::Pitch(pitch) => Distribute::Pitch(pitch * factor),
+            Distribute::Gap(gap) => Distribute::Gap(gap * factor),
+            Distribute::Density(per_hundred) => Distribute::Density(per_hundred / factor),
+            Distribute::Count(count) => Distribute::Count(count),
+        };
+        scaled.phase *= factor;
+        scaled.group_pitch *= factor;
+        for trim in &mut scaled.trims {
+            *trim *= factor;
+        }
+        scaled
+    }
+
     /// The distance between the centers of its groups along a stroke of `width`; `None` when
     /// the length of the line sets it, or it leaves no second group.
     #[must_use]
@@ -442,6 +507,23 @@ pub struct StrokeSettings {
 }
 
 impl StrokeSettings {
+    /// These settings with every length they count in document units multiplied by `factor`,
+    /// as the stroke's own lengths are when an object's scale is applied: the dashes', the
+    /// repeats' and the marks'. Shares of the stroke's width, of a subpath's length, angles and
+    /// counts stay.
+    #[must_use]
+    pub fn scaled(&self, factor: f64) -> Self {
+        Self {
+            dashes: self.dashes.scaled(factor),
+            repeats: self
+                .repeats
+                .iter()
+                .map(|repeat| repeat.scaled(factor))
+                .collect(),
+            marks: self.marks.iter().map(|mark| mark.scaled(factor)).collect(),
+        }
+    }
+
     /// The dashes with the marks' anchors: a dash or a gap centered on each mark that asks.
     pub fn dashes(&self) -> Dashes {
         let mut dashes = self.dashes.clone();
@@ -1128,6 +1210,71 @@ pub fn decorate(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_scale_their_lengths_and_keep_their_shares() {
+        let lengths = MarkObject {
+            percent: false,
+            size: 4.0,
+            width: 2.0,
+            along: 1.0,
+            side: Some((MarkSide::Right, 3.0)),
+            ..MarkObject::default()
+        };
+        let shares = MarkObject::default();
+        let gap = MarkObject {
+            gap_objects: [vec![lengths.clone()], vec![shares.clone()]],
+            ..MarkObject::from_shape(MarkShape::Gap)
+        };
+        let settings = StrokeSettings {
+            dashes: Dashes {
+                pattern: vec![4.0, 2.0],
+                offset: 1.0,
+                ..Dashes::default()
+            },
+            repeats: vec![StrokeRepeat {
+                object: lengths.clone(),
+                offset: 5.0,
+                distribute: Distribute::Density(10.0),
+                phase: 2.0,
+                trims: [1.0, 3.0],
+                ..StrokeRepeat::default()
+            }],
+            marks: vec![StrokeMark {
+                anchor_size: Some(6.0),
+                repeat_pitch: Some(8.0),
+                offset: 7.0,
+                objects: vec![lengths.clone(), gap],
+                ..StrokeMark::default()
+            }],
+        };
+        let scaled = settings.scaled(2.0);
+        assert_eq!(scaled.dashes.pattern, [8.0, 4.0]);
+        assert_eq!(scaled.dashes.offset, 2.0);
+        let repeat = &scaled.repeats[0];
+        assert_eq!(repeat.object.size, 8.0);
+        assert_eq!(repeat.offset, 10.0);
+        assert_eq!(repeat.distribute, Distribute::Density(5.0));
+        assert_eq!((repeat.phase, repeat.group_pitch), (4.0, 4.0));
+        assert_eq!(repeat.trims, [2.0, 6.0]);
+        let mark = &scaled.marks[0];
+        assert_eq!(
+            (mark.anchor_size, mark.repeat_pitch),
+            (Some(12.0), Some(16.0))
+        );
+        // The mark counts as its first object does: in lengths.
+        assert_eq!(mark.offset, 14.0);
+        let object = &mark.objects[0];
+        assert_eq!((object.size, object.width, object.along), (8.0, 4.0, 2.0));
+        assert_eq!(object.side, Some((MarkSide::Right, 6.0)));
+        // A gap's end objects: in lengths scaled, in shares kept.
+        let ends = &mark.objects[1].gap_objects;
+        assert_eq!(ends[0][0].size, 8.0);
+        assert_eq!(ends[1][0], shares);
+        assert_eq!(mark.objects[1].size, 200.0);
+        // Where marks lie stays.
+        assert_eq!(mark.at, settings.marks[0].at);
+    }
 
     fn straight(length: f64) -> Contours {
         let mut contours = Contours::default();

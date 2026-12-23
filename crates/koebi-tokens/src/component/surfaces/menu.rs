@@ -52,7 +52,7 @@ koebi_design::tokens! {
         px(6.0), range(0.0, 24.0);
     /// Menu: max height.
     MENU_MAX_HEIGHT_DEFAULT = "menu.max-height.default": Dimension =
-        px(420.0), range(120.0, 2000.0);
+        px(480.0), range(120.0, 2000.0);
     /// Menu: title label color.
     MENU_TITLE_LABEL_COLOR_DEFAULT = "menu.title.label.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;

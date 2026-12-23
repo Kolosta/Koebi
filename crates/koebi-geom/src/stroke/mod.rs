@@ -103,15 +103,7 @@ impl StrokeStyle {
         if let Cap::Taper { length } = &mut scaled.cap {
             *length *= factor;
         }
-        for length in &mut scaled.dashes.pattern {
-            *length *= factor;
-        }
-        scaled.dashes.offset *= factor;
-        for anchor in &mut scaled.dashes.anchors {
-            if let Some(size) = &mut anchor.size {
-                *size *= factor;
-            }
-        }
+        scaled.dashes = scaled.dashes.scaled(factor);
         scaled
     }
 
@@ -267,6 +259,25 @@ pub struct Dashes {
     pub fit: DashFit,
     /// The dashes and gaps placed by hand.
     pub anchors: Vec<DashAnchor>,
+}
+
+impl Dashes {
+    /// These dashes with every length multiplied by `factor`: the pattern's, the offset, the
+    /// anchored sizes. Where anchors lie, as shares of their subpaths, stays.
+    #[must_use]
+    pub fn scaled(&self, factor: f64) -> Self {
+        let mut scaled = self.clone();
+        for length in &mut scaled.pattern {
+            *length *= factor;
+        }
+        scaled.offset *= factor;
+        for anchor in &mut scaled.anchors {
+            if let Some(size) = &mut anchor.size {
+                *size *= factor;
+            }
+        }
+        scaled
+    }
 }
 
 /// How the pattern stretches to fit a whole number of times between two anchors.

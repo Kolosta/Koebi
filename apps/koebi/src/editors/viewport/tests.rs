@@ -1391,11 +1391,11 @@ fn the_context_menu_adds_selects_moves_the_cursor_and_deletes() {
     context_menu(&mut harness, at, &[3]);
     assert_eq!(harness.session.selection().objects(), [rectangle]);
     // The Object menu: Cursor to Selected, then Delete.
-    context_menu(&mut harness, at, &[21]);
+    context_menu(&mut harness, at, &[22]);
     let cursor = harness.session.context().cursor;
     assert!(cursor.placed);
     assert!(same_point(cursor.position, Point::new(148.5, 105.0)));
-    context_menu(&mut harness, at, &[18]);
+    context_menu(&mut harness, at, &[19]);
     assert_eq!(path_objects(&harness).len(), 0);
     assert_eq!(
         harness.session.document().undo_labels().collect::<Vec<_>>(),
@@ -2872,7 +2872,7 @@ fn the_add_menu_and_the_object_menu_golden() {
     let mut offscreen = Offscreen::new(&gpu);
     let (selected, _) = with_a_selected_rectangle();
     // High enough for the whole Object menu.
-    let mut harness = Harness::sized(Vec2::new(480.0, 460.0));
+    let mut harness = Harness::sized(Vec2::new(480.0, 520.0));
     harness.session = selected.session;
     harness.generation += 1;
     let mut evaluator = koebi_doc::eval::Evaluator::new();

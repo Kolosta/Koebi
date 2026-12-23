@@ -30,7 +30,7 @@ use crate::marks::edit::{ObjectList, ObjectPlace};
 use crate::marks::{MarkShape, StrokeMark, StrokeSettings};
 use crate::session::{DefaultStroke, DefaultStyle, MarkRef};
 use crate::transforms::{self, Locks, is_kind, placement};
-use crate::value::{BlendMode, SocketValue, StrokeUnits, Value};
+use crate::value::{BlendMode, PatternAnchor, SocketValue, StrokeUnits, Value};
 
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
@@ -49,6 +49,11 @@ pub enum OpError {
     Cycle,
     /// A transform that cannot be undone (a scale of 0).
     Degenerate,
+    /// Links drive what the operation would set: an object's location, rotation or scale.
+    Driven,
+    /// What the operation would change shows elsewhere and could not follow: an object's
+    /// instances or the patterns of it.
+    Shared,
     /// No such collection.
     NoCollection(CollectionId),
     /// The node holds as many items of a list as can be told apart.
@@ -1775,79 +1780,605 @@ pub enum Apply {
     All,
 }
 
-/// Bakes `what` of `object`'s transform into its geometry and resets it, as Blender's Ctrl+A:
-/// the object looks the same, and its children keep their world placements.
+/// What [`apply_transform`] and [`set_origin`] could not keep as it looked, all else of the
+/// object looking the same.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Unkept {
+    /// The object's paints that could not follow: strokes or patterns that other objects share
+    /// or that links drive; instanced fills laid out anew from its origin; patterns and instanced
+    /// fills that a turn or a skew lays out anew, as the bounds they fill change.
+    pub paints: usize,
+}
+
+/// Bakes `what` of `object`'s transform into what it holds and resets it, as Blender's Ctrl+A:
+/// the object looks the same, and its children keep their world placements ([`set_transform`]
+/// would move them). A mirror stays in the transform, a scale of -1 on its axis: baked, it would
+/// swap the sides of the object's strokes and marks. Nothing changes, and no step is made, when
+/// there is nothing to bake.
 ///
-/// A path object's geometry gets a Transform geometry node, exact for any geometry. A group
-/// bakes into its members.
+/// - **A path object's geometry** takes what was baked exactly: a path node's points move, a
+///   rectangle's or an ellipse's size scales, a polygon's radius and turn change, a Transform
+///   geometry node composes it; a geometry of another kind, or one other objects share, gets a
+///   Transform geometry node of its own.
+/// - **Its paints follow** ([`Unkept`] counts those that cannot): strokes measured in document
+///   units scale their lengths by the object's mean scale (the square root of how it scales
+///   areas), their widths, tapers, dashes, repeats and marks ([`StrokeSettings::scaled`]), so
+///   that they stay as thick; patterns pinned to the object take the bake into their lattices.
+///   Under a scale that is not uniform, neither can stay exactly as drawn, stretched. Instanced
+///   fills pinned to the object are laid out anew, and so are patterns and instanced fills under
+///   a turn: they fill the bounds of the object's own geometry, which a turn changes.
+/// - **A group** bakes into its members that follow it.
 ///
 /// # Errors
 ///
-/// When `object` is not a path or group object, or an edit fails.
-pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Result<(), OpError> {
-    let is_path = is_kind(doc.graph(), object, path_object::KIND.id);
-    if !is_path && !is_kind(doc.graph(), object, group_object::KIND.id) {
-        return Err(OpError::WrongKind(object));
-    }
-    let local = transforms::local(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
+/// When `object` is not a path or group object; [`OpError::Driven`] when links drive its
+/// location, rotation or scale; [`OpError::Degenerate`] when what it would bake flattens it (a
+/// scale of zero); [`OpError::Shared`] when instances or patterns show what it holds, as Blender
+/// refuses to apply to data other objects use; or when an edit fails.
+pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Result<Unkept, OpError> {
+    let local = holder(doc, object)?;
+    // A mirror stays, on the axis that has it: when one alone does.
+    let mirror = if local.scale.x * local.scale.y < 0.0 {
+        Vector::new(local.scale.x.signum(), local.scale.y.signum())
+    } else {
+        Vector::new(1.0, 1.0)
+    };
     let mut kept = local;
     match what {
         Apply::Location => kept.location = Vector::ZERO,
         Apply::Rotation => kept.rotation = 0.0,
-        Apply::Scale => kept.scale = Vector::new(1.0, 1.0),
-        Apply::All => kept = Transform::IDENTITY,
-    }
-    // kept × baked = local: the object's look is unchanged.
-    let baked = kept.to_affine().inverse().ok_or(OpError::Degenerate)? * local.to_affine();
-    transaction(doc, "Apply transform", |doc| {
-        // Who must keep their place: children by parenting, and a group's members.
-        let graph = doc.graph();
-        let mut dependents: Vec<NodeId> = graph
-            .nodes()
-            .map(crate::Node::id)
-            .filter(|node| transforms::parent(graph, *node) == Some(object))
-            .collect();
-        if !is_path {
-            dependents.extend(graph.nodes().map(crate::Node::id).filter(|node| {
-                transforms::parent(graph, *node).is_none()
-                    && transforms::group_of(graph, *node) == Some(object)
-            }));
+        Apply::Scale => kept.scale = mirror,
+        Apply::All => {
+            kept = Transform {
+                scale: mirror,
+                ..Transform::IDENTITY
+            };
         }
-        if is_path {
-            let geometry = SocketRef::new(object, path_object::GEOMETRY.index());
-            if let Some(&id) = doc.graph().links_into(geometry).first() {
-                let source = doc.graph().link_of(id).ok_or(EditError::NoLink(id))?.from;
-                doc.apply(Edit::Unlink(id))?;
-                let moved = add(doc, transform_geometry::KIND)?;
-                set_input(
-                    doc,
-                    moved,
-                    transform_geometry::TRANSFORM.index(),
-                    baked.into_value(),
-                )?;
-                link(
-                    doc,
-                    source,
-                    SocketRef::new(moved, transform_geometry::GEOMETRY.index()),
-                    None,
-                    None,
-                )?;
-                link(
-                    doc,
-                    SocketRef::new(moved, transform_geometry::RESULT.index()),
-                    geometry,
-                    None,
-                    None,
-                )?;
+    }
+    if kept == local {
+        return Ok(Unkept::default());
+    }
+    // kept × baked = local.
+    let baked = kept
+        .to_affine()
+        .inverse()
+        .map(|undone| undone * local.to_affine())
+        .filter(|baked| baked.inverse().is_some())
+        .ok_or(OpError::Degenerate)?;
+    if users(doc.graph(), object).any() {
+        return Err(OpError::Shared);
+    }
+    transaction(doc, "Apply transform", |doc| {
+        rebase(doc, object, baked, kept)
+    })
+}
+
+/// Where [`set_origin`] puts an object's origin, or its geometry.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SetOrigin {
+    /// The origin to the center of the geometry's bounds, the object staying where it is.
+    ToGeometry,
+    /// The geometry onto the origin, the center of its bounds there: the object moves, its
+    /// origin and its children stay.
+    GeometryToOrigin,
+    /// The origin to a point of the world (the 2D cursor), the object staying where it is.
+    ToPoint(Point),
+}
+
+impl SetOrigin {
+    /// The name of its step.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::ToGeometry => "Origin to geometry",
+            Self::GeometryToOrigin => "Geometry to origin",
+            Self::ToPoint(_) => "Origin to point",
+        }
+    }
+}
+
+/// Moves `object`'s origin, or its geometry onto its origin, as Blender's Set Origin. Its
+/// geometry is a path object's own, in its own space (its bounds before its transform, strokes
+/// left out); a group's, what its members show, as [`group`] centers it. `evaluator` measures
+/// it: one for many objects evaluates the document once.
+///
+/// Moving the origin keeps the object and its children where they lie, and the instances and
+/// patterns that show it, as Blender moves the other users of shared data: each motif stays
+/// where it lay, though at the edges of a pattern's region, which the motifs' points decide,
+/// some may come or go. Moving the geometry moves the object alone, and what shows it. Nothing
+/// changes, and no step is made, when the object shows nothing to center or the origin lies
+/// there already.
+///
+/// # Errors
+///
+/// When `object` is not a path or group object; [`OpError::Driven`] when links drive its
+/// location, rotation or scale; [`OpError::Degenerate`] when the point, or a group's center,
+/// cannot be told in its own space (a scale of zero up its chain); [`OpError::Shared`] when what
+/// shows it elsewhere cannot follow its origin (an instance placed by links, its geometry linked
+/// out); or when an edit fails.
+pub fn set_origin(
+    doc: &mut Document,
+    evaluator: &mut Evaluator,
+    object: NodeId,
+    how: SetOrigin,
+) -> Result<Unkept, OpError> {
+    let local = holder(doc, object)?;
+    let to_own = |doc: &Document| {
+        transforms::world(doc.graph(), object)
+            .inverse()
+            .ok_or(OpError::Degenerate)
+    };
+    let center = match how {
+        SetOrigin::ToPoint(point) => Some(to_own(doc)? * point),
+        SetOrigin::ToGeometry | SetOrigin::GeometryToOrigin => {
+            if is_kind(doc.graph(), object, path_object::KIND.id) {
+                evaluator.geometry_bounds(doc, object).map(Rect::center)
+            } else {
+                evaluator
+                    .bounds(doc, object)
+                    .map(|bounds| to_own(doc).map(|to_own| to_own * bounds.center()))
+                    .transpose()?
             }
         }
-        set_local(doc, object, kept)?;
-        for dependent in dependents {
-            let inverse = transforms::parent_inverse(doc.graph(), dependent);
-            set_parent_inverse(doc, dependent, baked * inverse)?;
+    };
+    // Within rounding of where it lies: nothing to move.
+    let Some(offset) = center
+        .map(Point::to_vector)
+        .filter(|offset| offset.length() > 1e-9)
+    else {
+        return Ok(Unkept::default());
+    };
+    let moved = Affine::translate(-offset);
+    if how == SetOrigin::GeometryToOrigin {
+        return transaction(doc, how.label(), |doc| bake(doc, object, moved, false));
+    }
+    let users = users(doc.graph(), object);
+    if users.others {
+        return Err(OpError::Shared);
+    }
+    transaction(doc, how.label(), |doc| {
+        let unkept = rebase(doc, object, moved, about(local, offset))?;
+        // What shows it moves the other way, by as much in its own space.
+        for &instance in &users.instances {
+            let local =
+                transforms::local(doc.graph(), instance).ok_or(OpError::WrongKind(instance))?;
+            rebase(doc, instance, moved, about(local, offset))?;
         }
-        Ok(())
+        for &pattern in &users.patterns {
+            follow_motif(doc, pattern, offset)?;
+        }
+        Ok(unkept)
     })
+}
+
+/// `local` about a new origin at `offset` in the space it maps, the same transform once what it
+/// maps moves by `-offset`: its location where that point lies.
+fn about(local: Transform, offset: Vector) -> Transform {
+    Transform {
+        location: (local.to_affine() * offset.to_point()).to_vector(),
+        ..local
+    }
+}
+
+/// `object`'s local transform, when it is an object whose transform can be baked into what it
+/// holds (a path object or a group) and that transform is its own, driven by no link.
+fn holder(doc: &Document, object: NodeId) -> Result<Transform, OpError> {
+    let graph = doc.graph();
+    if !is_kind(graph, object, path_object::KIND.id)
+        && !is_kind(graph, object, group_object::KIND.id)
+    {
+        return Err(OpError::WrongKind(object));
+    }
+    if !placed_freely(graph, object) {
+        return Err(OpError::Driven);
+    }
+    transforms::local(graph, object).ok_or(OpError::WrongKind(object))
+}
+
+/// Whether no link drives `object`'s location, rotation or scale: its transform is what it
+/// stores.
+fn placed_freely(graph: &Graph, object: NodeId) -> bool {
+    placement(graph, object).is_some_and(|sockets| {
+        [sockets.location, sockets.rotation, sockets.scale]
+            .into_iter()
+            .all(|index| graph.links_into(SocketRef::new(object, index)).is_empty())
+    })
+}
+
+/// What shows a path object's own layer or geometry elsewhere.
+#[derive(Debug, Default)]
+struct Users {
+    /// Its instances placed by no link: they can follow a move of its origin.
+    instances: Vec<NodeId>,
+    /// The patterns showing it as their motif whose lattices no link drives: they can too.
+    patterns: Vec<NodeId>,
+    /// Whether anything else shows it: instances or patterns that cannot follow, a link of its
+    /// geometry.
+    others: bool,
+}
+
+impl Users {
+    /// Whether anything shows it.
+    fn any(&self) -> bool {
+        self.others || !self.instances.is_empty() || !self.patterns.is_empty()
+    }
+}
+
+/// What shows `object`'s own layer or geometry elsewhere: nothing for a group, which has none.
+fn users(graph: &Graph, object: NodeId) -> Users {
+    let mut users = Users::default();
+    if !is_kind(graph, object, path_object::KIND.id) {
+        return users;
+    }
+    let lattice = [
+        pattern_fill::PHASE.index(),
+        pattern_fill::ROTATION.index(),
+        pattern_fill::MOTIF_ROTATION.index(),
+        pattern_fill::SCALE.index(),
+    ];
+    for link in graph.links_from(SocketRef::new(object, path_object::LOCAL_LAYER.index())) {
+        let user = link.to.node;
+        let free = |index: usize| graph.links_into(SocketRef::new(user, index)).is_empty();
+        if is_kind(graph, user, instance_object::KIND.id) && placed_freely(graph, user) {
+            users.instances.push(user);
+        } else if is_kind(graph, user, pattern_fill::KIND.id) && lattice.into_iter().all(free) {
+            users.patterns.push(user);
+        } else {
+            users.others = true;
+        }
+    }
+    let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
+    users.others |= graph.links_from(geometry).next().is_some();
+    users
+}
+
+/// Keeps pattern fill `pattern`'s motifs where they lie when the origin of the object it shows
+/// moves by `offset` in that object's space, what it shows the other way: its lattice moves by
+/// `offset` mapped as each motif is.
+fn follow_motif(doc: &mut Document, pattern: NodeId, offset: Vector) -> Result<(), OpError> {
+    let node = doc.graph().node(pattern).ok_or(OpError::NoNode(pattern))?;
+    let float = |index: usize| node.input(index).and_then(f64::from_value);
+    let index = pattern_fill::PHASE.index();
+    let (Some(phase), Some(rotation), Some(turn), Some(scale)) = (
+        node.input(index).and_then(Vector::from_value),
+        float(pattern_fill::ROTATION.index()),
+        float(pattern_fill::MOTIF_ROTATION.index()),
+        float(pattern_fill::SCALE.index()),
+    ) else {
+        return Err(OpError::WrongKind(pattern));
+    };
+    // What maps a motif, as the evaluator lays the lattice.
+    let motif = Affine::rotate(rotation + turn) * Affine::scale(scale, scale);
+    let moved = phase + motif.apply_vector(offset);
+    set_input(doc, pattern, index, moved.into_value())
+}
+
+/// Gives `object`, whose local transform is `kept × baked`, the local transform `kept`, its look
+/// unchanged: `baked` goes into what it holds and into its children ([`bake`]).
+fn rebase(
+    doc: &mut Document,
+    object: NodeId,
+    baked: Affine,
+    kept: Transform,
+) -> Result<Unkept, OpError> {
+    let unkept = bake(doc, object, baked, true)?;
+    set_local(doc, object, kept)?;
+    Ok(unkept)
+}
+
+/// Moves what `object` holds by `baked`, in its own space: a path object's geometry, its paints
+/// following ([`follow_paints`]); a group's members that follow it; nothing of an instance's,
+/// whose source holds it. With `children`, its children's parent inverses take `baked` too: the
+/// object's transform loses what its contents gain, and they stay where they lie.
+fn bake(
+    doc: &mut Document,
+    object: NodeId,
+    baked: Affine,
+    children: bool,
+) -> Result<Unkept, OpError> {
+    let graph = doc.graph();
+    let mut dependents = if children {
+        transforms::children(graph, object)
+    } else {
+        Vec::new()
+    };
+    let mut unkept = Unkept::default();
+    if is_kind(graph, object, path_object::KIND.id) {
+        bake_geometry(doc, object, baked)?;
+        unkept = follow_paints(doc, object, baked)?;
+    } else {
+        // The members that follow it: those with no parent of their own.
+        dependents.extend(graph.nodes().map(crate::Node::id).filter(|&node| {
+            transforms::parent(graph, node).is_none()
+                && transforms::group_of(graph, node) == Some(object)
+        }));
+    }
+    for dependent in dependents {
+        let inverse = transforms::parent_inverse(doc.graph(), dependent);
+        set_parent_inverse(doc, dependent, baked * inverse)?;
+    }
+    Ok(unkept)
+}
+
+/// Moves path object `object`'s geometry by `baked`: into the node that makes it when that
+/// node is the object's alone and can take it exactly ([`bake_into`]), else through a Transform
+/// geometry node of its own.
+fn bake_geometry(doc: &mut Document, object: NodeId, baked: Affine) -> Result<(), OpError> {
+    let geometry = SocketRef::new(object, path_object::GEOMETRY.index());
+    let Some(&id) = doc.graph().links_into(geometry).first() else {
+        return Ok(());
+    };
+    let source = doc.graph().link_of(id).ok_or(EditError::NoLink(id))?.from;
+    if doc.graph().links_from(source).count() == 1 && bake_into(doc, source.node, baked)? {
+        return Ok(());
+    }
+    doc.apply(Edit::Unlink(id))?;
+    let moved = add(doc, transform_geometry::KIND)?;
+    set_input(
+        doc,
+        moved,
+        transform_geometry::TRANSFORM.index(),
+        baked.into_value(),
+    )?;
+    let into = SocketRef::new(moved, transform_geometry::GEOMETRY.index());
+    link(doc, source, into, None, None)?;
+    let out = SocketRef::new(moved, transform_geometry::RESULT.index());
+    link(doc, out, geometry, None, None)?;
+    Ok(())
+}
+
+/// Moves the geometry that geometry node `node` makes by `baked`, through its own inputs, when
+/// it can exactly: a path's points, any transform; a Transform geometry node's transform, any; a
+/// rectangle's size and an ellipse's radii, by scales along the axes alone (a rectangle with
+/// round corners, by a uniform one); a polygon's radius and turn, by a uniform scale and a
+/// turn. Each without a mirror (its contours would start and run otherwise) nor a move, and
+/// through inputs no link drives. Returns whether it did.
+fn bake_into(doc: &mut Document, node: NodeId, baked: Affine) -> Result<bool, OpError> {
+    let graph = doc.graph();
+    let Some(current) = graph.node(node) else {
+        return Ok(false);
+    };
+    let free = |index: usize| graph.links_into(SocketRef::new(node, index)).is_empty();
+    let float = |index: usize| current.input(index).and_then(f64::from_value);
+    let vector = |index: usize| current.input(index).and_then(Vector::from_value);
+    // The images of the axes, then the move.
+    let [xx, xy, yx, yy, tx, ty] = baked.coefficients;
+    let reach = xx.abs().max(yy.abs()).max(xy.abs()).max(yx.abs());
+    // Up to rounding: what applying a scale under a turn leaves of the turn.
+    let still = tx.abs().max(ty.abs()) <= 1e-9;
+    let along_axes = still && xy.abs().max(yx.abs()) <= 1e-12 * reach && xx > 0.0 && yy > 0.0;
+    let uniform = along_axes && (xx - yy).abs() <= 1e-12 * reach;
+    let edit = if is_kind(graph, node, path_data::KIND.id) {
+        let Settings::Path(path) = &current.settings else {
+            return Ok(false);
+        };
+        Edit::SetSettings {
+            node,
+            settings: Box::new(Settings::Path(Arc::new(path.transformed(baked)))),
+        }
+    } else if is_kind(graph, node, transform_geometry::KIND.id) {
+        let index = transform_geometry::TRANSFORM.index();
+        let Some(transform) = current.input(index).and_then(Affine::from_value) else {
+            return Ok(false);
+        };
+        if !free(index) {
+            return Ok(false);
+        }
+        Edit::SetInput {
+            node,
+            index,
+            value: (baked * transform).into_value(),
+        }
+    } else if is_kind(graph, node, rectangle::KIND.id) {
+        let (size, corner) = (rectangle::SIZE.index(), rectangle::CORNER_RADIUS.index());
+        let (Some(extent), Some(radius)) = (vector(size), float(corner)) else {
+            return Ok(false);
+        };
+        // A linked radius may round the corners whatever it stores.
+        let round = radius != 0.0 || !free(corner);
+        if !along_axes || !free(size) || !free(corner) || (round && !uniform) {
+            return Ok(false);
+        }
+        if round {
+            set_input(doc, node, corner, (radius * xx).into_value())?;
+        }
+        Edit::SetInput {
+            node,
+            index: size,
+            value: Vector::new(extent.x * xx, extent.y * yy).into_value(),
+        }
+    } else if is_kind(graph, node, ellipse::KIND.id) {
+        let index = ellipse::RADII.index();
+        let Some(radii) = vector(index) else {
+            return Ok(false);
+        };
+        if !along_axes || !free(index) {
+            return Ok(false);
+        }
+        Edit::SetInput {
+            node,
+            index,
+            value: Vector::new(radii.x * xx, radii.y * yy).into_value(),
+        }
+    } else if is_kind(graph, node, polygon::KIND.id) {
+        let (radius, rotation) = (polygon::RADIUS.index(), polygon::ROTATION.index());
+        let (Some(length), Some(turn)) = (float(radius), float(rotation)) else {
+            return Ok(false);
+        };
+        let turning = still && baked.is_conformal() && baked.determinant() > 0.0;
+        if !turning || !free(radius) || !free(rotation) {
+            return Ok(false);
+        }
+        set_input(doc, node, rotation, (turn + xy.atan2(xx)).into_value())?;
+        Edit::SetInput {
+            node,
+            index: radius,
+            value: (length * xx.hypot(xy)).into_value(),
+        }
+    } else {
+        return Ok(false);
+    };
+    doc.apply(edit)?;
+    Ok(true)
+}
+
+/// Makes path object `object`'s paints follow `baked`, which moved its geometry in its own
+/// space: strokes measured in document units scale their lengths by its mean scale
+/// ([`scale_stroke`]), patterns pinned to it take it into their lattices ([`follow_lattice`]).
+/// Counts those that cannot: instanced fills pinned to it, laid out anew from its origin; and
+/// under a bake that turns or skews, every pattern and instanced fill, as they fill the bounds
+/// of the object's own geometry, which then change.
+fn follow_paints(doc: &mut Document, object: NodeId, baked: Affine) -> Result<Unkept, OpError> {
+    let factor = baked.determinant().abs().sqrt();
+    let axis = baked.apply_vector(Vector::new(1.0, 0.0));
+    let turn = axis.y.atan2(axis.x);
+    // Along the axes, the bounds of what the bake moves are the bounds it moves.
+    let [xx, xy, yx, yy, ..] = baked.coefficients;
+    let reach = xx.abs().max(yy.abs());
+    let bounds_kept = xy.abs().max(yx.abs()) <= 1e-12 * reach;
+    let graph = doc.graph();
+    let mut paints: Vec<NodeId> = graph
+        .links_into(SocketRef::new(object, path_object::PAINTS.index()))
+        .iter()
+        .filter_map(|&id| graph.link_of(id))
+        .map(|link| link.from.node)
+        .collect();
+    paints.sort_unstable();
+    paints.dedup();
+    let mut unkept = Unkept::default();
+    for paint in paints {
+        let graph = doc.graph();
+        let followed = if is_kind(graph, paint, stroke::KIND.id) {
+            (factor - 1.0).abs() <= 1e-12 || scale_stroke(doc, paint, factor)?
+        } else if is_kind(graph, paint, pattern_fill::KIND.id) {
+            follow_lattice(doc, paint, baked, factor, turn)? && bounds_kept
+        } else if is_kind(graph, paint, instanced_fill::KIND.id) {
+            pinned_to_document(graph, paint, instanced_fill::ANCHOR.index()) && bounds_kept
+        } else {
+            true
+        };
+        if !followed {
+            unkept.paints += 1;
+        }
+    }
+    Ok(unkept)
+}
+
+/// Whether paint `paint`'s layout is pinned to the document by its input `anchor`, which no link
+/// drives: the object's transform leaves it where it lies.
+fn pinned_to_document(graph: &Graph, paint: NodeId, anchor: usize) -> bool {
+    graph.links_into(SocketRef::new(paint, anchor)).is_empty()
+        && graph
+            .node(paint)
+            .and_then(|node| node.input(anchor))
+            .and_then(PatternAnchor::from_value)
+            .unwrap_or_default()
+            == PatternAnchor::Document
+}
+
+/// Scales by `factor` every length of stroke `paint`: its width and taper, its dashes, repeats
+/// and marks. Returns whether it is as thick as before: always when measured in the view's
+/// pixels; never when other objects share it or links drive its units, width or taper.
+fn scale_stroke(doc: &mut Document, paint: NodeId, factor: f64) -> Result<bool, OpError> {
+    let graph = doc.graph();
+    let Some(node) = graph.node(paint) else {
+        return Ok(false);
+    };
+    let free = |index: usize| graph.links_into(SocketRef::new(paint, index)).is_empty();
+    let float = |index: usize| node.input(index).and_then(f64::from_value);
+    let units = stroke::UNITS.index();
+    if !free(units) {
+        return Ok(false);
+    }
+    let measure = node.input(units).and_then(StrokeUnits::from_value);
+    if measure.unwrap_or_default() == StrokeUnits::Viewport {
+        return Ok(true);
+    }
+    let (width, taper) = (stroke::WIDTH.index(), stroke::TAPER.index());
+    let alone = graph
+        .links_from(SocketRef::new(paint, stroke::PAINT.index()))
+        .count()
+        == 1;
+    let (Some(wide), Some(long)) = (float(width), float(taper)) else {
+        return Ok(false);
+    };
+    if !alone || !free(width) || !free(taper) {
+        return Ok(false);
+    }
+    let settings = match &node.settings {
+        Settings::Stroke(settings) => Some(settings.scaled(factor)),
+        _ => None,
+    };
+    set_input(doc, paint, width, (wide * factor).into_value())?;
+    set_input(doc, paint, taper, (long * factor).into_value())?;
+    if let Some(scaled) = settings {
+        doc.apply(Edit::SetSettings {
+            node: paint,
+            settings: Box::new(Settings::Stroke(Arc::new(scaled))),
+        })?;
+    }
+    Ok(true)
+}
+
+/// Makes pattern fill `paint`'s lattice follow `baked` when it is pinned to the object: its
+/// origin moves with it, its axes turn by `turn`, its pitch and its motifs scale by `factor`;
+/// exactly so when `baked` keeps angles. Returns whether it looks as before: always when pinned
+/// to the document; never when other objects share it or links drive its lattice.
+fn follow_lattice(
+    doc: &mut Document,
+    paint: NodeId,
+    baked: Affine,
+    factor: f64,
+    turn: f64,
+) -> Result<bool, OpError> {
+    let graph = doc.graph();
+    let anchor = pattern_fill::ANCHOR.index();
+    if pinned_to_document(graph, paint, anchor) {
+        return Ok(true);
+    }
+    let Some(node) = graph.node(paint) else {
+        return Ok(false);
+    };
+    let free = |index: usize| graph.links_into(SocketRef::new(paint, index)).is_empty();
+    let float = |index: usize| node.input(index).and_then(f64::from_value);
+    let vector = |index: usize| node.input(index).and_then(Vector::from_value);
+    let phase = pattern_fill::PHASE.index();
+    let rotation = pattern_fill::ROTATION.index();
+    let spacing = pattern_fill::SPACING.index();
+    let scale = pattern_fill::SCALE.index();
+    let alone = graph
+        .links_from(SocketRef::new(paint, pattern_fill::PAINT.index()))
+        .count()
+        == 1;
+    let lattice = (
+        vector(phase),
+        float(rotation),
+        vector(spacing),
+        float(scale),
+    );
+    let (Some(origin), Some(angle), Some(pitch), Some(size)) = lattice else {
+        return Ok(false);
+    };
+    if !alone
+        || ![anchor, phase, rotation, spacing, scale]
+            .into_iter()
+            .all(free)
+    {
+        return Ok(false);
+    }
+    let followed = [
+        (phase, (baked * origin.to_point()).to_vector().into_value()),
+        (rotation, (angle + turn).into_value()),
+        (spacing, (pitch * factor).into_value()),
+        (scale, (size * factor).into_value()),
+    ];
+    for (index, value) in followed {
+        // What the bake leaves as it was makes no edit.
+        if doc.graph().node(paint).and_then(|node| node.input(index)) != Some(&value) {
+            set_input(doc, paint, index, value)?;
+        }
+    }
+    Ok(true)
 }
 
 /// Deletes `object` (X, Delete), with what only it uses: its geometry chain, its paints and the
