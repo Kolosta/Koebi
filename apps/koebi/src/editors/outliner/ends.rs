@@ -1,12 +1,15 @@
 //! The toggles at the ends of the Outliner's rows: the eye of an object or a collection, and
 //! whether a collection's members can be selected. Each click is one undo step. What the list
 //! asks of the rows dragged goes to the rules of the mode shown ([`super::drag`],
-//! [`super::stacks`]), what a folded row holds to its [`super::summary`].
+//! [`super::stacks`]), what a folded row holds to its [`super::summary`], the previews of
+//! objects to the window's ([`crate::canvas::Previews`]).
 
-use koebi_core::{Rect, Vec2};
+use koebi_core::{Extent, Rect, Vec2};
 use koebi_doc::{Document, Session, ops};
 use koebi_i18n::n_;
-use koebi_ui::{DropPlace, Landing, ListDelegate, ListItem, RowSummary, Ui, WidgetId};
+use koebi_ui::{DropPlace, ItemPreview, Landing, ListDelegate, ListItem, RowSummary, Ui, WidgetId};
+
+use crate::canvas::Previews;
 
 use super::rows::{Layout, Row, Rows, Target};
 use super::summary::Summaries;
@@ -43,6 +46,8 @@ pub(super) struct Ends<'a> {
     pub(super) moving: &'a mut stacks::Moving,
     /// What each row listed holds, by kind, for the folded ones.
     pub(super) summaries: &'a Summaries,
+    /// The previews of the objects whose rows show them, the window's.
+    pub(super) previews: &'a mut Previews,
 }
 
 impl Ends<'_> {
@@ -138,8 +143,9 @@ impl ListDelegate for Ends<'_> {
         let Some(&row) = self.rows.of(item.id) else {
             return 0.0;
         };
-        // One square slot per toggle, from the end: the eye last, so that eyes line up.
-        let side = rect.height();
+        // One square slot per toggle, one unit wide in taller rows too, from the end: the eye
+        // last, so that eyes line up.
+        let side = ui.styles().list.row_height.min(rect.height());
         let slot = |index: f32| {
             Rect::from_min_max(
                 Vec2::new(rect.max.x - side * (index + 1.0), rect.min.y),
@@ -171,6 +177,13 @@ impl ListDelegate for Ends<'_> {
             | Target::Mark { .. }
             | Target::Linked { .. }
             | Target::Layer(_) => 0.0,
+        }
+    }
+
+    fn preview(&mut self, item: &ListItem<'_>, extent: Extent) -> Option<ItemPreview> {
+        match self.rows.of(item.id)?.target {
+            Target::Object(object) => self.previews.show(object, extent),
+            _ => None,
         }
     }
 }

@@ -49,6 +49,18 @@ pub struct ListStyle {
     pub swatch_size: f32,
     /// Corner radius of a color mark.
     pub swatch_radius: f32,
+    /// Space between a taller row's top and bottom and its preview.
+    pub preview_inset: f32,
+    /// Space between a preview's sides and its picture.
+    pub preview_padding: f32,
+    /// Corner radius of a preview.
+    pub preview_radius: f32,
+    /// Light squares of the checkerboard behind a preview.
+    pub preview_checker_light: Color,
+    /// Dark squares of that checkerboard.
+    pub preview_checker_dark: Color,
+    /// Side of that checkerboard's squares.
+    pub preview_checker_size: f32,
     /// Color of the number of rows a folded row hides, and of a summary's numbers.
     pub count: Color,
     /// Background of a kind of a summary holding a selected row.
@@ -165,6 +177,12 @@ impl ListStyle {
             collapse_curve: tokens.get(component::LIST_ROW_COLLAPSE_CURVE),
             swatch_size: tokens.get(component::LIST_ROW_SWATCH_SIZE_DEFAULT),
             swatch_radius: tokens.get(component::LIST_ROW_SWATCH_CORNER_RADIUS_DEFAULT),
+            preview_inset: tokens.get(component::LIST_ROW_PREVIEW_INSET_DEFAULT),
+            preview_padding: tokens.get(component::LIST_ROW_PREVIEW_PADDING_DEFAULT),
+            preview_radius: tokens.get(component::LIST_ROW_PREVIEW_CORNER_RADIUS_DEFAULT),
+            preview_checker_light: tokens.get(component::LIST_ROW_PREVIEW_CHECKER_COLOR_LIGHT),
+            preview_checker_dark: tokens.get(component::LIST_ROW_PREVIEW_CHECKER_COLOR_DARK),
+            preview_checker_size: tokens.get(component::LIST_ROW_PREVIEW_CHECKER_SIZE_DEFAULT),
             count: tokens.get(component::LIST_ROW_COUNT_COLOR_DEFAULT),
             summary_selected: tokens.get(component::LIST_ROW_SUMMARY_SELECTED_BACKGROUND),
             summary_padding: tokens.get(component::LIST_ROW_SUMMARY_SELECTED_PADDING),

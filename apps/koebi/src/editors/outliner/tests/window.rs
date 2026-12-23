@@ -107,13 +107,9 @@ impl Window {
     }
 
     fn click(&mut self, editor: EditorId, rect: Rect, target: Target) {
-        let at = row_at(
-            &self.editors.entry(editor).outliner,
-            &self.styles,
-            rect,
-            target,
-            0,
-        );
+        let view = &self.editors.entry(editor).outliner;
+        let height = rows_height(view, &self.design, &self.styles);
+        let at = row_at(view, height, rect, target, 0);
         self.click_at(at);
     }
 
@@ -186,10 +182,14 @@ fn outliners_and_viewports_share_the_selection_and_wait_for_each_other_s_gesture
     assert!(window.selected(right, Target::Object(sun)));
 }
 
-/// Renders frames offscreen.
+/// Renders frames offscreen, the previews their rows ask for drawn by a canvas as the window's
+/// GPU draws them.
 pub(super) struct Offscreen<'a> {
     gpu: &'a koebi_testkit::HeadlessGpu,
     renderer: koebi_render::Renderer2D,
+    canvas: koebi_canvas::Canvas,
+    atlas: crate::canvas::PreviewAtlas,
+    evaluator: koebi_doc::eval::Evaluator,
 }
 
 impl<'a> Offscreen<'a> {
@@ -202,12 +202,24 @@ impl<'a> Offscreen<'a> {
         renderer
             .set_icons(koebi_icons::packed())
             .expect("a valid icon set");
-        Self { gpu, renderer }
+        Self {
+            gpu,
+            renderer,
+            canvas: koebi_canvas::Canvas::new(&gpu.device).expect("a canvas"),
+            atlas: crate::canvas::PreviewAtlas::new(),
+            evaluator: koebi_doc::eval::Evaluator::new(),
+        }
     }
 
-    /// A frame of `harness`.
+    /// A frame of `harness`, with the previews it shows: those its rows ask for are drawn,
+    /// then shown by a frame more.
     pub(super) fn render(&mut self, harness: &mut Harness) -> koebi_testkit::Image {
         harness.frame();
+        if harness.previews.any_wanted() {
+            self.draw_previews(harness);
+            harness.frame();
+            self.draw_previews(harness);
+        }
         let background: Color = harness
             .design
             .get(koebi_tokens::component::EDITOR_BACKGROUND_COLOR_DEFAULT);
@@ -219,7 +231,7 @@ impl<'a> Offscreen<'a> {
             reason = "the window's size in pixels"
         )]
         let extent = Extent::new(window.width() as u32, window.height() as u32);
-        let Self { gpu, renderer } = self;
+        let Self { gpu, renderer, .. } = self;
         let scene = &harness.scene;
         gpu.render_offscreen(extent, Self::FORMAT, |encoder, target| {
             renderer
@@ -227,6 +239,34 @@ impl<'a> Offscreen<'a> {
                 .expect("the frame rendered");
         })
         .expect("offscreen rendering")
+    }
+
+    /// Draws the previews `harness`'s last frame asked for that changed, as the window does
+    /// after its frame.
+    fn draw_previews(&mut self, harness: &mut Harness) {
+        let document = harness.session.document();
+        let evaluator = &mut self.evaluator;
+        harness
+            .previews
+            .programs(|object| evaluator.preview(document, object));
+        let Self {
+            gpu,
+            renderer,
+            canvas,
+            atlas,
+            ..
+        } = self;
+        gpu.device
+            .submit_and_wait(|encoder| {
+                atlas.render(
+                    &gpu.device,
+                    encoder,
+                    canvas,
+                    renderer,
+                    &mut harness.previews,
+                )
+            })
+            .expect("submitted");
     }
 }
 

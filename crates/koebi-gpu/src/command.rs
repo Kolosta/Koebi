@@ -348,26 +348,52 @@ impl<'a> CommandEncoder<'a> {
     }
 
     /// Copies `region` of `source` to the same place in `destination`, of the same format: what
-    /// a texture held, kept on the GPU when a larger one replaces it.
-    ///
-    /// `source` must be in [`TextureState::TransferSrc`] and `destination` in
-    /// [`TextureState::TransferDst`].
+    /// a texture held, kept on the GPU when a larger one replaces it
+    /// ([`Self::copy_texture_region_to_texture`]).
     ///
     /// # Errors
     ///
-    /// Returns [`Error::InvalidArgument`] if usages are missing, the formats differ, or the
-    /// region is empty or lies outside either texture.
+    /// As [`Self::copy_texture_region_to_texture`].
     pub fn copy_texture_to_texture(
         &mut self,
         source: &Texture,
         destination: &Texture,
         region: TextureRegion,
     ) -> Result<()> {
+        self.copy_texture_region_to_texture(source, destination, region, [region.x, region.y])
+    }
+
+    /// Copies `region` of `source` into `destination`, of the same format, its top-left texel
+    /// landing at `to`: a picture drawn apart, put into its cell of an atlas.
+    ///
+    /// `source` must be in [`TextureState::TransferSrc`] and `destination` in
+    /// [`TextureState::TransferDst`]. Copies into parts of `destination` that do not overlap
+    /// need no barrier between them; those into parts that overlap need a barrier from
+    /// [`TextureState::TransferDst`] to itself between them. A texture is never copied into
+    /// itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidArgument`] if usages are missing, the formats differ, `source`
+    /// and `destination` are the same texture, or the region is empty or lies outside `source`,
+    /// or outside `destination` once moved to `to`.
+    pub fn copy_texture_region_to_texture(
+        &mut self,
+        source: &Texture,
+        destination: &Texture,
+        region: TextureRegion,
+        to: [u32; 2],
+    ) -> Result<()> {
         if !source.usage().contains(TextureUsage::TRANSFER_SRC)
             || !destination.usage().contains(TextureUsage::TRANSFER_DST)
         {
             return Err(Error::InvalidArgument(
                 "copy requires TRANSFER_SRC/TRANSFER_DST".into(),
+            ));
+        }
+        if source.handle() == destination.handle() {
+            return Err(Error::InvalidArgument(
+                "a texture cannot be copied into itself".into(),
             ));
         }
         if source.format() != destination.format() {
@@ -377,23 +403,31 @@ impl<'a> CommandEncoder<'a> {
                 destination.format()
             )));
         }
+        let landed = TextureRegion {
+            x: to[0],
+            y: to[1],
+            ..region
+        };
         if region.is_empty()
             || !region.fits_in(source.extent())
-            || !region.fits_in(destination.extent())
+            || !landed.fits_in(destination.extent())
         {
             return Err(Error::InvalidArgument(format!(
-                "region {region:?} is empty or outside a texture of {:?} or {:?}",
+                "region {region:?} is empty or outside a texture of {:?}, or {landed:?} outside \
+                 one of {:?}",
                 source.extent(),
                 destination.extent()
             )));
         }
-        let offset = |value: u32| {
-            i32::try_from(value).map_err(|_| Error::InvalidArgument("region offset".into()))
-        };
-        let at = vk::Offset3D {
-            x: offset(region.x)?,
-            y: offset(region.y)?,
-            z: 0,
+        let offset = |x: u32, y: u32| -> Result<vk::Offset3D> {
+            let coordinate = |value: u32| {
+                i32::try_from(value).map_err(|_| Error::InvalidArgument("region offset".into()))
+            };
+            Ok(vk::Offset3D {
+                x: coordinate(x)?,
+                y: coordinate(y)?,
+                z: 0,
+            })
         };
         let layers = vk::ImageSubresourceLayers {
             aspect_mask: vk::ImageAspectFlags::COLOR,
@@ -403,18 +437,20 @@ impl<'a> CommandEncoder<'a> {
         };
         let copy = vk::ImageCopy {
             src_subresource: layers,
-            src_offset: at,
+            src_offset: offset(region.x, region.y)?,
             dst_subresource: layers,
-            dst_offset: at,
+            dst_offset: offset(landed.x, landed.y)?,
             extent: vk::Extent3D {
                 width: region.width,
                 height: region.height,
                 depth: 1,
             },
         };
-        // SAFETY: recording command buffer; both textures belong to this device and have the
-        // usages and the format checked above; the region lies inside both; the caller's
-        // barriers put them in the layouts named here.
+        // SAFETY: recording command buffer; both textures belong to this device, as every
+        // object an encoder records (assumed by all its methods, not checked here); they are
+        // distinct and have the usages and the format checked above; the region lies inside
+        // the source and, moved to `to`, inside the destination; the caller's barriers put
+        // them in the layouts named here.
         unsafe {
             self.device.raw.cmd_copy_image(
                 self.raw,

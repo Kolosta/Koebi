@@ -33,10 +33,15 @@ use koebi_text::Fonts;
 use koebi_ui::{BarLayout, Input, ListItem, Styles, Ui, UiState, WidgetId};
 use koebi_workspace::EditorId;
 
+use super::look::Style;
 use super::mode::Mode;
 use super::rows::{Layout, Row, Rows, Target};
 use super::{Shown, View, show};
+use crate::canvas::Previews;
 use crate::editors::viewport::Chosen;
+
+/// An object of [`sample`]: its name, its center and size, its linear color.
+type Look = (&'static str, [f64; 4], [f32; 3]);
 
 /// The objects and collections of [`sample`], by name.
 struct Sample {
@@ -56,19 +61,44 @@ struct Sample {
 /// - Back (blue) holds Sky and Ground, and Far inside it holds Hill;
 /// - Front holds Sky too, and Tree with Leaf, its child;
 /// - Clouds, a group of Cloud A and Cloud B, Sun and Moon (hidden) lie in no collection.
+///
+/// Each is a rectangle of its own size, place and color on the page, a landscape: their
+/// previews tell them apart.
 fn sample() -> Sample {
     let (mut document, page) = ops::new_document().unwrap();
     let doc = &mut document;
-    let add = |doc: &mut Document, name: &str| {
-        let object =
-            ops::add_shape(doc, page.stack, Shape::Rectangle(Vector::new(10.0, 10.0))).unwrap();
+    let add = |doc: &mut Document, (name, [x, y, width, height], [r, g, b]): Look| {
+        let size = Vector::new(width, height);
+        let object = ops::add_shape(doc, page.stack, Shape::Rectangle(size)).unwrap();
         ops::rename(doc, object, name).unwrap();
+        let fill = ops::paints(doc, object).next().unwrap();
+        let location = koebi_doc::Value::Vector(Vector::new(x, y));
+        let color = koebi_doc::Value::Color(koebi_core::LinearRgba::new(r, g, b, 1.0));
+        for (node, index, value) in [
+            (
+                object,
+                koebi_doc::kinds::path_object::LOCATION.index(),
+                location,
+            ),
+            (fill, koebi_doc::kinds::fill::COLOR.index(), color),
+        ] {
+            doc.apply(koebi_doc::Edit::SetInput { node, index, value })
+                .unwrap();
+        }
         object
     };
     let [sky, ground, hill, tree, leaf, cloud_a, cloud_b, sun, moon] = [
-        "Sky", "Ground", "Hill", "Tree", "Leaf", "Cloud A", "Cloud B", "Sun", "Moon",
+        ("Sky", [148.5, 50.0, 297.0, 100.0], [0.2, 0.45, 0.85]),
+        ("Ground", [148.5, 180.0, 297.0, 60.0], [0.08, 0.3, 0.05]),
+        ("Hill", [200.0, 140.0, 160.0, 40.0], [0.15, 0.35, 0.06]),
+        ("Tree", [80.0, 135.0, 10.0, 50.0], [0.2, 0.08, 0.02]),
+        ("Leaf", [80.0, 105.0, 40.0, 30.0], [0.03, 0.25, 0.04]),
+        ("Cloud A", [60.0, 40.0, 50.0, 16.0], [0.9, 0.9, 0.9]),
+        ("Cloud B", [100.0, 30.0, 40.0, 14.0], [0.7, 0.74, 0.8]),
+        ("Sun", [240.0, 35.0, 30.0, 30.0], [1.0, 0.6, 0.02]),
+        ("Moon", [272.0, 25.0, 16.0, 16.0], [0.7, 0.7, 0.55]),
     ]
-    .map(|name| add(doc, name));
+    .map(|look| add(doc, look));
     let clouds = ops::group(doc, &[cloud_b, cloud_a]).unwrap();
     ops::rename(doc, clouds, "Clouds").unwrap();
     ops::parent(doc, leaf, tree).unwrap();
@@ -136,9 +166,14 @@ fn key(rows: &Rows, target: Target) -> u64 {
         .key
 }
 
+/// The height of the rows `view` shows, at a scale of 1: Layers rows are taller.
+fn rows_height(view: &View, design: &DesignSystem, styles: &Styles) -> f32 {
+    super::row_height(view.layout(), &Style::resolve(design), 1.0).unwrap_or(styles.list.row_height)
+}
+
 /// The middle of the label of the `nth` row shown of those showing `target` in an Outliner
-/// drawn in `rect`, unscrolled: rows inside folded ones do not show.
-fn row_at(view: &View, styles: &Styles, rect: Rect, target: Target, nth: usize) -> Vec2 {
+/// drawn in `rect`, unscrolled, its rows `height` high: rows inside folded ones do not show.
+fn row_at(view: &View, height: f32, rect: Rect, target: Target, nth: usize) -> Vec2 {
     let list = view.current();
     let mut shown = Vec::new();
     let mut folded: Option<u16> = None;
@@ -163,7 +198,7 @@ fn row_at(view: &View, styles: &Styles, rect: Rect, target: Target, nth: usize) 
         .map(|(index, _)| index)
         .expect("such a row shown");
     #[allow(clippy::cast_precision_loss, reason = "a few rows")]
-    let y = styles.list.row_height * (index as f32 + 0.5);
+    let y = height * (index as f32 + 0.5);
     rect.min + Vec2::new(rect.width() * 0.4, y)
 }
 
@@ -188,6 +223,8 @@ struct Harness {
     /// The preview zone a menu chose last.
     zone: Option<PreviewZone>,
     scene: Scene,
+    /// The previews its rows ask for, as the window's.
+    previews: Previews,
 }
 
 fn editor() -> EditorId {
@@ -221,6 +258,7 @@ impl Harness {
             viewports: true,
             zone: None,
             scene: Scene::new(),
+            previews: Previews::default(),
         };
         harness.frame();
         harness
@@ -244,6 +282,7 @@ impl Harness {
 
     fn frame(&mut self) {
         self.scene.clear();
+        self.previews.begin_frame();
         let window = self.window();
         self.state.set_window(window);
         let chosen;
@@ -272,6 +311,7 @@ impl Harness {
                 design: &self.design,
                 pages: self.pages.as_deref(),
                 window,
+                previews: &mut self.previews,
             };
             chosen = show(
                 &mut ui,
@@ -300,7 +340,8 @@ impl Harness {
     }
 
     fn row(&self, target: Target, nth: usize) -> Vec2 {
-        row_at(&self.view, &self.styles, self.rect, target, nth)
+        let height = rows_height(&self.view, &self.design, &self.styles);
+        row_at(&self.view, height, self.rect, target, nth)
     }
 
     /// The middle of the toggle `slot` places from the end of the first row showing `target`:

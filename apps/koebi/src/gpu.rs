@@ -17,7 +17,7 @@ use koebi_platform::{AppError, VulkanSupport, Window, exit_code};
 use koebi_render::{Renderer2D, Scene};
 use koebi_text::Fonts;
 
-use crate::canvas::{CanvasTargets, CanvasViews};
+use crate::canvas::{CanvasTargets, CanvasViews, PreviewAtlas};
 use crate::preview::{PreviewRequest, Readback};
 
 /// What every window shares. Declared after the windows in
@@ -103,6 +103,8 @@ pub(crate) struct WindowGpu {
     /// The targets of its viewports' views, shown as images of its renderer: dropped after
     /// it.
     targets: CanvasTargets,
+    /// The atlas of the previews its rows show, an image of its renderer: dropped after it.
+    previews: PreviewAtlas,
 }
 
 /// What rendering a window's frame did.
@@ -135,6 +137,7 @@ impl WindowGpu {
                 pixels: Vec::new(),
             },
             targets: CanvasTargets::new(),
+            previews: PreviewAtlas::new(),
         }
     }
 
@@ -170,8 +173,9 @@ impl WindowGpu {
         }
     }
 
-    /// Draws the programs of the document's `pages` into the views `views` asks for, and
-    /// `preview` when a save waits for one, then renders `scene`, which shows the views.
+    /// Draws the programs of the document's `pages` into the views `views` asks for, the
+    /// previews it asks for that changed, and `preview` when a save waits for one, then renders
+    /// `scene`, which shows them.
     pub(crate) fn render(
         &mut self,
         gpu: &mut Gpu,
@@ -185,6 +189,7 @@ impl WindowGpu {
             renderer,
             presenter,
             targets,
+            previews,
             ..
         } = self;
         let Some(presenter) = presenter.as_mut() else {
@@ -201,7 +206,8 @@ impl WindowGpu {
             ..
         } = gpu;
         // The canvas, the first time a viewport shows the document.
-        if canvas.is_none() && (!pages.is_empty() && views.any_wanted() || preview.is_some()) {
+        let wanted = !pages.is_empty() && views.any_wanted() || views.previews.any_wanted();
+        if canvas.is_none() && (wanted || preview.is_some()) {
             *canvas = Some(Canvas::new(device)?);
         }
         let mut recorded = Ok(());
@@ -224,6 +230,7 @@ impl WindowGpu {
                         *renderer = Some(created);
                         // The images of the old renderer went with it.
                         targets.reset(views);
+                        previews.reset(&mut views.previews);
                     }
                     Err(error) => {
                         recorded = Err(error);
@@ -245,14 +252,20 @@ impl WindowGpu {
                     }
                 }
                 if let Some(canvas) = canvas.as_mut() {
-                    koebi_core::profile_scope!("render.canvas");
-                    match targets.render(device, encoder, canvas, renderer, views, pages) {
-                        Ok(appeared) => redraw = appeared,
-                        Err(error) => {
-                            recorded = Err(error);
-                            return;
+                    {
+                        koebi_core::profile_scope!("render.canvas");
+                        match targets.render(device, encoder, canvas, renderer, views, pages) {
+                            Ok(appeared) => redraw = appeared,
+                            Err(error) => {
+                                recorded = Err(error);
+                                return;
+                            }
                         }
                     }
+                    // Never fatal: what fails is logged, and rows keep their icons.
+                    koebi_core::profile_scope!("render.previews");
+                    redraw |=
+                        previews.render(device, encoder, canvas, renderer, &mut views.previews);
                 }
                 recorded =
                     renderer.render(encoder, target, scene, frame.frame_index(), scale_factor);

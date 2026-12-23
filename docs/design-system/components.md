@@ -385,10 +385,16 @@ One component draws every list of the application (outliner, layers, color usage
 
 - **Rows** come from the application in display order, depth first: a `ListItem` has the
   application's stable key, a depth (a row is the parent of the deeper rows after it), a label
-  and an icon or a color. Rows are `list-row.height` high (one interface unit, or
+  and an icon, a color or a preview. Rows are `list-row.height` high (one interface unit, or
   `ListOptions::row_height`), alternate `table.row.background.color.default` and `.alt`, and
   show per level a fold arrow slot `list-row.indent` wide, then the mark, the label cut with an
   ellipsis, and the items the `ListDelegate` draws at their end.
+- **Previews** (`ItemMark::Preview`, for taller rows): a square as tall as the row leaves
+  inside `list-row.preview.inset`, with `list-row.preview.corner-radius`, a checkerboard
+  (`list-row.preview.checker.*`) under the image `ListDelegate::preview` gives inside
+  `list-row.preview.padding`: a part of an image of the renderer (an atlas's cell) at the size
+  it asks, in physical pixels. The delegate is asked for the rows in sight only; without an
+  image, the row's icon shows in the square.
 - **Folding**: a press on the arrow folds or unfolds a row, with Shift its whole subtree. The
   subtree slides in or out like a drawer (`list-row.expand.duration`,
   `list-row.collapse.duration`), and a folded row shows how many rows it hides

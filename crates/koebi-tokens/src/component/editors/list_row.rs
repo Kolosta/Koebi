@@ -51,6 +51,26 @@ koebi_design::tokens! {
     /// List row: corner radius of a color mark.
     LIST_ROW_SWATCH_CORNER_RADIUS_DEFAULT = "list-row.swatch.corner-radius.default": Dimension ->
         semantic::RADIUS_XS;
+    /// List row: space between a taller row's top and bottom and the preview it shows of what
+    /// it stands for.
+    LIST_ROW_PREVIEW_INSET_DEFAULT = "list-row.preview.inset.default": Dimension =
+        px(4.0), range(0.0, 32.0);
+    /// List row: space between a preview's sides and its picture.
+    LIST_ROW_PREVIEW_PADDING_DEFAULT = "list-row.preview.padding.default": Dimension =
+        px(2.0), range(0.0, 16.0);
+    /// List row: corner radius of a preview.
+    LIST_ROW_PREVIEW_CORNER_RADIUS_DEFAULT = "list-row.preview.corner-radius.default":
+        Dimension -> semantic::RADIUS_XS;
+    /// List row: light squares of the checkerboard behind a preview, where its picture is
+    /// transparent.
+    LIST_ROW_PREVIEW_CHECKER_COLOR_LIGHT = "list-row.preview.checker.color.light": Color ->
+        semantic::NEUTRAL_COLOR_500;
+    /// List row: dark squares of that checkerboard.
+    LIST_ROW_PREVIEW_CHECKER_COLOR_DARK = "list-row.preview.checker.color.dark": Color ->
+        semantic::NEUTRAL_COLOR_350;
+    /// List row: size of that checkerboard's squares.
+    LIST_ROW_PREVIEW_CHECKER_SIZE_DEFAULT = "list-row.preview.checker.size.default": Dimension =
+        px(5.0), range(1.0, 32.0);
     /// List row: color of the number of items a folded row hides.
     LIST_ROW_COUNT_COLOR_DEFAULT = "list-row.count.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;

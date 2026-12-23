@@ -29,6 +29,15 @@ use crate::scene::{Corners, Edges};
 pub struct ImageId(u32);
 
 impl ImageId {
+    /// The image numbered `number` by its renderer: what the tests of a component that draws
+    /// images name without a renderer. A scene naming a number its renderer did not give, or
+    /// gave to an image removed since, draws nothing there.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn from_raw(number: u32) -> Self {
+        Self(number)
+    }
+
     /// Its number, the key of its batches.
     pub(crate) const fn key(self) -> u32 {
         self.0

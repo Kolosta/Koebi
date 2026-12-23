@@ -444,6 +444,7 @@ impl EditorHost for Host<'_> {
                     design: self.design,
                     pages: shown.is_some().then_some(content.scope.as_slice()),
                     window: self.window,
+                    previews: &mut self.views.previews,
                 };
                 let outliner = &mut entry.outliner;
                 match outliner::show(ui, id, rect, outliner, shown, &mut content.items) {

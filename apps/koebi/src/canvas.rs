@@ -10,6 +10,11 @@
 //! the target answers before it draws the next frame, from what it drew last, which is what
 //! the person clicked on; the viewport reads the answer the frame after
 //! ([`CanvasViews::picked`]).
+//!
+//! The rows that show previews of objects ask for them as viewports ask for views, through the
+//! same frame ([`CanvasViews::previews`], [`previews`]).
+
+mod previews;
 
 use std::sync::Arc;
 
@@ -19,12 +24,15 @@ use koebi_doc::eval::Program;
 use koebi_gpu::{CommandEncoder, Device};
 use koebi_render::{ImageContent, ImageId, Renderer2D};
 use koebi_workspace::EditorId;
+pub(crate) use previews::{PreviewAtlas, Previews};
 
-/// The views of the document the viewports of one window ask for, frame after frame. Its
-/// storage stays.
+/// The views of the document the viewports of one window ask for, frame after frame, and the
+/// previews of objects its rows ask for. Its storage stays.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CanvasViews {
     views: Vec<CanvasView>,
+    /// The previews of objects the rows of its editors ask for.
+    pub(crate) previews: Previews,
 }
 
 /// One viewport's view.
@@ -62,11 +70,12 @@ impl Picked {
 }
 
 impl CanvasViews {
-    /// Starts a frame: no view is asked for yet.
+    /// Starts a frame: no view and no preview is asked for yet.
     pub(crate) fn begin_frame(&mut self) {
         for view in &mut self.views {
             view.wanted = false;
         }
+        self.previews.begin_frame();
     }
 
     /// Asks for `editor`'s view `view`; returns the image showing it, once there is one.

@@ -20,6 +20,7 @@ use koebi_doc::ops;
 use koebi_doc::{Document, NodeId, Session};
 use koebi_geom::Rect;
 
+use crate::canvas::Previews;
 use crate::saved::{with_suffix, write_atomically};
 use crate::selection::{Mark, SelectionMarks, SelectionOverlay, SelectionStyle};
 
@@ -271,6 +272,17 @@ impl DocumentState {
         let pages = self.evaluator.programs(self.session.document());
         let marks = self.marks.of(self.session.document(), pages);
         (&mut self.session, pages, marks)
+    }
+
+    /// Gives the previews asked for this frame what they show, as the document evaluates
+    /// them, and forgets those no row asked for. The document's changes are taken in once.
+    pub(crate) fn previews(&mut self, previews: &mut Previews) {
+        if !previews.any_wanted() {
+            previews.programs(|_| None);
+            return;
+        }
+        let mut previewer = self.evaluator.previewer(self.session.document());
+        previews.programs(|object| previewer.preview(object));
     }
 
     /// The session, for operations to edit the document.

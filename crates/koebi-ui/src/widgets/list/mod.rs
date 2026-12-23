@@ -44,7 +44,7 @@ mod tests;
 use core::time::Duration;
 
 use koebi_core::input::{Key, ModifierKey, Modifiers};
-use koebi_core::{Color, Rect, Vec2};
+use koebi_core::{Color, Extent, Rect, Vec2};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, ModifierRule, Shortcut};
 
 use crate::id::WidgetId;
@@ -181,6 +181,21 @@ pub enum ItemMark {
     Color(Color),
     /// A line icon in a color of its own: a layer of a color tag.
     Tinted(IconId, Color),
+    /// A preview of what the row stands for, as tall as the row leaves room for, over a
+    /// checkerboard: the image the list's delegate gives ([`ListDelegate::preview`]), this
+    /// icon while it gives none. Meant for rows taller than one unit
+    /// ([`ListOptions::row_height`]).
+    Preview(IconId),
+}
+
+/// The image a row's preview shows ([`ItemMark::Preview`]): a part of an image of the
+/// renderer, a cell of an atlas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ItemPreview {
+    /// The image.
+    pub image: koebi_render::ImageId,
+    /// Its part shown, in its normalized coordinates ([`koebi_render::ImagePrimitive::uv`]).
+    pub uv: Rect,
 }
 
 /// How the line along the children of a row looks.
@@ -286,6 +301,14 @@ impl<'a> ListItem<'a> {
     #[must_use]
     pub const fn with_color(mut self, color: Color) -> Self {
         self.mark = ItemMark::Color(color);
+        self
+    }
+
+    /// The same row, showing a preview before its label ([`ItemMark::Preview`]), `icon` while
+    /// it has none.
+    #[must_use]
+    pub const fn with_preview(mut self, icon: IconId) -> Self {
+        self.mark = ItemMark::Preview(icon);
         self
     }
 }
@@ -450,6 +473,14 @@ pub trait ListDelegate {
     fn row_end(&mut self, ui: &mut Ui<'_>, item: &ListItem<'_>, rect: Rect) -> f32 {
         let _ = (ui, item, rect);
         0.0
+    }
+
+    /// The image of `item`'s preview ([`ItemMark::Preview`]), `extent` physical pixels in its
+    /// row: asked each frame for the rows in sight only, and for a dragged row sliding. `None`
+    /// shows the row's icon. By default none.
+    fn preview(&mut self, item: &ListItem<'_>, extent: Extent) -> Option<ItemPreview> {
+        let _ = (item, extent);
+        None
     }
 }
 

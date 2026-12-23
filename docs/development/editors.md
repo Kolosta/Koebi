@@ -54,6 +54,18 @@ built again only when the document changes (its revision):
   its fold and selection follow it between stacks. A node met again (linked twice into a
   stack, held by two, or inside itself through a link kept invalid) shows its row each time,
   what it holds only the first: the rows stay as many as the links.
+- **Previews** (Layers mode): rows are taller (`outliner.layers.row-height`, about 2.4 rows),
+  and those of objects and groups show what they draw instead of their icon, live, fitted to
+  its bounds; a hidden object shows what it would draw. Only the rows in sight ask for theirs
+  ([`canvas/previews.rs`](../../apps/koebi/src/canvas/previews.rs)): the window's document
+  gives each its program (`Evaluator::previewer`, once a frame for them all: a page of its own
+  over a transparent background, kept while what it draws does not change), and the window's
+  GPU draws those that changed into cells of one atlas, one image of its renderer: drawn by the
+  canvas into a target of a cell's size, then copied into the cell. A steady frame draws
+  nothing and allocates nothing; a row seen for the first time shows its icon until the frame
+  after its cell is drawn. An atlas too small is made anew, for the next power of two of the
+  cells asked for, while the frame shows the old one, given back the frame after; no row asking
+  for one gives it back. A preview that cannot be drawn is logged, and its row keeps its icon.
 - **What objects hold** lists under them, before their children: an instance's linked data
   (named after the object it shows), then a path object's paints top first (*Fill*, *Pattern
   Fill*, *Instanced Fill*, *Stroke*), each stroke's marks under it, named and drawn by their

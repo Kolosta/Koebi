@@ -6,8 +6,8 @@ use crate::icon::icon_bounds;
 use core::f32::consts::FRAC_PI_2;
 
 use koebi_core::input::CursorShape;
-use koebi_core::{Color, Rect, Vec2};
-use koebi_render::RectPrimitive;
+use koebi_core::{Color, Extent, Rect, Vec2};
+use koebi_render::{Corners, ImagePrimitive, RectPrimitive};
 
 use super::layout::{Preview, Row, decimal};
 use super::state::ListState;
@@ -20,6 +20,7 @@ use crate::id::WidgetId;
 use crate::input::PointerButton;
 use crate::text::Align;
 use crate::ui::Ui;
+use crate::widgets::swatch::checkerboard;
 use crate::widgets::text_field::{EditEnd, TextField};
 
 /// The deepest level whose line keeps the look its parent asks for; deeper ones are plain.
@@ -372,7 +373,7 @@ impl Ui<'_> {
                 1.0
             };
         let ink = fade(style.label, opacity);
-        x = self.list_mark(item.mark, x, rect, opacity);
+        x = self.list_mark(item, delegate, x, rect, opacity);
 
         // Clear of the scrollbar, which lies over the rows and takes the pointer there.
         let end = rect.max.x - style.padding.max(styles.scroll.margin);
@@ -487,9 +488,16 @@ impl Ui<'_> {
         }
     }
 
-    /// The mark before a row's label (an icon, a color) at `x` in the row `rect`, at
-    /// `opacity`; returns where the label starts.
-    pub(super) fn list_mark(&mut self, mark: ItemMark, x: f32, rect: Rect, opacity: f32) -> f32 {
+    /// The mark before `item`'s label (an icon, a color, a preview `delegate` gives) at `x` in
+    /// the row `rect`, at `opacity`; returns where the label starts.
+    pub(super) fn list_mark(
+        &mut self,
+        item: &ListItem<'_>,
+        delegate: &mut impl ListDelegate,
+        x: f32,
+        rect: Rect,
+        opacity: f32,
+    ) -> f32 {
         let styles = self.styles();
         let style = styles.list;
         let icon_size = styles.icon.size;
@@ -497,8 +505,17 @@ impl Ui<'_> {
             Vec2::new(x, rect.min.y),
             Vec2::new(x + icon_size, rect.max.y),
         );
-        match mark {
+        match item.mark {
             ItemMark::None => return x,
+            ItemMark::Preview(icon) => {
+                let side = (rect.height() - 2.0 * style.preview_inset).max(icon_size);
+                let well = self.pixel_grid().snap_rect(Rect::from_origin_size(
+                    Vec2::new(x, rect.center().y - side * 0.5),
+                    Vec2::splat(side),
+                ));
+                self.list_preview(item, delegate, well, icon, opacity);
+                return x + side + style.gap;
+            }
             ItemMark::Icon(icon) => {
                 self.icon(
                     icon_bounds(slot, icon_size),
@@ -517,5 +534,53 @@ impl Ui<'_> {
             }
         }
         x + icon_size + style.gap
+    }
+
+    /// `item`'s preview in `well`: the image `delegate` gives over a checkerboard, else
+    /// `icon` in its middle.
+    fn list_preview(
+        &mut self,
+        item: &ListItem<'_>,
+        delegate: &mut impl ListDelegate,
+        well: Rect,
+        icon: koebi_icons::IconId,
+        opacity: f32,
+    ) {
+        let styles = self.styles();
+        let style = styles.list;
+        let picture = well.inset(style.preview_padding);
+        let scale = self.pixel_grid().x.scale;
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a row's preview, in physical pixels"
+        )]
+        let side = (picture.width() * scale).round().max(0.0) as u32;
+        let shown = (side > 0)
+            .then(|| delegate.preview(item, Extent::new(side, side)))
+            .flatten();
+        let Some(shown) = shown else {
+            self.icon(
+                icon_bounds(well, styles.icon.size),
+                icon,
+                fade(style.label, opacity),
+            );
+            return;
+        };
+        let colors = [style.preview_checker_light, style.preview_checker_dark];
+        checkerboard(
+            self.scene,
+            well,
+            style.preview_radius,
+            colors.map(|color| fade(color, opacity)),
+            style.preview_checker_size,
+        );
+        let inner = (style.preview_radius - style.preview_padding).max(0.0);
+        self.scene.push_image(&ImagePrimitive {
+            uv: shown.uv,
+            opacity,
+            corner_radii: Corners::all(inner),
+            ..ImagePrimitive::new(shown.image, picture)
+        });
     }
 }

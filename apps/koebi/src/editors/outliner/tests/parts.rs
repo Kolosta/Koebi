@@ -90,6 +90,7 @@ fn labels(harness: &Harness) -> Vec<String> {
         &view.listing,
         harness.document(),
         &style,
+        false,
         &mut shown,
     );
     shown
