@@ -337,6 +337,8 @@ impl<'a> Parts<'a> {
                     .enabled(free && any(&group))
                     .checked(object.is_some_and(|object| ops::clips_to_first(document, object)))
             }
+            Entry::Reset => action(n_!("Reset to Automatic"))
+                .enabled(free && any(&|object| ops::is_customized(document, object))),
         }
     }
 }

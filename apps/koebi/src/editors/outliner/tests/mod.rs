@@ -2,9 +2,10 @@
 //! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), what the [`filter`]
 //! and the search list, the [`sync`] with a viewport, rows moved by [`drag`], the [`menu`]s,
 //! the rows of what objects hold ([`parts`]) and what folded rows show of it ([`summaries`]),
-//! the [`layers`] mode (#369), its rows dragged in [`stacks`] and its [`masks`] and clips, and
-//! a [`window`] of several editors, with the Outliner's images.
+//! the [`layers`] mode (#369), its rows dragged in [`stacks`], its [`masks`] and clips and its
+//! customized [`clusters`], and a [`window`] of several editors, with the Outliner's images.
 
+mod clusters;
 mod drag;
 mod editing;
 mod filter;

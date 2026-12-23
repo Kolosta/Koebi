@@ -187,6 +187,8 @@ pub(crate) struct Row {
     pub(crate) guide: Guide,
     /// What its object is to the row it lies under, in Layers mode.
     pub(crate) badge: Option<Badge>,
+    /// Whether its object's cluster is customized ([`ops::is_customized`]), in Layers mode.
+    pub(crate) customized: bool,
     /// Whether what it shows is hidden by its own eye (an eye a link drives hides nothing
     /// here: what the link gives is known once the document is evaluated).
     pub(crate) hidden: bool,
@@ -418,6 +420,7 @@ impl Rows {
             kind,
             guide,
             badge: None,
+            customized: false,
             hidden: false,
             dimmed: false,
             container: 0,

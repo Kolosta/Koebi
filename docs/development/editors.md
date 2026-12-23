@@ -53,7 +53,9 @@ built again only when the document changes (its revision):
   what it draws over itself: a group's stack, or what a path or an instance clips (its clip
   stack), top first, badged as clipped (a frame with a quarter disk), as are the layers above
   the first child of a group clipping to it; then what it draws itself (its linked data, its
-  paints). The badge lies between the row's preview and its label, in the label's color. A
+  paints). An object whose cluster is customized (ADR 0028, *Customized clusters*) carries
+  a second badge, two nodes and their link. Badges lie between the row's preview and its
+  label, in the label's color. A
   node entering a stack that is no object shows as it is: a Merge as a stack of its own with
   its layers under it, another node as a layer, named as the node is; a mask through another
   node than an object's layer, as that node. A layer's row is keyed by the link it enters by
@@ -108,7 +110,8 @@ built again only when the document changes (its revision):
   lies in), *Unparent* (each keeping its place); a paint's or a mark's row opens its object's.
   An instance's linked data: *Select Original*, *Select Linked* (the original and every
   instance showing it), *Make Single* (the instance becomes a path object drawing its own
-  copy of what the original draws, keeping its name, place, parent, collections and blend;
+  copy of what the original draws, what it clips and its masks included, keeping its name,
+  place, parent, collections and blend;
   every selected instance when it is one; only an instance showing its original as a linked
   duplicate does). A page's: *Define Preview ▸ Whole Page*
   (*Zone…* is drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The
@@ -124,7 +127,9 @@ built again only when the document changes (its revision):
   object when it is one, those blended so already left out of the step), *Release* (the
   objects clipped or masking out, each back in the stack of what held it, just above it;
   *Release Layers* in the history), *Clip to First Child* (checked as the group right-clicked
-  is, every selected group made the other way), *Rename*, *Duplicate*, *Delete*; a layer that
+  is, every selected group made the other way), *Reset to Automatic* (the selected objects'
+  customized clusters made canonical again, `ops::reset_to_automatic`; off when none is
+  customized), *Rename*, *Duplicate*, *Delete*; a layer that
   is no object's, *Rename*; pages and linked data open
   their usual menus; the empty space opens none.
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections

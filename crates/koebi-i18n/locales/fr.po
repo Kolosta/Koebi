@@ -690,6 +690,11 @@ msgstr "Libérer les calques"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+msgid "Reset to Automatic"
+msgstr "Rétablir l’automatique"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 msgid "Clip to First Child"
 msgstr "Rogner au premier enfant"
 

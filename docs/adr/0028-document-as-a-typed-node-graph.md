@@ -136,6 +136,41 @@ feed it.
   operations (below) produce and maintain it. A cluster that differs is *customized*. It
   renders the same way, since rendering only reads the graph, and the views mark it.
 
+### Customized clusters
+
+An object's cluster is canonical when each of its inputs is wired as operations wire it
+(`ops::customization` lists how one differs):
+- **Geometry** (a path object): a chain of its own, a source (path data, a rectangle, an
+  ellipse, a polygon) then geometry modifiers, each node feeding the next alone; or another
+  object's geometry, which then drives it.
+- **Paints** (a path object): fills, strokes, pattern and instanced fills, each painting it
+  alone.
+- **Content** (a group) and **what it clips**, when it clips something: a Merge of its own.
+- **Masks:** Layer coverages of its own, each of another object's layer.
+- **Source** (an instance): an object's local layer, which any number of instances may show.
+- **Its layer** enters one holder at most, a stack, a coverage among another object's masks
+  or a group's content or what an object clips (that object's own deviation), and nothing else.
+- Value inputs may be linked anywhere: a value driven from another node (*Drive from…*), an
+  object's parent, a pattern's motif. What a node passes through to drive others is no sharing.
+- Every link is valid: one kept invalid, closing a loop, is no operation's. On a geometry chain
+  it is all the chain reports, since what the loop shares is the loop's.
+
+The Outliner's Layers rows badge a customized object. *Reset to Automatic* makes its cluster
+canonical in one undo step, keeping what it shows where a canonical cluster can show it:
+- a node it shares with others: it gets its own copy, which takes what that node takes;
+- an empty geometry or content: an empty path or stack takes its place;
+- a content or clip stack that is no Merge: it goes into a Merge of its own;
+- its layer in several holders: it stays in the first;
+- its layer entering another node on its way to a stack: it enters that stack itself, just
+  above where that way enters, keeping its place in the world;
+- a paint, a mask or a source from a node no operation puts there, or a link kept invalid:
+  dropped, since no canonical node shows the same. Undo brings it back.
+
+Others may become customized by a reset: the objects a copied stack or mask holds then enter
+two holders, and their own reset leaves them in the first. Those reset together are repaired in
+turn, in the same step. *Make Single* keeps clusters canonical: it copies what the instance's
+source clips and masks it with, those objects included, into the collections theirs are in.
+
 ### Masks and clips
 
 Affinity nests a layer in another in two ways, clipped inside it or masking it, and Carto's
@@ -238,7 +273,7 @@ ported.
     it) and masks.
   - An object whose layer also feeds something else, such as a stack and another object's
     masks, appears under each: one object shown in two places, selected as one.
-  - A customized cluster carries a badge, with *Reset to automatic*.
+  - A customized cluster carries a badge, with *Reset to Automatic* (*Customized clusters* above).
 - **Collections mode** (Outliner): collections organize objects and stay outside the graph.
   - They form a tree, and membership is many to many.
   - Each has a name, a color tag, and visible and selectable flags.

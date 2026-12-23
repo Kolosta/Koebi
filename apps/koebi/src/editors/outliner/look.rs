@@ -158,7 +158,10 @@ pub(super) fn items<'a>(
             .with_guide(guide)
             .with_dimmed(row.dimmed)
             .with_found(listed.found)
-            .with_badge(row.badge.map(badge_icon))
+            .with_badges([
+                row.badge.map(badge_icon),
+                row.customized.then_some(koebi_icons::objects::CUSTOMIZED),
+            ])
             .with_dot(matches!(row.target, Target::Object(object) if Some(object) == active));
         if let Some(icon) = mark {
             return Some(item.with_icon(icon));

@@ -7,6 +7,7 @@
 //! layer entering one stack. On a customized cluster it changes only what it owns, and says
 //! what it cannot do ([`OpError::Customized`]).
 
+mod clusters;
 mod copies;
 mod instances;
 mod masks;
@@ -35,6 +36,7 @@ use crate::session::{DefaultStroke, DefaultStyle, MarkRef};
 use crate::transforms::{self, Locks, is_kind, placement};
 use crate::value::{BlendMode, PatternAnchor, SocketValue, StrokeUnits, Value};
 
+pub use clusters::{Deviation, customization, is_customized, reset_to_automatic};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };

@@ -2,9 +2,10 @@
 //! an object ([`instances_of`]), and an instance made an object of its own ([`make_single`]).
 //!
 //! - **Made single**, an instance becomes the path object it showed, drawing its own copy of
-//!   its source's geometry and paints, and stays the object it was: its id, its name, its place,
-//!   its links (its stack and its entry there, its parent, its children), so its collections and
-//!   the selection. What the copies take of other nodes (a color two paints share, a motif) they
+//!   its source's geometry and paints, what it clips and its masks (those objects copied too,
+//!   in their originals' collections, as [`super::copies`] copies them), and stays the object it
+//!   was: its id, its name, its place, its links (its stack and its entry there, its parent, its
+//!   children), so its collections and the selection. What the copies take of other nodes (a color two paints share, a motif) they
 //!   still take of them; what they took of the instance, they take of the same output of it.
 //! - **Only as it is shown:** an instance showing its source's local layer, as a linked
 //!   duplicate does. One rewired to show another output would draw otherwise once single.
@@ -16,9 +17,10 @@ use std::collections::BTreeMap;
 
 use super::copies::{comes_along, copy_of, draws, incoming, is_path, upstream};
 use super::{
-    Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, instance_object, is_kind,
-    link_as, path_object, placement, transaction,
+    Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, edit_collection,
+    instance_object, is_kind, link_as, path_object, placement, transaction,
 };
+use crate::collection::CollectionId;
 use crate::edit::PlacedLink;
 use crate::graph::{Graph, Link, Node};
 
@@ -53,7 +55,8 @@ pub fn can_make_single(doc: &Document, instance: NodeId) -> bool {
 }
 
 /// Makes instance `instance` an object of its own (Make Single): the path object it showed,
-/// drawing its own copy of its source's geometry and paints. It stays the object it was: its
+/// drawing its own copy of its source's geometry and paints, what it clips and its masks, the
+/// objects there entering their originals' collections. It stays the object it was: its
 /// id, its name, its place, its links (its stack and its entry there, its parent, its
 /// children), so its collections and the selection. What the copies take of other nodes they
 /// still take of them; what they took of the instance, they take of the same output of it.
@@ -98,13 +101,13 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
     links.sort_by_key(|placed| placed.link.id);
     links.dedup_by_key(|placed| placed.link.id);
     links.sort_by_key(|placed| placed.position);
-    // What draws the source, other objects aside, and the links into it, input after input,
-    // each input's in order.
+    // What draws the source, the objects it clips and its masks with all that draws them, and
+    // the links into it, input after input, each input's in order.
     let drawing = upstream(graph, &[source], |link| {
         if link.to.node == source {
             draws(graph, link.to)
         } else {
-            placement(graph, link.from.node).is_none() && comes_along(graph, link)
+            comes_along(graph, link)
         }
     });
     let nodes: Vec<Node> = drawing
@@ -112,6 +115,12 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         .filter(|&&id| id != source)
         .filter_map(|&id| graph.node(id).cloned())
         .collect();
+    let mut members: BTreeMap<CollectionId, Vec<NodeId>> = BTreeMap::new();
+    for node in &nodes {
+        for collection in doc.collections().of(node.id()) {
+            members.entry(collection.id).or_default().push(node.id());
+        }
+    }
     let into: Vec<(Link, Option<MergeEntry>)> = drawing
         .iter()
         .flat_map(|&id| incoming(graph, id))
@@ -150,6 +159,14 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
                     .map_or(link.from, |&copy| SocketRef::new(copy, link.from.index))
             };
             link_as(doc, id, from, to, None, *entry)?;
+        }
+        // The objects copied enter the collections their originals are in.
+        for (collection, objects) in &members {
+            let copied = objects
+                .iter()
+                .map(|&object| copy_of(&copies, object))
+                .collect::<Result<Vec<_>, _>>()?;
+            edit_collection(doc, *collection, |c| c.members.extend(copied))?;
         }
         Ok(())
     })

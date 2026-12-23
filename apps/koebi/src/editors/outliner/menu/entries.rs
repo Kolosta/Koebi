@@ -82,6 +82,8 @@ pub(super) enum Entry {
     Release,
     /// Whether the groups clip what they hold to their first child.
     ClipToFirst,
+    /// The customized clusters made canonical again (Reset to Automatic).
+    Reset,
 }
 
 /// The menu of a collection.
@@ -146,7 +148,7 @@ static LINKED: [Entry; 4] = [
 ];
 
 /// The menu of an object in Layers mode.
-static LAYER: [Entry; 14] = [
+static LAYER: [Entry; 15] = [
     Entry::Title(n_!("Layer")),
     Entry::Select,
     Entry::Deselect,
@@ -157,6 +159,7 @@ static LAYER: [Entry; 14] = [
     Entry::Separator,
     Entry::Release,
     Entry::ClipToFirst,
+    Entry::Reset,
     Entry::Separator,
     Entry::Rename,
     Entry::Selection(&DUPLICATE),

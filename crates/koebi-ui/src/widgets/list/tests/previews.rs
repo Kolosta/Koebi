@@ -132,16 +132,19 @@ fn rows_one_unit_high_ask_for_a_preview_the_size_of_an_icon() {
 }
 
 #[test]
-fn a_badge_lies_after_the_mark_in_the_label_s_color() {
+fn badges_lie_after_the_mark_in_the_label_s_color() {
     let styles = crate::test_styles();
     let (mut scene, mut state, input) = (Scene::new(), UiState::new(), Input::new());
     let items = [
         ListItem::new(1, "Layer")
             .with_icon(koebi_icons::interface::CHEVRON_RIGHT)
-            .with_badge(Some(koebi_icons::interface::CHEVRON_RIGHT)),
+            .with_badges([Some(koebi_icons::interface::CHEVRON_RIGHT), None]),
         ListItem::new(2, "Layer")
             .with_preview(koebi_icons::interface::CHEVRON_RIGHT)
-            .with_badge(Some(koebi_icons::interface::CHEVRON_RIGHT)),
+            .with_badges([None, Some(koebi_icons::interface::CHEVRON_RIGHT)]),
+        ListItem::new(3, "Layer")
+            .with_icon(koebi_icons::interface::CHEVRON_RIGHT)
+            .with_badges([Some(koebi_icons::interface::CHEVRON_RIGHT); 2]),
     ];
     let mut list = ListState::new();
     let rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(200.0, 100.0));
@@ -156,15 +159,22 @@ fn a_badge_lies_after_the_mark_in_the_label_s_color() {
     );
     drop(ui);
     let icons: Vec<([f32; 4], [f32; 4])> = scene.icon_draws().collect();
-    assert_eq!(icons.len(), 4);
+    assert_eq!(icons.len(), 7);
     let (size, gap, label) = (styles.icon.size, styles.list.gap, styles.list.label);
     // After an icon, one icon and a gap further, in the label's color.
     let ([mark, ..], _) = icons[0];
     let ([badge, ..], color) = icons[1];
     assert!((badge - (mark + size + gap)).abs() < 0.5, "{mark} {badge}");
     assert_eq!(color, [label.r, label.g, label.b, label.a]);
-    // After a preview, past its well.
+    // After a preview, past its well; the second alone, in the first's place.
     let ([shown, ..], _) = icons[2];
     let ([badge, ..], _) = icons[3];
     assert!(badge > shown + size, "{shown} {badge}");
+    // Two, one after the other.
+    let ([first, ..], _) = icons[5];
+    let ([second, ..], _) = icons[6];
+    assert!(
+        (second - (first + size + gap)).abs() < 0.5,
+        "{first} {second}"
+    );
 }
