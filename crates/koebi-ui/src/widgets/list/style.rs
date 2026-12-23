@@ -95,6 +95,46 @@ pub struct ListStyle {
     pub dot_size: f32,
     /// Color of a dot.
     pub dot: Color,
+    /// The colors of a row a search found.
+    pub found: FoundColors,
+}
+
+/// The colors of a row a search found ([`ListItem::found`](super::ListItem::found)), from the
+/// `component.outliner.row.search.*` tokens: a background in every state, and its label's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FoundColors {
+    /// Background of the row, neither selected nor under the pointer.
+    pub background: Color,
+    /// Background of the row under the pointer.
+    pub hover: Color,
+    /// Background of the row selected.
+    pub selected: Color,
+    /// Background of the row selected and under the pointer.
+    pub selected_hover: Color,
+    /// Background of the row active.
+    pub active: Color,
+    /// Background of the row active and under the pointer.
+    pub active_hover: Color,
+    /// Color of its label.
+    pub label: Color,
+    /// Color of its label while it is active, on its stronger fill.
+    pub active_label: Color,
+}
+
+impl FoundColors {
+    /// Reads the colors from `tokens`.
+    pub fn resolve(tokens: &impl Resolve) -> Self {
+        Self {
+            background: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_VISUAL),
+            hover: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_HOVER),
+            selected: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_SELECTED),
+            selected_hover: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_SELECTED_HOVER),
+            active: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE),
+            active_hover: tokens.get(component::OUTLINER_ROW_SEARCH_BACKGROUND_ACTIVE_HOVER),
+            label: tokens.get(component::OUTLINER_ROW_SEARCH_TEXT_DEFAULT),
+            active_label: tokens.get(component::OUTLINER_ROW_SEARCH_TEXT_ACTIVE),
+        }
+    }
 }
 
 impl ListStyle {
@@ -147,6 +187,7 @@ impl ListStyle {
             dot_slot: tokens.get(component::LIST_ROW_DOT_SLOT_DEFAULT),
             dot_size: tokens.get(component::LIST_ROW_DOT_SIZE_DEFAULT),
             dot: tokens.get(component::LIST_ROW_DOT_COLOR_DEFAULT),
+            found: FoundColors::resolve(tokens),
         }
     }
 }

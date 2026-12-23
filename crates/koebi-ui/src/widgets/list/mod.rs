@@ -47,7 +47,7 @@ use crate::widgets::repeating;
 use crate::widgets::scroll::ScrollAxes;
 use koebi_icons::IconId;
 pub use state::ListState;
-pub use style::ListStyle;
+pub use style::{FoundColors, ListStyle};
 
 /// A list: its keys apply where the pointer is over it.
 pub const LIST: Context = Context::new("list");
@@ -125,11 +125,11 @@ pub static LIST_FOLD: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Fold, 5)),
 };
 
-/// Selects every row.
+/// Selects every row; while a search found rows, those alone.
 pub static LIST_SELECT_ALL: ActionDef = ActionDef {
     id: "list.select-all",
     label: "Select all",
-    description: "Selects every row of the list, folded ones included.",
+    description: "Selects every row of the list, folded ones included; while a search found rows, those alone.",
     context: LIST,
     defaults: &[Shortcut::key(Key::A).primary()],
     repeats: false,
@@ -205,6 +205,9 @@ pub struct ListItem<'a> {
     pub dimmed: bool,
     /// A dot before it, in a list that keeps a column for dots ([`ListOptions::dots`]).
     pub dot: bool,
+    /// Found by a search: its background and label in the search's colors
+    /// ([`ListStyle::found`]).
+    pub found: bool,
 }
 
 impl<'a> ListItem<'a> {
@@ -218,6 +221,7 @@ impl<'a> ListItem<'a> {
             guide: TreeGuide::Line,
             dimmed: false,
             dot: false,
+            found: false,
         }
     }
 
@@ -232,6 +236,13 @@ impl<'a> ListItem<'a> {
     #[must_use]
     pub const fn with_dot(mut self, dot: bool) -> Self {
         self.dot = dot;
+        self
+    }
+
+    /// The same row, found by a search or not.
+    #[must_use]
+    pub const fn with_found(mut self, found: bool) -> Self {
+        self.found = found;
         self
     }
 

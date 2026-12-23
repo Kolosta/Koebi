@@ -23,7 +23,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Kind | Shows | Shortcuts (keymap section) |
 |---|---|---|
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
-| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
+| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The components in real use, editing the template's object: property groups in collapsible panels (Object, Transform with a nested Delta transform, Visibility, Shading), text fields, vectors of number fields in millimetres and degrees, checkboxes, an opacity on a bar, a dropdown, an integer field and a button group (reset the transform, apply the delta); the panels scroll when they do not fit | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
@@ -58,12 +58,35 @@ built again only when the document changes (its revision):
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
   in one step, the objects of a collection staying; keypad . unfolds what holds the active
   object's row and centers it; keypad + and - unfold and fold every row.
+- **The top bar**: a search field (filling the bar up to `outliner.search.width.max`), the
+  sync with a viewport and the filter. The search keeps the rows whose name holds the text,
+  case left out, on the search's colors (`outliner.row.search.*`: rest, hover, selection and
+  active row a step apart each, the active one on the positive role's pressed fill), and the
+  rows they lie under; the project's row always shows. *Select all* (Ctrl+A) then selects the
+  rows found alone, not what they lie under nor what the search hides. The filter keeps or leaves out objects, groups,
+  pages and collections, and keeps the objects in a state (visible, selected, active,
+  selectable) or, inverted, out of it. What the filter leaves out gives its place to what lies
+  under it; without collections, every object lies at the top, once. While a search is typed,
+  the rows have a list of their own, nothing folded at first; the whole list's folds and
+  scroll position come back with the search cleared. The rows without collections have a
+  list of their own too: each mode keeps its folds.
+- **The sync**: its button makes the Outliner wait for a viewport. Every viewport of the
+  window lights under the pointer (`outliner.sync.*`) and takes the press, before its tools
+  see it; a press anywhere else, a secondary press or Escape (`outliner.sync.cancel`) leaves
+  the Outliner as it was. Synced, the Outliner lists only the pages the viewport shows, as the window evaluates
+  them, and the objects on them, following its camera; the button ends the sync. The sync
+  ends when the viewport closes, shows something else or leaves the window. Without a
+  viewport in the window, the button is off and a wait ends. A synced Outliner drawn before
+  its viewport lists what the viewport showed the frame before: a frame where the camera
+  moved draws once more, even the last frame of an animated framing.
 
-Each Outliner keeps its folds, selected rows and scroll position.
+Each Outliner keeps its folds, selected rows, scroll position, search, filter and sync.
 
 ## Saved workspace and shortcuts
 
-The areas, the editors of each area and each editor's kind are saved in `workspace.txt`, and
+The areas, the editors of each area, each editor's kind and what its Outliner keeps besides
+the defaults (filter, sync, search: `outliner <id> <kinds> <state> <invert> <sync> <search>`)
+are saved in `workspace.txt`, and
 the shortcuts that differ from their defaults in `shortcuts.txt`, next to `design.kds` in the
 data directory ([Gallery](../design-system/gallery.md#saved-state)). The workspace is saved a
 second after the last change (one write per pause while a gutter drags), the shortcuts as soon
@@ -79,7 +102,7 @@ Both files are text keyed by stable names: kinds (`gallery`, `viewport`, `outlin
 `properties`, `info`, `timeline`) and action identifiers (`viewport.view-all = F`). Lines a version of Koebi does
 not know are skipped with a warning, so files survive code changes; a layout that does not
 tile the window is refused and the default workspace opens. Editors' views (scrolling, folds,
-zoom) are not saved yet.
+zoom) are not saved yet; a sync with an editor gone or no longer a viewport ends.
 
 ## Shortcut rules
 

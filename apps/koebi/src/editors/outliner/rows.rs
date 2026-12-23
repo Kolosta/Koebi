@@ -3,7 +3,8 @@
 //!
 //! - **The project** at the root holds the collections at the top, each listing the
 //!   collections inside it first, then its members in alphabetical order; then the objects in
-//!   no collection; then the pages.
+//!   no collection; then the pages. Without collections (the filter's), every object lying
+//!   under nothing follows the project, once, in alphabetical order.
 //! - **Objects nest under what they lie under** ([`transforms::above`]): their parent, else
 //!   their group. A group's line is plain, also along children parented to it; any other
 //!   object's is dotted. An object shows under what it lies under wherever that shows; in a
@@ -128,14 +129,20 @@ impl Rows {
             .unwrap_or_default()
     }
 
+    /// The row at `index` in [`Rows::rows`].
+    pub(crate) fn at(&self, index: u32) -> Option<&Row> {
+        self.list.get(index as usize)
+    }
+
     /// The row of key `key`.
     pub(crate) fn of(&self, key: u64) -> Option<&Row> {
         let at = self.keys.binary_search_by_key(&key, |&(key, _)| key).ok()?;
         self.list.get(self.keys[at].1 as usize)
     }
 
-    /// Builds the rows of `doc` anew, then [`Rows::restyle`]s them.
-    pub(crate) fn build(&mut self, doc: &Document) {
+    /// Builds the rows of `doc` anew, with its `collections` or without them, then
+    /// [`Rows::restyle`]s them.
+    pub(crate) fn build(&mut self, doc: &Document, collections: bool) {
         self.list.clear();
         self.names.clear();
         let graph = doc.graph();
@@ -165,17 +172,21 @@ impl Rows {
             "",
         );
         let project = self.list[0].key;
-        for collection in doc.collections().children(None) {
-            self.collection(doc, collection.id, 1, project);
+        if collections {
+            for collection in doc.collections().children(None) {
+                self.collection(doc, collection.id, 1, project);
+            }
         }
-        // The objects in no collection that lie under nothing.
+        // The objects that lie under nothing, in no collection when collections list the
+        // others.
         let mut loose = core::mem::take(&mut self.listed);
         loose.clear();
         loose.extend(
             self.objects
                 .iter()
                 .filter(|&&(object, above)| {
-                    above.is_none() && doc.collections().of(object).next().is_none()
+                    above.is_none()
+                        && (!collections || doc.collections().of(object).next().is_none())
                 })
                 .map(|&(object, _)| object),
         );

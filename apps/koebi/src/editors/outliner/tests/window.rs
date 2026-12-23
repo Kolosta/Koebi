@@ -1,36 +1,47 @@
 //! A window of several editors around the Outliner, and the Outliner's image.
 
 use koebi_core::{Color, Extent};
-use koebi_ui::EditorHost;
+use koebi_ui::{BarLayout, EditorHost};
 
 use super::*;
 use crate::canvas::CanvasViews;
 use crate::editors::{Content, EditorKind, Editors, Host};
 
-/// A viewport and two Outliners of one window, as the workspace draws them.
-struct Window {
-    editors: Editors,
-    content: Content,
+/// A viewport and two Outliners of one window, as the workspace draws them: each area its top
+/// bar, then its content.
+pub(super) struct Window {
+    /// Whether the viewport's area draws after the Outliners' and not before.
+    pub(super) viewport_last: bool,
+    pub(super) editors: Editors,
+    pub(super) content: Content,
     views: CanvasViews,
-    design: DesignSystem,
+    pub(super) design: DesignSystem,
     styles: Styles,
-    state: UiState,
-    input: Input,
-    scene: Scene,
+    pub(super) state: UiState,
+    pub(super) input: Input,
+    pub(super) scene: Scene,
 }
 
-/// Where each editor of [`Window`] lies.
-const VIEWPORT: Rect = Rect::from_min_max(Vec2::new(0.0, 0.0), Vec2::new(400.0, 480.0));
-const LEFT: Rect = Rect::from_min_max(Vec2::new(400.0, 0.0), Vec2::new(720.0, 480.0));
-const RIGHT: Rect = Rect::from_min_max(Vec2::new(720.0, 0.0), Vec2::new(1040.0, 480.0));
+/// How tall each editor's top bar is, above its content.
+const BAR: f32 = 28.0;
+
+/// Where the content of each editor of [`Window`] lies, under its top bar ([`bar_of`]).
+pub(super) const VIEWPORT: Rect = Rect::from_min_max(Vec2::new(0.0, BAR), Vec2::new(400.0, 480.0));
+const LEFT: Rect = Rect::from_min_max(Vec2::new(400.0, BAR), Vec2::new(720.0, 480.0));
+const RIGHT: Rect = Rect::from_min_max(Vec2::new(720.0, BAR), Vec2::new(1040.0, 480.0));
+
+/// The top bar above the content `rect` of an editor of [`Window`].
+pub(super) const fn bar_of(rect: Rect) -> Rect {
+    Rect::from_min_max(Vec2::new(rect.min.x, 0.0), Vec2::new(rect.max.x, BAR))
+}
 
 impl Window {
     /// The editors in order: the viewport, the left Outliner, the right one.
-    fn ids() -> [EditorId; 3] {
+    pub(super) fn ids() -> [EditorId; 3] {
         [1, 2, 3].map(EditorId::from_saved)
     }
 
-    fn new(document: Document) -> Self {
+    pub(super) fn new(document: Document) -> Self {
         let mut editors = Editors::default();
         let [viewport, left, right] = Self::ids();
         editors.set(viewport, EditorKind::Viewport);
@@ -42,6 +53,7 @@ impl Window {
         let mut state = UiState::new();
         state.set_fonts(Fonts::with_embedded());
         let mut window = Self {
+            viewport_last: false,
             editors,
             content,
             views: CanvasViews::default(),
@@ -55,7 +67,7 @@ impl Window {
         window
     }
 
-    fn frame(&mut self) {
+    pub(super) fn frame(&mut self) {
         self.scene.clear();
         self.views.begin_frame();
         let whole = Rect::from_min_max(Vec2::ZERO, RIGHT.max);
@@ -70,14 +82,27 @@ impl Window {
             titles: EditorKind::titles(),
             operation: None,
         };
-        for (editor, rect) in Self::ids().into_iter().zip([VIEWPORT, LEFT, RIGHT]) {
-            host.content(&mut ui, editor, rect);
+        let areas = Self::ids().into_iter().zip([VIEWPORT, LEFT, RIGHT]);
+        let mut draw = |(editor, rect): (EditorId, Rect)| {
+            let bar = bar_of(rect);
+            let (color, gap) = (
+                ui.styles().workspace.top_bar,
+                ui.styles().workspace.top_bar_gap,
+            );
+            ui.scene().push_rect(&RectPrimitive::new(bar, color));
+            host.top_bar(&mut ui, editor, BarLayout::new(bar, gap));
+            ui.clipped(rect, |ui| host.content(ui, editor, rect));
+        };
+        if self.viewport_last {
+            areas.cycle().skip(1).take(3).for_each(&mut draw);
+        } else {
+            areas.for_each(&mut draw);
         }
         drop(ui);
         self.input.end_frame();
     }
 
-    fn view(&mut self, editor: EditorId) -> &View {
+    pub(super) fn view(&mut self, editor: EditorId) -> &View {
         &self.editors.entry(editor).outliner
     }
 
@@ -89,17 +114,42 @@ impl Window {
             target,
             0,
         );
+        self.click_at(at);
+    }
+
+    /// A click at `at` with the button `secondary` or not, the frames after it drawn.
+    pub(super) fn press_at(&mut self, at: Vec2, secondary: bool) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.input.pointer_moved(at);
         self.frame();
-        self.input.primary_button(true, at);
-        self.input.primary_button(false, at);
+        let button = if secondary {
+            koebi_ui::PointerButton::Secondary
+        } else {
+            koebi_ui::PointerButton::Primary
+        };
+        self.input.button(button, true, at);
+        self.input.button(button, false, at);
         self.frame();
         self.frame();
     }
 
-    fn session(&mut self) -> &mut Session {
+    /// A click at `at`, the frames after it drawn.
+    pub(super) fn click_at(&mut self, at: Vec2) {
+        self.press_at(at, false);
+    }
+
+    /// Where the sync's button of the Outliner `editor` lies.
+    pub(super) fn sync_button(&self, editor: EditorId) -> Vec2 {
+        let id = WidgetId::new("editor").with(u64::from(editor.get()));
+        let button = super::super::bar::id(id).with(super::super::bar::SYNC_BUTTON);
+        self.state
+            .widget_rect(button)
+            .expect("the sync's button shows")
+            .center()
+    }
+
+    pub(super) fn session(&mut self) -> &mut Session {
         self.content.document.session_mut()
     }
 
@@ -162,12 +212,13 @@ impl<'a> Offscreen<'a> {
             .design
             .get(koebi_tokens::component::EDITOR_BACKGROUND_COLOR_DEFAULT);
         harness.scene.set_clear_color(background);
+        let window = harness.window();
         #[allow(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "the window's size in pixels"
         )]
-        let extent = Extent::new(harness.rect.width() as u32, harness.rect.height() as u32);
+        let extent = Extent::new(window.width() as u32, window.height() as u32);
         let Self { gpu, renderer } = self;
         let scene = &harness.scene;
         gpu.render_offscreen(extent, Self::FORMAT, |encoder, target| {
@@ -211,6 +262,39 @@ fn the_outliner_in_collections_mode_golden() {
         &root.join("tests").join("golden"),
         &std::env::temp_dir().join("koebi-golden-failures"),
         "outliner_collections",
+        &image,
+        koebi_testkit::Tolerance::new(3, 8),
+    );
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn the_outliner_s_search_golden() {
+    let Some(gpu) = koebi_testkit::gpu_or_skip("the_outliner_s_search_golden") else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let sample = sample();
+    let (moon, clouds) = (sample.moon, sample.clouds);
+    let bar = Styles::resolve(&DesignSystem::new(&koebi_tokens::KOEBI).expect("a schema"))
+        .workspace
+        .top_bar_height;
+    let mut harness = Harness::sized(sample.document, 240.0 - bar).with_bar();
+    // Found rows in green, one selected, the active one with its dot; what they lie under plain.
+    harness.view.search.push('o');
+    harness.select_elsewhere(&[clouds, moon]);
+    for _ in 0..2 {
+        harness.frame();
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(10));
+    }
+    let image = offscreen.render(&mut harness);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    koebi_testkit::assert_golden_at(
+        &root.join("tests").join("golden"),
+        &std::env::temp_dir().join("koebi-golden-failures"),
+        "outliner_search",
         &image,
         koebi_testkit::Tolerance::new(3, 8),
     );
