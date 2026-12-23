@@ -73,12 +73,8 @@ pub struct ListStyle {
     pub drop_line: Color,
     /// Width of that line.
     pub drop_line_width: f32,
-    /// The frame around a row dragged rows would go into.
-    pub drop_frame: Color,
-    /// Width of that frame.
-    pub drop_frame_width: f32,
-    /// Corner radius of that frame, and of the dragged rows' label.
-    pub drop_frame_radius: f32,
+    /// Highlight of the row dragged rows would go into.
+    pub drop_target: Color,
     /// Background of the dragged rows' label, near the pointer.
     pub drag_background: Color,
     /// Opacity of that label, and of the dragged rows' labels in the list.
@@ -176,9 +172,7 @@ impl ListStyle {
             highlight_radius: tokens.get(component::LIST_ROW_HIGHLIGHT_CORNER_RADIUS),
             drop_line: tokens.get(component::LIST_ROW_DROP_LINE_COLOR_DEFAULT),
             drop_line_width: tokens.get(component::LIST_ROW_DROP_LINE_WIDTH_DEFAULT),
-            drop_frame: tokens.get(component::DROP_TARGET_BORDER_COLOR_DEFAULT),
-            drop_frame_width: tokens.get(component::DROP_TARGET_BORDER_WIDTH_DEFAULT),
-            drop_frame_radius: tokens.get(component::DROP_TARGET_CORNER_RADIUS_DEFAULT),
+            drop_target: tokens.get(component::LIST_ROW_DROP_TARGET_BACKGROUND),
             drag_background: tokens.get(component::LIST_ROW_DRAG_BACKGROUND),
             drag_opacity: tokens.get(component::LIST_ROW_DRAG_OPACITY),
             drag_threshold: tokens.get(semantic::INPUT_DRAG_THRESHOLD),

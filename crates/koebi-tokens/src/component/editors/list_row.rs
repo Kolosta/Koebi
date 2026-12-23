@@ -70,6 +70,9 @@ koebi_design::tokens! {
     /// List row: width of that line.
     LIST_ROW_DROP_LINE_WIDTH_DEFAULT = "list-row.drop-line.width.default": Dimension =
         px(2.0), range(1.0, 6.0);
+    /// List row: highlight of the row dragged rows would go into, a step above a hovered row's.
+    LIST_ROW_DROP_TARGET_BACKGROUND = "list-row.drop-target.background": Color ->
+        semantic::BACKGROUND_NEUTRAL_HOVER;
     /// List row: opacity of a dimmed row's content (an object hidden, or inside what is).
     LIST_ROW_DIMMED_OPACITY = "list-row.dimmed.opacity": Number -> semantic::OPACITY_DISABLED;
     /// List row: width of the column of dots before the rows, in lists that mark rows by one.

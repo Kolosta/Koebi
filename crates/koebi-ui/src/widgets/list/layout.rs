@@ -3,7 +3,9 @@
 //! Rows are laid out from the items in one pass. A folded row hides its subtree; a fold that
 //! opens or closes lays its subtree out at its natural place but shows only the share of its
 //! height it has reached: its rows are cut at that line and the rows after it move up by the
-//! rest, so the subtree slides in or out like a drawer.
+//! rest, so the subtree slides in or out like a drawer. A single dragged row's own place closes
+//! the same way as the row leaves it, and gaps open between rows where it would land (see the
+//! `drag` module); where the pointer points is read from where the rows rest, without them.
 
 use core::time::Duration;
 
@@ -21,6 +23,10 @@ pub(super) struct Row {
     pub(super) item: usize,
     /// Top of the row, from the top of the content.
     pub(super) top: f32,
+    /// Where its top rests, while a single row slides: without the gaps opening and closing
+    /// where it would land. What the pointer points at is read there, so that rows moving out
+    /// of the way never move what they make room for.
+    pub(super) rest: f32,
     /// The row is cut below this line, from the top of the content: a fold animating.
     pub(super) clip: f32,
     /// The innermost animating fold the row belongs to.
@@ -33,6 +39,8 @@ pub(super) struct Row {
     pub(super) leaving: bool,
     /// Openness of the row's fold, for its arrow: 0 folded, 1 unfolded.
     pub(super) openness: f32,
+    /// The row slides along the pointer, or lies under the one that does: it takes no drop.
+    pub(super) lifted: bool,
 }
 
 /// The subtree of a fold opening or closing.
@@ -57,8 +65,8 @@ pub(super) struct Group {
 pub(super) enum Preview {
     /// A line between rows, at `y` from the top of the content, indented for `depth`.
     Line { y: f32, depth: u16 },
-    /// A frame around the row whose top is at `top`: the rows go into it.
-    Frame { top: f32 },
+    /// The row whose top is at `top`, highlighted: the rows go into it.
+    Into { top: f32 },
 }
 
 /// The index after the subtree of the item at `index`: the next item that is not deeper.
@@ -152,10 +160,23 @@ impl ListState {
         now: Duration,
         style: &ListStyle,
     ) -> bool {
-        let animating = self.advance_folds(now, style);
+        let animating = self.advance_folds(now, style) | self.advance_gaps(now, style);
         self.rows.clear();
         self.groups.clear();
         self.stack.clear();
+        // The rows a single dragged row lifts, and how open their place is; then how far the
+        // rows lie below where they rest.
+        let lifted = self.lift.map(|lift| {
+            let end = self
+                .dragged_ranges
+                .first()
+                .map_or(lift.before + 1, |range| range.1);
+            (lift.before, end, lift.current)
+        });
+        let mut block: Option<(f32, usize)> = None;
+        let mut cut = None;
+        let mut extra = 0.0;
+        let mut placed = 0_u8;
         let mut y = 0.0;
         let mut index = 0;
         while index < items.len() {
@@ -167,6 +188,19 @@ impl ListState {
             {
                 y = self.groups[group].close(y);
                 self.stack.pop();
+            }
+            if let (Some((_, end, open)), Some((top, first))) = (lifted, block)
+                && index >= end
+            {
+                (y, extra) = Self::close_lift(top, y, open, extra);
+                cut = Some((first, y));
+                block = None;
+            }
+            (y, extra, placed) = self.place_gaps(index, row_height, (y, extra, placed));
+            if let Some((start, ..)) = lifted
+                && index == start
+            {
+                block = Some((y, self.rows.len()));
             }
             let group = self.stack.last().copied();
             let leaving = group.is_some_and(|group| self.groups[group].closing);
@@ -185,12 +219,14 @@ impl ListState {
                 id: item.id,
                 item: index,
                 top: y,
+                rest: y - extra,
                 clip: f32::INFINITY,
                 group,
                 hidden: if folded { end - index - 1 } else { 0 },
                 parent,
                 leaving,
                 openness,
+                lifted: block.is_some(),
             });
             y += row_height;
             if parent && openness <= 0.0 {
@@ -214,6 +250,11 @@ impl ListState {
         while let Some(group) = self.stack.pop() {
             y = self.groups[group].close(y);
         }
+        if let (Some((_, _, open)), Some((top, first))) = (lifted, block) {
+            (y, extra) = Self::close_lift(top, y, open, extra);
+            cut = Some((first, y));
+        }
+        (y, _, _) = self.place_gaps(items.len(), row_height, (y, extra, placed));
         // A fold inside another is cut by both; parents come first.
         for group in 0..self.groups.len() {
             if let Some(parent) = self.groups[group].parent {
@@ -226,14 +267,22 @@ impl ListState {
                 row.clip = self.groups[group].bottom;
             }
         }
+        // The lifted rows show as much of their place as is open.
+        if let Some((first, line)) = cut {
+            for row in self.rows[first..].iter_mut().take_while(|row| row.lifted) {
+                row.clip = row.clip.min(line);
+            }
+        }
         self.height = y;
         animating
     }
 
     /// Where the dragged rows would go for the pointer at `at`: `x` from the start of the
-    /// rows' content, `y` from the top of the content. The preferred place comes from where
-    /// the pointer is in its row; a place the list or the delegate refuses gives way to the
-    /// next one. `None` when no place accepts the rows.
+    /// rows' content, `y` from the top of the content, read where the rows rest. The preferred
+    /// place comes from where the pointer is in its row; a place the list or the delegate
+    /// refuses gives way to the next one, and the delegate may name another place for it (the
+    /// collection a member's row lies in). `None` when no place accepts the rows; the preview
+    /// is `None` when the place lies out of sight.
     pub(super) fn drop_target(
         &self,
         items: &[ListItem<'_>],
@@ -241,25 +290,47 @@ impl ListState {
         delegate: &impl ListDelegate,
         at: Vec2,
         metrics: Metrics,
-    ) -> Option<(DropPlace, Preview)> {
+    ) -> Option<(DropPlace, Option<Preview>)> {
         let height = metrics.row_height;
-        let mut under = None;
-        let (mut first, mut last) = (None, None);
+        // A single dragged row's place counts as gone from the first frame of its drag, before
+        // the place it lifts is laid out.
+        let gone = match (&self.dragged[..], self.dragged_ranges.first()) {
+            ([_], Some(&(start, end))) if !self.rows.iter().any(|row| row.lifted) => {
+                let mut block = self
+                    .rows
+                    .iter()
+                    .filter(|row| row.item >= start && row.item < end);
+                block.next().map(|first| {
+                    let last = block.next_back().unwrap_or(first);
+                    (start, end, last.top + height - first.top)
+                })
+            }
+            _ => None,
+        };
+        let rest = |row: &Row| match gone {
+            Some((_, end, space)) if row.item >= end => row.rest - space,
+            _ => row.rest,
+        };
+        let (mut under, mut above, mut first) = (None, None, None);
         for (position, row) in self.rows.iter().enumerate() {
-            if row.leaving {
+            let lifted = gone.is_some_and(|(start, end, _)| row.item >= start && row.item < end);
+            if row.leaving || row.lifted || lifted {
                 continue;
             }
             first = first.or(Some(position));
-            last = Some(position);
-            if at.y >= row.top && at.y < (row.top + height).min(row.clip) {
+            let rest = rest(row);
+            if at.y >= rest && at.y < (rest + height).min(row.clip - row.top + rest) {
                 under = Some(position);
+            } else if rest <= at.y {
+                above = Some(position);
             }
         }
-        let (position, fraction) = match (under, first, last) {
-            (Some(position), _, _) => (position, (at.y - self.rows[position].top) / height),
-            (None, Some(first), _) if at.y < self.rows[first].top => (first, 0.0),
-            (None, _, Some(last)) => (last, 1.0),
-            _ => return None,
+        // Over no row: below the nearest one above, else before the first.
+        let (position, fraction) = match (under, above, first) {
+            (Some(position), _, _) => (position, (at.y - rest(&self.rows[position])) / height),
+            (None, Some(position), _) => (position, 1.0),
+            (None, None, Some(first)) => (first, 0.0),
+            (None, None, None) => return None,
         };
         let row = self.rows[position];
         let item = &items[row.item];
@@ -272,11 +343,12 @@ impl ListState {
         );
         let into = options
             .tree
-            .then_some((DropPlace::Into(item.id), Preview::Frame { top: row.top }));
+            .then_some((DropPlace::Into(item.id), Preview::Into { top: row.top }));
         let after = self.after(items, position, at.x, metrics);
-        // Into the row in its middle half when it accepts the rows, else before or after.
-        let accepts_into = into.is_some_and(|candidate| self.accepts(items, delegate, candidate.0));
-        let order = match (accepts_into, fraction) {
+        // Into the row in its middle half when it accepts the rows, else before or after;
+        // the delegate is asked once per place.
+        let into_resolved = into.and_then(|(place, _)| self.resolve(items, delegate, place));
+        let order = match (into_resolved.is_some(), fraction) {
             (true, fraction) if fraction < 0.25 => [Some(before), into, Some(after)],
             (true, fraction) if fraction < 0.5 => [into, Some(before), Some(after)],
             (true, fraction) if fraction < 0.75 => [into, Some(after), Some(before)],
@@ -284,10 +356,52 @@ impl ListState {
             (false, fraction) if fraction < 0.5 => [Some(before), Some(after), None],
             (false, _) => [Some(after), Some(before), None],
         };
-        order
-            .into_iter()
-            .flatten()
-            .find(|candidate| self.accepts(items, delegate, candidate.0))
+        order.into_iter().flatten().find_map(|(place, preview)| {
+            let resolved = match into {
+                Some((into, _)) if into == place => into_resolved?,
+                _ => self.resolve(items, delegate, place)?,
+            };
+            let preview = if resolved == place {
+                Some(preview)
+            } else {
+                self.preview_of(items, resolved, metrics)
+            };
+            Some((resolved, preview))
+        })
+    }
+
+    /// The preview of a drop at `place`, from the rows as they show: `None` when its row does
+    /// not show.
+    fn preview_of(
+        &self,
+        items: &[ListItem<'_>],
+        place: DropPlace,
+        metrics: Metrics,
+    ) -> Option<Preview> {
+        let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+        let position = self
+            .rows
+            .iter()
+            .position(|row| row.id == id && !row.leaving)?;
+        let row = self.rows[position];
+        let depth = items[row.item].depth;
+        Some(match place {
+            DropPlace::Before(_) => Preview::Line { y: row.top, depth },
+            DropPlace::Into(_) => Preview::Into { top: row.top },
+            DropPlace::After(_) => {
+                // Below the last row of its subtree that shows.
+                let end = subtree_end(items, row.item);
+                let last = self.rows[position..]
+                    .iter()
+                    .take_while(|shown| shown.item < end)
+                    .last()
+                    .map_or(row.top, |shown| shown.top);
+                Preview::Line {
+                    y: last + metrics.row_height,
+                    depth,
+                }
+            }
+        })
     }
 
     /// The place after the row at `position`: the first child's slot below an unfolded
@@ -303,7 +417,9 @@ impl ListState {
         let row = self.rows[position];
         let item = &items[row.item];
         let y = row.top + metrics.row_height;
-        let next = self.rows[position + 1..].iter().find(|next| !next.leaving);
+        let next = self.rows[position + 1..]
+            .iter()
+            .find(|next| !next.leaving && !next.lifted);
         if row.parent
             && row.openness >= 1.0
             && let Some(child) = next.filter(|next| next.item == row.item + 1)
@@ -327,22 +443,30 @@ impl ListState {
         (DropPlace::After(target.id), Preview::Line { y, depth })
     }
 
-    /// Whether the dragged rows may go at `place`: never inside themselves, then as the
-    /// delegate decides.
-    fn accepts(
+    /// Where the dragged rows go when the pointer points at `place`: never inside themselves,
+    /// then where the delegate says, never inside themselves either.
+    fn resolve(
         &self,
         items: &[ListItem<'_>],
         delegate: &impl ListDelegate,
         place: DropPlace,
-    ) -> bool {
-        let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
-        let Some(index) = items.iter().position(|item| item.id == id) else {
-            return false;
+    ) -> Option<DropPlace> {
+        let inside = |place: DropPlace| {
+            let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+            items
+                .iter()
+                .position(|item| item.id == id)
+                .is_none_or(|index| {
+                    self.dragged_ranges
+                        .iter()
+                        .any(|&(start, end)| (start..end).contains(&index))
+                })
         };
-        let inside = self
-            .dragged_ranges
-            .iter()
-            .any(|&(start, end)| (start..end).contains(&index));
-        !inside && delegate.can_drop(&self.dragged, place)
+        if inside(place) {
+            return None;
+        }
+        delegate
+            .drop_at(&self.dragged, place)
+            .filter(|&resolved| !inside(resolved))
     }
 }

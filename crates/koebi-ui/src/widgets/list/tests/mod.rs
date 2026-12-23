@@ -17,6 +17,7 @@ use crate::{Input, PointerButton, Styles, UiState};
 mod drag;
 mod folds;
 mod rows;
+mod slide;
 
 const LIST_ID: WidgetId = WidgetId::new("outliner");
 
@@ -66,22 +67,47 @@ fn row_of(state: &ListState, id: u64) -> Row {
     *state.rows.iter().find(|row| row.id == id).unwrap()
 }
 
-/// Accepts rows into `containers` only (every row when empty); draws a toggle one row wide at
-/// the end of each row and records the rows whose toggle was clicked.
+/// Accepts rows into `containers` only (every row when empty), a drop on a row of `members`
+/// going into its container; lands a single row at `landing` when given; drags no row of
+/// `fixed`. Draws a toggle one row wide at the end of each row and records the rows whose
+/// toggle was clicked.
 #[derive(Default)]
 struct Rules {
     containers: Vec<u64>,
+    /// Rows and the container a drop on them goes into.
+    members: Vec<(u64, u64)>,
+    landing: Option<Landing>,
+    fixed: Vec<u64>,
+    /// Rows no drop goes before, after or into.
+    refused: Vec<u64>,
     toggled: Vec<u64>,
     /// Where the room for the end items of the last row drawn stops.
     end: f32,
 }
 
 impl ListDelegate for Rules {
-    fn can_drop(&self, _dragged: &[u64], place: DropPlace) -> bool {
-        match place {
-            DropPlace::Into(id) => self.containers.is_empty() || self.containers.contains(&id),
-            DropPlace::Before(_) | DropPlace::After(_) => true,
+    fn can_drag(&self, row: u64) -> bool {
+        !self.fixed.contains(&row)
+    }
+
+    fn drop_at(&self, _dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
+        let (DropPlace::Before(id) | DropPlace::After(id) | DropPlace::Into(id)) = place;
+        if self.refused.contains(&id) {
+            return None;
         }
+        if let Some(&(_, container)) = self.members.iter().find(|(member, _)| *member == id) {
+            return Some(DropPlace::Into(container));
+        }
+        match place {
+            DropPlace::Into(id) => {
+                (self.containers.is_empty() || self.containers.contains(&id)).then_some(place)
+            }
+            DropPlace::Before(_) | DropPlace::After(_) => Some(place),
+        }
+    }
+
+    fn lands(&self, _dragged: u64, place: DropPlace) -> Landing {
+        self.landing.unwrap_or(Landing::moved(place))
     }
 
     fn row_end(&mut self, ui: &mut Ui<'_>, item: &ListItem<'_>, rect: Rect) -> f32 {

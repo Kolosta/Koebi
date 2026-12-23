@@ -73,8 +73,14 @@ fn below_the_last_child_the_indentation_picks_the_level() {
 
 #[test]
 fn rows_never_go_inside_themselves() {
-    let (state, rules) = (dragging(3), Rules::default());
-    assert_eq!(state.dragged(), [3]);
+    let rules = Rules::default();
+    // Lights and Notes, selected, travel as a pill: their rows stay where they lie.
+    let mut state = ListState::new();
+    lay_out(&mut state, &items(), true, Duration::ZERO);
+    state.set_selected(3, true);
+    state.set_selected(7, true);
+    state.collect_dragged(&items(), true, 3, true);
+    assert_eq!(state.dragged(), [3, 7]);
     let tree = ListOptions::TREE;
     let at = |x: f32, y: f32| target(&state, &tree, &rules, Vec2::new(x, y));
     // Lights itself, its child Sun, and below its last child: nowhere.
@@ -84,6 +90,10 @@ fn rows_never_go_inside_themselves() {
     // Elsewhere, anywhere.
     assert_eq!(at(100.0, 30.0), Some(DropPlace::Into(2)));
     assert_eq!(at(100.0, 102.0), Some(DropPlace::Before(6)));
+    // Lights alone slides: its place counts as gone at once, Cube resting where it lay.
+    let state = dragging(3);
+    let at = |x: f32, y: f32| target(&state, &tree, &rules, Vec2::new(x, y));
+    assert_eq!(at(100.0, 50.0), Some(DropPlace::Into(6)));
 }
 
 #[test]
@@ -113,13 +123,14 @@ fn the_delegate_decides_where_rows_may_go() {
 #[test]
 fn dragging_a_row_drops_it_where_the_preview_shows() {
     let mut harness = Harness::new(ListOptions::TREE);
-    let into_lights = Vec2::new(150.0, 50.0);
+    // Lights rests where Camera's place closes: the pointer points at it there at once.
+    let into_lights = Vec2::new(170.0, 30.0);
     harness.drag_to(Harness::row(1), into_lights);
     assert!(harness.list.is_dragging());
     assert_eq!(harness.state.cursor(), CursorShape::Move);
     // Dragging an unselected row moves it alone and leaves the selection as it is.
     assert_eq!(harness.selected(), Vec::<u64>::new());
-    // The drop line or frame, and the label near the pointer, are drawn.
+    // The drag holds the pointer as an operation.
     let mut chain = Vec::new();
     harness.state.chain_at(None, &mut chain);
     assert_eq!(chain, [crate::OPERATION]);
@@ -180,5 +191,8 @@ fn dragging_against_the_bottom_edge_scrolls() {
     assert!(harness.state.redraw_at().is_some());
     harness.input.set_time(Duration::from_secs(2));
     harness.frame();
-    assert_eq!(harness.list.scroll().offset().y, 40.0);
+    // As far as the rows go: the dragged row's place closed, and the room it lands in opens.
+    let end = harness.list.height - 100.0;
+    assert!(end > 0.0);
+    assert_eq!(harness.list.scroll().offset().y, end);
 }

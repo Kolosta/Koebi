@@ -67,7 +67,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Paragraph | `Ui::paragraph(text, rect, &font, color)` wraps between words and returns the height used, `Ui::paragraph_height(text, width, &font)` measures it; a line break starts a paragraph | `semantic.font.*`, `semantic.text.*` |
 | Scroll area | `Ui::scroll_area(id, rect, &mut state, content_size, axes, add)` | `component.scrollbar.*` |
 | Scrollbar | `Scrollbar::new(id, &mut state, axis, &mut offset, visible, content)`, then `.show(ui, area)` | `component.scrollbar.*` |
-| List and tree | `Ui::list(id, rect, &mut state, &items, &options, &mut delegate)` returns a `ListResponse` | `component.list-row.*`, `component.outliner.*`, `component.table.row.*`, `component.drop-target.*` |
+| List and tree | `Ui::list(id, rect, &mut state, &items, &options, &mut delegate)` returns a `ListResponse` | `component.list-row.*`, `component.outliner.*`, `component.table.row.*` |
 
 Icons are the vector icons of `koebi-icons` ([icons](../development/icons.md)): components take
 any `IconId`, the interface's glyphs being `koebi_icons::interface::*` (check, plus, chevrons,
@@ -416,16 +416,29 @@ One component draws every list of the application (outliner, layers, color usage
   (`outliner.row.search.*`), the active row's label its own color on its stronger fill.
 - **Drag and drop**: past `semantic.input.drag-threshold`, a press drags its row, or the
   topmost rows of the selection when the row was selected; the selection itself does not
-  change. Where the pointer is in a row picks before it (top quarter), into it (middle half)
-  or after it (bottom quarter); below an unfolded parent, rows go first inside it; below the
-  last child of subtrees, the pointer's indentation picks the level. The list refuses places
-  inside the dragged rows, `ListDelegate::can_drop` decides the rest, and a refused place
-  gives way to the next one. A line (`list-row.drop-line.*`) or a frame (`drop-target.*`)
-  previews the drop; the dragged rows fade and their label follows the pointer
-  (`list-row.drag.*`); pressing against the top or bottom edge scrolls. The operation's
-  cancel (`operation.cancel`: Escape, Delete, a right click) puts nothing anywhere. The list moves nothing itself: when
-  `ListResponse::dropped` says where, the application moves the rows `ListState::dragged`
-  lists.
+  change, and `ListDelegate::can_drag` keeps rows from dragging. Where the pointer is in a row
+  picks before it (top quarter), into it (middle half) or after it (bottom quarter); below an
+  unfolded parent, rows go first inside it; below the last child of subtrees, the pointer's
+  indentation picks the level. The list refuses places inside the dragged rows;
+  `ListDelegate::drop_at` refuses the rest or names the place a drop stands for (the
+  Outliner's: into the collection a row lies in), and a refused place gives way to the next
+  one. A line (`list-row.drop-line.*`) previews a drop between rows; the row the rows go into
+  is highlighted (`list-row.drop-target.background`, a step above a hovered row), whatever its
+  state.
+- **A single row slides** along the pointer, held where it was pressed, on
+  `list-row.drag.background`, at the level it lands at: its place closes and the rows open
+  where `ListDelegate::lands` says it shows, at the pace of folds (`list-row.expand.duration`,
+  `list-row.collapse.duration`); a row that stays where it was too keeps its place, and with
+  nowhere to go its place opens again. No line then shows; the row it goes into stays in
+  sight, the sliding row moving below it (above it at the bottom of the list). Targeting
+  reads where the rows rest, the row's own place gone from the first frame of the drag, so
+  neither that place closing nor the room opening moves what the pointer points at.
+- **Several rows** fade in place (`list-row.drag.opacity`) and travel by the pointer as a
+  pill counting them by the icons `ListDelegate::summarize` gives (`DragSummary`, four kinds
+  at most), else by the first one's label and how many follow. Pressing against the top or
+  bottom edge scrolls. The operation's cancel (`operation.cancel`: Escape, Delete, a right
+  click) puts nothing anywhere. The list moves nothing itself: when `ListResponse::dropped`
+  says where, the application moves the rows `ListState::dragged` lists.
 
 ## Menus
 

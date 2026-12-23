@@ -79,6 +79,11 @@ impl Ui<'_> {
         {
             drag.started = true;
             drag.scrolled_at = now;
+            // Where the press lay in its row: a single row slides held there.
+            if let Some(row) = state.rows.iter().find(|row| row.id == drag.row) {
+                let top = viewport.min.y + row.top - state.scroll.offset().y;
+                drag.grab = drag.origin.y - top;
+            }
         }
         // The operation's keys while rows move: its cancel puts nothing anywhere.
         if drag.started
@@ -119,18 +124,34 @@ impl Ui<'_> {
                 drag.target = state.drop_target(items, options, delegate, at, metrics);
             }
         }
+        // A single row slides: the rows make room where it lands, or where it goes back.
+        if drag.started
+            && let [row] = state.dragged[..]
+        {
+            let landing = drag
+                .target
+                .filter(|_| !drag.cancelled)
+                .map(|(place, _)| delegate.lands(row, place));
+            state.slide(items, landing);
+            if state.slides() {
+                self.request_redraw_after(Duration::from_millis(16));
+            }
+        } else if state.lift.is_some() {
+            // Several rows travel as a pill: nothing slides.
+            state.end_slide();
+        }
         if self.input().released() && drag.started && !drag.cancelled {
             response.dropped = drag.target.map(|(place, _)| place);
         }
         state.drag = Some(drag);
     }
 
-    /// What a press, a click or a secondary press on `item`'s row does: prepare a drag,
-    /// select, report double clicks and context menus.
+    /// What a press, a click or a secondary press on `item`'s row does: prepare a drag when
+    /// it is `draggable`, select, report double clicks and context menus.
     pub(super) fn list_row_input(
         &mut self,
         state: &mut ListState,
-        options: &ListOptions,
+        (options, draggable): (&ListOptions, bool),
         item: &ListItem<'_>,
         row: Response,
         response: &mut ListResponse,
@@ -141,6 +162,7 @@ impl Ui<'_> {
         // drag leaves the selection alone).
         if row.pressed
             && options.drag
+            && draggable
             && let Some(origin) = self.press_position()
         {
             state.drag = Some(Drag::new(
