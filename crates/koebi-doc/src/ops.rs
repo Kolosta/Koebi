@@ -49,7 +49,8 @@ pub enum OpError {
     Cycle,
     /// A transform that cannot be undone (a scale of 0).
     Degenerate,
-    /// Links drive what the operation would set: an object's location, rotation or scale.
+    /// Links drive what the operation would set: an object's location, rotation or scale, or
+    /// whether it shows.
     Driven,
     /// What the operation would change shows elsewhere and could not follow: an object's
     /// instances or the patterns of it.
@@ -1384,12 +1385,12 @@ pub fn visibility(doc: &Document, object: NodeId) -> Option<Visibility> {
 ///
 /// # Errors
 ///
-/// When `object` is not an object, a link drives its Visible input
-/// ([`OpError::Customized`]), or the edit fails.
+/// When `object` is not an object, a link drives its Visible input ([`OpError::Driven`]), or
+/// the edit fails.
 pub fn set_visible(doc: &mut Document, object: NodeId, visible: bool) -> Result<(), OpError> {
     let current = visibility(doc, object).ok_or(OpError::WrongKind(object))?;
     if current.linked {
-        return Err(OpError::Customized("a link drives whether it shows"));
+        return Err(OpError::Driven);
     }
     if current.visible == visible {
         return Ok(());
