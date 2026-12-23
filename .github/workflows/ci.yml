@@ -284,10 +284,25 @@ jobs:
     secrets: inherit
     with:
       retention-days: 14
+      platforms: others
+
+  # Apple's packages apart, so that `CI result` can leave them out while macOS runners are
+  # scarce (#367): they still build and report. Once runners are available, drop this job and
+  # build `all` platforms in `package`.
+  package-apple:
+    name: Package (Apple)
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/package.yml
+    secrets: inherit
+    with:
+      retention-days: 14
+      platforms: apple
 
   # The single required status check of the branch rulesets. For now it leaves out the Apple
-  # jobs (`test-macos`, `ios`): macOS runners are scarce, and pull requests waited hours for
-  # one. They still run and report. Add them back here once runners are available (#367).
+  # jobs (`test-macos`, `ios`, `package-apple`): macOS runners are scarce, and pull requests
+  # waited hours for one, or saw the jobs cancelled for want of one. They still run and report.
+  # Add them back here once runners are available (#367).
   ci-result:
     name: CI result
     if: always()
