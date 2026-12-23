@@ -6,6 +6,7 @@ use core::time::Duration;
 
 use koebi_core::Vec2;
 
+use super::drag::Gap;
 use super::layout::{Group, Preview, Row, subtree_end};
 use super::{DropPlace, ListItem, ListSelection};
 use crate::widgets::ScrollState;
@@ -35,10 +36,12 @@ pub(super) struct Drag {
     pub(super) started: bool,
     /// Cancelled: the release moves nothing.
     pub(super) cancelled: bool,
-    /// Where the rows would go, and its preview.
-    pub(super) target: Option<(DropPlace, Preview)>,
+    /// Where the rows would go, and its preview when it shows.
+    pub(super) target: Option<(DropPlace, Option<Preview>)>,
     /// When scrolling at the edges last advanced.
     pub(super) scrolled_at: Duration,
+    /// How far below the pressed row's top the press was: a single row slides held there.
+    pub(super) grab: f32,
 }
 
 impl Drag {
@@ -51,6 +54,7 @@ impl Drag {
             cancelled: false,
             target: None,
             scrolled_at: now,
+            grab: 0.0,
         }
     }
 }
@@ -74,6 +78,12 @@ pub struct ListState {
     /// The rows of the current or last drag, and their subtrees as item index ranges.
     pub(super) dragged: Vec<u64>,
     pub(super) dragged_ranges: Vec<(usize, usize)>,
+    /// While a single row slides, the place it leaves (see the `drag` module).
+    pub(super) lift: Option<Gap>,
+    /// While a single row slides, the gaps opening and closing where it would land.
+    pub(super) gaps: Vec<Gap>,
+    /// While a single row slides, the level it would land at.
+    pub(super) drag_depth: Option<u16>,
     /// The last click, for double clicks.
     pub(super) last_click: Option<(u64, Duration)>,
     /// The row being renamed, and whether its field has started editing.

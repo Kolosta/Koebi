@@ -23,9 +23,13 @@
 //!   lists that keep a column for one (the active object).
 //! - **Drag and drop**: dragged rows go before, after or into a row; below the last child of
 //!   a subtree, the pointer's indentation picks the level. The list refuses places inside the
-//!   dragged rows, the delegate decides the rest, and a line or a frame previews the drop.
-//!   The application moves its own data when [`ListResponse::dropped`] says so.
+//!   dragged rows, the delegate decides the rest and may name another place (the collection a
+//!   member lies in). A single row slides along the pointer and the rows make room where it
+//!   would land; several rows travel as a pill counting them, a line previewing the drop. The
+//!   row they go into is highlighted. The application moves its own data when
+//!   [`ListResponse::dropped`] says so.
 
+mod drag;
 mod draw;
 mod interact;
 mod layout;
@@ -45,6 +49,7 @@ use crate::id::WidgetId;
 use crate::ui::Ui;
 use crate::widgets::repeating;
 use crate::widgets::scroll::ScrollAxes;
+pub use drag::{DragSummary, Landing};
 use koebi_icons::IconId;
 pub use state::ListState;
 pub use style::{FoundColors, ListStyle};
@@ -397,14 +402,34 @@ pub struct ListResponse {
     pub clicked: Option<u64>,
 }
 
-/// What the application decides about its list. Every method has a default: `&mut ()`
-/// accepts every drop and draws nothing at the rows' ends.
+/// What the application decides about its list. Every method has a default: `&mut ()` lets
+/// every row be dragged anywhere and draws nothing at the rows' ends.
 pub trait ListDelegate {
-    /// Whether the rows `dragged` (in display order) may go at `place`. The list already
-    /// refuses places inside the dragged rows themselves.
-    fn can_drop(&self, dragged: &[u64], place: DropPlace) -> bool {
-        let _ = (dragged, place);
+    /// Whether a press on `row` may drag it.
+    fn can_drag(&self, row: u64) -> bool {
+        let _ = row;
         true
+    }
+
+    /// Where the rows `dragged` (in display order) go when the pointer points at `place`:
+    /// there, at another place (the collection a member's row lies in), or `None` when they
+    /// may not go there. The list already refuses places inside the dragged rows themselves.
+    fn drop_at(&self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
+        let _ = dragged;
+        Some(place)
+    }
+
+    /// Where a single dragged row shows once dropped at `place` (a place [`Self::drop_at`]
+    /// gave), while it slides there: by default, it moves there.
+    fn lands(&self, dragged: u64, place: DropPlace) -> Landing {
+        let _ = dragged;
+        Landing::moved(place)
+    }
+
+    /// Counts what the rows `dragged` carry by kind into `summary`, for the pill that carries
+    /// several (each frame of their drag): by default, the rows by their icons.
+    fn summarize(&mut self, dragged: &[u64], summary: &mut DragSummary) {
+        let _ = (dragged, summary);
     }
 
     /// Draws the items at the end of `item`'s row (visibility toggles, values), right-aligned
@@ -514,9 +539,10 @@ impl Ui<'_> {
             state.renamed = Some(row);
         }
         response.renamed = state.renamed.take();
-        self.list_ghost(state, items, metrics);
+        self.list_pill(state, items, delegate, metrics);
         if self.input().released() {
             state.drag = None;
+            state.end_slide();
         }
         // Rows drawn before a change of the selection show it on the next frame, and folds
         // changed this frame start animating then.

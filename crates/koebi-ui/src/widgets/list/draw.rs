@@ -12,7 +12,7 @@ use koebi_render::RectPrimitive;
 use super::layout::{Preview, Row, decimal};
 use super::state::ListState;
 use super::{
-    BACKGROUND, FOLDS, ItemMark, ListContextMenu, ListDelegate, ListItem, ListOptions,
+    BACKGROUND, DropPlace, FOLDS, ItemMark, ListContextMenu, ListDelegate, ListItem, ListOptions,
     ListResponse, ListSelection, ListStyle, Metrics, RENAME, ROWS, TreeGuide, primary_held,
 };
 use crate::id::WidgetId;
@@ -37,25 +37,21 @@ struct RowPlace {
     origin: f32,
 }
 
-impl Preview {
-    /// The rectangle of the preview in a list's content scrolled to `origin`.
-    fn rect(self, origin: Vec2, viewport: Rect, metrics: Metrics, style: &ListStyle) -> Rect {
-        match self {
-            Self::Line { y, depth } => {
-                let x = metrics.start + f32::from(depth) * metrics.indent;
-                let half = style.drop_line_width * 0.5;
-                Rect::from_min_max(
-                    Vec2::new(x, origin.y + y - half),
-                    Vec2::new(viewport.max.x - style.padding, origin.y + y + half),
-                )
-            }
-            Self::Frame { top } => Rect::from_min_max(
-                Vec2::new(viewport.min.x, origin.y + top),
-                Vec2::new(viewport.max.x, origin.y + top + metrics.row_height),
-            )
-            .inset(style.drop_frame_width * 0.5),
-        }
-    }
+/// The line between rows at `y` from the top of a list's content scrolled to `origin`,
+/// indented for `depth`.
+fn drop_line(
+    (y, depth): (f32, u16),
+    origin: Vec2,
+    viewport: Rect,
+    metrics: Metrics,
+    style: &ListStyle,
+) -> Rect {
+    let x = metrics.start + f32::from(depth) * metrics.indent;
+    let half = style.drop_line_width * 0.5;
+    Rect::from_min_max(
+        Vec2::new(x, origin.y + y - half),
+        Vec2::new(viewport.max.x - style.padding, origin.y + y + half),
+    )
 }
 
 impl Ui<'_> {
@@ -106,6 +102,15 @@ impl Ui<'_> {
             _ => CursorShape::Default,
         };
         let mut held = false;
+        // Where the dragged rows would go: a line between rows, or the row they go into.
+        let target = state
+            .drag
+            .filter(|drag| drag.started && !drag.cancelled)
+            .and_then(|drag| drag.target);
+        let into = match target {
+            Some((DropPlace::Into(id), Some(Preview::Into { top }))) => Some((id, top)),
+            _ => None,
+        };
         // The look of each ancestor's line, for the row being drawn: the last row seen at a
         // level is its ancestor at that level.
         let mut guides = [TreeGuide::Line; MAX_GUIDES];
@@ -142,7 +147,8 @@ impl Ui<'_> {
                     self.interact(row_id, shown)
                 };
                 hovered = input.hovered;
-                self.list_row_input(state, options, item, input, response);
+                let draggable = input.pressed && delegate.can_drag(item.id);
+                self.list_row_input(state, (options, draggable), item, input, response);
             }
             let selectable = options.selection != ListSelection::None;
             let active = selectable && state.active == Some(item.id);
@@ -169,6 +175,10 @@ impl Ui<'_> {
                 ]
             };
             let highlight = match (active, selected, hovered) {
+                // The row dragged rows would go into stands out, whatever its state.
+                _ if !row.leaving && into.is_some_and(|(id, _)| id == item.id) => {
+                    Some(style.drop_target)
+                }
                 (true, _, false) => current,
                 (true, _, true) => current_hover,
                 (false, true, false) => chosen,
@@ -208,21 +218,18 @@ impl Ui<'_> {
             self.interact_with_cursor(id.with(ROWS).with(row), Rect::ZERO, cursor);
         }
 
-        if let Some(drag) = state.drag
-            && drag.started
-            && !drag.cancelled
-            && let Some((_, preview)) = drag.target
+        // A single row sliding shows where it lands by the room the rows make, and no line.
+        if state.lift.is_none()
+            && let Some((_, Some(Preview::Line { y, depth }))) = target
         {
-            let rect = preview.rect(origin, viewport, metrics, &style);
-            let primitive = match preview {
-                Preview::Line { .. } => RectPrimitive::new(rect, style.drop_line)
+            let rect = drop_line((y, depth), origin, viewport, metrics, &style);
+            self.scene.push_rect(
+                &RectPrimitive::new(rect, style.drop_line)
                     .with_corner_radius(style.drop_line_width * 0.5),
-                Preview::Frame { .. } => RectPrimitive::new(rect, Color::TRANSPARENT)
-                    .with_border(style.drop_frame_width, style.drop_frame)
-                    .with_corner_radius(style.drop_frame_radius),
-            };
-            self.scene.push_rect(&primitive);
+            );
         }
+        let into = into.map(|(_, top)| origin.y + top);
+        self.list_sliding_row(state, items, metrics, (viewport, into));
     }
 
     /// One piece of the line along the children of a row, between `top` and `bottom`, over
@@ -364,36 +371,7 @@ impl Ui<'_> {
                 1.0
             };
         let ink = fade(style.label, opacity);
-        let icon_size = styles.icon.size;
-        let mark_slot = Rect::from_min_max(
-            Vec2::new(x, rect.min.y),
-            Vec2::new(x + icon_size, rect.max.y),
-        );
-        match item.mark {
-            ItemMark::None => {}
-            ItemMark::Icon(icon) => {
-                self.icon(icon_bounds(mark_slot, icon_size), icon, ink);
-                x += icon_size + style.gap;
-            }
-            ItemMark::Tinted(icon, color) => {
-                self.icon(
-                    icon_bounds(mark_slot, icon_size),
-                    icon,
-                    fade(color, opacity),
-                );
-                x += icon_size + style.gap;
-            }
-            ItemMark::Color(color) => {
-                self.scene.push_rect(
-                    &RectPrimitive::new(
-                        icon_bounds(mark_slot, style.swatch_size),
-                        fade(color, opacity),
-                    )
-                    .with_corner_radius(style.swatch_radius),
-                );
-                x += icon_size + style.gap;
-            }
-        }
+        x = self.list_mark(item.mark, x, rect, opacity);
 
         // Clear of the scrollbar, which lies over the rows and takes the pointer there.
         let end = rect.max.x - style.padding.max(styles.scroll.margin);
@@ -497,61 +475,35 @@ impl Ui<'_> {
         }
     }
 
-    /// The label of the dragged rows below and right of the pointer (the drop preview stays
-    /// in sight), with their number when there are several.
-    pub(super) fn list_ghost(
-        &mut self,
-        state: &ListState,
-        items: &[ListItem<'_>],
-        metrics: Metrics,
-    ) {
-        if !state.is_dragging() {
-            return;
-        }
-        let (Some(point), Some(first)) = (self.pointer(), state.dragged.first()) else {
-            return;
-        };
-        let Some(label) = items
-            .iter()
-            .find(|item| item.id == *first)
-            .map(|item| item.label)
-        else {
-            return;
-        };
+    /// The mark before a row's label (an icon, a color) at `x` in the row `rect`, at
+    /// `opacity`; returns where the label starts.
+    pub(super) fn list_mark(&mut self, mark: ItemMark, x: f32, rect: Rect, opacity: f32) -> f32 {
         let styles = self.styles();
         let style = styles.list;
-        let mut digits = [0; 20];
-        let count = (state.dragged.len() > 1).then(|| decimal(state.dragged.len(), &mut digits));
-        let label_width = self
-            .text_width(label, &styles.text.label)
-            .min(metrics.row_height * 12.0);
-        let count_width = count.map_or(0.0, |count| {
-            self.text_width(count, &styles.text.detail) + style.gap
-        });
-        let ghost = Rect::from_origin_size(
-            Vec2::new(point.x + style.indent, point.y + metrics.row_height * 0.5),
-            Vec2::new(
-                label_width + count_width + 2.0 * style.padding,
-                metrics.row_height,
-            ),
+        let icon_size = styles.icon.size;
+        let slot = Rect::from_min_max(
+            Vec2::new(x, rect.min.y),
+            Vec2::new(x + icon_size, rect.max.y),
         );
-        self.scene.push_rect(
-            &RectPrimitive::new(ghost, fade(style.drag_background, style.drag_opacity))
-                .with_corner_radius(style.drop_frame_radius),
-        );
-        let text = Rect::from_min_max(
-            Vec2::new(ghost.min.x + style.padding, ghost.min.y),
-            Vec2::new(ghost.min.x + style.padding + label_width, ghost.max.y),
-        );
-        let ink = fade(style.label, style.drag_opacity);
-        self.label(label, text, &styles.text.label, ink, Align::Start);
-        if let Some(count) = count {
-            let rect = Rect::from_min_max(
-                Vec2::new(text.max.x + style.gap, ghost.min.y),
-                Vec2::new(ghost.max.x - style.padding, ghost.max.y),
-            );
-            let ink = fade(style.count, style.drag_opacity);
-            self.label(count, rect, &styles.text.detail, ink, Align::Start);
+        match mark {
+            ItemMark::None => return x,
+            ItemMark::Icon(icon) => {
+                self.icon(
+                    icon_bounds(slot, icon_size),
+                    icon,
+                    fade(style.label, opacity),
+                );
+            }
+            ItemMark::Tinted(icon, color) => {
+                self.icon(icon_bounds(slot, icon_size), icon, fade(color, opacity));
+            }
+            ItemMark::Color(color) => {
+                self.scene.push_rect(
+                    &RectPrimitive::new(icon_bounds(slot, style.swatch_size), fade(color, opacity))
+                        .with_corner_radius(style.swatch_radius),
+                );
+            }
         }
+        x + icon_size + style.gap
     }
 }

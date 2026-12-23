@@ -89,6 +89,9 @@ pub(crate) struct Row {
     pub(crate) hidden: bool,
     /// Whether it shows dimmed: hidden, by its eye or a collection, or inside what is.
     pub(crate) dimmed: bool,
+    /// Where the row of the collection it lies in lies, or the project's (0): what a drop on
+    /// it goes into.
+    pub(crate) container: u32,
     /// Where its name lies in the names of the rows.
     name: (u32, u32),
 }
@@ -113,6 +116,8 @@ pub(crate) struct Rows {
     listed: Vec<NodeId>,
     /// Scratch space: whether the last row at each depth is dimmed.
     dims: Vec<bool>,
+    /// Scratch space: the collections and the project above a row, with their depths.
+    containers: Vec<(u16, u32)>,
 }
 
 impl Rows {
@@ -138,6 +143,12 @@ impl Rows {
     pub(crate) fn of(&self, key: u64) -> Option<&Row> {
         let at = self.keys.binary_search_by_key(&key, |&(key, _)| key).ok()?;
         self.list.get(self.keys[at].1 as usize)
+    }
+
+    /// Where the row of key `key` lies in [`Rows::rows`].
+    pub(crate) fn index_of(&self, key: u64) -> Option<usize> {
+        let at = self.keys.binary_search_by_key(&key, |&(key, _)| key).ok()?;
+        Some(self.keys[at].1 as usize)
     }
 
     /// Builds the rows of `doc` anew, with its `collections` or without them, then
@@ -201,6 +212,22 @@ impl Rows {
             self.push_keyed(key, 1, Target::Page(page), Kind::Page, Guide::Line, name);
         }
 
+        // What each row lies in: the nearest collection or project above it.
+        let mut containers = core::mem::take(&mut self.containers);
+        containers.clear();
+        for (index, row) in self.list.iter_mut().enumerate() {
+            while containers
+                .last()
+                .is_some_and(|&(depth, _)| depth >= row.depth)
+            {
+                containers.pop();
+            }
+            row.container = containers.last().map_or(0, |&(_, at)| at);
+            if matches!(row.target, Target::Project | Target::Collection(_)) {
+                containers.push((row.depth, u32::try_from(index).unwrap_or(u32::MAX)));
+            }
+        }
+        self.containers = containers;
         self.keys.clear();
         self.keys.extend(
             self.list
@@ -348,6 +375,7 @@ impl Rows {
             guide,
             hidden: false,
             dimmed: false,
+            container: 0,
             name: (start, end),
         });
     }
@@ -373,7 +401,7 @@ const fn mix(value: u64) -> u64 {
 
 /// `a` before `b` by name, case left out, then by id: the alphabetical order of Carto and
 /// Blender, the same every time.
-fn by_name(doc: &Document, a: NodeId, b: NodeId) -> Ordering {
+pub(crate) fn by_name(doc: &Document, a: NodeId, b: NodeId) -> Ordering {
     let name = |id: NodeId| doc.graph().node(id).map_or("", |node| node.name.as_str());
     let (first, second) = (name(a), name(b));
     first

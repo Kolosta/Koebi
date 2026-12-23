@@ -257,7 +257,9 @@ Trees: `component.list-row.highlight.margin.vertical`,
 1 pixel instead of aliasing the width of the borders of controls: a theme without borders keeps
 the lines. `component.list-row.expand.duration` and `.collapse.duration` alias the entrance and
 exit durations (100 ms) instead of the expand and collapse ones (200 ms), at the maintainer's
-request.
+request. `component.list-row.drop-target.background` highlights the row dragged rows go into
+(a neutral fill a step above a hovered row's) in place of the `component.drop-target.*`
+border, which looked like a keyboard focus ring.
 
 Menus and bars (the interface unit): `component.menu.item.background.color.selected-hover`,
 `component.menu.item.label.color.selected-hover`, `component.menu.item.margin.horizontal`,

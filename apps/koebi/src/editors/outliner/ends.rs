@@ -1,13 +1,14 @@
 //! The toggles at the ends of the Outliner's rows: the eye of an object or a collection, and
-//! whether a collection's members can be selected. Each click is one undo step.
+//! whether a collection's members can be selected. Each click is one undo step. What the list
+//! asks of the rows dragged goes to the [`super::drag`] rules.
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::{Document, Session, ops};
 use koebi_i18n::n_;
-use koebi_ui::{ListDelegate, ListItem, Ui, WidgetId};
+use koebi_ui::{DragSummary, DropPlace, Landing, ListDelegate, ListItem, Ui, WidgetId};
 
-use super::Style;
 use super::rows::{Row, Rows, Target};
+use super::{Style, drag};
 
 /// The toggles at the rows' ends, under the list's id: a number the list's own parts do not
 /// use ("ends").
@@ -22,13 +23,20 @@ pub(super) enum Toggle {
     Selectable,
 }
 
-/// Draws the toggles at the rows' ends, and keeps the one clicked.
+/// Draws the toggles at the rows' ends, and keeps the one clicked; tells the list which rows
+/// drag and where they go.
 pub(super) struct Ends<'a> {
     pub(super) rows: &'a Rows,
     pub(super) document: &'a Document,
     pub(super) style: Style,
     pub(super) id: WidgetId,
     pub(super) clicked: Option<(Target, Toggle)>,
+    /// Whether rows drag: in Collections mode.
+    pub(super) drags: bool,
+    /// Whether dropped objects are linked instead of moved.
+    pub(super) link: bool,
+    /// Scratch space for the pill's count, kept from frame to frame.
+    pub(super) carried: &'a mut drag::Carried,
 }
 
 impl Ends<'_> {
@@ -75,6 +83,28 @@ impl Ends<'_> {
 }
 
 impl ListDelegate for Ends<'_> {
+    fn can_drag(&self, row: u64) -> bool {
+        self.drags && drag::can_drag(self.rows, row)
+    }
+
+    fn drop_at(&self, dragged: &[u64], place: DropPlace) -> Option<DropPlace> {
+        drag::place(self.rows, self.document, self.link, dragged, place)
+    }
+
+    fn lands(&self, dragged: u64, place: DropPlace) -> Landing {
+        drag::landing(self.rows, self.document, self.link, dragged, place)
+    }
+
+    fn summarize(&mut self, dragged: &[u64], summary: &mut DragSummary) {
+        let style = &self.style;
+        drag::summarize(
+            self.rows,
+            dragged,
+            |kind| super::icon_of(kind, style).0,
+            (self.carried, summary),
+        );
+    }
+
     fn row_end(&mut self, ui: &mut Ui<'_>, item: &ListItem<'_>, rect: Rect) -> f32 {
         let Some(&row) = self.rows.of(item.id) else {
             return 0.0;
