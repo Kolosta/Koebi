@@ -608,6 +608,18 @@ pub(super) fn upstream(
     found
 }
 
+/// New link ids, one for each of `originals`, given in the originals' order: of links closing a
+/// cycle, the one kept invalid among the new is the one among the originals.
+pub(super) fn ids_in_order(doc: &mut Document, originals: &[LinkId]) -> Vec<LinkId> {
+    let mut order: Vec<(LinkId, usize)> = originals.iter().copied().zip(0..).collect();
+    order.sort_unstable();
+    let mut ids = vec![LinkId(0); originals.len()];
+    for (_, index) in order {
+        ids[index] = doc.graph_mut().new_link_id();
+    }
+    ids
+}
+
 /// The links into `node`, input after input, each input's in order.
 pub(super) fn incoming(graph: &Graph, node: NodeId) -> impl Iterator<Item = &Link> {
     let inputs = graph.node(node).map_or(0, |node| node.kind().input_count());

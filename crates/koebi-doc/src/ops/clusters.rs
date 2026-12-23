@@ -10,13 +10,15 @@
 //!   something): a Merge of its own, its stack.
 //! - **Masks**: Layer coverages of its own, each of another object's layer.
 //! - **Source** (an instance): an object's local layer, which any number of instances show.
-//! - **Its layer** enters one holder at most, a stack or a coverage among another object's
-//!   masks, and nothing else.
+//! - **Its layer** enters one holder at most, a stack, a coverage among another object's masks
+//!   or a group's content or what an object clips (that object's [`Deviation::Unstacked`]), and
+//!   nothing else.
 //!
 //! Value inputs may be linked anywhere: driving a value from another node, or an object from a
-//! parent, is an operation. Every link of a cluster is valid: one kept invalid, closing a loop,
-//! is no operation's. [`customization`] lists how a cluster differs ([`Deviation`]);
-//! [`reset_to_automatic`] makes it canonical again.
+//! parent, is an operation. Every link these inputs take is valid: one kept invalid, closing a
+//! loop, is no operation's. [`customization`] lists how a cluster differs ([`Deviation`]);
+//! [`reset_to_automatic`] makes it canonical again, every object no parent carries kept where it
+//! is in the world.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 
@@ -24,13 +26,14 @@ use core::ops::ControlFlow;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use koebi_geom::Path;
+use koebi_geom::{Affine, Path};
 
+use super::copies::ids_in_order;
 use super::masks::drop_emptied;
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, Settings, SocketRef, add, ellipse, fill,
-    group_object, instance_object, instanced_fill, is_kind, keep_world, link, merge, path_data,
-    path_object, pattern_fill, placement, polygon, rectangle, stroke, transaction,
+    group_object, instance_object, instanced_fill, is_kind, keep_world, link, link_as, merge,
+    path_data, path_object, pattern_fill, placement, polygon, rectangle, stroke, transaction,
     transform_geometry, transforms,
 };
 use crate::graph::{Graph, KindRef, Link, LinkStatus, Node};
@@ -44,8 +47,10 @@ const MAX_CHAIN: usize = 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Deviation {
     /// Its layer enters a node that holds no object, through this link, on its way to a stack:
-    /// Reset puts it in that stack itself, just above where that way enters it, or only drops
-    /// the link when it lies in a stack already.
+    /// Reset puts it in that stack itself, just above where that way enters it (a group's
+    /// content or what an object clips entered straight put in a Merge first), or only drops the
+    /// link when it lies in a holder already. One whose way reaches no stack (it meets an
+    /// object, or ends) lies in none then, as a motif or an instance's source kept aside does.
     Detour(LinkId),
     /// Its layer enters several holders: Reset keeps it in the first.
     Holders,
@@ -83,7 +88,9 @@ pub fn is_customized(doc: &Document, object: NodeId) -> bool {
 }
 
 /// Makes the clusters of `objects` canonical again (Reset to Automatic), each [`Deviation`] as
-/// it says, keeping what they show where a canonical cluster can show it. Repairing one may
+/// it says, keeping what they show where a canonical cluster can show it: every object no
+/// parent carries stays where it is in the world, one whose space cannot be inverted (a scale of
+/// zero up its chain) aside, left as the repair leaves it. Repairing one may
 /// customize another, an object whose layer a copied stack or mask takes too entering two
 /// holders: those among `objects` are repaired in turn; the others stay so. One undo step, none
 /// when all are canonical.
@@ -106,7 +113,7 @@ pub fn reset_to_automatic(doc: &mut Document, objects: &[NodeId]) -> Result<(), 
     if !objects.iter().any(|&object| is_customized(doc, object)) {
         return Ok(());
     }
-    transaction(doc, "Reset to automatic", |doc| {
+    transaction(doc, "Reset to Automatic", |doc| {
         // Each repair removes its deviation; what the next reads changed, so read again.
         let bound = 2 * (doc.graph().links().count() + doc.graph().nodes().count()) + 16;
         for _ in 0..bound {
@@ -121,7 +128,7 @@ pub fn reset_to_automatic(doc: &mut Document, objects: &[NodeId]) -> Result<(), 
             let Some((object, deviation)) = next else {
                 return Ok(());
             };
-            repair(doc, object, deviation)?;
+            keeping_worlds(doc, |doc| repair(doc, object, deviation))?;
         }
         Err(OpError::Customized("the clusters stay customized"))
     })
@@ -384,19 +391,7 @@ fn repair(doc: &mut Document, object: NodeId, deviation: Deviation) -> Result<()
             link(doc, SocketRef::new(node, from), input, None, None)?;
             Ok(())
         }
-        Deviation::Unstacked(id) => {
-            let entered = *doc
-                .graph()
-                .link_of(id)
-                .ok_or(OpError::Customized("no link"))?;
-            let stack = add(doc, merge::KIND)?;
-            doc.apply(Edit::Unlink(id))?;
-            let layers = SocketRef::new(stack, merge::LAYERS.index());
-            link(doc, entered.from, layers, None, Some(MergeEntry::default()))?;
-            let out = SocketRef::new(stack, merge::LAYER.index());
-            link(doc, out, entered.to, None, None)?;
-            Ok(())
-        }
+        Deviation::Unstacked(id) => wrap(doc, id).map(|_| ()),
         Deviation::Shared(id) => own_copy(doc, id),
         Deviation::Foreign(id) => {
             doc.apply(Edit::Unlink(id))?;
@@ -405,8 +400,64 @@ fn repair(doc: &mut Document, object: NodeId, deviation: Deviation) -> Result<()
     }
 }
 
-/// Drops `object`'s layer's `link` into a node that holds nothing; one in no holder then enters
-/// the stack that way reached, just above where it enters it, keeping its place in the world.
+/// Puts what link `id` brings into a stack input (a group's content, what an object clips) in
+/// a Merge of its own, which then enters that input. Returns the Merge and the link into it.
+fn wrap(doc: &mut Document, id: LinkId) -> Result<(NodeId, LinkId), OpError> {
+    let entered = *doc
+        .graph()
+        .link_of(id)
+        .ok_or(OpError::Customized("no link"))?;
+    let stack = add(doc, merge::KIND)?;
+    doc.apply(Edit::Unlink(id))?;
+    let layers = SocketRef::new(stack, merge::LAYERS.index());
+    let into = link(doc, entered.from, layers, None, Some(MergeEntry::default()))?;
+    let out = SocketRef::new(stack, merge::LAYER.index());
+    link(doc, out, entered.to, None, None)?;
+    Ok((stack, into))
+}
+
+/// Runs `repair`, then places anew every object no parent carries whose world it changed (its
+/// holder, its space, did), outer ones first, so that each stays where it was in the world.
+/// One whose space cannot be inverted stays as the repair leaves it, as copies do.
+fn keeping_worlds(
+    doc: &mut Document,
+    repair: impl FnOnce(&mut Document) -> Result<(), OpError>,
+) -> Result<(), OpError> {
+    let graph = doc.graph();
+    let worlds: Vec<(NodeId, Affine)> = graph
+        .nodes()
+        .map(Node::id)
+        .filter(|&id| placement(graph, id).is_some() && transforms::parent(graph, id).is_none())
+        .map(|id| (id, transforms::world(graph, id)))
+        .collect();
+    repair(doc)?;
+    let graph = doc.graph();
+    let mut moved: Vec<(usize, NodeId, Affine)> = worlds
+        .into_iter()
+        .filter(|&(id, world)| {
+            graph.node(id).is_some()
+                && transforms::parent(graph, id).is_none()
+                && !transforms::close(transforms::world(graph, id), world, 1e-9)
+        })
+        .map(|(id, world)| (transforms::holders(graph, id).count(), id, world))
+        .collect();
+    moved.sort_unstable_by_key(|&(depth, id, _)| (depth, id));
+    for (_, object, world) in moved {
+        // A member follows its group placed anew.
+        if transforms::close(transforms::world(doc.graph(), object), world, 1e-9) {
+            continue;
+        }
+        let space = transforms::space(doc.graph(), object);
+        match keep_world(doc, object, world, space) {
+            Ok(()) | Err(OpError::Degenerate) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+/// Drops `object`'s layer's link `id` into a node that holds nothing; one in no holder then
+/// enters the stack that way reaches, just above where it enters it ([`Deviation::Detour`]).
 fn detour(doc: &mut Document, object: NodeId, id: LinkId) -> Result<(), OpError> {
     let graph = doc.graph();
     let sockets = placement(graph, object).ok_or(OpError::WrongKind(object))?;
@@ -416,26 +467,36 @@ fn detour(doc: &mut Document, object: NodeId, id: LinkId) -> Result<(), OpError>
         .ok_or(OpError::Customized("no link"))?
         .to
         .node;
-    let held = graph.links_from(layer).any(|link| holds(graph, link.to));
-    let reached = (!held).then(|| reached(graph, entered)).flatten();
-    let world = transforms::world(graph, object);
-    let parented = transforms::parent(graph, object).is_some();
+    let held = graph
+        .links_from(layer)
+        .any(|link| valid(graph, link) && holds(graph, link.to));
+    let way = if held { None } else { reached(graph, entered) };
     doc.apply(Edit::Unlink(id))?;
-    if let Some((stack, through)) = reached {
-        let position = doc.graph().position_of(through).map(|at| at + 1);
-        let into = SocketRef::new(stack, merge::LAYERS.index());
-        link(doc, layer, into, position, Some(MergeEntry::default()))?;
-        if !parented {
-            let space = transforms::space(doc.graph(), object);
-            keep_world(doc, object, world, space)?;
-        }
-    }
+    let (stack, through) = match way {
+        None => return Ok(()),
+        Some(Way::Stack(stack, through)) => (stack, through),
+        Some(Way::Input(through)) => wrap(doc, through)?,
+    };
+    let position = doc.graph().position_of(through).map(|at| at + 1);
+    let into = SocketRef::new(stack, merge::LAYERS.index());
+    link(doc, layer, into, position, Some(MergeEntry::default()))?;
     Ok(())
 }
 
-/// The first stack downstream of `node`, with the link by which the way from `node` enters it;
-/// the way stops at objects, whose own stacks hold other layers.
-fn reached(graph: &Graph, node: NodeId) -> Option<(NodeId, LinkId)> {
+/// Where a way of links reaches a stack ([`reached`]).
+enum Way {
+    /// A Merge's layers, through this link.
+    Stack(NodeId, LinkId),
+    /// A group's content or what an object clips, straight through this link.
+    Input(LinkId),
+}
+
+/// The first stack downstream of `node`, by links not kept invalid: the way stops at objects,
+/// whose own stacks hold other layers, and `node` itself is none.
+fn reached(graph: &Graph, node: NodeId) -> Option<Way> {
+    if placement(graph, node).is_some() {
+        return None;
+    }
     let mut seen = BTreeSet::from([node]);
     let mut next = vec![node];
     let mut at = 0;
@@ -443,15 +504,17 @@ fn reached(graph: &Graph, node: NodeId) -> Option<(NodeId, LinkId)> {
         at += 1;
         for link in graph
             .links_of(current)
-            .filter(|link| link.from.node == current)
+            .filter(|link| link.from.node == current && valid(graph, link))
         {
-            if is_kind(graph, link.to.node, merge::KIND.id)
-                && link.to.index == merge::LAYERS.index()
-            {
-                return Some((link.to.node, link.id));
+            let to = link.to;
+            if is_kind(graph, to.node, merge::KIND.id) && to.index == merge::LAYERS.index() {
+                return Some(Way::Stack(to.node, link.id));
             }
-            if placement(graph, link.to.node).is_none() && seen.insert(link.to.node) {
-                next.push(link.to.node);
+            if transforms::holds_stack(graph, to.node, to.index) {
+                return Some(Way::Input(link.id));
+            }
+            if placement(graph, to.node).is_none() && seen.insert(to.node) {
+                next.push(to.node);
             }
         }
     }
@@ -500,12 +563,17 @@ fn own_copy(doc: &mut Document, id: LinkId) -> Result<(), OpError> {
     let copy = doc.graph_mut().copy_node(&node);
     let copied = copy.id();
     doc.apply(Edit::AddNode(Box::new(copy)))?;
-    for (taken, entry) in taken {
+    // Ids in the originals' order, so that a loop through the copy keeps the same link
+    // invalid; links made in each input's order.
+    let originals: Vec<LinkId> = taken.iter().map(|(link, _)| link.id).chain([id]).collect();
+    let ids = ids_in_order(doc, &originals);
+    for ((taken, entry), &new) in taken.into_iter().zip(&ids) {
         let to = SocketRef::new(copied, taken.to.index);
-        link(doc, taken.from, to, None, entry)?;
+        link_as(doc, new, taken.from, to, None, entry)?;
     }
     doc.apply(Edit::Unlink(id))?;
     let from = SocketRef::new(copied, shared.from.index);
-    link(doc, from, shared.to, position, entry)?;
+    let relink = ids.last().copied().ok_or(OpError::Customized("no link"))?;
+    link_as(doc, relink, from, shared.to, position, entry)?;
     Ok(())
 }

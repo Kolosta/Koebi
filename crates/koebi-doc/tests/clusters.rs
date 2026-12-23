@@ -7,7 +7,7 @@ use koebi_doc::kinds::{
     blend, coverage, fill, group_object, instance_object, merge, path_object, transform_geometry,
 };
 use koebi_doc::ops::{self, Deviation, OpError, Shape, StackPlace};
-use koebi_doc::{Collections, Document, Edit, Graph, LinkId, NodeId, SocketRef};
+use koebi_doc::{Collections, Document, Edit, Graph, LinkId, NodeId, SocketRef, Value};
 use koebi_geom::{Rect, Vector};
 
 /// A document of one page holding squares of `sides`, each at its place, bottom first.
@@ -88,7 +88,7 @@ fn reset(doc: &mut Document, objects: &[NodeId]) {
             "{object:?} after reset"
         );
     }
-    assert_eq!(doc.undo_labels().last(), Some("Reset to automatic"));
+    assert_eq!(doc.undo_labels().last(), Some("Reset to Automatic"));
     assert!(doc.undo());
     assert_eq!(content(doc), before);
     assert!(doc.redo());
@@ -221,7 +221,8 @@ fn a_shared_geometry_or_paint_gives_way_to_a_copy_of_its_own() {
 
 #[test]
 fn a_layer_on_a_detour_or_in_two_holders_goes_back_to_one_stack() {
-    let (mut doc, stack, objects) = document(&[(0.0, 10.0), (30.0, 4.0), (60.0, 4.0)]);
+    // Review of part 4: the group lies off the origin, so that a layer out of it would move.
+    let (mut doc, stack, objects) = document(&[(20.0, 10.0), (30.0, 4.0), (60.0, 4.0)]);
     let [below, through, twice] = objects[..] else {
         unreachable!()
     };
@@ -298,6 +299,7 @@ fn missing_unstacked_and_foreign_inputs_are_filled_wrapped_or_dropped() {
     );
     // Review of part 4: its layer is held there, by the group itself.
     assert_eq!(ops::customization(&doc, held), []);
+    let drawn = bounds(&doc, held);
     // A mask through a geometry's coverage, no object's layer.
     let outline = doc.add_node(coverage::KIND).expect("a coverage");
     let rectangle = from_of(&doc, into(&doc, target, path_object::GEOMETRY.index()));
@@ -341,8 +343,9 @@ fn missing_unstacked_and_foreign_inputs_are_filled_wrapped_or_dropped() {
     );
     reset(&mut doc, &[bare, held, group, target, instance]);
     assert_eq!(bounds(&doc, bare), None);
-    // The group holds its object again, in a stack of its own.
+    // The group holds its object again, in a stack of its own, where it was drawn.
     assert_eq!(ops::held(&doc, held), Some(ops::Held::Member(group)));
+    assert_eq!(bounds(&doc, held), drawn);
     assert_eq!(ops::masks(&doc, target).count(), 0);
     assert_eq!(doc.graph().links_into(SocketRef::new(instance, source)), []);
     assert!(ops::layers(&doc, stack).any(|(_, layer)| layer == group));
@@ -430,4 +433,186 @@ fn a_shared_stack_or_mask_is_copied_and_what_it_holds_enters_both() {
     assert_eq!(ops::customization(&doc, inside), []);
     reset(&mut doc, &[other, inside, mask]);
     held(&doc);
+}
+
+/// Review of part 4: what an object clips, linked straight into it, and a way reaching a
+/// group's content straight are put in Merges, each object where it was in the world.
+#[test]
+fn layers_held_straight_by_a_stack_input_are_stacked_where_they_are() {
+    let (mut doc, _, objects) = document(&[(20.0, 10.0), (24.0, 4.0), (60.0, 10.0), (90.0, 4.0)]);
+    let [host, inside, member, through] = objects[..] else {
+        unreachable!()
+    };
+    let layer = path_object::LAYER.index();
+    let clipped = path_object::CLIPPED.index();
+    // The host clips an object linked straight into it, no Merge.
+    let entered = out(&doc, inside, layer);
+    unlink(&mut doc, entered);
+    let straight = doc
+        .link(SocketRef::new(inside, layer), SocketRef::new(host, clipped))
+        .expect("linked");
+    assert_eq!(ops::customization(&doc, inside), []);
+    assert_eq!(
+        ops::customization(&doc, host),
+        [Deviation::Unstacked(straight)]
+    );
+    // A group's content is a Blend node, the way of an object in no stack else.
+    let group = ops::group(&mut doc, &[member]).expect("grouped");
+    let content = SocketRef::new(group, group_object::CONTENT.index());
+    let merge = from_of(&doc, into(&doc, group, group_object::CONTENT.index())).node;
+    doc.apply(Edit::RemoveNode(merge)).expect("removed");
+    let entered = out(&doc, through, layer);
+    unlink(&mut doc, entered);
+    let node = doc.add_node(blend::KIND).expect("a blend");
+    let detour = doc
+        .link(
+            SocketRef::new(through, layer),
+            SocketRef::new(node, blend::SOURCE.index()),
+        )
+        .expect("linked");
+    let into_content = doc
+        .link(SocketRef::new(node, blend::LAYER.index()), content)
+        .expect("linked");
+    assert_eq!(
+        ops::customization(&doc, through),
+        [Deviation::Detour(detour)]
+    );
+    assert_eq!(
+        ops::customization(&doc, group),
+        [Deviation::Unstacked(into_content)]
+    );
+    let drawn = [bounds(&doc, inside), bounds(&doc, through)];
+    // In either order, the same: the object enters the group's new Merge above the Blend.
+    for objects in [[host, through, group], [group, host, through]] {
+        reset(&mut doc, &objects);
+        assert_eq!(ops::held(&doc, inside), Some(ops::Held::Clipped(host)));
+        assert_eq!(ops::held(&doc, through), Some(ops::Held::Member(group)));
+        let merge = from_of(&doc, into(&doc, group, group_object::CONTENT.index())).node;
+        let order: Vec<NodeId> = ops::layers(&doc, merge).map(|(_, layer)| layer).collect();
+        assert_eq!(order, [node, through]);
+        assert_eq!([bounds(&doc, inside), bounds(&doc, through)], drawn);
+        assert!(doc.undo());
+    }
+    // A group of no extent: its new member cannot keep its place, and the reset goes on.
+    let flat = Value::Vector(Vector::new(0.0, 1.0));
+    ops::set_property(&mut doc, group, group_object::SCALE.index(), flat).expect("scaled");
+    reset(&mut doc, &[through]);
+    assert_eq!(ops::held(&doc, through), Some(ops::Held::Member(group)));
+}
+
+/// Review of part 4: a layer whose way meets an object (an instance it is the source of) lies
+/// in no stack once reset, as a source kept aside does.
+#[test]
+fn a_way_meeting_an_object_leaves_the_layer_aside() {
+    let (mut doc, _, objects) = document(&[(0.0, 10.0), (30.0, 4.0)]);
+    let [shown, other] = objects[..] else {
+        unreachable!()
+    };
+    let instance = ops::duplicate_linked(&mut doc, &[other], Vector::ZERO).expect("linked")[0].copy;
+    let layer = path_object::LAYER.index();
+    let entered = out(&doc, shown, layer);
+    unlink(&mut doc, entered);
+    let source = SocketRef::new(instance, instance_object::SOURCE.index());
+    cut(&mut doc, instance, source.index);
+    let detour = doc
+        .link(SocketRef::new(shown, layer), source)
+        .expect("linked");
+    assert_eq!(ops::customization(&doc, shown), [Deviation::Detour(detour)]);
+    reset(&mut doc, &[shown, instance]);
+    let layer = SocketRef::new(shown, layer);
+    assert_eq!(doc.graph().links_from(layer).count(), 0);
+    assert_eq!(doc.graph().links_into(source), []);
+}
+
+/// Review of part 4: a loop through a shared modifier keeps its link kept invalid once the
+/// modifier is copied, so that the object keeps its geometry.
+#[test]
+fn a_loop_through_a_shared_node_keeps_the_same_link_invalid() {
+    let (mut doc, _, objects) = document(&[(0.0, 10.0), (30.0, 4.0)]);
+    let [object, other] = objects[..] else {
+        unreachable!()
+    };
+    let geometry = path_object::GEOMETRY.index();
+    let rectangle = from_of(&doc, into(&doc, object, geometry));
+    cut(&mut doc, object, geometry);
+    cut(&mut doc, other, geometry);
+    let modifier = doc.add_node(transform_geometry::KIND).expect("a modifier");
+    doc.link(
+        rectangle,
+        SocketRef::new(modifier, transform_geometry::GEOMETRY.index()),
+    )
+    .expect("linked");
+    let result = SocketRef::new(modifier, transform_geometry::RESULT.index());
+    doc.link(result, SocketRef::new(object, geometry))
+        .expect("linked");
+    doc.link(result, SocketRef::new(other, geometry))
+        .expect("linked");
+    // The object's world transforms its own geometry: a loop, this link kept invalid.
+    let closing = doc
+        .link(
+            SocketRef::new(object, path_object::WORLD.index()),
+            SocketRef::new(modifier, transform_geometry::TRANSFORM.index()),
+        )
+        .expect("linked");
+    assert!(matches!(
+        doc.graph().status(closing),
+        Some(koebi_doc::LinkStatus::Invalid(_))
+    ));
+    let drawn = bounds(&doc, object);
+    assert!(drawn.is_some());
+    reset(&mut doc, &[object]);
+    assert_eq!(bounds(&doc, object), drawn);
+}
+
+/// Review of part 4: Make Single copies a group the source clips with its members, each in its
+/// original's collections, and leaves an object driving the source's geometry the one it is.
+#[test]
+fn make_single_copies_what_is_clipped_and_leaves_what_drives() {
+    let (mut doc, _, objects) = document(&[(0.0, 10.0), (2.0, 4.0), (60.0, 4.0)]);
+    let [host, member, driver] = objects[..] else {
+        unreachable!()
+    };
+    let shelf = ops::add_collection(&mut doc, "Shelf", None).expect("a collection");
+    ops::move_to_collection(&mut doc, member, Some(shelf)).expect("moved");
+    let group = ops::group(&mut doc, &[member]).expect("grouped");
+    ops::clip_inside(&mut doc, &[group], host).expect("clipped");
+    // The host draws the driver's geometry.
+    let geometry = path_object::GEOMETRY.index();
+    cut(&mut doc, host, geometry);
+    doc.link(
+        SocketRef::new(driver, path_object::LOCAL_GEOMETRY.index()),
+        SocketRef::new(host, geometry),
+    )
+    .expect("linked");
+    let shown = ops::duplicate_linked(&mut doc, &[host], Vector::ZERO).expect("linked")[0].copy;
+    let kinds = [
+        path_object::KIND.id,
+        group_object::KIND.id,
+        instance_object::KIND.id,
+    ];
+    let objects = |doc: &Document| {
+        doc.graph()
+            .nodes()
+            .filter(|node| kinds.contains(&node.kind().id()))
+            .count()
+    };
+    let before = objects(&doc);
+    ops::make_single(&mut doc, shown).expect("made single");
+    all_canonical(&doc);
+    assert_eq!(from_of(&doc, into(&doc, shown, geometry)).node, driver);
+    // A copy of the group and one of its member, nothing else.
+    assert_eq!(objects(&doc), before + 2);
+    let clip = from_of(&doc, into(&doc, shown, path_object::CLIPPED.index())).node;
+    let copies: Vec<NodeId> = ops::layers(&doc, clip).map(|(_, layer)| layer).collect();
+    let [copy] = copies[..] else {
+        panic!("one object clipped: {copies:?}")
+    };
+    assert_ne!(copy, group);
+    let content = from_of(&doc, into(&doc, copy, group_object::CONTENT.index())).node;
+    let members: Vec<NodeId> = ops::layers(&doc, content).map(|(_, layer)| layer).collect();
+    let [inner] = members[..] else {
+        panic!("one member: {members:?}")
+    };
+    assert_ne!(inner, member);
+    assert_eq!(collections(&doc, inner), ["Shelf"]);
 }
