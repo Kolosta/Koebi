@@ -70,7 +70,7 @@ fn row_of(state: &ListState, id: u64) -> Row {
 /// Accepts rows into `containers` only (every row when empty), a drop on a row of `members`
 /// going into its container; lands a single row at `landing` when given; drags no row of
 /// `fixed`. Draws a toggle one row wide at the end of each row and records the rows whose
-/// toggle was clicked.
+/// toggle was clicked. A folded row holds what `summary` counts.
 #[derive(Default)]
 struct Rules {
     containers: Vec<u64>,
@@ -83,6 +83,8 @@ struct Rules {
     toggled: Vec<u64>,
     /// Where the room for the end items of the last row drawn stops.
     end: f32,
+    /// What each folded row holds.
+    summary: RowSummary,
 }
 
 impl ListDelegate for Rules {
@@ -108,6 +110,10 @@ impl ListDelegate for Rules {
 
     fn lands(&self, _dragged: u64, place: DropPlace) -> Landing {
         self.landing.unwrap_or(Landing::moved(place))
+    }
+
+    fn summarize_folded(&mut self, _item: &ListItem<'_>, summary: &mut RowSummary) {
+        *summary = self.summary;
     }
 
     fn row_end(&mut self, ui: &mut Ui<'_>, item: &ListItem<'_>, rect: Rect) -> f32 {

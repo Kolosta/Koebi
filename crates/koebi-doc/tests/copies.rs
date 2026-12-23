@@ -3,7 +3,9 @@
 
 use koebi_core::LinearRgba;
 use koebi_doc::eval::{Evaluator, Step};
-use koebi_doc::kinds::{color, fill, group_object as g, instance_object, path_object as o};
+use koebi_doc::kinds::{
+    color, fill, group_object as g, instance_object, path_object as o, stroke, transform_geometry,
+};
 use koebi_doc::ops::{self, COPY_STEP, ObjectCopy, Shape};
 use koebi_doc::transforms::{self, close};
 use koebi_doc::{BlendMode, Document, KindRef, NodeId, Session, SocketRef, Value};
@@ -664,4 +666,175 @@ fn a_linked_copy_of_a_group_holding_an_instance_shows_it_further() {
     added.sort_by_key(|(place, _)| *place);
     expected.sort_by_key(|(place, _)| *place);
     assert_eq!(added, expected);
+}
+
+/// The kinds of `object`'s paints, bottom first.
+fn paint_kinds(doc: &Document, object: NodeId) -> Vec<KindRef> {
+    ops::paints(doc, object)
+        .map(|paint| {
+            doc.graph()
+                .node(paint)
+                .expect("a paint is a node")
+                .kind()
+                .clone()
+        })
+        .collect()
+}
+
+#[test]
+fn an_instance_made_single_draws_its_own_copy_and_stays_the_object_it_was() {
+    let Scene {
+        mut doc,
+        stack,
+        up,
+        down,
+        ..
+    } = scene();
+    // An instance of `up`, its fill's color shared, a stroke on top: named, composited, in a
+    // collection, `down`'s parent, a child of its own.
+    let paint = fill_of(&doc, up);
+    let shared = doc.add_node(color::KIND).unwrap();
+    doc.link(
+        SocketRef::new(shared, 0),
+        SocketRef::new(paint, fill::COLOR.index()),
+    )
+    .unwrap();
+    ops::add_stroke(&mut doc, up).unwrap();
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    assert_eq!(ops::source_of(&doc, instance), Some(up));
+    assert_eq!(ops::instances_of(&doc, up), [instance]);
+    ops::rename(&mut doc, instance, "Echo").unwrap();
+    ops::set_blend(&mut doc, instance, BlendMode::Multiply).unwrap();
+    let sky = ops::add_collection(&mut doc, "Sky", None).unwrap();
+    ops::link_to_collection(&mut doc, sky, instance).unwrap();
+    let child = square(&mut doc, stack, 2.0, (10.0, 10.0));
+    ops::parent(&mut doc, child, instance).unwrap();
+    let drawn = shown(&doc, 0);
+    let order = objects_of(&doc, stack);
+    let world = transforms::world(doc.graph(), instance);
+    let before = doc.clone();
+
+    ops::make_single(&mut doc, instance).unwrap();
+    round_trip(&mut doc, &before);
+    assert_eq!(doc.undo_labels().last(), Some("Make Single"));
+    // The same drawing, by the same objects in the same order.
+    assert_eq!(shown(&doc, 0), drawn);
+    assert_eq!(objects_of(&doc, stack), order);
+    let graph = doc.graph();
+    let node = graph.node(instance).unwrap();
+    assert_eq!(node.kind(), &KindRef::Static(o::KIND));
+    assert_eq!(node.name, "Echo");
+    assert!(close(transforms::world(graph, instance), world, 1e-9));
+    assert_eq!(transforms::parent(graph, child), Some(instance));
+    assert_ne!(transforms::parent(graph, down), Some(instance));
+    assert!(doc.collections().of(instance).any(|c| c.id == sky));
+    let entry = graph
+        .links_from(SocketRef::new(instance, o::LAYER.index()))
+        .next()
+        .unwrap();
+    assert_eq!(
+        graph.merge_entry(entry.id).unwrap().blend,
+        BlendMode::Multiply
+    );
+    assert_eq!(ops::source_of(&doc, instance), None);
+    assert_eq!(ops::instances_of(&doc, up), []);
+    // Its paints are copies of its source's, in their order: what they took of the shared
+    // color they still take, but the source's own stroke is the source's alone.
+    assert_eq!(paint_kinds(&doc, instance), paint_kinds(&doc, up));
+    let own: Vec<NodeId> = ops::paints(&doc, instance).collect();
+    assert!(ops::paints(&doc, up).all(|paint| !own.contains(&paint)));
+    let green = LinearRgba::new(0.0, 1.0, 0.0, 1.0);
+    set(&mut doc, shared, color::COLOR.index(), green);
+    let greens: Vec<_> = shown(&doc, 0)
+        .iter()
+        .filter(|look| look.2 == green)
+        .map(|look| look.0)
+        .collect();
+    assert_eq!(greens, [Some(up), Some(instance)]);
+    let red = LinearRgba::new(1.0, 0.0, 0.0, 1.0);
+    let stroke = ops::paints(&doc, up).last().unwrap();
+    set(&mut doc, stroke, stroke::COLOR.index(), red);
+    let reds: Vec<_> = shown(&doc, 0)
+        .iter()
+        .filter(|look| look.2 == red)
+        .map(|look| look.0)
+        .collect();
+    assert_eq!(reds, [Some(up)]);
+}
+
+#[test]
+fn a_node_the_instance_feeds_takes_the_same_output_of_it_made_single() {
+    let Scene { mut doc, up, .. } = scene();
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    // `up`'s geometry moved by the instance's world.
+    let geometry = SocketRef::new(up, o::GEOMETRY.index());
+    let shape = doc
+        .graph()
+        .links_of(up)
+        .find(|link| link.to == geometry)
+        .unwrap()
+        .from;
+    let moved = doc.add_node(transform_geometry::KIND).unwrap();
+    let transform = |node| SocketRef::new(node, transform_geometry::TRANSFORM.index());
+    doc.link(
+        shape,
+        SocketRef::new(moved, transform_geometry::GEOMETRY.index()),
+    )
+    .unwrap();
+    doc.link(
+        SocketRef::new(moved, transform_geometry::RESULT.index()),
+        geometry,
+    )
+    .unwrap();
+    doc.link(
+        SocketRef::new(instance, instance_object::WORLD.index()),
+        transform(moved),
+    )
+    .unwrap();
+
+    ops::make_single(&mut doc, instance).unwrap();
+    // Its own copy of the transform takes its world still, not what the same index gives.
+    let graph = doc.graph();
+    let own = SocketRef::new(instance, o::GEOMETRY.index());
+    let copy = graph
+        .links_of(instance)
+        .find(|link| link.to == own)
+        .unwrap()
+        .from
+        .node;
+    assert_ne!(copy, moved);
+    let fed = graph
+        .links_of(copy)
+        .find(|link| link.to == transform(copy))
+        .unwrap()
+        .from;
+    assert_eq!(fed, SocketRef::new(instance, o::WORLD.index()));
+}
+
+#[test]
+fn only_an_instance_showing_a_path_object_s_local_layer_is_made_single() {
+    let Scene { mut doc, up, .. } = scene();
+    let before = doc.clone();
+    assert!(!ops::can_make_single(&doc, up));
+    assert_eq!(
+        ops::make_single(&mut doc, up),
+        Err(ops::OpError::WrongKind(up))
+    );
+    assert_eq!(doc.content(), before.content());
+    // Rewired to show `up` placed in the world, it would draw otherwise once single.
+    let instance = ops::duplicate_linked(&mut doc, &[up], SHIFT).unwrap()[0].copy;
+    assert!(ops::can_make_single(&doc, instance));
+    doc.link(
+        SocketRef::new(up, o::LAYER.index()),
+        SocketRef::new(instance, instance_object::SOURCE.index()),
+    )
+    .unwrap();
+    assert_eq!(ops::source_of(&doc, instance), Some(up));
+    assert!(!ops::can_make_single(&doc, instance));
+    let before = doc.clone();
+    assert!(matches!(
+        ops::make_single(&mut doc, instance),
+        Err(ops::OpError::Customized(_))
+    ));
+    assert_eq!(doc.content(), before.content());
 }

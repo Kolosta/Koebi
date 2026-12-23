@@ -9,7 +9,8 @@ use super::super::filter::{Filter, Kinds, Listing, State};
 use super::*;
 
 /// The rows `filter` and `search` list in `document`, indented by the depth they show at, a
-/// star after those the search found.
+/// star after those the search found; those of what objects hold aside, as [`outline`] leaves
+/// them.
 fn listed(document: &Document, filter: Filter, search: &str) -> Vec<String> {
     listed_on(document, filter, search, None)
 }
@@ -28,6 +29,10 @@ fn listed_on(
     listing
         .listed()
         .iter()
+        .filter(|listed| {
+            rows.at(listed.row)
+                .is_some_and(|row| row.target.part().is_none())
+        })
         .map(|listed| {
             let row = rows.at(listed.row).expect("a row listed is a row");
             let name = match row.target {
@@ -207,7 +212,9 @@ fn listed_keys(harness: &Harness) -> Vec<u64> {
     view.listing
         .listed()
         .iter()
-        .map(|listed| view.rows.at(listed.row).expect("a row").key)
+        .map(|listed| view.rows.at(listed.row).expect("a row"))
+        .filter(|row| row.target.part().is_none())
+        .map(|row| row.key)
         .collect()
 }
 
@@ -460,15 +467,17 @@ fn the_rows_without_collections_have_a_list_of_their_own() {
         harness.frame();
     };
     collections(&mut harness, false);
+    // The group starts folded there too.
     let clouds = harness.key(clouds);
-    harness.view.flat.set_folded(clouds, true);
+    assert!(harness.view.flat.is_folded(clouds));
+    harness.view.flat.set_folded(clouds, false);
     harness.frame();
     // Back off and on: each list keeps its folds.
     collections(&mut harness, true);
     assert!(harness.view.list.is_folded(back));
-    assert!(!harness.view.list.is_folded(clouds));
+    assert!(harness.view.list.is_folded(clouds));
     collections(&mut harness, false);
-    assert!(harness.view.flat.is_folded(clouds));
+    assert!(!harness.view.flat.is_folded(clouds));
 }
 
 #[test]

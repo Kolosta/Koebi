@@ -8,6 +8,7 @@
 //! use, editing the document's object).
 
 pub(crate) mod info;
+mod mark_shapes;
 pub(crate) mod outliner;
 pub(crate) mod properties;
 pub(crate) mod saved;

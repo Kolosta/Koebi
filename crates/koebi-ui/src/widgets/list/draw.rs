@@ -11,6 +11,7 @@ use koebi_render::RectPrimitive;
 
 use super::layout::{Preview, Row, decimal};
 use super::state::ListState;
+use super::summary::RowSummary;
 use super::{
     BACKGROUND, DropPlace, FOLDS, ItemMark, ListContextMenu, ListDelegate, ListItem, ListOptions,
     ListResponse, ListSelection, ListStyle, Metrics, RENAME, ROWS, TreeGuide, primary_held,
@@ -229,7 +230,7 @@ impl Ui<'_> {
             );
         }
         let into = into.map(|(_, top)| origin.y + top);
-        self.list_sliding_row(state, items, metrics, (viewport, into));
+        self.list_sliding_row(state, items, delegate, metrics, (viewport, into));
     }
 
     /// One piece of the line along the children of a row, between `top` and `bottom`, over
@@ -401,17 +402,21 @@ impl Ui<'_> {
             );
             return;
         }
+        // What a folded row holds by kind, as the delegate counts it; else how many rows it
+        // hides.
+        let mut summary = RowSummary::default();
+        if row.hidden > 0 {
+            delegate.summarize_folded(item, &mut summary);
+        }
         let mut digits = [0; 20];
-        let count = (options.counts && row.hidden > 0).then(|| decimal(row.hidden, &mut digits));
-        let count_width = count.map_or(0.0, |count| self.text_width(count, &styles.text.detail));
-        let room = (label_end
-            - x
-            - if count.is_some() {
-                count_width + style.gap
-            } else {
-                0.0
-            })
-        .max(0.0);
+        let count = (summary.is_empty() && options.counts && row.hidden > 0)
+            .then(|| decimal(row.hidden, &mut digits));
+        let after = if summary.is_empty() {
+            count.map(|count| self.text_width(count, &styles.text.detail))
+        } else {
+            Some(self.list_summary_width(&summary, false))
+        };
+        let room = (label_end - x - after.map_or(0.0, |width| width + style.gap)).max(0.0);
         // A found row's label in the search's color, the active one's on its fill; its icon
         // keeps its own.
         let active = options.selection != ListSelection::None && state.active == Some(item.id);
@@ -427,18 +432,25 @@ impl Ui<'_> {
             text,
             Align::Start,
         );
+        // Never past the room left before the row's end items.
+        let start = x + drawn + style.gap;
+        let after = Rect::from_min_max(
+            Vec2::new(start, rect.min.y),
+            Vec2::new(
+                (start + after.unwrap_or(0.0)).min(label_end.max(start)),
+                rect.max.y,
+            ),
+        );
         if let Some(count) = count {
-            let start = x + drawn + style.gap;
             self.label(
                 count,
-                Rect::from_min_max(
-                    Vec2::new(start, rect.min.y),
-                    Vec2::new(start + count_width, rect.max.y),
-                ),
+                after,
                 &styles.text.detail,
                 fade(style.count, opacity),
                 Align::Start,
             );
+        } else if !summary.is_empty() {
+            self.list_summary(&summary, after, false, opacity);
         }
     }
 

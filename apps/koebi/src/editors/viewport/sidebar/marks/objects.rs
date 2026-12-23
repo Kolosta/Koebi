@@ -24,8 +24,9 @@ use koebi_ui::{
     Button, CollapsiblePanel, CollapsiblePanelState, Dropdown, MenuItem, MenuState, Ui, WidgetId,
 };
 
-use super::object::{ObjectMenus, SHAPES, SeenObject, offered, shape_choice};
+use super::object::{ObjectMenus, SeenObject, offered};
 use super::{Editing, UNBOUNDED, first, held, rows};
+use crate::editors::mark_shapes::{SHAPES, shape_choice};
 use crate::editors::viewport::sidebar::fields::Edits;
 
 /// The undo step of an object added to the marks.

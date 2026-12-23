@@ -1,14 +1,17 @@
 //! Tests of the Outliner (#360): [`rows`] from the document, the [`selection`] shared with the
 //! session, [`editing`] (toggles, renaming, Delete, keys, steady frames), what the [`filter`]
-//! and the search list, the [`sync`] with a viewport, rows moved by [`drag`], and a [`window`]
-//! of several editors, with the Outliner's images.
+//! and the search list, the [`sync`] with a viewport, rows moved by [`drag`], the [`menu`]s,
+//! the rows of what objects hold ([`parts`]) and what folded rows show of it ([`summaries`]),
+//! and a [`window`] of several editors, with the Outliner's images.
 
 mod drag;
 mod editing;
 mod filter;
 mod menu;
+mod parts;
 mod rows;
 mod selection;
+mod summaries;
 mod sync;
 mod window;
 
@@ -95,10 +98,12 @@ fn sample() -> Sample {
     }
 }
 
-/// The rows' names, indented two spaces a level.
+/// The rows' names, indented two spaces a level, those of what objects hold aside
+/// ([`parts`]).
 fn outline(rows: &Rows) -> Vec<String> {
     rows.rows()
         .iter()
+        .filter(|row| row.target.part().is_none())
         .map(|row| {
             let name = match row.target {
                 Target::Project => "(project)",
@@ -109,11 +114,11 @@ fn outline(rows: &Rows) -> Vec<String> {
         .collect()
 }
 
-/// The names of the rows of `rows` for which `keep` holds.
+/// The names of the rows of `rows` for which `keep` holds, those of what objects hold aside.
 fn names(rows: &Rows, keep: impl Fn(&Row) -> bool) -> Vec<&str> {
     rows.rows()
         .iter()
-        .filter(|row| keep(row))
+        .filter(|row| row.target.part().is_none() && keep(row))
         .map(|row| rows.name(row))
         .collect()
 }
@@ -127,22 +132,32 @@ fn key(rows: &Rows, target: Target) -> u64 {
         .key
 }
 
-/// The middle of the label of the `nth` row listed showing `target` in an Outliner drawn in
-/// `rect`, nothing being folded.
+/// The middle of the label of the `nth` row shown of those showing `target` in an Outliner
+/// drawn in `rect`, unscrolled: rows inside folded ones do not show.
 fn row_at(view: &View, styles: &Styles, rect: Rect, target: Target, nth: usize) -> Vec2 {
-    let index = view
-        .listing
-        .listed()
+    let list = view.current();
+    let mut shown = Vec::new();
+    let mut folded: Option<u16> = None;
+    for listed in view.listing.listed() {
+        if folded.is_some_and(|depth| listed.depth > depth) {
+            continue;
+        }
+        folded = None;
+        let Some(row) = view.rows.at(listed.row) else {
+            continue;
+        };
+        shown.push(row.target);
+        if list.is_folded(row.key) {
+            folded = Some(listed.depth);
+        }
+    }
+    let index = shown
         .iter()
         .enumerate()
-        .filter(|(_, listed)| {
-            view.rows
-                .at(listed.row)
-                .is_some_and(|row| row.target == target)
-        })
+        .filter(|(_, shown)| **shown == target)
         .nth(nth)
         .map(|(index, _)| index)
-        .expect("such a row listed");
+        .expect("such a row shown");
     #[allow(clippy::cast_precision_loss, reason = "a few rows")]
     let y = styles.list.row_height * (index as f32 + 0.5);
     rect.min + Vec2::new(rect.width() * 0.4, y)
@@ -354,6 +369,15 @@ impl Harness {
 
     fn key(&self, target: Target) -> u64 {
         key(&self.view.rows, target)
+    }
+
+    /// Unfolds every row showing `target` in the list in use.
+    fn unfold(&mut self, target: Target) {
+        let (list, rows, _) = self.view.parts();
+        for row in rows.rows().iter().filter(|row| row.target == target) {
+            list.set_folded(row.key, false);
+        }
+        self.frame();
     }
 
     /// Selects `objects` as another editor does, the last active.

@@ -531,7 +531,7 @@ impl Copied {
 }
 
 /// The copy of `node` among `copies`.
-fn copy_of(copies: &BTreeMap<NodeId, NodeId>, node: NodeId) -> Result<NodeId, OpError> {
+pub(super) fn copy_of(copies: &BTreeMap<NodeId, NodeId>, node: NodeId) -> Result<NodeId, OpError> {
     copies.get(&node).copied().ok_or(OpError::NoNode(node))
 }
 
@@ -557,7 +557,11 @@ fn move_by(doc: &mut Document, object: NodeId, shift: Vector) -> Result<(), OpEr
 }
 
 /// The nodes of `from`, and those upstream of them along the links that `follow`.
-fn upstream(graph: &Graph, from: &[NodeId], follow: impl Fn(&Link) -> bool) -> BTreeSet<NodeId> {
+pub(super) fn upstream(
+    graph: &Graph,
+    from: &[NodeId],
+    follow: impl Fn(&Link) -> bool,
+) -> BTreeSet<NodeId> {
     let mut found: BTreeSet<NodeId> = from.iter().copied().collect();
     let mut next = from.to_vec();
     while let Some(node) = next.pop() {
@@ -571,7 +575,7 @@ fn upstream(graph: &Graph, from: &[NodeId], follow: impl Fn(&Link) -> bool) -> B
 }
 
 /// The links into `node`, input after input, each input's in order.
-fn incoming(graph: &Graph, node: NodeId) -> impl Iterator<Item = &Link> {
+pub(super) fn incoming(graph: &Graph, node: NodeId) -> impl Iterator<Item = &Link> {
     let inputs = graph.node(node).map_or(0, |node| node.kind().input_count());
     (0..inputs)
         .flat_map(move |index| graph.links_into(SocketRef::new(node, index)))
@@ -638,12 +642,12 @@ fn instanced(node: &Node) -> Node {
     )
 }
 
-fn is_path(graph: &Graph, node: NodeId) -> bool {
+pub(super) fn is_path(graph: &Graph, node: NodeId) -> bool {
     is_kind(graph, node, path_object::KIND.id)
 }
 
 /// Whether input `to` feeds what a path object draws, rather than its place.
-fn draws(graph: &Graph, to: SocketRef) -> bool {
+pub(super) fn draws(graph: &Graph, to: SocketRef) -> bool {
     let drawing = [path_object::GEOMETRY.index(), path_object::PAINTS.index()];
     drawing.contains(&to.index) && is_path(graph, to.node)
 }
@@ -656,7 +660,7 @@ fn is_parent(graph: &Graph, to: SocketRef) -> bool {
 /// Whether the node `link` comes from is copied with the one it goes to: a geometry, a paint, a
 /// coverage or a layer made for it, and the members of a group. Values, and what an object gives
 /// another, stay theirs.
-fn comes_along(graph: &Graph, link: &Link) -> bool {
+pub(super) fn comes_along(graph: &Graph, link: &Link) -> bool {
     let from = link.from.node;
     if let Some(sockets) = placement(graph, from) {
         return link.from.index == sockets.layer && placement(graph, link.to.node).is_none();

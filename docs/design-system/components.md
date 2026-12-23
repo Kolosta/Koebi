@@ -392,7 +392,10 @@ One component draws every list of the application (outliner, layers, color usage
 - **Folding**: a press on the arrow folds or unfolds a row, with Shift its whole subtree. The
   subtree slides in or out like a drawer (`list-row.expand.duration`,
   `list-row.collapse.duration`), and a folded row shows how many rows it hides
-  (`list-row.count.color`). Lines run from parents along their children
+  (`list-row.count.color`), or what `ListDelegate::summarize_folded` counts of them by kind
+  (`RowSummary`, ten kinds at most): an icon per kind, its number past one, on
+  `list-row.summary.selected.background` (`.padding` around the icon, `.corner-radius`) when
+  one of its rows is selected. Lines run from parents along their children
   (`outliner.tree-line.*`).
 - **Selection** lives in `ListState`, with the folds, the active row and the scroll position:
   a click selects a row and makes it active, Ctrl (Command on Apple platforms) adds or removes
@@ -426,7 +429,8 @@ One component draws every list of the application (outliner, layers, color usage
   is highlighted (`list-row.drop-target.background`, a step above a hovered row), whatever its
   state.
 - **A single row slides** along the pointer, held where it was pressed, on
-  `list-row.drag.background`, at the level it lands at: its place closes and the rows open
+  `list-row.drag.background`, at the level it lands at, carrying its rows folded (with their
+  summary, or how many they are): its place closes and the rows open
   where `ListDelegate::lands` says it shows, at the pace of folds (`list-row.expand.duration`,
   `list-row.collapse.duration`); a row that stays where it was too keeps its place, and with
   nowhere to go its place opens again. No line then shows; the row it goes into stays in
@@ -434,8 +438,8 @@ One component draws every list of the application (outliner, layers, color usage
   reads where the rows rest, the row's own place gone from the first frame of the drag, so
   neither that place closing nor the room opening moves what the pointer points at.
 - **Several rows** fade in place (`list-row.drag.opacity`) and travel by the pointer as a
-  pill counting them by the icons `ListDelegate::summarize` gives (`DragSummary`, four kinds
-  at most), else by the first one's label and how many follow. Pressing against the top or
+  pill counting them by the icons `ListDelegate::summarize` gives (a `RowSummary`, each
+  kind's number shown), else by the first one's label and how many follow. Pressing against the top or
   bottom edge scrolls. The operation's cancel (`operation.cancel`: Escape, Delete, a right
   click) puts nothing anywhere. The list moves nothing itself: when `ListResponse::dropped`
   says where, the application moves the rows `ListState::dragged` lists.

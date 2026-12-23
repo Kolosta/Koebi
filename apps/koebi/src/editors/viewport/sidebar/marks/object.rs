@@ -21,43 +21,12 @@ use koebi_doc::marks::{GapCap, MarkBend, MarkObject, MarkShape, MarkSide, Stroke
 use koebi_doc::ops;
 use koebi_doc::value::BlendMode;
 use koebi_i18n::{n_, nc_, tr, trc};
-use koebi_icons::IconId;
 use koebi_ui::{
     Checkbox, ColorField, ColorFieldState, Dropdown, MenuItem, MenuState, Ui, WidgetId,
 };
 
 use super::{CHANGE, Editing, Measure, rows};
-
-/// The shapes an object takes, as its dropdown lists them; the gap last ([`offered`]).
-pub(super) const SHAPES: [(MarkShape, &str, IconId); 7] = [
-    (
-        MarkShape::Circle,
-        n_!("Circle"),
-        koebi_icons::marks::SHAPE_CIRCLE,
-    ),
-    (
-        MarkShape::Rectangle,
-        n_!("Rectangle"),
-        koebi_icons::marks::SHAPE_RECTANGLE,
-    ),
-    (
-        MarkShape::Diamond,
-        n_!("Diamond"),
-        koebi_icons::marks::SHAPE_DIAMOND,
-    ),
-    (
-        MarkShape::Triangle,
-        n_!("Triangle"),
-        koebi_icons::marks::SHAPE_TRIANGLE,
-    ),
-    (
-        MarkShape::HalfCircle,
-        n_!("Half Circle"),
-        koebi_icons::marks::SHAPE_HALF_CIRCLE,
-    ),
-    (MarkShape::Line, n_!("Line"), koebi_icons::marks::SHAPE_LINE),
-    (MarkShape::Gap, n_!("Gap"), koebi_icons::marks::SHAPE_GAP),
-];
+use crate::editors::mark_shapes::{SHAPES, shape_choice};
 
 /// The context of the composition modes' names.
 const MODE: &str = "stamp mode";
@@ -211,14 +180,6 @@ pub(super) const fn offered(list: ObjectList) -> usize {
         ObjectList::Mark => SHAPES.len(),
         ObjectList::GapEnd(..) => SHAPES.len() - 1,
     }
-}
-
-/// The choice of [`SHAPES`] holding `shape`.
-pub(super) fn shape_choice(shape: MarkShape) -> (MarkShape, &'static str, IconId) {
-    SHAPES
-        .into_iter()
-        .find(|choice| choice.0 == shape)
-        .unwrap_or(SHAPES[0])
 }
 
 impl Editing<'_> {

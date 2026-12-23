@@ -8,6 +8,9 @@
 //!   *Delete*, as their keys do; *Move to Collection ▸*, out of every other; *Remove from
 //!   Collections*; *New Collection from Selection*, beside the row; *Unparent*, each keeping
 //!   its place.
+//!   What an object holds (its paints and marks) opens its object's menu.
+//! - **An instance's linked data:** *Select Original*, what it shows; *Select Linked*, that and
+//!   every instance showing it; *Make Single*, the instance an object of its own.
 //! - **A page:** *Define Preview ▸ Whole Page*, *Rename*, *Resize ▸*, *Clip Contents to Page*,
 //!   as its name in a viewport offers.
 //! - **The project and the empty space:** *Add Collection* at the top.
@@ -22,8 +25,8 @@ mod act;
 
 use koebi_core::{Color, Rect};
 use koebi_doc::kinds::page;
-use koebi_doc::{CollectionId, ColorTag, Document, Mode, NodeId, Session, transforms};
-use koebi_i18n::{n_, tr};
+use koebi_doc::{CollectionId, ColorTag, Document, Mode, NodeId, Session, ops, transforms};
+use koebi_i18n::{n_, nc_, tr, trc};
 use koebi_input::ActionDef;
 use koebi_ui::{ListContextMenu, MenuItem, MenuItems, MenuState, Ui, WidgetId};
 use koebi_workspace::EditorId;
@@ -49,6 +52,8 @@ enum On {
     Object(NodeId, Option<CollectionId>),
     /// A page's row, with its key.
     Page(NodeId, u64),
+    /// An instance's linked data: the instance, and the object it shows.
+    Linked(NodeId, NodeId),
 }
 
 /// An entry of a menu.
@@ -91,6 +96,12 @@ enum Entry {
     Resize,
     /// Whether the page's content shows only inside it.
     Clip,
+    /// The object an instance shows selected alone.
+    SelectOriginal,
+    /// The object an instance shows selected, with every instance showing it.
+    SelectLinked,
+    /// The instances made objects of their own.
+    MakeSingle,
 }
 
 /// The menu of a collection.
@@ -132,6 +143,22 @@ static PAGE: [Entry; 5] = [
     Entry::Clip,
 ];
 
+/// The context of the linked data's choices: Edit mode has a *Select Linked* of its own.
+const LINKED_DATA: &str = "linked data";
+
+/// The names of the linked data's choices, in [`LINKED_DATA`].
+const SELECT_ORIGINAL: &str = nc_!("linked data", "Select Original");
+const SELECT_LINKED: &str = nc_!("linked data", "Select Linked");
+const MAKE_SINGLE: &str = nc_!("linked data", "Make Single");
+
+/// The menu of an instance's linked data.
+static LINKED: [Entry; 4] = [
+    Entry::Title(n_!("Linked Data")),
+    Entry::SelectOriginal,
+    Entry::SelectLinked,
+    Entry::MakeSingle,
+];
+
 /// The menu of the project's row.
 static PROJECT: [Entry; 2] = [Entry::Title(n_!("Project")), Entry::AddCollection];
 
@@ -144,6 +171,7 @@ const MOST: usize = OBJECT.len();
 const _: () = assert!(
     COLLECTION.len() <= MOST
         && PAGE.len() <= MOST
+        && LINKED.len() <= MOST
         && PROJECT.len() <= MOST
         && BACKGROUND.len() <= MOST,
     "every menu fits the items kept for it"
@@ -166,7 +194,7 @@ const TAGS: [(ColorTag, &str); 9] = [
 const MOST_INDENT: u8 = 8;
 
 /// How many kinds of menus there are.
-const KINDS: usize = 5;
+const KINDS: usize = 6;
 
 /// The kind of menu opened over `on`, which keeps its own state: each opens over the item it
 /// chose last.
@@ -177,6 +205,7 @@ const fn kind(on: On) -> usize {
         On::Collection(..) => 2,
         On::Object(..) => 3,
         On::Page(..) => 4,
+        On::Linked(..) => 5,
     }
 }
 
@@ -188,6 +217,7 @@ fn entries(on: On) -> &'static [Entry] {
         On::Collection(..) => &COLLECTION,
         On::Object(..) => &OBJECT,
         On::Page(..) => &PAGE,
+        On::Linked(..) => &LINKED,
     }
 }
 
@@ -240,7 +270,10 @@ impl ContextMenu {
             Some(row) => match row.target {
                 Target::Project => On::Project,
                 Target::Collection(collection) => On::Collection(collection, row.key),
-                Target::Object(object) => {
+                // What an object holds stands for it.
+                Target::Object(object)
+                | Target::Paint { object, .. }
+                | Target::Mark { object, .. } => {
                     let within =
                         rows.at(row.container)
                             .and_then(|container| match container.target {
@@ -249,6 +282,7 @@ impl ContextMenu {
                             });
                     On::Object(object, within)
                 }
+                Target::Linked { instance, source } => On::Linked(instance, source),
                 Target::Page(page) => On::Page(page, row.key),
             },
         };
@@ -276,6 +310,8 @@ fn exists(on: On, document: &Document) -> bool {
         On::Background | On::Project => true,
         On::Collection(collection, _) => document.collections().get(collection).is_some(),
         On::Object(node, _) | On::Page(node, _) => document.graph().node(node).is_some(),
+        // Made single, or showing another: its menu means nothing.
+        On::Linked(instance, source) => ops::source_of(document, instance) == Some(source),
     }
 }
 
@@ -416,6 +452,19 @@ impl<'a> Parts<'a> {
                     _ => false,
                 };
                 action(n_!("Clip Contents to Page")).checked(clipped)
+            }
+            Entry::SelectOriginal => {
+                MenuItem::action(trc(LINKED_DATA, SELECT_ORIGINAL)).enabled(free)
+            }
+            Entry::SelectLinked => MenuItem::action(trc(LINKED_DATA, SELECT_LINKED)).enabled(free),
+            Entry::MakeSingle => {
+                // Only the instances of a path object become one.
+                let single = match self.on {
+                    On::Linked(instance, _) => objects(session, instance)
+                        .any(|instance| ops::can_make_single(document, instance)),
+                    _ => false,
+                };
+                MenuItem::action(trc(LINKED_DATA, MAKE_SINGLE)).enabled(free && single)
             }
         }
     }

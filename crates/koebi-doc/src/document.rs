@@ -129,9 +129,10 @@ impl Document {
     }
 
     /// The revision of the document's outline: it changes when nodes or links come or go, when
-    /// a node is renamed and when collections change, undone and redone included. Values,
-    /// settings, places in the Node Graph, the selection and the mode leave it: what lists the
-    /// document (the Outliner) builds its rows again only when it changes.
+    /// a node is renamed, when a stroke's marks come or go and when collections change, undone
+    /// and redone included. Values, other settings, places in the Node Graph, the selection and
+    /// the mode leave it: what lists the document (the Outliner) builds its rows again only
+    /// when it changes.
     pub const fn outline_revision(&self) -> u64 {
         self.outline
     }
@@ -364,6 +365,7 @@ impl Document {
     /// it changes; returns its inverse.
     fn put(&mut self, edit: Edit) -> Result<Edit, EditError> {
         let outlines = edit.outlines();
+        let mark_count = edit.stroke_mark_count();
         let inverse = edit::apply(
             &mut self.graph,
             &mut self.collections,
@@ -371,7 +373,8 @@ impl Document {
             edit,
         )?;
         self.revision += 1;
-        if outlines {
+        // The inverse of settings set holds those they replaced.
+        if outlines || mark_count != inverse.stroke_mark_count() {
             self.outline += 1;
         }
         Ok(inverse)
@@ -438,6 +441,7 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
+    use crate::marks::StrokeMark;
     use crate::ops::{self, Shape};
     use crate::{Document, Selection};
     use koebi_geom::Vector;
@@ -468,6 +472,17 @@ mod tests {
         let collection = ops::add_collection(&mut doc, "Sky", None).unwrap();
         assert!(changed(&doc));
         ops::link_to_collection(&mut doc, collection, object).unwrap();
+        assert!(changed(&doc));
+        // A stroke's marks coming, then moving: only their count is the outline's.
+        let stroke = ops::add_stroke(&mut doc, object).unwrap();
+        assert!(changed(&doc));
+        let mark = ops::add_mark(&mut doc, stroke, StrokeMark::default()).unwrap();
+        assert!(changed(&doc));
+        ops::update_marks(&mut doc, &[mark], |_, mark| mark.at = 0.5).unwrap();
+        assert!(!changed(&doc));
+        for _ in 0..3 {
+            assert!(doc.undo());
+        }
         assert!(changed(&doc));
         // Undone and redone: the same.
         assert!(doc.undo());

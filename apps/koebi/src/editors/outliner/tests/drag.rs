@@ -2,7 +2,7 @@
 //! linked with the primary modifier; collections move into collections, never inside
 //! themselves; a drop that changes nothing is refused. Each drop is one undo step.
 
-use koebi_ui::{DragSummary, DropPlace, Landing};
+use koebi_ui::{DropPlace, Landing, RowSummary, SummaryPart};
 
 use super::super::drag;
 use super::super::rows::Kind;
@@ -74,6 +74,7 @@ fn an_object_dropped_on_a_row_moves_into_the_collection_that_row_lies_in() {
     let sample = sample();
     let (front, sun, leaf) = (sample.front, sample.sun, sample.leaf);
     let mut harness = Harness::new(sample.document);
+    harness.unfold(Target::Object(sample.tree));
     let steps = harness.steps();
     // Sun, in no collection, dropped on Leaf, which lies under Tree in Front.
     let (from, to) = (
@@ -417,14 +418,19 @@ fn the_pill_counts_by_kind_and_an_object_dragged_through_two_rows_once() {
         Kind::Group => koebi_icons::objects::SHAPE_CATEGORY,
         _ => koebi_icons::curves::BEZIER,
     };
-    let (mut carried, mut summary) = (drag::Carried::new(), DragSummary::default());
+    let (mut carried, mut summary) = (drag::Carried::new(), RowSummary::default());
     drag::summarize(&rows, &dragged, icon_of, (&mut carried, &mut summary));
+    let part = |icon, count| SummaryPart {
+        icon,
+        count,
+        selected: false,
+    };
     assert_eq!(
         summary.parts().collect::<Vec<_>>(),
         [
-            (koebi_icons::objects::FOLDER, 1),
-            (koebi_icons::curves::BEZIER, 2),
-            (koebi_icons::objects::SHAPE_CATEGORY, 1),
+            part(koebi_icons::objects::FOLDER, 1),
+            part(koebi_icons::curves::BEZIER, 2),
+            part(koebi_icons::objects::SHAPE_CATEGORY, 1),
         ]
     );
 }

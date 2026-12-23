@@ -8,6 +8,7 @@
 //! what it cannot do ([`OpError::Customized`]).
 
 mod copies;
+mod instances;
 
 use std::sync::Arc;
 
@@ -35,6 +36,7 @@ use crate::value::{BlendMode, PatternAnchor, SocketValue, StrokeUnits, Value};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
+pub use instances::{can_make_single, instances_of, make_single, source_of};
 
 /// Why an operation did not apply. The document is unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -839,6 +841,21 @@ fn relink_at(doc: &mut Document, id: LinkId, position: usize) -> Result<(), OpEr
     Ok(())
 }
 
+/// `object`'s paints, bottom first (painted first): its fills and strokes of every kind, their
+/// nodes; none when it is not a path object.
+pub fn paints(doc: &Document, object: NodeId) -> impl DoubleEndedIterator<Item = NodeId> + '_ {
+    let graph = doc.graph();
+    let links = if is_kind(graph, object, path_object::KIND.id) {
+        graph.links_into(SocketRef::new(object, path_object::PAINTS.index()))
+    } else {
+        &[]
+    };
+    links
+        .iter()
+        .filter_map(|id| graph.link_of(*id))
+        .map(|link| link.from.node)
+}
+
 /// `object`'s plain paints of `kind` (fills or strokes), bottom first: their nodes.
 fn plain_paints<'a>(
     doc: &'a Document,
@@ -846,12 +863,7 @@ fn plain_paints<'a>(
     kind: &'static NodeKind,
 ) -> impl Iterator<Item = NodeId> + 'a {
     let graph = doc.graph();
-    graph
-        .links_into(SocketRef::new(object, path_object::PAINTS.index()))
-        .iter()
-        .filter_map(|id| graph.link_of(*id))
-        .map(|link| link.from.node)
-        .filter(move |paint| is_kind(graph, *paint, kind.id))
+    paints(doc, object).filter(move |paint| is_kind(graph, *paint, kind.id))
 }
 
 /// The strokes of `object` that draw marks, bottom first: its plain strokes measured in

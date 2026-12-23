@@ -23,7 +23,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Kind | Shows | Shortcuts (keymap section) |
 |---|---|---|
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
-| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them. Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
+| Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The components in real use, editing the template's object: property groups in collapsible panels (Object, Transform with a nested Delta transform, Visibility, Shading), text fields, vectors of number fields in millimetres and degrees, checkboxes, an opacity on a bar, a dropdown, an integer field and a button group (reset the transform, apply the delta); the panels scroll when they do not fit | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
@@ -44,9 +44,22 @@ built again only when the document changes (its revision):
   nests what lies under it: its children under a dotted line, a group's members under a plain
   one. An object in two collections shows in both, its rows selected together. A row's key
   mixes its parent row's with what it shows, so folds and the selection stay through edits.
+- **What objects hold** lists under them, before their children: an instance's linked data
+  (named after the object it shows), then a path object's paints top first (*Fill*, *Pattern
+  Fill*, *Instanced Fill*, *Stroke*), each stroke's marks under it, named and drawn by their
+  first shape (*Empty Mark* without one). An object holding rows starts folded, as Blender's
+  do, the first time each list meets it. These rows are never found by a search, list with
+  their object, have no toggles, are not renamed and do not drag (a drop on one goes where a
+  drop on its object goes).
+- **Folded rows** show after their label what lies right under them, by kind, in a fixed
+  order: collections, groups, shapes, instances, linked data, fills, strokes, marks, pages
+  (an object's marks count with it). Each kind is an icon, with its number past one, on the
+  selected rows' background when one of its rows is selected; what the filter leaves out
+  does not count. A row dragged alone carries its rows the same way.
 - **Selection** is the session's (ADR 0032): a click selects, Ctrl toggles, Shift selects a
   range, Alt adds a row and leaves the active one, a click below the rows deselects, a right
-  click leaves the selection. Collections are selected as objects are. What another editor
+  click leaves the selection. Collections are selected as objects are; the rows of what an
+  object holds select it, a mark's row the mark too. What another editor
   selects shows at once; while another editor's gesture holds the session, a click changes
   nothing and the rows show the selection again.
 - **Rows** show the active object's dot, an icon by kind (a collection's in its color tag, the
@@ -63,7 +76,12 @@ built again only when the document changes (its revision):
   *Select*, *Deselect*; *Cut*, *Copy*, *Paste*, *Duplicate*, *Delete*, run as their keys;
   *Move to Collection ▸* (the collections depth first, indented, out of every other),
   *Remove from Collections*, *New Collection from Selection* (inside the collection the row
-  lies in), *Unparent* (each keeping its place). A page's: *Define Preview ▸ Whole Page*
+  lies in), *Unparent* (each keeping its place); a paint's or a mark's row opens its object's.
+  An instance's linked data: *Select Original*, *Select Linked* (the original and every
+  instance showing it), *Make Single* (the instance becomes a path object drawing its own
+  copy of what the original draws, keeping its name, place, parent, collections and blend;
+  every selected instance when it is one; only an instance showing its original as a linked
+  duplicate does). A page's: *Define Preview ▸ Whole Page*
   (*Zone…* is drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The
   project's and the empty space's: *Add Collection* at the top (dimmed while the rows list no
   collections). A choice acts on the row right-clicked, and on the selected ones of its kind
@@ -111,7 +129,8 @@ built again only when the document changes (its revision):
   its viewport lists what the viewport showed the frame before: a frame where the camera
   moved draws once more, even the last frame of an animated framing.
 
-Each Outliner keeps its folds, selected rows, scroll position, search, filter and sync.
+Each Outliner keeps its folds, selected rows, scroll position, search, filter and sync; its
+folds are not saved yet (they are keyed by the document's ids).
 
 ## Saved workspace and shortcuts
 
