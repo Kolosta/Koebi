@@ -1537,7 +1537,8 @@ struct Member {
     /// Its link into its stack.
     entered: LinkId,
     world: Affine,
-    /// Whether it has a parent of its own, which it follows.
+    /// Whether a link drives its Parent input ([`transforms::parent_source`]): its space is
+    /// that link's, whatever holds it.
     parented: bool,
 }
 
@@ -1563,7 +1564,7 @@ impl Member {
                 object,
                 entered,
                 world: transforms::world(graph, object),
-                parented: transforms::parent(graph, object).is_some(),
+                parented: transforms::parent_source(graph, object).is_some(),
             };
             members.push((place_in(graph, &pages, object), member));
         }
@@ -1684,7 +1685,7 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
             let world_before = transforms::world(doc.graph(), object);
             // A layer that is no object keeps no place.
             let placed = placement(doc.graph(), object).is_some()
-                && transforms::parent(doc.graph(), object).is_none();
+                && transforms::parent_source(doc.graph(), object).is_none();
             doc.apply(Edit::Unlink(*id))?;
             link(
                 doc,
@@ -2115,10 +2116,11 @@ fn bake(
     } else {
         Vec::new()
     };
-    // What it holds follows it, but those with a parent of their own: a group's members, what
-    // an object clips, its masks.
+    // What it holds follows it, but those whose Parent input a link drives: a group's members,
+    // what an object clips, its masks.
     dependents.extend(graph.nodes().map(crate::Node::id).filter(|&node| {
-        transforms::parent(graph, node).is_none() && transforms::holder(graph, node) == Some(object)
+        transforms::parent_source(graph, node).is_none()
+            && transforms::holder(graph, node) == Some(object)
     }));
     let mut unkept = Unkept::default();
     if is_kind(graph, object, path_object::KIND.id) {

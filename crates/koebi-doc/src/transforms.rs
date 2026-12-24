@@ -1,12 +1,13 @@
 //! Objects' transforms: `world = space × parent_inverse × local` (ADR 0028), computed from the
 //! chain each time, never stored and patched.
 //!
-//! An object's *space* is its parent's world transform when it has a parent (a valid link into
-//! its Parent input from another object's world transform); otherwise the world transform of
-//! the object holding it ([`holder`]: its group, the object it is clipped in, or the object it
-//! masks); otherwise the identity. Its *local* transform is its
-//! location, rotation and scale: the values its inputs hold (inputs driven by links are
-//! evaluated by #261).
+//! An object's *space* is its Parent input's value when a valid link drives it, as evaluation
+//! takes it: its parent's world transform when the link comes from another object
+//! ([`parent`]), else the transform the node it comes from gives (a Transform node, read
+//! through the values feeding it). Otherwise its space is the world transform of the object
+//! holding it ([`holder`]: its group, the object it is clipped in, or the object it masks);
+//! otherwise the identity. Its *local* transform is its location, rotation and scale: the
+//! values its inputs hold.
 //!
 //! Each of those three parts can be locked ([`Locks`], in the object's settings): the editors'
 //! transforms and fields leave a locked part as it is, as Blender's transform locks do. The
@@ -16,8 +17,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::{Affine, Transform, Vector};
 
+use crate::Value;
 use crate::graph::{Graph, KindRef, LinkStatus, NodeId, Settings, SocketRef};
-use crate::kinds::{group_object, instance_object, layer_coverage, merge, page, path_object};
+use crate::kinds::{
+    group_object, instance_object, layer_coverage, merge, page, path_object, transform,
+};
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
 #[derive(Clone, Copy, Debug)]
@@ -94,11 +98,11 @@ pub fn local(graph: &Graph, object: NodeId) -> Option<Transform> {
     let sockets = placement(graph, object)?;
     let node = graph.node(object)?;
     let vector = |index: usize| match node.input(index) {
-        Some(crate::Value::Vector(v)) => Some(*v),
+        Some(Value::Vector(v)) => Some(*v),
         _ => None,
     };
     let rotation = match node.input(sockets.rotation) {
-        Some(crate::Value::Float(angle)) => *angle,
+        Some(Value::Float(angle)) => *angle,
         _ => return None,
     };
     Some(Transform {
@@ -165,17 +169,92 @@ pub fn locks(graph: &Graph, object: NodeId) -> Locks {
     }
 }
 
-/// The object `object` has as parent: the source of a valid link into its Parent input.
-pub fn parent(graph: &Graph, object: NodeId) -> Option<NodeId> {
+/// The output `object`'s Parent input reads: the source of the valid link into it, another
+/// object's world transform ([`parent`]) or any node's transform. `None` when no valid link
+/// drives it, or for a node that is not an object: its space is then what holds it.
+pub fn parent_source(graph: &Graph, object: NodeId) -> Option<SocketRef> {
     let sockets = placement(graph, object)?;
+    valid_source(graph, SocketRef::new(object, sockets.parent)).map(|(from, _)| from)
+}
+
+/// The object `object` has as parent: the object its Parent input reads ([`parent_source`]).
+/// `None` when that input reads no object.
+pub fn parent(graph: &Graph, object: NodeId) -> Option<NodeId> {
+    parent_source(graph, object)
+        .map(|from| from.node)
+        .filter(|&source| placement(graph, source).is_some())
+}
+
+/// The source of the valid link into `input`, and how its value goes through.
+fn valid_source(graph: &Graph, input: SocketRef) -> Option<(SocketRef, crate::Conversion)> {
     let statuses = graph.statuses();
     graph
-        .links_into(SocketRef::new(object, sockets.parent))
+        .links_into(input)
         .iter()
-        .filter(|id| matches!(statuses.get(id), Some(LinkStatus::Valid(_))))
-        .filter_map(|id| graph.link_of(*id))
-        .map(|link| link.from.node)
-        .find(|source| placement(graph, *source).is_some())
+        .find_map(|id| match statuses.get(id) {
+            Some(LinkStatus::Valid(conversion)) => Some((graph.link_of(*id)?.from, *conversion)),
+            _ => None,
+        })
+}
+
+/// The value `input` takes, as evaluation reads it where the graph alone decides it: through
+/// the valid link into it, else its own value. `None` when it is empty, or its link comes from
+/// what only evaluation gives (a geometry, a layer, a node group's output).
+fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
+    if let Some((from, conversion)) = valid_source(graph, input) {
+        return conversion.apply(&output_value(graph, from)?);
+    }
+    match graph.node(input.node)?.input(input.index)? {
+        Value::None => None,
+        value => Some(value.clone()),
+    }
+}
+
+/// The value output `output` gives, as evaluation computes it, for the outputs the graph alone
+/// decides: a pass-through output's input, a Transform node's transform, an object's world
+/// transform. `None` for any other.
+fn output_value(graph: &Graph, output: SocketRef) -> Option<Value> {
+    let KindRef::Static(kind) = graph.node(output.node)?.kind() else {
+        return None;
+    };
+    if let Some(passed) = output.index.checked_sub(kind.outputs.len()) {
+        let (input, _) = kind
+            .inputs
+            .iter()
+            .enumerate()
+            .filter(|(_, input)| input.pass_through)
+            .nth(passed)?;
+        return input_value(graph, SocketRef::new(output.node, input));
+    }
+    if kind.id == transform::KIND.id {
+        let read = |index: usize| input_value(graph, SocketRef::new(output.node, index));
+        let vector = |index: usize, default: Vector| match read(index) {
+            Some(Value::Vector(v)) => v,
+            _ => default,
+        };
+        let rotation = match read(transform::ROTATION.index()) {
+            Some(Value::Float(angle)) => angle,
+            _ => 0.0,
+        };
+        let local = Transform {
+            location: vector(transform::LOCATION.index(), Vector::ZERO),
+            rotation,
+            scale: vector(transform::SCALE.index(), Vector::new(1.0, 1.0)),
+        };
+        return Some(Value::Transform(local.to_affine()));
+    }
+    placement(graph, output.node)
+        .filter(|sockets| sockets.world == output.index)
+        .map(|_| Value::Transform(world(graph, output.node)))
+}
+
+/// The space a Parent input reading `from` gives ([`parent_source`]): the transform it reads,
+/// or the identity when it reads none, as evaluation takes it.
+fn space_from(graph: &Graph, from: SocketRef) -> Affine {
+    match output_value(graph, from) {
+        Some(Value::Transform(space)) => space,
+        _ => Affine::IDENTITY,
+    }
 }
 
 /// The object holding `object`, which it lies under when it has no parent of its own: the
@@ -269,9 +348,13 @@ pub fn page_of(graph: &Graph, object: NodeId) -> Option<NodeId> {
 }
 
 /// The object `object` lies under directly: its parent, else the object holding it
-/// ([`holder`]). The first of its [`ancestors`].
+/// ([`holder`]). The first of its [`ancestors`]. `None` when another node drives its Parent
+/// input ([`parent_source`]): it lies in that node's space, under no object.
 pub fn above(graph: &Graph, object: NodeId) -> Option<NodeId> {
-    parent(graph, object).or_else(|| holder(graph, object))
+    match parent_source(graph, object) {
+        Some(_) => parent(graph, object),
+        None => holder(graph, object),
+    }
 }
 
 /// The objects whose parent is `object` ([`parent`]), in the graph's order: found down the
@@ -302,15 +385,19 @@ pub(crate) fn is_kind(graph: &Graph, node: NodeId, id: &str) -> bool {
     graph.node(node).is_some_and(|n| n.kind().id() == id)
 }
 
-/// An object's space: its parent's world transform, else its group's, else the identity
-/// ([`world`]).
+/// An object's space: its Parent input's value when a link drives it ([`parent_source`]),
+/// else its group's world transform, else the identity ([`world`]).
 pub fn space(graph: &Graph, object: NodeId) -> Affine {
-    above(graph, object).map_or(Affine::IDENTITY, |up| world(graph, up))
+    match parent_source(graph, object) {
+        Some(from) => space_from(graph, from),
+        None => holder(graph, object).map_or(Affine::IDENTITY, |up| world(graph, up)),
+    }
 }
 
 /// An object's world transform: `space × parent_inverse × local`, up the objects it lies
-/// under ([`above`]) to one in no space, or to one whose location, rotation or scale is not a
-/// value. The identity for a node that is not an object. Allocates nothing.
+/// under ([`above`]) to one in no object's space, then that one's space (the transform a node
+/// driving its Parent input gives, or the identity), or to one whose location, rotation or
+/// scale is not a value. The identity for a node that is not an object. Allocates nothing.
 ///
 /// A chain that loops (a group parented to one of its members) stops before the first object
 /// met again, as evaluation does: those under the loop are drawn where this places them.
@@ -335,7 +422,7 @@ pub fn world(graph: &Graph, object: NodeId) -> Affine {
             (mark, steps, power) = (current, 0, power.saturating_mul(2));
         }
     }
-    world
+    parent_source(graph, current).map_or(world, |from| space_from(graph, from) * world)
 }
 
 /// The world transform of `object`, whose chain loops `length` objects long: the objects

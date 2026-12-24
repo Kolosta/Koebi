@@ -419,12 +419,10 @@ fn wrap(doc: &mut Document, id: LinkId) -> Result<(NodeId, LinkId), OpError> {
     Ok((stack, into))
 }
 
-/// Whether `object`'s space is its own placement's: no valid link into its Parent input, which
-/// evaluation takes the space of whatever node it comes from.
+/// Whether `object` is an object whose space is what holds it: no valid link into its Parent
+/// input ([`transforms::parent_source`]).
 fn parentless(graph: &Graph, object: NodeId) -> bool {
-    placement(graph, object).is_some_and(|sockets| {
-        !links_into(graph, SocketRef::new(object, sockets.parent)).any(|link| valid(graph, link))
-    })
+    placement(graph, object).is_some() && transforms::parent_source(graph, object).is_none()
 }
 
 /// Where each object no parent carries lies in the world: what [`place_back`] keeps.

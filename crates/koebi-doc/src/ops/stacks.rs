@@ -128,7 +128,8 @@ struct Moved {
     /// The stack it lies in.
     stack: NodeId,
     world: Affine,
-    /// Whether it has a parent of its own, which it follows.
+    /// Whether a link drives its Parent input ([`transforms::parent_source`]): its space is
+    /// that link's, whatever holds it.
     parented: bool,
 }
 
@@ -188,7 +189,7 @@ fn move_layers(doc: &mut Document, objects: &[NodeId], place: StackPlace) -> Res
             entered,
             stack: from,
             world: transforms::world(graph, object),
-            parented: transforms::parent(graph, object).is_some(),
+            parented: transforms::parent_source(graph, object).is_some(),
         });
     }
     let entered: BTreeSet<LinkId> = moved.iter().map(|known| known.entered).collect();
