@@ -7,7 +7,8 @@
 //! through the values feeding it). Otherwise its space is the world transform of the object
 //! holding it ([`holder`]: its group, the object it is clipped in, or the object it masks);
 //! otherwise the identity. Its *local* transform is its location, rotation and scale: the
-//! values its inputs hold.
+//! values its inputs hold, their own even when a link drives them (evaluation reads those
+//! through the links).
 //!
 //! Each of those three parts can be locked ([`Locks`], in the object's settings): the editors'
 //! transforms and fields leave a locked part as it is, as Blender's transform locks do. The
@@ -257,8 +258,8 @@ fn space_from(graph: &Graph, from: SocketRef) -> Affine {
     }
 }
 
-/// The object holding `object`, which it lies under when it has no parent of its own: the
-/// group whose stack its layer enters, the object whose clip stack it enters, or the object it
+/// The object holding `object`, which it lies under when no link drives its Parent input
+/// ([`parent_source`]): the group whose stack its layer enters, the object whose clip stack it enters, or the object it
 /// masks (its layer's coverage among that object's masks). The first its layer feeds; `None`
 /// when none does.
 pub fn holder(graph: &Graph, object: NodeId) -> Option<NodeId> {
@@ -457,7 +458,8 @@ fn placed(graph: &Graph, object: NodeId) -> Option<Affine> {
 }
 
 /// The objects `object` lies under, nearest first: its parent, its parent's parent, or its
-/// group when it has no parent, and so on. A cycle of parents ends the walk.
+/// group when no link drives its Parent input, and so on ([`above`]). The walk ends at an
+/// object whose Parent another node drives, and at a cycle of parents.
 pub fn ancestors(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     let mut seen = BTreeSet::from([object]);
     core::iter::successors(Some(object), move |&current| {

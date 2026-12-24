@@ -162,9 +162,11 @@ pub(crate) fn selected_bounds(document: &Document, pages: &[Arc<Program>]) -> Op
         .reduce(Rect::union)
 }
 
-/// What `pages` draw for `object`, in the world: its own draws (an instance's), and those of
-/// the objects it holds (a group's members). Each as it shows, and as its geometry: a stroke's
-/// line rather than its outline.
+/// What `pages` draw for `object`, in the world: its own draws (an instance's), those of the
+/// objects that lie under it ([`transforms::ancestors`]), and those of the objects it holds
+/// ([`transforms::holders`]: a group's members, those whose Parent another node drives among
+/// them, which its layer draws too). Each as it shows, and as its geometry: a stroke's line
+/// rather than its outline.
 fn drawn<'a>(
     document: &'a Document,
     pages: &'a [Arc<Program>],
@@ -184,8 +186,9 @@ fn drawn<'a>(
                 Step::ViewStroke(stroke) => (stroke.object?, &*stroke.geometry, &*stroke.geometry),
                 _ => return None,
             };
-            let held =
-                drawn == object || transforms::ancestors(graph, drawn).any(|up| up == object);
+            let held = drawn == object
+                || transforms::ancestors(graph, drawn).any(|up| up == object)
+                || transforms::holders(graph, drawn).any(|up| up == object);
             held.then_some((shown, geometry))
         })
 }
@@ -470,6 +473,34 @@ mod tests {
         let revision = document.revision();
         marks.of(&document, core::slice::from_ref(&program));
         assert_eq!(marks.made_for, Some(revision));
+    }
+
+    /// Review of #378: a member whose Parent another node drives lies under no object, yet its
+    /// group's layer draws it: the group's bounds hold it.
+    #[test]
+    fn a_group_s_bounds_hold_a_member_another_node_places() {
+        use koebi_doc::kinds::{path_object, transform};
+        use koebi_doc::{SocketRef, Value};
+        let (mut document, page) = ops::new_document().unwrap();
+        let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+        let kept = ops::add_shape(&mut document, page.stack, square.clone()).unwrap();
+        let placed = ops::add_shape(&mut document, page.stack, square).unwrap();
+        let group = ops::group(&mut document, &[kept, placed]).unwrap();
+        let value = document.add_node(transform::KIND).unwrap();
+        let far = Value::Vector(Vector::new(500.0, 0.0));
+        ops::set_property(&mut document, value, transform::LOCATION.index(), far).unwrap();
+        document
+            .link(
+                SocketRef::new(value, transform::TRANSFORM.index()),
+                SocketRef::new(placed, path_object::PARENT.index()),
+            )
+            .unwrap();
+        assert_eq!(transforms::ancestors(document.graph(), placed).count(), 0);
+        let mut evaluator = Evaluator::new();
+        let pages = evaluator.programs(&document).to_vec();
+        let bounds = drawn_bounds(&document, &pages, group).expect("drawn");
+        assert_eq!(Some(bounds), evaluator.bounds(&document, group));
+        assert!(bounds.max.x >= 495.0, "{bounds:?}");
     }
 
     #[test]
