@@ -69,6 +69,8 @@ impl Drag {
 pub struct ListState {
     pub(super) scroll: ScrollState,
     pub(super) folded: HashSet<u64>,
+    /// Advanced whenever a row folds or unfolds, or a folded one is forgotten.
+    fold_revision: u64,
     pub(super) folds: Vec<Fold>,
     pub(super) selected: HashSet<u64>,
     pub(super) active: Option<u64>,
@@ -117,11 +119,25 @@ impl ListState {
     /// Folds or unfolds `id` at once, without animation: restoring a saved state.
     pub fn set_folded(&mut self, id: u64, folded: bool) {
         self.folds.retain(|fold| fold.id != id);
-        if folded {
-            self.folded.insert(id);
+        let changed = if folded {
+            self.folded.insert(id)
         } else {
-            self.folded.remove(&id);
+            self.folded.remove(&id)
+        };
+        if changed {
+            self.fold_revision += 1;
         }
+    }
+
+    /// The folded rows, in no order.
+    pub fn folded(&self) -> impl Iterator<Item = u64> + '_ {
+        self.folded.iter().copied()
+    }
+
+    /// The revision of the folds: it changes whenever a row folds or unfolds, or a folded one
+    /// is forgotten ([`ListState::retain`]), so that what saves them compares it alone.
+    pub fn fold_revision(&self) -> u64 {
+        self.fold_revision
     }
 
     /// `true` when `id` is selected.
@@ -213,7 +229,11 @@ impl ListState {
     /// Forgets the rows `keep` refuses: deleted rows leave the selection and the folds.
     pub fn retain(&mut self, mut keep: impl FnMut(u64) -> bool) {
         self.selected.retain(|id| keep(*id));
+        let folded = self.folded.len();
         self.folded.retain(|id| keep(*id));
+        if self.folded.len() != folded {
+            self.fold_revision += 1;
+        }
         self.folds.retain(|fold| keep(fold.id));
         for row in [&mut self.active, &mut self.anchor] {
             if row.is_some_and(|id| !keep(id)) {
