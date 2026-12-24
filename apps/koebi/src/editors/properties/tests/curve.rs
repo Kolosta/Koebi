@@ -2,6 +2,7 @@
 //! Object mode and on those of the selected points in Edit mode, in one undo step each, the
 //! selection following the points; its steady frames, its labels and its image.
 
+use koebi_core::Vec2;
 use koebi_doc::Mode;
 use koebi_doc::session::{Element, Part};
 use koebi_geom::{Anchor, NurbsKnots, Path, Point, Spline, SplineKind, Subpath};
@@ -24,18 +25,24 @@ fn line(count: usize, y: f64, spline: Spline) -> Subpath {
     }
 }
 
-/// A document of a path object of a Bézier line of three points and a NURBS line of four,
-/// selected and active; the object.
-fn lines() -> (Document, NodeId) {
+/// A document of a path object of `subpaths`, selected and active; the object.
+fn path_object(subpaths: Vec<Subpath>) -> (Document, NodeId) {
     let (mut document, page) = ops::new_document().unwrap();
-    let path = Path {
-        subpaths: vec![line(3, 0.0, Spline::Bezier), line(4, 20.0, Spline::NURBS)],
-    };
+    let path = Path { subpaths };
     let object = ops::add_shape(&mut document, page.stack, Shape::Path(path)).unwrap();
     let mut selection = Selection::default();
     selection.select(object);
     document.select(selection, "Select");
     (document, object)
+}
+
+/// A document of a path object of a Bézier line of three points and a NURBS line of four,
+/// selected and active; the object.
+fn lines() -> (Document, NodeId) {
+    path_object(vec![
+        line(3, 0.0, Spline::Bezier),
+        line(4, 20.0, Spline::NURBS),
+    ])
 }
 
 /// `object`'s path in `harness`'s document.
@@ -133,7 +140,13 @@ fn a_toggle_the_subpaths_disagree_on_sets_them_all() {
 
 #[test]
 fn in_edit_mode_it_acts_on_the_subpaths_of_the_selected_points() {
-    let (document, object) = lines();
+    // A second NURBS line, none of its points selected, which the edits leave as it is.
+    let unselected = line(4, 40.0, Spline::NURBS);
+    let (document, object) = path_object(vec![
+        line(3, 0.0, Spline::Bezier),
+        line(4, 20.0, Spline::NURBS),
+        unselected.clone(),
+    ]);
     let mut harness = Harness::new(document);
     edit_point(&mut harness, object, 1, 2);
     let steps = harness.steps();
@@ -156,9 +169,10 @@ fn in_edit_mode_it_acts_on_the_subpaths_of_the_selected_points() {
     );
     let weights: Vec<f64> = path.subpaths[1].anchors.iter().map(|a| a.weight).collect();
     assert_eq!(weights, [1.0, 1.0, 2.5, 1.0]);
+    assert_eq!(path.subpaths[2], unselected);
     let labels: Vec<_> = harness.document().undo_labels().skip(steps).collect();
     assert_eq!(labels, ["Order", "Weight", "Endpoint", "Bézier"]);
-    // No point selected: nothing to act on, the rows dim.
+    // No point selected: nothing to act on, the controls wait; the spline's menu stays shut.
     let mut selection = harness.document().selection().clone();
     selection.clear_elements();
     harness
@@ -166,9 +180,81 @@ fn in_edit_mode_it_acts_on_the_subpaths_of_the_selected_points() {
         .select(Owner(99), selection)
         .expect("no gesture runs");
     harness.frame();
+    harness.click(curve(curve_ids::SPLINE));
+    assert!(!harness.view.spline.is_open());
+}
+
+#[test]
+fn a_drag_of_the_order_is_one_gesture_and_one_step() {
+    let (document, object) = lines();
+    let mut harness = Harness::new(document);
+    edit_point(&mut harness, object, 1, 1);
+    let steps = harness.steps();
+    let at = harness.rect_of(curve(curve_ids::ORDER)).center();
+    harness.input.pointer_moved(at);
+    harness.frame();
+    harness.input.primary_button(true, at);
+    harness.frame();
+    for step in 1..=10 {
+        // As the window feeds it: the position, and the motion a locked pointer reports alone.
+        harness.input.pointer_moved_by(Vec2::new(-12.0, 0.0));
+        harness
+            .input
+            .pointer_moved(at - Vec2::new(12.0 * step as f32, 0.0));
+        harness.frame();
+    }
+    harness
+        .input
+        .primary_button(false, at - Vec2::new(120.0, 0.0));
+    harness.frame();
+    let spline = path_of(&harness, object).subpaths[1].spline;
+    assert!(
+        matches!(spline, Spline::Nurbs { order, .. } if order < 4),
+        "{spline:?}"
+    );
+    assert_eq!(harness.steps(), steps + 1);
+    assert_eq!(harness.last_step(), Some("Order"));
+    assert_eq!(harness.session.owner(), None);
+}
+
+#[test]
+fn the_order_goes_no_higher_than_the_subpath_s_points() {
+    let (document, object) = lines();
+    let mut harness = Harness::new(document);
+    edit_point(&mut harness, object, 1, 1);
+    harness.type_in(curve(curve_ids::ORDER), "3");
+    // Four points: an order of six would draw nothing more than one of four.
+    harness.type_in(curve(curve_ids::ORDER), "6");
+    let spline = path_of(&harness, object).subpaths[1].spline;
+    assert!(
+        matches!(spline, Spline::Nurbs { order: 4, .. }),
+        "{spline:?}"
+    );
+}
+
+#[test]
+fn choosing_the_spline_the_subpaths_have_makes_no_step() {
+    let (document, object) = lines();
+    let mut harness = Harness::new(document);
+    // The Bézier line's point: choosing Bézier again changes nothing.
+    edit_point(&mut harness, object, 0, 1);
+    let steps = harness.steps();
+    harness.choose(curve(curve_ids::SPLINE), 0);
+    assert_eq!(harness.steps(), steps);
+    assert_eq!(path_of(&harness, object).subpaths[0].spline, Spline::Bezier);
+}
+
+#[test]
+fn a_subpath_of_one_point_is_neither_closed_nor_open() {
+    // A closed line and a lone point: Cyclic shows on, not mixed, and a click opens the line.
+    let mut closed = line(3, 0.0, Spline::Bezier);
+    closed.closed = true;
+    let (document, object) = path_object(vec![closed, line(1, 20.0, Spline::Bezier)]);
+    let mut harness = Harness::new(document);
     let steps = harness.steps();
     harness.click(curve(curve_ids::CYCLIC));
-    assert_eq!(harness.steps(), steps);
+    assert!(!path_of(&harness, object).subpaths[0].closed);
+    assert_eq!(harness.steps(), steps + 1);
 }
 
 #[test]

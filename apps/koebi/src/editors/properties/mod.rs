@@ -198,7 +198,8 @@ pub(crate) fn show(
     let content = Vec2::new(rect.width(), view.height);
     let mut scroll = view.scroll;
     let mut chosen = None;
-    let has_path = ops::path_of(session.document(), active.0).is_some();
+    let has_path =
+        ops::path_of(session.document(), active.0).is_some_and(|path| !path.subpaths.is_empty());
     let View {
         transform,
         curve,

@@ -1047,9 +1047,8 @@ msgid "Order"
 msgstr "Ordre"
 
 #: apps/koebi/src/editors/properties/curve.rs
-#: apps/koebi/src/gallery/typography.rs
 msgid "Weight"
-msgstr "Graisse"
+msgstr "Poids"
 
 #: apps/koebi/src/editors/properties/curve.rs
 msgid "Cyclic"
@@ -2768,6 +2767,11 @@ msgid ""
 msgstr ""
 "Lit les en-têtes des polices du système ; les polices à contours "
 "CFF ne sont pas encore lues"
+
+#: apps/koebi/src/gallery/typography.rs
+msgctxt "font"
+msgid "Weight"
+msgstr "Graisse"
 
 #: apps/koebi/src/gallery/typography.rs
 msgid "Turn"

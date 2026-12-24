@@ -1025,7 +1025,6 @@ msgid "Order"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/curve.rs
-#: apps/koebi/src/gallery/typography.rs
 msgid "Weight"
 msgstr ""
 
@@ -2675,6 +2674,11 @@ msgstr ""
 msgid ""
 "Reads the headers of the system's fonts; fonts with CFF outlines "
 "are not read yet"
+msgstr ""
+
+#: apps/koebi/src/gallery/typography.rs
+msgctxt "font"
+msgid "Weight"
 msgstr ""
 
 #: apps/koebi/src/gallery/typography.rs

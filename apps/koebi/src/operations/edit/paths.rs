@@ -40,8 +40,9 @@ fn moved(element: Element, path: &Path, remap: Option<&Remap>) -> Option<Element
     })
 }
 
-/// Reshapes the path object `object` into `path` in `document`'s open transaction. Its
-/// selected elements follow where `remap` says its anchors went.
+/// Reshapes the path object `object` into `path` in `document`'s open transaction (a step
+/// [`koebi_doc::Session::run`] makes, or a gesture's): the reshape and the selection then
+/// undo together. Its selected elements follow where `remap` says its anchors went.
 ///
 /// # Errors
 ///
@@ -52,6 +53,10 @@ pub(crate) fn reshape(
     path: Path,
     remap: Option<&Remap>,
 ) -> Result<(), OpError> {
+    debug_assert!(
+        document.is_open(),
+        "a reshape is part of an open transaction"
+    );
     let mut selection = document.selection().clone();
     selection.remap_elements(object, |element| moved(element, &path, remap));
     ops::reshape(document, object, Shape::Path(path))?;

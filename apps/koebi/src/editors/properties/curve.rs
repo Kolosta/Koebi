@@ -4,8 +4,9 @@
 //! - **What it acts on:** every subpath in Object mode. In Edit mode, the subpaths of the
 //!   selected points; with no point selected, its rows dim.
 //! - **What it shows:** the settings of the subpath of the active point in Edit mode, else of
-//!   the first subpath it acts on. A toggle the subpaths disagree on shows mixed, and a click
-//!   sets it on them all.
+//!   the first subpath it acts on; a NURBS's order up to its points' count, which evaluation
+//!   draws no more than. A toggle the subpaths disagree on shows mixed, and a click sets it on
+//!   them all; a subpath of one point is neither closed nor open.
 //! - **Its rows:** the values first: the spline (Bézier, polyline, NURBS), a NURBS's order, and
 //!   in Edit mode the weight of the selected points of NURBS subpaths. Then the toggles:
 //!   cyclic, and a NURBS's endpoint and Bézier knots.
@@ -85,6 +86,11 @@ struct Flag {
 }
 
 impl Flag {
+    /// Whether any subpath counted.
+    const fn any(self) -> bool {
+        self.on || self.off
+    }
+
     fn add(&mut self, on: bool) {
         self.on |= on;
         self.off |= !on;
@@ -103,7 +109,7 @@ struct Summary {
     shown: usize,
     /// Whether the panel acts on any subpath.
     acting: bool,
-    /// Closed ones and open ones.
+    /// Closed ones and open ones, of two anchors or more: one anchor is neither.
     cyclic: Flag,
     /// NURBS ones with endpoint knots and without.
     endpoint: Flag,
@@ -115,19 +121,17 @@ struct Summary {
 }
 
 impl Summary {
-    /// What `path`'s subpaths acted on by `scope` hold, `elements` its selected elements and
-    /// `active` the active one when it is of this path.
+    /// What `path`'s subpaths acted on by `scope` hold, `elements` its selected elements
+    /// (sorted) and `active` the active one when it is of this path.
     fn of(path: &Path, scope: Scope, elements: &[Element], active: Option<Element>) -> Self {
         let mut summary = Self::default();
         let mut first = None;
-        for (s, subpath) in path.subpaths.iter().enumerate() {
-            let held = (0..subpath.anchors.len()).filter(|&a| scope.holds(elements, s, a));
-            let mut held = held.peekable();
-            let Some(&first_held) = held.peek() else {
-                continue;
-            };
+        held(path, scope, elements, |s, first_held| {
+            let subpath = &path.subpaths[s];
             first.get_or_insert(s);
-            summary.cyclic.add(subpath.closed);
+            if subpath.anchors.len() > 1 {
+                summary.cyclic.add(subpath.closed);
+            }
             if let Spline::Nurbs { knots, .. } = subpath.spline {
                 summary.endpoint.add(knots.endpoint);
                 summary.bezier.add(knots.bezier);
@@ -135,7 +139,7 @@ impl Summary {
                     summary.weight = Some(subpath.anchors[first_held].weight);
                 }
             }
-        }
+        });
         summary.acting = first.is_some();
         summary.shown = first.unwrap_or(0);
         // In Edit mode, the active point's subpath shows, and its weight.
@@ -150,6 +154,35 @@ impl Summary {
             }
         }
         summary
+    }
+}
+
+/// Calls `each` with the index of every subpath of `path` that `scope` acts on, and its first
+/// anchor acted on: every subpath with an anchor, or those of the selected `elements` (sorted
+/// by subpath and anchor), in the time it takes to go through them.
+fn held(path: &Path, scope: Scope, elements: &[Element], mut each: impl FnMut(usize, usize)) {
+    match scope {
+        Scope::All => {
+            for (s, subpath) in path.subpaths.iter().enumerate() {
+                if !subpath.anchors.is_empty() {
+                    each(s, 0);
+                }
+            }
+        }
+        Scope::Selected => {
+            let mut last = None;
+            for element in elements {
+                let (s, a) = (element.subpath as usize, element.anchor as usize);
+                let there = path
+                    .subpaths
+                    .get(s)
+                    .is_some_and(|sub| a < sub.anchors.len());
+                if there && last != Some(s) {
+                    last = Some(s);
+                    each(s, a);
+                }
+            }
+        }
     }
 }
 
@@ -191,16 +224,18 @@ pub(super) fn curve(
     let selection = document.selection();
     let active = (selection.active_element()).filter(|element| element.object == object);
     let summary = Summary::of(path, scope, selection.elements_of(object), active);
-    let Some(shown) = path
-        .subpaths
-        .get(summary.shown)
-        .map(|subpath| subpath.spline)
-    else {
+    let Some(shown) = path.subpaths.get(summary.shown) else {
         return rows.height();
     };
+    // Orders up to its control points' count: evaluation draws no more.
+    let most =
+        u8::try_from(shown.anchors.len()).map_or(MAX_ORDER, |count| count.clamp(2, MAX_ORDER));
+    let shown = shown.spline;
     // Another gesture holds the document: the fields wait for it, the other controls for any.
     let enabled = summary.acting && editing.session.may_edit(editing.owner);
     let idle = summary.acting && editing.session.owner().is_none();
+    // Nothing to act on: the labels dim with the controls.
+    rows.set_enabled(summary.acting);
     // The spline.
     let kind = shown.kind();
     let items = SPLINES.map(|(each, name)| MenuItem::action(tr(name)).selected(each == kind));
@@ -226,7 +261,7 @@ pub(super) fn curve(
         let mut value = order;
         let at = rows.row(ui, tr("Order"));
         let response = NumberField::new(id.with(ids::ORDER), &mut value)
-            .range(2, MAX_ORDER)
+            .range(2, most)
             .enabled(enabled)
             .show(ui, at);
         editing.edits.answer(
@@ -273,7 +308,7 @@ pub(super) fn curve(
     let response = Checkbox::new(id.with(ids::CYCLIC), &mut cyclic)
         .label(tr("Cyclic"))
         .mixed(mixed)
-        .enabled(idle)
+        .enabled(idle && summary.cyclic.any())
         .show(ui, rows.wide_row());
     if response.changed {
         Edits::once(editing.session, n_!("Cyclic"), |document| {

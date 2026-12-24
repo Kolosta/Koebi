@@ -118,12 +118,14 @@ impl Harness {
         self.frame();
     }
 
-    /// Clicks the field `id`, types `text` and confirms it.
+    /// Clicks the field `id`, types `text` and confirms it; the field shows its value again
+    /// the frame after.
     fn type_in(&mut self, id: WidgetId, text: &str) {
         self.click(id);
         self.input.typed(text);
         self.frame();
         self.input.trigger(&TEXT_CONFIRM);
+        self.frame();
         self.frame();
     }
 

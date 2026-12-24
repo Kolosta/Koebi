@@ -1024,7 +1024,6 @@ msgid "Order"
 msgstr "次数"
 
 #: apps/koebi/src/editors/properties/curve.rs
-#: apps/koebi/src/gallery/typography.rs
 msgid "Weight"
 msgstr "ウェイト"
 
@@ -2675,6 +2674,11 @@ msgid ""
 "Reads the headers of the system's fonts; fonts with CFF outlines "
 "are not read yet"
 msgstr "システムフォントのヘッダーを読み込みます。CFFアウトラインのフォントにはまだ対応していません"
+
+#: apps/koebi/src/gallery/typography.rs
+msgctxt "font"
+msgid "Weight"
+msgstr "ウェイト"
 
 #: apps/koebi/src/gallery/typography.rs
 msgid "Turn"

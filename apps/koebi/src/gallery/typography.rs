@@ -7,7 +7,7 @@
 
 use koebi_core::{Rect, Vec2};
 use koebi_i18n::n_;
-use koebi_i18n::tr;
+use koebi_i18n::{tr, trc};
 use koebi_render::RectPrimitive;
 use koebi_text::system::SystemFont;
 use koebi_text::{Align as TextAlign, Features, Paragraph, TextBlock, TextStyle};
@@ -186,7 +186,14 @@ impl Typography {
             rect,
         );
         let fields = [
-            (3, tr("Weight"), &mut self.weight, (100.0, 900.0), 100.0, 0),
+            (
+                3,
+                trc("font", "Weight"),
+                &mut self.weight,
+                (100.0, 900.0),
+                100.0,
+                0,
+            ),
             (4, tr("Size"), &mut self.size, (4.0, 240.0), 1.0, 1),
             (5, tr("Turn"), &mut self.rotation, (-180.0, 180.0), 1.0, 0),
         ];
