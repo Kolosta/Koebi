@@ -6,9 +6,10 @@
 //!   name, edited in place: one undo step once confirmed. An empty name, or the same, changes
 //!   nothing.
 //! - **The Object tab** ([`object`]) shows its *Transform*: the placement's fields that a
-//!   Viewport's Item tab shows too ([`placement`](super::placement)), then *Apply Scale*. Then
-//!   its *Compositing*: its eye, its own opacity, its blend mode in its stack, and *Clip to
-//!   First Child* for a group.
+//!   Viewport's Item tab shows too ([`placement`](super::placement)), then *Apply Scale*. For
+//!   a path object of its own points, its *Curve* ([`curve`]): its subpaths' spline, order,
+//!   weights and toggles. Then its *Compositing*: its eye, its own opacity, its blend mode in
+//!   its stack, and *Clip to First Child* for a group.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
 //!   gesture runs, they are dimmed, and so is what a link drives.
@@ -16,6 +17,7 @@
 //!   scroll position and its menus. Lengths count in millimetres, the document's unit.
 //! - **Nothing active**: the editor says so.
 
+mod curve;
 mod object;
 
 use koebi_core::{Rect, Vec2};
@@ -60,6 +62,8 @@ mod ids {
     pub(super) const TRANSFORM: u64 = 2;
     /// The Compositing panel; its fields are under it.
     pub(super) const COMPOSITING: u64 = 3;
+    /// The Curve panel; its fields are under it.
+    pub(super) const CURVE: u64 = 4;
 }
 
 /// The name field's text: the active object's name while it is not edited.
@@ -78,9 +82,11 @@ struct Name {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct View {
     transform: CollapsiblePanelState,
+    curve: CollapsiblePanelState,
     compositing: CollapsiblePanelState,
     scroll: ScrollState,
     height: f32,
+    spline: MenuState,
     blend: MenuState,
     edits: Edits,
     name: Name,
@@ -90,9 +96,11 @@ impl Default for View {
     fn default() -> Self {
         Self {
             transform: CollapsiblePanelState::new(true),
+            curve: CollapsiblePanelState::new(true),
             compositing: CollapsiblePanelState::new(true),
             scroll: ScrollState::new(),
             height: 0.0,
+            spline: MenuState::new(),
             blend: MenuState::new(),
             edits: Edits::default(),
             name: Name::default(),
@@ -190,9 +198,12 @@ pub(crate) fn show(
     let content = Vec2::new(rect.width(), view.height);
     let mut scroll = view.scroll;
     let mut chosen = None;
+    let has_path = ops::path_of(session.document(), active.0).is_some();
     let View {
         transform,
+        curve,
         compositing,
+        spline,
         blend,
         edits,
         name,
@@ -230,6 +241,16 @@ pub(crate) fn show(
                     height
                 },
             );
+            if has_path {
+                stack.panel(
+                    ui,
+                    CollapsiblePanel::new(id.with(ids::CURVE), curve, tr("Curve")),
+                    |ui, rect| {
+                        let at = (id.with(ids::CURVE), rect, window);
+                        curve::curve(ui, at, &mut editing, spline, active.0)
+                    },
+                );
+            }
             stack.panel(
                 ui,
                 CollapsiblePanel::new(id.with(ids::COMPOSITING), compositing, tr("Compositing")),

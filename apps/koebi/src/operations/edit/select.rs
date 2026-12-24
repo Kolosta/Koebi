@@ -20,7 +20,8 @@ use koebi_geom::Path;
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
-use super::{action, touched};
+use super::action;
+use super::paths::touched;
 use crate::operations::{APPLICATION, Menu, Operation, Outcome};
 
 /// Selects every point shown.

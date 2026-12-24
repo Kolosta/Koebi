@@ -18,11 +18,14 @@
 //!   subpaths, subpaths joined through junctions; hidden anchors stay out of Edit mode.
 //! - **Segments and faces are made of points** ([`elements`]): what Edit mode's Segment and
 //!   Face modes pick and show, selected when their points are.
+//! - **A subpath's curve settings change in place** ([`curve`]): closed or open, a NURBS's
+//!   order and knots, its control points' weights.
 //! - **Edits that change the anchors** ([`topology`], [`spline`]) say where each anchor went
 //!   ([`Remap`]), for the selection to follow.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
+mod curve;
 mod elements;
 mod extrude;
 mod handles;
@@ -31,6 +34,7 @@ mod select;
 mod spline;
 mod topology;
 
+pub use curve::{MAX_ORDER, set_cyclic, set_nurbs, set_weight};
 pub use elements::{SegmentAt, select_faces, select_segments, shown_faces, shown_segments};
 pub use extrude::{Extrusion, extrude, extrusions};
 pub use handles::{remove_handles, set_handle_kind};
