@@ -7,6 +7,8 @@
 //!   `panel.collapse.*`): those between its place and where it would land move by its room, the
 //!   block's height and the gap after it, opening a gap there. Where it lands is where its middle
 //!   falls among the others' middles.
+//! - **A block may be held to some places** ([`ReorderState::grip_among`]): it follows the
+//!   pointer and lands within them only, blocks of another kind lying before or after.
 //! - **Releasing the grip** gives the move once ([`Reorder`]), where it landed differs from its
 //!   place: the caller moves the block there, and the blocks lie at rest at once. A grip let go
 //!   otherwise (its block no longer drawn, the column showing something else:
@@ -15,6 +17,7 @@
 //! The state keeps where each block lay on the last frame, so that it allocates nothing once
 //! it has met as many blocks as the column holds.
 
+use core::ops::Range;
 use core::time::Duration;
 
 use crate::input::Input;
@@ -44,6 +47,8 @@ struct Lifted {
     moved: f32,
     /// Its height.
     height: f32,
+    /// The places it may land at: the first and the last.
+    among: (usize, usize),
 }
 
 /// The blocks of one column on the move: which one is lifted, how far the others slide, and
@@ -105,14 +110,15 @@ impl ReorderState {
         }
     }
 
-    /// Where the lifted block's top lies, following the pointer, within the column: from the
-    /// first block's top to where its bottom meets the last one's.
+    /// Where the lifted block's top lies, following the pointer, within the places it may land
+    /// at: from the first one's top to where its bottom meets the last one's.
     pub fn lifted_top(&self) -> Option<f32> {
         let lifted = self.lifted?;
-        let first = self.laid.first().map_or(lifted.top, |&(top, _)| top);
+        let (first, last) = lifted.among;
+        let first = self.laid.get(first).map_or(lifted.top, |&(top, _)| top);
         let last = self
             .laid
-            .last()
+            .get(last)
             .map_or(lifted.top, |&(top, height)| top + height - lifted.height);
         Some((lifted.top + lifted.moved).clamp(first, last.max(first)))
     }
@@ -171,14 +177,27 @@ impl ReorderState {
     /// lifts the block, holding it follows the pointer, and the release gives where it lands
     /// when it is not its own place.
     pub fn grip(&mut self, place: usize, response: Response) -> Option<Reorder> {
+        self.grip_among(place, response, 0..self.laid.len())
+    }
+
+    /// The same, the block landing among the places of `among` only (which holds its own): a
+    /// block of a kind the column keeps together.
+    pub fn grip_among(
+        &mut self,
+        place: usize,
+        response: Response,
+        among: Range<usize>,
+    ) -> Option<Reorder> {
         if response.pressed && self.lifted.is_none() {
             let (top, height) = self.laid.get(place).copied()?;
+            let last = among.end.min(self.laid.len()).saturating_sub(1);
             self.lifted = Some(Lifted {
                 from: place,
                 to: place,
                 top,
                 moved: 0.0,
                 height,
+                among: (among.start.min(place), last.max(place)),
             });
         }
         let lifted = self.lifted.filter(|lifted| lifted.from == place)?;
@@ -201,14 +220,16 @@ impl ReorderState {
     }
 
     /// Where `lifted`, moved by `moved`, would land: how many other blocks have their middle
-    /// above its own.
+    /// above its own, within the places it may land at.
     fn landing(&self, lifted: Lifted, moved: f32) -> usize {
         let middle = lifted.top + moved + lifted.height * 0.5;
-        self.laid
+        let above = self
+            .laid
             .iter()
             .enumerate()
             .filter(|&(place, &(top, height))| place != lifted.from && top + height * 0.5 < middle)
-            .count()
+            .count();
+        above.clamp(lifted.among.0, lifted.among.1)
     }
 }
 
@@ -298,6 +319,34 @@ mod tests {
         assert_eq!(state.lifted(), Some(1));
         state.begin(&Input::new(), 2, 4.0);
         assert_eq!(state.lifted(), None);
+    }
+
+    #[test]
+    fn a_block_held_to_some_places_lands_among_them_only() {
+        let mut state = column();
+        let press = Response {
+            pressed: true,
+            ..held(0.0)
+        };
+        // The second and the third kept together: the third goes no higher than the second.
+        state.grip_among(2, press, 1..3);
+        state.grip_among(2, held(-80.0), 1..3);
+        assert_eq!(state.lifted.map(|lifted| lifted.to), Some(1));
+        assert_eq!(state.lifted_top(), Some(34.0));
+        assert!(state.target(0).abs() < f32::EPSILON);
+        let released = Response {
+            released: true,
+            ..Response::default()
+        };
+        assert_eq!(
+            state.grip_among(2, released, 1..3),
+            Some(Reorder { from: 2, to: 1 })
+        );
+        // The first alone among its places: it stays there, wherever it is dragged.
+        state.grip_among(0, press, 0..1);
+        state.grip_among(0, held(80.0), 0..1);
+        assert_eq!(state.lifted_top(), Some(0.0));
+        assert_eq!(state.grip_among(0, released, 0..1), None);
     }
 
     #[test]

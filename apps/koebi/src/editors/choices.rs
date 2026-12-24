@@ -110,14 +110,38 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
                 (3, nc_!("boolean operation", "Exclusion")),
             ],
         ),
+        EnumKind::ArrayMode => (
+            "array layout",
+            &[
+                (0, nc_!("array layout", "By Step")),
+                (1, nc_!("array layout", "Line")),
+                (2, nc_!("array layout", "Circle")),
+            ],
+        ),
+        EnumKind::ArrayLine => (
+            "array spacing",
+            &[
+                (0, nc_!("array spacing", "Relative")),
+                (1, nc_!("array spacing", "Offset")),
+                (2, nc_!("array spacing", "Endpoint")),
+            ],
+        ),
+        EnumKind::ArraySpread => (
+            "array spread",
+            &[
+                (0, nc_!("array spread", "Full Circle")),
+                (1, nc_!("array spread", "Arc")),
+                (2, nc_!("array spread", "By Angle")),
+            ],
+        ),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use koebi_doc::{
-        BlendMode, InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum,
-        StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        ArrayLine, ArrayMode, ArraySpread, BlendMode, InstancedLayout, PatternAnchor, PatternClip,
+        ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
     };
     use koebi_geom::{BooleanOp, FillRule};
 
@@ -151,6 +175,9 @@ mod tests {
         assert!(names_every(InstancedLayout::ALL));
         assert!(names_every(ScatterMode::ALL));
         assert!(names_every(BooleanOp::ALL));
+        assert!(names_every(ArrayMode::ALL));
+        assert!(names_every(ArrayLine::ALL));
+        assert!(names_every(ArraySpread::ALL));
         assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
     }
 }

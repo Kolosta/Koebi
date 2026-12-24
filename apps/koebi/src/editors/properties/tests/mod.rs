@@ -293,6 +293,7 @@ fn assert_golden(harness: &mut Harness, name: &str) {
     gpu.assert_no_validation_errors();
 }
 
+mod arrays;
 mod curve;
 mod instance;
 mod modifiers;

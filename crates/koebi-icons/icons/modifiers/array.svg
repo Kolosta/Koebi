@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e3e3e3" stroke-width="2" stroke-linejoin="round">
+  <!-- An array: a shape, and its copies laid out beside and below it. -->
+  <rect class="ds-primary" x="3" y="3" width="7" height="7" rx="1.5"/>
+  <rect class="ds-secondary" stroke="#9c9c9c" x="14" y="3" width="7" height="7" rx="1.5"/>
+  <rect class="ds-secondary" stroke="#9c9c9c" x="3" y="14" width="7" height="7" rx="1.5"/>
+  <rect class="ds-secondary" stroke="#9c9c9c" x="14" y="14" width="7" height="7" rx="1.5"/>
+</svg>

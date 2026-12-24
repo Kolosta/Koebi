@@ -605,10 +605,10 @@ pub fn type_of(doc: &Document, object: NodeId) -> Option<&str> {
         for _ in 0..graph.nodes().count() {
             let Some(node) = next else { break };
             made_by = node;
-            if !is_modifier(graph, node) {
+            if !modifiers::is_geometry_modifier(graph, node) {
                 break;
             }
-            next = source(node, modifiers::GEOMETRY);
+            next = source(node, modifiers::INPUT);
         }
     }
     Some(graph.node(made_by)?.kind().id())
@@ -1987,6 +1987,9 @@ pub struct Unkept {
     /// source under a stretch or a skew, which no distance grows alike, their distance taking
     /// the mean scale.
     pub modifiers: usize,
+    /// Its Arrays whose copies could not keep their places: their layout follows as closely as
+    /// it can say it.
+    pub arrays: usize,
 }
 
 /// Bakes `what` of `object`'s transform into what it holds and resets it, as Blender's Ctrl+A:
@@ -2190,7 +2193,7 @@ struct Users {
     /// The patterns showing it as their motif whose lattices no link drives: they can too.
     patterns: Vec<NodeId>,
     /// Whether anything else shows it: instances or patterns that cannot follow, a link of its
-    /// geometry.
+    /// geometry, or of its drawing to another node than its first Array.
     others: bool,
 }
 
@@ -2226,6 +2229,12 @@ fn users(graph: &Graph, object: NodeId) -> Users {
     }
     let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
     users.others |= graph.links_from(geometry).next().is_some();
+    // Its own Arrays copy its drawing in its space, and follow it ([`modifiers::bake_arrays`]).
+    let first = modifiers::chain(graph, object, modifiers::Chain::Instancing).last();
+    let drawing = SocketRef::new(object, path_object::DRAWING.index());
+    users.others |= graph
+        .links_from(drawing)
+        .any(|link| Some(link.to) != first.map(|first| SocketRef::new(first, modifiers::INPUT)));
     users
 }
 
@@ -2288,8 +2297,10 @@ fn bake(
     let mut unkept = Unkept::default();
     if is_kind(graph, object, path_object::KIND.id) {
         let modifiers = bake_geometry(doc, object, baked)?;
+        let arrays = modifiers::bake_arrays(doc, object, baked)?;
         unkept = follow_paints(doc, object, baked)?;
         unkept.modifiers = modifiers;
+        unkept.arrays = arrays;
     }
     for dependent in dependents {
         let inverse = transforms::parent_inverse(doc.graph(), dependent);

@@ -32,6 +32,7 @@ pub const ALL: &[&NodeKind] = &[
     transform_geometry::KIND,
     boolean::KIND,
     offset::KIND,
+    array::KIND,
     fill::KIND,
     pattern_fill::KIND,
     instanced_fill::KIND,
@@ -187,6 +188,9 @@ pub mod path_object {
     pub const CLIPPED: In<PathObject, Layer> = In::new(8);
     /// Its masks, applied in order to what it draws and clips.
     pub const MASKS: In<PathObject, Coverage> = In::new(9);
+    /// What it shows in place of what it draws, in its own space: what it draws by link
+    /// ([`DRAWING`]), copied by its instancing chain (Arrays). Without one, what it draws.
+    pub const ARRANGED: In<PathObject, Layer> = In::new(10);
     /// Its layer, placed in the world.
     pub const LAYER: Out<PathObject, Layer> = Out::new(0);
     /// Its layer in its own space, what it clips and its masks with it, for instances.
@@ -197,7 +201,17 @@ pub mod path_object {
     pub const LOCAL_GEOMETRY: Out<PathObject, Geometry> = Out::new(3);
     /// Its world transform: its children's space.
     pub const WORLD: Out<PathObject, Affine> = Out::new(4);
+    /// What its paints draw over its geometry, in its own space: what its instancing chain
+    /// copies, which reads its geometry and its paints alone.
+    pub const DRAWING: Out<PathObject, Layer> = Out::new(5);
     const PLACEMENT: [crate::kind::InputDecl; 6] = placement_decls!();
+    /// What its drawing reads.
+    const DRAWN: [usize; 2] = [GEOMETRY.index(), PAINTS.index()];
+    /// What its geometry reads, in its own space.
+    const SHAPED: [usize; 1] = [GEOMETRY.index()];
+    /// What its geometry reads, placed in the world.
+    const SHAPED_PLACED: [usize; 5] =
+        [GEOMETRY.index(), PLACED[0], PLACED[1], PLACED[2], PLACED[3]];
     /// Its definition.
     pub const KIND: &NodeKind = &NodeKind {
         id: "koebi.object.path",
@@ -214,13 +228,15 @@ pub mod path_object {
             PLACEMENT[5],
             CLIPPED.decl("Clipped"),
             MASKS.decl("Masks").multi(),
+            ARRANGED.decl("Arranged"),
         ],
         outputs: &[
             LAYER.decl("Layer"),
             LOCAL_LAYER.decl("Local layer"),
-            WORLD_GEOMETRY.decl("World geometry"),
-            LOCAL_GEOMETRY.decl("Local geometry"),
+            WORLD_GEOMETRY.decl("World geometry").reads(&SHAPED_PLACED),
+            LOCAL_GEOMETRY.decl("Local geometry").reads(&SHAPED),
             WORLD.decl("World transform").reads(&PLACED),
+            DRAWING.decl("Drawing").reads(&DRAWN),
         ],
     };
 }
@@ -508,6 +524,8 @@ pub mod offset {
         outputs: &[RESULT.decl("Geometry")],
     };
 }
+
+pub mod array;
 
 /// A solid fill.
 pub mod fill {

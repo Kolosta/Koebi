@@ -568,6 +568,51 @@ msgctxt "boolean operation"
 msgid "Exclusion"
 msgstr ""
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array layout"
+msgid "By Step"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array layout"
+msgid "Line"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array layout"
+msgid "Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array spacing"
+msgid "Relative"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array spacing"
+msgid "Offset"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array spacing"
+msgid "Endpoint"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array spread"
+msgid "Full Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array spread"
+msgid "Arc"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "array spread"
+msgid "By Angle"
+msgstr ""
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr ""
@@ -591,6 +636,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Rotation"
@@ -598,6 +644,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Scale"
@@ -1277,7 +1324,26 @@ msgid "Miter Limit"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-msgid "Boolean"
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Layout"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Count"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Step"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Spacing"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Relative Offset"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
@@ -1285,12 +1351,49 @@ msgstr ""
 msgid "Offset"
 msgstr ""
 
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "array"
+msgid "Endpoint"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Radius"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Spread"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Sweep"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Align to Circle"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Boolean"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Array"
+msgstr ""
+
 #: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Add Modifier"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Adds a modifier to the object's geometry, applied last"
+msgid ""
+"Adds a modifier to the object, applied last: what shapes it "
+"before what copies it"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers.rs
@@ -1421,10 +1524,6 @@ msgid "Color"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
-msgid "Spacing"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Phase"
 msgstr ""
@@ -1446,10 +1545,6 @@ msgid "Anchor"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
-msgid "Layout"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
 msgid "Triangular"
 msgstr ""
 
@@ -1463,10 +1558,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
 msgid "Scatter"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Count"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
@@ -2259,10 +2350,6 @@ msgid "Behind"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Radius"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Half Length"
 msgstr ""
 
@@ -2682,10 +2769,6 @@ msgid ""
 "Places the 2D cursor under the pointer, whatever the tool; it "
 "follows the pointer until the button is released, snapped with "
 "the magnet."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Angle"
 msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
@@ -3760,6 +3843,16 @@ msgid ""
 msgid_plural ""
 "{count} objects' offsets changed: no distance grows a stretched "
 "or skewed shape alike."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object's array copies moved: its arrays cannot lay them "
+"out where they were."
+msgid_plural ""
+"{count} objects' array copies moved: their arrays cannot lay "
+"them out where they were."
 msgstr[0] ""
 msgstr[1] ""
 

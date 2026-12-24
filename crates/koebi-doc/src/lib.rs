@@ -68,7 +68,7 @@ pub use graph::{
 pub use kind::{Family, In, Initial, InputDecl, Kind, NodeKind, Out, OutputDecl, Registry};
 pub use session::{Mode, Selection, Session};
 pub use value::{
-    BlendMode, Conversion, EnumKind, Geometry, InstancedLayout, PatternAnchor, PatternClip,
-    Quantity, ScatterMode, Socket, SocketEnum, SocketType, SocketValue, Stored, StrokeAlign,
-    StrokeCap, StrokeJoin, StrokeUnits, Text, Value,
+    ArrayLine, ArrayMode, ArraySpread, BlendMode, Conversion, EnumKind, Geometry, InstancedLayout,
+    PatternAnchor, PatternClip, Quantity, ScatterMode, Socket, SocketEnum, SocketType, SocketValue,
+    Stored, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits, Text, Value,
 };

@@ -597,7 +597,7 @@ fn strokes_other_objects_share_or_links_drive_are_counted_as_they_stay() {
         unkept,
         Unkept {
             paints: 2,
-            modifiers: 0
+            ..Unkept::default()
         }
     );
     assert_eq!(input(&doc, shared, stroke::WIDTH.index()), width);
@@ -658,7 +658,7 @@ fn patterns_follow_their_object_and_their_motif() {
         unkept,
         Unkept {
             paints: 1,
-            modifiers: 0
+            ..Unkept::default()
         }
     );
     let turned = look(&doc, host);
@@ -712,7 +712,7 @@ fn instanced_fills_pinned_to_the_object_are_counted_as_laid_out_anew() {
         unkept,
         Unkept {
             paints: 1,
-            modifiers: 0
+            ..Unkept::default()
         }
     );
     set(

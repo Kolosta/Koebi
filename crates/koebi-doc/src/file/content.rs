@@ -46,7 +46,10 @@ use crate::{Graph, kinds};
 ///   migration.
 /// - **5:** a node may be muted (`muted`, written only when set): a muted paint paints nothing.
 ///   A node of an older format is not, which is what it meant: no migration.
-pub(super) const GRAPH_FORMAT: u64 = 5;
+/// - **6:** path objects have an `Arranged` input and a `Drawing` output, between which their
+///   instancing chain (Arrays) lies (ADR 0028, *Modifiers*). An object of an older format lacks
+///   them and shows what it draws, which is what it meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 6;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -60,7 +63,7 @@ pub(super) struct Migration {
 }
 
 /// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
-/// 5 a node field.
+/// 5 a node field, 6 an input and an output.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by

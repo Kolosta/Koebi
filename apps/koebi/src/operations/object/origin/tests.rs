@@ -1,6 +1,6 @@
-use koebi_doc::kinds::{boolean, float, offset, stroke};
+use koebi_doc::kinds::{array, boolean, float, offset, stroke};
 use koebi_doc::ops::Shape;
-use koebi_doc::{Document, Selection, SocketRef, Value, transforms};
+use koebi_doc::{Document, EnumKind, Selection, SocketRef, Value, transforms};
 use koebi_geom::{Point, Vector};
 
 use super::*;
@@ -191,4 +191,30 @@ fn an_offset_applied_under_a_stretch_is_told() {
     );
     let local = transforms::local(session.document().graph(), host).unwrap();
     assert_eq!(local.scale, Vector::new(1.0, 1.0));
+}
+
+#[test]
+fn copies_an_array_cannot_keep_in_place_are_told() {
+    // Round a circle, each copy turned to face out: moved with the origin, the circle's center
+    // moves too, and no radius keeps the copies where they were. Facing the way they lie, they
+    // stay.
+    let told = "1 object's array copies moved: its arrays cannot lay them out where they were.";
+    for (is_aligned, said) in [(true, Some(told.to_owned())), (false, None)] {
+        let (mut document, page) = ops::new_document().unwrap();
+        let object = square(&mut document, page.stack, (20.0, 20.0));
+        let copies = ops::add_modifier(&mut document, object, array::KIND).unwrap();
+        let circle = Value::Enum(EnumKind::ArrayMode, 2);
+        ops::set_property(&mut document, copies, array::MODE.index(), circle).unwrap();
+        let align = Value::Bool(is_aligned);
+        ops::set_property(&mut document, copies, array::ALIGN.index(), align).unwrap();
+        document.reset_history();
+        let mut session = Session::new(document);
+        select(&mut session, &[object]);
+        session.context_mut().cursor.position = Point::new(40.0, 50.0);
+        assert_eq!(
+            run(ORIGIN_TO_CURSOR.id, &mut session),
+            Some(Outcome::Done(said)),
+            "aligned: {is_aligned}"
+        );
+    }
 }
