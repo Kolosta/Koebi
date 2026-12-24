@@ -32,6 +32,7 @@ use koebi_i18n::n_;
 use koebi_ui::{DropPlace, Landing};
 
 use super::rows::{Badge, Kind, Rows, Target};
+use crate::editors::objects::ObjectKind;
 
 /// What the rows dragged move, worked out once a drag: again when the rows dragged or the
 /// document change, or once the rows are built again ([`Moving::forget`]).
@@ -168,7 +169,7 @@ pub(super) fn can_drag(rows: &Rows, key: u64) -> bool {
 fn held_stack(rows: &Rows, document: &Document, index: usize) -> Option<NodeId> {
     let row = rows.rows().get(index)?;
     match (row.target, row.kind) {
-        (Target::Page(holder), _) | (Target::Object(holder), Kind::Group) => {
+        (Target::Page(holder), _) | (Target::Object(holder), Kind::Object(ObjectKind::Group)) => {
             ops::stack_in(document, holder)
         }
         (Target::Object(host), _) => ops::clip_stack(document, host),
@@ -216,7 +217,9 @@ fn action(rows: &Rows, document: &Document, place: DropPlace) -> Option<Drop> {
             _ => None,
         },
         DropPlace::Into(_) => match (row.target, row.kind) {
-            (Target::Object(host), kind) if kind != Kind::Group => Some(Drop::Clip(host)),
+            (Target::Object(host), kind) if kind != Kind::Object(ObjectKind::Group) => {
+                Some(Drop::Clip(host))
+            }
             _ => held_stack(rows, document, index).map(|stack| Drop::Stack(StackPlace::Top(stack))),
         },
         DropPlace::Before(_) | DropPlace::After(_) => {

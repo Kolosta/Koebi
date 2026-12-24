@@ -3,9 +3,9 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{group_object as g, path_object as o};
-use koebi_doc::ops::{self, Apply, ClearParent, Shape};
+use koebi_doc::ops::{self, Apply, ClearParent, OpError, Shape};
 use koebi_doc::transforms::{self, Locks, close};
-use koebi_doc::{BlendMode, ColorTag, Document, NodeId, Value};
+use koebi_doc::{BlendMode, ColorTag, Document, NodeId, SocketRef, Value};
 use koebi_geom::{Path, Point, Rect, Vector};
 
 /// A small deterministic generator.
@@ -91,7 +91,7 @@ fn every_operation_undoes_and_redoes() {
     round_trip(&mut doc);
     ops::set_blend(&mut doc, circle, BlendMode::Multiply).unwrap();
     round_trip(&mut doc);
-    ops::set_opacity(&mut doc, circle, 0.4).unwrap();
+    ops::set_entry_opacity(&mut doc, circle, 0.4).unwrap();
     round_trip(&mut doc);
     ops::move_in_stack(&mut doc, triangle, 0).unwrap();
     round_trip(&mut doc);
@@ -316,13 +316,13 @@ fn locks_are_one_step_and_stay_through_parenting_and_applying() {
     // A node that is not an object has no locks to set; undone, nothing is locked.
     assert!(matches!(
         ops::set_locks(&mut doc, stack, locks),
-        Err(ops::OpError::WrongKind(_))
+        Err(OpError::WrongKind(_))
     ));
     while doc.undo() {}
     assert_eq!(transforms::locks(doc.graph(), child), Locks::default());
     assert!(matches!(
         ops::set_locks(&mut doc, NodeId(u64::MAX), locks),
-        Err(ops::OpError::NoNode(_))
+        Err(OpError::NoNode(_))
     ));
 }
 
@@ -760,14 +760,14 @@ fn deleting_takes_a_value_it_alone_uses_however_many_times() {
     let stroke_of_a = ops::add_stroke(&mut doc, a).expect("a stroke");
     let paint = |doc: &Document, object: NodeId| {
         let graph = doc.graph();
-        let paints = graph.links_into(koebi_doc::SocketRef::new(object, o::PAINTS.index()));
+        let paints = graph.links_into(SocketRef::new(object, o::PAINTS.index()));
         graph.link_of(paints[0]).expect("a fill").from.node
     };
     let (fill_of_a, fill_of_b) = (paint(&doc, a), paint(&doc, b));
     // One color for a's fill and stroke, another for a's fill... and b's.
     let only_a = doc.add_node(color::KIND).expect("a color");
     let shared = doc.add_node(color::KIND).expect("a color");
-    let into = |node: NodeId, index: usize| koebi_doc::SocketRef::new(node, index);
+    let into = |node: NodeId, index: usize| SocketRef::new(node, index);
     for (from, to) in [
         (only_a, into(fill_of_a, fill::COLOR.index())),
         (only_a, into(stroke_of_a, stroke::COLOR.index())),
@@ -877,7 +877,7 @@ fn the_fill_and_stroke_of_a_style_set_and_remove_plain_paints_only() {
     let paints = |doc: &Document| -> Vec<String> {
         let graph = doc.graph();
         graph
-            .links_into(koebi_doc::SocketRef::new(square, o::PAINTS.index()))
+            .links_into(SocketRef::new(square, o::PAINTS.index()))
             .iter()
             .filter_map(|id| graph.link_of(*id))
             .filter_map(|link| graph.node(link.from.node))
@@ -919,7 +919,7 @@ fn the_fill_and_stroke_of_a_style_set_and_remove_plain_paints_only() {
     );
     assert!(matches!(
         ops::set_fill(&mut doc, stack, None),
-        Err(ops::OpError::WrongKind(_))
+        Err(OpError::WrongKind(_))
     ));
 }
 
@@ -1022,11 +1022,11 @@ fn pages_line_up_move_with_their_content_resize_rename_and_clip() {
     );
     assert_eq!(
         ops::resize_page(&mut doc, second.page, Vector::new(0.0, 10.0)),
-        Err(ops::OpError::Degenerate)
+        Err(OpError::Degenerate)
     );
     assert_eq!(
         ops::resize_page(&mut doc, square, Vector::new(10.0, 10.0)),
-        Err(ops::OpError::WrongKind(square))
+        Err(OpError::WrongKind(square))
     );
 
     // Renaming.
@@ -1146,15 +1146,15 @@ fn a_styled_shape_takes_the_style_in_one_step_and_reshapes_within_its_kind() {
     let before = doc.clone();
     assert!(matches!(
         ops::reshape(&mut doc, square, Shape::Ellipse(Vector::new(1.0, 1.0))),
-        Err(ops::OpError::Customized(_))
+        Err(OpError::Customized(_))
     ));
     assert!(matches!(
         ops::reshape(&mut doc, stack, Shape::Triangle(1.0)),
-        Err(ops::OpError::WrongKind(_))
+        Err(OpError::WrongKind(_))
     ));
     assert!(matches!(
         ops::add_styled_shape(&mut doc, square, Shape::Triangle(1.0), &style),
-        Err(ops::OpError::WrongKind(_))
+        Err(OpError::WrongKind(_))
     ));
     assert_eq!(doc.content(), before.content());
     assert_eq!(doc.undo_labels().count(), before.undo_labels().count());
@@ -1595,4 +1595,49 @@ fn an_object_is_shown_and_hidden_by_its_visible_input_one_step_each() {
     // What is not an object has no eye.
     assert_eq!(ops::visibility(&doc, stack), None);
     assert!(ops::set_visible(&mut doc, stack, false).is_err());
+}
+
+/// The Properties editor's opacity (#380): the object's own, apart from its entry in its
+/// stack; clamped, one step, none when it holds that already, refused when a link drives it.
+#[test]
+fn an_object_s_own_opacity_is_one_step_apart_from_its_entry_s() {
+    let mut doc = Document::new();
+    let stack = page(&mut doc);
+    let shape = ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(2.0, 2.0))).unwrap();
+    let opaque = ops::Opacity {
+        value: 1.0,
+        linked: false,
+    };
+    assert_eq!(ops::opacity(&doc, shape), Some(opaque));
+    let steps = doc.undo_labels().count();
+    ops::set_opacity(&mut doc, shape, 1.0).unwrap();
+    assert_eq!(doc.undo_labels().count(), steps);
+    ops::set_opacity(&mut doc, shape, 1.5).unwrap();
+    assert_eq!(doc.undo_labels().count(), steps);
+    // No number is no opacity.
+    assert_eq!(
+        ops::set_opacity(&mut doc, shape, f64::NAN),
+        Err(OpError::Degenerate)
+    );
+    assert_eq!(ops::opacity(&doc, shape), Some(opaque));
+    ops::set_opacity(&mut doc, shape, 0.25).unwrap();
+    assert_eq!(doc.undo_labels().last(), Some("Opacity"));
+    assert_eq!(ops::opacity(&doc, shape).map(|o| o.value), Some(0.25));
+    // Its entry's opacity is another.
+    assert_eq!(ops::entry_of(&doc, shape).map(|e| e.opacity), Some(1.0));
+    round_trip(&mut doc);
+    assert!(doc.undo());
+    assert_eq!(ops::opacity(&doc, shape), Some(opaque));
+    // Driven by a link: what shows is the link's.
+    let value = doc.add_node(koebi_doc::kinds::float::KIND).unwrap();
+    doc.link(
+        SocketRef::new(value, 0),
+        SocketRef::new(shape, o::OPACITY.index()),
+    )
+    .unwrap();
+    assert_eq!(ops::opacity(&doc, shape).map(|o| o.linked), Some(true));
+    assert_eq!(ops::set_opacity(&mut doc, shape, 0.5), Err(OpError::Driven));
+    // What is not an object has no opacity.
+    assert_eq!(ops::opacity(&doc, stack), None);
+    assert!(ops::set_opacity(&mut doc, stack, 0.5).is_err());
 }

@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The components in real use, editing the template's object: property groups in collapsible panels (Object, Transform with a nested Delta transform, Visibility, Shading), text fields, vectors of number fields in millimetres and degrees, checkboxes, an opacity on a bar, a dropdown, an integer field and a button group (reset the transform, apply the delta); the panels scroll when they do not fit | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -206,6 +206,29 @@ They wait while the new document the application starts with shows, and so do a 
 when the same document is opened again; another document saved, built in that list, drops
 them. That time counts seconds and a copy of the file keeps it: a copy and its original share
 their folds, which then fold rows of the same keys, at worst others than they were of.
+
+## Properties
+
+The Properties editor ([`editors/properties/`](../../apps/koebi/src/editors/properties/)) shows
+the document's active object and edits it through `koebi_doc::ops`, as the Outliner does: it
+keeps nothing of the document besides. Every Properties editor shows the same object; each keeps
+its panels' folds, its scroll position and its menus. With no active object, it says so.
+
+- **The header** shows the object's kind by its icon (its tooltip names it) and its name, edited
+  in place: one *Rename* step once confirmed; an empty name, or the same, changes nothing.
+- **Transform** shows the placement's fields a Viewport's Item tab shows too
+  ([`placement.rs`](../../apps/koebi/src/editors/placement.rs)): location, rotation and scale
+  with their padlocks, in millimetres until the Document tab gives a unit. *Apply Scale* runs
+  the operation of the Apply menu (Ctrl+A).
+- **Compositing** shows the object's eye, its own opacity (what it draws, clips and masks takes
+  before its stack blends it, apart from its stack entry's opacity), its blend mode in its stack
+  (dimmed when it lies in none) and, for a group, *Clip to First Child*.
+
+Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
+value is one undo step, a drag a gesture of the editor kept as one step, which every viewport
+shows as it goes. While another editor's gesture runs, the fields are dimmed; so is what a link
+drives, which shows the link's value. An editor removed, or showing another kind, ends its
+gesture.
 
 ## Saved workspace and shortcuts
 

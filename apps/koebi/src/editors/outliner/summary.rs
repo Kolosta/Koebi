@@ -15,6 +15,7 @@ use koebi_ui::RowSummary;
 
 use super::filter::Listing;
 use super::rows::{Kind, Rows, Target};
+use crate::editors::objects::ObjectKind;
 
 /// The kinds a summary counts, in the order it shows them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,9 +55,14 @@ impl Category {
         Some(match kind {
             Kind::Project => return None,
             Kind::Collection(_) => Self::Collections,
-            Kind::Group => Self::Groups,
-            Kind::Rectangle | Kind::Ellipse | Kind::Polygon | Kind::Path => Self::Shapes,
-            Kind::Instance => Self::Instances,
+            Kind::Object(ObjectKind::Group) => Self::Groups,
+            Kind::Object(ObjectKind::Instance) => Self::Instances,
+            Kind::Object(
+                ObjectKind::Rectangle
+                | ObjectKind::Ellipse
+                | ObjectKind::Polygon
+                | ObjectKind::Path,
+            ) => Self::Shapes,
             Kind::Linked => Self::Linked,
             Kind::Fill | Kind::PatternFill | Kind::InstancedFill => Self::Fills,
             Kind::Stroke => Self::Strokes,
@@ -70,9 +76,9 @@ impl Category {
     const fn shown_as(self) -> Kind {
         match self {
             Self::Collections => Kind::Collection(koebi_doc::ColorTag::None),
-            Self::Groups => Kind::Group,
-            Self::Shapes => Kind::Path,
-            Self::Instances => Kind::Instance,
+            Self::Groups => Kind::Object(ObjectKind::Group),
+            Self::Shapes => Kind::Object(ObjectKind::Path),
+            Self::Instances => Kind::Object(ObjectKind::Instance),
             Self::Linked => Kind::Linked,
             Self::Fills => Kind::Fill,
             Self::Strokes => Kind::Stroke,

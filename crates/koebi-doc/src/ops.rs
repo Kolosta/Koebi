@@ -60,10 +60,11 @@ pub enum OpError {
     Customized(&'static str),
     /// It would close a cycle: an object its own ancestor, or what it shows feeding it.
     Cycle,
-    /// A transform that cannot be undone (a scale of 0).
+    /// A value that cannot be: a transform that cannot be undone (a scale of 0), a size that is
+    /// not positive, an opacity that is no number.
     Degenerate,
-    /// Links drive what the operation would set: an object's location, rotation or scale, or
-    /// whether it shows.
+    /// Links drive what the operation would set: an object's location, rotation or scale, its
+    /// opacity, or whether it shows.
     Driven,
     /// What the operation would change shows elsewhere and could not follow: an object's
     /// instances or the patterns of it.
@@ -1364,12 +1365,13 @@ pub fn set_blend(doc: &mut Document, object: NodeId, blend: BlendMode) -> Result
     set_entry(doc, object, MergeEntry { blend, ..entry })
 }
 
-/// Sets `object`'s opacity in its stack.
+/// Sets `object`'s opacity in its stack: its entry's, which the stack blends it with. Its own
+/// opacity is another ([`set_opacity`]).
 ///
 /// # Errors
 ///
 /// As [`set_entry`].
-pub fn set_opacity(doc: &mut Document, object: NodeId, opacity: f64) -> Result<(), OpError> {
+pub fn set_entry_opacity(doc: &mut Document, object: NodeId, opacity: f64) -> Result<(), OpError> {
     let (id, _) = stack_entry(doc, object)?;
     let entry = doc.graph().merge_entry(id).unwrap_or_default();
     set_entry(doc, object, MergeEntry { opacity, ..entry })
@@ -1419,6 +1421,60 @@ pub fn set_visible(doc: &mut Document, object: NodeId, visible: bool) -> Result<
     let label = if visible { "Show" } else { "Hide" };
     transaction(doc, label, |doc| {
         set_input(doc, object, sockets.visible, Value::Bool(visible))
+    })
+}
+
+/// `object`'s own opacity, from 0 to 1: its Opacity input, which what it draws, clips and masks
+/// takes before a stack blends it (ADR 0028), as a mask's says where it shows what it masks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Opacity {
+    /// The input's value.
+    pub value: f64,
+    /// Whether a link drives it: what shows is then the link's, which the value cannot change.
+    pub linked: bool,
+}
+
+/// `object`'s own opacity ([`Opacity`]); `None` when it is not an object.
+#[must_use]
+pub fn opacity(doc: &Document, object: NodeId) -> Option<Opacity> {
+    let graph = doc.graph();
+    let sockets = placement(graph, object)?;
+    let node = graph.node(object)?;
+    let statuses = graph.statuses();
+    Some(Opacity {
+        value: match node.input(sockets.opacity) {
+            Some(Value::Float(value)) => *value,
+            _ => 1.0,
+        },
+        linked: graph
+            .links_into(SocketRef::new(object, sockets.opacity))
+            .iter()
+            .any(|id| matches!(statuses.get(id), Some(LinkStatus::Valid(_)))),
+    })
+}
+
+/// Sets `object`'s own opacity ([`Opacity`]), clamped from 0 to 1. Within a gesture's
+/// transaction, setting it again keeps one step.
+///
+/// # Errors
+///
+/// When `object` is not an object, a link drives its Opacity input ([`OpError::Driven`]),
+/// `opacity` is no number ([`OpError::Degenerate`]), or the edit fails.
+pub fn set_opacity(doc: &mut Document, object: NodeId, opacity: f64) -> Result<(), OpError> {
+    let current = self::opacity(doc, object).ok_or(OpError::WrongKind(object))?;
+    if current.linked {
+        return Err(OpError::Driven);
+    }
+    if opacity.is_nan() {
+        return Err(OpError::Degenerate);
+    }
+    let opacity = opacity.clamp(0.0, 1.0);
+    if current.value.to_bits() == opacity.to_bits() {
+        return Ok(());
+    }
+    let sockets = placement(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
+    transaction(doc, "Opacity", |doc| {
+        set_input(doc, object, sockets.opacity, Value::Float(opacity))
     })
 }
 

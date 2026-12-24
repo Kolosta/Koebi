@@ -21,6 +21,7 @@ use koebi_input::ModifierRule;
 use koebi_ui::{DropPlace, Landing, RowSummary};
 
 use super::rows::{Kind, Row, Rows, Target, by_name};
+use crate::editors::objects::ObjectKind;
 
 /// Where dragged rows go: a collection, or the project (`None`: in no collection).
 type Container = Option<CollectionId>;
@@ -277,8 +278,13 @@ pub(super) fn summarize(
             (Target::Collection(_), _) => (None, Kind::Collection(koebi_doc::ColorTag::None)),
             (
                 Target::Object(object),
-                Kind::Rectangle | Kind::Ellipse | Kind::Polygon | Kind::Path,
-            ) => (Some(object), Kind::Path),
+                Kind::Object(
+                    ObjectKind::Rectangle
+                    | ObjectKind::Ellipse
+                    | ObjectKind::Polygon
+                    | ObjectKind::Path,
+                ),
+            ) => (Some(object), Kind::Object(ObjectKind::Path)),
             (Target::Object(object), kind) => (Some(object), kind),
             (
                 Target::Project

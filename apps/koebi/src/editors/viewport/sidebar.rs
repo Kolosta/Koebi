@@ -22,7 +22,6 @@ use koebi_workspace::EditorId;
 use super::rulers::Scale;
 use super::{Shown, VIEWPORT};
 
-mod fields;
 mod item;
 mod marks;
 
@@ -61,7 +60,7 @@ pub(super) struct SidebarView {
     /// What it covered on the last frame: what the canvas leaves alone on this one.
     covered: SidebarResponse,
     /// The gesture of a field in progress, whichever tab's: a drag, a color picked.
-    edits: fields::Edits,
+    edits: crate::editors::fields::Edits,
     item: item::Item,
     marks: marks::Marks,
 }

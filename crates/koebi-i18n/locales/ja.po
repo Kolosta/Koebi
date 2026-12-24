@@ -439,6 +439,7 @@ msgid "Circle"
 msgstr "円"
 
 #: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/tools/shape.rs
@@ -479,6 +480,30 @@ msgstr "ギャラリー"
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
 msgstr "プロパティ"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr "グループ化"
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Instance"
+msgstr "インスタンス"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Ellipse"
+msgstr "楕円"
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Polygon"
+msgstr "多角形"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/context.rs
+msgid "Path"
+msgstr "パス"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 #: apps/koebi/src/settings/icons.rs
@@ -551,6 +576,7 @@ msgstr "コレクションへ移動"
 
 #: apps/koebi/src/editors/outliner/edit.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"
 msgstr "名前を変更"
@@ -560,11 +586,13 @@ msgid "Rename Collection"
 msgstr "コレクション名を変更"
 
 #: apps/koebi/src/editors/outliner/ends.rs
+#: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/edit/select.rs
 msgid "Hide"
 msgstr "隠す"
 
 #: apps/koebi/src/editors/outliner/ends.rs
+#: apps/koebi/src/editors/properties/object.rs
 msgid "Show"
 msgstr "表示"
 
@@ -667,6 +695,7 @@ msgstr "シングルユーザー化"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Blend Mode"
 msgstr "描画モード"
@@ -682,6 +711,7 @@ msgstr "自動に戻す"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/object.rs
 msgid "Clip to First Child"
 msgstr "最初の子でクリップ"
 
@@ -722,7 +752,6 @@ msgid "Collection"
 msgstr "コレクション"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
-#: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
@@ -918,104 +947,88 @@ msgstr "同期を取り消す"
 msgid "Stops waiting for the viewport to sync the outliner with."
 msgstr "アウトライナーを同期するビューポートの待機をやめます。"
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Smooth"
-msgstr "スムーズ"
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "移動"
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Flat"
-msgstr "フラット"
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Rotate"
+msgstr "回転"
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Auto smooth"
-msgstr "自動スムーズ"
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Scale"
+msgstr "スケール"
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Cube"
-msgstr "立方体"
+#: apps/koebi/src/editors/placement.rs
+msgid "Lock Location"
+msgstr "位置をロック"
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Name"
-msgstr "名前"
+#: apps/koebi/src/editors/placement.rs
+msgid "Unlock Location"
+msgstr "位置のロックを解除"
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Notes"
-msgstr "メモ"
+#: apps/koebi/src/editors/placement.rs
+msgid "Lock Rotation"
+msgstr "回転をロック"
 
-#: apps/koebi/src/editors/properties.rs
-msgid "What the object is for"
-msgstr "オブジェクトの用途"
+#: apps/koebi/src/editors/placement.rs
+msgid "Unlock Rotation"
+msgstr "回転のロックを解除"
 
-#: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/placement.rs
+msgid "Lock Scale"
+msgstr "スケールをロック"
+
+#: apps/koebi/src/editors/placement.rs
+msgid "Unlock Scale"
+msgstr "スケールのロックを解除"
+
+#: apps/koebi/src/editors/placement.rs
+msgid "Location"
+msgstr "位置"
+
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Rotation"
+msgstr "回転"
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "No active object"
+msgstr "アクティブなオブジェクトがありません"
+
+#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr "トランスフォーム"
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Location"
-msgstr "位置"
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Compositing"
+msgstr "合成"
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Rotation"
-msgstr "回転"
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Scale"
+msgstr "スケールを適用"
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Scale"
-msgstr "スケール"
-
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/gallery/editor.rs
-msgid "Reset"
-msgstr "リセット"
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Apply delta"
-msgstr "差分を適用"
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Delta transform"
-msgstr "差分トランスフォーム"
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Visibility"
+#: apps/koebi/src/editors/properties/object.rs
+msgid "Visible"
 msgstr "表示"
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Show in viewport"
-msgstr "ビューポートに表示"
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Show in renders"
-msgstr "レンダーに表示"
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Selectable"
-msgstr "選択可能"
-
-#: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Opacity"
 msgstr "不透明度"
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Shading"
-msgstr "シェーディング"
-
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/gallery/fields.rs
-msgid "Samples"
-msgstr "サンプル数"
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Next frame"
@@ -1087,11 +1100,6 @@ msgid ""
 "Opens the Add menu where the pointer is: shapes and curves, "
 "added at the 2D cursor."
 msgstr "ポインターの位置に追加メニューを開きます：図形とカーブを2Dカーソルに追加します。"
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/shape.rs
-msgid "Ellipse"
-msgstr "楕円"
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs
@@ -1178,10 +1186,6 @@ msgstr "カーブ"
 #: apps/koebi/src/editors/viewport/add.rs
 msgid "Chooses the Curve tool, to draw a curve by hand."
 msgstr "カーブツールを選び、カーブをフリーハンドで描きます。"
-
-#: apps/koebi/src/editors/viewport/context.rs
-msgid "Path"
-msgstr "パス"
 
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/settings/icons.rs
@@ -1297,19 +1301,6 @@ msgstr "中点"
 #: apps/koebi/src/settings/icons.rs
 msgid "Active"
 msgstr "アクティブ"
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr "移動"
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Rotate"
-msgstr "回転"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/snap_pie.rs
@@ -1711,34 +1702,6 @@ msgstr "ポイントのルーラー"
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
 msgstr "ピクセルのルーラー"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Lock Location"
-msgstr "位置をロック"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Unlock Location"
-msgstr "位置のロックを解除"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Lock Rotation"
-msgstr "回転をロック"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Unlock Rotation"
-msgstr "回転のロックを解除"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Lock Scale"
-msgstr "スケールをロック"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Unlock Scale"
-msgstr "スケールのロックを解除"
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "No active object"
-msgstr "アクティブなオブジェクトがありません"
 
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "Dimensions"
@@ -2398,6 +2361,10 @@ msgid "Where a square moving by the curve lies at equal times"
 msgstr "カーブに沿って動く四角形の、等間隔の時刻ごとの位置"
 
 #: apps/koebi/src/gallery/editor.rs
+msgid "Reset"
+msgstr "リセット"
+
+#: apps/koebi/src/gallery/editor.rs
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Normal vision"
 msgstr "通常の色覚"
@@ -2464,6 +2431,10 @@ msgstr "フィールドをクリックして編集します。Tabで次のフィ
 #: apps/koebi/src/gallery/fields.rs
 msgid "Frequency"
 msgstr "頻度"
+
+#: apps/koebi/src/gallery/fields.rs
+msgid "Samples"
+msgstr "サンプル数"
 
 #: apps/koebi/src/gallery/fields.rs
 msgid "Bar with step buttons"
@@ -2545,6 +2516,10 @@ msgstr "次のモード"
 #: apps/koebi/src/gallery/menus.rs
 msgid "Right-click here for a context menu with submenus"
 msgstr "ここを右クリックすると、サブメニュー付きのコンテキストメニューが開きます"
+
+#: apps/koebi/src/gallery/menus.rs
+msgid "Cube"
+msgstr "立方体"
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Sphere"
@@ -3094,10 +3069,6 @@ msgid ""
 msgstr "選択したオブジェクトを少しずらしてコピーし、それぞれ元のすぐ上に置きます。"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr "グループ化"
-
-#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
 msgstr "選択したオブジェクトを、最も上にあったものの位置で新しいグループにまとめます。"
 
@@ -3231,10 +3202,6 @@ msgid ""
 "Bakes the rotations of the selected objects into what they hold; "
 "they look the same."
 msgstr "選択したオブジェクトの回転を、その中身に焼き込みます。見た目は変わりません。"
-
-#: apps/koebi/src/operations/object/origin.rs
-msgid "Apply Scale"
-msgstr "スケールを適用"
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
@@ -3772,6 +3739,10 @@ msgstr "オン"
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Off"
 msgstr "オフ"
+
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Name"
+msgstr "名前"
 
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Rest here"
@@ -5816,6 +5787,42 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Smooth"
+#~ msgstr "スムーズ"
+
+#~ msgid "Flat"
+#~ msgstr "フラット"
+
+#~ msgid "Auto smooth"
+#~ msgstr "自動スムーズ"
+
+#~ msgid "Notes"
+#~ msgstr "メモ"
+
+#~ msgid "What the object is for"
+#~ msgstr "オブジェクトの用途"
+
+#~ msgid "Apply delta"
+#~ msgstr "差分を適用"
+
+#~ msgid "Delta transform"
+#~ msgstr "差分トランスフォーム"
+
+#~ msgid "Visibility"
+#~ msgstr "表示"
+
+#~ msgid "Show in viewport"
+#~ msgstr "ビューポートに表示"
+
+#~ msgid "Show in renders"
+#~ msgstr "レンダーに表示"
+
+#~ msgid "Selectable"
+#~ msgstr "選択可能"
+
+#~ msgid "Shading"
+#~ msgstr "シェーディング"
 
 #~ msgid ""
 #~ "Deletes the selected objects, with what only they use, and the "

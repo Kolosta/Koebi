@@ -21,6 +21,7 @@ use koebi_doc::{Document, NodeId, ops, transforms};
 use koebi_i18n::nc_;
 
 use super::rows::{Kind, Layout, Row, Rows, Target};
+use crate::editors::objects::ObjectKind;
 
 /// The objects an Outliner keeps by their state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -174,7 +175,7 @@ impl Filter {
                 if !on(page) {
                     return false;
                 }
-                let kind = if row.kind == Kind::Group {
+                let kind = if row.kind == Kind::Object(ObjectKind::Group) {
                     Kinds::GROUPS
                 } else {
                     Kinds::OBJECTS

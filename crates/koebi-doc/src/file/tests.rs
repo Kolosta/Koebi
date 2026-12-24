@@ -87,7 +87,7 @@ pub(super) fn rich() -> Document {
     .expect("settings");
     ops::add_pattern_fill(&mut doc, triangle, circle).expect("a pattern");
     ops::set_blend(&mut doc, circle, BlendMode::Multiply).expect("a blend");
-    ops::set_opacity(&mut doc, circle, 0.5).expect("an opacity");
+    ops::set_entry_opacity(&mut doc, circle, 0.5).expect("an opacity");
     let group = ops::group(&mut doc, &[circle, triangle]).expect("a group");
     let parts = ops::add_collection(&mut doc, "Parts", None).expect("a collection");
     let inner = ops::add_collection(&mut doc, "Inner", Some(parts)).expect("a collection");
