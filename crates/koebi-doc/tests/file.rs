@@ -276,14 +276,41 @@ fn version_5() -> DocumentFile {
     sample
 }
 
+/// The document of the version 6 sample: version 5's, whose objects pass their location,
+/// rotation and scale through, and on its second page a linked duplicate of the square a
+/// Vector node drives, copying its location and rotation (#380).
+fn version_6() -> DocumentFile {
+    let mut sample = version_5();
+    let doc = &mut sample.document;
+    let square = (doc.graph().links())
+        .find(|link| {
+            link.to.index == path_object::LOCATION.index()
+                && transforms::driven(doc.graph(), link.to.node).location
+        })
+        .expect("the square a Vector node drives")
+        .to
+        .node;
+    let copy = ops::duplicate_linked(doc, &[square], Vector::new(0.0, 20.0)).expect("a copy");
+    let copies = ops::Copies {
+        location: true,
+        rotation: true,
+        scale: false,
+    };
+    ops::set_copies(doc, copy[0].copy, copies).expect("copied");
+    doc.reset_history();
+    sample.meta.name = "Version 6".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 5] {
+fn kept() -> [(&'static str, DocumentFile, bool); 6] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
         ("version-3.koebi", version_3(), false),
         ("version-4.koebi", version_4(), false),
-        ("version-5.koebi", version_5(), true),
+        ("version-5.koebi", version_5(), false),
+        ("version-6.koebi", version_6(), true),
     ]
 }
 

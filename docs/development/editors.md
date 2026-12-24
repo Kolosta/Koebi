@@ -232,7 +232,8 @@ its panels' folds, its scroll position and its menus. With no active object, it 
   Rotation* and *Copy Scale*: each links the instance's part from the source's, as it resolves
   (the objects' location, rotation and scale pass through), so that Transform shows it driven.
   Unchecked, the part keeps the value it took and the instance stays where it lies. *Make
-  Single* makes it an object of its own, as the Outliner's menu does.
+  Single* makes it an object of its own, as the Outliner's menu does; what it copied keeps the
+  value it took.
 - **Compositing** shows the object's eye, its own opacity (what it draws, clips and masks takes
   before its stack blends it, apart from its stack entry's opacity), its blend mode in its stack
   (dimmed when it lies in none) and, for a group, *Clip to First Child*.

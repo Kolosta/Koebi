@@ -9,12 +9,13 @@
 //!   the viewports' transforms hold it. Unchecked, the part keeps the value it took, and the
 //!   instance stays where it lies.
 //! - **Make Single** makes it an object of its own ([`ops::make_single`]), as the Outliner's
-//!   menu does: the panel gives way to the path object's.
+//!   menu does; what it copied keeps the value it took. The panel gives way to the path
+//!   object's.
 //! - **Each change is one undo step.** While a gesture runs, the controls wait.
 
 use koebi_core::Rect;
+use koebi_doc::NodeId;
 use koebi_doc::ops::{self, Copies};
-use koebi_doc::{NodeId, Selection};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{Align, Button, Checkbox, Ui, WidgetId};
 
@@ -85,7 +86,9 @@ pub(super) fn instance(
         at,
     );
     if selects {
-        let mut selection = Selection::default();
+        // As the Outliner's Select Original: the active page stays.
+        let mut selection = editing.session.selection().clone();
+        selection.clear();
         selection.select(source);
         if let Err(error) = editing.session.select(editing.owner, selection) {
             koebi_core::warn!("the Properties editor could not select the source: {error:?}");

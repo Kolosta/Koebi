@@ -1832,11 +1832,20 @@ struct Reads {
     world: bool,
 }
 
-/// What output `output` of `node` reads: all its node's inputs, except for objects, whose world
-/// transform reads only their placement (a group's layer would read its members, which read
-/// its world), and whose own layers and geometry read what they use.
+/// What output `output` of `node` reads: all its node's inputs, except for a pass-through
+/// output, which reads its input, and objects, whose world transform reads only their
+/// placement (a group's layer would read its members, which read its world), and whose own
+/// layers and geometry read what they use.
 fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
     let graph = context.doc.graph();
+    if let Some(KindRef::Static(kind)) = graph.node(node).map(crate::Node::kind)
+        && let Some(input) = kind.passed_through(output)
+    {
+        return Reads {
+            inputs: vec![input],
+            world: false,
+        };
+    }
     let count = graph.node(node).map_or(0, |n| n.kind().input_count());
     let all = Reads {
         inputs: (0..count).collect(),
@@ -1852,6 +1861,7 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
         sockets.parent,
     ];
     let is_group = transforms::is_kind(graph, node, group_object::KIND.id);
+    let is_path = transforms::is_kind(graph, node, path_object::KIND.id);
     if output == sockets.world {
         Reads {
             inputs: placement,
@@ -1870,11 +1880,13 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
         }
     } else if output == sockets.layer || output == SHOWN {
         Reads { world: true, ..all }
-    } else if output == path_object::LOCAL_LAYER.index() && holds(context, node, sockets) {
+    } else if is_path && output == path_object::LOCAL_LAYER.index() && holds(context, node, sockets)
+    {
         // Gathered in the world, then brought back.
         Reads { world: true, ..all }
-    } else if output == path_object::LOCAL_LAYER.index()
-        || output == path_object::LOCAL_GEOMETRY.index()
+    } else if is_path
+        && (output == path_object::LOCAL_LAYER.index()
+            || output == path_object::LOCAL_GEOMETRY.index())
     {
         Reads {
             inputs: vec![path_object::GEOMETRY.index(), path_object::PAINTS.index()],

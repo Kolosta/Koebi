@@ -28,6 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::{Affine, Point, Vector};
 
+use super::instances::instance_output;
 use super::{
     Document, Edit, Held, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, add,
     edit_collection, held, instance_object, is_kind, link, link_as, mask_object, masks, merge,
@@ -681,17 +682,8 @@ fn links_into<'a>(
 
 /// The input of an instance that is input `index` of a path object: both have the same ones
 /// after their own.
-const fn instance_input(index: usize) -> usize {
+pub(super) const fn instance_input(index: usize) -> usize {
     index - path_object::LOCATION.index() + instance_object::LOCATION.index()
-}
-
-/// The output of an instance that gives what output `index` of a path object gives, when it
-/// is a part of its placement passed through.
-fn instance_output(index: usize) -> Option<usize> {
-    path_object::KIND
-        .passed_through(index)
-        .filter(|&input| input >= path_object::LOCATION.index())
-        .and_then(|input| instance_object::KIND.pass_through_of(instance_input(input)))
 }
 
 /// `node`, or an instance placed as it is when it is a path object.

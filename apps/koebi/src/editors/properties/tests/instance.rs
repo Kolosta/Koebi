@@ -36,13 +36,20 @@ fn the_instance_panel_shows_for_an_instance_only() {
 }
 
 #[test]
-fn a_click_on_the_source_selects_it_alone() {
-    let (document, square, _) = instanced();
+fn a_click_on_the_source_selects_it_alone_the_active_page_kept() {
+    let (mut document, square, _) = instanced();
+    let page = ops::add_page(&mut document).unwrap().page;
     let mut harness = Harness::new(document);
+    harness
+        .session
+        .activate_page(Owner(99), page)
+        .expect("no gesture runs");
+    harness.frame();
     harness.click(instance(instance_ids::SOURCE));
     let selection = harness.document().selection();
     assert_eq!(selection.active(), Some(square));
     assert_eq!(selection.objects(), [square]);
+    assert_eq!(selection.page(), Some(page));
 }
 
 #[test]

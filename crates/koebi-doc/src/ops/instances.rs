@@ -3,8 +3,9 @@
 //! ([`copies`]), and an instance made an object of its own ([`make_single`]).
 //!
 //! - **Copied**, an instance's location, rotation or scale is its source's as it resolves: a
-//!   link from the source's own (its pass-through output) into the instance's. No longer
-//!   copied, the part keeps the value it took, and the instance stays where it lies.
+//!   valid link from the source's own (its pass-through output) into the instance's. No longer
+//!   copied, or made single, the part keeps the value it took, and the object stays where it
+//!   lies.
 //!
 //! - **Made single**, an instance becomes the path object it showed, drawing its own copy of
 //!   its source's geometry and paints, what it clips and its masks (those objects copied too,
@@ -21,7 +22,9 @@
 
 use std::collections::BTreeMap;
 
-use super::copies::{comes_along, copy_of, draws, ids_in_order, incoming, is_path, upstream};
+use super::copies::{
+    comes_along, copy_of, draws, ids_in_order, incoming, instance_input, is_path, upstream,
+};
 use super::set_input;
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, edit_collection,
@@ -29,9 +32,9 @@ use super::{
 };
 use crate::collection::CollectionId;
 use crate::edit::PlacedLink;
-use crate::graph::{Graph, KindRef, Link, Node};
+use crate::graph::{Graph, KindRef, Link, LinkStatus, Node};
 use crate::transforms;
-use crate::value::SocketValue;
+use crate::value::{SocketValue, Value};
 
 /// The object instance `instance` shows, its source; `None` when it is no instance or shows no
 /// object.
@@ -69,15 +72,17 @@ pub struct Copies {
     pub scale: bool,
 }
 
-/// The parts of its placement `instance` copies of its source's: those linked from the
-/// source's own. None for what is no instance of an object.
+/// The parts of its placement `instance` copies of its source's: those a valid link from the
+/// source's own drives. None for what is no instance of an object.
 pub fn copies(doc: &Document, instance: NodeId) -> Copies {
     let graph = doc.graph();
+    let statuses = graph.statuses();
     let linked = |(input, from): (usize, SocketRef)| {
         let into = graph.links_into(SocketRef::new(instance, input));
-        into.iter()
-            .filter_map(|&id| graph.link_of(id))
-            .any(|link| link.from == from)
+        into.iter().any(|id| {
+            matches!(statuses.get(id), Some(LinkStatus::Valid(_)))
+                && graph.link_of(*id).is_some_and(|link| link.from == from)
+        })
     };
     match source_of(doc, instance).and_then(|source| copied_from(graph, instance, source)) {
         Some([location, rotation, scale]) => Copies {
@@ -92,10 +97,12 @@ pub fn copies(doc: &Document, instance: NodeId) -> Copies {
 /// Sets the parts of its placement `instance` copies of its source's, as one step. A part
 /// copied now is linked from the source's own, in place of what drove it; one no longer
 /// copied is unlinked and keeps the value it took, so that the instance stays where it lies.
+/// A link from the source kept invalid in a loop copies nothing: it is left as it is.
 ///
 /// # Errors
 ///
-/// When `instance` is no instance of an object, or an edit fails.
+/// When `instance` is no instance of an object, when a part copied now would close a loop
+/// (nothing then changes), or when an edit fails.
 pub fn set_copies(doc: &mut Document, instance: NodeId, copies: Copies) -> Result<(), OpError> {
     let graph = doc.graph();
     if !is_kind(graph, instance, instance_object::KIND.id) {
@@ -120,7 +127,13 @@ pub fn set_copies(doc: &mut Document, instance: NodeId, copies: Copies) -> Resul
         for (((input, from), value), (on, was)) in parts.into_iter().zip(values).zip(changes) {
             let to = SocketRef::new(instance, input);
             if on && !was {
-                doc.link(from, to)?;
+                let link = doc.link(from, to)?;
+                if !matches!(
+                    doc.graph().statuses().get(&link),
+                    Some(LinkStatus::Valid(_))
+                ) {
+                    return Err(OpError::Customized("copying would close a loop"));
+                }
             } else if was && !on {
                 for id in doc.graph().links_into(to).to_vec() {
                     doc.apply(Edit::Unlink(id))?;
@@ -130,6 +143,35 @@ pub fn set_copies(doc: &mut Document, instance: NodeId, copies: Copies) -> Resul
         }
         Ok(())
     })
+}
+
+/// The inputs of the parts `instance` copies of its source's, each with the value it takes.
+fn copied_values(doc: &Document, instance: NodeId) -> Vec<(usize, Value)> {
+    let graph = doc.graph();
+    let copies = copies(doc, instance);
+    let (Some(local), Some(sockets)) = (
+        transforms::local(graph, instance),
+        placement(graph, instance),
+    ) else {
+        return Vec::new();
+    };
+    [
+        (
+            copies.location,
+            sockets.location,
+            local.location.into_value(),
+        ),
+        (
+            copies.rotation,
+            sockets.rotation,
+            local.rotation.into_value(),
+        ),
+        (copies.scale, sockets.scale, local.scale.into_value()),
+    ]
+    .into_iter()
+    .filter(|&(copied, _, _)| copied)
+    .map(|(_, input, value)| (input, value))
+    .collect()
 }
 
 /// The location, rotation and scale inputs of `instance`, each with the output of `source`
@@ -160,8 +202,9 @@ pub fn can_make_single(doc: &Document, instance: NodeId) -> bool {
 /// drawing its own copy of its source's geometry and paints, what it clips and its masks, the
 /// objects there entering their originals' collections. It stays the object it was: its
 /// id, its name, its place, its links (its stack and its entry there, its parent, its
-/// children), so its collections and the selection. What the copies take of other nodes they
-/// still take of them; what they took of the instance, they take of the same output of it.
+/// children), so its collections and the selection. What it copied of its source's placement
+/// ([`copies`]) keeps the value it took. What the copies take of other nodes they still take
+/// of them; what they took of the instance, they take of the same output of it.
 ///
 /// # Errors
 ///
@@ -181,10 +224,22 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         path_object::KIND,
         shared.map(|index| (index, path_input(index))),
     );
-    // Its links as the path object's, but the one from its source.
+    // What it copied of its source keeps the value it took, as the path object's own.
+    let copied: Vec<(usize, Value)> = copied_values(doc, instance)
+        .into_iter()
+        .map(|(input, value)| (path_input(input), value))
+        .collect();
+    let copying = |link: &Link| {
+        link.to.node == instance
+            && copied
+                .iter()
+                .any(|&(input, _)| path_input(link.to.index) == input)
+    };
+    // Its links as the path object's, but the one from its source and those copying it.
     let mut links: Vec<PlacedLink> = graph
         .links_of(instance)
         .filter(|link| link.to != SocketRef::new(instance, instance_object::SOURCE.index()))
+        .filter(|link| !copying(link))
         .map(|link| {
             let mut placed = *link;
             if placed.to.node == instance {
@@ -240,6 +295,9 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
             node: Box::new(single),
             links,
         })?;
+        for (input, value) in copied {
+            set_input(doc, instance, input, value)?;
+        }
         let mut copies = BTreeMap::from([(source, instance)]);
         for node in &nodes {
             let copy = doc.graph_mut().copy_node(node);
@@ -292,6 +350,15 @@ fn single_source(graph: &Graph, instance: NodeId) -> Option<NodeId> {
 /// after their own.
 const fn path_input(index: usize) -> usize {
     index - instance_object::LOCATION.index() + path_object::LOCATION.index()
+}
+
+/// The output of an instance that gives what output `index` of a path object gives, when it
+/// is a part of its placement passed through: the inverse of [`path_output`].
+pub(super) fn instance_output(index: usize) -> Option<usize> {
+    path_object::KIND
+        .passed_through(index)
+        .filter(|&input| input >= path_object::LOCATION.index())
+        .and_then(|input| instance_object::KIND.pass_through_of(instance_input(input)))
 }
 
 /// The output of a path object that gives what output `index` of an instance gives: its layer,
