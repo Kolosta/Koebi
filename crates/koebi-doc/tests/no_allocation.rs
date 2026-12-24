@@ -84,6 +84,43 @@ fn previews_asked_for_again_allocate_nothing() {
     assert_eq!(count, 0, "asking again allocated {count} times");
 }
 
+#[test]
+fn vignettes_asked_for_on_an_unchanged_graph_allocate_nothing() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let square = Shape::Rectangle(Vector::new(20.0, 20.0));
+    let object = ops::add_shape(&mut doc, page.stack, square).expect("a shape");
+    let motif = Shape::Rectangle(Vector::new(2.0, 2.0));
+    let motif = ops::add_shape(&mut doc, page.stack, motif).expect("a motif");
+    ops::add_stroke(&mut doc, object).expect("a stroke");
+    ops::add_instanced_fill(&mut doc, object).expect("an instanced fill");
+    ops::add_pattern_fill(&mut doc, object, motif).expect("a pattern fill");
+    let paints: Vec<_> = ops::paints(&doc, object).collect();
+    ops::set_muted(&mut doc, paints[1], true).expect("a stroke mutes");
+    let mut evaluator = Evaluator::new();
+    evaluator.programs(&doc);
+    let revisions: Vec<_> = {
+        let mut previewer = evaluator.previewer(&doc);
+        paints
+            .iter()
+            .map(|&paint| previewer.vignette(paint).map(|p| p.revision()))
+            .collect()
+    };
+    assert!(revisions.iter().all(Option::is_some));
+    // The Properties editor's rails ask for theirs every frame.
+    let (count, same) = koebi_testkit::allocations(|| {
+        (0..100).all(|_| {
+            evaluator.programs(&doc);
+            let mut previewer = evaluator.previewer(&doc);
+            paints.iter().zip(&revisions).all(|(&paint, revision)| {
+                previewer.vignette(paint).map(|p| p.revision()) == *revision
+            })
+        })
+    });
+    assert!(same);
+    assert_eq!(count, 0, "asking again allocated {count} times");
+}
+
 /// Issue #336: an object's parent and world transform took the links' statuses from scratch,
 /// a set and a walk per link, at each level of its chain.
 #[test]

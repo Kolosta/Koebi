@@ -1,20 +1,22 @@
-//! Previews of objects for the rows that show them (an Outliner's Layers mode): each row in
-//! sight asks for its object's while the interface is built ([`Previews::show`]), the window's
-//! document gives the programs of those asked for ([`Previews::programs`]), and the window's
-//! GPU draws those that changed into cells of one atlas, one image of its renderer
-//! ([`PreviewAtlas`]).
+//! Previews of objects and vignettes of paints for the rows that show them (an Outliner's
+//! Layers mode, a Properties editor's rails): each row in sight asks for its node's while the
+//! interface is built ([`Previews::show`]), the window's document gives the programs of those
+//! asked for ([`Previews::programs`]), and the window's GPU draws those that changed into cells
+//! of one atlas, one image of its renderer ([`PreviewAtlas`]).
 //!
 //! - **Only what changed is drawn:** a cell keeps the revision of the program it shows, and a
 //!   steady frame draws nothing. A row seen for the first time shows its icon until the frame
 //!   after its cell is drawn.
 //! - **Only the rows in sight:** a preview no row asked for in a frame gives back its cell.
-//! - **One atlas, one draw:** every cell is the size the rows ask for, the same in a window:
-//!   the first size asked in a frame. An atlas too small for the cells asked for is made anew,
-//!   larger, and they are drawn into it while the frame still shows the old one, given back
-//!   the frame after.
-//! - **Drawn apart, then copied:** the canvas draws a preview into a target of a cell's size,
-//!   fitting the bounds of what its object draws a pixel inside each side, and the target is
-//!   copied into the preview's cell. A new atlas is cleared first.
+//! - **One atlas, one draw:** its cells are as wide and as tall as the largest preview rows ask
+//!   for, and each preview lies in its cell's top left corner at the size its rows ask for:
+//!   rows of several heights in a window share the atlas, a node shown at two sizes having a
+//!   cell for each. An atlas too small for the cells asked for, or whose cells are no longer
+//!   the largest size asked for, is made anew, and they are drawn into it while the frame
+//!   still shows the old one, given back the frame after.
+//! - **Drawn apart, then copied:** the canvas draws a preview into a target of its size, one
+//!   for each size asked for, fitting the bounds of what its node draws a pixel inside each
+//!   side, and the target is copied into the preview's cell. A new atlas is cleared first.
 //! - **Never fatal:** a preview that cannot be drawn, or an atlas that cannot be made, is
 //!   logged and leaves its rows their icons; neither is tried again until what it shows, or
 //!   the atlas asked for, changes.
@@ -42,17 +44,20 @@ const MIN_CELLS: u32 = 16;
 /// each. Its storage stays.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Previews {
-    /// The size of every cell, in physical pixels: the last a row asked for.
+    /// The size of every cell of the atlas, in physical pixels: the widest and tallest
+    /// preview rows asked for.
     extent: Extent,
     cells: Vec<Cell>,
     /// How the atlas lays out its cells, once the GPU made it.
     atlas: Option<Layout>,
 }
 
-/// One object's preview.
+/// One node's preview at one size: an object's, or a paint's vignette.
 #[derive(Clone, Debug)]
 struct Cell {
-    object: NodeId,
+    node: NodeId,
+    /// The size its rows ask for, in physical pixels.
+    extent: Extent,
     /// Its place in the atlas.
     slot: u32,
     /// Whether a row asked for it this frame.
@@ -113,19 +118,25 @@ impl Layout {
         ]
     }
 
-    /// `slot`'s part of the atlas, in its normalized coordinates.
+    /// Whether its cells have room for a preview of `extent`.
+    const fn holds(self, extent: Extent) -> bool {
+        extent.width <= self.cell.width && extent.height <= self.cell.height
+    }
+
+    /// The part of the atlas a preview of `extent` in `slot` shows, in its normalized
+    /// coordinates: its cell's top left corner.
     #[allow(
         clippy::cast_precision_loss,
         reason = "texels of an atlas, at most 4096"
     )]
-    fn uv(self, slot: u32) -> Rect {
+    fn uv(self, slot: u32, shown: Extent) -> Rect {
         let extent = self.extent();
         let [x, y] = self.origin(slot);
         let size = [extent.width as f32, extent.height as f32];
         let min = Vec2::new(x as f32 / size[0], y as f32 / size[1]);
         let max = Vec2::new(
-            (x + self.cell.width) as f32 / size[0],
-            (y + self.cell.height) as f32 / size[1],
+            (x + shown.width) as f32 / size[0],
+            (y + shown.height) as f32 / size[1],
         );
         Rect::from_min_max(min, max)
     }
@@ -139,26 +150,24 @@ impl Previews {
         }
     }
 
-    /// Asks for `object`'s preview, `extent` physical pixels; returns the image showing it,
-    /// once drawn. Rows of another size than the last ones' have every preview drawn again,
-    /// but for another size than the first asked in the frame: those rows get none.
-    pub(crate) fn show(&mut self, object: NodeId, extent: Extent) -> Option<ItemPreview> {
+    /// Asks for `node`'s preview, `extent` physical pixels; returns the image showing it,
+    /// once drawn. A node asked for at another size has a cell of its own at that size, drawn
+    /// before it shows.
+    pub(crate) fn show(&mut self, node: NodeId, extent: Extent) -> Option<ItemPreview> {
         if extent.is_empty() || extent.width > MAX_CELL || extent.height > MAX_CELL {
             return None;
         }
-        if extent != self.extent {
-            if self.any_wanted() {
-                return None;
-            }
-            self.extent = extent;
-            self.cells.iter_mut().for_each(Cell::forget);
-        }
-        let at = if let Some(at) = self.cells.iter().position(|cell| cell.object == object) {
+        let at = if let Some(at) = self
+            .cells
+            .iter()
+            .position(|cell| cell.node == node && cell.extent == extent)
+        {
             at
         } else {
             let slot = self.free_slot();
             self.cells.push(Cell {
-                object,
+                node,
+                extent,
                 slot,
                 wanted: false,
                 program: None,
@@ -174,10 +183,20 @@ impl Previews {
         }
         let layout = self
             .atlas
-            .filter(|layout| layout.cell == extent && cell.slot < layout.capacity())?;
+            .filter(|layout| layout.holds(extent) && cell.slot < layout.capacity())?;
         Some(ItemPreview {
             image: layout.image,
-            uv: layout.uv(cell.slot),
+            uv: layout.uv(cell.slot, extent),
+        })
+    }
+
+    /// The widest and tallest of the previews kept.
+    fn largest(&self) -> Extent {
+        self.cells.iter().fold(Extent::new(0, 0), |largest, cell| {
+            Extent::new(
+                largest.width.max(cell.extent.width),
+                largest.height.max(cell.extent.height),
+            )
         })
     }
 
@@ -190,6 +209,7 @@ impl Previews {
     /// there: what the tests of the rows showing them see without a GPU.
     #[cfg(test)]
     pub(crate) fn pretend_drawn(&mut self, image: ImageId) {
+        self.extent = self.largest();
         let needed = u32::try_from(self.cells.len()).unwrap_or(u32::MAX);
         let (columns, rows) = Layout::holding(needed, self.extent);
         self.atlas = Some(Layout {
@@ -204,21 +224,30 @@ impl Previews {
         }
     }
 
-    /// The objects whose previews rows asked for this frame, first asked first.
+    /// The program the cells of `node` show this frame, as [`Self::programs`] gave it.
+    #[cfg(test)]
+    pub(crate) fn program_of(&self, node: NodeId) -> Option<&Program> {
+        let cell = self.cells.iter().find(|cell| cell.node == node)?;
+        cell.program.as_deref()
+    }
+
+    /// The nodes whose previews rows asked for this frame, first asked first.
     #[cfg(test)]
     pub(crate) fn asked(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.cells
             .iter()
             .filter(|cell| cell.wanted)
-            .map(|cell| cell.object)
+            .map(|cell| cell.node)
     }
 
     /// Forgets the previews no row asked for this frame, and sets what the others show:
-    /// `program` gives an object's (`koebi_doc::eval::Evaluator::preview`).
+    /// `program` gives a node's (`koebi_doc::eval::Previewer`: an object's preview, a
+    /// paint's vignette), once for each of its sizes.
     pub(crate) fn programs(&mut self, mut program: impl FnMut(NodeId) -> Option<Arc<Program>>) {
         self.cells.retain(|cell| cell.wanted);
+        self.extent = self.largest();
         for cell in &mut self.cells {
-            cell.program = program(cell.object);
+            cell.program = program(cell.node);
         }
     }
 
@@ -233,11 +262,12 @@ impl Previews {
 }
 
 /// The atlas a window's previews are drawn into, shown as one image of its renderer, and the
-/// target each is drawn in first.
+/// targets each is drawn in first.
 pub(crate) struct PreviewAtlas {
     atlas: Option<Texture>,
-    /// A target of a cell's size: each preview is drawn there, then copied into its cell.
-    target: Option<ViewTarget>,
+    /// A target of each size asked for: each preview is drawn in the one of its size, then
+    /// copied into its cell.
+    targets: Vec<ViewTarget>,
     /// The images of atlases replaced last frame, which that frame still showed.
     retired: Vec<ImageId>,
     /// The atlas that could not be made, by its cell, columns and rows: not tried again.
@@ -258,7 +288,7 @@ impl PreviewAtlas {
     pub(crate) const fn new() -> Self {
         Self {
             atlas: None,
-            target: None,
+            targets: Vec::new(),
             retired: Vec::new(),
             refused: None,
         }
@@ -291,13 +321,21 @@ impl PreviewAtlas {
             renderer.remove_image(image);
         }
         let cell = previews.extent;
+        // Cells of another size than the atlas's are all drawn again, into a new one: from the
+        // first place on, without the holes the cells they replace left.
+        if !cell.is_empty() && previews.atlas.is_none_or(|layout| layout.cell != cell) {
+            for (slot, shown) in (0..).zip(&mut previews.cells) {
+                shown.slot = slot;
+                shown.forget();
+            }
+        }
         let needed = previews.cells.iter().map(|cell| cell.slot + 1).max();
         let Some(needed) = needed.filter(|_| !cell.is_empty()) else {
             if let Some(layout) = previews.atlas.take() {
                 renderer.remove_image(layout.image);
             }
             self.atlas = None;
-            self.target = None;
+            self.targets.clear();
             return false;
         };
         let (columns, rows) = Layout::holding(needed, cell);
@@ -316,9 +354,7 @@ impl PreviewAtlas {
             self.refused = Some(asked);
             return false;
         }
-        let (Some(atlas), Some(target), Some(layout)) =
-            (self.atlas.as_ref(), self.target.as_mut(), previews.atlas)
-        else {
+        let (Some(atlas), Some(layout)) = (self.atlas.as_ref(), previews.atlas) else {
             return false;
         };
         // Those with nothing to fit are done with, without the GPU.
@@ -329,7 +365,11 @@ impl PreviewAtlas {
         let mut changed = false;
         for shown in &mut previews.cells {
             let program = shown.program.as_ref();
-            if stale(shown) && program.and_then(|p| fit(p.bounds(), cell)).is_none() {
+            if stale(shown)
+                && program
+                    .and_then(|p| fit(p.bounds(), shown.extent))
+                    .is_none()
+            {
                 shown.drawn = program.map(|p| p.revision());
                 changed |= shown.pictured;
                 shown.pictured = false;
@@ -347,7 +387,7 @@ impl PreviewAtlas {
         let drawn = draw(
             encoder,
             canvas,
-            target,
+            &mut self.targets,
             atlas,
             layout,
             &mut previews.cells,
@@ -358,16 +398,16 @@ impl PreviewAtlas {
         encoder.texture_barrier(atlas, TextureState::TransferDst, TextureState::ShaderRead);
         if let Err(error) = drawn {
             koebi_core::warn!("cannot draw a preview: {error}");
-            // In whatever state the failure left it: made anew. Its row shows its icon.
-            self.target = None;
+            // In whatever state the failure left them: made anew. Its row shows its icon.
+            self.targets.clear();
             changed = true;
         }
         changed
     }
 
-    /// Makes the target of `asked`'s cells if it has none of their size, and, when `fresh`,
-    /// the atlas of `asked`: shown once both exist, the one it replaces given back the next
-    /// frame.
+    /// Makes a target of each size `previews` asks for that has none, giving back those of
+    /// sizes no longer asked for, and, when `fresh`, the atlas of `asked`: shown once it
+    /// exists, the one it replaces given back the next frame.
     fn make(
         &mut self,
         device: &Device,
@@ -376,13 +416,17 @@ impl PreviewAtlas {
         (cell, columns, rows): (Extent, u32, u32),
         fresh: bool,
     ) -> koebi_gpu::Result<()> {
-        if self
-            .target
-            .as_ref()
-            .is_none_or(|target| target.extent() != cell)
-        {
-            self.target = None;
-            self.target = Some(ViewTarget::new(device, cell)?);
+        let cells = &previews.cells;
+        self.targets
+            .retain(|target| cells.iter().any(|cell| cell.extent == target.extent()));
+        for shown in cells {
+            if !self
+                .targets
+                .iter()
+                .any(|target| target.extent() == shown.extent)
+            {
+                self.targets.push(ViewTarget::new(device, shown.extent)?);
+            }
         }
         if !fresh {
             return Ok(());
@@ -414,8 +458,9 @@ impl PreviewAtlas {
 }
 
 /// Draws the stale cells of `cells` into `atlas`, in [`TextureState::TransferDst`], cleared
-/// first when `fresh`; `changed` is set when a cell without a picture gets one. A cell is done
-/// with for its revision before it is drawn: one that fails is not drawn again.
+/// first when `fresh`, each through the target of its size in `targets`; `changed` is set when
+/// a cell without a picture gets one. A cell is done with for its revision before it is
+/// drawn: one that fails is not drawn again.
 #[allow(
     clippy::too_many_arguments,
     reason = "the parts of a frame's recording that one pass of previews reads"
@@ -423,7 +468,7 @@ impl PreviewAtlas {
 fn draw(
     encoder: &mut CommandEncoder<'_>,
     canvas: &mut Canvas,
-    target: &mut ViewTarget,
+    targets: &mut [ViewTarget],
     atlas: &Texture,
     layout: Layout,
     cells: &mut [Cell],
@@ -440,12 +485,21 @@ fn draw(
         let Some(program) = shown.program.as_deref() else {
             continue;
         };
-        let Some(view) = fit(program.bounds(), layout.cell) else {
+        let Some(view) = fit(program.bounds(), shown.extent) else {
             continue;
         };
         if shown.drawn == Some(program.revision()) {
             continue;
         }
+        // Made for every size asked for; without one, done with: its row shows its icon.
+        let Some(target) = targets
+            .iter_mut()
+            .find(|target| target.extent() == shown.extent)
+        else {
+            shown.drawn = Some(program.revision());
+            shown.pictured = false;
+            continue;
+        };
         let pictured = shown.pictured;
         shown.drawn = Some(program.revision());
         shown.pictured = false;
@@ -457,7 +511,7 @@ fn draw(
         encoder.copy_texture_region_to_texture(
             texture,
             atlas,
-            TextureRegion::whole(layout.cell),
+            TextureRegion::whole(shown.extent),
             layout.origin(shown.slot),
         )?;
         encoder.texture_barrier(texture, TextureState::TransferSrc, TextureState::ShaderRead);

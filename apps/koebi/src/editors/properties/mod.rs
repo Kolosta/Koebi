@@ -50,6 +50,7 @@ use super::fields::Edits;
 use super::inputs;
 use super::objects::ObjectKind;
 use super::placement::{Editing, Lengths};
+use crate::canvas::Previews;
 
 /// The owner of the gestures a Properties editor runs for `editor`: its fields' drags.
 pub(crate) fn owner(editor: EditorId) -> Owner {
@@ -66,6 +67,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) window: Rect,
     /// The rows of its rails, the window's, kept from frame to frame for their allocation.
     pub(crate) items: &'a mut Vec<ListItem<'static>>,
+    /// The previews the window's rows ask for: its rails' vignettes.
+    pub(crate) previews: &'a mut Previews,
 }
 
 /// The ids of the parts of a Properties editor, under its own.
@@ -351,6 +354,7 @@ pub(crate) fn show(
         session,
         window,
         items,
+        previews,
     } = shown;
     let owner = owner(editor);
     view.edits.begin_frame(session, owner);
@@ -474,7 +478,11 @@ pub(crate) fn show(
                             (order, None),
                         ],
                         rails,
-                        drawn: paint::Drawn { style, items },
+                        drawn: paint::Drawn {
+                            style,
+                            items,
+                            previews,
+                        },
                     };
                     tab.show(ui, (id, window), &mut stack, &mut editing, active.0);
                 }

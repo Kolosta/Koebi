@@ -71,9 +71,12 @@ built again only when the document changes (its revision):
   gives each its program (`Evaluator::previewer`, once a frame for them all: a page of its own
   over a transparent background, kept while what it draws does not change), and the window's
   GPU draws those that changed into cells of one atlas, one image of its renderer: drawn by the
-  canvas into a target of a cell's size, then copied into the cell. A steady frame draws
-  nothing and allocates nothing; a row seen for the first time shows its icon until the frame
-  after its cell is drawn. An atlas too small is made anew, for the next power of two of the
+  canvas into a target of its size, then copied into its cell's top left corner. Rows of
+  several heights share the atlas (the Properties editor's rails ask for smaller vignettes):
+  its cells are as large as the largest preview asked for, and a node shown at two sizes has a
+  cell for each. A steady frame draws nothing and allocates nothing; a row seen for the first
+  time shows its icon until the frame after its cell is drawn. An atlas too small, or whose
+  cells are no longer the largest asked for, is made anew, for the next power of two of the
   cells asked for, while the frame shows the old one, given back the frame after; no row asking
   for one gives it back. A preview that cannot be drawn is logged, and its row keeps its icon.
 - **What objects hold** lists under them, before their children: an instance's linked data
@@ -242,9 +245,16 @@ menus. With no active object, it says so.
   before its stack blends it, apart from its stack entry's opacity), its blend mode in its stack
   (dimmed when it lies in none) and, for a group, *Clip to First Child*.
 - **Fills** and **Strokes**, in the Paint tab, list the object's fills (solid, pattern,
-  instanced) and strokes top first, as they paint: each by its color, or its kind's icon, and
-  its kind's name, as the Outliner's paint rows. A click chooses one; beside the rail, *+* adds
-  one on top, chosen, and *−* removes the one chosen. A drag moves a paint among its kind, the
+  instanced) and strokes top first, as they paint: each by its vignette and its kind's name,
+  on rows taller than a list's (`properties.paint.row-height`). A vignette
+  (`Previewer::vignette`, drawn as the Outliner's previews are) shows what the paint paints on
+  a swatch of its own, a muted one included: a fill on a square; a pattern, or a grid of
+  instances, one cell of its lattice around a motif small beside its spacing, else two by two,
+  every motif whole; scattered instances on a square their distances or their count size; a
+  stroke along an S curve six of its widths long, so that every stroke shows as thick. The
+  row shows its kind's icon, as the Outliner's paint rows, until the GPU drew it. A click
+  chooses one; beside the rail, a gap away (`properties.paint.rail.gap`), *+* adds one on top,
+  chosen, and *−*, a gap below it (`properties.paint.buttons.gap`), removes the one chosen. A drag moves a paint among its kind, the
   other kind keeping its places ([`ops::order_paints`](../../crates/koebi-doc/src/ops.rs)).
   The eye at a row's end mutes the paint or paints it again
   ([ADR 0034](../adr/0034-muted-nodes.md)): a muted paint's row is struck through and dimmed.

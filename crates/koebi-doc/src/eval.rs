@@ -25,6 +25,8 @@
 //! - **Visibility:** an object hidden by itself or by a collection draws nothing.
 //! - **Previews** ([`Evaluator::preview`]): what one object draws, as a program of its own over
 //!   a transparent page that fits it, kept as pages' are. One hidden shows what it would draw.
+//! - **Vignettes** ([`Previewer::vignette`]): what one paint paints on a swatch of its own, as
+//!   a program kept as previews are. One muted shows what it would paint.
 //! - **Strokes in pixels** ([`StrokeUnits::Viewport`]) are not outlined here: their step,
 //!   [`ViewStroke`], carries the geometry placed in the world and the style in pixels, and the
 //!   canvas outlines it for each view's zoom.
@@ -38,23 +40,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use koebi_core::LinearRgba;
 use koebi_geom::{
-    Affine, Anchor, Cap, Contours, FillRule, Join, Path, Point, Rect, Spline, StrokeOffset,
-    StrokeStyle, Subpath, Transform, Vector,
+    Affine, Anchor, Cap, Contours, FillRule, Join, Path, Point, Rect, Spline, StrokeStyle, Subpath,
+    Transform, Vector,
 };
 
 use crate::document::Document;
 use crate::graph::{KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
-use crate::instanced::{InstancedRecipe, InstancedSettings, Layout};
+use crate::instanced::InstancedRecipe;
 use crate::kinds::{
-    blend, coverage, document, ellipse, fill, group_object, instance_object, instanced_fill,
-    layer_coverage, mask, merge, page, path_data, path_object, pattern_fill, polygon, rectangle,
-    stroke, transform, transform_geometry,
+    blend, coverage, document, ellipse, group_object, instance_object, layer_coverage, mask, merge,
+    page, path_data, path_object, polygon, rectangle, transform, transform_geometry,
 };
 use crate::transforms::{self, Placement};
-use crate::value::{
-    BlendMode, InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketValue, StrokeAlign,
-    StrokeCap, StrokeJoin, StrokeUnits, Value,
-};
+use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUnits, Value};
+
+mod paints;
+mod vignettes;
 
 /// A filled outline in world coordinates, with its solid paint.
 #[derive(Clone, Debug, PartialEq)]
@@ -369,14 +370,20 @@ pub struct Program {
 /// The next program's revision: revisions are unique in the process.
 static REVISIONS: AtomicU64 = AtomicU64::new(1);
 
-/// The outputs a node's caches may hold: its declared ones, its pass-through ones, and
-/// [`SHOWN`].
+/// The outputs a node's caches may hold: its declared ones, its pass-through ones,
+/// [`UNMUTED`] and [`SHOWN`].
 const OUTPUTS: usize = 64;
 
 /// An object's layer as it draws when shown, whatever its eye and its collections say: what
 /// its preview shows. An output without a socket, past those of every object kind, so that the
 /// caches keep it as they keep the others; only objects compute it.
 const SHOWN: usize = OUTPUTS - 1;
+
+/// A paint's paint as it paints unmuted, whatever its mute says: what its vignette shows
+/// ([`Previewer::vignette`]). An output without a socket, as [`SHOWN`] is; only paints compute
+/// it.
+const UNMUTED: usize = OUTPUTS - 2;
+const _: () = assert!(UNMUTED < SHOWN, "two outputs without sockets");
 
 impl Program {
     /// The program of page `page` of `size` over `background`: `steps`, each after those it
@@ -558,6 +565,8 @@ pub struct Evaluator {
     pages: IdMap<NodeId, PageProgram>,
     /// Each previewed object's last preview and the layer it was made from.
     previews: IdMap<NodeId, ObjectPreview>,
+    /// Each paint's last vignette and the paint it was made from.
+    vignettes: IdMap<NodeId, vignettes::Vignette>,
     /// The steps the last page flattened: what the next one reserves.
     steps_hint: usize,
     /// The tolerance of stroke outlines, in document units.
@@ -586,6 +595,7 @@ impl Default for Evaluator {
             programs: Vec::new(),
             pages: IdMap::default(),
             previews: IdMap::default(),
+            vignettes: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
             stats: Stats::default(),
@@ -651,8 +661,9 @@ impl Evaluator {
         self.previewer(doc).preview(object)
     }
 
-    /// What gives the previews of several objects of `doc` ([`Previewer::preview`]), the
-    /// document's changes taken in once for them all: what rows in sight ask for each frame.
+    /// What gives the previews of several objects of `doc` ([`Previewer::preview`]) and the
+    /// vignettes of its paints ([`Previewer::vignette`]), the document's changes taken in once
+    /// for them all: what rows in sight ask for each frame.
     pub fn previewer<'a>(&'a mut self, doc: &'a Document) -> Previewer<'a> {
         let context = self.sync(doc);
         Previewer {
@@ -699,6 +710,8 @@ impl Evaluator {
             .retain(|page, _| programs.iter().any(|program| program.page == *page));
         self.previews
             .retain(|object, _| transforms::placement(graph, *object).is_some());
+        self.vignettes
+            .retain(|paint, _| paints::is_paint(graph, *paint));
     }
 
     /// Marks what changed in `doc` since the caches were last brought up to it, to compute
@@ -1002,6 +1015,11 @@ impl Evaluator {
             if output == SHOWN && transforms::placement(context.doc.graph(), node).is_some() {
                 return self.object(context, node, output);
             }
+            if output == UNMUTED {
+                return self
+                    .paint_value(context, node, kind.id)
+                    .map_or(Out::None, |paint| Out::Paint(Arc::new(paint)));
+            }
             // A pass-through output carries its input's value.
             if output >= kind.outputs.len() {
                 let input = kind.passed_through(output);
@@ -1078,49 +1096,8 @@ impl Evaluator {
                 _ => Out::None,
             };
         }
-        if id == fill::KIND.id {
-            return Out::Paint(Arc::new(PaintValue::Fill {
-                color: self
-                    .value(context, node, fill::COLOR.index())
-                    .unwrap_or(LinearRgba::new(0.0, 0.0, 0.0, 1.0)),
-                opacity: float(self, fill::OPACITY.index(), 1.0),
-                rule: self
-                    .value(context, node, fill::RULE.index())
-                    .unwrap_or_default(),
-                blend: self
-                    .value(context, node, fill::BLEND.index())
-                    .unwrap_or_default(),
-            }));
-        }
-        if id == instanced_fill::KIND.id {
-            return Out::Paint(Arc::new(self.instanced(context, node)));
-        }
-        if id == pattern_fill::KIND.id {
-            let motif = match self.input(context, node, pattern_fill::MOTIF.index()) {
-                Out::Layer(layer) => Some(layer),
-                _ => None,
-            };
-            return Out::Paint(Arc::new(PaintValue::Pattern {
-                motif,
-                spacing: vector(self, pattern_fill::SPACING.index(), Vector::new(40.0, 40.0)),
-                phase: vector(self, pattern_fill::PHASE.index(), Vector::ZERO),
-                rotation: float(self, pattern_fill::ROTATION.index(), 0.0),
-                motif_rotation: float(self, pattern_fill::MOTIF_ROTATION.index(), 0.0),
-                scale: float(self, pattern_fill::SCALE.index(), 1.0),
-                clip: self
-                    .value(context, node, pattern_fill::CLIP.index())
-                    .unwrap_or_default(),
-                anchor: self
-                    .value(context, node, pattern_fill::ANCHOR.index())
-                    .unwrap_or_default(),
-                opacity: float(self, pattern_fill::OPACITY.index(), 1.0),
-                blend: self
-                    .value(context, node, pattern_fill::BLEND.index())
-                    .unwrap_or_default(),
-            }));
-        }
-        if id == stroke::KIND.id {
-            return Out::Paint(Arc::new(self.stroke(context, node)));
+        if let Some(paint) = self.paint_value(context, node, id) {
+            return Out::Paint(Arc::new(paint));
         }
         if id == merge::KIND.id {
             let entries = match &current.settings {
@@ -1202,154 +1179,6 @@ impl Evaluator {
             return self.object(context, node, output);
         }
         Out::None
-    }
-
-    /// An instanced fill node's paint: its recipe from its inputs and settings.
-    fn instanced(&mut self, context: &Context<'_>, node: NodeId) -> PaintValue {
-        use instanced_fill as fill;
-        let float = |this: &mut Self, index: usize, default: f64| {
-            this.value::<f64>(context, node, index).unwrap_or(default)
-        };
-        let vector = |this: &mut Self, index: usize, default: Vector| {
-            this.value::<Vector>(context, node, index)
-                .unwrap_or(default)
-        };
-        let layout = match self
-            .value::<InstancedLayout>(context, node, fill::LAYOUT.index())
-            .unwrap_or_default()
-        {
-            InstancedLayout::Grid => Layout::Grid {
-                spacing: vector(self, fill::SPACING.index(), Vector::new(24.0, 24.0)),
-                angles: vector(
-                    self,
-                    fill::ANGLES.index(),
-                    Vector::new(0.0, core::f64::consts::FRAC_PI_2),
-                ),
-                triangular: self
-                    .value(context, node, fill::TRIANGULAR.index())
-                    .unwrap_or(false),
-                jitter: float(self, fill::POSITION_JITTER.index(), 0.0),
-            },
-            InstancedLayout::Scatter => Layout::Scatter {
-                spacing: match self
-                    .value::<ScatterMode>(context, node, fill::SCATTER.index())
-                    .unwrap_or_default()
-                {
-                    ScatterMode::Distance => koebi_geom::Spacing::Distance {
-                        min: float(self, fill::MIN_DISTANCE.index(), 8.0),
-                        max: float(self, fill::MAX_DISTANCE.index(), 24.0),
-                    },
-                    ScatterMode::Count => koebi_geom::Spacing::Count(
-                        usize::try_from(
-                            self.value::<i64>(context, node, fill::COUNT.index())
-                                .unwrap_or(200)
-                                .max(0),
-                        )
-                        .unwrap_or(0),
-                    ),
-                },
-                avoid_collisions: self
-                    .value(context, node, fill::AVOID_COLLISIONS.index())
-                    .unwrap_or(true),
-            },
-        };
-        let settings = match context.doc.graph().node(node).map(|n| &n.settings) {
-            Some(Settings::Instanced(settings)) => Arc::clone(settings),
-            _ => Arc::new(InstancedSettings::default()),
-        };
-        #[allow(clippy::cast_sign_loss, reason = "a seed's bits")]
-        let seed = self
-            .value::<i64>(context, node, fill::SEED.index())
-            .unwrap_or(1) as u64;
-        PaintValue::Instanced {
-            recipe: Arc::new(InstancedRecipe {
-                layout,
-                rotation_jitter: float(self, fill::ROTATION_JITTER.index(), 0.0),
-                seed,
-                rotation: float(self, fill::ROTATION.index(), 0.0),
-                settings,
-                color: self
-                    .value(context, node, fill::COLOR.index())
-                    .unwrap_or(LinearRgba::new(0.0, 0.0, 0.0, 1.0)),
-            }),
-            clip: self
-                .value(context, node, fill::CLIP.index())
-                .unwrap_or(PatternClip::Contour),
-            anchor: self
-                .value(context, node, fill::ANCHOR.index())
-                .unwrap_or_default(),
-            opacity: float(self, fill::OPACITY.index(), 1.0),
-            blend: self
-                .value(context, node, fill::BLEND.index())
-                .unwrap_or_default(),
-        }
-    }
-
-    fn stroke(&mut self, context: &Context<'_>, node: NodeId) -> PaintValue {
-        let float = |this: &mut Self, index: usize, default: f64| {
-            this.value::<f64>(context, node, index).unwrap_or(default)
-        };
-        let width = float(self, stroke::WIDTH.index(), 1.0);
-        let cap = match self
-            .value::<StrokeCap>(context, node, stroke::CAP.index())
-            .unwrap_or_default()
-        {
-            StrokeCap::Butt => Cap::Butt {
-                tilt: float(self, stroke::CAP_TILT.index(), 0.0),
-            },
-            StrokeCap::Round => Cap::Round,
-            StrokeCap::Square => Cap::Square,
-            StrokeCap::Taper => Cap::Taper {
-                length: float(self, stroke::TAPER.index(), 0.0),
-            },
-        };
-        let join = match self
-            .value::<StrokeJoin>(context, node, stroke::JOIN.index())
-            .unwrap_or_default()
-        {
-            StrokeJoin::Miter => Join::Miter {
-                limit: float(self, stroke::MITER_LIMIT.index(), 4.0),
-            },
-            StrokeJoin::Round => Join::Round,
-            StrokeJoin::Bevel => Join::Bevel,
-        };
-        let align = match self
-            .value::<StrokeAlign>(context, node, stroke::ALIGN.index())
-            .unwrap_or_default()
-        {
-            StrokeAlign::Center => koebi_geom::Align::Center,
-            StrokeAlign::Inside => koebi_geom::Align::Inside,
-            StrokeAlign::Outside => koebi_geom::Align::Outside,
-            StrokeAlign::Left => koebi_geom::Align::Left,
-            StrokeAlign::Right => koebi_geom::Align::Right,
-        };
-        let settings = match context.doc.graph().node(node).map(|n| &n.settings) {
-            Some(Settings::Stroke(settings)) => Arc::clone(settings),
-            _ => Arc::default(),
-        };
-        // The marks that ask re-phase the dashes.
-        let dashes = settings.dashes();
-        PaintValue::Stroke {
-            color: self
-                .value(context, node, stroke::COLOR.index())
-                .unwrap_or(LinearRgba::new(0.0, 0.0, 0.0, 1.0)),
-            opacity: float(self, stroke::OPACITY.index(), 1.0),
-            style: StrokeStyle {
-                width,
-                align,
-                offset: StrokeOffset::Percent(float(self, stroke::OFFSET.index(), 0.5) * 100.0),
-                cap,
-                join,
-                dashes,
-            },
-            units: self
-                .value(context, node, stroke::UNITS.index())
-                .unwrap_or_default(),
-            marks: settings,
-            blend: self
-                .value(context, node, stroke::BLEND.index())
-                .unwrap_or_default(),
-        }
     }
 
     /// An object's outputs.
@@ -1516,265 +1345,11 @@ impl Evaluator {
             let Out::Paint(paint) = paint else {
                 continue;
             };
-            let mut opacity_of_layer = 1.0;
-            let (layer, blend) = match paint.as_ref() {
-                PaintValue::Fill {
-                    color,
-                    opacity,
-                    rule,
-                    blend,
-                } => (
-                    LayerValue::Draw(Draw {
-                        object: Some(node),
-                        outline: geometry.clone(),
-                        line: None,
-                        rule: *rule,
-                        color: *color,
-                        opacity: *opacity,
-                    }),
-                    *blend,
-                ),
-                PaintValue::Stroke {
-                    color,
-                    opacity,
-                    style,
-                    units: StrokeUnits::Document,
-                    marks,
-                    blend,
-                } => {
-                    let outline = self.outline(&geometry, style);
-                    (
-                        self.decorated(node, &geometry, style, marks, outline, *color, *opacity),
-                        *blend,
-                    )
-                }
-                // Outlined by the canvas, at each view's zoom.
-                PaintValue::Stroke {
-                    color,
-                    opacity,
-                    style,
-                    units: StrokeUnits::Viewport,
-                    blend,
-                    ..
-                } => (
-                    LayerValue::ViewStroke(ViewStroke {
-                        object: Some(node),
-                        geometry: geometry.clone(),
-                        style: Arc::new(style.clone()),
-                        color: *color,
-                        opacity: *opacity,
-                    }),
-                    *blend,
-                ),
-                PaintValue::Pattern { motif: None, .. } => continue,
-                PaintValue::Instanced {
-                    recipe,
-                    clip,
-                    anchor,
-                    opacity,
-                    blend,
-                } => {
-                    opacity_of_layer = *opacity;
-                    let region = self.pattern_region(&geometry, *clip, widest.as_ref());
-                    let instanced = InstancedValue {
-                        object: Some(node),
-                        recipe: Arc::clone(recipe),
-                        frame: Affine::IDENTITY,
-                        anchor: *anchor,
-                        bounds: region
-                            .as_ref()
-                            .map_or_else(|| geometry.bounds(), |region| region.bounds()),
-                        region: region.clone(),
-                    };
-                    // Cut at an outline, as a pattern is.
-                    let layer = match region {
-                        Some(region) => LayerValue::Mask {
-                            content: Arc::new(LayerValue::Instanced(instanced)),
-                            coverage: Arc::new(CoverageValue::Outline {
-                                outline: region,
-                                rule: FillRule::NonZero,
-                            }),
-                            invert: false,
-                        },
-                        None => LayerValue::Instanced(instanced),
-                    };
-                    (layer, *blend)
-                }
-                PaintValue::Pattern {
-                    motif: Some(motif),
-                    spacing,
-                    phase,
-                    rotation,
-                    motif_rotation,
-                    scale,
-                    clip,
-                    anchor,
-                    opacity,
-                    blend,
-                } => {
-                    opacity_of_layer = *opacity;
-                    let region = self.pattern_region(&geometry, *clip, widest.as_ref());
-                    let (sin, cos) = rotation.sin_cos();
-                    let pattern = PatternValue {
-                        object: Some(node),
-                        motif: Arc::clone(motif),
-                        lattice: Lattice {
-                            origin: Point::new(phase.x, phase.y),
-                            a: Vector::new(cos, sin) * spacing.x,
-                            b: Vector::new(-sin, cos) * spacing.y,
-                            motif: Affine::rotate(rotation + motif_rotation)
-                                * Affine::scale(*scale, *scale),
-                        },
-                        anchor: *anchor,
-                        bounds: region
-                            .as_ref()
-                            .map_or_else(|| geometry.bounds(), |region| region.bounds()),
-                    };
-                    // Cut at an outline: the content of a mask that outline covers.
-                    let layer = match region {
-                        Some(region) => LayerValue::Mask {
-                            content: Arc::new(LayerValue::Pattern(pattern)),
-                            coverage: Arc::new(CoverageValue::Outline {
-                                outline: region,
-                                rule: FillRule::NonZero,
-                            }),
-                            invert: false,
-                        },
-                        None => LayerValue::Pattern(pattern),
-                    };
-                    (layer, *blend)
-                }
-            };
-            let entry = MergeEntry {
-                blend,
-                opacity: opacity_of_layer,
-                ..MergeEntry::default()
-            };
-            layers.push((Arc::new(layer), entry));
+            if let Some(layer) = self.paint_layer(node, &geometry, &paint, widest.as_ref()) {
+                layers.push(layer);
+            }
         }
         Arc::new(LayerValue::Merge(layers))
-    }
-
-    /// The layer of a stroke of `outline` on `geometry`, with its repeats and marks: the stroke,
-    /// opened by its gaps then united with its fused objects, between its objects blended
-    /// behind and in front, then its cuts, which erase the stroke and its objects alone. A
-    /// plain draw without any.
-    #[allow(clippy::too_many_arguments, reason = "the parts of one stroke")]
-    fn decorated(
-        &self,
-        node: NodeId,
-        geometry: &Arc<Contours>,
-        style: &StrokeStyle,
-        marks: &crate::marks::StrokeSettings,
-        outline: Arc<Contours>,
-        color: LinearRgba,
-        opacity: f64,
-    ) -> LayerValue {
-        let draw = |outline: Arc<Contours>, line, color: LinearRgba, opacity: f64| {
-            Arc::new(LayerValue::Draw(Draw {
-                object: Some(node),
-                outline,
-                line,
-                rule: FillRule::NonZero,
-                color,
-                opacity,
-            }))
-        };
-        if marks.repeats.is_empty() && marks.marks.is_empty() {
-            return LayerValue::Draw(Draw {
-                object: Some(node),
-                outline,
-                line: Some(Arc::clone(geometry)),
-                rule: FillRule::NonZero,
-                color,
-                opacity,
-            });
-        }
-        let made = crate::marks::decorate(geometry, style, marks, color, self.tolerance);
-        let combine = |outline: Arc<Contours>, with: &Contours, op| {
-            if with.is_empty() {
-                return outline;
-            }
-            let rule = FillRule::NonZero;
-            Arc::new(koebi_geom::boolean(&outline, rule, with, rule, op))
-        };
-        let outline = combine(outline, &made.opened, koebi_geom::BooleanOp::Subtract);
-        let outline = combine(outline, &made.fused, koebi_geom::BooleanOp::Union);
-        let entry = |blend: BlendMode| MergeEntry {
-            blend,
-            ..MergeEntry::default()
-        };
-        let erase = |shape: &Contours, strength: f64| {
-            let eraser = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
-            (
-                draw(Arc::new(shape.clone()), None, eraser, strength),
-                entry(BlendMode::Erase),
-            )
-        };
-        let mut layers = Vec::new();
-        let objects = |front: bool, layers: &mut Vec<(Arc<LayerValue>, MergeEntry)>| {
-            for (shape, paint, alpha, blend, ahead) in &made.drawn {
-                if *ahead == front {
-                    let shape = Arc::new(shape.clone());
-                    layers.push((draw(shape, None, *paint, *alpha), entry(*blend)));
-                }
-            }
-        };
-        objects(false, &mut layers);
-        let line = Some(Arc::clone(geometry));
-        let mut body = vec![(
-            draw(outline, line, color, opacity),
-            entry(BlendMode::Normal),
-        )];
-        body.extend(made.faded.iter().map(|(shape, alpha)| erase(shape, *alpha)));
-        // Over objects drawn behind it, the line fades in a merge of its own.
-        if layers.is_empty() || made.faded.is_empty() {
-            layers.append(&mut body);
-        } else {
-            layers.push((Arc::new(LayerValue::Merge(body)), entry(BlendMode::Normal)));
-        }
-        objects(true, &mut layers);
-        layers.extend(made.cut.iter().map(|(shape, alpha)| erase(shape, *alpha)));
-        LayerValue::Merge(layers)
-    }
-
-    /// Where a pattern on `geometry` is cut by `clip`: nowhere at its bounds, else its outline,
-    /// or that outline grown to the inner or outer edge of `widest`, the shape's widest stroke
-    /// (its outline without one).
-    fn pattern_region(
-        &self,
-        geometry: &Arc<Contours>,
-        clip: PatternClip,
-        widest: Option<&StrokeStyle>,
-    ) -> Option<Arc<Contours>> {
-        let inner = match clip {
-            PatternClip::Bounds => return None,
-            PatternClip::Contour => return Some(Arc::clone(geometry)),
-            PatternClip::StrokeInner => true,
-            PatternClip::StrokeOuter => false,
-        };
-        let Some(style) = widest else {
-            return Some(Arc::clone(geometry));
-        };
-        let width = style.width.abs();
-        // The band's middle, from the outline toward its outside.
-        let middle = match style.align {
-            koebi_geom::Align::Inside => -style.offset.resolve(width),
-            koebi_geom::Align::Outside => style.offset.resolve(width),
-            _ => 0.0,
-        };
-        let edge = if inner {
-            middle - width * 0.5
-        } else {
-            middle + width * 0.5
-        };
-        Some(Arc::new(koebi_geom::offset_region(
-            geometry,
-            FillRule::NonZero,
-            edge,
-            Join::Round,
-            self.tolerance,
-        )))
     }
 
     /// The outline of `geometry` stroked in `style`, from the cache when the same geometry was
@@ -2080,7 +1655,8 @@ impl Generated {
     }
 }
 
-/// The previews of objects of one document as it stands ([`Evaluator::previewer`]).
+/// The previews of objects and the vignettes of paints of one document as it stands
+/// ([`Evaluator::previewer`]).
 pub struct Previewer<'a> {
     evaluator: &'a mut Evaluator,
     context: Context<'a>,
@@ -2114,21 +1690,12 @@ impl Previewer<'_> {
         {
             return last.program.clone();
         }
-        evaluator.generated.tolerance = evaluator.tolerance;
-        let program = layer_bounds(&layer).map(|bounds| {
-            let mut steps = Vec::new();
-            let mut seen = IdMap::default();
-            let root = flatten(&layer, &mut steps, &mut seen, &mut evaluator.generated);
-            let size = Vector::new(bounds.width(), bounds.height());
-            let transparent = LinearRgba::new(0.0, 0.0, 0.0, 0.0);
-            let program = Program::new(object, size, transparent, steps, root);
-            Arc::new(program.placed(Vector::new(bounds.min.x, bounds.min.y), false))
-        });
+        let program = evaluator.fitted(object, &layer);
         // The same drawing again, as after an eye turned off and on: the same revision.
-        let program = match evaluator.previews.get(&object) {
-            Some(last) if last.program.as_deref() == program.as_deref() => last.program.clone(),
-            _ => program,
-        };
+        let program = kept(
+            evaluator.previews.get(&object).map(|last| &last.program),
+            program,
+        );
         evaluator.previews.insert(
             object,
             ObjectPreview {
@@ -2137,6 +1704,37 @@ impl Previewer<'_> {
             },
         );
         program
+    }
+}
+
+impl Evaluator {
+    /// The program of what `layer` draws, of its own ([`Program::page`] is `page`), over a
+    /// transparent page its bounds fill: a preview's or a vignette's. `None` when it draws
+    /// nothing.
+    fn fitted(&mut self, page: NodeId, layer: &Arc<LayerValue>) -> Option<Arc<Program>> {
+        let bounds = layer_bounds(layer)?;
+        self.generated.tolerance = self.tolerance;
+        let mut steps = Vec::new();
+        let mut seen = IdMap::default();
+        let root = flatten(layer, &mut steps, &mut seen, &mut self.generated);
+        let size = Vector::new(bounds.width(), bounds.height());
+        let transparent = LinearRgba::new(0.0, 0.0, 0.0, 0.0);
+        let program = Program::new(page, size, transparent, steps, root);
+        Some(Arc::new(
+            program.placed(Vector::new(bounds.min.x, bounds.min.y), false),
+        ))
+    }
+}
+
+/// `program`, or the `last` one when it draws the same: its revision kept, the canvas has
+/// nothing to draw again.
+fn kept(
+    last: Option<&Option<Arc<Program>>>,
+    program: Option<Arc<Program>>,
+) -> Option<Arc<Program>> {
+    match last {
+        Some(last) if last.as_deref() == program.as_deref() => last.clone(),
+        _ => program,
     }
 }
 

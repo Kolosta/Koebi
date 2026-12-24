@@ -504,6 +504,7 @@ impl EditorHost for Host<'_> {
                     session: content.document.session_mut(),
                     window: self.window,
                     items: &mut content.items,
+                    previews: &mut self.views.previews,
                 };
                 if let Some(operation) =
                     properties::show(ui, id, rect, self.design, &mut entry.properties, shown)

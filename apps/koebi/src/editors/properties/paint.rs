@@ -1,8 +1,9 @@
 //! The Paint tab of a Properties editor ([`super`]): the paints of the active path object, in
 //! three panels, each a rail of rows top first, as they paint.
 //!
-//! - **Fills** lists its fills (solid, pattern, instanced), **Strokes** its strokes: each by its
-//!   color (a pattern or instanced fill by its icon) and its name. A click chooses one. The
+//! - **Fills** lists its fills (solid, pattern, instanced), **Strokes** its strokes: each by the
+//!   vignette of what it paints ([`koebi_doc::eval::Previewer::vignette`], its kind's icon until
+//!   the GPU drew it) and its name, on rows taller than a list's. A click chooses one. The
 //!   buttons beside the rail add one on top and remove the one chosen.
 //! - **Paint Order** lists every paint: a drag moves one among all of them, a stroke under a
 //!   fill as well. In Fills and Strokes, a drag moves one among its kind, the others keeping
@@ -15,18 +16,19 @@
 //! - **Below Fills and Strokes**, the panel of the paint chosen in the rail ([`super::settings`]),
 //!   as the rail settled it.
 
-use koebi_core::{Rect, Vec2};
+use koebi_core::{Extent, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::kinds::{fill, instanced_fill, pattern_fill, stroke};
 use koebi_doc::{Document, NodeId, ops};
 use koebi_i18n::{n_, tr};
 use koebi_tokens::component;
 use koebi_ui::{
-    Align, Button, CollapsiblePanel, CollapsiblePanelState, DropPlace, ListDelegate, ListItem,
-    ListOptions, ListSelection, ListState, PropertyGroup, Ui, WidgetId,
+    Align, Button, CollapsiblePanel, CollapsiblePanelState, DropPlace, ItemPreview, ListDelegate,
+    ListItem, ListOptions, ListSelection, ListState, PropertyGroup, Ui, WidgetId,
 };
 
 use super::{Stack, inset, settings};
+use crate::canvas::Previews;
 use crate::editors::fields::Edits;
 use crate::editors::inputs;
 use crate::editors::placement::Editing;
@@ -99,12 +101,18 @@ impl Rail {
     }
 }
 
-/// The colors of the eyes at the rails' rows' ends, from the `component.properties.*` tokens.
+/// The rails' rows' height, their gaps and the colors of the eyes at their rows' ends, from
+/// the `component.properties.*` tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Style {
     on: koebi_core::Color,
     hover: koebi_core::Color,
     off: koebi_core::Color,
+    row_height: f32,
+    /// Between a rail and the column of buttons beside it.
+    gap: f32,
+    /// Between two buttons of that column.
+    buttons_gap: f32,
 }
 
 impl Style {
@@ -114,6 +122,9 @@ impl Style {
             on: design.get(component::PROPERTIES_PAINT_TOGGLE_COLOR_DEFAULT),
             hover: design.get(component::PROPERTIES_PAINT_TOGGLE_COLOR_HOVER),
             off: design.get(component::PROPERTIES_PAINT_TOGGLE_COLOR_OFF),
+            row_height: design.get(component::PROPERTIES_PAINT_ROW_HEIGHT_DEFAULT),
+            gap: design.get(component::PROPERTIES_PAINT_RAIL_GAP_DEFAULT),
+            buttons_gap: design.get(component::PROPERTIES_PAINT_BUTTONS_GAP_DEFAULT),
         }
     }
 }
@@ -153,21 +164,23 @@ impl Rails {
     }
 }
 
-/// What a rail draws with besides its editor's edits: its style, and its rows, kept from frame
-/// to frame for their allocation.
+/// What a rail draws with besides its editor's edits: its style, its rows, kept from frame to
+/// frame for their allocation, and the window's previews, which its vignettes are.
 pub(super) struct Drawn<'a> {
     pub(super) style: Style,
     pub(super) items: &'a mut Vec<ListItem<'static>>,
+    pub(super) previews: &'a mut Previews,
 }
 
 /// Draws the eyes at the rows' ends and keeps the one clicked; lets every row drag before or
-/// after another while no gesture runs.
+/// after another while no gesture runs; asks for the rows' vignettes.
 struct Eyes<'a> {
     document: &'a Document,
     id: WidgetId,
     style: Style,
     is_idle: bool,
     clicked: Option<NodeId>,
+    previews: &'a mut Previews,
 }
 
 impl ListDelegate for Eyes<'_> {
@@ -180,6 +193,10 @@ impl ListDelegate for Eyes<'_> {
             DropPlace::Before(_) | DropPlace::After(_) => Some(place),
             DropPlace::Into(_) | DropPlace::OnPreview(_) => None,
         }
+    }
+
+    fn preview(&mut self, item: &ListItem<'_>, extent: Extent) -> Option<ItemPreview> {
+        self.previews.show(NodeId(item.id), extent)
     }
 
     fn row_end(&mut self, ui: &mut Ui<'_>, item: &ListItem<'_>, rect: Rect) -> f32 {
@@ -220,27 +237,21 @@ impl ListDelegate for Eyes<'_> {
     }
 }
 
-/// The row of `paint`, a paint of `document`, labeled by its kind as the Outliner's rows are:
-/// its color, or its kind's icon; struck through and dimmed when it is muted. `None` for a
-/// node that is no paint.
+/// The row of `paint`, a paint of `document`, labeled by its kind: the vignette of what it
+/// paints, its kind's icon as the Outliner's rows show it until then; struck through and
+/// dimmed when it is muted. `None` for a node that is no paint.
 pub(super) fn row(document: &Document, paint: NodeId) -> Option<ListItem<'static>> {
-    let graph = document.graph();
-    let item = match Paint::of(document, paint)? {
-        Paint::Fill => {
-            let color = graph.typed::<fill::Fill>(paint)?.get(fill::COLOR);
-            ListItem::new(paint.0, tr("Fill")).with_color(color.to_srgb())
-        }
-        Paint::Stroke => {
-            let color = graph.typed::<stroke::Stroke>(paint)?.get(stroke::COLOR);
-            ListItem::new(paint.0, tr("Stroke")).with_color(color.to_srgb())
-        }
-        Paint::Pattern => {
-            ListItem::new(paint.0, tr("Pattern Fill")).with_icon(koebi_icons::view::TEXTURE)
-        }
-        Paint::Instanced => ListItem::new(paint.0, tr("Instanced Fill"))
-            .with_icon(koebi_icons::view::BACKGROUND_DOT_SMALL),
+    let (label, icon) = match Paint::of(document, paint)? {
+        Paint::Fill => (tr("Fill"), koebi_icons::tools::COLORIZE),
+        Paint::Stroke => (tr("Stroke"), koebi_icons::tools::DRAW),
+        Paint::Pattern => (tr("Pattern Fill"), koebi_icons::view::TEXTURE),
+        Paint::Instanced => (
+            tr("Instanced Fill"),
+            koebi_icons::view::BACKGROUND_DOT_SMALL,
+        ),
     };
-    let muted = graph.node(paint)?.is_muted();
+    let muted = document.graph().node(paint)?.is_muted();
+    let item = ListItem::new(paint.0, label).with_preview(icon);
     Some(item.with_dimmed(muted).with_struck(muted))
 }
 
@@ -278,7 +289,12 @@ impl Panels<'_> {
         let Self {
             kept: [fills, strokes, order],
             rails,
-            drawn: Drawn { style, items },
+            drawn:
+                Drawn {
+                    style,
+                    items,
+                    previews,
+                },
         } = self;
         let titled = [
             ((FILLS, Some(FILL)), tr("Fills"), Rail::Fills, fills),
@@ -299,6 +315,7 @@ impl Panels<'_> {
                     let drawn = Drawn {
                         style,
                         items: &mut *items,
+                        previews: &mut *previews,
                     };
                     rail(
                         ui,
@@ -321,8 +338,9 @@ impl Panels<'_> {
 }
 
 /// The content of the panel of `rail` in `rect` for the path object `object`, editing it
-/// through `editing`: its rows, top first, and beside them the buttons that add and remove one.
-/// Returns its height.
+/// through `editing`: its rows, top first, on whole pixels; to their right, a gap away, the
+/// column of the buttons that add and remove one, each a control high and a gap below the
+/// other. Returns its height.
 fn rail(
     ui: &mut Ui<'_>,
     (id, rect): (WidgetId, Rect),
@@ -330,19 +348,37 @@ fn rail(
     drawn: Drawn<'_>,
     (rails, rail, object): (&mut Rails, Rail, NodeId),
 ) -> f32 {
-    let Drawn { style, items } = drawn;
+    let Drawn {
+        style,
+        items,
+        previews,
+    } = drawn;
     let area = inset(ui, rect);
-    let row_height = ui.styles().list.row_height;
+    let button = ui.whole_pixels(ui.styles().button.height);
+    let row_height = ui.whole_pixels(style.row_height);
     let has_buttons = rail != Rail::Order;
-    let side = if has_buttons { row_height } else { 0.0 };
+    // The column of buttons and the gap before it, on whole pixels.
+    let (side, gap, buttons_gap) = if has_buttons {
+        let gap = ui.whole_pixels(style.gap);
+        (button, gap, ui.whole_pixels(style.buttons_gap))
+    } else {
+        (0.0, 0.0, 0.0)
+    };
+    let column_height = side * 2.0 + buttons_gap;
     let state = rails.state(rail);
     // The buttons first, at the top of the column beside the rail: the rows show what they did.
     if has_buttons {
         let column = Rect::from_min_max(
             Vec2::new(area.max.x - side, area.min.y),
-            Vec2::new(area.max.x, area.min.y + side * 2.0),
+            Vec2::new(area.max.x, area.min.y + column_height),
         );
-        buttons(ui, (id, column), editing, state, (rail, object));
+        buttons(
+            ui,
+            (id, column, buttons_gap),
+            editing,
+            state,
+            (rail, object),
+        );
     }
     let is_idle = editing.session.owner().is_none();
     let document = editing.session.document();
@@ -360,29 +396,33 @@ fn rail(
     if (state.active()).is_none_or(|key| !items.iter().any(|item| item.id == key)) {
         choose(state, items.first().map(|item| item.id));
     }
-    // As high as the buttons beside it at least.
-    let shown = items.len().max(if has_buttons { 2 } else { 1 });
+    // As high as the buttons beside it at least, or as its line saying it lists nothing.
+    #[allow(clippy::cast_precision_loss, reason = "a few rows")]
+    let listed = row_height * items.len() as f32;
+    let least = if has_buttons { column_height } else { button };
     let mut rows = PropertyGroup::new(ui, area);
-    let block = rows.wide_block(row_height * shown as f32);
-    let list = Rect::from_min_max(block.min, Vec2::new(block.max.x - side, block.max.y));
+    let block = rows.wide_block(listed.max(least));
+    let list = Rect::from_min_max(block.min, Vec2::new(block.max.x - side - gap, block.max.y));
     let mut eyes = Eyes {
         document,
         id: id.with(ids::LIST).with(ids::EYES),
         style,
         is_idle,
         clicked: None,
+        previews,
     };
     let mut dropped = None;
     if items.is_empty() {
         let styles = ui.styles();
         let (font, color) = (styles.text.label.clone(), styles.text.secondary);
-        let line = Rect::from_min_max(list.min, Vec2::new(list.max.x, list.min.y + row_height));
+        let line = Rect::from_min_max(list.min, Vec2::new(list.max.x, list.min.y + button));
         ui.label(tr(rail.empty()), line, &font, color, Align::Start);
     } else {
         let options = ListOptions {
             selection: ListSelection::Single,
             drag: is_idle,
             secondary_selects: false,
+            row_height: Some(row_height),
             ..ListOptions::LIST
         };
         dropped = ui
@@ -457,11 +497,11 @@ pub(super) fn moved_to(
     order
 }
 
-/// The buttons in `column`, beside the rail: one adding a paint of `rail` on top of `object`'s,
-/// chosen once added, then one removing the paint chosen in `state`.
+/// The buttons in `column`, beside the rail, `gap` apart: one adding a paint of `rail` on top of
+/// `object`'s, chosen once added, then one removing the paint chosen in `state`.
 fn buttons(
     ui: &mut Ui<'_>,
-    (id, column): (WidgetId, Rect),
+    (id, column, gap): (WidgetId, Rect, f32),
     editing: &mut Editing<'_>,
     state: &mut ListState,
     (rail, object): (Rail, NodeId),
@@ -472,7 +512,7 @@ fn buttons(
         .filter(|paint| ops::paints(document, object).any(|held| held == *paint));
     let side = column.width();
     let square = |index: f32| {
-        let top = column.min.y + side * index;
+        let top = column.min.y + (side + gap) * index;
         Rect::from_min_max(
             Vec2::new(column.min.x, top),
             Vec2::new(column.max.x, top + side),

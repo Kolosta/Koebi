@@ -3,6 +3,8 @@
 
 use koebi_ui::{DropPlace, ListItem};
 
+use koebi_doc::kinds;
+
 use super::super::Tab;
 use super::super::paint::{self, ids as paint_ids};
 use super::*;
@@ -25,7 +27,8 @@ fn eye(panel: u64, paint: NodeId) -> WidgetId {
 }
 
 /// The square of [`document`] with a stroke over its fill and a second fill on top, in an
-/// editor showing the Paint tab: the editor, the square and its paints, bottom first.
+/// editor showing the Paint tab whole once the chosen paints' panels fold: the editor, the
+/// square and its paints, bottom first.
 fn painted() -> (Harness, NodeId, [NodeId; 3]) {
     let (mut document, [square, _]) = document(0);
     let fill = ops::paints(&document, square)
@@ -33,9 +36,36 @@ fn painted() -> (Harness, NodeId, [NodeId; 3]) {
         .expect("a shape comes with a fill");
     let stroke = ops::add_stroke(&mut document, square).unwrap();
     let top = ops::add_fill(&mut document, square).unwrap();
-    let mut harness = Harness::with_bar(document, 360.0);
+    let mut harness = Harness::with_bar(document, 480.0);
     harness.show_tab(Tab::Paint);
     (harness, square, [fill, stroke, top])
+}
+
+#[test]
+fn the_rails_show_each_paint_s_vignette_on_rows_taller_than_a_list_s() {
+    let (mut harness, _, [fill, stroke, top]) = painted();
+    // Asked for by the rows in sight, once each: Fills' and Paint Order's at one size.
+    let mut asked: Vec<_> = harness.previews.asked().collect();
+    asked.sort_unstable();
+    let mut paints = vec![fill, stroke, top];
+    paints.sort_unstable();
+    assert_eq!(asked, paints);
+    let height: f32 = harness
+        .design
+        .get(koebi_tokens::component::PROPERTIES_PAINT_ROW_HEIGHT_DEFAULT);
+    assert!(height > harness.styles.list.row_height);
+    assert_eq!(harness.rect_of(eye(ids::FILLS, fill)).height(), height);
+    assert_eq!(harness.rect_of(eye(ids::STROKES, stroke)).height(), height);
+    // Their kinds' icons until the GPU drew them, then their vignettes.
+    assert_eq!(harness.scene.image_count(), 0);
+    harness
+        .previews
+        .pretend_drawn(koebi_render::ImageId::from_raw(1));
+    harness.frame();
+    assert!(
+        harness.scene.image_count() >= 3,
+        "the rows show their vignettes"
+    );
 }
 
 impl Harness {
@@ -168,7 +198,7 @@ fn the_buttons_add_and_remove_a_paint_in_one_step_each() {
         (harness
             .document()
             .graph()
-            .typed::<koebi_doc::kinds::stroke::Stroke>(added))
+            .typed::<kinds::stroke::Stroke>(added))
         .is_some()
     );
     assert_eq!(harness.steps(), steps + 1);
@@ -295,11 +325,11 @@ fn a_paint_feeding_the_object_twice_moves_from_its_top_place_only() {
     // Regression test: the rail lists it once, but its places among the paints took a row
     // each, giving another set of paints, or another order for the same rows.
     let (mut harness, square, [fill, stroke, top]) = painted();
-    let fill_kind = koebi_doc::kinds::fill::PAINT.index();
+    let fill_kind = kinds::fill::PAINT.index();
     harness
         .session
         .run("Link", |document| {
-            let paints = SocketRef::new(square, koebi_doc::kinds::path_object::PAINTS.index());
+            let paints = SocketRef::new(square, kinds::path_object::PAINTS.index());
             document.link(SocketRef::new(fill, fill_kind), paints)
         })
         .unwrap();
@@ -334,8 +364,8 @@ fn what_feeds_the_paints_without_being_a_paint_is_not_listed_and_stays_in_place(
     let color = harness
         .session
         .run("Link", |document| {
-            let color = document.add_node(koebi_doc::kinds::color::KIND)?;
-            let paints = SocketRef::new(square, koebi_doc::kinds::path_object::PAINTS.index());
+            let color = document.add_node(kinds::color::KIND)?;
+            let paints = SocketRef::new(square, kinds::path_object::PAINTS.index());
             document.link(SocketRef::new(color, 0), paints)?;
             Ok::<_, koebi_doc::EditError>(color)
         })
@@ -380,6 +410,13 @@ fn a_steady_frame_of_the_paint_tab_allocates_nothing() {
     harness.frame();
     let (count, ()) = koebi_testkit::allocations(|| harness.frame());
     assert_eq!(count, 0, "a steady frame of the Paint tab allocated");
+    // Its vignettes shown, as once the GPU drew them.
+    harness
+        .previews
+        .pretend_drawn(koebi_render::ImageId::from_raw(1));
+    harness.frame();
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame());
+    assert_eq!(count, 0, "a steady frame showing vignettes allocated");
 }
 
 #[test]
@@ -407,5 +444,61 @@ fn the_paint_tab_golden() {
     for _ in 0..3 {
         harness.frame();
     }
-    assert_golden(&harness, "properties_paint");
+    assert_golden(&mut harness, "properties_paint");
+}
+
+#[test]
+fn the_rails_vignettes_golden() {
+    // A red fill under a pattern of orange circles, and a wide blue stroke.
+    let (mut document, [square, _]) = document(0);
+    let set = |document: &mut Document, node, index, value| {
+        document
+            .apply(koebi_doc::Edit::SetInput { node, index, value })
+            .unwrap();
+    };
+    let color = |r, g, b| koebi_doc::Value::Color(koebi_core::LinearRgba::new(r, g, b, 1.0));
+    let fill = ops::paints(&document, square).next().expect("a fill");
+    set(
+        &mut document,
+        fill,
+        kinds::fill::COLOR.index(),
+        color(0.8, 0.05, 0.05),
+    );
+    let page = ops::pages(&document).next().expect("a page");
+    let stack = ops::page_stack(&document, page).expect("a stack");
+    let circle = Shape::Ellipse(Vector::new(12.0, 12.0));
+    let motif = ops::add_shape(&mut document, stack, circle).unwrap();
+    let motif_fill = ops::paints(&document, motif).next().expect("a fill");
+    set(
+        &mut document,
+        motif_fill,
+        kinds::fill::COLOR.index(),
+        color(0.9, 0.45, 0.02),
+    );
+    ops::add_pattern_fill(&mut document, square, motif).unwrap();
+    let stroke = ops::add_stroke(&mut document, square).unwrap();
+    set(
+        &mut document,
+        stroke,
+        kinds::stroke::COLOR.index(),
+        color(0.05, 0.2, 0.9),
+    );
+    let wide = koebi_doc::Value::Float(3.0);
+    set(&mut document, stroke, kinds::stroke::WIDTH.index(), wide);
+    let mut selection = Selection::default();
+    selection.select(square);
+    document.select(selection, "Select");
+    // The Paint tab without its bar, the chosen paints' panels and Paint Order folded: both
+    // rails whole in the image.
+    let mut harness = Harness::sized(document, 240.0);
+    let folded = [Panel::Fill, Panel::Stroke, Panel::Order];
+    harness.view.restore(super::super::Saved {
+        tab: Tab::Paint,
+        open: Panel::ALL.map(|panel| !folded.contains(&panel)),
+    });
+    harness.input.pointer_moved(Vec2::new(-10.0, -10.0));
+    for _ in 0..3 {
+        harness.frame();
+    }
+    assert_golden(&mut harness, "properties_vignettes");
 }

@@ -319,5 +319,5 @@ fn the_curve_panel_golden() {
             .widget_rect(curve(curve_ids::BEZIER))
             .is_some()
     );
-    assert_golden(&harness, "properties_curve");
+    assert_golden(&mut harness, "properties_curve");
 }

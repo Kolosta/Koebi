@@ -25,6 +25,7 @@ use super::instance::ids as instance_ids;
 use super::object::APPLY;
 use super::object::ids as compositing_ids;
 use super::{Panel, Shown, View, ids, kind_of, show, top_bar};
+use crate::canvas::{PreviewAtlas, Previews};
 
 const ID: WidgetId = WidgetId::new("properties");
 
@@ -53,6 +54,8 @@ struct Harness {
     rect: Rect,
     scene: Scene,
     items: Vec<ListItem<'static>>,
+    /// The previews its rails ask for, as the window's.
+    previews: Previews,
     /// The top bar its tabs show in, above the editor: none in the Object tab's tests.
     bar: Option<Rect>,
 }
@@ -83,6 +86,7 @@ impl Harness {
             rect: Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, height)),
             scene: Scene::new(),
             items: Vec::new(),
+            previews: Previews::default(),
             bar: None,
         };
         // The first frame measures the panels' content, which the second shows whole.
@@ -102,6 +106,7 @@ impl Harness {
 
     fn frame(&mut self) {
         self.scene.clear();
+        self.previews.begin_frame();
         self.state.set_window(self.rect);
         let asked;
         {
@@ -119,6 +124,7 @@ impl Harness {
                 session: &mut self.session,
                 window: self.rect,
                 items: &mut self.items,
+                previews: &mut self.previews,
             };
             asked = show(&mut ui, ID, content, &self.design, &mut self.view, shown);
         }
@@ -233,8 +239,10 @@ fn document(active: usize) -> (Document, [NodeId; 2]) {
     (document, objects)
 }
 
-/// Renders `harness`'s last frame 320 by 240 and compares it with the golden image `name`.
-fn assert_golden(harness: &Harness, name: &str) {
+/// Renders `harness`'s frame 320 by 240 and compares it with the golden image `name`: the
+/// last one, or when its rails ask for vignettes, the frame after they are drawn as the
+/// window's GPU draws them.
+fn assert_golden(harness: &mut Harness, name: &str) {
     let Some(gpu) = koebi_testkit::gpu_or_skip(name) else {
         return;
     };
@@ -243,6 +251,25 @@ fn assert_golden(harness: &Harness, name: &str) {
     renderer
         .set_icons(koebi_icons::packed())
         .expect("a valid icon set");
+    if harness.previews.any_wanted() {
+        let mut canvas = koebi_canvas::Canvas::new(&gpu.device).expect("a canvas");
+        let mut atlas = PreviewAtlas::new();
+        let mut evaluator = koebi_doc::eval::Evaluator::new();
+        // Drawn after the frame that asked for them, shown by the next.
+        for _ in 0..2 {
+            let mut previewer = evaluator.previewer(harness.session.document());
+            harness
+                .previews
+                .programs(|node| previewer.preview(node).or_else(|| previewer.vignette(node)));
+            let previews = &mut harness.previews;
+            gpu.device
+                .submit_and_wait(|encoder| {
+                    atlas.render(&gpu.device, encoder, &mut canvas, &mut renderer, previews)
+                })
+                .expect("submitted");
+            harness.frame();
+        }
+    }
     let mut scene = harness.scene.clone();
     let background: Color = harness
         .design
