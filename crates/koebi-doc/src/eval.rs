@@ -35,8 +35,8 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use koebi_core::hash::{IdMap, IdSet};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Weak};
 
 use koebi_core::LinearRgba;
 use koebi_geom::{
@@ -47,12 +47,13 @@ use crate::document::Document;
 use crate::graph::{KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
 use crate::instanced::InstancedRecipe;
 use crate::kinds::{
-    blend, coverage, document, group_object, instance_object, layer_coverage, mask, merge, page,
-    path_object, transform,
+    array, blend, coverage, document, group_object, instance_object, layer_coverage, mask, merge,
+    page, path_object, transform,
 };
 use crate::transforms::{self, Placement};
 use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUnits, Value};
 
+mod arrays;
 mod geometry;
 mod paints;
 mod vignettes;
@@ -549,6 +550,8 @@ pub struct Evaluator {
     outlines: Kept<(usize, u64), (Arc<Contours>, Arc<Contours>)>,
     /// Outlines placed in the world, by the outline placed: it, the transform and the result.
     placed: PlacedOutlines,
+    /// Where an Array's copies lie, kept between Arrays so that laying them out allocates once.
+    placements: Vec<Affine>,
     /// What instanced fills generated.
     generated: Generated,
     /// The links' statuses the last evaluation read: those of the graph's structure then.
@@ -588,6 +591,7 @@ impl Default for Evaluator {
             registered: IdMap::default(),
             outlines: Kept::default(),
             placed: PlacedOutlines::default(),
+            placements: Vec::new(),
             generated: Generated::default(),
             statuses: None,
             collections: None,
@@ -698,13 +702,11 @@ impl Evaluator {
         self.stamp = Some((stamp, doc.collections().clone()));
         // What no output holds any more: outlines of geometry gone, pages removed.
         self.outlines
-            .forget(|(geometry, _)| Arc::strong_count(geometry) == 1);
-        self.placed
-            .outlines
-            .forget(|(outline, _, _)| Arc::strong_count(outline) == 1);
+            .forget(|_, (geometry, _)| Arc::strong_count(geometry) == 1);
+        self.placed.forget(graph);
         self.generated
             .layers
-            .forget(|(layer, _)| Arc::strong_count(layer) == 1);
+            .forget(|_, (layer, _)| Arc::strong_count(layer) == 1);
         let programs = &self.programs;
         self.pages
             .retain(|page, _| programs.iter().any(|program| program.page == *page));
@@ -1055,6 +1057,9 @@ impl Evaluator {
         if let Some(geometry) = self.geometry_value(context, node, id) {
             return geometry;
         }
+        if id == array::KIND.id {
+            return self.array_value(context, node);
+        }
         if let Some(paint) = self.paint_value(context, node, id) {
             return Out::Paint(Arc::new(paint));
         }
@@ -1164,6 +1169,9 @@ impl Evaluator {
         if is_path && output == path_object::LOCAL_LAYER.index() {
             return Out::Layer(self.local_held(context, node, sockets));
         }
+        if is_path && output == path_object::DRAWING.index() {
+            return Out::Layer(self.local_layer(context, node));
+        }
         if output != sockets.layer && output != SHOWN {
             return Out::None;
         }
@@ -1189,14 +1197,14 @@ impl Evaluator {
             let world = self.world(context, node);
             // An instance's draws are its own: picking what it shows finds it.
             let (local, object) = if is_path {
-                (self.local_layer(context, node), None)
+                (self.arranged(context, node), None)
             } else {
                 match self.input(context, node, instance_object::SOURCE.index()) {
                     Out::Layer(layer) => (layer, Some(node)),
                     _ => (Arc::new(LayerValue::Empty), None),
                 }
             };
-            Arc::new(transformed(&local, world, object, &mut self.placed))
+            Arc::new(transformed(&local, (world, None), object, &mut self.placed))
         };
         let placed = self.held(context, node, sockets, placed);
         if (opacity - 1.0).abs() < f64::EPSILON {
@@ -1211,15 +1219,15 @@ impl Evaluator {
     }
 
     /// Path object `node`'s layer in its own space, what it clips and its masks with it: placed
-    /// in the world to gather them, then brought back. Its paints alone when it holds nothing,
-    /// or when its world transform has no inverse.
+    /// in the world to gather them, then brought back. What it shows alone ([`Self::arranged`])
+    /// when it holds nothing, or when its world transform has no inverse.
     fn local_held(
         &mut self,
         context: &Context<'_>,
         node: NodeId,
         sockets: Placement,
     ) -> Arc<LayerValue> {
-        let local = self.local_layer(context, node);
+        let local = self.arranged(context, node);
         if !holds(context, node, sockets) {
             return local;
         }
@@ -1227,9 +1235,9 @@ impl Evaluator {
         let Some(inverse) = world.inverse() else {
             return local;
         };
-        let placed = Arc::new(transformed(&local, world, None, &mut self.placed));
+        let placed = Arc::new(transformed(&local, (world, None), None, &mut self.placed));
         let held = self.held(context, node, sockets, placed);
-        Arc::new(transformed(&held, inverse, None, &mut self.placed))
+        Arc::new(transformed(&held, (inverse, None), None, &mut self.placed))
     }
 
     /// `drawn`, what object `node` draws in the world, with what it holds (ADR 0028, *Masks
@@ -1275,6 +1283,15 @@ impl Evaluator {
             }
         }
         layer
+    }
+
+    /// What path object `node` shows in its own space, what it holds aside: what its
+    /// instancing chain gives, or else what it draws.
+    fn arranged(&mut self, context: &Context<'_>, node: NodeId) -> Arc<LayerValue> {
+        match self.input(context, node, path_object::ARRANGED.index()) {
+            Out::Layer(layer) => layer,
+            _ => self.local_layer(context, node),
+        }
     }
 
     /// A path object's paints over its geometry, in its own space.
@@ -1427,9 +1444,18 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
     {
         // Gathered in the world, then brought back.
         Reads { world: true, ..all }
+    } else if is_path && output == path_object::LOCAL_LAYER.index() {
+        // What it draws, or what its arrays make of it.
+        Reads {
+            inputs: vec![
+                path_object::GEOMETRY.index(),
+                path_object::PAINTS.index(),
+                path_object::ARRANGED.index(),
+            ],
+            world: false,
+        }
     } else if is_path
-        && (output == path_object::LOCAL_LAYER.index()
-            || output == path_object::LOCAL_GEOMETRY.index())
+        && (output == path_object::DRAWING.index() || output == path_object::LOCAL_GEOMETRY.index())
     {
         Reads {
             inputs: vec![path_object::GEOMETRY.index(), path_object::PAINTS.index()],
@@ -1541,40 +1567,85 @@ impl<K, V> Default for Kept<K, V> {
 
 impl<K: Eq + Hash, V> Kept<K, V> {
     /// Forgets the entries `dead` names, when the cache has doubled since the last sweep.
-    fn forget(&mut self, dead: impl Fn(&V) -> bool) {
+    fn forget(&mut self, dead: impl Fn(&K, &V) -> bool) {
         if self.entries.len() > 2 * self.kept + 64 {
-            self.entries.retain(|_, value| !dead(value));
-            self.kept = self.entries.len();
+            self.sweep(dead);
         }
+    }
+
+    /// Forgets the entries `dead` names now.
+    fn sweep(&mut self, dead: impl Fn(&K, &V) -> bool) {
+        self.entries.retain(|key, value| !dead(key, value));
+        self.kept = self.entries.len();
     }
 }
 
-/// Outlines placed in the world, by the outline placed (its address, the outline kept so that
-/// the address names it): the transform and the placed outline. An outline placed again by the
-/// same transform gives the very outline it gave.
+/// Outlines placed in the world, by the outline placed and a slot: the transform and the placed
+/// outline. The outline is held weakly, which keeps its address its own while the entry lives;
+/// it is forgotten once the outline is gone. An outline placed again in the same slot by the
+/// same transform gives the very outline it gave. Each copy of each Array takes a slot of its
+/// own ([`arrays`]), so that the placements of one outline by nested Arrays, or by the Arrays
+/// of objects sharing a geometry, are kept side by side; a copy's entry is forgotten once no
+/// value holds what it gave (its Array lays out fewer copies). Everything else takes no slot,
+/// its last placement replacing the one before.
 #[derive(Clone, Debug, Default)]
 struct PlacedOutlines {
-    outlines: Kept<usize, (Arc<Contours>, Affine, Arc<Contours>)>,
+    outlines: Kept<(usize, Slot), PlacedOutline>,
+    /// How many copies each Array laid out last.
+    laid: IdMap<NodeId, usize>,
+    /// Whether an Array laid out fewer copies than before: the copies it no longer lays out
+    /// are forgotten at once.
+    has_fewer: bool,
 }
 
+/// Where an outline is placed: as a copy of an Array (the Array, the copy's place among its
+/// copies), or `None` (an object's world placement, an instance's, a holder's way back).
+type Slot = Option<(NodeId, usize)>;
+
+/// An outline placed: the outline, held weakly, the transform and what it gave.
+type PlacedOutline = (Weak<Contours>, Affine, Arc<Contours>);
+
 impl PlacedOutlines {
-    /// `outline` moved by `transform`: the very outline when the transform moves nothing.
-    fn get(&mut self, outline: &Arc<Contours>, transform: Affine) -> Arc<Contours> {
+    /// `outline` moved by `transform`, in `slot`: the very outline when the transform moves
+    /// nothing.
+    fn get(&mut self, outline: &Arc<Contours>, (transform, slot): (Affine, Slot)) -> Arc<Contours> {
         if transform == Affine::IDENTITY {
             return Arc::clone(outline);
         }
-        let key = Arc::as_ptr(outline) as usize;
+        let key = (Arc::as_ptr(outline) as usize, slot);
         if let Some((kept, kept_transform, placed)) = self.outlines.entries.get(&key)
-            && Arc::ptr_eq(kept, outline)
+            && core::ptr::eq(kept.as_ptr(), Arc::as_ptr(outline))
             && *kept_transform == transform
         {
             return Arc::clone(placed);
         }
         let placed = Arc::new(outline.transformed(transform));
-        self.outlines
-            .entries
-            .insert(key, (Arc::clone(outline), transform, Arc::clone(&placed)));
+        self.outlines.entries.insert(
+            key,
+            (Arc::downgrade(outline), transform, Arc::clone(&placed)),
+        );
         placed
+    }
+
+    /// Records that Array `array` laid out `count` copies.
+    fn laid(&mut self, array: NodeId, count: usize) {
+        let before = self.laid.insert(array, count).unwrap_or(0);
+        self.has_fewer |= count < before;
+    }
+
+    /// Forgets the placements of outlines gone, and the copies no value holds any more: at
+    /// once when an Array laid out fewer copies, as the cache grows otherwise. `graph` names the
+    /// Arrays still there.
+    fn forget(&mut self, graph: &crate::graph::Graph) {
+        let dead = |&(_, slot): &(usize, Slot), (outline, _, placed): &PlacedOutline| {
+            outline.strong_count() == 0 || (slot.is_some() && Arc::strong_count(placed) == 1)
+        };
+        if core::mem::take(&mut self.has_fewer) {
+            self.outlines.sweep(dead);
+            self.laid.retain(|array, _| graph.node(*array).is_some());
+        } else {
+            self.outlines.forget(dead);
+        }
     }
 }
 
@@ -1761,31 +1832,31 @@ fn page_bounds(position: Vector, size: Vector) -> Rect {
     )
 }
 
-/// `layer` with every outline moved by `transform`, through `placed`, its draws given to
-/// `object` when there is one.
+/// `layer` with every outline moved by the transform of `moved`, through `placed` in its slot
+/// ([`PlacedOutlines`]), its draws given to `object` when there is one.
 fn transformed(
     layer: &LayerValue,
-    transform: Affine,
+    moved: (Affine, Slot),
     object: Option<NodeId>,
     placed: &mut PlacedOutlines,
 ) -> LayerValue {
+    let transform = moved.0;
     if transform == Affine::IDENTITY && object.is_none() {
         return layer.clone();
     }
-    let mut again =
-        |layer: &Arc<LayerValue>| Arc::new(transformed(layer, transform, object, placed));
+    let mut again = |layer: &Arc<LayerValue>| Arc::new(transformed(layer, moved, object, placed));
     match layer {
         LayerValue::Empty => LayerValue::Empty,
         LayerValue::Draw(draw) => LayerValue::Draw(Draw {
             object: object.or(draw.object),
-            outline: placed.get(&draw.outline, transform),
-            line: draw.line.as_ref().map(|line| placed.get(line, transform)),
+            outline: placed.get(&draw.outline, moved),
+            line: draw.line.as_ref().map(|line| placed.get(line, moved)),
             ..draw.clone()
         }),
         // The geometry moves; the style's pixels stay pixels.
         LayerValue::ViewStroke(stroke) => LayerValue::ViewStroke(ViewStroke {
             object: object.or(stroke.object),
-            geometry: placed.get(&stroke.geometry, transform),
+            geometry: placed.get(&stroke.geometry, moved),
             ..stroke.clone()
         }),
         // The region moves; the lattice with it when pinned to the object, the motif never
@@ -1804,7 +1875,7 @@ fn transformed(
                 region: instanced
                     .region
                     .as_ref()
-                    .map(|region| placed.get(region, transform)),
+                    .map(|region| placed.get(region, moved)),
                 ..instanced.clone()
             },
         }),
@@ -1844,11 +1915,11 @@ fn transformed(
             let content = again(content);
             let coverage = Arc::new(match coverage.as_ref() {
                 CoverageValue::Outline { outline, rule } => CoverageValue::Outline {
-                    outline: placed.get(outline, transform),
+                    outline: placed.get(outline, moved),
                     rule: *rule,
                 },
                 CoverageValue::Layer(layer) => {
-                    CoverageValue::Layer(Arc::new(transformed(layer, transform, object, placed)))
+                    CoverageValue::Layer(Arc::new(transformed(layer, moved, object, placed)))
                 }
             });
             LayerValue::Mask {

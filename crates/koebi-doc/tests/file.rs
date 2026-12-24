@@ -6,12 +6,12 @@ use std::path::{Path, PathBuf};
 
 use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{fill, group_object, merge, path_object, vector};
+use koebi_doc::kinds::{array, fill, group_object, merge, path_object, vector};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{
-    BlendMode, ColorTag, Document, Edit, Link, MergeEntry, NodeId, PlacedLink, Settings, SocketRef,
-    Value,
+    BlendMode, ColorTag, Document, Edit, EnumKind, Link, MergeEntry, NodeId, PlacedLink, Settings,
+    SocketRef, Value,
 };
 use koebi_geom::{Point, Vector};
 
@@ -324,8 +324,33 @@ fn version_7() -> DocumentFile {
     sample
 }
 
+/// The document of the version 8 sample, of graph format 6: version 7's, the square a Vector
+/// node drives copied by an Array round an arc.
+fn version_8() -> DocumentFile {
+    let mut sample = version_7();
+    let doc = &mut sample.document;
+    let square = (doc.graph().links())
+        .find(|link| {
+            link.to.index == path_object::LOCATION.index()
+                && (doc.graph().node(link.to.node))
+                    .is_some_and(|node| node.kind().id() == path_object::KIND.id)
+                && transforms::driven(doc.graph(), link.to.node).location
+        })
+        .expect("the square a Vector node drives")
+        .to
+        .node;
+    let copies = ops::add_modifier(doc, square, array::KIND).expect("an array");
+    let circle = Value::Enum(EnumKind::ArrayMode, 2);
+    ops::set_property(doc, copies, array::MODE.index(), circle).expect("round a circle");
+    let arc = Value::Enum(EnumKind::ArraySpread, 1);
+    ops::set_property(doc, copies, array::SPREAD.index(), arc).expect("over an arc");
+    doc.reset_history();
+    sample.meta.name = "Version 8".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 7] {
+fn kept() -> [(&'static str, DocumentFile, bool); 8] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
@@ -333,7 +358,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 7] {
         ("version-4.koebi", version_4(), false),
         ("version-5.koebi", version_5(), false),
         ("version-6.koebi", version_6(), false),
-        ("version-7.koebi", version_7(), true),
+        ("version-7.koebi", version_7(), false),
+        ("version-8.koebi", version_8(), true),
     ]
 }
 

@@ -1,16 +1,19 @@
-//! The Modifiers tab of a Properties editor ([`super`]): the geometry modifiers of the active
-//! path object, a panel each, top first in the order they apply ([`ops::modifiers_into`]), as
-//! Blender's modifier stack shows them.
+//! The Modifiers tab of a Properties editor ([`super`]): the modifiers of the active path
+//! object, a panel each, top first in the order they apply ([`ops::modifiers_into`]), as
+//! Blender's modifier stack shows them: those that shape its geometry, then the arrays that copy
+//! what it draws.
 //!
-//! - **Add Modifier**, above them, adds one of the kind chosen, applied last
-//!   ([`ops::add_modifier`]): Transform, Boolean or Offset.
+//! - **Add Modifier**, above them, adds one of the kind chosen ([`ops::add_modifier`]):
+//!   Transform, Boolean or Offset, applied after the other shaping ones, or Array, after the
+//!   other arrays.
 //! - **A panel** is titled by its modifier's kind, with its icon. At its header's end, the eye
-//!   mutes the modifier, the geometry passing through it unchanged, or applies it again
+//!   mutes the modifier, what it changes passing through it unchanged, or applies it again
 //!   ([`ops::set_muted`]); the cross removes it, what fed it feeding what it fed
-//!   ([`ops::remove_modifier`]); the grip drags it up or down the stack, the others sliding out
-//!   of its way, and moves it where it lands ([`ops::move_modifier`]). A stack holding a
-//!   modifier that something else reads too ([`ops::is_shared_modifier`]) keeps its order: its
-//!   grips are disabled.
+//!   ([`ops::remove_modifier`]); the grip drags it up or down among those of its own sort, the
+//!   others sliding out of its way, and moves it where it lands ([`ops::move_modifier`]): an
+//!   array never shapes the geometry, nor a shaping modifier the copies. A modifier alone of its
+//!   sort, and a stack holding a modifier that something else reads too
+//!   ([`ops::is_shared_modifier`]), keep their order: their grips are disabled.
 //! - **Transform** moves, turns and scales the geometry: its location, rotation and scale (a
 //!   skew it holds kept).
 //! - **Boolean** combines it with another path object's geometry, where that one lies. Its
@@ -20,6 +23,11 @@
 //!   (#380, part 6).
 //! - **Offset** grows the region by its distance, or shrinks it below zero, its corners joined
 //!   as chosen; the miter limit shows for mitered joins.
+//! - **Array** copies what the object draws, its fills and strokes with its shaped geometry, in
+//!   the object's space: by a step, each copy the one before it moved by it; on a line, at
+//!   shares of the object's size, a distance apart or up to an endpoint, each copy turned and
+//!   scaled once more than the one before; or round a circle, over all of it, an arc or a fixed
+//!   angle apart, turned to face out or not. An array after another copies its copies: a grid.
 //! - **Each change is one undo step.** While a gesture runs, the controls wait.
 //! - **Folds** are kept by modifier while the object stays shown, not saved with the
 //!   workspace: a new modifier opens.
@@ -32,7 +40,7 @@ use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::kinds::{boolean, path_object};
-use koebi_doc::{Document, NodeId, ops};
+use koebi_doc::{Document, Family, NodeId, ops};
 use koebi_i18n::{n_, tr, trc};
 use koebi_tokens::component;
 use koebi_ui::{
@@ -179,6 +187,9 @@ struct Frame {
     style: Style,
     is_idle: bool,
     is_movable: bool,
+    /// How many modifiers shape the geometry, the first ones; arrays follow, up to `count`.
+    shaping: usize,
+    count: usize,
     asked: Option<Asked>,
 }
 
@@ -219,6 +230,9 @@ impl Modifiers {
         let is_movable = is_idle
             && chain.len() > 1
             && !(chain.iter()).any(|&modifier| ops::is_shared_modifier(document, modifier));
+        let shaping = (chain.iter())
+            .take_while(|&&modifier| !is_array(document, modifier))
+            .count();
         let mut frame = Frame {
             id,
             object,
@@ -228,6 +242,8 @@ impl Modifiers {
             style,
             is_idle,
             is_movable,
+            shaping,
+            count: chain.len(),
             asked: None,
         };
         // Add Modifier, across the column.
@@ -243,7 +259,7 @@ impl Modifiers {
         }
         ui.tooltip(
             id.with(ids::ADD),
-            tr("Adds a modifier to the object's geometry, applied last"),
+            tr("Adds a modifier to the object, applied last: what shapes it before what copies it"),
             at,
         );
         // The panels, each slid out of the lifted one's way; the lifted one over them.
@@ -384,14 +400,20 @@ impl Frame {
             self.asked = Some(Asked::Remove(node));
         }
         ui.tooltip(cross, tr("Remove Modifier"), at);
-        // The grip.
+        // The grip, moving the modifier among those of its sort.
         let (grip, at) = (key.with(part::GRIP), slot(2.0));
-        let response = if self.is_movable {
+        let among = if place < self.shaping {
+            0..self.shaping
+        } else {
+            self.shaping..self.count
+        };
+        let is_movable = self.is_movable && among.len() > 1;
+        let response = if is_movable {
             ui.interact_with_cursor(grip, at, CursorShape::Move)
         } else {
             Response::default()
         };
-        let color = match (self.is_movable, response.hovered || response.held) {
+        let color = match (is_movable, response.hovered || response.held) {
             (false, _) => self.style.grip_disabled,
             (true, true) => self.style.grip_hover,
             (true, false) => self.style.grip,
@@ -405,11 +427,16 @@ impl Frame {
             tr("Drag to move the modifier up or down the stack"),
             at,
         );
-        if let Some(Reorder { to, .. }) = reorder.grip(place, response) {
+        if let Some(Reorder { to, .. }) = reorder.grip_among(place, response, among) {
             self.asked = Some(Asked::Move(node, to));
         }
         shown.height
     }
+}
+
+/// Whether modifier `node` of `document` is an array, copying what its object draws.
+fn is_array(document: &Document, node: NodeId) -> bool {
+    kinds::of(document, node).is_some_and(|kind| matches!(kind.node.family, Family::Instancing))
 }
 
 /// Whether node `node` of `document` is a path object.

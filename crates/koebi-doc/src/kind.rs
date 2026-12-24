@@ -131,6 +131,8 @@ pub enum Initial {
     Color([f32; 4]),
     /// The identity transform.
     Identity,
+    /// A move by a vector.
+    Translation(f64, f64),
     /// An enumeration's variant.
     Enum(EnumKind, u32),
 }
@@ -146,6 +148,7 @@ impl Initial {
             Self::Vector(x, y) => Value::Vector(Vector::new(x, y)),
             Self::Color([r, g, b, a]) => Value::Color(LinearRgba::new(r, g, b, a)),
             Self::Identity => Value::Transform(Affine::IDENTITY),
+            Self::Translation(x, y) => Value::Transform(Affine::translate(Vector::new(x, y))),
             Self::Enum(kind, index) => Value::Enum(kind, index),
         }
     }
@@ -167,7 +170,7 @@ impl Initial {
             Self::Float(_) => ty.same(SocketType::Float),
             Self::Vector(..) => ty.same(SocketType::Vector),
             Self::Color(_) => ty.same(SocketType::Color),
-            Self::Identity => ty.same(SocketType::Transform),
+            Self::Identity | Self::Translation(..) => ty.same(SocketType::Transform),
             Self::Enum(kind, _) => ty.same(SocketType::Enum(kind)),
         }
     }
@@ -257,6 +260,8 @@ pub enum Family {
     Object,
     /// Geometry: path data, shapes, modifiers.
     Geometry,
+    /// Instancing: copies of a layer (Array).
+    Instancing,
     /// Fills and strokes.
     Paint,
     /// Merge, blend, mask, coverage.

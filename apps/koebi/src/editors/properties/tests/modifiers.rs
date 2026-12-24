@@ -9,22 +9,22 @@ use super::super::modifiers::{ids as modifier_ids, part};
 use super::*;
 
 /// The id of the Modifiers tab's part `part`.
-fn modifiers(part: u64) -> WidgetId {
+pub(super) fn modifiers(part: u64) -> WidgetId {
     ID.with(ids::MODIFIERS).with(part)
 }
 
 /// The id of `modifier`'s panel: its header.
-fn panel(modifier: NodeId) -> WidgetId {
+pub(super) fn panel(modifier: NodeId) -> WidgetId {
     modifiers(modifier_ids::PANELS).with(modifier.0)
 }
 
 /// The id of the part `part` of `modifier`'s panel.
-fn of(modifier: NodeId, part: u64) -> WidgetId {
+pub(super) fn of(modifier: NodeId, part: u64) -> WidgetId {
     panel(modifier).with(part)
 }
 
 /// The id of `modifier`'s field of input `input`.
-fn input(modifier: NodeId, input: usize) -> WidgetId {
+pub(super) fn input(modifier: NodeId, input: usize) -> WidgetId {
     of(modifier, part::FIELDS).with(input as u64)
 }
 
@@ -37,7 +37,10 @@ fn operand(modifier: NodeId, index: u64) -> WidgetId {
 /// The square of [`document`] with a circle beside it, modifiers of `kinds` added to the
 /// square, in an editor `height` high showing the Modifiers tab: the editor, the square, the
 /// circle and the modifiers, in the order they apply.
-fn modified(kinds: &[&'static NodeKind], height: f32) -> (Harness, NodeId, NodeId, Vec<NodeId>) {
+pub(super) fn modified(
+    kinds: &[&'static NodeKind],
+    height: f32,
+) -> (Harness, NodeId, NodeId, Vec<NodeId>) {
     let (mut document, [square, _]) = document(0);
     let page = ops::pages(&document).next().expect("a page");
     let stack = ops::page_stack(&document, page).expect("a stack");
@@ -61,14 +64,14 @@ fn modified(kinds: &[&'static NodeKind], height: f32) -> (Harness, NodeId, NodeI
 
 impl Harness {
     /// `object`'s modifiers, in the order they apply.
-    fn modifiers(&self, object: NodeId) -> Vec<NodeId> {
+    pub(super) fn modifiers(&self, object: NodeId) -> Vec<NodeId> {
         let mut out = Vec::new();
         ops::modifiers_into(self.document(), object, &mut out);
         out
     }
 
     /// Lets frames go by a second later: what slides or folds comes to rest.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.frame();
@@ -268,7 +271,7 @@ fn the_controls_wait_while_a_gesture_runs_and_a_shared_stack_keeps_its_order() {
 }
 
 /// Drags the grip at `grip` down to `y`, a second after the last.
-fn drag_grip(harness: &mut Harness, grip: Vec2, y: f32) {
+pub(super) fn drag_grip(harness: &mut Harness, grip: Vec2, y: f32) {
     harness
         .input
         .set_time(harness.input.time() + Duration::from_secs(1));

@@ -6,6 +6,8 @@
 //!   object's geometry, driving it.
 //! - **Paints** (a path object): fills, strokes, pattern and instanced fills, each painting it
 //!   alone.
+//! - **Arranged** (a path object): nothing, or an instancing chain of its own, Arrays each
+//!   feeding the next alone, the first copying what the object draws.
 //! - **Content** (a group), **what it clips** (a path or instance object, when it clips
 //!   something): a Merge of its own, its stack.
 //! - **Masks**: Layer coverages of its own, each of another object's layer.
@@ -30,15 +32,18 @@ use koebi_geom::{Affine, Path};
 
 use super::copies::ids_in_order;
 use super::masks::drop_emptied;
-use super::modifiers::{self, MAX_CHAIN, is_modifier};
+use super::modifiers::Chain;
 use super::{
-    Document, Edit, LinkId, MergeEntry, NodeId, OpError, Settings, SocketRef, add, ellipse, fill,
-    group_object, instance_object, instanced_fill, is_kind, keep_world, link, link_as, merge,
-    path_data, path_object, pattern_fill, placement, polygon, rectangle, stroke, transaction,
+    Document, Edit, LinkId, MergeEntry, NodeId, OpError, Settings, SocketRef, add, group_object,
+    is_kind, keep_world, link, link_as, merge, path_data, path_object, placement, transaction,
     transforms,
 };
-use crate::graph::{Graph, KindRef, Link, LinkStatus, Node};
+use crate::graph::{Graph, Link, Node};
 use crate::kinds::{layer_coverage, page};
+
+mod walk;
+
+use walk::{holds, valid, walk};
 
 /// How an object's cluster differs from its canonical form, with what [`reset_to_automatic`]
 /// does about it.
@@ -54,7 +59,8 @@ pub enum Deviation {
     /// Its layer enters several holders: Reset keeps it in the first.
     Holders,
     /// This input is empty where its cluster needs a node: the geometry of a path object or of
-    /// a modifier, a group's content. Reset gives it an empty one.
+    /// a geometry modifier, a group's content, which Reset gives an empty one; the layer of an
+    /// Array, which Reset links to what the object draws.
     Missing(SocketRef),
     /// What clips into it or its content, through this link, is no Merge: Reset puts it in a
     /// Merge of its own.
@@ -135,245 +141,19 @@ pub fn reset_to_automatic(doc: &mut Document, objects: &[NodeId]) -> Result<(), 
     })
 }
 
-/// Reports to `found` each way `object`'s cluster differs, until it breaks.
-fn walk(
-    graph: &Graph,
-    object: NodeId,
-    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
-) -> ControlFlow<()> {
-    let Some(sockets) = placement(graph, object) else {
-        return ControlFlow::Continue(());
-    };
-    layer(graph, SocketRef::new(object, sockets.layer), found)?;
-    if is_kind(graph, object, path_object::KIND.id) {
-        geometry(
-            graph,
-            SocketRef::new(object, path_object::GEOMETRY.index()),
-            found,
-        )?;
-        paints(graph, object, found)?;
-    } else if is_kind(graph, object, group_object::KIND.id) {
-        let content = SocketRef::new(object, group_object::CONTENT.index());
-        if graph.links_into(content).is_empty() {
-            found(Deviation::Missing(content))?;
-        }
-        stack(graph, content, found)?;
-    } else if let Some(link) = first_into(
-        graph,
-        SocketRef::new(object, instance_object::SOURCE.index()),
-    ) {
-        let local = placement(graph, link.from.node).is_some()
-            && link.from.index == path_object::LOCAL_LAYER.index()
-            && is_kind(graph, link.from.node, path_object::KIND.id);
-        if !local || !valid(graph, link) {
-            found(Deviation::Foreign(link.id))?;
-        }
-    }
-    if let Some(clipped) = sockets.clipped {
-        stack(graph, SocketRef::new(object, clipped), found)?;
-    }
-    masks(graph, SocketRef::new(object, sockets.masks), found)
-}
-
-/// Where layer output `from` goes: one holder at most, and nothing else.
-fn layer(
-    graph: &Graph,
-    from: SocketRef,
-    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
-) -> ControlFlow<()> {
-    let mut holders = 0_usize;
-    for link in graph.links_from(from) {
-        if !valid(graph, link) {
-            found(Deviation::Foreign(link.id))?;
-        } else if holds(graph, link.to) {
-            holders += 1;
-        } else {
-            found(Deviation::Detour(link.id))?;
-        }
-    }
-    if holders > 1 {
-        found(Deviation::Holders)?;
-    }
-    ControlFlow::Continue(())
-}
-
-/// The geometry chain into `input`, from the object's node up to its source.
-fn geometry(
-    graph: &Graph,
-    mut input: SocketRef,
-    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
-) -> ControlFlow<()> {
-    const SOURCES: [(&str, usize); 4] = [
-        (path_data::KIND.id, path_data::GEOMETRY.index()),
-        (rectangle::KIND.id, rectangle::GEOMETRY.index()),
-        (ellipse::KIND.id, ellipse::GEOMETRY.index()),
-        (polygon::KIND.id, polygon::GEOMETRY.index()),
-    ];
-    // A loop is closed by a link kept invalid. What the loop shares is the loop's: that link
-    // is all the chain reports until it is dropped, or a copy of the chain would loop again.
-    let modifier =
-        |link: &Link| link.from.index == modifiers::RESULT && is_modifier(graph, link.from.node);
-    let mut on = input;
-    for _ in 0..MAX_CHAIN {
-        let Some(link) = first_into(graph, on) else {
-            break;
-        };
-        if !valid(graph, link) {
-            return found(Deviation::Foreign(link.id));
-        }
-        if !modifier(link) {
-            break;
-        }
-        on = SocketRef::new(link.from.node, modifiers::GEOMETRY);
-    }
-    // No loop, then: the bound is a guard.
-    let mut shared = false;
-    for _ in 0..MAX_CHAIN {
-        let Some(link) = first_into(graph, input) else {
-            return found(Deviation::Missing(input));
-        };
-        let node = link.from.node;
-        // Another object's geometry drives it.
-        if placement(graph, node).is_some() {
-            return ControlFlow::Continue(());
-        }
-        let Some(KindRef::Static(kind)) = graph.node(node).map(Node::kind) else {
-            return found(Deviation::Foreign(link.id));
-        };
-        let gives = |&(id, output): &(&str, usize)| id == kind.id && output == link.from.index;
-        let source = SOURCES.iter().any(gives);
-        if !source && !modifier(link) {
-            return found(Deviation::Foreign(link.id));
-        }
-        // The nearest shared node is copied with what feeds it: one report.
-        if !shared && !feeds_one(graph, link.from) {
-            shared = true;
-            found(Deviation::Shared(link.id))?;
-        }
-        if source {
-            return ControlFlow::Continue(());
-        }
-        input = SocketRef::new(node, modifiers::GEOMETRY);
-    }
-    ControlFlow::Continue(())
-}
-
-/// The paints of path object `object`: paint nodes, each painting it alone.
-fn paints(
-    graph: &Graph,
-    object: NodeId,
-    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
-) -> ControlFlow<()> {
-    let kinds = [
-        (fill::KIND.id, fill::PAINT.index()),
-        (stroke::KIND.id, stroke::PAINT.index()),
-        (pattern_fill::KIND.id, pattern_fill::PAINT.index()),
-        (instanced_fill::KIND.id, instanced_fill::PAINT.index()),
-    ];
-    for link in links_into(graph, SocketRef::new(object, path_object::PAINTS.index())) {
-        let paint = kinds.iter().any(|&(kind, output)| {
-            is_kind(graph, link.from.node, kind) && link.from.index == output
-        });
-        if !paint || !valid(graph, link) {
-            found(Deviation::Foreign(link.id))?;
-        } else if !feeds_one(graph, link.from) {
-            found(Deviation::Shared(link.id))?;
-        }
-    }
-    ControlFlow::Continue(())
-}
-
-/// What enters stack input `input` (a group's content, what an object clips): a Merge of its
-/// own, when anything does.
-fn stack(
-    graph: &Graph,
-    input: SocketRef,
-    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
-) -> ControlFlow<()> {
-    let Some(link) = first_into(graph, input) else {
-        return ControlFlow::Continue(());
-    };
-    let merged =
-        is_kind(graph, link.from.node, merge::KIND.id) && link.from.index == merge::LAYER.index();
-    if !valid(graph, link) {
-        found(Deviation::Foreign(link.id))
-    } else if !merged {
-        found(Deviation::Unstacked(link.id))
-    } else if !feeds_one(graph, link.from) {
-        found(Deviation::Shared(link.id))
-    } else {
-        ControlFlow::Continue(())
-    }
-}
-
-/// The masks entering `input`: Layer coverages of their own, each of an object's layer.
-fn masks(
-    graph: &Graph,
-    input: SocketRef,
-    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
-) -> ControlFlow<()> {
-    for link in links_into(graph, input) {
-        let coverage = link.from.node;
-        let of_object = is_kind(graph, coverage, layer_coverage::KIND.id)
-            && link.from.index == layer_coverage::COVERAGE.index()
-            && first_into(
-                graph,
-                SocketRef::new(coverage, layer_coverage::LAYER.index()),
-            )
-            .is_some_and(|of| {
-                placement(graph, of.from.node).is_some_and(|sockets| sockets.layer == of.from.index)
-            });
-        if !of_object || !valid(graph, link) {
-            found(Deviation::Foreign(link.id))?;
-        } else if !feeds_one(graph, link.from) {
-            found(Deviation::Shared(link.id))?;
-        }
-    }
-    ControlFlow::Continue(())
-}
-
-/// Whether input `to` holds a layer: a stack's (a Merge's) layers, a coverage among an
-/// object's masks, or an object's stack input itself (its content, what it clips), which that
-/// object's [`Deviation::Unstacked`] puts in a stack.
-fn holds(graph: &Graph, to: SocketRef) -> bool {
-    (is_kind(graph, to.node, merge::KIND.id) && to.index == merge::LAYERS.index())
-        || (to.index == layer_coverage::LAYER.index()
-            && transforms::masked(graph, to.node).is_some())
-        || transforms::holds_stack(graph, to.node, to.index)
-}
-
-/// Whether output `from` feeds one input alone. What a node's other outputs give (the values
-/// it passes through, which drive others) is no sharing.
-fn feeds_one(graph: &Graph, from: SocketRef) -> bool {
-    graph.links_from(from).nth(1).is_none()
-}
-
-/// Whether `link` carries its value: not kept invalid.
-fn valid(graph: &Graph, link: &Link) -> bool {
-    matches!(graph.status(link.id), Some(LinkStatus::Valid(_)))
-}
-
-/// The first link into `input`.
-fn first_into(graph: &Graph, input: SocketRef) -> Option<&Link> {
-    graph
-        .links_into(input)
-        .first()
-        .and_then(|&id| graph.link_of(id))
-}
-
-/// The links into `input`, in order.
-fn links_into(graph: &Graph, input: SocketRef) -> impl Iterator<Item = &Link> {
-    graph
-        .links_into(input)
-        .iter()
-        .filter_map(|&id| graph.link_of(id))
-}
-
 /// Repairs `deviation` of `object`'s cluster, as it says.
 fn repair(doc: &mut Document, object: NodeId, deviation: Deviation) -> Result<(), OpError> {
     match deviation {
         Deviation::Detour(link) => detour(doc, object, link),
         Deviation::Holders => first_holder(doc, object),
+        // An Array copies what its object draws.
+        Deviation::Missing(input)
+            if Chain::of(doc.graph(), input.node) == Some(Chain::Instancing) =>
+        {
+            let drawing = SocketRef::new(object, path_object::DRAWING.index());
+            link(doc, drawing, input, None, None)?;
+            Ok(())
+        }
         Deviation::Missing(input) => {
             let (node, from) = if is_kind(doc.graph(), input.node, group_object::KIND.id) {
                 (add(doc, merge::KIND)?, merge::LAYER.index())

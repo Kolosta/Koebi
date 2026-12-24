@@ -140,7 +140,17 @@ feed it.
     combines the chain's geometry with an operand, another object's world geometry, read in
     the object's space: its Space input is linked from the object's world transform. A muted
     modifier passes its geometry on: the Modifiers tab's *enabled*;
-  - Array and Along path are instancing nodes between the object's layer and its stack.
+  - Array and Along path are instancing nodes in the object's *instancing chain*: from its
+    `Drawing` output (its geometry painted, in its own space) to its `Arranged` input, which its
+    `Layer` and `Local layer` place instead of the drawing when linked. The copies lie in the
+    object's space, so a turn or a scale of the object carries them, and its masks and clips
+    apply to them all. An array after another copies its copies: a grid. Each output reads only
+    the inputs it needs (`Drawing` its geometry and paints), so the way back into the object is
+    no cycle. An Array lays out 10 000 copies at most, and fewer of a drawing that weighs much
+    (its outlines' segments), so that Arrays of Arrays stay within what evaluation can hold.
+    Putting them between the object's layer and its stack, as first planned, would
+    have made every holder, stack, instance and operation that finds an object by its layer walk
+    through them.
 - **The canonical form** of an object is that cluster wired the standard way. Automated
   operations (below) produce and maintain it. A cluster that differs is *customized*. It
   renders the same way, since rendering only reads the graph, and the views mark it.
@@ -154,6 +164,8 @@ An object's cluster is canonical when each of its inputs is wired as operations 
   object's geometry, which then drives it.
 - **Paints** (a path object): fills, strokes, pattern and instanced fills, each painting it
   alone.
+- **Arranged** (a path object): nothing, or an instancing chain of its own from its `Drawing`,
+  each node feeding the next alone.
 - **Content** (a group) and **what it clips**, when it clips something: a Merge of its own.
 - **Masks:** Layer coverages of its own, each of another object's layer.
 - **Source** (an instance): an object's local layer, which any number of instances may show.
@@ -171,13 +183,15 @@ object no parent carries where it is in the world (one whose space cannot be inv
 placed back once the repairs are done, after what it lies under:
 - a node it shares with others: it gets its own copy, which takes what that node takes;
 - an empty geometry or content: an empty path or stack takes its place;
+- an instancing node's empty layer: its object's drawing takes its place;
 - a content or clip stack that is no Merge: it goes into a Merge of its own;
 - its layer in several holders: it stays in the first;
 - its layer entering another node, or a page's content straight, on its way to a stack: it
   enters that stack itself, just above where that way enters (a group's content, what an object
   clips or a page's content, entered straight, put in a Merge first); a way meeting an object
   or ending leaves it in no stack, as a motif kept aside;
-- a paint, a mask or a source from a node no operation puts there, or a link kept invalid:
+- a paint, a mask, a source or an arrangement from a node no operation puts there (an object's
+  drawing straight into its `Arranged` among them), or a link kept invalid:
   dropped, since no canonical node shows the same. Undo brings it back.
 
 Others may become customized by a reset: the objects a copied stack or mask holds then enter
@@ -263,9 +277,16 @@ ported.
   it is.
   - An Offset's distance scales with it: exactly under a uniform scale, by the mean scale
     under a stretch or a skew, which no distance grows alike (the Info editor says so).
-  - The object is left as it was when another object reads its chain, which baking at the
-    source would move, or when links drive the chain's transforms or distances, which baking
-    could not change.
+  - Arrays follow it, their copies kept where they lie: a step is conjugated by what is baked,
+    always exactly; a line's offset or endpoint is mapped by it, exactly when it commutes with
+    the line's turns and scales (a line at shares of the object's size, under an axis scale
+    alone); a circle's radius scales with a uniform scale, exactly when its copies do not face
+    out or nothing moves its center. Elsewhere they take the nearest layout and the Info editor
+    says which objects' copies moved. Setting an origin bakes a move: only a circle facing
+    out cannot follow it.
+  - The object is left as it was when another object reads its chain or shows its arrays'
+    copies, which baking would move, or when links drive the chain's transforms or distances,
+    or its arrays' layouts, which baking could not change.
 - **A group is not a physical object.** It has no geometry and no paints: it holds objects.
   - Its children composite together through its Merge, and blend into its parent's stack as a
     unit.

@@ -165,6 +165,12 @@ pub enum EnumKind {
     ScatterMode,
     /// [`BooleanOp`].
     BooleanOp,
+    /// [`ArrayMode`].
+    ArrayMode,
+    /// [`ArrayLine`].
+    ArrayLine,
+    /// [`ArraySpread`].
+    ArraySpread,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -637,6 +643,9 @@ impl SocketEnum for BooleanOp {
     }
 }
 enum_socket!(BooleanOp, BooleanOp);
+
+mod arrays;
+pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
 
 #[cfg(test)]
 mod tests {

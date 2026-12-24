@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 11] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 14] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -74,6 +74,21 @@ const ENUMS: [(EnumKind, &str, &[&str]); 11] = [
         EnumKind::BooleanOp,
         "boolean-op",
         &["union", "intersect", "subtract", "xor"],
+    ),
+    (
+        EnumKind::ArrayMode,
+        "array-mode",
+        &["transform", "line", "circle"],
+    ),
+    (
+        EnumKind::ArrayLine,
+        "array-line",
+        &["relative", "offset", "endpoint"],
+    ),
+    (
+        EnumKind::ArraySpread,
+        "array-spread",
+        &["full", "arc", "step"],
     ),
 ];
 
@@ -179,8 +194,8 @@ pub(super) fn of_id<T: Copy>(table: &[(T, &'static str)], id: &str) -> Option<T>
 mod tests {
     use super::*;
     use crate::value::{
-        BlendMode, InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum,
-        StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        ArrayLine, ArrayMode, ArraySpread, BlendMode, InstancedLayout, PatternAnchor, PatternClip,
+        ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
     };
 
     #[test]
@@ -203,6 +218,9 @@ mod tests {
                 EnumKind::BooleanOp,
                 <koebi_geom::BooleanOp as SocketEnum>::ALL.len(),
             ),
+            (EnumKind::ArrayMode, ArrayMode::ALL.len()),
+            (EnumKind::ArrayLine, ArrayLine::ALL.len()),
+            (EnumKind::ArraySpread, ArraySpread::ALL.len()),
         ];
         for (kind, count) in counts {
             let (_, _, variants) = ENUMS.iter().find(|(known, _, _)| *known == kind).unwrap();

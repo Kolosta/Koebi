@@ -703,11 +703,13 @@ pub(super) fn is_path(graph: &Graph, node: NodeId) -> bool {
 }
 
 /// Whether input `to` feeds what a path object draws, rather than its place: its geometry, its
-/// paints, what it clips and its masks, which an instance of it shows through its source.
+/// paints, the copies its Arrays make, what it clips and its masks, which an instance of it
+/// shows through its source.
 pub(super) fn draws(graph: &Graph, to: SocketRef) -> bool {
     let drawing = [
         path_object::GEOMETRY.index(),
         path_object::PAINTS.index(),
+        path_object::ARRANGED.index(),
         path_object::CLIPPED.index(),
         path_object::MASKS.index(),
     ];
