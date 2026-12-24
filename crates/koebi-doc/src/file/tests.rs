@@ -342,6 +342,38 @@ fn fields_of_newer_versions_are_skipped_and_reported() {
 }
 
 #[test]
+fn muted_kinds_that_cannot_be_muted_play_as_they_are_and_are_reported() {
+    let bytes = write(&file_of(rich()));
+    // Every node muted: fills and strokes are, objects, pages and stacks are not.
+    let muted = with_graph(&bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            let mut writer = copy(node, &|writer, field| {
+                if field.name != "muted" {
+                    keep(writer, field);
+                }
+            });
+            writer.bool("muted", true);
+            writer
+        })
+    });
+    let (file, issues) = read(&muted).expect("a document");
+    let (graph, _) = file.document.content();
+    let mut paints = 0;
+    for node in graph.nodes() {
+        let kind = node.kind();
+        assert_eq!(node.is_muted(), kind.can_mute(), "{}", kind.id());
+        let reported = issues.contains(&Issue::SkippedField {
+            at: format!("node {}", node.id().0),
+            field: "muted".into(),
+        });
+        assert_eq!(reported, !kind.can_mute(), "{}", kind.id());
+        paints += usize::from(kind.id() == fill::KIND.id || kind.id() == stroke::KIND.id);
+    }
+    assert_ne!(paints, 0);
+    assert!(graph.nodes().any(|node| !node.kind().can_mute()));
+}
+
+#[test]
 fn fields_missing_from_older_versions_take_their_defaults() {
     let bytes = write(&file_of(rich()));
     // Without any input value or setting: every node at its kind's initial values.

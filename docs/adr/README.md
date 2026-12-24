@@ -43,3 +43,4 @@ one and link both.
 | [0031](0031-koebi-document-file.md) | The `.koebi` document: a versioned binary container with its preview, known to each system | Accepted |
 | [0032](0032-editing-across-editors.md) | Editing across editors: one session, operations as live transactions, tool visuals where the pointer is | Accepted |
 | [0033](0033-modules-and-splash-screen.md) | Modules specialize the application; the splash screen starts documents and modules | Accepted |
+| [0034](0034-muted-nodes.md) | Muted nodes pass their input of the same type through, or give nothing | Accepted |

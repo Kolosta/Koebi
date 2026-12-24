@@ -87,7 +87,7 @@ know leaves the field at its default, with a report.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `format` | uint | the format of the graph's records: 3 (2 had no object locks, 1 no page `Position` and `Clip`) |
+| `format` | uint | the format of the graph's records: 5 (4 had no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 
@@ -103,6 +103,7 @@ know leaves the field at its default, with a report.
 | `inputs` | record | the value of each unlinked input, by socket name: a bool, an int, a float, floats (2 for a vector, 4 for a linear color with straight alpha, 6 for an affine transform), text, a variant id, or a path record |
 | `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`) |
 | `group` | uint | for `koebi.group`: the node group it uses |
+| `muted` | bool | written only when set: the node is muted, its outputs giving its input of their type or nothing (ADR 0034) |
 
 **A link:** `id`, `from` (node) and `output` (socket name), `to` (node) and `input` (socket name),
 and `order`, its place among the links into a multi-input. A pass-through output, which carries
@@ -156,7 +157,8 @@ it reports as an `Issue` while the document still opens:
   pages, without `Position` and `Clip`, lie at the origin and do not clip, as they did. A setting
   a record lacks takes its default: objects of formats 1 and 2 have nothing locked. Objects of
   formats 1 to 3, without the inputs of masks and clips (format 4), clip nothing and have no
-  masks, and their groups do not clip to their first child.
+  masks, and their groups do not clip to their first child. Nodes of formats 1 to 4 are not
+  muted (format 5). A kind that cannot be muted ignores `muted`, reported as a skipped field.
 
 A document just opened has nothing to undo and is unchanged.
 

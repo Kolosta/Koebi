@@ -302,15 +302,38 @@ fn version_6() -> DocumentFile {
     sample
 }
 
+/// The document of the version 7 sample, of graph format 5: version 6's, the square a Vector
+/// node drives given a second fill, muted.
+fn version_7() -> DocumentFile {
+    let mut sample = version_6();
+    let doc = &mut sample.document;
+    let square = (doc.graph().links())
+        .find(|link| {
+            link.to.index == path_object::LOCATION.index()
+                && (doc.graph().node(link.to.node))
+                    .is_some_and(|node| node.kind().id() == path_object::KIND.id)
+                && transforms::driven(doc.graph(), link.to.node).location
+        })
+        .expect("the square a Vector node drives")
+        .to
+        .node;
+    let fill = ops::add_fill(doc, square).expect("a fill");
+    ops::set_muted(doc, fill, true).expect("muted");
+    doc.reset_history();
+    sample.meta.name = "Version 7".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 6] {
+fn kept() -> [(&'static str, DocumentFile, bool); 7] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
         ("version-3.koebi", version_3(), false),
         ("version-4.koebi", version_4(), false),
         ("version-5.koebi", version_5(), false),
-        ("version-6.koebi", version_6(), true),
+        ("version-6.koebi", version_6(), false),
+        ("version-7.koebi", version_7(), true),
     ]
 }
 
