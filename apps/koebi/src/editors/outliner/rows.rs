@@ -47,6 +47,23 @@ impl Layout {
     pub(crate) const fn index(self) -> usize {
         self as usize
     }
+
+    /// The three, by [`Layout::index`].
+    pub(crate) const ALL: [Self; 3] = [Self::Collections, Self::Objects, Self::Layers];
+
+    /// Its name in saved files.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Collections => "collections",
+            Self::Objects => "objects",
+            Self::Layers => "layers",
+        }
+    }
+
+    /// The layout named `key` in saved files.
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|layout| layout.key() == key)
+    }
 }
 
 /// What a row shows.

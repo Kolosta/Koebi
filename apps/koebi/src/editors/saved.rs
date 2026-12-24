@@ -1,5 +1,5 @@
 //! The text form of the workspace: its areas, the editors of each area, each editor's kind, by
-//! stable names, and what its Outliner keeps.
+//! stable names, and what its Outliner keeps, its folds among them.
 //!
 //! ```text
 //! # Koebi workspace 1
@@ -7,6 +7,7 @@
 //! stack 0 0 0 4
 //! editor 0 gallery
 //! outliner 4 layers ogp selected 1 - cloud a
+//! folds 4 layers 1766534400 +5f1c03e9a2b4d871 -0c7d22aa91e04f3b
 //! ```
 //!
 //! - `area <id> <x0> <y0> <x1> <y1>` places an area on the grid.
@@ -19,6 +20,10 @@
 //!   (`o` objects, `g` groups, `p` pages, `c` collections, `-` for none), the state of the
 //!   objects kept, `1` to keep those out of it, the viewport it is synced with (`-` for none),
 //!   then the search, to the end of the line.
+//! - `folds <id> <list> <document> <key>...` gives the folds of one list of its Outliner
+//!   (`collections`, `objects` without collections, `layers`) on the document made at that
+//!   time ([`super::outliner::folds`]): `+` and the key of a row folded that starts open, `-`
+//!   and the key of an object's row open that starts folded, in hexadecimal.
 //!
 //! Unknown lines and kinds are skipped, so that files survive code changes; a layout that does
 //! not tile the grid is refused.
@@ -29,7 +34,9 @@ use koebi_workspace::{EditorId, GridRect, Layout, Workspace};
 
 use super::outliner::Saved;
 use super::outliner::filter::{Filter, Kinds, State};
+use super::outliner::folds::Folds;
 use super::outliner::mode::Mode;
+use super::outliner::rows::Layout as Rows;
 use super::{EditorKind, Editors};
 
 /// The first line of a saved workspace.
@@ -159,6 +166,62 @@ fn decode_outliner(line: &str) -> Option<Outliner<'_>> {
     Some((editor, mode, filter, sync, rest))
 }
 
+/// Writes the `folds` lines of `editor`'s Outliner: one for each list keeping folds the list
+/// does not start with.
+fn encode_folds(text: &mut String, editor: EditorId, editors: &Editors) {
+    let Some(entry) = editors.get(editor) else {
+        return;
+    };
+    for layout in Rows::ALL {
+        let Some(folds) = entry
+            .outliner
+            .folds(layout)
+            .filter(|folds| !folds.is_empty())
+        else {
+            continue;
+        };
+        let _infallible = write!(
+            text,
+            "folds {} {} {}",
+            editor.get(),
+            layout.key(),
+            folds.document
+        );
+        for key in &folds.folded {
+            let _infallible = write!(text, " +{key:016x}");
+        }
+        for key in &folds.open {
+            let _infallible = write!(text, " -{key:016x}");
+        }
+        text.push('\n');
+    }
+}
+
+/// The `folds` line `line`, after its keyword: the editor, the list and its folds; `None` when
+/// it is not one.
+fn decode_folds(line: &str) -> Option<(u32, Rows, Folds)> {
+    let mut words = line.split_whitespace();
+    let editor = words.next()?.parse().ok()?;
+    let layout = Rows::from_key(words.next()?)?;
+    let document = words.next()?.parse().ok()?;
+    let mut folds = Folds {
+        document,
+        ..Folds::default()
+    };
+    for word in words {
+        let (sign, digits) = word.split_at_checked(1)?;
+        let key = u64::from_str_radix(digits, 16).ok()?;
+        match sign {
+            "+" => folds.folded.push(key),
+            "-" => folds.open.push(key),
+            _ => return None,
+        }
+    }
+    folds.folded.sort_unstable();
+    folds.open.sort_unstable();
+    Some((editor, layout, folds))
+}
+
 /// `workspace` and the kinds of its editors as text.
 pub(crate) fn encode(workspace: &Workspace, editors: &Editors) -> String {
     let mut text = String::from(HEADER);
@@ -194,6 +257,7 @@ pub(crate) fn encode(workspace: &Workspace, editors: &Editors) -> String {
     }
     for editor in workspace.editors() {
         encode_outliner(&mut text, editor, editors);
+        encode_folds(&mut text, editor, editors);
     }
     text
 }
@@ -215,6 +279,7 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
     let mut stacks = Vec::new();
     let mut kinds = Vec::new();
     let mut outliners = Vec::new();
+    let mut folds = Vec::new();
     for line in lines {
         if line.starts_with('#') {
             continue;
@@ -227,6 +292,13 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
                 match decode_outliner(rest) {
                     Some(outliner) => outliners.push(outliner),
                     None => skipped.push(format!("unknown outliner line: {line}")),
+                }
+                continue;
+            }
+            "folds" => {
+                match decode_folds(&line["folds".len()..]) {
+                    Some(kept) => folds.push(kept),
+                    None => skipped.push(format!("unknown folds line: {line}")),
                 }
                 continue;
             }
@@ -282,16 +354,23 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
             sync,
         });
     }
+    for (id, layout, kept) in folds {
+        let Some(editor) = known(id) else {
+            skipped.push(format!("folds line of no editor: {id}"));
+            continue;
+        };
+        editors.entry(editor).outliner.restore_folds(layout, kept);
+    }
     Ok((workspace, editors, skipped))
 }
 
 /// Whether `editors` gives the editors of `workspace` what `saved` gives them: their kinds,
-/// and what their Outliners keep. Allocates nothing.
+/// and what their Outliners keep, their folds' revisions for their folds. Allocates nothing.
 pub(crate) fn same_editors(workspace: &Workspace, editors: &Editors, saved: &Editors) -> bool {
-    fn outliner(editors: &Editors, editor: EditorId) -> Saved<'_> {
+    fn outliner(editors: &Editors, editor: EditorId) -> (Saved<'_>, [u64; 8]) {
         editors
             .get(editor)
-            .map(|entry| entry.outliner.saved())
+            .map(|entry| (entry.outliner.saved(), entry.outliner.fold_state()))
             .unwrap_or_default()
     }
     workspace.editors().all(|editor: EditorId| {
@@ -301,123 +380,4 @@ pub(crate) fn same_editors(workspace: &Workspace, editors: &Editors, saved: &Edi
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::default_workspace;
-    use super::*;
-
-    #[test]
-    fn workspaces_read_back_as_they_were_written() {
-        let (workspace, editors) = default_workspace();
-        let text = encode(&workspace, &editors);
-        assert!(text.starts_with(HEADER));
-        let (restored, kinds, skipped) = decode(&text).unwrap();
-        assert_eq!(restored, workspace);
-        assert!(same_editors(&workspace, &kinds, &editors));
-        assert_eq!(skipped, Vec::<String>::new());
-    }
-
-    #[test]
-    fn unknown_lines_and_kinds_are_skipped_and_broken_layouts_refused() {
-        let text =
-            format!("{HEADER}\narea 0 0 0 65536 65536\nstack 0 0 3\neditor 3 sculpt\npanel x\n");
-        let (workspace, editors, skipped) = decode(&text).unwrap();
-        assert_eq!(workspace.layout().len(), 1);
-        assert_eq!(editors.kind(EditorId::from_saved(3)), EditorKind::Viewport);
-        assert_eq!(skipped.len(), 2);
-        assert!(decode("area 0 0 0 1 1").is_err());
-        assert!(decode(&format!("{HEADER}\narea 0 0 0 100 100\nstack 0 0 1\n")).is_err());
-        assert!(decode(&format!("{HEADER}\narea 0 0 0 65536 65536\nstack 0 4 1\n")).is_err());
-    }
-
-    #[test]
-    fn what_an_outliner_keeps_reads_back_and_its_changes_count() {
-        let (workspace, mut editors) = default_workspace();
-        let of = |kind| {
-            workspace
-                .editors()
-                .find(|editor| editors.kind(*editor) == kind)
-                .expect("such an editor")
-        };
-        let (outliner, viewport) = (of(EditorKind::Outliner), of(EditorKind::Gallery));
-        editors.set(viewport, EditorKind::Viewport);
-        // Nothing but the defaults: no line.
-        assert!(!encode(&workspace, &editors).contains("\noutliner "));
-        let filter = Filter {
-            kinds: Kinds::ALL.with(Kinds::PAGES, false),
-            state: State::Selected,
-            invert: true,
-        };
-        let kept = Saved {
-            mode: Mode::Layers,
-            filter,
-            search: "cloud  a",
-            sync: Some(viewport),
-        };
-        editors.entry(outliner).outliner.restore(kept);
-        let text = encode(&workspace, &editors);
-        let line = format!(
-            "outliner {} layers ogc selected 1 {} cloud  a\n",
-            outliner.get(),
-            viewport.get()
-        );
-        assert!(text.contains(&line), "{text}");
-        let (_, restored, skipped) = decode(&text).unwrap();
-        assert_eq!(skipped, Vec::<String>::new());
-        assert!(same_editors(&workspace, &restored, &editors));
-        let saved = restored.get(outliner).map(|entry| entry.outliner.saved());
-        assert_eq!(saved, Some(kept));
-        // A search typed differs from the one saved, and so does a mode.
-        editors.entry(outliner).outliner.search.push('x');
-        assert!(!same_editors(&workspace, &restored, &editors));
-        editors.entry(outliner).outliner.restore(kept);
-        editors.entry(outliner).outliner.mode = Mode::Collections;
-        assert!(!same_editors(&workspace, &restored, &editors));
-    }
-
-    #[test]
-    fn outliner_lines_saved_before_modes_read_in_collections_mode() {
-        let text = format!(
-            "{HEADER}\narea 0 0 0 65536 65536\nstack 0 0 3\neditor 3 outliner\n\
-             outliner 3 ogp selected 1 - cloud\n"
-        );
-        let (_, editors, skipped) = decode(&text).unwrap();
-        assert_eq!(skipped, Vec::<String>::new());
-        let saved = editors
-            .get(EditorId::from_saved(3))
-            .map(|entry| entry.outliner.saved());
-        let filter = Filter {
-            kinds: Kinds::ALL.with(Kinds::COLLECTIONS, false),
-            state: State::Selected,
-            invert: true,
-        };
-        let expected = Saved {
-            filter,
-            search: "cloud",
-            ..Saved::default()
-        };
-        assert_eq!(saved, Some(expected));
-    }
-
-    #[test]
-    fn broken_outliner_lines_are_skipped_and_a_sync_with_no_viewport_ends() {
-        let text = format!(
-            "{HEADER}\narea 0 0 0 65536 65536\nstack 0 0 3\neditor 3 outliner\n\
-             outliner 3 - all 0 3 \noutliner 9 o all 0 - x\noutliner 3 oz all 0 - x\n\
-             outliner 3 o none 0 -\noutliner 3 layers\n"
-        );
-        let (_, editors, skipped) = decode(&text).unwrap();
-        assert_eq!(skipped.len(), 4, "{skipped:?}");
-        let saved = editors
-            .get(EditorId::from_saved(3))
-            .map(|entry| entry.outliner.saved());
-        let kinds = Filter {
-            kinds: Kinds::NONE,
-            ..Filter::default()
-        };
-        let expected = Saved {
-            filter: kinds,
-            ..Saved::default()
-        };
-        assert_eq!(saved, Some(expected));
-    }
-}
+mod tests;

@@ -1,8 +1,6 @@
 //! What the Outliner's rows do to the session and to the list: the selection both ways,
-//! renaming (a collection a menu added at once), showing the active object's row, folding
-//! every row, and the objects folded when first met ([`Met`]).
-
-use std::collections::HashSet;
+//! renaming (a collection a menu added at once), showing the active object's row, and folding
+//! every row.
 
 use koebi_doc::{CollectionId, Document, Selection, Session, ops};
 use koebi_i18n::n_;
@@ -274,30 +272,4 @@ fn holding<'a>(rows: &'a Rows, listing: &'a Listing) -> impl Iterator<Item = u64
             .is_some_and(|next| next.depth > shown.depth);
         (holds && row.target != Target::Project).then_some(row.key)
     })
-}
-
-/// The rows of objects a list has met: those holding others start folded, as Blender's
-/// objects do, then keep the folds asked of them. One met holding nothing stays open as it
-/// comes to hold rows: what is put under it shows.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Met(HashSet<u64>);
-
-impl Met {
-    /// Folds in `list` the rows of `rows` of objects holding others that it meets for the
-    /// first time, and forgets the rows gone. Once the rows are built: they hold their keys.
-    pub(super) fn fold_new(&mut self, list: &mut ListState, rows: &Rows) {
-        self.0.retain(|&key| rows.of(key).is_some());
-        let all = rows.rows();
-        for (index, row) in all.iter().enumerate() {
-            if !matches!(row.target, Target::Object(_)) || !self.0.insert(row.key) {
-                continue;
-            }
-            if all
-                .get(index + 1)
-                .is_some_and(|next| next.depth > row.depth)
-            {
-                list.set_folded(row.key, true);
-            }
-        }
-    }
 }

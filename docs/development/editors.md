@@ -193,16 +193,23 @@ built again only when the document changes (its revision):
   its viewport lists what the viewport showed the frame before: a frame where the camera
   moved draws once more, even the last frame of an animated framing.
 
-Each Outliner keeps its mode, folds, selected rows, scroll position, search, filter and sync;
-its folds are not saved yet (they are keyed by the document's ids, #370).
+Each Outliner keeps its mode, folds, selected rows, scroll position, search, filter and sync.
+Its folds are saved with the workspace for the document they are of
+([`folds.rs`](../../apps/koebi/src/editors/outliner/folds.rs)): each list saves the rows folded
+that start open and the objects' rows open that start folded, by their keys, which mix the ids
+the `.koebi` file keeps. A document is told apart by when it was made (its file's `created`;
+one never saved saves no folds). Folds read back apply the first time their document builds
+that list: rows gone are passed over, and objects met for the first time still start folded.
+They wait while the new document the application starts with shows; another document saved,
+built in that list, drops them.
 
 ## Saved workspace and shortcuts
 
 The areas, the editors of each area, each editor's kind and what its Outliner keeps besides
 the defaults (mode, filter, sync, search:
 `outliner <id> <mode> <kinds> <state> <invert> <sync> <search>`, lines saved before modes
-reading in Collections mode)
-are saved in `workspace.txt`, and
+reading in Collections mode; the folds of each list:
+`folds <id> <list> <document> <+key|-key>...`) are saved in `workspace.txt`, and
 the shortcuts that differ from their defaults in `shortcuts.txt`, next to `design.kds` in the
 data directory ([Gallery](../design-system/gallery.md#saved-state)). The workspace is saved a
 second after the last change (one write per pause while a gutter drags), the shortcuts as soon
@@ -217,8 +224,9 @@ stays as `.bak`; a damaged or missing file falls back to its backup.
 Both files are text keyed by stable names: kinds (`gallery`, `viewport`, `outliner`,
 `properties`, `info`, `timeline`) and action identifiers (`viewport.view-all = F`). Lines a version of Koebi does
 not know are skipped with a warning, so files survive code changes; a layout that does not
-tile the window is refused and the default workspace opens. Editors' views (scrolling, folds,
-zoom) are not saved yet; a sync with an editor gone or no longer a viewport ends.
+tile the window is refused and the default workspace opens. Editors' views (scrolling, zoom)
+are not saved yet, the Outliners' folds aside; a sync with an editor gone or no longer a
+viewport ends.
 
 ## Shortcut rules
 
