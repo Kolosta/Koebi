@@ -44,7 +44,7 @@ use koebi_ui::{
 use self::objects::ListView;
 use super::super::Shown;
 use super::super::rulers::Scale;
-use super::fields::Edits;
+use crate::editors::fields::Edits;
 
 /// The undo step of a change of the marks' position.
 const SLIDE: &str = n_!("Slide Marks");

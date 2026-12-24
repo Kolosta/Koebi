@@ -552,6 +552,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/edit.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"
 msgstr ""
@@ -561,11 +562,13 @@ msgid "Rename Collection"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/ends.rs
+#: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/edit/select.rs
 msgid "Hide"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/ends.rs
+#: apps/koebi/src/editors/properties/object.rs
 msgid "Show"
 msgstr ""
 
@@ -668,6 +671,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Blend Mode"
 msgstr ""
@@ -683,6 +687,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/object.rs
 msgid "Clip to First Child"
 msgstr ""
 
@@ -723,7 +728,6 @@ msgid "Collection"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
-#: apps/koebi/src/editors/properties.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
@@ -919,103 +923,101 @@ msgstr ""
 msgid "Stops waiting for the viewport to sync the outliner with."
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Smooth"
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Flat"
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Rotate"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Auto smooth"
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Scale"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Cube"
+#: apps/koebi/src/editors/placement.rs
+msgid "Lock Location"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Name"
+#: apps/koebi/src/editors/placement.rs
+msgid "Unlock Location"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-msgid "Notes"
+#: apps/koebi/src/editors/placement.rs
+msgid "Lock Rotation"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-msgid "What the object is for"
+#: apps/koebi/src/editors/placement.rs
+msgid "Unlock Rotation"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/placement.rs
+msgid "Lock Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/placement.rs
+msgid "Unlock Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/placement.rs
+msgid "Location"
+msgstr ""
+
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Rotation"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Instance"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/viewport/context.rs
+msgid "Path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/viewport/sidebar/item.rs
+msgid "No active object"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Location"
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Compositing"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Rotation"
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/operations/object/origin.rs
+msgid "Apply Scale"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Scale"
+#: apps/koebi/src/editors/properties/object.rs
+msgid "Visible"
 msgstr ""
 
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/gallery/editor.rs
-msgid "Reset"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Apply delta"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Delta transform"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Visibility"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Show in viewport"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Show in renders"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Selectable"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
+#: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Opacity"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-msgid "Shading"
-msgstr ""
-
-#: apps/koebi/src/editors/properties.rs
-#: apps/koebi/src/gallery/fields.rs
-msgid "Samples"
 msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
@@ -1181,10 +1183,6 @@ msgid "Chooses the Curve tool, to draw a curve by hand."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/context.rs
-msgid "Path"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Line Marks"
 msgstr ""
@@ -1297,19 +1295,6 @@ msgstr ""
 #: apps/koebi/src/settings/customisation/components.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Active"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Rotate"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
@@ -1711,34 +1696,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/rulers.rs
 msgid "Rulers in pixels"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Lock Location"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Unlock Location"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Lock Rotation"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Unlock Rotation"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Lock Scale"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "Unlock Scale"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/item.rs
-msgid "No active object"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
@@ -2399,6 +2356,10 @@ msgid "Where a square moving by the curve lies at equal times"
 msgstr ""
 
 #: apps/koebi/src/gallery/editor.rs
+msgid "Reset"
+msgstr ""
+
+#: apps/koebi/src/gallery/editor.rs
 #: apps/koebi/src/settings/accessibility.rs
 msgid "Normal vision"
 msgstr ""
@@ -2464,6 +2425,10 @@ msgstr ""
 
 #: apps/koebi/src/gallery/fields.rs
 msgid "Frequency"
+msgstr ""
+
+#: apps/koebi/src/gallery/fields.rs
+msgid "Samples"
 msgstr ""
 
 #: apps/koebi/src/gallery/fields.rs
@@ -2545,6 +2510,10 @@ msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
 msgid "Right-click here for a context menu with submenus"
+msgstr ""
+
+#: apps/koebi/src/gallery/menus.rs
+msgid "Cube"
 msgstr ""
 
 #: apps/koebi/src/gallery/menus.rs
@@ -3095,10 +3064,6 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr ""
-
-#: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
 msgstr ""
 
@@ -3232,10 +3197,6 @@ msgstr ""
 msgid ""
 "Bakes the rotations of the selected objects into what they hold; "
 "they look the same."
-msgstr ""
-
-#: apps/koebi/src/operations/object/origin.rs
-msgid "Apply Scale"
 msgstr ""
 
 #: apps/koebi/src/operations/object/origin.rs
@@ -3766,6 +3727,10 @@ msgstr ""
 
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Off"
+msgstr ""
+
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Name"
 msgstr ""
 
 #: apps/koebi/src/settings/customisation/components.rs

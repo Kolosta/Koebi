@@ -8,9 +8,11 @@
 //! use, editing the document's object).
 
 mod blend_modes;
+pub(crate) mod fields;
 pub(crate) mod info;
 mod mark_shapes;
 pub(crate) mod outliner;
+pub(crate) mod placement;
 pub(crate) mod properties;
 pub(crate) mod saved;
 pub(crate) mod timeline;
@@ -326,8 +328,6 @@ pub(crate) struct Content {
     pub(crate) messages: Messages,
     /// The frames the timelines show, and the current one.
     pub(crate) playhead: Playhead,
-    /// The object the Properties editors edit.
-    pub(crate) object: properties::Object,
     /// The rows of the list being drawn.
     items: Vec<ListItem<'static>>,
     /// The pages the viewport a synced Outliner follows shows, sorted.
@@ -341,7 +341,6 @@ impl Content {
             gallery: Gallery::new(),
             messages: Messages::new(),
             playhead: Playhead::new(),
-            object: properties::Object::template(),
             items: Vec::new(),
             scope: Vec::new(),
         }
@@ -394,7 +393,7 @@ impl EditorHost for Host<'_> {
             if self.editors.kind(editor) != *kind {
                 // What it was drawing, moving or dragging ends with what it showed.
                 let session = self.content.document.session_mut();
-                for owner in viewport::owners(editor) {
+                for owner in gesture_owners(editor) {
                     session.cancel(owner);
                 }
             }
@@ -495,15 +494,18 @@ impl EditorHost for Host<'_> {
                 }
                 moved = entry.viewport.shown() != before;
             }
-            EditorKind::Properties => properties::show(
-                ui,
-                id,
-                rect,
-                self.window,
-                self.design,
-                &mut content.object,
-                &mut entry.properties,
-            ),
+            EditorKind::Properties => {
+                let shown = properties::Shown {
+                    editor,
+                    session: content.document.session_mut(),
+                    window: self.window,
+                };
+                if let Some(operation) =
+                    properties::show(ui, id, rect, self.design, &mut entry.properties, shown)
+                {
+                    self.operation = Some(operation);
+                }
+            }
             EditorKind::Timeline => timeline::show(
                 ui,
                 id,
@@ -567,11 +569,19 @@ impl EditorHost for Host<'_> {
     fn removed(&mut self, editors: &[EditorId]) {
         // What they were drawing, moving or dragging ends with them: the others may edit again.
         let session = self.content.document.session_mut();
-        for owner in editors.iter().flat_map(|editor| viewport::owners(*editor)) {
+        for owner in editors.iter().flat_map(|editor| gesture_owners(*editor)) {
             session.cancel(owner);
         }
         self.editors.remove(editors);
     }
+}
+
+/// The owners of the gestures `editor` runs, whatever kind it shows: what ends with what it
+/// showed.
+fn gesture_owners(editor: EditorId) -> impl Iterator<Item = koebi_doc::session::Owner> {
+    viewport::owners(editor)
+        .into_iter()
+        .chain([properties::owner(editor)])
 }
 
 #[cfg(test)]

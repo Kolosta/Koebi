@@ -1,11 +1,12 @@
-//! How the sidebar's fields edit the document, the same in every tab.
+//! How the fields of a Viewport's sidebar and of a Properties editor edit the document, the
+//! same in every tab.
 //!
-//! - **A drag** of a number field is a gesture of the sidebar ([`Session::begin`], its own
-//!   [`owner`](super::owner)): each frame applies the drag, which every viewport shows at once;
-//!   the release keeps it as one undo step, Escape or a right click puts everything back exactly.
+//! - **A drag** of a number field is a gesture of the editor ([`Session::begin`], its own
+//!   owner): each frame applies the drag, which every viewport shows at once; the release
+//!   keeps it as one undo step, Escape or a right click puts everything back exactly.
 //! - **A drag lost** ends kept: its field reports neither the drag nor its end (its editor was
 //!   not drawn a frame), or is not drawn at all ([`Edits::end_frame`]: its tab closed, what it
-//!   edited is gone). A gesture of the sidebar ended elsewhere (its editor turned into another
+//!   edited is gone). A gesture of the editor ended elsewhere (the editor turned into another
 //!   kind) is forgotten.
 //! - **A color picker's changes** are a gesture too ([`Edits::answer_picker`]): its first change
 //!   begins it, each change shows at once, its closing keeps them as one undo step; a picker
@@ -18,10 +19,10 @@ use koebi_doc::session::Owner;
 use koebi_doc::{Document, Session};
 use koebi_ui::{ColorFieldResponse, NumberFieldResponse, WidgetId};
 
-/// The field that holds the sidebar's gesture open, if any: a number field dragged, a color
+/// The field that holds the editor's gesture open, if any: a number field dragged, a color
 /// field whose picker changes its color.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Edits {
+pub(crate) struct Edits {
     /// The field holding the gesture.
     held: Option<WidgetId>,
     /// Whether that field answered on this frame.
@@ -29,16 +30,16 @@ pub(super) struct Edits {
 }
 
 impl Edits {
-    /// Starts a frame of the sidebar as `owner`: a gesture ended elsewhere is forgotten.
-    pub(super) fn begin_frame(&mut self, session: &Session, owner: Owner) {
+    /// Starts a frame of the editor as `owner`: a gesture ended elsewhere is forgotten.
+    pub(crate) fn begin_frame(&mut self, session: &Session, owner: Owner) {
         if self.held.is_some() && session.owner() != Some(owner) {
             self.held = None;
         }
         self.seen = false;
     }
 
-    /// Ends a frame of the sidebar: a gesture whose field did not answer ends kept.
-    pub(super) fn end_frame(&mut self, session: &mut Session, owner: Owner) {
+    /// Ends a frame of the editor: a gesture whose field did not answer ends kept.
+    pub(crate) fn end_frame(&mut self, session: &mut Session, owner: Owner) {
         if !self.seen {
             self.settle(session, owner);
         }
@@ -53,7 +54,7 @@ impl Edits {
 
     /// Answers the number field `field`'s `response` as `owner`: `apply` edits the document
     /// with its value, as the drag's gesture or as one step named `step`. What fails is logged.
-    pub(super) fn answer<R>(
+    pub(crate) fn answer<R>(
         &mut self,
         session: &mut Session,
         owner: Owner,
@@ -98,7 +99,7 @@ impl Edits {
     /// Answers the color field `field`'s `response` as `owner`, its picker `open` or closed:
     /// the first change begins the gesture, `apply` edits the document with each, the picker's
     /// closing keeps them as one step named `step`. What fails is logged.
-    pub(super) fn answer_picker<R>(
+    pub(crate) fn answer_picker<R>(
         &mut self,
         session: &mut Session,
         owner: Owner,
@@ -127,7 +128,7 @@ impl Edits {
 
     /// Edits the document with `apply` as one step named `step`: what it gave, or `None` when
     /// it failed, which is logged.
-    pub(super) fn once<R>(
+    pub(crate) fn once<R>(
         session: &mut Session,
         step: &str,
         apply: impl FnOnce(&mut Document) -> Result<R, OpError>,

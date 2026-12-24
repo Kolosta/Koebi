@@ -101,6 +101,16 @@ fn an_editor_removed_or_showing_another_kind_ends_its_gesture() {
     host.removed(&[b]);
     let session = host.content.document.session_mut();
     assert!(!session.may_edit(crate::tools::owner(b)));
+    // A Properties editor's drag ends with what it showed, and with it (#380).
+    session.cancel(crate::tools::owner(a));
+    session.begin(properties::owner(a), "Move").unwrap();
+    host.set_kind(a, 0);
+    let session = host.content.document.session_mut();
+    assert!(session.may_edit(crate::tools::owner(b)));
+    session.begin(properties::owner(b), "Move").unwrap();
+    host.removed(&[b]);
+    let session = host.content.document.session_mut();
+    assert!(session.may_edit(crate::tools::owner(a)));
 }
 
 #[test]

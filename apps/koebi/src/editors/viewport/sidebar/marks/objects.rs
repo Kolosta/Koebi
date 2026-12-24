@@ -26,8 +26,8 @@ use koebi_ui::{
 
 use super::object::{ObjectMenus, SeenObject, offered};
 use super::{Editing, UNBOUNDED, first, held, rows};
+use crate::editors::fields::Edits;
 use crate::editors::mark_shapes::{SHAPES, shape_choice};
-use crate::editors::viewport::sidebar::fields::Edits;
 
 /// The undo step of an object added to the marks.
 const ADD: &str = n_!("Add Mark Object");
