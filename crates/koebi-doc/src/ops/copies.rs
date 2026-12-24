@@ -28,6 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::{Affine, Point, Vector};
 
+use super::instances::instance_output;
 use super::{
     Document, Edit, Held, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, add,
     edit_collection, held, instance_object, is_kind, link, link_as, mask_object, masks, merge,
@@ -658,9 +659,12 @@ fn links_into<'a>(
                 to.index = instance_input(to.index);
             }
             if linked && own.contains(&from.node) && is_path(graph, from.node) {
-                // An instance gives its layer and its place; its geometry is its source's.
+                // An instance gives its layer, its place and its placement's parts; its geometry
+                // is its source's.
                 if from.index == path_object::WORLD.index() {
                     from.index = instance_object::WORLD.index();
+                } else if let Some(passed) = instance_output(from.index) {
+                    from.index = passed;
                 } else if from.index != path_object::LAYER.index() {
                     original = true;
                 }
@@ -678,7 +682,7 @@ fn links_into<'a>(
 
 /// The input of an instance that is input `index` of a path object: both have the same ones
 /// after their own.
-const fn instance_input(index: usize) -> usize {
+pub(super) const fn instance_input(index: usize) -> usize {
     index - path_object::LOCATION.index() + instance_object::LOCATION.index()
 }
 

@@ -488,6 +488,7 @@ msgid "Group"
 msgstr ""
 
 #: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/properties/mod.rs
 msgid "Instance"
 msgstr ""
 
@@ -691,6 +692,7 @@ msgid "Unparent"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/properties/instance.rs
 msgid "Make Single"
 msgstr ""
 
@@ -1034,6 +1036,32 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/curve.rs
 msgid "Endpoint"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Copy Location"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Copy Rotation"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Copy Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Source"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Selects the object the instance shows"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid ""
+"Makes the instance an object of its own, drawing its own copy "
+"of its source"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/mod.rs

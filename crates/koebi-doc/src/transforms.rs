@@ -248,13 +248,8 @@ fn output_value(graph: &Graph, output: SocketRef) -> Option<Value> {
     let KindRef::Static(kind) = graph.node(output.node)?.kind() else {
         return None;
     };
-    if let Some(passed) = output.index.checked_sub(kind.outputs.len()) {
-        let (input, _) = kind
-            .inputs
-            .iter()
-            .enumerate()
-            .filter(|(_, input)| input.pass_through)
-            .nth(passed)?;
+    if output.index >= kind.outputs.len() {
+        let input = kind.passed_through(output.index)?;
         return input_value(graph, SocketRef::new(output.node, input));
     }
     if kind.id == transform::KIND.id {

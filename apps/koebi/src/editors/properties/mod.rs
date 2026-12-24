@@ -8,8 +8,9 @@
 //! - **The Object tab** ([`object`]) shows its *Transform*: the placement's fields that a
 //!   Viewport's Item tab shows too ([`placement`](super::placement)), then *Apply Scale*. For
 //!   a path object of its own points, its *Curve* ([`curve`]): its subpaths' spline, order,
-//!   weights and toggles. Then its *Compositing*: its eye, its own opacity, its blend mode in
-//!   its stack, and *Clip to First Child* for a group.
+//!   weights and toggles. For an instance, its *Instance* ([`instance`]): its source, the parts
+//!   of its placement it copies of the source's, and *Make Single*. Then its *Compositing*: its
+//!   eye, its own opacity, its blend mode in its stack, and *Clip to First Child* for a group.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
 //!   gesture runs, they are dimmed, and so is what a link drives.
@@ -18,6 +19,7 @@
 //! - **Nothing active**: the editor says so.
 
 mod curve;
+mod instance;
 mod object;
 
 use koebi_core::{Rect, Vec2};
@@ -64,6 +66,8 @@ mod ids {
     pub(super) const COMPOSITING: u64 = 3;
     /// The Curve panel; its fields are under it.
     pub(super) const CURVE: u64 = 4;
+    /// The Instance panel; its fields are under it.
+    pub(super) const INSTANCE: u64 = 5;
 }
 
 /// The name field's text: the active object's name while it is not edited.
@@ -83,6 +87,7 @@ struct Name {
 pub(crate) struct View {
     transform: CollapsiblePanelState,
     curve: CollapsiblePanelState,
+    instance: CollapsiblePanelState,
     compositing: CollapsiblePanelState,
     scroll: ScrollState,
     height: f32,
@@ -97,6 +102,7 @@ impl Default for View {
         Self {
             transform: CollapsiblePanelState::new(true),
             curve: CollapsiblePanelState::new(true),
+            instance: CollapsiblePanelState::new(true),
             compositing: CollapsiblePanelState::new(true),
             scroll: ScrollState::new(),
             height: 0.0,
@@ -200,9 +206,11 @@ pub(crate) fn show(
     let mut chosen = None;
     let has_path =
         ops::path_of(session.document(), active.0).is_some_and(|path| !path.subpaths.is_empty());
+    let has_source = ops::source_of(session.document(), active.0).is_some();
     let View {
         transform,
         curve,
+        instance,
         compositing,
         spline,
         blend,
@@ -249,6 +257,16 @@ pub(crate) fn show(
                     |ui, rect| {
                         let at = (id.with(ids::CURVE), rect, window);
                         curve::curve(ui, at, &mut editing, spline, active.0)
+                    },
+                );
+            }
+            if has_source {
+                stack.panel(
+                    ui,
+                    CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
+                    |ui, rect| {
+                        let at = (id.with(ids::INSTANCE), rect);
+                        instance::instance(ui, at, &mut editing, active.0)
                     },
                 );
             }
