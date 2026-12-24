@@ -275,14 +275,15 @@ impl DocumentState {
     }
 
     /// Gives the previews asked for this frame what they show, as the document evaluates
-    /// them, and forgets those no row asked for. The document's changes are taken in once.
+    /// them (an object's preview, a paint's vignette), and forgets those no row asked for. The
+    /// document's changes are taken in once.
     pub(crate) fn previews(&mut self, previews: &mut Previews) {
         if !previews.any_wanted() {
             previews.programs(|_| None);
             return;
         }
         let mut previewer = self.evaluator.previewer(self.session.document());
-        previews.programs(|object| previewer.preview(object));
+        previews.programs(|node| previewer.preview(node).or_else(|| previewer.vignette(node)));
     }
 
     /// The session, for operations to edit the document.
@@ -363,7 +364,8 @@ pub(crate) fn active_of(pages: &[Arc<Program>], active: Option<NodeId>) -> Optio
 #[cfg(test)]
 mod tests {
     use koebi_doc::Edit;
-    use koebi_geom::Point;
+    use koebi_doc::ops::Shape;
+    use koebi_geom::{Point, Vector};
 
     use super::*;
 
@@ -373,6 +375,34 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn rows_get_an_object_s_preview_and_a_paint_s_vignette() {
+        let mut state = DocumentState::new();
+        let document = state.session().document();
+        let page = ops::pages(document).next().expect("a page");
+        let stack = ops::page_stack(document, page).expect("a stack");
+        let square = state
+            .session_mut()
+            .run("Add", |document| {
+                ops::add_shape(document, stack, Shape::Rectangle(Vector::new(10.0, 10.0)))
+            })
+            .unwrap();
+        let fill = ops::paints(state.session().document(), square)
+            .next()
+            .expect("a shape comes with a fill");
+        let mut previews = Previews::default();
+        previews.begin_frame();
+        let extent = koebi_core::Extent::new(32, 32);
+        previews.show(square, extent);
+        previews.show(fill, extent);
+        state.previews(&mut previews);
+        let preview = previews.program_of(square).expect("the square's preview");
+        assert_eq!(preview.page(), square);
+        let vignette = previews.program_of(fill).expect("the fill's vignette");
+        assert_eq!(vignette.page(), fill);
+        assert_eq!(vignette.size(), Vector::new(24.0, 24.0));
     }
 
     #[test]

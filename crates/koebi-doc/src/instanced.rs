@@ -282,7 +282,7 @@ fn shape(shape: InstancedShape, size: [f64; 3]) -> Option<Contours> {
 }
 
 /// How far a shape reaches from its center: what keeps whole shapes apart.
-fn radius(element: &InstancedElement) -> f64 {
+pub(crate) fn radius(element: &InstancedElement) -> f64 {
     let [a, b, c] = element.size.map(f64::abs);
     match element.shape {
         InstancedShape::Circle | InstancedShape::HalfCircle => a,

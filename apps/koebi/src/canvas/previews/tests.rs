@@ -34,7 +34,7 @@ fn an_atlas_holds_a_power_of_two_of_cells_in_a_square_within_its_largest_side() 
     };
     assert_eq!(layout.extent(), Extent::new(128, 64));
     assert_eq!(layout.origin(5), [32, 32]);
-    let uv = layout.uv(5);
+    let uv = layout.uv(5, CELL);
     assert_eq!(
         (uv.min, uv.max),
         (Vec2::new(0.25, 0.5), Vec2::new(0.5, 1.0))
@@ -75,14 +75,27 @@ fn rows_get_their_preview_once_drawn_and_give_back_their_place_when_out_of_sight
     previews.show(object(2), CELL);
     assert_eq!(previews.show(object(4), CELL), None);
     assert_eq!(previews.cells[1].slot, 0);
-    // Rows of another size: drawn again before they show.
+    // Rows of other sizes in the same frame: cells of their own, drawn before they show,
+    // beside those of the first size; the atlas's cells as wide and as tall as the largest.
     previews.begin_frame();
-    assert_eq!(previews.show(object(2), Extent::new(40, 40)), None);
-    assert!(previews.cells.iter().all(|cell| !cell.pictured));
-    // Rows of a third size in the same frame get none, and change nothing.
-    assert_eq!(previews.show(object(4), Extent::new(41, 41)), None);
-    assert_eq!(previews.extent, Extent::new(40, 40));
-    assert!(!previews.cells[1].wanted);
+    assert!(previews.show(object(2), CELL).is_some());
+    assert_eq!(previews.show(object(2), Extent::new(40, 20)), None);
+    assert_eq!(previews.show(object(4), Extent::new(16, 41)), None);
+    previews.programs(|_| None);
+    assert_eq!(previews.cells.len(), 3);
+    assert_eq!(previews.extent, Extent::new(40, 41));
+    // A smaller one shows the top left corner of its cell.
+    let layout = Layout {
+        image,
+        columns: 2,
+        rows: 2,
+        cell: Extent::new(64, 64),
+    };
+    let uv = layout.uv(3, Extent::new(16, 32));
+    assert_eq!(
+        (uv.min, uv.max),
+        (Vec2::new(0.5, 0.5), Vec2::new(0.625, 0.75))
+    );
     // No preview for nothing, or past the largest cell.
     assert_eq!(previews.show(object(5), Extent::new(0, 40)), None);
     assert_eq!(previews.show(object(5), Extent::new(600, 40)), None);
@@ -145,10 +158,17 @@ impl<'a> Drawing<'a> {
     /// A frame whose rows ask for the previews of `objects`: what they got, and whether a
     /// preview got its cell.
     fn frame(&mut self, document: &Document, objects: &[NodeId]) -> (Vec<bool>, bool) {
+        let extent = self.extent;
+        let asked: Vec<_> = objects.iter().map(|&object| (object, extent)).collect();
+        self.frame_of(document, &asked)
+    }
+
+    /// A frame whose rows ask for the previews of `asked`, each at its size.
+    fn frame_of(&mut self, document: &Document, asked: &[(NodeId, Extent)]) -> (Vec<bool>, bool) {
         self.previews.begin_frame();
-        let shown = objects
+        let shown = asked
             .iter()
-            .map(|&object| self.previews.show(object, self.extent).is_some())
+            .map(|&(object, extent)| self.previews.show(object, extent).is_some())
             .collect();
         let evaluator = &mut self.evaluator;
         self.previews
@@ -173,11 +193,19 @@ impl<'a> Drawing<'a> {
     /// The allocations of a frame whose rows ask for the previews of `objects`: theirs, the
     /// programs', and the atlas's recording.
     fn allocations(&mut self, document: &Document, objects: &[NodeId]) -> u64 {
+        let extent = self.extent;
+        let asked: Vec<_> = objects.iter().map(|&object| (object, extent)).collect();
+        self.allocations_of(document, &asked)
+    }
+
+    /// The allocations of a frame whose rows ask for the previews of `asked`, each at its
+    /// size.
+    fn allocations_of(&mut self, document: &Document, asked: &[(NodeId, Extent)]) -> u64 {
         self.previews.begin_frame();
         let evaluator = &mut self.evaluator;
-        let (previews, extent) = (&mut self.previews, self.extent);
+        let previews = &mut self.previews;
         let (asked, ()) = koebi_testkit::allocations(|| {
-            for &object in objects {
+            for &(object, extent) in asked {
                 previews.show(object, extent);
             }
             previews.programs(|object| evaluator.preview(document, object));
@@ -402,12 +430,63 @@ fn rows_of_another_size_get_a_new_atlas_and_target() {
     let second = drawing.previews.atlas.expect("an atlas");
     assert_ne!(second.image, first.image);
     assert_eq!(second.cell, Extent::new(16, 16));
-    let target = drawing.atlas.target.as_ref().expect("a target");
-    assert_eq!(target.extent(), Extent::new(16, 16));
+    let targets: Vec<_> = drawing
+        .atlas
+        .targets
+        .iter()
+        .map(ViewTarget::extent)
+        .collect();
+    assert_eq!(targets, [Extent::new(16, 16)]);
     assert_eq!(drawing.frame(&document, &objects), (vec![true], false));
     let pixels = drawing.pixels();
     assert_eq!(pixels.0, Extent::new(4 * 16, 4 * 16));
+    // Asked for while the larger cell still held the first place, then moved to it as the
+    // new atlas was made: no hole before it.
+    assert_eq!(drawing.previews.cells[0].slot, 0);
     assert_eq!(pixel(&pixels, 8, 8), [255, 0, 0, 255]);
     assert_eq!(pixel(&pixels, 16 + 8, 8), [0, 0, 0, 0]);
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn rows_of_two_sizes_share_one_atlas_each_drawn_at_its_own() {
+    let Some(gpu) =
+        koebi_testkit::gpu_or_skip("rows_of_two_sizes_share_one_atlas_each_drawn_at_its_own")
+    else {
+        return;
+    };
+    let (document, objects) =
+        document_of(&[(0.0, Vector::new(4.0, 4.0)), (40.0, Vector::new(4.0, 4.0))]);
+    let small = Extent::new(16, 16);
+    // An Outliner's rows and a Properties editor's, the first object in both.
+    let asked = [(objects[0], CELL), (objects[1], small), (objects[0], small)];
+    let mut drawing = Drawing::new(&gpu);
+    assert_eq!(drawing.frame_of(&document, &asked), (vec![false; 3], true));
+    assert_eq!(drawing.frame_of(&document, &asked), (vec![true; 3], false));
+    let layout = drawing.previews.atlas.expect("an atlas");
+    assert_eq!(layout.cell, CELL);
+    let mut targets: Vec<_> = drawing
+        .atlas
+        .targets
+        .iter()
+        .map(ViewTarget::extent)
+        .collect();
+    targets.sort_by_key(|extent| extent.width);
+    assert_eq!(targets, [small, CELL]);
+    // Each square fills the part of its cell its size takes, a pixel inside each side.
+    let pixels = drawing.pixels();
+    let red = [255, 0, 0, 255];
+    assert_eq!(pixel(&pixels, 30, 30), red);
+    for cell in [1, 2] {
+        let x = cell * 32;
+        assert_eq!(pixel(&pixels, x + 8, 8), red, "cell {cell}");
+        assert_eq!(pixel(&pixels, x + 14, 14), red, "cell {cell}");
+        assert_eq!(pixel(&pixels, x + 24, 24), [0, 0, 0, 0], "cell {cell}");
+    }
+    // A steady frame draws nothing, and allocates nothing.
+    drawing.canvas.reset_stats();
+    let count = drawing.allocations_of(&document, &asked);
+    assert_eq!(count, 0, "a steady frame allocated {count} times");
+    assert_eq!(drawing.canvas.stats().rendered, 0);
     gpu.assert_no_validation_errors();
 }

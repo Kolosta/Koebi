@@ -462,5 +462,5 @@ fn the_stroke_settings_golden() {
     for _ in 0..3 {
         harness.frame();
     }
-    assert_golden(&harness, "properties_stroke");
+    assert_golden(&mut harness, "properties_stroke");
 }

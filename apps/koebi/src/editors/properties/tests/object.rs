@@ -266,7 +266,7 @@ fn the_transform_panel_golden() {
     for _ in 0..3 {
         harness.frame();
     }
-    assert_golden(&harness, "properties_transform");
+    assert_golden(&mut harness, "properties_transform");
 }
 
 #[test]
@@ -292,5 +292,5 @@ fn the_compositing_panel_golden() {
             .widget_rect(compositing(compositing_ids::CLIP))
             .is_some()
     );
-    assert_golden(&harness, "properties_compositing");
+    assert_golden(&mut harness, "properties_compositing");
 }

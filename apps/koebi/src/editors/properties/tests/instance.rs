@@ -147,5 +147,5 @@ fn the_instance_panel_golden() {
             .widget_rect(instance(instance_ids::SINGLE))
             .is_some()
     );
-    assert_golden(&harness, "properties_instance");
+    assert_golden(&mut harness, "properties_instance");
 }
