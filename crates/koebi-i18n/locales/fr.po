@@ -751,6 +751,7 @@ msgstr "Supprimer la collection"
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
@@ -1022,6 +1023,41 @@ msgstr "Position"
 msgid "Rotation"
 msgstr "Rotation"
 
+#: apps/koebi/src/editors/properties/curve.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Bézier"
+msgstr "Bézier"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Polyline"
+msgstr "Polyligne"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "NURBS"
+msgstr "NURBS"
+
+#: apps/koebi/src/editors/properties/curve.rs
+#: apps/koebi/src/operations/edit.rs
+msgid "Spline"
+msgstr "Spline"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Order"
+msgstr "Ordre"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Weight"
+msgstr "Poids"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Cyclic"
+msgstr "Cyclique"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Endpoint"
+msgstr "Extrémités"
+
 #: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
@@ -1032,6 +1068,11 @@ msgstr "Aucun objet actif"
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr "Transformation"
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve"
+msgstr "Courbe"
 
 #: apps/koebi/src/editors/properties/mod.rs
 msgid "Compositing"
@@ -1125,11 +1166,6 @@ msgid ""
 msgstr ""
 "Ouvre le menu Ajouter sous le pointeur : des formes et des courbes, "
 "ajoutées au curseur 2D."
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/curve.rs
-msgid "Bézier"
-msgstr "Bézier"
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs
@@ -2733,6 +2769,7 @@ msgstr ""
 "CFF ne sont pas encore lues"
 
 #: apps/koebi/src/gallery/typography.rs
+msgctxt "font"
 msgid "Weight"
 msgstr "Graisse"
 
@@ -3130,10 +3167,6 @@ msgid ""
 msgstr ""
 "Supprime les segments entre des points sélectionnés, en coupant "
 "là leurs sous-chemins."
-
-#: apps/koebi/src/operations/edit.rs
-msgid "Spline"
-msgstr "Spline"
 
 #: apps/koebi/src/operations/line_mark.rs
 msgid "Delete Marks"
@@ -5036,10 +5069,6 @@ msgstr ""
 "Un glisser tire la poignée de devant ; celle de derrière garde "
 "sa ligne, au tiers du chemin vers le point précédent, comme "
 "dans OpenOrienteering Mapper."
-
-#: apps/koebi/src/tools/curve.rs
-msgid "Curve"
-msgstr "Courbe"
 
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"

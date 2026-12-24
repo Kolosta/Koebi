@@ -739,6 +739,7 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
@@ -1000,6 +1001,41 @@ msgstr ""
 msgid "Rotation"
 msgstr ""
 
+#: apps/koebi/src/editors/properties/curve.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Bézier"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Polyline"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "NURBS"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+#: apps/koebi/src/operations/edit.rs
+msgid "Spline"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Order"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Weight"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Cyclic"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Endpoint"
+msgstr ""
+
 #: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
@@ -1009,6 +1045,11 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/mod.rs
@@ -1100,11 +1141,6 @@ msgstr ""
 msgid ""
 "Opens the Add menu where the pointer is: shapes and curves, "
 "added at the 2D cursor."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/curve.rs
-msgid "Bézier"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs
@@ -2641,6 +2677,7 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/gallery/typography.rs
+msgctxt "font"
 msgid "Weight"
 msgstr ""
 
@@ -2982,10 +3019,6 @@ msgstr ""
 msgid ""
 "Deletes the segments between selected points, splitting their "
 "subpaths there."
-msgstr ""
-
-#: apps/koebi/src/operations/edit.rs
-msgid "Spline"
 msgstr ""
 
 #: apps/koebi/src/operations/line_mark.rs
@@ -4686,10 +4719,6 @@ msgid ""
 "A drag pulls the handle ahead; the one behind keeps its line, "
 "a third of the way back to the previous point, as OpenOrienteering "
 "Mapper draws."
-msgstr ""
-
-#: apps/koebi/src/tools/curve.rs
-msgid "Curve"
 msgstr ""
 
 #: apps/koebi/src/tools/freehand.rs

@@ -738,6 +738,7 @@ msgstr "コレクションを削除"
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
@@ -999,6 +1000,41 @@ msgstr "位置"
 msgid "Rotation"
 msgstr "回転"
 
+#: apps/koebi/src/editors/properties/curve.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Bézier"
+msgstr "ベジェ"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Polyline"
+msgstr "ポリライン"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "NURBS"
+msgstr "NURBS"
+
+#: apps/koebi/src/editors/properties/curve.rs
+#: apps/koebi/src/operations/edit.rs
+msgid "Spline"
+msgstr "スプライン"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Order"
+msgstr "次数"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Weight"
+msgstr "ウェイト"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Cyclic"
+msgstr "巡回"
+
+#: apps/koebi/src/editors/properties/curve.rs
+msgid "Endpoint"
+msgstr "終点"
+
 #: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
@@ -1009,6 +1045,11 @@ msgstr "アクティブなオブジェクトがありません"
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
 msgstr "トランスフォーム"
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/tools/curve.rs
+msgid "Curve"
+msgstr "カーブ"
 
 #: apps/koebi/src/editors/properties/mod.rs
 msgid "Compositing"
@@ -1100,11 +1141,6 @@ msgid ""
 "Opens the Add menu where the pointer is: shapes and curves, "
 "added at the 2D cursor."
 msgstr "ポインターの位置に追加メニューを開きます：図形とカーブを2Dカーソルに追加します。"
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/curve.rs
-msgid "Bézier"
-msgstr "ベジェ"
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs
@@ -2640,6 +2676,7 @@ msgid ""
 msgstr "システムフォントのヘッダーを読み込みます。CFFアウトラインのフォントにはまだ対応していません"
 
 #: apps/koebi/src/gallery/typography.rs
+msgctxt "font"
 msgid "Weight"
 msgstr "ウェイト"
 
@@ -2982,10 +3019,6 @@ msgid ""
 "Deletes the segments between selected points, splitting their "
 "subpaths there."
 msgstr "選択した点の間のセグメントを削除し、そこでサブパスを分割します。"
-
-#: apps/koebi/src/operations/edit.rs
-msgid "Spline"
-msgstr "スプライン"
 
 #: apps/koebi/src/operations/line_mark.rs
 msgid "Delete Marks"
@@ -4695,10 +4728,6 @@ msgid ""
 msgstr ""
 "ドラッグで前のハンドルを引き出します。後ろのハンドルは同じ線上に、前の点までの3分の1の長さで付きます（OpenOrienteering "
 "Mapper と同じ描き方）。"
-
-#: apps/koebi/src/tools/curve.rs
-msgid "Curve"
-msgstr "カーブ"
 
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"

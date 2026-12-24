@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -220,6 +220,12 @@ its panels' folds, its scroll position and its menus. With no active object, it 
   ([`placement.rs`](../../apps/koebi/src/editors/placement.rs)): location, rotation and scale
   with their padlocks, in millimetres until the Document tab gives a unit. *Apply Scale* runs
   the operation of the Apply menu (Ctrl+A).
+- **Curve**, for a path object of its own points, shows its subpaths' spline (Bézier,
+  polyline, NURBS), a NURBS's order and, in Edit mode, the selected points' weight; then the
+  toggles: cyclic, and a NURBS's endpoint and Bézier knots. It acts on every subpath in Object
+  mode, on the subpaths of the selected points in Edit mode, and shows the active point's
+  subpath (else the first): a toggle they disagree on shows mixed, and a click sets it on all.
+  The selection follows the points as Edit mode's edits keep it.
 - **Compositing** shows the object's eye, its own opacity (what it draws, clips and masks takes
   before its stack blends it, apart from its stack entry's opacity), its blend mode in its stack
   (dimmed when it lies in none) and, for a group, *Clip to First Child*.

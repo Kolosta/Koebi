@@ -2,8 +2,8 @@
 //! Their handles' kind, their subpaths' spline, closed or open; points merged or deleted, the
 //! segments between them deleted ([`koebi_geom`]'s edits).
 //!
-//! - **One undo step each,** the selection following the points: points merged are one point,
-//!   selected; points and handles gone are no longer selected ([`Remap`]).
+//! - **One undo step each,** the selection following the points ([`paths`]): points merged are
+//!   one point, selected; points and handles gone are no longer selected ([`Remap`]).
 //! - **A point counts as selected** when any of its parts is: its point or a handle.
 //! - **Menus lead to them** ([`Menu`]): *Handles* (V), *Merge* (M) and *Delete* (X) over the
 //!   canvas, and as submenus of its context menu. Alt+C toggles cyclic, Delete deletes points.
@@ -15,17 +15,18 @@
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 use koebi_core::input::{Key, ModifierKey};
-use koebi_doc::ops::{self, OpError, Shape};
-use koebi_doc::session::{Element, Part};
+use koebi_doc::ops::{self, OpError};
 use koebi_doc::{Mode, NodeId, Session, transforms};
 use koebi_geom::{Affine, HandleKind, Path, Point, Remap, SplineKind, Vector};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
+use self::paths::touched;
 use super::{Menu, Operation, Outcome};
 use crate::editors::viewport::EDIT_MODE;
 
 pub(crate) mod element_mode;
+pub(crate) mod paths;
 pub(crate) mod select;
 
 /// An action of Edit mode, `defaults` its shortcuts.
@@ -404,16 +405,6 @@ pub(crate) static OPERATIONS: [&dyn Operation; 16] = [
     },
 ];
 
-/// Whether the anchor `anchor` of the subpath `subpath` has a part among `elements` (one
-/// path's selected elements, sorted).
-fn touched(elements: &[Element], subpath: usize, anchor: usize) -> bool {
-    elements
-        .binary_search_by(|element| {
-            (element.subpath as usize, element.anchor as usize).cmp(&(subpath, anchor))
-        })
-        .is_ok()
-}
-
 /// The paths edited with selected elements.
 fn touched_paths(session: &Session) -> impl Iterator<Item = NodeId> + '_ {
     let selection = session.selection();
@@ -520,23 +511,6 @@ impl PathEdit {
     }
 }
 
-/// Where `element` of a path went, now that the path is `path`: by `remap` when its anchors
-/// changed, else where it was; `None` once its point or handle is gone.
-fn moved(element: Element, path: &Path, remap: Option<&Remap>) -> Option<Element> {
-    let (subpath, anchor) = (element.subpath as usize, element.anchor as usize);
-    let (subpath, anchor) =
-        remap.map_or(Some((subpath, anchor)), |remap| remap.get(subpath, anchor))?;
-    let point = path.subpaths.get(subpath)?.anchors.get(anchor)?;
-    if element.part != Part::Point && point.handle(element.part).is_none() {
-        return None;
-    }
-    Some(Element {
-        subpath: u32::try_from(subpath).ok()?,
-        anchor: u32::try_from(anchor).ok()?,
-        ..element
-    })
-}
-
 impl Operation for PathEdit {
     fn action(&self) -> &'static ActionDef {
         self.action
@@ -575,12 +549,9 @@ impl Operation for PathEdit {
         }
         let label = self.action.label;
         let ran = session.run(label, |document| {
-            let mut selection = document.selection().clone();
             for (object, path, remap) in changes {
-                selection.remap_elements(object, |element| moved(element, &path, remap.as_ref()));
-                ops::reshape(document, object, Shape::Path(path))?;
+                paths::reshape(document, object, path, remap.as_ref())?;
             }
-            document.select(selection, label);
             Ok::<(), OpError>(())
         });
         match ran {

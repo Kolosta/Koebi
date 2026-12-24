@@ -1,5 +1,6 @@
 use koebi_doc::Selection;
-use koebi_doc::session::Owner;
+use koebi_doc::ops::Shape;
+use koebi_doc::session::{Element, Owner, Part};
 use koebi_geom::{Anchor, Spline, Subpath};
 
 use super::*;
