@@ -421,7 +421,7 @@ fn wrap(doc: &mut Document, id: LinkId) -> Result<(NodeId, LinkId), OpError> {
 
 /// Whether `object`'s space is its own placement's: no valid link into its Parent input, which
 /// evaluation takes the space of whatever node it comes from.
-fn unparented(graph: &Graph, object: NodeId) -> bool {
+fn parentless(graph: &Graph, object: NodeId) -> bool {
     placement(graph, object).is_some_and(|sockets| {
         !links_into(graph, SocketRef::new(object, sockets.parent)).any(|link| valid(graph, link))
     })
@@ -432,7 +432,7 @@ fn worlds(graph: &Graph) -> Vec<(NodeId, Affine)> {
     graph
         .nodes()
         .map(Node::id)
-        .filter(|&id| unparented(graph, id))
+        .filter(|&id| parentless(graph, id))
         .map(|id| (id, transforms::world(graph, id)))
         .collect()
 }
@@ -449,7 +449,7 @@ fn place_back(doc: &mut Document, worlds: Vec<(NodeId, Affine)>) -> Result<(), O
     let mut moved: Vec<(usize, NodeId, Affine)> = worlds
         .into_iter()
         .filter(|&(id, world)| {
-            unparented(graph, id) && !transforms::close(transforms::world(graph, id), world, 1e-9)
+            parentless(graph, id) && !transforms::close(transforms::world(graph, id), world, 1e-9)
         })
         .map(|(id, world)| (transforms::ancestors(graph, id).count(), id, world))
         .collect();
