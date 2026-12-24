@@ -1041,7 +1041,10 @@ mod tests {
         moving.update(&mut session, Change::Move(Vector::new(20.0, 8.0)));
         moving.commit(&mut session);
         assert!(near(origin(&session, other), Point::new(60.0, 40.0)));
-        // A turn turns it in place, its own location kept.
+        // A turn about the 2D cursor, away from it, turns it in place, its own location kept.
+        let context = session.context_mut();
+        context.pivot = Pivot::Cursor;
+        context.cursor.position = Point::ORIGIN;
         let mut turning = Gesture::begin(&mut session, OWNER, "Rotate", None).unwrap();
         turning.update(&mut session, Change::Rotate(core::f64::consts::FRAC_PI_2));
         turning.commit(&mut session);

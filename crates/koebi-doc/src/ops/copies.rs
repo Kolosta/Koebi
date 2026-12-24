@@ -575,12 +575,16 @@ fn layer_of(graph: &Graph, object: NodeId) -> Result<SocketRef, OpError> {
     Ok(SocketRef::new(object, sockets.layer))
 }
 
-/// Moves `object` by `shift` in the world; it stays when its space cannot be inverted.
+/// Moves `object` by `shift` in the world; it stays when its space cannot be inverted, or a
+/// link drives its location (which keeps its own value).
 fn move_by(doc: &mut Document, object: NodeId, shift: Vector) -> Result<(), OpError> {
     if shift == Vector::ZERO {
         return Ok(());
     }
     let graph = doc.graph();
+    if transforms::driven(graph, object).location {
+        return Ok(());
+    }
     let sockets = placement(graph, object).ok_or(OpError::WrongKind(object))?;
     let local = transforms::local(graph, object).ok_or(OpError::WrongKind(object))?;
     let Some(inward) = transforms::world_to_location(graph, object) else {

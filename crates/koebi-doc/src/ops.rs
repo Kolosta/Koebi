@@ -1293,14 +1293,18 @@ pub fn set_property(
     })
 }
 
-/// Sets `object`'s location, in its space: a move. Within a gesture's transaction, setting it
-/// again keeps one step.
+/// Sets `object`'s location, in its space: a move. A location a link drives keeps its own
+/// value ([`transforms::driven`]): what shows is the link's. Within a gesture's transaction,
+/// setting it again keeps one step.
 ///
 /// # Errors
 ///
 /// When `object` is not an object, or the edit fails.
 pub fn set_location(doc: &mut Document, object: NodeId, location: Vector) -> Result<(), OpError> {
     let sockets = placement(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
+    if transforms::driven(doc.graph(), object).location {
+        return Ok(());
+    }
     transaction(doc, "Move", |doc| {
         set_input(doc, object, sockets.location, Value::Vector(location))
     })
@@ -1700,6 +1704,9 @@ fn put_at(doc: &mut Document, object: NodeId, world: Affine) -> Result<(), OpErr
     if transforms::close(transforms::world(doc.graph(), object), world, 1e-9) {
         return Ok(());
     }
+    // The parent inverse makes up for what the local transform could not take: a skew, and the
+    // parts links drive, which kept their values.
+    let local = transforms::local(doc.graph(), object).unwrap_or(local);
     match local.to_affine().inverse() {
         Some(to_local) => set_parent_inverse(doc, object, to_space * world * to_local),
         None => Ok(()),
@@ -2084,14 +2091,10 @@ fn holder(doc: &Document, object: NodeId) -> Result<Transform, OpError> {
     transforms::local(graph, object).ok_or(OpError::WrongKind(object))
 }
 
-/// Whether no link drives `object`'s location, rotation or scale: its transform is what it
-/// stores.
+/// Whether no valid link drives `object`'s location, rotation or scale: its transform is what
+/// it stores ([`transforms::driven`]).
 fn placed_freely(graph: &Graph, object: NodeId) -> bool {
-    placement(graph, object).is_some_and(|sockets| {
-        [sockets.location, sockets.rotation, sockets.scale]
-            .into_iter()
-            .all(|index| graph.links_into(SocketRef::new(object, index)).is_empty())
-    })
+    placement(graph, object).is_some() && transforms::driven(graph, object) == Locks::default()
 }
 
 /// What shows a path object's own layer or geometry elsewhere.

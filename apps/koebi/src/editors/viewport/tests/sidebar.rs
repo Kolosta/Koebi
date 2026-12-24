@@ -190,6 +190,12 @@ fn a_typed_value_is_one_undo_step() {
 fn a_driven_location_shows_the_link_s_value_and_is_not_edited() {
     let (mut harness, rectangle) = item_tab();
     let driven = Vector::new(40.0, 30.0);
+    let location = koebi_doc::kinds::path_object::LOCATION.index();
+    let own = |harness: &Harness| {
+        let node = harness.session.document().graph().node(rectangle).unwrap();
+        node.input(location).cloned()
+    };
+    let before = own(&harness);
     harness
         .session
         .run("Drive", |document| {
@@ -201,10 +207,7 @@ fn a_driven_location_shows_the_link_s_value_and_is_not_edited() {
             })?;
             document.link(
                 koebi_doc::SocketRef::new(value, 0),
-                koebi_doc::SocketRef::new(
-                    rectangle,
-                    koebi_doc::kinds::path_object::LOCATION.index(),
-                ),
+                koebi_doc::SocketRef::new(rectangle, location),
             )?;
             Ok::<_, koebi_doc::ops::OpError>(())
         })
@@ -215,10 +218,11 @@ fn a_driven_location_shows_the_link_s_value_and_is_not_edited() {
     type_in(&mut harness, 0, "120");
     assert_eq!(local_of(&harness, rectangle).location, driven);
     assert_eq!(harness.session.document().undo_labels().count(), steps);
-    // The rotation is its own still.
+    // The rotation is its own still; setting it keeps the location's own value.
     type_in(&mut harness, 2, "30");
     let turned = local_of(&harness, rectangle).rotation;
     assert!((turned - 30_f64.to_radians()).abs() < 1e-12, "{turned}");
+    assert_eq!(own(&harness), before);
 }
 
 #[test]

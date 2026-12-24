@@ -98,7 +98,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
 
 /// An object's local transform, from its location, rotation and scale as evaluation reads them:
 /// through the valid links into them, else their own values. What gives none takes
-/// evaluation's default: a location of zero, a rotation of 0, a scale of 1.
+/// evaluation's default: a location of zero, a rotation of 0, a scale of 1. `None` for a node
+/// that is not an object.
 pub fn local(graph: &Graph, object: NodeId) -> Option<Transform> {
     let sockets = placement(graph, object)?;
     let read = |index: usize| input_value(graph, SocketRef::new(object, index));
@@ -426,8 +427,8 @@ pub fn space(graph: &Graph, object: NodeId) -> Affine {
 
 /// An object's world transform: `space × parent_inverse × local`, up the objects it lies
 /// under ([`above`]) to one in no object's space, then that one's space (the transform a node
-/// driving its Parent input gives, or the identity), or to one whose location, rotation or
-/// scale is not a value. The identity for a node that is not an object. Allocates nothing.
+/// driving its Parent input gives, or the identity). The identity for a node that is not an
+/// object. Allocates nothing.
 ///
 /// A chain that loops (a group parented to one of its members) stops before the first object
 /// met again, as evaluation does: those under the loop are drawn where this places them.
@@ -481,7 +482,7 @@ fn looping(graph: &Graph, object: NodeId, length: usize) -> Affine {
 }
 
 /// `parent_inverse × local` of `object`: its world transform in its space. `None` when it is
-/// no object, or its location, rotation or scale is not a value.
+/// no object.
 fn placed(graph: &Graph, object: NodeId) -> Option<Affine> {
     Some(parent_inverse(graph, object) * local(graph, object)?.to_affine())
 }
@@ -519,4 +520,45 @@ pub fn close(a: Affine, b: Affine, tolerance: f64) -> bool {
         .iter()
         .zip(probe(b))
         .all(|(p, q)| p.distance(q) <= tolerance)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kinds::ALL;
+    use crate::value::SocketType;
+
+    /// Every declared output a placement input can take (a number, a vector, a transform, or
+    /// what converts to one) is one the static reader computes as evaluation does: a kind
+    /// declaring another must teach `output_value` its value, or `local` and `world` would place
+    /// objects away from where they are drawn.
+    #[test]
+    fn the_static_reader_reads_every_output_a_placement_can_take() {
+        let known = [
+            (transform::KIND.id, transform::TRANSFORM.index()),
+            (path_object::KIND.id, path_object::WORLD.index()),
+            (group_object::KIND.id, group_object::WORLD.index()),
+            (instance_object::KIND.id, instance_object::WORLD.index()),
+        ];
+        for kind in ALL {
+            for output in kind.outputs {
+                let placeable = matches!(
+                    output.ty,
+                    SocketType::Bool
+                        | SocketType::Int
+                        | SocketType::Float
+                        | SocketType::Vector
+                        | SocketType::Color
+                        | SocketType::Transform
+                );
+                assert!(
+                    !placeable || known.contains(&(kind.id, output.index)),
+                    "{}'s output {} ({:?}) is not read by the static reader",
+                    kind.id,
+                    output.name,
+                    output.ty
+                );
+            }
+        }
+    }
 }
