@@ -20,7 +20,7 @@ fn square(doc: &mut Document, stack: NodeId, side: f64, (x, y): (f64, f64)) -> N
 
 /// What a document holds, to compare after undoing.
 fn content(doc: &Document) -> (Graph, Collections) {
-    let (graph, collections) = doc.content();
+    let (graph, collections, _) = doc.content();
     (graph.clone(), collections.clone())
 }
 

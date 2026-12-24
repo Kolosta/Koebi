@@ -2,7 +2,8 @@
 //! checksum, holding the document's graph as keyed records.
 //!
 //! - **Sections** of version 1:
-//!   - `META`: the format and application versions, dates, name, module, units, color mode;
+//!   - `META`: the format and application versions, dates, name, module, and the document's
+//!     setup: its units, color mode and print technique;
 //!   - `GRPH` (required): the graph, its nodes, links and node groups;
 //!   - `COLL`: the collections;
 //!   - `PZON`: the zone the preview shows;
@@ -30,6 +31,7 @@ use koebi_geom::{Point, Rect};
 
 use crate::Document;
 use crate::graph::NodeId;
+use crate::setup::{ColorMode, PrintTechnique, Setup, UnitSystem};
 use container::{REQUIRED, RawSection};
 use record::{Record, RecordWriter};
 use values::skipped;
@@ -37,8 +39,9 @@ use values::skipped;
 /// The extension of Koebi's documents.
 pub const EXTENSION: &str = "koebi";
 
-/// What a document's file says about it beside its content.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What a document's file says about it beside its content. Its setup, also in `META`, is
+/// the document's own ([`Document::setup`]): it is undone with the rest.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Meta {
     /// The version of Koebi that wrote the file.
     pub application: String,
@@ -50,24 +53,6 @@ pub struct Meta {
     pub name: String,
     /// The module it was last worked in (ADR 0033).
     pub module: String,
-    /// Its unit system.
-    pub units: String,
-    /// Its color mode.
-    pub color_mode: String,
-}
-
-impl Default for Meta {
-    fn default() -> Self {
-        Self {
-            application: String::new(),
-            created: 0,
-            modified: 0,
-            name: String::new(),
-            module: String::new(),
-            units: "metric".to_owned(),
-            color_mode: "rgb".to_owned(),
-        }
-    }
 }
 
 /// What the preview of a file shows.
@@ -216,7 +201,7 @@ const PREV: [u8; 4] = *b"PREV";
 /// The version of the `META` record's format.
 const FORMAT: u64 = 1;
 
-fn write_meta(meta: &Meta) -> RecordWriter {
+fn write_meta(meta: &Meta, setup: Setup) -> RecordWriter {
     let mut writer = RecordWriter::new();
     writer.uint("format", FORMAT);
     writer.text("application", &meta.application);
@@ -224,12 +209,13 @@ fn write_meta(meta: &Meta) -> RecordWriter {
     writer.uint("modified", meta.modified);
     writer.text("name", &meta.name);
     writer.text("module", &meta.module);
-    writer.text("units", &meta.units);
-    writer.text("color-mode", &meta.color_mode);
+    writer.text("units", setup.units.name());
+    writer.text("color-mode", setup.color_mode.name());
+    writer.text("print-technique", setup.print_technique.name());
     writer
 }
 
-fn read_meta(record: &Record<'_>, issues: &mut Vec<Issue>) -> Result<Meta, FileError> {
+fn read_meta(record: &Record<'_>, issues: &mut Vec<Issue>) -> Result<(Meta, Setup), FileError> {
     let default = Meta::default();
     let text = |name: &str, default: &str| -> Result<String, FileError> {
         Ok(record.text(name)?.unwrap_or(default).to_owned())
@@ -241,11 +227,34 @@ fn read_meta(record: &Record<'_>, issues: &mut Vec<Issue>) -> Result<Meta, FileE
         modified: record.uint("modified")?.unwrap_or(0),
         name: text("name", &default.name)?,
         module: text("module", &default.module)?,
-        units: text("units", &default.units)?,
-        color_mode: text("color-mode", &default.color_mode)?,
+    };
+    let setup = Setup {
+        units: choice(record, "units", UnitSystem::from_name, issues)?,
+        color_mode: choice(record, "color-mode", ColorMode::from_name, issues)?,
+        print_technique: choice(record, "print-technique", PrintTechnique::from_name, issues)?,
     };
     skipped(record, "META", issues);
-    Ok(meta)
+    Ok((meta, setup))
+}
+
+/// The choice the field `name` of `record` names, read by `from_name`. A file without it, as
+/// older ones are, gives the default; a name this version does not know too, reported.
+fn choice<T: Default>(
+    record: &Record<'_>,
+    name: &str,
+    from_name: fn(&str) -> Option<T>,
+    issues: &mut Vec<Issue>,
+) -> Result<T, FileError> {
+    let Some(id) = record.text(name)? else {
+        return Ok(T::default());
+    };
+    Ok(from_name(id).unwrap_or_else(|| {
+        issues.push(Issue::UnknownVariant {
+            at: format!("META.{name}"),
+            id: id.to_owned(),
+        });
+        T::default()
+    }))
 }
 
 fn write_zone(zone: PreviewZone) -> RecordWriter {
@@ -282,8 +291,8 @@ fn read_zone(record: &Record<'_>, issues: &mut Vec<Issue>) -> Result<PreviewZone
 
 /// The bytes of `file`. The same content always gives the same bytes.
 pub fn write(file: &DocumentFile) -> Vec<u8> {
-    let (graph, collections) = file.document.content();
-    let meta = write_meta(&file.meta).finish();
+    let (graph, collections, setup) = file.document.content();
+    let meta = write_meta(&file.meta, setup).finish();
     let content = content::write_graph_section(graph).finish();
     let collections = content::write_collections(collections).finish();
     let zone = write_zone(file.zone).finish();
@@ -355,9 +364,9 @@ fn read_with(
         }
         None => crate::Collections::default(),
     };
-    let meta = match section(META) {
+    let (meta, setup) = match section(META) {
         Some(found) => read_meta(&Record::parse(found.data)?, &mut issues)?,
-        None => Meta::default(),
+        None => (Meta::default(), Setup::default()),
     };
     let zone = match section(PZON) {
         Some(found) => read_zone(&Record::parse(found.data)?, &mut issues)?,
@@ -380,7 +389,7 @@ fn read_with(
         });
     }
     let file = DocumentFile {
-        document: Document::restored(graph, collections),
+        document: Document::restored(graph, collections, setup),
         meta,
         zone,
         preview,

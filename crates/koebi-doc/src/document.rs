@@ -1,5 +1,5 @@
-//! The document: its graph and its collections, changed only through edits, grouped in
-//! transactions kept in a bounded history (ADR 0028, ADR 0032).
+//! The document: its graph, its collections and its setup, changed only through edits,
+//! grouped in transactions kept in a bounded history (ADR 0028, ADR 0032).
 //!
 //! An open transaction is live: its edits show in the document as they apply. Committing it
 //! makes it one undo step; cancelling it reverts its edits. A continuous gesture (a drag, a
@@ -17,6 +17,7 @@ use crate::edit::{self, Edit, EditError, PlacedLink};
 use crate::graph::{Graph, KindRef, Link, LinkId, NodeId, SocketRef};
 use crate::kind::NodeKind;
 use crate::session::{Focus, Mode, Selection};
+use crate::setup::Setup;
 
 /// How many steps the history keeps by default (Settings › General).
 pub const HISTORY: usize = 256;
@@ -41,11 +42,12 @@ struct Savepoint {
     recorded: usize,
 }
 
-/// A document: a graph, collections and their history.
+/// A document: a graph, collections, its setup and their history.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     graph: Graph,
     collections: Collections,
+    setup: Setup,
     /// The mode and the selection.
     focus: Focus,
     open: Option<Transaction>,
@@ -73,6 +75,7 @@ impl Document {
         Self {
             graph: Graph::new(),
             collections: Collections::default(),
+            setup: Setup::default(),
             focus: Focus::default(),
             open: None,
             savepoints: Vec::new(),
@@ -85,12 +88,13 @@ impl Document {
         }
     }
 
-    /// A document holding `graph` and `collections`, as a file gave them: nothing to undo,
-    /// nothing changed.
-    pub(crate) fn restored(graph: Graph, collections: Collections) -> Self {
+    /// A document holding `graph`, `collections` and `setup`, as a file gave them: nothing to
+    /// undo, nothing changed.
+    pub(crate) fn restored(graph: Graph, collections: Collections, setup: Setup) -> Self {
         Self {
             graph,
             collections,
+            setup,
             ..Self::new()
         }
     }
@@ -103,6 +107,11 @@ impl Document {
     /// Its collections.
     pub const fn collections(&self) -> &Collections {
         &self.collections
+    }
+
+    /// How it is set up: its units, color mode and print technique.
+    pub const fn setup(&self) -> Setup {
+        self.setup
     }
 
     /// The mode.
@@ -361,17 +370,18 @@ impl Document {
         true
     }
 
-    /// Applies `edit` to the graph, the collections and the focus, and advances the revisions
-    /// it changes; returns its inverse.
+    /// Applies `edit` to the graph, the collections, the setup and the focus, and advances the
+    /// revisions it changes; returns its inverse.
     fn put(&mut self, edit: Edit) -> Result<Edit, EditError> {
         let outlines = edit.outlines();
         let mark_count = edit.stroke_mark_count();
-        let inverse = edit::apply(
-            &mut self.graph,
-            &mut self.collections,
-            &mut self.focus,
-            edit,
-        )?;
+        let parts = edit::Parts {
+            graph: &mut self.graph,
+            collections: &mut self.collections,
+            setup: &mut self.setup,
+            focus: &mut self.focus,
+        };
+        let inverse = edit::apply(parts, edit)?;
         self.revision += 1;
         // The inverse of settings set holds those they replaced.
         if outlines || mark_count != inverse.stroke_mark_count() {
@@ -433,9 +443,9 @@ impl Document {
         self.changed = false;
     }
 
-    /// The graph and collections alone, without history: for comparing documents.
-    pub fn content(&self) -> (&Graph, &Collections) {
-        (&self.graph, &self.collections)
+    /// The graph, collections and setup alone, without history: for comparing documents.
+    pub fn content(&self) -> (&Graph, &Collections, Setup) {
+        (&self.graph, &self.collections, self.setup)
     }
 }
 
@@ -443,7 +453,7 @@ impl Document {
 mod tests {
     use crate::marks::StrokeMark;
     use crate::ops::{self, Shape};
-    use crate::{Document, Selection};
+    use crate::{Document, Edit, Selection, Setup};
     use koebi_geom::Vector;
 
     #[test]
@@ -496,5 +506,29 @@ mod tests {
         assert!(changed(&doc));
         assert!(doc.undo() && doc.undo());
         assert!(!changed(&doc));
+    }
+
+    #[test]
+    fn the_setup_is_an_edit_undone_and_redone_that_leaves_the_outline() {
+        let (mut doc, _) = ops::new_document().unwrap();
+        assert_eq!(doc.setup(), Setup::default());
+        let (revision, outline) = (doc.revision(), doc.outline_revision());
+        let print = Setup {
+            units: crate::UnitSystem::Imperial,
+            color_mode: crate::ColorMode::Cmyk,
+            ..Setup::default()
+        };
+        doc.begin("Unit System");
+        doc.apply(Edit::SetSetup(print)).unwrap();
+        doc.commit();
+        assert_eq!(doc.setup(), print);
+        assert!(doc.is_changed());
+        assert_ne!(doc.revision(), revision);
+        assert_eq!(doc.outline_revision(), outline);
+        assert_eq!(doc.undo_labels().last(), Some("Unit System"));
+        assert!(doc.undo());
+        assert_eq!(doc.setup(), Setup::default());
+        assert!(doc.redo());
+        assert_eq!(doc.setup(), print);
     }
 }

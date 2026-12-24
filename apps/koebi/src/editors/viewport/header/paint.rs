@@ -9,7 +9,6 @@
 //!   to the selected path objects ([`koebi_doc::ops::set_fill`], [`koebi_doc::ops::set_stroke`]):
 //!   one undo step from the first change to the picker's closing.
 
-use koebi_core::expr::MILLIMETER;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::NodeId;
 use koebi_doc::Session;
@@ -18,6 +17,11 @@ use koebi_doc::session::{DefaultStroke, DefaultStyle, Owner};
 use koebi_i18n::{n_, tr};
 use koebi_render::{LinePrimitive, RectPrimitive};
 use koebi_ui::{Checkbox, ColorPicker, ColorPickerState, MenuState, NumberField, Ui, WidgetId};
+
+use crate::editors::lengths::Lengths;
+
+/// The widest stroke the chip sets, in document units.
+const MOST_WIDTH: f64 = 1000.0;
 
 /// What a chip paints with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,6 +191,8 @@ pub(super) fn show(
         ..
     } = chip;
     let picker_size = ColorPicker::new(id.with(1), picker, color).size(ui);
+    // The width counts as the document is set up.
+    let lengths = Lengths::of_document(session.document());
     let rows = match paint {
         Paint::Fill => 1.0,
         Paint::Stroke => 2.0,
@@ -213,13 +219,14 @@ pub(super) fn show(
             };
             if paint == Paint::Stroke {
                 let at = line();
-                changed |= NumberField::new(id.with(3), width)
-                    .range(0.0, 1000.0)
-                    .unit(&MILLIMETER)
-                    .decimals(2)
-                    .label(tr("Width"))
-                    .show(ui, at)
-                    .changed;
+                let mut shown = lengths.shown(*width);
+                let field = NumberField::new(id.with(3), &mut shown)
+                    .range(0.0, lengths.shown(MOST_WIDTH))
+                    .label(tr("Width"));
+                if lengths.field(field).show(ui, at).changed {
+                    *width = lengths.stored(shown);
+                    changed = true;
+                }
             }
             let at = line();
             changed |= Checkbox::new(id.with(4), none)

@@ -14,7 +14,6 @@
 
 use std::sync::Arc;
 
-use koebi_core::expr::MILLIMETER;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::eval::Program;
@@ -31,6 +30,7 @@ use koebi_ui::{
 
 use super::{Camera, Shown, View};
 use crate::document::active_of;
+use crate::editors::lengths::Lengths;
 use crate::tools;
 
 /// A pixel, in document units: a 1/96 inch.
@@ -555,7 +555,14 @@ fn custom_size(
     );
     let width = 12.0 * row;
     let size = Vec2::new(width, 2.0 * row + gap);
-    let (mut x, mut y) = pages.custom_size;
+    // The size counts as the document is set up.
+    let lengths = Lengths::of_document(shown.session.document());
+    let (mut x, mut y) = (
+        lengths.shown(pages.custom_size.0),
+        lengths.shown(pages.custom_size.1),
+    );
+    let (least, most) = (lengths.shown(1.0), lengths.shown(100_000.0));
+    // Which side changed: the other keeps its length exactly.
     let changed = ui
         .popup(
             id.with(7),
@@ -569,26 +576,29 @@ fn custom_size(
                         Vec2::new(inside.max.x, at + row),
                     )
                 };
-                let mut changed = NumberField::new(id.with(8), &mut x)
-                    .range(1.0, 100_000.0)
-                    .unit(&MILLIMETER)
-                    .decimals(2)
-                    .label(tr("Width"))
-                    .show(ui, line(inside.min.y))
-                    .changed;
-                changed |= NumberField::new(id.with(9), &mut y)
-                    .range(1.0, 100_000.0)
-                    .unit(&MILLIMETER)
-                    .decimals(2)
-                    .label(tr("Height"))
-                    .show(ui, line(inside.min.y + row + gap))
-                    .changed;
-                changed
+                let width = NumberField::new(id.with(8), &mut x)
+                    .range(least, most)
+                    .label(tr("Width"));
+                let width = lengths.field(width).show(ui, line(inside.min.y)).changed;
+                let height = NumberField::new(id.with(9), &mut y)
+                    .range(least, most)
+                    .label(tr("Height"));
+                let below = line(inside.min.y + row + gap);
+                let height = lengths.field(height).show(ui, below).changed;
+                [width, height]
             },
         )
-        .unwrap_or(false);
-    pages.custom_size = (x, y);
-    if changed {
+        .unwrap_or([false; 2]);
+    if changed.contains(&true) {
+        let (mut x_stored, mut y_stored) = pages.custom_size;
+        if changed[0] {
+            x_stored = lengths.stored(x);
+        }
+        if changed[1] {
+            y_stored = lengths.stored(y);
+        }
+        let (x, y) = (x_stored, y_stored);
+        pages.custom_size = (x, y);
         if !pages.resizing && shown.session.begin(owner, n_!("Resize page")).is_ok() {
             pages.resizing = true;
         }

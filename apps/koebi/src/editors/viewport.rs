@@ -44,12 +44,13 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
+use crate::editors::lengths::Lengths;
 use crate::elements::{AnchorStyle, Edited};
 use crate::line_marks::{LineMarkStyle, Lines};
 use crate::selection::Mark;
 use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
-use koebi_core::expr::{DEGREE, MILLIMETER};
+use koebi_core::expr::DEGREE;
 use koebi_ui::NumberField;
 use modal::{Done, End, Maps, MarkModal, Modal, ModalStyle, Transform};
 
@@ -1072,11 +1073,12 @@ pub(crate) fn show(
         // Over the canvas, outside its mode's and tool's zones: their keys do not apply there.
         let scale = rulers::Scale::new(
             view.units,
+            shown.session.document().setup().units,
             view.camera.zoom,
             f64::from(style.rulers.spacing),
         );
         sidebar::show(ui, id.with(400), area, &mut view.sidebar, scale, &mut shown);
-        rulers::draw(ui, id, rect, area, view, &style.rulers);
+        rulers::draw(ui, id, (rect, area), view, &style.rulers, scale);
         // The snap pie, above everything.
         if view.pie.is_open() {
             let session = &*shown.session;
@@ -1291,18 +1293,25 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
         ui.styles().property_group.row_gap,
         ui.styles().panel.padding,
     );
-    // The values, in millimeters, degrees or factors.
-    let (mut values, unit, count) = match done.change {
-        Change::Move(motion) => ([motion.x, motion.y], Some(&MILLIMETER), 2),
-        Change::Rotate(angle) => ([angle.to_degrees(), 0.0], Some(&DEGREE), 1),
-        Change::Scale(factors) => ([factors.x, factors.y], None, 2),
+    // The values, in the document's unit of length, degrees or factors.
+    let lengths = Lengths::of_document(shown.session.document());
+    let (mut values, (unit, decimals), count) = match done.change {
+        Change::Move(motion) => (
+            [lengths.shown(motion.x), lengths.shown(motion.y)],
+            (Some(lengths.unit), lengths.decimals),
+            2,
+        ),
+        Change::Rotate(angle) => ([angle.to_degrees(), 0.0], (Some(&DEGREE), 2), 1),
+        Change::Scale(factors) => ([factors.x, factors.y], (None, 2), 2),
     };
     let names = if count == 1 {
         [tr("Angle"), ""]
     } else {
         ["X", "Y"]
     };
-    let field = |index: usize, value| redo_field(id.with(index as u64), value, names[index], unit);
+    let field = |index: usize, value| {
+        redo_field(id.with(index as u64), value, names[index], (unit, decimals))
+    };
     let title_font = ui.styles().text.label.clone();
     // Wide enough for a value of a few thousand millimeters or degrees, its name and unit.
     let field_font = ui.styles().text.label.clone();
@@ -1325,19 +1334,31 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
         color,
         koebi_ui::Align::Start,
     );
-    let mut changed = false;
+    let mut changed = [false; 2];
     for (index, value) in values.iter_mut().enumerate().take(count) {
         #[allow(clippy::cast_precision_loss, reason = "two rows")]
         let y = title.max.y + gap + (row + gap) * index as f32;
         let rect =
             Rect::from_origin_size(Vec2::new(inside.min.x, y), Vec2::new(inside.width(), row));
-        changed |= field(index, value).show(ui, rect).changed;
+        changed[index] = field(index, value).show(ui, rect).changed;
     }
-    if !changed {
+    if !changed.contains(&true) {
         return;
     }
     let change = match done.change {
-        Change::Move(_) => Change::Move(Vector::new(values[0], values[1])),
+        // An axis not edited keeps its length exactly.
+        Change::Move(motion) => Change::Move(Vector::new(
+            if changed[0] {
+                lengths.stored(values[0])
+            } else {
+                motion.x
+            },
+            if changed[1] {
+                lengths.stored(values[1])
+            } else {
+                motion.y
+            },
+        )),
         Change::Rotate(_) => Change::Rotate(values[0].to_radians()),
         Change::Scale(_) => Change::Scale(Vector::new(values[0], values[1])),
     };
@@ -1348,14 +1369,14 @@ fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown:
     }
 }
 
-/// A field of the redo panel: `value`, named `name`, in `unit`.
+/// A field of the redo panel: `value`, named `name`, in `unit` with `decimals`.
 fn redo_field<'a>(
     id: WidgetId,
     value: &'a mut f64,
     name: &'a str,
-    unit: Option<&'a koebi_core::expr::Unit>,
+    (unit, decimals): (Option<&'a koebi_core::expr::Unit>, usize),
 ) -> NumberField<'a, f64> {
-    let field = NumberField::new(id, value).decimals(2).label(name);
+    let field = NumberField::new(id, value).decimals(decimals).label(name);
     match unit {
         Some(unit) => field.unit(unit),
         None => field,

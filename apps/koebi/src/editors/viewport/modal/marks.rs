@@ -16,7 +16,7 @@
 //!   magnet, turns and scales round to the session's increments. The objects at a gap's ends
 //!   turn and scale with it.
 
-use koebi_core::expr::{DEGREE, MILLIMETER};
+use koebi_core::expr::DEGREE;
 use koebi_core::input::Key;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::marks::{MarkObject, StrokeMark};
@@ -31,6 +31,7 @@ use koebi_ui::{CursorGlyph, OperationEnd, PointerButton, Ui};
 use super::guides::{cross, dashed, draw_typed};
 use super::input::{Follow, Turn, Typed, scaled, snapped_increments, typed_change};
 use super::{AXIS_X, AXIS_Y, End, Kind, Maps, ModalStyle, TRANSFORM};
+use crate::editors::lengths::Lengths;
 use crate::editors::viewport::LINE_MARK_MODE;
 use crate::line_marks::{LineMarkStyle, Lines, Slide};
 use crate::transform::Change;
@@ -250,7 +251,8 @@ impl MarkModal {
         } = self;
         let failed = match held {
             Held::Slide { slide, put } => {
-                if !moved(slide, put, pointer, typed, maps.to_document) {
+                let lengths = Lengths::of_document(session.document());
+                if !moved(slide, put, (pointer, typed, lengths), maps.to_document) {
                     return None;
                 }
                 let document = session.gesture(*owner)?;
@@ -315,14 +317,13 @@ impl MarkModal {
 fn moved(
     slide: &mut Slide,
     put: &mut Option<f64>,
-    pointer: &Follow,
-    typed: &Typed,
+    (pointer, typed, lengths): (&Follow, &Typed, Lengths),
     to_document: &dyn Fn(Vec2) -> Point,
 ) -> bool {
     if typed.is_active() || pointer.still() {
         // Typed and not read yet, they stay.
         let distance = if typed.is_active() {
-            typed.values(Some(&MILLIMETER))[0]
+            typed.lengths(lengths)[0]
         } else {
             Some(0.0)
         };

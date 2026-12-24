@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -216,16 +216,17 @@ The Properties editor ([`editors/properties/`](../../apps/koebi/src/editors/prop
 the document's active object and edits it through `koebi_doc::ops`, as the Outliner does: it
 keeps nothing of the document besides. Every Properties editor shows the same object; each keeps
 its tab, its panels' folds (both saved with the workspace), each tab's scroll position and its
-menus. With no active object, it says so.
+menus. With no active object, it says so, but in the Document tab.
 
 - **The tabs** in its top bar choose what it shows: *Object*, or *Modifiers* and *Paint* for a
-  path object. For another object their buttons are disabled and the Object tab shows; the
-  choice stays, so the next path object shows it again. Choosing a tab is no undo step.
+  path object; *Document*, whatever is active. For another object the Modifiers and Paint
+  buttons are disabled and the Object tab shows; the choice stays, so the next path object
+  shows it again. Choosing a tab is no undo step.
 - **The header** shows the object's kind by its icon (its tooltip names it) and its name, edited
   in place: one *Rename* step once confirmed; an empty name, or the same, changes nothing.
 - **Transform** shows the placement's fields a Viewport's Item tab shows too
   ([`placement.rs`](../../apps/koebi/src/editors/placement.rs)): location, rotation and scale
-  with their padlocks, in millimetres until the Document tab gives a unit; a part a link drives
+  with their padlocks, in the document's unit; a part a link drives
   shows the link's value, dimmed, and is not edited. *Apply Scale* runs
   the operation of the Apply menu (Ctrl+A).
 - **Curve**, for a path object of its own points, shows its subpaths' spline (Bézier,
@@ -297,6 +298,19 @@ menus. With no active object, it says so.
   the path, its offset, its groups' copies and their spacing, the phase and the trims, then the
   copies' blend mode and opacity. Folds are kept by modifier while
   the object stays shown; a new modifier opens.
+- **The Document tab** shows how the document is set up, without the header, its labels in one
+  column across its panels: *Units*, its unit system (metric in millimetres, imperial in
+  inches, typographic in points, pixels at 96 an inch); *Color*, its color mode (RGB for
+  screens, CMYK for print) and, for print, its print technique (process inks, process and spot
+  inks, spot inks). Each choice is one undo step, saved in the file's `META` section
+  ([`koebi-file.md`](koebi-file.md)). The document holds millimetres whatever its unit system:
+  the unit system chooses what every field of a length shows and reads a bare number in (the
+  Properties editor's, a Viewport's stroke chip, snapping increments and page size, the values
+  typed during a transform and the redo panel), and what a Viewport's rulers count in while
+  they follow the document, its sidebar with them
+  ([`lengths.rs`](../../apps/koebi/src/editors/lengths.rs)). A value typed with another unit
+  (`10mm` in a document in inches) is converted, to the nanometre; a field not edited keeps
+  its length exactly.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
 value is one undo step, a drag a gesture of the editor kept as one step, which every viewport

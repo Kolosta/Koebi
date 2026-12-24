@@ -26,6 +26,7 @@ mod object_copies;
 mod object_keys;
 mod sidebar;
 mod sidebar_marks;
+mod units;
 
 fn area() -> Rect {
     Rect::from_origin_size(Vec2::new(100.0, 50.0), Vec2::new(400.0, 300.0))

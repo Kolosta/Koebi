@@ -62,7 +62,7 @@ fn triangle() -> Path {
 }
 
 fn content(doc: &Document) -> (Graph, Collections) {
-    let (graph, collections) = doc.content();
+    let (graph, collections, _) = doc.content();
     (graph.clone(), collections.clone())
 }
 

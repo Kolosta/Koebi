@@ -27,7 +27,7 @@ fn document(rectangles: &[(f64, f64, f64)]) -> (Document, NodeId, Vec<NodeId>) {
 
 /// What a document holds, to compare after undoing.
 fn content(doc: &Document) -> (Graph, Collections) {
-    let (graph, collections) = doc.content();
+    let (graph, collections, _) = doc.content();
     (graph.clone(), collections.clone())
 }
 

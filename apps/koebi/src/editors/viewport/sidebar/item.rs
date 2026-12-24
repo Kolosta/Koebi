@@ -16,7 +16,7 @@ use koebi_ui::{NumberField, PropertyGroup, Ui, WidgetId};
 use super::super::Shown;
 use super::super::rulers::Scale;
 use crate::editors::fields::Edits;
-use crate::editors::placement::{self, Editing, FIELDS, Lengths};
+use crate::editors::placement::{self, Editing, FIELDS};
 use crate::selection;
 
 /// What the Item tab remembers between frames.
@@ -58,11 +58,7 @@ impl Item {
         };
         let dimensions = self.dimensions(shown, object);
         let mut group = PropertyGroup::new(ui, rect).decorated();
-        let lengths = Lengths {
-            unit: scale.unit,
-            per_unit: scale.per_unit,
-            decimals: scale.field_decimals(),
-        };
+        let lengths = scale.lengths();
         let mut editing = Editing {
             session: shown.session,
             owner: super::owner(shown.editor),

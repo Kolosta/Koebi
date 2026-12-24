@@ -9,6 +9,7 @@ use koebi_geom::Point;
 use crate::collection::{Collection, CollectionId, Collections};
 use crate::graph::{Graph, Link, LinkId, MergeEntry, Node, NodeId, Settings};
 use crate::session::{Focus, Mode, Selection};
+use crate::setup::Setup;
 use crate::value::Value;
 
 /// A link with its place in its input's list, and the Merge entry it has when it enters one.
@@ -83,6 +84,8 @@ pub enum Edit {
     RemoveCollection(CollectionId),
     /// Sets everything of a collection: name, color, flags, parent and members.
     SetCollection(Box<Collection>),
+    /// Sets how the document is set up: its units, color mode and print technique.
+    SetSetup(Setup),
     /// Replaces the selection: a step that does not change the document.
     Select(Box<Selection>),
     /// Changes the mode: a step that does not change the document.
@@ -102,13 +105,15 @@ impl Edit {
             Self::Select(_) => Some((5, 0, 0)),
             Self::SetMode(_) => Some((6, 0, 0)),
             Self::Mute { node, .. } => Some((7, node.0, 0)),
+            Self::SetSetup(_) => Some((8, 0, 0)),
             _ => None,
         }
     }
 
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
-    /// [`Edit::marks`]), places in the Node Graph, mutes, the selection and the mode leave it.
+    /// [`Edit::stroke_mark_count`]), places in the Node Graph, mutes, the setup, the selection
+    /// and the mode leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)
@@ -124,6 +129,7 @@ impl Edit {
             | Self::SetSettings { .. }
             | Self::Move { .. }
             | Self::Mute { .. }
+            | Self::SetSetup(_)
             | Self::Select(_)
             | Self::SetMode(_) => false,
         }
@@ -164,18 +170,32 @@ pub enum EditError {
     NotMutable(NodeId),
 }
 
-/// Applies `edit` to `graph` and `collections`, and returns its inverse.
+/// What edits change: a document's content and its focus.
+pub(crate) struct Parts<'a> {
+    /// Its graph.
+    pub(crate) graph: &'a mut Graph,
+    /// Its collections.
+    pub(crate) collections: &'a mut Collections,
+    /// Its setup.
+    pub(crate) setup: &'a mut Setup,
+    /// Its mode and selection.
+    pub(crate) focus: &'a mut Focus,
+}
+
+/// Applies `edit` to the `parts` of a document, and returns its inverse.
 ///
 /// # Errors
 ///
 /// When the edit does not apply; nothing has changed then.
-pub(crate) fn apply(
-    graph: &mut Graph,
-    collections: &mut Collections,
-    focus: &mut Focus,
-    edit: Edit,
-) -> Result<Edit, EditError> {
+pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
+    let Parts {
+        graph,
+        collections,
+        setup,
+        focus,
+    } = parts;
     match edit {
+        Edit::SetSetup(new) => Ok(Edit::SetSetup(core::mem::replace(setup, new))),
         Edit::Select(selection) => {
             let old = core::mem::replace(&mut focus.selection, *selection);
             focus.revision += 1;

@@ -6,7 +6,7 @@
 //!   (the point of the selection that lands), *Affect* (which transforms snap), and the
 //!   increments of moves and turns with their precision under Shift.
 
-use koebi_core::expr::{DEGREE, MILLIMETER};
+use koebi_core::expr::DEGREE;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::{SnapAffect, SnapBase, SnapTargets, Snapping};
 use koebi_i18n::{n_, tr};
@@ -14,6 +14,8 @@ use koebi_icons::IconId;
 use koebi_ui::{
     Align, Button, ButtonGroup, GroupCell, MenuState, NumberField, Placement, Track, Ui, WidgetId,
 };
+
+use crate::editors::lengths::Lengths;
 
 /// The targets, in the order the settings list them.
 const TARGETS: [(SnapTargets, &str, IconId); 6] = [
@@ -101,9 +103,9 @@ pub(super) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
     menu: &mut MenuState,
-    rect: Rect,
-    window: Rect,
+    (rect, window): (Rect, Rect),
     snapping: &mut Snapping,
+    lengths: Lengths,
 ) -> Option<Rect> {
     let targets = snapping.targets;
     let mut cells = cells(id, &mut snapping.enabled, targets, menu);
@@ -128,7 +130,7 @@ pub(super) fn show(
     let mut content = None;
     ui.popup(id.with(3), menu, size, window, |ui, inside| {
         content = Some(inside);
-        settings(ui, id, inside, (row, gap), snapping);
+        settings(ui, id, inside, (row, gap), (snapping, lengths));
     });
     content.filter(|_| menu.is_open())
 }
@@ -139,8 +141,8 @@ fn settings_width(ui: &mut Ui<'_>) -> f32 {
         BASES.map(|(_, label)| GroupCell::new(Button::new(WidgetId::new("base")).label(tr(label))));
     let affected = AFFECTED
         .map(|(_, label)| GroupCell::new(Button::new(WidgetId::new("affect")).label(tr(label))));
-    // Two fields a row: each its name, a value of thousands of millimeters, its padding and
-    // step buttons.
+    // Two fields a row: each its name, a value of thousands of the document's unit, its
+    // padding and step buttons.
     let font = ui.styles().text.label.clone();
     let number = ui.styles().number_field;
     let field = ui.text_width(tr("Rotate"), &font)
@@ -166,13 +168,14 @@ fn settings_width(ui: &mut Ui<'_>) -> f32 {
         .max(fields)
 }
 
-/// The settings, in `inside`, rows `row` high and `gap` apart.
+/// The settings, in `inside`, rows `row` high and `gap` apart, their distances counted in
+/// `lengths`.
 fn settings(
     ui: &mut Ui<'_>,
     id: WidgetId,
     inside: Rect,
     (row, gap): (f32, f32),
-    snapping: &mut Snapping,
+    (snapping, lengths): (&mut Snapping, Lengths),
 ) {
     let mut y = inside.min.y;
     let mut next = || {
@@ -242,12 +245,13 @@ fn settings(
         let half = gap * 0.5;
         let left = Rect::from_min_max(at.min, Vec2::new(middle - half, at.max.y));
         let right = Rect::from_min_max(Vec2::new(middle + half, at.min.y), at.max);
-        NumberField::new(id.with(key), moves)
-            .range(0.001, 100_000.0)
-            .unit(&MILLIMETER)
-            .decimals(2)
-            .label(tr("Move"))
-            .show(ui, left);
+        let mut shown = lengths.shown(*moves);
+        let field = NumberField::new(id.with(key), &mut shown)
+            .range(lengths.shown(0.001), lengths.shown(100_000.0))
+            .label(tr("Move"));
+        if lengths.field(field).show(ui, left).changed {
+            *moves = lengths.stored(shown);
+        }
         NumberField::new(id.with(key + 1), turns)
             .range(0.001, 360.0)
             .unit(&DEGREE)

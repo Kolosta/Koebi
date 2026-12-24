@@ -43,6 +43,7 @@ use super::View;
 use super::rulers::Units;
 use super::snap_pie::{Around, Snap};
 use crate::document::DocumentState;
+use crate::editors::lengths::Lengths;
 use crate::operations::edit::element_mode;
 pub(super) use paint::Chip;
 use paint::{ChipStyle, Paint};
@@ -462,13 +463,14 @@ fn transforms_group(
         session.context_mut().pivot = choice.value;
     }
     ui.tooltip(id.with(5), tr("Transform Pivot Point"), rects[1]);
+    let lengths = Lengths::of_document(session.document());
     let popup = snapping::show(
         ui,
         id.with(6),
         &mut header.snapping,
-        rects[2],
-        window,
+        (rects[2], window),
         &mut session.context_mut().snapping,
+        lengths,
     );
     header.rects.orientation = rects[0];
     header.rects.pivot = rects[1];

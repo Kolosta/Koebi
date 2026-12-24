@@ -10,8 +10,8 @@ use koebi_doc::kinds::{array, fill, group_object, merge, path_object, vector};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{
-    BlendMode, ColorTag, Document, Edit, EnumKind, Link, MergeEntry, NodeId, PlacedLink, Settings,
-    SocketRef, Value,
+    BlendMode, ColorMode, ColorTag, Document, Edit, EnumKind, Link, MergeEntry, NodeId, PlacedLink,
+    PrintTechnique, Settings, Setup, SocketRef, UnitSystem, Value,
 };
 use koebi_geom::{Point, Vector};
 
@@ -349,8 +349,25 @@ fn version_8() -> DocumentFile {
     sample
 }
 
+/// The document of the version 9 sample, of graph format 6, its `META` with a print technique:
+/// version 8's, set up in inches, for print, in process and spot inks. Older samples lack the
+/// print technique and take the default.
+fn version_9() -> DocumentFile {
+    let mut sample = version_8();
+    let doc = &mut sample.document;
+    let setup = Setup {
+        units: UnitSystem::Imperial,
+        color_mode: ColorMode::Cmyk,
+        print_technique: PrintTechnique::ProcessAndSpot,
+    };
+    doc.apply(Edit::SetSetup(setup)).expect("a setup");
+    doc.reset_history();
+    sample.meta.name = "Version 9".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 8] {
+fn kept() -> [(&'static str, DocumentFile, bool); 9] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
@@ -359,7 +376,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 8] {
         ("version-5.koebi", version_5(), false),
         ("version-6.koebi", version_6(), false),
         ("version-7.koebi", version_7(), false),
-        ("version-8.koebi", version_8(), true),
+        ("version-8.koebi", version_8(), false),
+        ("version-9.koebi", version_9(), true),
     ]
 }
 

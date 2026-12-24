@@ -104,7 +104,7 @@ pub(super) fn rich() -> Document {
     ops::link_to_collection(&mut doc, parts, square).expect("linked");
     ops::link_to_collection(&mut doc, inner, group).expect("linked");
     // A node group, used once, with a node of its own linked inside.
-    let (graph, collections) = doc.content();
+    let (graph, collections, _) = doc.content();
     let (mut graph, collections) = (graph.clone(), collections.clone());
     let interface = Interface {
         inputs: vec![GroupSocket {
@@ -133,7 +133,13 @@ pub(super) fn rich() -> Document {
         .expect("a link");
     let user = graph.use_group(id).expect("a use");
     graph.set_input(user, 0, Value::Float(12.0));
-    Document::restored(graph, collections)
+    // Set up apart from a new document's, so that reading it back shows.
+    let setup = Setup {
+        units: UnitSystem::Typographic,
+        color_mode: ColorMode::Cmyk,
+        print_technique: PrintTechnique::Spot,
+    };
+    Document::restored(graph, collections, setup)
 }
 
 pub(super) fn file_of(document: Document) -> DocumentFile {
@@ -145,7 +151,6 @@ pub(super) fn file_of(document: Document) -> DocumentFile {
             modified: 1_765_000_000,
             name: "Rich".into(),
             module: "koebi.design".into(),
-            ..Meta::default()
         },
         zone: PreviewZone::Rect(Rect::new(Point::new(-1.0, 2.0), Point::new(30.0, 40.0))),
         preview: Some(vec![0x89, b'P', b'N', b'G', 1, 2, 3]),
@@ -249,19 +254,28 @@ fn damaged_files_are_refused_or_partly_read_and_never_crash() {
 
 /// The file `bytes`, its `GRPH` record changed by `change`.
 fn with_graph(bytes: &[u8], change: impl Fn(&Record<'_>) -> RecordWriter) -> Vec<u8> {
+    with_section(bytes, GRPH, change)
+}
+
+/// The file `bytes`, the record of its section `tag` changed by `change`.
+fn with_section(
+    bytes: &[u8],
+    tag: [u8; 4],
+    change: impl Fn(&Record<'_>) -> RecordWriter,
+) -> Vec<u8> {
     let mut issues = Vec::new();
     let sections = container::read(bytes, &mut issues).unwrap();
-    let graph = sections
+    let changed = sections
         .iter()
-        .find(|section| section.tag == GRPH)
+        .find(|section| section.tag == tag)
         .map(|section| change(&Record::parse(section.data).unwrap()).finish())
         .unwrap();
     let rebuilt: Vec<RawSection<'_>> = sections
         .iter()
         .map(|section| {
-            if section.tag == GRPH {
+            if section.tag == tag {
                 RawSection {
-                    data: &graph,
+                    data: &changed,
                     ..*section
                 }
             } else {
@@ -357,7 +371,7 @@ fn muted_kinds_that_cannot_be_muted_play_as_they_are_and_are_reported() {
         })
     });
     let (file, issues) = read(&muted).expect("a document");
-    let (graph, _) = file.document.content();
+    let (graph, ..) = file.document.content();
     let mut paints = 0;
     for node in graph.nodes() {
         let kind = node.kind();
@@ -390,7 +404,7 @@ fn fields_missing_from_older_versions_take_their_defaults() {
     assert_eq!(issues, [], "{issues:?}");
     let rich = rich();
     let ids: Vec<NodeId> = rich.content().0.nodes().map(crate::Node::id).collect();
-    let (graph, _) = file.document.content();
+    let (graph, ..) = file.document.content();
     assert_eq!(graph.nodes().count(), ids.len());
     for node in graph.nodes() {
         assert!(ids.contains(&node.id()));
@@ -424,7 +438,7 @@ fn nodes_of_unknown_kinds_are_kept_with_their_links_and_written_back() {
     });
     let (file, issues) = read(&future).expect("a document");
     assert!(issues.contains(&Issue::UnknownKind("koebi.future.glow".into())));
-    let (graph, _) = file.document.content();
+    let (graph, ..) = file.document.content();
     let opaque: Vec<_> = graph
         .nodes()
         .filter(|node| node.kind().id() == "koebi.future.glow")
@@ -568,4 +582,7 @@ fn a_new_document_writes_a_small_file() {
     assert_eq!(issues, []);
     assert_eq!(file.zone, PreviewZone::FirstPage);
     assert_eq!(file.preview, None);
+    assert_eq!(file.document.setup(), Setup::default());
 }
+
+mod meta;

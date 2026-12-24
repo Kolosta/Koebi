@@ -847,7 +847,7 @@ msgstr "Déplacer vers la collection"
 
 #: apps/koebi/src/editors/outliner/edit.rs
 #: apps/koebi/src/editors/outliner/menu.rs
-#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/properties/header.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Rename"
 msgstr "Renommer"
@@ -1313,6 +1313,73 @@ msgstr "Cyclique"
 msgid "Endpoint"
 msgstr "Extrémités"
 
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Unit System"
+msgstr "Système d’unités"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Color Mode"
+msgstr "Mode couleur"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Print Technique"
+msgstr "Impression"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Metric (mm)"
+msgstr "Métrique (mm)"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Imperial (in)"
+msgstr "Impérial (in)"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Typographic (pt)"
+msgstr "Typographique (pt)"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "Pixel (px)"
+msgstr "Pixel (px)"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "RGB"
+msgstr "RVB"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "For screens: colors of red, green and blue light"
+msgstr "Pour les écrans : des couleurs de lumière rouge, verte et bleue"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "CMYK"
+msgstr "CMJN"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "For print: colors of cyan, magenta, yellow and black inks"
+msgstr "Pour l’impression : des couleurs d’encres cyan, magenta, jaune et noire"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgctxt "print technique"
+msgid "Process"
+msgstr "Quadri"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgctxt "print technique"
+msgid "Process and Spot"
+msgstr "Quadri + directs"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgctxt "print technique"
+msgid "Spot"
+msgstr "Tons directs"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid ""
+"Which inks the press lays: what each color is made of, never "
+"where it lies in the stack"
+msgstr ""
+"Les encres que pose la presse : ce dont chaque couleur est faite, "
+"jamais sa place dans la pile"
+
 #: apps/koebi/src/editors/properties/instance.rs
 msgid "Copy Location"
 msgstr "Copier la position"
@@ -1345,6 +1412,18 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
 msgstr "Aucun objet actif"
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Units"
+msgstr "Unités"
+
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Color"
+msgstr "Couleur"
 
 #: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
@@ -1652,11 +1731,6 @@ msgid "Remove Fill"
 msgstr "Retirer le remplissage"
 
 #: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Color"
-msgstr "Couleur"
-
-#: apps/koebi/src/editors/properties/settings.rs
 msgid "Motif Rotation"
 msgstr "Angle du motif"
 
@@ -1709,11 +1783,6 @@ msgid "Seed"
 msgstr "Graine"
 
 #: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Units"
-msgstr "Unités"
-
-#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
@@ -1748,6 +1817,10 @@ msgid "Paint"
 msgstr "Peinture"
 
 #: apps/koebi/src/editors/properties/tabs.rs
+msgid "Document"
+msgstr "Document"
+
+#: apps/koebi/src/editors/properties/tabs.rs
 msgid "The active object's placement, curve, instance and compositing"
 msgstr "Le placement, la courbe, l'instance et la composition de l'objet actif"
 
@@ -1762,6 +1835,10 @@ msgid "The active path object's fills, strokes and the order they paint in"
 msgstr ""
 "Les remplissages et contours de l'objet chemin actif, et l'ordre "
 "dans lequel ils peignent"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "How the document is set up: its units and colors"
+msgstr "Les réglages du document : ses unités et ses couleurs"
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Next frame"
@@ -6988,9 +7065,6 @@ msgstr "Division horizontale"
 
 #~ msgid "when a group is unfolded"
 #~ msgstr "quand un groupe est déplié"
-
-#~ msgid "Document"
-#~ msgstr "Document"
 
 #~ msgid "Background"
 #~ msgstr "Arrière-plan"

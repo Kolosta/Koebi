@@ -38,7 +38,7 @@
 
 use std::sync::Arc;
 
-use koebi_core::expr::{DEGREE, MILLIMETER};
+use koebi_core::expr::DEGREE;
 use koebi_core::input::{Key, ModifierKey};
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::Session;
@@ -51,6 +51,7 @@ use koebi_render::LinePrimitive;
 use koebi_ui::{CursorGlyph, OperationEnd, PointerButton, Ui};
 
 use super::{EDIT_MODE, OBJECT_MODE};
+use crate::editors::lengths::Lengths;
 use crate::line_marks::LineMarkStyle;
 use crate::snap::{Bases, SnapStyle, SnapView, Snapper};
 use crate::transform::{Added, Change, Extrude, Gesture};
@@ -552,14 +553,17 @@ impl Modal {
         };
         self.typed.describe(tr(self.kind.label()), names);
         let change = if self.typed.is_active() {
-            let unit = match self.kind {
-                Kind::Move => Some(&MILLIMETER),
-                Kind::Rotate => Some(&DEGREE),
-                Kind::Scale => None,
+            let values = match self.kind {
+                // Distances count as the document is set up.
+                Kind::Move => {
+                    let lengths = Lengths::of_document(session.document());
+                    self.typed.lengths(lengths)
+                }
+                Kind::Rotate => self.typed.values(Some(&DEGREE)),
+                Kind::Scale => self.typed.values(None),
             };
             let axes = [self.gesture.axis(0), self.gesture.axis(1)];
-            typed_change(self.kind, self.axis, self.typed.values(unit), axes)
-                .unwrap_or(self.last_change)
+            typed_change(self.kind, self.axis, values, axes).unwrap_or(self.last_change)
         } else {
             let change = self.change(maps);
             let invert = ui.input().modifiers().ctrl();
