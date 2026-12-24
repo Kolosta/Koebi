@@ -1,26 +1,25 @@
 //! The Modifiers tab of a Properties editor ([`super`]): the modifiers of the active path
 //! object, a panel each, top first in the order they apply ([`ops::modifiers_into`]), as
-//! Blender's modifier stack shows them: those that shape its geometry, then the arrays that copy
+//! Blender's modifier stack shows them: those that shape its geometry, then those that copy
 //! what it draws.
 //!
 //! - **Add Modifier**, above them, adds one of the kind chosen ([`ops::add_modifier`]):
-//!   Transform, Boolean or Offset, applied after the other shaping ones, or Array, after the
-//!   other arrays.
+//!   Transform, Boolean or Offset, applied after the other shaping ones, or Array or Along
+//!   Path, after the other copying ones.
 //! - **A panel** is titled by its modifier's kind, with its icon. At its header's end, the eye
 //!   mutes the modifier, what it changes passing through it unchanged, or applies it again
 //!   ([`ops::set_muted`]); the cross removes it, what fed it feeding what it fed
 //!   ([`ops::remove_modifier`]); the grip drags it up or down among those of its own sort, the
-//!   others sliding out of its way, and moves it where it lands ([`ops::move_modifier`]): an
-//!   array never shapes the geometry, nor a shaping modifier the copies. A modifier alone of its
+//!   others sliding out of its way, and moves it where it lands ([`ops::move_modifier`]): a
+//!   copying modifier never shapes the geometry, nor a shaping modifier the copies. A modifier alone of its
 //!   sort, and a stack holding a modifier that something else reads too
 //!   ([`ops::is_shared_modifier`]), keep their order: their grips are disabled.
 //! - **Transform** moves, turns and scales the geometry: its location, rotation and scale (a
 //!   skew it holds kept).
 //! - **Boolean** combines it with another path object's geometry, where that one lies. Its
 //!   operand shows by its kind's icon and its name, a click selecting it; it is taken from the
-//!   selection (the other path object selected last) or cleared. Then its operation and the
-//!   fill rule both regions are read with. Picking any object comes with the object pickers
-//!   (#380, part 6).
+//!   selection (the other path object selected last) or cleared ([`picker`]). Then its
+//!   operation and the fill rule both regions are read with.
 //! - **Offset** grows the region by its distance, or shrinks it below zero, its corners joined
 //!   as chosen; the miter limit shows for mitered joins.
 //! - **Array** copies what the object draws, its fills and strokes with its shaped geometry, in
@@ -28,27 +27,33 @@
 //!   shares of the object's size, a distance apart or up to an endpoint, each copy turned and
 //!   scaled once more than the one before; or round a circle, over all of it, an arc or a fixed
 //!   angle apart, turned to face out or not. An array after another copies its copies: a grid.
+//! - **Along Path** copies another path object, as an instance shows it, along the object's
+//!   path: its content is picked as a Boolean's operand. Its groups spread by a count, a
+//!   spacing, a gap or a density, or one on each point; each copy turns with the path or not,
+//!   is turned and scaled further, and lies on the path or beside it, an offset away; groups of
+//!   several copies, a phase and trims at the ends; the copies' blend mode and opacity.
 //! - **Each change is one undo step.** While a gesture runs, the controls wait.
 //! - **Folds** are kept by modifier while the object stays shown, not saved with the
 //!   workspace: a new modifier opens.
 
 mod kinds;
+mod picker;
 
 use kinds::KINDS;
+use picker::Picking;
 
 use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
-use koebi_doc::kinds::{boolean, path_object};
 use koebi_doc::{Document, Family, NodeId, ops};
-use koebi_i18n::{n_, tr, trc};
+use koebi_i18n::{n_, tr};
 use koebi_tokens::component;
 use koebi_ui::{
-    Align, Button, ButtonGroup, CollapsiblePanel, CollapsiblePanelState, Dropdown, GroupCell,
-    MenuItem, MenuState, PropertyGroup, Reorder, ReorderState, Response, Track, Ui, WidgetId,
+    Button, CollapsiblePanel, CollapsiblePanelState, Dropdown, MenuItem, MenuState, PropertyGroup,
+    Reorder, ReorderState, Response, Ui, WidgetId,
 };
 
-use super::{LENGTHS, Stack, UNBOUNDED, group, kind_of};
+use super::{LENGTHS, Stack, UNBOUNDED, group};
 use crate::editors::fields::Edits;
 use crate::editors::inputs;
 use crate::editors::placement::Editing;
@@ -71,8 +76,9 @@ pub(super) mod part {
     pub(in super::super) const REMOVE: u64 = 2;
     /// The grip.
     pub(in super::super) const GRIP: u64 = 3;
-    /// A Boolean's operand: its buttons under it, each by its place.
-    pub(in super::super) const OPERAND: u64 = 4;
+    /// The object it reads, a Boolean's operand or an Along Path's content: its buttons under
+    /// it, each by its place.
+    pub(in super::super) const PICKED: u64 = 4;
 }
 
 /// The gap between the buttons of a modifier's header and the colors of its grip, from the
@@ -143,8 +149,8 @@ enum Asked {
     Remove(NodeId),
     /// Moves a modifier to this place.
     Move(NodeId, usize),
-    /// Sets a Boolean's operand, or clears it.
-    Operand(NodeId, Option<NodeId>),
+    /// Sets the object a modifier reads, or clears it.
+    Pick(NodeId, Option<NodeId>),
     /// Selects this object alone.
     Select(NodeId),
 }
@@ -231,7 +237,7 @@ impl Modifiers {
             && chain.len() > 1
             && !(chain.iter()).any(|&modifier| ops::is_shared_modifier(document, modifier));
         let shaping = (chain.iter())
-            .take_while(|&&modifier| !is_array(document, modifier))
+            .take_while(|&&modifier| !is_copying(document, modifier))
             .count();
         let mut frame = Frame {
             id,
@@ -338,15 +344,16 @@ impl Frame {
             .trailing(3.0 * side + 2.0 * gap)
             .show(ui, at, |ui, rect| {
                 let mut rows = group(ui, rect);
-                if kind.node.id == boolean::KIND.id {
-                    // The operand's label in the same column as the fields'.
-                    let label = PropertyGroup::label_width(ui, &[tr("Operand")]);
+                if let Some(picked) = kind.picked {
+                    // Its label in the same column as the fields'.
+                    let label = PropertyGroup::label_width(ui, &[tr(picked.label)]);
                     let widest = inputs::widest_label(ui, kind.node, kind.fields).max(label);
                     rows = rows.fit_label(widest);
-                    let row = (key.with(part::OPERAND), &mut rows);
-                    let picked = operand(ui, row, editing, (object, node));
-                    if picked.is_some() {
-                        *asked = picked;
+                    let row = (key.with(part::PICKED), &mut rows);
+                    match picker::row(ui, row, editing, (object, node, picked)) {
+                        Some(Picking::Select(picked)) => *asked = Some(Asked::Select(picked)),
+                        Some(Picking::Set(picked)) => *asked = Some(Asked::Pick(node, picked)),
+                        None => {}
                     }
                 }
                 let place = inputs::Place {
@@ -434,88 +441,9 @@ impl Frame {
     }
 }
 
-/// Whether modifier `node` of `document` is an array, copying what its object draws.
-fn is_array(document: &Document, node: NodeId) -> bool {
+/// Whether modifier `node` of `document` copies what its object draws, or another object.
+fn is_copying(document: &Document, node: NodeId) -> bool {
     kinds::of(document, node).is_some_and(|kind| matches!(kind.node.family, Family::Instancing))
-}
-
-/// Whether node `node` of `document` is a path object.
-fn is_path_object(document: &Document, node: NodeId) -> bool {
-    (document.graph().node(node)).is_some_and(|node| node.kind().id() == path_object::KIND.id)
-}
-
-/// The operand row of Boolean `modifier` of path object `object` in `rows`, under `id`: its
-/// operand by its kind's icon and its name, selecting it; the other path object selected last,
-/// taking its place; clearing it. What it asks for.
-fn operand(
-    ui: &mut Ui<'_>,
-    (id, rows): (WidgetId, &mut PropertyGroup<'_>),
-    editing: &Editing<'_>,
-    (object, modifier): (NodeId, NodeId),
-) -> Option<Asked> {
-    let session = &*editing.session;
-    let document = session.document();
-    let operand = ops::operand_of(document, modifier);
-    let is_idle = session.owner().is_none();
-    let picked = (session.selection().objects().iter().rev().copied()).find(|&other| {
-        other != object && Some(other) != operand && is_path_object(document, other)
-    });
-    let at = rows.row(ui, tr("Operand"));
-    let named = Button::new(id.with(0))
-        .align(Align::Start)
-        .enabled(is_idle && operand.is_some());
-    let named = match operand {
-        Some(operand) => named
-            .label((document.graph().node(operand)).map_or("", |node| node.name.as_str()))
-            .leading_icon(kind_of(session, operand).0),
-        // No object: as an object's name reads.
-        None => named.label(trc("object", "None")),
-    };
-    let side = at.height();
-    let mut cells = [
-        GroupCell::new(named),
-        GroupCell::new(
-            Button::new(id.with(1))
-                .icon(koebi_icons::tools::SELECT)
-                .enabled(is_idle && picked.is_some()),
-        ),
-        GroupCell::new(
-            Button::new(id.with(2))
-                .icon(koebi_icons::interface::CLOSE)
-                .enabled(is_idle && operand.is_some()),
-        ),
-    ];
-    let tracks = [Track::Share(1.0), Track::Fixed(side), Track::Fixed(side)];
-    let response = ButtonGroup::horizontal()
-        .columns(&tracks)
-        .show(ui, at, &mut cells);
-    // Under each cell: the name up to the buttons, each button a square at the end.
-    let span =
-        |from: f32, to: f32| Rect::from_min_max(Vec2::new(from, at.min.y), Vec2::new(to, at.max.y));
-    let (select, clear) = (at.max.x - 2.0 * side, at.max.x - side);
-    let tips = [
-        (
-            span(at.min.x, select),
-            n_!("Selects the object the geometry is combined with"),
-        ),
-        (
-            span(select, clear),
-            n_!("Combines the geometry with the other path object selected"),
-        ),
-        (
-            span(clear, at.max.x),
-            n_!("Combines the geometry with nothing: it passes unchanged"),
-        ),
-    ];
-    for (index, (cell, tip)) in tips.into_iter().enumerate() {
-        ui.tooltip(id.with(index as u64), tr(tip), cell);
-    }
-    match response.clicked {
-        Some(0) => operand.map(Asked::Select),
-        Some(1) => picked.map(|picked| Asked::Operand(modifier, Some(picked))),
-        Some(2) => Some(Asked::Operand(modifier, None)),
-        _ => None,
-    }
 }
 
 /// Does what the tab asked for, on path object `object`: one undo step.
@@ -549,18 +477,23 @@ fn run(editing: &mut Editing<'_>, object: NodeId, asked: Asked) {
                 ops::move_modifier(document, object, modifier, to)
             });
         }
-        Asked::Operand(modifier, operand) => {
-            Edits::once(session, n_!("Set Operand"), |document| {
-                ops::set_operand(document, modifier, operand)
-            });
+        Asked::Pick(modifier, picked) => {
+            if let Some(how) = kinds::of(session.document(), modifier).and_then(|kind| kind.picked)
+            {
+                Edits::once(session, how.step, |document| {
+                    (how.set)(document, modifier, picked)
+                });
+            }
         }
-        Asked::Select(operand) => {
+        Asked::Select(picked) => {
             // As the Instance panel's source: the active page stays.
             let mut selection = session.selection().clone();
             selection.clear();
-            selection.select(operand);
+            selection.select(picked);
             if let Err(error) = session.select(editing.owner, selection) {
-                koebi_core::warn!("the Properties editor could not select the operand: {error:?}");
+                koebi_core::warn!(
+                    "the Properties editor could not select what a modifier reads: {error:?}"
+                );
             }
         }
     }

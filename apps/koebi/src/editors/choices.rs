@@ -134,14 +134,33 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
                 (2, nc_!("array spread", "By Angle")),
             ],
         ),
+        EnumKind::AlongDistribution => (
+            "along distribution",
+            &[
+                (0, nc_!("along distribution", "Count")),
+                (1, nc_!("along distribution", "Spacing")),
+                (2, nc_!("along distribution", "Gap")),
+                (3, nc_!("along distribution", "Density")),
+                (4, nc_!("along distribution", "Points")),
+            ],
+        ),
+        EnumKind::AlongSide => (
+            "along side",
+            &[
+                (0, nc_!("along side", "Center")),
+                (1, nc_!("along side", "Left")),
+                (2, nc_!("along side", "Right")),
+            ],
+        ),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use koebi_doc::{
-        ArrayLine, ArrayMode, ArraySpread, BlendMode, InstancedLayout, PatternAnchor, PatternClip,
-        ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode,
+        InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum, StrokeAlign,
+        StrokeCap, StrokeJoin, StrokeUnits,
     };
     use koebi_geom::{BooleanOp, FillRule};
 
@@ -178,6 +197,8 @@ mod tests {
         assert!(names_every(ArrayMode::ALL));
         assert!(names_every(ArrayLine::ALL));
         assert!(names_every(ArraySpread::ALL));
+        assert!(names_every(AlongDistribution::ALL));
+        assert!(names_every(AlongSide::ALL));
         assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
     }
 }

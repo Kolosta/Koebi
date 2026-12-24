@@ -22,7 +22,7 @@ use koebi_geom::{
 };
 
 use self::line::{Line, Place};
-use super::repeat::{RepeatAnchor, positions};
+use super::repeat::{MOST_OBJECTS, RepeatAnchor, positions};
 use super::{
     MarkBend, MarkObject, MarkShape, MarkSide, RepeatPhase, StrokeMark, StrokeRepeat,
     StrokeSettings,
@@ -239,7 +239,7 @@ fn places<'a>(
         for (repeat, object) in runs {
             let half = line.units(object.size, object.percent);
             let offset = line.units(repeat.offset, object.percent);
-            for at in positions(repeat, along, half, &anchors) {
+            for at in positions(repeat, along, half, &anchors, MOST_OBJECTS) {
                 let place = Place {
                     at,
                     side: repeat.side,

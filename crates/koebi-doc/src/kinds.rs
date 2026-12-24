@@ -33,6 +33,7 @@ pub const ALL: &[&NodeKind] = &[
     boolean::KIND,
     offset::KIND,
     array::KIND,
+    along_path::KIND,
     fill::KIND,
     pattern_fill::KIND,
     instanced_fill::KIND,
@@ -189,7 +190,8 @@ pub mod path_object {
     /// Its masks, applied in order to what it draws and clips.
     pub const MASKS: In<PathObject, Coverage> = In::new(9);
     /// What it shows in place of what it draws, in its own space: what it draws by link
-    /// ([`DRAWING`]), copied by its instancing chain (Arrays). Without one, what it draws.
+    /// ([`DRAWING`]), copied by its instancing chain (Arrays, Along Paths). Without one, what it
+    /// draws.
     pub const ARRANGED: In<PathObject, Layer> = In::new(10);
     /// Its layer, placed in the world.
     pub const LAYER: Out<PathObject, Layer> = Out::new(0);
@@ -525,6 +527,7 @@ pub mod offset {
     };
 }
 
+pub mod along_path;
 pub mod array;
 
 /// A solid fill.

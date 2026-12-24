@@ -612,6 +612,46 @@ msgctxt "array spread"
 msgid "By Angle"
 msgstr "角度ごと"
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Count"
+msgstr "個数"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Spacing"
+msgstr "間隔"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Gap"
+msgstr "ギャップ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Density"
+msgstr "密度"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Points"
+msgstr "各点"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along side"
+msgid "Center"
+msgstr "中央"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along side"
+msgid "Left"
+msgstr "左"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along side"
+msgid "Right"
+msgstr "右"
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr "メッセージを削除"
@@ -685,6 +725,7 @@ msgid "Line"
 msgstr "線分"
 
 #: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 msgid "Gap"
 msgstr "ギャップ"
@@ -921,6 +962,7 @@ msgstr "シングルユーザー化"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
@@ -1378,12 +1420,110 @@ msgid "Align to Circle"
 msgstr "円に沿って向ける"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Distribution"
+msgstr "分布"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Density"
+msgstr "密度"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Phase"
+msgstr "フェーズ"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Align to Path"
+msgstr "パスに沿って向ける"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Side"
+msgstr "側"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Copies per Group"
+msgstr "グループ内の数"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Spacing in Group"
+msgstr "グループ内の間隔"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Start Trim"
+msgstr "始点のトリム"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "End Trim"
+msgstr "終点のトリム"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Opacity"
+msgstr "不透明度"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Boolean"
 msgstr "ブーリアン"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Array"
 msgstr "配列"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Along Path"
+msgstr "パスに沿って"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Operand"
+msgstr "オペランド"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Set Operand"
+msgstr "オペランドを設定"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Selects the object the geometry is combined with"
+msgstr "ジオメトリと組み合わせるオブジェクトを選択します"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Combines the geometry with the other path object selected"
+msgstr "選択中のもう一つのパスオブジェクトとジオメトリを組み合わせます"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Combines the geometry with nothing: it passes unchanged"
+msgstr "何とも組み合わせず、ジオメトリをそのまま通します"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Content"
+msgstr "内容"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Set Content"
+msgstr "内容を設定"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Selects the object copied along the path"
+msgstr "パスに沿ってコピーされるオブジェクトを選択します"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Copies the other path object selected along the path"
+msgstr "選択中のもう一つのパスオブジェクトをパスに沿ってコピーします"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Copies nothing: what the object draws passes unchanged"
+msgstr "何もコピーしません：オブジェクトが描くものはそのまま通ります"
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgctxt "object"
+msgid "None"
+msgstr "なし"
 
 #: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Add Modifier"
@@ -1394,10 +1534,6 @@ msgid ""
 "Adds a modifier to the object, applied last: what shapes it "
 "before what copies it"
 msgstr "オブジェクトにモディファイアーを追加し、最後に適用します：形を変えるものはコピーするものより先です"
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Operand"
-msgstr "オペランド"
 
 #: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Applies the modifier, or lets the geometry through it unchanged"
@@ -1412,23 +1548,6 @@ msgid "Drag to move the modifier up or down the stack"
 msgstr "ドラッグしてモディファイアーをスタックの上下に移動します"
 
 #: apps/koebi/src/editors/properties/modifiers.rs
-msgctxt "object"
-msgid "None"
-msgstr "なし"
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Selects the object the geometry is combined with"
-msgstr "ジオメトリと組み合わせるオブジェクトを選択します"
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Combines the geometry with the other path object selected"
-msgstr "選択中のもう一つのパスオブジェクトとジオメトリを組み合わせます"
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Combines the geometry with nothing: it passes unchanged"
-msgstr "何とも組み合わせず、ジオメトリをそのまま通します"
-
-#: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Disable Modifier"
 msgstr "モディファイアーを無効化"
 
@@ -1440,10 +1559,6 @@ msgstr "モディファイアーを有効化"
 msgid "Move Modifier"
 msgstr "モディファイアーを移動"
 
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Set Operand"
-msgstr "オペランドを設定"
-
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1452,14 +1567,6 @@ msgstr "スケールを適用"
 #: apps/koebi/src/editors/properties/object.rs
 msgid "Visible"
 msgstr "表示"
-
-#: apps/koebi/src/editors/properties/object.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Opacity"
-msgstr "不透明度"
 
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "No fills"
@@ -1521,11 +1628,6 @@ msgstr "塗りを削除"
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Color"
 msgstr "色"
-
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Phase"
-msgstr "フェーズ"
 
 #: apps/koebi/src/editors/properties/settings.rs
 msgid "Motif Rotation"
@@ -2402,11 +2504,6 @@ msgstr "曲げ"
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Own Side"
 msgstr "独自の側"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Side"
-msgstr "側"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
 msgid "Add Mark Object"
@@ -3842,12 +3939,12 @@ msgstr[0] "{count} 個のオブジェクトのオフセットが変わりまし�
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
-"{count} object's array copies moved: its arrays cannot lay them "
+"{count} object's copies moved: its modifiers cannot lay them "
 "out where they were."
 msgid_plural ""
-"{count} objects' array copies moved: their arrays cannot lay "
-"them out where they were."
-msgstr[0] "{count} 個のオブジェクトの配列のコピーが動きました：配列はそれらを元の位置に配置できません。"
+"{count} objects' copies moved: their modifiers cannot lay them "
+"out where they were."
+msgstr[0] "{count} 個のオブジェクトのコピーが動きました：モディファイアーはそれらを元の位置に配置できません。"
 
 #: apps/koebi/src/operations/object.rs
 msgid "Selects every object of the document; the active one stays."
@@ -6364,6 +6461,14 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "{count} object's array copies moved: its arrays cannot lay them "
+#~ "out where they were."
+#~ msgid_plural ""
+#~ "{count} objects' array copies moved: their arrays cannot lay "
+#~ "them out where they were."
+#~ msgstr[0] "{count} 個のオブジェクトの配列のコピーが動きました：配列はそれらを元の位置に配置できません。"
 
 #~ msgid "Adds a modifier to the object's geometry, applied last"
 #~ msgstr "オブジェクトのジオメトリにモディファイアーを追加し、最後に適用します"

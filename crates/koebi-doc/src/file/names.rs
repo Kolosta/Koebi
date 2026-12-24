@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 14] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 16] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -89,6 +89,16 @@ const ENUMS: [(EnumKind, &str, &[&str]); 14] = [
         EnumKind::ArraySpread,
         "array-spread",
         &["full", "arc", "step"],
+    ),
+    (
+        EnumKind::AlongDistribution,
+        "along-distribution",
+        &["count", "spacing", "gap", "density", "points"],
+    ),
+    (
+        EnumKind::AlongSide,
+        "along-side",
+        &["center", "left", "right"],
     ),
 ];
 
@@ -194,8 +204,9 @@ pub(super) fn of_id<T: Copy>(table: &[(T, &'static str)], id: &str) -> Option<T>
 mod tests {
     use super::*;
     use crate::value::{
-        ArrayLine, ArrayMode, ArraySpread, BlendMode, InstancedLayout, PatternAnchor, PatternClip,
-        ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode,
+        InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum, StrokeAlign,
+        StrokeCap, StrokeJoin, StrokeUnits,
     };
 
     #[test]
@@ -221,6 +232,8 @@ mod tests {
             (EnumKind::ArrayMode, ArrayMode::ALL.len()),
             (EnumKind::ArrayLine, ArrayLine::ALL.len()),
             (EnumKind::ArraySpread, ArraySpread::ALL.len()),
+            (EnumKind::AlongDistribution, AlongDistribution::ALL.len()),
+            (EnumKind::AlongSide, AlongSide::ALL.len()),
         ];
         for (kind, count) in counts {
             let (_, _, variants) = ENUMS.iter().find(|(known, _, _)| *known == kind).unwrap();

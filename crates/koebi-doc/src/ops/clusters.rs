@@ -6,8 +6,9 @@
 //!   object's geometry, driving it.
 //! - **Paints** (a path object): fills, strokes, pattern and instanced fills, each painting it
 //!   alone.
-//! - **Arranged** (a path object): nothing, or an instancing chain of its own, Arrays each
-//!   feeding the next alone, the first copying what the object draws.
+//! - **Arranged** (a path object): nothing, or an instancing chain of its own, Arrays and Along
+//!   Paths each feeding the next alone, the first copying what the object draws; an Along
+//!   Path following the object's own geometry, copying nothing or a path object's own layer.
 //! - **Content** (a group), **what it clips** (a path or instance object, when it clips
 //!   something): a Merge of its own, its stack.
 //! - **Masks**: Layer coverages of its own, each of another object's layer.
@@ -39,7 +40,7 @@ use super::{
     transforms,
 };
 use crate::graph::{Graph, Link, Node};
-use crate::kinds::{layer_coverage, page};
+use crate::kinds::{along_path, layer_coverage, page};
 
 mod walk;
 
@@ -60,7 +61,8 @@ pub enum Deviation {
     Holders,
     /// This input is empty where its cluster needs a node: the geometry of a path object or of
     /// a geometry modifier, a group's content, which Reset gives an empty one; the layer of an
-    /// Array, which Reset links to what the object draws.
+    /// instancing node, which Reset links to what the object draws; an Along Path's path, which
+    /// Reset links to the object's own geometry.
     Missing(SocketRef),
     /// What clips into it or its content, through this link, is no Merge: Reset puts it in a
     /// Merge of its own.
@@ -146,7 +148,16 @@ fn repair(doc: &mut Document, object: NodeId, deviation: Deviation) -> Result<()
     match deviation {
         Deviation::Detour(link) => detour(doc, object, link),
         Deviation::Holders => first_holder(doc, object),
-        // An Array copies what its object draws.
+        // An Along Path follows its object's geometry.
+        Deviation::Missing(input)
+            if input.index == along_path::PATH.index()
+                && is_kind(doc.graph(), input.node, along_path::KIND.id) =>
+        {
+            let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
+            link(doc, geometry, input, None, None)?;
+            Ok(())
+        }
+        // The first instancing node takes what its object draws.
         Deviation::Missing(input)
             if Chain::of(doc.graph(), input.node) == Some(Chain::Instancing) =>
         {

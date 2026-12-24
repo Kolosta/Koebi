@@ -28,10 +28,10 @@ pub(super) fn input(modifier: NodeId, input: usize) -> WidgetId {
     of(modifier, part::FIELDS).with(input as u64)
 }
 
-/// The id of the button `index` of Boolean `modifier`'s operand: its name, From Selection,
-/// clear.
-fn operand(modifier: NodeId, index: u64) -> WidgetId {
-    of(modifier, part::OPERAND).with(index)
+/// The id of the button `index` of the row of the object `modifier` reads (a Boolean's
+/// operand, an Along Path's content): its name, From Selection, clear.
+pub(super) fn picked(modifier: NodeId, index: u64) -> WidgetId {
+    of(modifier, part::PICKED).with(index)
 }
 
 /// The square of [`document`] with a circle beside it, modifiers of `kinds` added to the
@@ -170,7 +170,7 @@ fn the_cross_removes_a_modifier_in_one_step_the_others_keeping_their_folds() {
     // The Boolean folded: a click on its header.
     harness.click(panel(cut));
     harness.settle();
-    assert!(harness.state.widget_rect(operand(cut, 0)).is_none());
+    assert!(harness.state.widget_rect(picked(cut, 0)).is_none());
     let steps = harness.steps();
     harness.click(of(grown, part::REMOVE));
     assert_eq!(harness.modifiers(square), [cut]);
@@ -179,7 +179,7 @@ fn the_cross_removes_a_modifier_in_one_step_the_others_keeping_their_folds() {
     harness.settle();
     assert!(harness.state.widget_rect(panel(grown)).is_none());
     assert!(
-        harness.state.widget_rect(operand(cut, 0)).is_none(),
+        harness.state.widget_rect(picked(cut, 0)).is_none(),
         "it stays folded"
     );
 }
@@ -292,8 +292,8 @@ fn a_boolean_takes_its_operand_from_the_selection_selects_it_and_clears_it() {
     let cut = added[0];
     // Nothing else selected: nothing to take, nothing to clear or select.
     let steps = harness.steps();
-    harness.click(operand(cut, 1));
-    harness.click(operand(cut, 2));
+    harness.click(picked(cut, 1));
+    harness.click(picked(cut, 2));
     assert_eq!(harness.steps(), steps);
     // The circle selected too, the square active.
     let mut selection = Selection::default();
@@ -306,15 +306,15 @@ fn a_boolean_takes_its_operand_from_the_selection_selects_it_and_clears_it() {
     harness.frame();
     // Selecting is a step of its own.
     let steps = harness.steps();
-    harness.click(operand(cut, 1));
+    harness.click(picked(cut, 1));
     assert_eq!(ops::operand_of(harness.document(), cut), Some(circle));
     assert_eq!(harness.last_step(), Some("Set Operand"));
-    harness.click(operand(cut, 2));
+    harness.click(picked(cut, 2));
     assert_eq!(ops::operand_of(harness.document(), cut), None);
     assert_eq!(harness.steps(), steps + 2);
     // Its name selects it alone.
-    harness.click(operand(cut, 1));
-    harness.click(operand(cut, 0));
+    harness.click(picked(cut, 1));
+    harness.click(picked(cut, 0));
     assert_eq!(harness.session.selection().objects(), [circle]);
     assert_eq!(harness.session.selection().active(), Some(circle));
 }

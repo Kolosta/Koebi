@@ -11,7 +11,7 @@ use super::super::{
 };
 use super::Deviation;
 use crate::graph::{KindRef, LinkStatus, Node};
-use crate::kinds::layer_coverage;
+use crate::kinds::{along_path, layer_coverage};
 
 /// Reports to `found` each way `object`'s cluster differs, until it breaks.
 pub(super) fn walk(
@@ -138,9 +138,11 @@ fn geometry(
     ControlFlow::Continue(())
 }
 
-/// The instancing chain into path object `object`'s Arranged input: Arrays, each feeding the
-/// next alone, the first copying the object's own drawing. Empty, the object shows its drawing,
-/// which a link straight into it shows too: no operation makes that link.
+/// The instancing chain into path object `object`'s Arranged input: Arrays and Along Paths,
+/// each feeding the next alone, the first copying the object's own drawing, an Along Path
+/// following the object's own geometry and copying a path object's own layer, or nothing.
+/// Empty, the object shows its drawing, which a link straight into it shows too: no operation
+/// makes that link.
 fn arranged(
     graph: &Graph,
     object: NodeId,
@@ -179,7 +181,39 @@ fn arranged(
             is_shared = true;
             found(Deviation::Shared(link.id))?;
         }
+        if is_kind(graph, link.from.node, along_path::KIND.id) {
+            along(graph, object, link.from.node, found)?;
+        }
         input = SocketRef::new(link.from.node, modifiers::INPUT);
+    }
+    ControlFlow::Continue(())
+}
+
+/// The inputs of Along Path `node` of path object `object`'s instancing chain but what it adds
+/// to: the path it follows, the object's own geometry; what it copies, nothing or an object's
+/// own layer.
+fn along(
+    graph: &Graph,
+    object: NodeId,
+    node: NodeId,
+    found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
+) -> ControlFlow<()> {
+    let path = SocketRef::new(node, along_path::PATH.index());
+    let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
+    match first_into(graph, path) {
+        None => found(Deviation::Missing(path))?,
+        Some(link) if link.from != geometry || !valid(graph, link) => {
+            found(Deviation::Foreign(link.id))?;
+        }
+        Some(_) => {}
+    }
+    let content = SocketRef::new(node, along_path::CONTENT.index());
+    if let Some(link) = first_into(graph, content) {
+        let is_own_layer = link.from.index == path_object::LOCAL_LAYER.index()
+            && is_kind(graph, link.from.node, path_object::KIND.id);
+        if !is_own_layer || !valid(graph, link) {
+            found(Deviation::Foreign(link.id))?;
+        }
     }
     ControlFlow::Continue(())
 }

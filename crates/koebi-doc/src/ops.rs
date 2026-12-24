@@ -28,8 +28,8 @@ use crate::graph::{
 };
 use crate::kind::NodeKind;
 use crate::kinds::{
-    document, ellipse, fill, group_object, instance_object, instanced_fill, merge, page, path_data,
-    path_object, pattern_fill, polygon, rectangle, stroke, transform_geometry,
+    along_path, document, ellipse, fill, group_object, instance_object, instanced_fill, merge,
+    page, path_data, path_object, pattern_fill, polygon, rectangle, stroke, transform_geometry,
 };
 use crate::marks::edit::{ObjectList, ObjectPlace};
 use crate::marks::{MarkShape, StrokeMark, StrokeSettings};
@@ -49,8 +49,8 @@ pub use masks::{
     set_clip_to_first, use_as_mask,
 };
 pub use modifiers::{
-    KINDS as MODIFIERS, add_modifier, is_modifier, is_shared_modifier, modifiers_into,
-    move_modifier, operand_of, remove_modifier, set_operand,
+    KINDS as MODIFIERS, add_modifier, copied_by, is_modifier, is_shared_modifier, modifiers_into,
+    move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
@@ -1987,9 +1987,9 @@ pub struct Unkept {
     /// source under a stretch or a skew, which no distance grows alike, their distance taking
     /// the mean scale.
     pub modifiers: usize,
-    /// Its Arrays whose copies could not keep their places: their layout follows as closely as
-    /// it can say it.
-    pub arrays: usize,
+    /// Its copying modifiers (Arrays, Along Paths) whose copies could not keep their places:
+    /// their layout follows as closely as it can say it.
+    pub copies: usize,
 }
 
 /// Bakes `what` of `object`'s transform into what it holds and resets it, as Blender's Ctrl+A:
@@ -2192,8 +2192,9 @@ struct Users {
     instances: Vec<NodeId>,
     /// The patterns showing it as their motif whose lattices no link drives: they can too.
     patterns: Vec<NodeId>,
-    /// Whether anything else shows it: instances or patterns that cannot follow, a link of its
-    /// geometry, or of its drawing to another node than its first Array.
+    /// Whether anything else shows it: instances or patterns that cannot follow, Along Paths
+    /// copying it, a link of its geometry but to its own Along Paths' paths, or of its drawing
+    /// to another node than the first of its instancing chain.
     others: bool,
 }
 
@@ -2227,9 +2228,17 @@ fn users(graph: &Graph, object: NodeId) -> Users {
             users.others = true;
         }
     }
+    // Its own Along Paths follow its geometry, and its own Arrays copy its drawing, in its
+    // space: they follow it ([`modifiers::bake_copies`]).
+    let own = |node: NodeId| {
+        modifiers::chain(graph, object, modifiers::Chain::Instancing).any(|own| own == node)
+    };
     let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
-    users.others |= graph.links_from(geometry).next().is_some();
-    // Its own Arrays copy its drawing in its space, and follow it ([`modifiers::bake_arrays`]).
+    users.others |= graph.links_from(geometry).any(|link| {
+        !(own(link.to.node)
+            && link.to.index == along_path::PATH.index()
+            && is_kind(graph, link.to.node, along_path::KIND.id))
+    });
     let first = modifiers::chain(graph, object, modifiers::Chain::Instancing).last();
     let drawing = SocketRef::new(object, path_object::DRAWING.index());
     users.others |= graph
@@ -2297,10 +2306,10 @@ fn bake(
     let mut unkept = Unkept::default();
     if is_kind(graph, object, path_object::KIND.id) {
         let modifiers = bake_geometry(doc, object, baked)?;
-        let arrays = modifiers::bake_arrays(doc, object, baked)?;
+        let copies = modifiers::bake_copies(doc, object, baked)?;
         unkept = follow_paints(doc, object, baked)?;
         unkept.modifiers = modifiers;
-        unkept.arrays = arrays;
+        unkept.copies = copies;
     }
     for dependent in dependents {
         let inverse = transforms::parent_inverse(doc.graph(), dependent);

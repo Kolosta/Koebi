@@ -613,6 +613,46 @@ msgctxt "array spread"
 msgid "By Angle"
 msgstr ""
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Count"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Spacing"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Gap"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Density"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along distribution"
+msgid "Points"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along side"
+msgid "Center"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along side"
+msgid "Left"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "along side"
+msgid "Right"
+msgstr ""
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr ""
@@ -686,6 +726,7 @@ msgid "Line"
 msgstr ""
 
 #: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 msgid "Gap"
 msgstr ""
@@ -922,6 +963,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
@@ -1379,11 +1421,109 @@ msgid "Align to Circle"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Distribution"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Density"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Phase"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Align to Path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Side"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Copies per Group"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Spacing in Group"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Start Trim"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "End Trim"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Opacity"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Boolean"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Array"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Along Path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Operand"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Set Operand"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Selects the object the geometry is combined with"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Combines the geometry with the other path object selected"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Combines the geometry with nothing: it passes unchanged"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Content"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Set Content"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Selects the object copied along the path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Copies the other path object selected along the path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgid "Copies nothing: what the object draws passes unchanged"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/picker.rs
+msgctxt "object"
+msgid "None"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers.rs
@@ -1394,10 +1534,6 @@ msgstr ""
 msgid ""
 "Adds a modifier to the object, applied last: what shapes it "
 "before what copies it"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Operand"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers.rs
@@ -1413,23 +1549,6 @@ msgid "Drag to move the modifier up or down the stack"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers.rs
-msgctxt "object"
-msgid "None"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Selects the object the geometry is combined with"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Combines the geometry with the other path object selected"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Combines the geometry with nothing: it passes unchanged"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Disable Modifier"
 msgstr ""
 
@@ -1441,10 +1560,6 @@ msgstr ""
 msgid "Move Modifier"
 msgstr ""
 
-#: apps/koebi/src/editors/properties/modifiers.rs
-msgid "Set Operand"
-msgstr ""
-
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1452,14 +1567,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/object.rs
 msgid "Visible"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/object.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Opacity"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/paint.rs
@@ -1521,11 +1628,6 @@ msgstr ""
 #: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Color"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Phase"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
@@ -2402,11 +2504,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Own Side"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Side"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
@@ -3848,11 +3945,11 @@ msgstr[1] ""
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
-"{count} object's array copies moved: its arrays cannot lay them "
+"{count} object's copies moved: its modifiers cannot lay them "
 "out where they were."
 msgid_plural ""
-"{count} objects' array copies moved: their arrays cannot lay "
-"them out where they were."
+"{count} objects' copies moved: their modifiers cannot lay them "
+"out where they were."
 msgstr[0] ""
 msgstr[1] ""
 

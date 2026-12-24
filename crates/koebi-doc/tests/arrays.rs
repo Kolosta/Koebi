@@ -344,7 +344,7 @@ fn applying_a_transform_keeps_the_copies_where_they_lie() {
         );
         let before = drawn(&doc, object).expect("drawn");
         let unkept = ops::apply_transform(&mut doc, object, what).expect("applied");
-        assert_eq!(unkept.arrays, 0, "{object:?}");
+        assert_eq!(unkept.copies, 0, "{object:?}");
         assert!(near(drawn(&doc, object), before, 1e-6), "{object:?}");
     }
     // A circle does not start where a turn puts its first copy: its copies change, and it is
@@ -359,7 +359,7 @@ fn applying_a_transform_keeps_the_copies_where_they_lie() {
         Value::Float(0.5),
     );
     let unkept = ops::apply_transform(&mut doc, object, Apply::Rotation).expect("applied");
-    assert_eq!(unkept.arrays, 1);
+    assert_eq!(unkept.copies, 1);
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn a_new_origin_keeps_a_circle_s_copies_but_those_it_turns() {
         let mut evaluator = Evaluator::new();
         let to = SetOrigin::ToPoint(Point::new(30.0, 10.0));
         let left = ops::set_origin(&mut doc, &mut evaluator, object, to).expect("set");
-        assert_eq!(left.arrays, unkept, "aligned: {align}");
+        assert_eq!(left.copies, unkept, "aligned: {align}");
         if unkept == 0 {
             assert!(near(drawn(&doc, object), before, 1e-6));
         }

@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset or Array panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -275,9 +275,9 @@ menus. With no active object, it says so.
 - **The Modifiers tab**
   ([`modifiers.rs`](../../apps/koebi/src/editors/properties/modifiers.rs)) shows the modifiers
   of the object's chains ([ADR 0028](../adr/0028-document-as-a-typed-node-graph.md)), a panel
-  each, top first in the order they apply: those that shape its geometry, then the arrays that
-  copy what it draws. *Add Modifier*, above them, adds a *Transform*, *Boolean* or *Offset*
-  after the other shaping ones, or an *Array* after the other arrays. At a panel's header's
+  each, top first in the order they apply: those that shape its geometry, then those that copy
+  what it draws. *Add Modifier*, above them, adds a *Transform*, *Boolean* or *Offset*
+  after the other shaping ones, or an *Array* or an *Along Path* after the other copying ones. At a panel's header's
   end, a gap apart (`properties.modifier.buttons.gap`): the eye mutes the modifier, what it
   changes passing through it unchanged ([ADR 0034](../adr/0034-muted-nodes.md)); the cross
   removes it, what fed it feeding what it fed; the grip (`properties.modifier.grip.color.*`)
@@ -290,7 +290,12 @@ menus. With no active object, it says so.
   it shrinks), its joins and, for mitered ones, their limit; an Array its layout and count, then by a step its
   transform, on a line its spacing (shares of the object's size, an offset or an endpoint) and
   how much more each copy turns and scales, round a circle its radius, its spread (the full
-  circle, an arc and its sweep, or an angle apart) and whether the copies face out. Folds are kept by modifier while
+  circle, an arc and its sweep, or an angle apart) and whether the copies face out; an Along
+  Path its content (picked as a Boolean's operand: another path object, which it copies as an
+  instance shows it), how its groups spread (a count, a spacing, a gap, a density, or one on
+  each point), whether each copy turns with the path, its rotation and scale, its side and, off
+  the path, its offset, its groups' copies and their spacing, the phase and the trims, then the
+  copies' blend mode and opacity. Folds are kept by modifier while
   the object stays shown; a new modifier opens.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed

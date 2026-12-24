@@ -47,12 +47,13 @@ use crate::document::Document;
 use crate::graph::{KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
 use crate::instanced::InstancedRecipe;
 use crate::kinds::{
-    array, blend, coverage, document, group_object, instance_object, layer_coverage, mask, merge,
-    page, path_object, transform,
+    along_path, array, blend, coverage, document, group_object, instance_object, layer_coverage,
+    mask, merge, page, path_object, transform,
 };
 use crate::transforms::{self, Placement};
 use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUnits, Value};
 
+mod along;
 mod arrays;
 mod geometry;
 mod paints;
@@ -550,8 +551,13 @@ pub struct Evaluator {
     outlines: Kept<(usize, u64), (Arc<Contours>, Arc<Contours>)>,
     /// Outlines placed in the world, by the outline placed: it, the transform and the result.
     placed: PlacedOutlines,
-    /// Where an Array's copies lie, kept between Arrays so that laying them out allocates once.
+    /// Where an Array's or an Along Path's copies lie, kept between them so that laying them
+    /// out allocates once.
     placements: Vec<Affine>,
+    /// Where an Along Path's copies lie along a subpath, in arc length, kept likewise.
+    positions: Vec<f64>,
+    /// Where each segment of the subpath an Along Path follows ends, kept likewise.
+    ends: Vec<f64>,
     /// What instanced fills generated.
     generated: Generated,
     /// The links' statuses the last evaluation read: those of the graph's structure then.
@@ -592,6 +598,8 @@ impl Default for Evaluator {
             outlines: Kept::default(),
             placed: PlacedOutlines::default(),
             placements: Vec::new(),
+            positions: Vec::new(),
+            ends: Vec::new(),
             generated: Generated::default(),
             statuses: None,
             collections: None,
@@ -1059,6 +1067,9 @@ impl Evaluator {
         }
         if id == array::KIND.id {
             return self.array_value(context, node);
+        }
+        if id == along_path::KIND.id {
+            return self.along_value(context, node);
         }
         if let Some(paint) = self.paint_value(context, node, id) {
             return Out::Paint(Arc::new(paint));
