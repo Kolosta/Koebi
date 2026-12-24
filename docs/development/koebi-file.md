@@ -105,7 +105,8 @@ know leaves the field at its default, with a report.
 | `group` | uint | for `koebi.group`: the node group it uses |
 
 **A link:** `id`, `from` (node) and `output` (socket name), `to` (node) and `input` (socket name),
-and `order`, its place among the links into a multi-input.
+and `order`, its place among the links into a multi-input. A pass-through output, which carries
+an input's value as it resolves, is named after that input.
 
 **A node group:** `id`, `name`, `interface` (`inputs` and `outputs`, each socket with a `name`,
 a `type` and a `quantity`), and its own `graph`, with the same three lists.

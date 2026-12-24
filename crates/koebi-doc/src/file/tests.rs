@@ -56,6 +56,15 @@ pub(super) fn rich() -> Document {
     );
     let stroked = ops::add_stroke(&mut doc, square).expect("a stroke");
     set(&mut doc, stroked, stroke::WIDTH.index(), Value::Float(2.5));
+    // The stroke's color is the fill's, passed through (#384).
+    let passed = fill::KIND
+        .pass_through_of(fill::COLOR.index())
+        .expect("a pass-through color");
+    doc.link(
+        SocketRef::new(paint, passed),
+        SocketRef::new(stroked, stroke::COLOR.index()),
+    )
+    .expect("linked");
     doc.apply(Edit::SetSettings {
         node: stroked,
         settings: Box::new(Settings::Stroke(Arc::new(StrokeSettings {
@@ -141,6 +150,19 @@ pub(super) fn file_of(document: Document) -> DocumentFile {
         zone: PreviewZone::Rect(Rect::new(Point::new(-1.0, 2.0), Point::new(30.0, 40.0))),
         preview: Some(vec![0x89, b'P', b'N', b'G', 1, 2, 3]),
         kept: Vec::new(),
+    }
+}
+
+/// Links find their outputs by name: a kind's are unique, its pass-through ones included.
+#[test]
+fn every_kind_names_its_outputs_apart() {
+    for kind in crate::kinds::ALL {
+        let names = content::output_names(&KindRef::Static(kind));
+        assert_eq!(names.len(), kind.output_count(), "{}", kind.id);
+        let mut unique = names.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "{}: {names:?}", kind.id);
     }
 }
 

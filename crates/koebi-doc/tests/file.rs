@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{fill, group_object, merge, path_object};
+use koebi_doc::kinds::{fill, group_object, merge, path_object, vector};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{
@@ -244,13 +244,46 @@ fn version_4() -> DocumentFile {
     sample
 }
 
+/// The document of the version 5 sample: version 4's, which lists every node's pass-through
+/// outputs among its sockets, and on its second page a square whose location a Vector node
+/// drives, a link from a pass-through output (#384).
+fn version_5() -> DocumentFile {
+    let mut sample = version_4();
+    let doc = &mut sample.document;
+    let stack = ops::pages(doc)
+        .nth(1)
+        .and_then(|page| ops::page_stack(doc, page))
+        .expect("the second page's stack");
+    let shape = Shape::Rectangle(Vector::new(6.0, 6.0));
+    let square = ops::add_shape(doc, stack, shape).expect("a square");
+    let value = doc.add_node(vector::KIND).expect("a vector");
+    set(
+        doc,
+        value,
+        vector::VALUE.index(),
+        Value::Vector(Vector::new(-30.0, 12.0)),
+    );
+    let passed = vector::KIND
+        .pass_through_of(vector::VALUE.index())
+        .expect("a pass-through value");
+    doc.link(
+        SocketRef::new(value, passed),
+        SocketRef::new(square, path_object::LOCATION.index()),
+    )
+    .expect("driven");
+    doc.reset_history();
+    sample.meta.name = "Version 5".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 4] {
+fn kept() -> [(&'static str, DocumentFile, bool); 5] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
         ("version-3.koebi", version_3(), false),
-        ("version-4.koebi", version_4(), true),
+        ("version-4.koebi", version_4(), false),
+        ("version-5.koebi", version_5(), true),
     ]
 }
 
