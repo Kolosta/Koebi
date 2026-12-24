@@ -42,8 +42,10 @@ built again only when the document changes (its revision):
 - **Collections mode**: the project at the root; each collection lists the collections inside
   it, then its members by name; then the objects in no collection, then the pages. An object
   nests what lies under it: its children under a dotted line, a group's members under a plain
-  one. An object in two collections shows in both, its rows selected together. A row's key
-  mixes its parent row's with what it shows, so folds and the selection stay through edits.
+  one. A member whose Parent input another node drives lies in that node's space, under no
+  object, and nests nowhere. An object in two collections shows in both, its rows selected
+  together. A row's key mixes its parent row's with what it shows, so folds and the selection
+  stay through edits.
 - **Layers mode** ([`rows/layers.rs`](../../apps/koebi/src/editors/outliner/rows/layers.rs)): a
   view of the graph's stacks and nothing besides (ADR 0028). Each page, in the document's order,
   holds the layers of its stack (the Merge linked into its content) top first, as they enter the

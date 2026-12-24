@@ -5,8 +5,9 @@
 //!   no collection; then the pages. Without collections (the filter's), every object lying
 //!   under nothing follows the project, once, in alphabetical order.
 //! - **Objects nest under what they lie under** ([`transforms::above`]): their parent, else
-//!   their group. A group's line is plain, also along children parented to it; any other
-//!   object's is dotted. An object shows under what it lies under wherever that shows; in a
+//!   their group; nothing when another node drives their Parent input, whose space they lie
+//!   in. A group's line is plain, also along children parented to it; any other object's is
+//!   dotted. An object shows under what it lies under wherever that shows; in a
 //!   collection that holds them both, only there.
 //! - **Many to many:** an object in two collections shows in both, as one object: its rows are
 //!   selected together.

@@ -75,7 +75,7 @@ macro_rules! placement {
         pub const ROTATION: In<$marker, f64> = In::new($first + 1);
         /// Scale, its own: a parent's never applies to it.
         pub const SCALE: In<$marker, Vector> = In::new($first + 2);
-        /// The space of its parent: the parent's world transform, linked by parenting.
+        /// Its space: the parent's world transform, linked by parenting, or any transform.
         pub const PARENT: In<$marker, Affine> = In::new($first + 3);
         /// Opacity, from 0 to 1.
         pub const OPACITY: In<$marker, f64> = In::new($first + 4);

@@ -1,11 +1,14 @@
 //! Groups and parents: objects grouped from any stack and ungrouped, parented and cleared, their
 //! places in the world kept, on nested groups, each step undone to the document it changed.
 
-use koebi_doc::kinds::{group_object as g, instance_object, merge, path_object as o};
+use koebi_doc::eval::Evaluator;
+use koebi_doc::kinds::{
+    group_object as g, instance_object, merge, path_object as o, transform, vector,
+};
 use koebi_doc::ops::{self, ClearParent, OpError, Shape};
 use koebi_doc::transforms::{self, close};
-use koebi_doc::{Collections, Document, Graph, NodeId, SocketRef, Value};
-use koebi_geom::{Affine, Point, Vector};
+use koebi_doc::{Collections, Document, Edit, Graph, NodeId, SocketRef, Value};
+use koebi_geom::{Affine, Point, Transform, Vector};
 
 /// A square `side` wide in `stack`, its center at (`x`, `y`).
 fn square(doc: &mut Document, stack: NodeId, side: f64, (x, y): (f64, f64)) -> NodeId {
@@ -349,4 +352,99 @@ fn ungrouping_a_parented_group_keeps_its_members_where_they_are() {
     let placed = worlds(&doc, &[a, b, c]);
     assert_eq!(ops::ungroup(&mut doc, outer), Ok(vec![a, b, c]));
     assert_at(&doc, &[a, b, c], &placed);
+}
+
+/// Asserts that evaluation draws path object `object` where [`transforms::world`] places it:
+/// the center of what it draws is its geometry's center placed by its world.
+fn assert_drawn_at_its_world(doc: &Document, object: NodeId) {
+    let mut evaluator = Evaluator::new();
+    let drawn = evaluator.bounds(doc, object).expect("drawn").center();
+    let own = evaluator.geometry_bounds(doc, object).expect("a geometry");
+    let placed = world(doc, object) * own.center();
+    assert!(
+        (drawn - placed).length() < 1e-9,
+        "{object:?} is drawn at {drawn:?}, placed at {placed:?}"
+    );
+}
+
+/// A Transform node driving `object`'s Parent input, its location from a Vector node: the
+/// transform it gives.
+fn drive_parent(doc: &mut Document, object: NodeId) -> Affine {
+    let value = doc.add_node(transform::KIND).expect("a transform");
+    let location = doc.add_node(vector::KIND).expect("a vector");
+    let (at, scale) = (Vector::new(5.0, -5.0), Vector::new(2.0, 2.0));
+    set(doc, location, vector::VALUE.index(), Value::Vector(at));
+    set(doc, value, transform::SCALE.index(), Value::Vector(scale));
+    // The Vector node's value, passed through.
+    doc.link(
+        SocketRef::new(location, 0),
+        SocketRef::new(value, transform::LOCATION.index()),
+    )
+    .expect("its location");
+    doc.link(
+        SocketRef::new(value, transform::TRANSFORM.index()),
+        SocketRef::new(object, g::PARENT.index()),
+    )
+    .expect("its parent");
+    Transform {
+        location: at,
+        rotation: 0.0,
+        scale,
+    }
+    .to_affine()
+}
+
+/// Regression (#376): an object whose Parent input another node drives lies in that node's
+/// space, as evaluation draws it, whatever holds it; what lies under it follows it.
+#[test]
+fn an_object_whose_parent_another_node_drives_lies_in_that_node_s_space() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let x = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let y = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let inner = ops::group(&mut doc, &[y]).expect("a group");
+    let outer = ops::group(&mut doc, &[x, inner]).expect("a group");
+    let at = origin(&doc, outer).to_vector();
+    ops::set_location(&mut doc, outer, at + Vector::new(30.0, 10.0)).expect("moved");
+    let space = drive_parent(&mut doc, inner);
+    let graph = doc.graph();
+    assert_eq!(transforms::parent(graph, inner), None);
+    assert_eq!(transforms::above(graph, inner), None);
+    assert_eq!(transforms::above(graph, y), Some(inner));
+    assert!(close(transforms::space(graph, inner), space, 1e-9));
+    assert_drawn_at_its_world(&doc, x);
+    assert_drawn_at_its_world(&doc, y);
+    // The outer group carries its own member alone.
+    let placed = worlds(&doc, &[inner, y]);
+    ops::set_location(&mut doc, outer, at).expect("moved back");
+    assert_at(&doc, &[inner, y], &placed);
+    assert_drawn_at_its_world(&doc, y);
+}
+
+/// Regression (#376): a reset places objects back where they lie; the members of an object
+/// whose Parent another node drives stay where they are drawn, whatever holds that object.
+#[test]
+fn members_of_an_object_whose_parent_a_node_drives_keep_their_place_through_a_reset() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let y = square(&mut doc, stack, 6.0, (80.0, 40.0));
+    let inner = ops::group(&mut doc, &[y]).expect("a group");
+    let outer = ops::group(&mut doc, &[inner]).expect("a group");
+    let at = origin(&doc, outer).to_vector();
+    ops::set_location(&mut doc, outer, at + Vector::new(30.0, 10.0)).expect("moved");
+    drive_parent(&mut doc, inner);
+    // The outer group's content straight the inner group's layer: no stack holds it.
+    let content = content_of(&doc, outer);
+    doc.apply(Edit::RemoveNode(content)).expect("removed");
+    doc.link(
+        SocketRef::new(inner, g::LAYER.index()),
+        SocketRef::new(outer, g::CONTENT.index()),
+    )
+    .expect("its content");
+    assert_drawn_at_its_world(&doc, y);
+    let drawn = Evaluator::new().bounds(&doc, y);
+    ops::reset_to_automatic(&mut doc, &[outer]).expect("reset");
+    assert_eq!(transforms::holder(doc.graph(), inner), Some(outer));
+    assert_eq!(Evaluator::new().bounds(&doc, y), drawn);
+    assert_drawn_at_its_world(&doc, y);
 }

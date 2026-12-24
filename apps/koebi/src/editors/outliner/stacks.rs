@@ -113,15 +113,15 @@ impl Moving {
         self.feeding.binary_search(&host).is_err() && !self.under_themselves(document, host)
     }
 
-    /// Whether one of them would lie under itself held by `holder`: one with no parent of its
-    /// own, which would lie under `holder` ([`transforms::holder`]), lies above it.
+    /// Whether one of them would lie under itself held by `holder`: one whose Parent input no
+    /// link drives, which would lie under `holder` ([`transforms::holder`]), lies above it.
     fn under_themselves(&self, document: &Document, holder: NodeId) -> bool {
         let graph = document.graph();
         let mut up = holder;
         // A loop kept already is found as Brent finds one, as `transforms::page_of` does.
         let (mut mark, mut steps, mut power) = (up, 0_u32, 1_u32);
         loop {
-            if self.moves(up) && transforms::parent(graph, up).is_none() {
+            if self.moves(up) && transforms::parent_source(graph, up).is_none() {
                 return true;
             }
             let Some(next) = transforms::above(graph, up) else {

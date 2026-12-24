@@ -219,7 +219,7 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
         for &object in &masking {
             let graph = doc.graph();
             let world = transforms::world(graph, object);
-            let parented = transforms::parent(graph, object).is_some();
+            let parented = transforms::parent_source(graph, object).is_some();
             let layer = placement(graph, object)
                 .map(|sockets| SocketRef::new(object, sockets.layer))
                 .ok_or(OpError::WrongKind(object))?;
@@ -365,7 +365,7 @@ fn release_one(doc: &mut Document, object: NodeId, how: Held) -> Result<(), OpEr
         Held::Mask(_) => {
             let graph = doc.graph();
             let world = transforms::world(graph, object);
-            let parented = transforms::parent(graph, object).is_some();
+            let parented = transforms::parent_source(graph, object).is_some();
             let sockets = placement(graph, object).ok_or(OpError::WrongKind(object))?;
             let layer = SocketRef::new(object, sockets.layer);
             // Its coverage among the holder's masks goes, with its links.

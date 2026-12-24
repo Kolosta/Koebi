@@ -3,8 +3,9 @@
 //! ADR 0026 counts it).
 
 use koebi_doc::eval::Evaluator;
+use koebi_doc::kinds::{path_object, transform, vector};
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::{Document, Edit, Value, transforms};
+use koebi_doc::{Document, Edit, SocketRef, Value, transforms};
 use koebi_geom::{Affine, Vector};
 
 #[global_allocator]
@@ -31,12 +32,12 @@ fn programs_asked_for_again_allocate_nothing() {
     let object = doc
         .graph()
         .nodes()
-        .find(|node| node.kind().id() == koebi_doc::kinds::path_object::KIND.id)
+        .find(|node| node.kind().id() == path_object::KIND.id)
         .map(koebi_doc::Node::id)
         .expect("an object");
     doc.apply(Edit::SetInput {
         node: object,
-        index: koebi_doc::kinds::path_object::LOCATION.index(),
+        index: path_object::LOCATION.index(),
         value: Value::Vector(Vector::new(5.0, 0.0)),
     })
     .expect("a location");
@@ -104,6 +105,21 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
     }
     let group = ops::group(&mut doc, &objects[4..]).expect("a group");
     ops::parent(&mut doc, group, objects[3]).expect("a parent");
+    // The top of the chain in the space a Transform node gives, its location a Vector node's.
+    let value = doc.add_node(transform::KIND).expect("a transform");
+    let location = doc.add_node(vector::KIND).expect("a vector");
+    let at = Value::Vector(Vector::new(3.0, 4.0));
+    ops::set_property(&mut doc, location, vector::VALUE.index(), at).expect("a value");
+    doc.link(
+        SocketRef::new(location, 0),
+        SocketRef::new(value, transform::LOCATION.index()),
+    )
+    .expect("its location");
+    doc.link(
+        SocketRef::new(value, transform::TRANSFORM.index()),
+        SocketRef::new(objects[0], path_object::PARENT.index()),
+    )
+    .expect("its space");
     let graph = doc.graph();
     let deepest = objects[5];
     let first = (

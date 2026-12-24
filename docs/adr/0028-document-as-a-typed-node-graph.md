@@ -126,7 +126,9 @@ feed it.
   through one of the Merge's inputs, which carries its blend mode and opacity. A group object
   holds a Merge of its children (see *Transforms, parents and groups* below).
 - **Parenting** is a link from the parent's world transform to the child's `Parent` input. It
-  is independent of the stacks, as in Carto.
+  is independent of the stacks, as in Carto. Any other transform can drive that input, such as
+  a Transform node's: the object then lies in that transform's space, under no object,
+  whatever holds it. Operations place it as evaluation draws it (`transforms::space`).
 - **Instances** (linked duplicates) take another object's `Local layer`, with their own
   transform. Copying the original's location, rotation or scale is a link.
 - **Modifiers:**
