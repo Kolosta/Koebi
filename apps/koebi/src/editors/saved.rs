@@ -20,10 +20,11 @@
 //!   (`o` objects, `g` groups, `p` pages, `c` collections, `-` for none), the state of the
 //!   objects kept, `1` to keep those out of it, the viewport it is synced with (`-` for none),
 //!   then the search, to the end of the line.
-//! - `folds <id> <list> <document> <key>...` gives the folds of one list of its Outliner
-//!   (`collections`, `objects` without collections, `layers`) on the document made at that
-//!   time ([`super::outliner::folds`]): `+` and the key of a row folded that starts open, `-`
-//!   and the key of an object's row open that starts folded, in hexadecimal.
+//! - `folds <id> <list> <created> <key>...` gives the folds of one list of its Outliner
+//!   (`collections`, `objects` without collections, `layers`) on the document made at
+//!   `created` ([`super::outliner::folds`]): `+` and the key of a row folded that starts open,
+//!   `-` and the key of an object's row open (one holding others starts folded), in
+//!   hexadecimal.
 //!
 //! Unknown lines and kinds are skipped, so that files survive code changes; a layout that does
 //! not tile the grid is refused.
@@ -185,7 +186,7 @@ fn encode_folds(text: &mut String, editor: EditorId, editors: &Editors) {
             "folds {} {} {}",
             editor.get(),
             layout.key(),
-            folds.document
+            folds.created
         );
         for key in &folds.folded {
             let _infallible = write!(text, " +{key:016x}");
@@ -203,9 +204,9 @@ fn decode_folds(line: &str) -> Option<(u32, Rows, Folds)> {
     let mut words = line.split_whitespace();
     let editor = words.next()?.parse().ok()?;
     let layout = Rows::from_key(words.next()?)?;
-    let document = words.next()?.parse().ok()?;
+    let created = words.next()?.parse().ok()?;
     let mut folds = Folds {
-        document,
+        created,
         ..Folds::default()
     };
     for word in words {
@@ -367,7 +368,7 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
 /// Whether `editors` gives the editors of `workspace` what `saved` gives them: their kinds,
 /// and what their Outliners keep, their folds' revisions for their folds. Allocates nothing.
 pub(crate) fn same_editors(workspace: &Workspace, editors: &Editors, saved: &Editors) -> bool {
-    fn outliner(editors: &Editors, editor: EditorId) -> (Saved<'_>, [u64; 8]) {
+    fn outliner(editors: &Editors, editor: EditorId) -> (Saved<'_>, [u64; 9]) {
         editors
             .get(editor)
             .map(|entry| (entry.outliner.saved(), entry.outliner.fold_state()))

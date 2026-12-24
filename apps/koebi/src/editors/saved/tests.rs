@@ -145,15 +145,15 @@ fn outliner_of(workspace: &Workspace, editors: &Editors) -> EditorId {
         .expect("an outliner")
 }
 
-/// The folded rows of `view`'s list of `layout`, built for `document` made at `made`, its
-/// generation as well: another document is another generation, as the window counts them.
+/// The folded rows of `view`'s list of `layout`, built for `document` of generation
+/// `generation`, made at `created`.
 fn folded(
     view: &mut super::super::outliner::View,
     document: &koebi_doc::Document,
-    made: u64,
+    (generation, created): (u64, u64),
     layout: Rows,
 ) -> Vec<u64> {
-    view.build_for_tests(document, (made, made), layout);
+    view.build_for_tests(document, generation, created, layout);
     let (list, _) = view.list_for_tests();
     let mut folded: Vec<u64> = list.folded().collect();
     folded.sort_unstable();
@@ -169,7 +169,7 @@ fn folds_read_back_on_the_same_document_in_every_list() {
     let view = &mut editors.entry(outliner).outliner;
     let mut expected = Vec::new();
     for layout in Rows::ALL {
-        view.build_for_tests(&document, (MADE, MADE), layout);
+        view.build_for_tests(&document, 1, MADE, layout);
         let (list, rows) = view.list_for_tests();
         let all = rows.rows();
         let holding = |index: usize| {
@@ -201,12 +201,12 @@ fn folds_read_back_on_the_same_document_in_every_list() {
     // The new document the application starts with shows first: the folds wait for theirs,
     // and are saved again as they were read.
     let (new, _) = folded_sample();
-    assert_ne!(folded(view, &new, 0, Rows::Collections), expected[0]);
+    assert_ne!(folded(view, &new, (1, 0), Rows::Collections), expected[0]);
     assert_eq!(encode(&workspace, &restored).matches("\nfolds ").count(), 3);
     let view = &mut restored.entry(outliner).outliner;
     for (layout, expected) in Rows::ALL.into_iter().zip(&expected) {
         assert_eq!(
-            &folded(view, &document, MADE, layout),
+            &folded(view, &document, (2, MADE), layout),
             expected,
             "{layout:?}"
         );
@@ -222,7 +222,7 @@ fn folds_of_rows_gone_or_of_another_document_are_dropped() {
     let outliner = outliner_of(&workspace, &editors);
     let view = &mut editors.entry(outliner).outliner;
     // Every object opened in Layers mode, the one in no collection among them.
-    let before = folded(view, &document, MADE, Rows::Layers);
+    let before = folded(view, &document, (1, MADE), Rows::Layers);
     let (list, _) = view.list_for_tests();
     for key in &before {
         list.set_folded(*key, false);
@@ -244,7 +244,7 @@ fn folds_of_rows_gone_or_of_another_document_are_dropped() {
     koebi_doc::ops::delete(&mut document, alone).unwrap();
     let view = &mut restored.entry(outliner).outliner;
     assert_eq!(
-        folded(view, &document, MADE, Rows::Layers),
+        folded(view, &document, (1, MADE), Rows::Layers),
         Vec::<u64>::new()
     );
     // Another document saved shows in that list: the folds of the first are dropped.
@@ -252,14 +252,85 @@ fn folds_of_rows_gone_or_of_another_document_are_dropped() {
     let view = &mut restored.entry(outliner).outliner;
     let (other, _) = folded_sample();
     assert_eq!(
-        folded(view, &other, MADE + 1, Rows::Layers).len(),
+        folded(view, &other, (1, MADE + 1), Rows::Layers).len(),
         before.len()
     );
     assert!(!encode(&workspace, &restored).contains(line));
     // Back on the first, its folds are those a list starts with.
     let mut fresh = super::super::outliner::View::default();
-    let start = folded(&mut fresh, &document, MADE, Rows::Layers);
+    let start = folded(&mut fresh, &document, (1, MADE), Rows::Layers);
     assert_ne!(start, Vec::<u64>::new());
     let view = &mut restored.entry(outliner).outliner;
-    assert_eq!(folded(view, &document, MADE, Rows::Layers), start);
+    assert_eq!(folded(view, &document, (2, MADE), Rows::Layers), start);
+}
+
+/// Review of #377: the same document opened again (another generation) keeps the folds its
+/// lists had, those built again and those not; another document drops them.
+#[test]
+fn folds_stay_when_the_same_document_is_opened_again() {
+    let (document, _) = folded_sample();
+    let mut view = super::super::outliner::View::default();
+    let mut opened = Vec::new();
+    for layout in [Rows::Collections, Rows::Layers] {
+        let before = folded(&mut view, &document, (1, MADE), layout);
+        let (list, _) = view.list_for_tests();
+        list.set_folded(before[0], false);
+        opened.push(before[1..].to_vec());
+    }
+    // Opened again: the list shown first, then the other, built for that generation.
+    assert_eq!(
+        folded(&mut view, &document, (2, MADE), Rows::Layers),
+        opened[1]
+    );
+    let collections = folded(&mut view, &document, (2, MADE), Rows::Collections);
+    assert_eq!(collections, opened[0]);
+    // Another document: the folds a list starts with.
+    let mut fresh = super::super::outliner::View::default();
+    let start = folded(&mut fresh, &document, (1, MADE + 1), Rows::Collections);
+    let (other, _) = folded_sample();
+    assert_eq!(
+        folded(&mut view, &other, (3, MADE + 1), Rows::Collections),
+        start
+    );
+}
+
+/// Review of #377: every change of the folds makes the workspace differ from what it last
+/// saved, and a list built again without a change of its rows does not.
+#[test]
+fn fold_changes_make_the_workspace_differ_from_what_it_saved() {
+    let (mut document, _) = folded_sample();
+    let (workspace, mut editors) = default_workspace();
+    let outliner = outliner_of(&workspace, &editors);
+    let build = |editors: &mut Editors, document: &koebi_doc::Document, shown: (u64, u64)| {
+        folded(
+            &mut editors.entry(outliner).outliner,
+            document,
+            shown,
+            Rows::Collections,
+        )
+    };
+    let start = build(&mut editors, &document, (1, MADE));
+    let saved = editors.clone();
+    // A node in no page: the rows are built again, the same.
+    document.add_node(koebi_doc::kinds::vector::KIND).unwrap();
+    assert_eq!(build(&mut editors, &document, (1, MADE)), start);
+    assert!(same_editors(&workspace, &editors, &saved));
+    // A row unfolded.
+    let (list, _) = editors.entry(outliner).outliner.list_for_tests();
+    list.set_folded(start[0], false);
+    assert!(!same_editors(&workspace, &editors, &saved));
+    // Folds read back, applied where their document builds the list.
+    let text = encode(&workspace, &editors);
+    let (_, mut restored, _) = decode(&text).unwrap();
+    let saved = restored.clone();
+    build(&mut restored, &document, (1, MADE));
+    assert!(!same_editors(&workspace, &restored, &saved));
+    // The same document opened again: its lists made anew, whatever their revisions reach.
+    let saved = restored.clone();
+    build(&mut restored, &document, (2, MADE));
+    assert!(!same_editors(&workspace, &restored, &saved));
+    // Another document.
+    let saved = restored.clone();
+    build(&mut restored, &document, (3, MADE + 1));
+    assert!(!same_editors(&workspace, &restored, &saved));
 }

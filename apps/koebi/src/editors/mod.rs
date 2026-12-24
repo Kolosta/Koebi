@@ -421,7 +421,7 @@ impl EditorHost for Host<'_> {
             EditorKind::Gallery => content.gallery.show(ui, self.design, rect, self.window),
             EditorKind::Outliner => {
                 let generation = content.document.generation();
-                let made = content.document.created();
+                let created = content.document.created();
                 let session = match shown {
                     // The pages the viewport synced with shows, as the window evaluates them.
                     Some(shown) => {
@@ -441,7 +441,7 @@ impl EditorHost for Host<'_> {
                 let shown = outliner::Shown {
                     editor,
                     generation,
-                    document: made,
+                    created,
                     session,
                     design: self.design,
                     pages: shown.is_some().then_some(content.scope.as_slice()),

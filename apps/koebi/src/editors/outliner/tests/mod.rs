@@ -312,7 +312,7 @@ impl Harness {
             let shown = Shown {
                 editor: editor(),
                 generation: self.generation,
-                document: self.made,
+                created: self.made,
                 session: &mut self.session,
                 design: &self.design,
                 pages: self.pages.as_deref(),

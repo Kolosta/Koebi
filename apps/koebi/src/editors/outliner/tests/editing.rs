@@ -190,14 +190,32 @@ fn another_document_shows_as_first_met() {
     let (folded, unfolded) = (harness.key(back), harness.key(tree));
     harness.view.list.set_folded(folded, true);
     harness.unfold(tree);
-    // The same document opened again: its ids, and its rows' keys, are the same; the folds
-    // asked of the other mean nothing, and its objects start folded again.
+    // Another document, made at another time: its ids, and its rows' keys, are the same; the
+    // folds asked of the first mean nothing there, and its objects start folded again.
     harness.session.replace(super::sample().document);
     harness.generation += 1;
+    harness.made += 1;
     harness.frame();
     assert_eq!(harness.key(back), folded);
     assert!(!harness.view.list.is_folded(folded));
     assert!(harness.view.list.is_folded(unfolded));
+}
+
+/// Review of #377: the same document opened again (another generation, made at the same
+/// time) keeps the folds asked of it.
+#[test]
+fn the_same_document_opened_again_keeps_its_folds() {
+    let sample = sample();
+    let (back, tree) = (Target::Collection(sample.back), Target::Object(sample.tree));
+    let mut harness = Harness::new(sample.document);
+    let (folded, unfolded) = (harness.key(back), harness.key(tree));
+    harness.view.list.set_folded(folded, true);
+    harness.unfold(tree);
+    harness.session.replace(super::sample().document);
+    harness.generation += 1;
+    harness.frame();
+    assert!(harness.view.list.is_folded(folded));
+    assert!(!harness.view.list.is_folded(unfolded));
 }
 
 #[test]

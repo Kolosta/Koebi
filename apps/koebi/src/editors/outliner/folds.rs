@@ -8,11 +8,15 @@
 //!   which the `.koebi` file keeps, through a fixed function ([`super::rows`]): it names the
 //!   same row once the document is opened again.
 //! - **Of one document,** told apart by when it was made (its file's `created`): one never
-//!   saved has no such time, and saves no folds.
+//!   saved has no such time, and saves no folds. That time is kept by a copy of the file, and
+//!   counts seconds: two documents made in the same second, or a copy and its original, share
+//!   their folds, which then fold rows of the same keys, at worst others than they were of.
 //! - **Read back** the first time the list is built for that document: rows gone are passed
 //!   over, and objects met for the first time still start folded. Until then they wait while a
 //!   document never saved shows (the new one the application starts with), and are saved again
-//!   as they were read; another document saved, built in that list, drops them.
+//!   as they were read; another document saved, built in that list, drops them. A list made
+//!   anew for another generation of the document (opened again) waits the same way, with the
+//!   folds it had.
 
 use std::collections::HashSet;
 
@@ -25,16 +29,17 @@ use super::View;
 use super::mode::Mode;
 use super::rows::{Layout, Rows, Target};
 #[cfg(test)]
-use super::{filter, refresh};
+use super::{Built, filter, refresh};
 
 /// What one list saves of its folds, for one document ([`Met::saved`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Folds {
     /// When the document was made, in seconds since the Unix epoch: the document they are of.
-    pub(crate) document: u64,
+    pub(crate) created: u64,
     /// The keys of the rows folded that start open, sorted.
     pub(crate) folded: Vec<u64>,
-    /// The keys of the objects' rows open, which start folded when they hold others, sorted.
+    /// The keys of the objects' rows met open, sorted: those holding others, which start
+    /// folded, and those holding nothing yet, which stay open once they hold rows.
     pub(crate) open: Vec<u64>,
 }
 
@@ -101,10 +106,10 @@ impl Met {
         self.revision += 1;
     }
 
-    /// What `list` saves of its folds for `document`, made at that time: `None` for a
+    /// What `list` saves of its folds for the document made at `created`: `None` for a
     /// document never saved (`0`), or a list never built for it (no row met, none folded).
-    pub(super) fn saved(&self, list: &ListState, document: u64) -> Option<Folds> {
-        if document == 0 {
+    pub(super) fn saved(&self, list: &ListState, created: u64) -> Option<Folds> {
+        if created == 0 {
             return None;
         }
         let mut folded: Vec<u64> = list
@@ -123,7 +128,7 @@ impl Met {
         folded.sort_unstable();
         open.sort_unstable();
         Some(Folds {
-            document,
+            created,
             folded,
             open,
         })
@@ -147,7 +152,7 @@ impl View {
             Layout::Layers => &self.layers,
         };
         self.met[index]
-            .saved(list, self.document)
+            .saved(list, self.created)
             .or_else(|| self.restored[index].clone())
     }
 
@@ -158,13 +163,14 @@ impl View {
         self.restorations += 1;
     }
 
-    /// Builds the rows of `document`, of generation `generation` and made at `made`, in
+    /// Builds the rows of `document`, of generation `generation` and made at `created`, in
     /// `layout`, as a frame does: for tests of what is saved of them.
     #[cfg(test)]
     pub(crate) fn build_for_tests(
         &mut self,
         document: &Document,
-        (generation, made): (u64, u64),
+        generation: u64,
+        created: u64,
         layout: Layout,
     ) {
         self.mode = if layout == Layout::Layers {
@@ -177,7 +183,15 @@ impl View {
             .filter
             .kinds
             .with(filter::Kinds::COLLECTIONS, collections);
-        refresh(self, document, (generation, made), None);
+        refresh(
+            self,
+            document,
+            Built {
+                generation,
+                created,
+            },
+            None,
+        );
     }
 
     /// The list in use and its rows, as last built: for tests of what is saved of them.
@@ -188,8 +202,9 @@ impl View {
     }
 
     /// What the workspace compares of the folds it saves: revisions that move whenever those
-    /// may change, and the document shown. Allocates nothing.
-    pub(crate) fn fold_state(&self) -> [u64; 8] {
+    /// may change, the lists made anew (their revisions start again) and the document shown.
+    /// Allocates nothing.
+    pub(crate) fn fold_state(&self) -> [u64; 9] {
         [
             self.list.fold_revision(),
             self.flat.fold_revision(),
@@ -197,8 +212,9 @@ impl View {
             self.met[0].revision(),
             self.met[1].revision(),
             self.met[2].revision(),
-            self.document,
+            self.created,
             self.restorations,
+            self.resets,
         ]
     }
 }

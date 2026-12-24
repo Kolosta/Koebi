@@ -200,8 +200,10 @@ that start open and the objects' rows open that start folded, by their keys, whi
 the `.koebi` file keeps. A document is told apart by when it was made (its file's `created`;
 one never saved saves no folds). Folds read back apply the first time their document builds
 that list: rows gone are passed over, and objects met for the first time still start folded.
-They wait while the new document the application starts with shows; another document saved,
-built in that list, drops them.
+They wait while the new document the application starts with shows, and so do a list's folds
+when the same document is opened again; another document saved, built in that list, drops
+them. That time counts seconds and a copy of the file keeps it: a copy and its original share
+their folds, which then fold rows of the same keys, at worst others than they were of.
 
 ## Saved workspace and shortcuts
 
