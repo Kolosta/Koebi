@@ -10,6 +10,7 @@ use koebi_geom::Vector;
 use koebi_ui::{Ui, VirtualCursor};
 
 use super::Kind;
+use crate::editors::lengths::Lengths;
 use crate::snap;
 use crate::transform::Change;
 
@@ -64,6 +65,14 @@ impl Typed {
         self.texts
             .each_ref()
             .map(|text| expr::evaluate(text, &context).ok())
+    }
+
+    /// Each length typed, in document units: plain numbers count in `lengths`' unit, the
+    /// document's, numbers with another unit are converted; `None` where nothing was typed or
+    /// it does not read.
+    pub(super) fn lengths(&self, lengths: Lengths) -> [Option<f64>; 2] {
+        self.values(Some(lengths.unit))
+            .map(|value| value.map(|value| lengths.stored(value)))
     }
 
     /// The text of value `index`, and whether it is the one being typed.
@@ -308,6 +317,22 @@ mod tests {
         assert_eq!(typed.values(Some(&MILLIMETER))[1], None);
         typed.next(2);
         assert!(typed.text(0).1);
+    }
+
+    #[test]
+    fn lengths_typed_count_in_the_document_s_unit_and_come_back_in_millimetres() {
+        let mut typed = Typed::default();
+        typed.take("1");
+        typed.next(2);
+        typed.take("10mm");
+        let inches = Lengths::system(koebi_doc::UnitSystem::Imperial);
+        assert_eq!(typed.lengths(inches), [Some(25.4), Some(10.0)]);
+        let pixels = Lengths::system(koebi_doc::UnitSystem::Pixel);
+        typed.take("1");
+        assert_eq!(typed.lengths(pixels)[1], None);
+        let mut typed = Typed::default();
+        typed.take("96");
+        assert_eq!(typed.lengths(pixels)[0], Some(25.4));
     }
 
     #[test]

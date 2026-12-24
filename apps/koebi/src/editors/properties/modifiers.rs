@@ -53,9 +53,10 @@ use koebi_ui::{
     Reorder, ReorderState, Response, Ui, WidgetId,
 };
 
-use super::{LENGTHS, Stack, UNBOUNDED, group};
+use super::{Stack, UNBOUNDED, group};
 use crate::editors::fields::Edits;
 use crate::editors::inputs;
+use crate::editors::lengths::Lengths;
 use crate::editors::placement::Editing;
 
 /// The ids of the tab's parts, under its own.
@@ -360,7 +361,7 @@ impl Frame {
                     id: key.with(part::FIELDS),
                     rows: &mut rows,
                     window,
-                    lengths: LENGTHS,
+                    lengths: Lengths::of_document(editing.session.document()),
                 };
                 inputs::show(ui, place, editing, fields, (node, kind.fields));
                 rows.height()

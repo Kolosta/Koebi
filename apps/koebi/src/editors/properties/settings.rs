@@ -18,8 +18,9 @@ use koebi_doc::{Document, NodeId};
 use koebi_i18n::{n_, nc_, tr};
 use koebi_ui::{CollapsiblePanel, CollapsiblePanelState, Ui, WidgetId};
 
-use super::{LENGTHS, Stack, group};
+use super::{Stack, group};
 use crate::editors::inputs::{self, Field};
+use crate::editors::lengths::Lengths;
 use crate::editors::placement::Editing;
 
 /// An instanced fill's layout on a grid: what a grid's fields show for.
@@ -160,7 +161,7 @@ pub(super) fn panel(
                 id,
                 rows: &mut rows,
                 window,
-                lengths: LENGTHS,
+                lengths: Lengths::of_document(editing.session.document()),
             };
             inputs::show(ui, place, editing, states, (paint, fields));
             rows.height()

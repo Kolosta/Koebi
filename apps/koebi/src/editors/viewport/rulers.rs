@@ -1,21 +1,24 @@
 //! The viewport's rulers, on any of its four sides.
 //!
 //! - **Units:** the numbers count in the viewport's display units ([`Units`]): the
-//!   document's own, metric (millimetres, centimetres or metres, whichever keeps the numbers
-//!   short), imperial (inches), typographic (points) or pixels (96 an inch). The corner between
-//!   two rulers shows the unit and cycles through them.
+//!   document's own (as its unit system says, [`lengths`]), metric (millimetres, centimetres
+//!   or metres, whichever keeps the numbers short), imperial (inches), typographic (points) or
+//!   pixels (96 an inch). The corner between two rulers shows the unit they count in and
+//!   cycles through the units.
 //! - **Ticks:** a major tick every 1, 2 or 5 times a power of ten of the unit, the smallest
 //!   step that keeps the ticks three grid spaces apart, each step cut in five by minor ticks.
 //! - **The pointer:** a mark on every ruler shows where it is.
 
 use koebi_core::expr::{CENTIMETER, INCH, METER, MILLIMETER, PIXEL, POINT, Unit};
 use koebi_core::{Color, Rect, Vec2};
+use koebi_doc::UnitSystem;
 use koebi_geom::Point;
 use koebi_i18n::{n_, tr};
 use koebi_render::RectPrimitive;
 use koebi_ui::{Align, Button, Ui, WidgetId};
 
 use super::View;
+use crate::editors::lengths::{self, Lengths};
 
 /// What a viewport's rulers count in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,11 +78,6 @@ impl Units {
     }
 }
 
-/// Document units (millimetres) in one `unit`.
-fn millimetres(unit: &Unit) -> f64 {
-    unit.base(96.0) / MILLIMETER.base(96.0)
-}
-
 /// The step between major ticks, in some unit: 1, 2 or 5 times a power of ten, the smallest
 /// at least `wanted` long.
 fn nice(wanted: f64) -> f64 {
@@ -102,18 +100,16 @@ pub(crate) struct Scale {
 }
 
 impl Scale {
-    /// The decimals of a field of lengths in this unit: to the hundredth of the unit, a tenth as
-    /// fine for the units of ten millimetres and more.
-    pub(crate) fn field_decimals(self) -> usize {
-        if self.per_unit >= 10.0 { 3 } else { 2 }
+    /// How fields of lengths in this unit count them.
+    pub(crate) fn lengths(self) -> Lengths {
+        Lengths::of(self.unit)
     }
 
     /// The scale of `units` at `zoom` logical pixels per document unit, its major ticks at
-    /// least `spacing` logical pixels apart.
-    pub(crate) fn new(units: Units, zoom: f64, spacing: f64) -> Self {
+    /// least `spacing` logical pixels apart; the document's unit is that of `document`.
+    pub(crate) fn new(units: Units, document: UnitSystem, zoom: f64, spacing: f64) -> Self {
         let unit = match units {
-            // Documents count in millimetres.
-            Units::Document => &MILLIMETER,
+            Units::Document => lengths::unit_of(document),
             Units::Metric => {
                 let step = nice(spacing / zoom);
                 if step >= 1000.0 {
@@ -128,7 +124,7 @@ impl Scale {
             Units::Typographic => &POINT,
             Units::Pixel => &PIXEL,
         };
-        let per_unit = millimetres(unit);
+        let per_unit = Lengths::of(unit).per_unit;
         let step = nice(spacing / (zoom * per_unit));
         Self {
             unit,
@@ -267,18 +263,17 @@ fn tick(side: Side, strip: Rect, at: f32, length: f32) -> Rect {
     }
 }
 
-/// Draws the rulers `view` shows around its canvas area `area` of `rect`, and the corner
-/// that cycles their units.
+/// Draws the rulers `view` shows around its canvas area `area` of `rect`, counting at `scale`,
+/// and the corner that shows their unit and cycles through the units.
 pub(crate) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
-    rect: Rect,
-    area: Rect,
+    (rect, area): (Rect, Rect),
     view: &mut View,
     style: &RulerStyle,
+    scale: Scale,
 ) {
     let font = ui.styles().text.detail.clone();
-    let scale = Scale::new(view.units, view.camera.zoom, f64::from(style.spacing));
     let step = scale.step * scale.per_unit;
     let (from, to) = (
         view.to_document(area, area.min),
@@ -365,17 +360,17 @@ pub(crate) fn draw(
             }
         }
     }
-    corners(ui, id, rect, area, view, style.background);
+    corners(ui, id, (rect, area), view, (style.background, scale.unit));
 }
 
-/// The corners between two rulers; the first one shows the unit and cycles the units.
+/// The corners between two rulers; the first one shows `unit`, the rulers', and cycles the
+/// units.
 fn corners(
     ui: &mut Ui<'_>,
     id: WidgetId,
-    rect: Rect,
-    area: Rect,
+    (rect, area): (Rect, Rect),
     view: &mut View,
-    background: Color,
+    (background, unit): (Color, &Unit),
 ) {
     let mut first = true;
     for (vertical, horizontal) in [(1, 0), (1, 2), (3, 0), (3, 2)] {
@@ -395,9 +390,8 @@ fn corners(
         let corner = Rect::from_min_max(Vec2::new(x.0, y.0), Vec2::new(x.1, y.1));
         if first {
             first = false;
-            let scale = Scale::new(view.units, view.camera.zoom, 1.0);
             if Button::new(id.with(200))
-                .label(scale.unit.symbol)
+                .label(unit.symbol)
                 .show(ui, corner)
                 .clicked
             {
@@ -431,16 +425,17 @@ mod tests {
         assert_near(nice(5e-5), 5e-5);
         // 72 pixels apart at 100 %: 20 mm in millimetres, 1 inch... in inches, 50 points.
         let zoom = super::super::ACTUAL;
-        let mm = Scale::new(Units::Document, zoom, 72.0);
+        let metric = UnitSystem::Metric;
+        let mm = Scale::new(Units::Document, metric, zoom, 72.0);
         assert_eq!(mm.unit.symbol, "mm");
         assert_near(mm.step, 20.0);
-        let inches = Scale::new(Units::Imperial, zoom, 72.0);
+        let inches = Scale::new(Units::Imperial, metric, zoom, 72.0);
         assert_eq!(inches.unit.symbol, "in");
         assert_near(inches.step, 1.0);
         assert_near(inches.per_unit, 25.4);
-        let points = Scale::new(Units::Typographic, zoom, 72.0);
+        let points = Scale::new(Units::Typographic, metric, zoom, 72.0);
         assert_near(points.step, 100.0);
-        let pixels = Scale::new(Units::Pixel, zoom, 72.0);
+        let pixels = Scale::new(Units::Pixel, metric, zoom, 72.0);
         assert_near(pixels.step, 100.0);
         assert_near(pixels.per_unit, 25.4 / 96.0);
     }
@@ -449,19 +444,31 @@ mod tests {
     fn metric_rulers_pick_the_unit_that_keeps_numbers_short() {
         let zoom = super::super::ACTUAL;
         // 2 mm apart close in, 2 cm at 100 %, 5 m far out.
-        let close = Scale::new(Units::Metric, zoom * 10.0, 72.0);
+        let metric = UnitSystem::Metric;
+        let close = Scale::new(Units::Metric, metric, zoom * 10.0, 72.0);
         assert_eq!((close.unit.symbol, close.step), ("mm", 2.0));
-        let actual = Scale::new(Units::Metric, zoom, 72.0);
+        let actual = Scale::new(Units::Metric, metric, zoom, 72.0);
         assert_eq!(actual.unit.symbol, "cm");
         assert_near(actual.step, 2.0);
-        let far = Scale::new(Units::Metric, zoom / 200.0, 72.0);
+        let far = Scale::new(Units::Metric, metric, zoom / 200.0, 72.0);
         assert_eq!(far.unit.symbol, "m");
         assert_near(far.step, 5.0);
-        // The document's unit stays millimetres.
-        assert_eq!(
-            Scale::new(Units::Document, zoom / 200.0, 72.0).unit.symbol,
-            "mm"
-        );
+        // The unit of a metric document stays millimetres.
+        let document = Scale::new(Units::Document, metric, zoom / 200.0, 72.0);
+        assert_eq!(document.unit.symbol, "mm");
+    }
+
+    #[test]
+    fn rulers_following_the_document_count_in_its_unit_system() {
+        let zoom = super::super::ACTUAL;
+        for units in UnitSystem::ALL {
+            let scale = Scale::new(Units::Document, units, zoom, 72.0);
+            assert_eq!(scale.unit, lengths::unit_of(units), "{units:?}");
+            assert_eq!(scale.lengths(), Lengths::system(units), "{units:?}");
+        }
+        // A ruler of its own leaves the document's.
+        let inches = Scale::new(Units::Pixel, UnitSystem::Imperial, zoom, 72.0);
+        assert_eq!(inches.unit.symbol, "px");
     }
 
     #[test]

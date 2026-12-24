@@ -10,7 +10,8 @@ use koebi_i18n::{n_, tr};
 use koebi_ui::{PropertyGroup, Ui};
 
 use super::{Shown, number_part};
-use crate::editors::placement::{Editing, Lengths};
+use crate::editors::lengths::Lengths;
+use crate::editors::placement::Editing;
 
 /// The rows of a transform's parts, to translate, each with how its numbers read.
 pub(super) const PARTS: [(&str, Quantity); 3] = [

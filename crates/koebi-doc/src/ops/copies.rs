@@ -756,7 +756,7 @@ mod tests {
         let (mut doc, page) = new_document().unwrap();
         let square = Shape::Rectangle(Vector::new(4.0, 4.0));
         let object = add_shape(&mut doc, page.stack, square).unwrap();
-        let (graph, collections) = doc.content();
+        let (graph, collections, setup) = doc.content();
         let (mut graph, collections) = (graph.clone(), collections.clone());
         let paints = graph.links_into(SocketRef::new(object, path_object::PAINTS.index()));
         let paint = graph.link_of(paints[0]).unwrap().from.node;
@@ -772,7 +772,7 @@ mod tests {
         let user = graph.use_group(group).unwrap();
         let opacity = SocketRef::new(paint, fill::OPACITY.index());
         graph.link(SocketRef::new(user, 0), opacity).unwrap();
-        let mut doc = Document::restored(graph, collections);
+        let mut doc = Document::restored(graph, collections, setup);
         let mut copied = copy_objects(&doc, &[object]).unwrap().unwrap();
         // Where the use is, the copy takes of it.
         paste_objects(&mut doc, &mut copied.clone(), page.page).unwrap();

@@ -2,8 +2,8 @@
 //! Compositing panels.
 //!
 //! - **Transform**: its location, rotation and scale with their padlocks, as a Viewport's Item
-//!   tab shows them ([`placement`]), in millimetres; then *Apply Scale*, the operation of the
-//!   Apply menu (Ctrl+A) that bakes the selected objects' scales into what they hold.
+//!   tab shows them ([`placement`]), in the document's unit; then *Apply Scale*, the operation
+//!   of the Apply menu (Ctrl+A) that bakes the selected objects' scales into what they hold.
 //! - **Compositing**, its toggles across the panel and its values in the columns: its eye
 //!   ([`ops::set_visible`]); its own opacity, which what it draws, clips and masks takes before
 //!   its stack blends it ([`ops::set_opacity`]); its blend mode in its stack
@@ -18,10 +18,10 @@ use koebi_ui::{
     BarMapping, Button, Checkbox, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId,
 };
 
-use super::LENGTHS;
 use super::group;
 use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::fields::Edits;
+use crate::editors::lengths::Lengths;
 use crate::editors::placement::{self, Editing};
 use crate::operations::object::origin::APPLY_SCALE;
 
@@ -51,7 +51,8 @@ pub(super) fn transform(
     active: (NodeId, Transform),
 ) -> (f32, Option<&'static str>) {
     let mut rows = group(ui, rect).decorated();
-    placement::show(ui, id, &mut rows, editing, active, LENGTHS);
+    let lengths = Lengths::of_document(editing.session.document());
+    placement::show(ui, id, &mut rows, editing, active, lengths);
     rows.start_group();
     let at = rows.unlabeled_row();
     let runs = crate::operations::polls(&APPLY_SCALE, editing.session);

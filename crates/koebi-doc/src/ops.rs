@@ -12,6 +12,7 @@ mod copies;
 mod instances;
 mod masks;
 mod modifiers;
+mod setup;
 mod stacks;
 
 use std::sync::Arc;
@@ -52,6 +53,7 @@ pub use modifiers::{
     KINDS as MODIFIERS, add_modifier, copied_by, is_modifier, is_shared_modifier, modifiers_into,
     move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
+pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
 };

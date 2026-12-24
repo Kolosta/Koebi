@@ -13,6 +13,7 @@ mod choices;
 pub(crate) mod fields;
 pub(crate) mod info;
 mod inputs;
+pub(crate) mod lengths;
 mod mark_shapes;
 pub(crate) mod objects;
 pub(crate) mod outliner;

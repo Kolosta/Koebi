@@ -80,14 +80,15 @@ know leaves the field at its default, with a report.
 | `created`, `modified` | uint | seconds since the Unix epoch |
 | `name` | text | the document's name |
 | `module` | text | the module last worked in (ADR 0033) |
-| `units` | text | the unit system |
-| `color-mode` | text | the color mode |
+| `units` | text | the unit system lengths are shown and typed in: `metric` (millimetres, the default), `imperial` (inches), `typographic` (points) or `pixel` (96 an inch); lengths are stored in millimetres whatever it is |
+| `color-mode` | text | what the colors are made for: `rgb` (screens, the default) or `cmyk` (print) |
+| `print-technique` | text | which inks the press lays: `process` (the default), `process-and-spot` or `spot`; older files lack it |
 
 ### `GRPH` (required)
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `format` | uint | the format of the graph's records: 5 (4 had no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
+| `format` | uint | the format of the graph's records: 6 (5 had no path object `Arranged` and `Drawing`, 4 no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 

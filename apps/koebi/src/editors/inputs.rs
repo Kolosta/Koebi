@@ -36,7 +36,8 @@ use koebi_ui::{
 
 use super::choices;
 use super::fields::Edits;
-use super::placement::{Editing, Lengths};
+use super::lengths::Lengths;
+use super::placement::Editing;
 
 mod transform;
 

@@ -346,10 +346,11 @@ impl Measure {
 
     /// Lengths in the rulers' unit at `scale`.
     fn length(scale: Scale) -> Self {
+        let lengths = scale.lengths();
         Self {
-            unit: scale.unit,
-            per: scale.per_unit,
-            decimals: scale.field_decimals(),
+            unit: lengths.unit,
+            per: lengths.per_unit,
+            decimals: lengths.decimals,
         }
     }
 }

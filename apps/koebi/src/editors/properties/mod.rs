@@ -3,7 +3,7 @@
 //! `koebi_doc::ops`, as the Outliner does: the editor keeps nothing of the document besides.
 //!
 //! - **The tabs** in its top bar ([`tabs`]) choose what it shows: the Object tab, or for a
-//!   path object the Modifiers or the Paint tab.
+//!   path object the Modifiers or the Paint tab; or the Document tab, whatever is active.
 //! - **The header** shows the active object's kind by its icon (and its tooltip), and its
 //!   name, edited in place: one undo step once confirmed. An empty name, or the same, changes
 //!   nothing.
@@ -19,15 +19,19 @@
 //! - **The Paint tab** ([`paint`]) shows its *Fills*, its *Strokes* and their *Paint Order*:
 //!   rails to choose, add, remove, mute and reorder them. Below each rail, the panel of the
 //!   paint chosen in it ([`settings`]): its color, opacity, blend mode and what its kind has.
+//! - **The Document tab** ([`document`]) shows how the document is set up: its *Units* and
+//!   its *Color*, without the header.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
 //!   gesture runs, they are dimmed, and so is what a link drives.
 //! - **Every Properties editor** edits the same object. Each keeps its own tab, its panels'
 //!   folds (saved with the workspace, [`Saved`]), each tab's scroll position and its menus.
-//!   Lengths count in millimetres, the document's unit.
-//! - **Nothing active**: the editor says so.
+//!   Lengths count as the document is set up ([`lengths`](super::lengths)).
+//! - **Nothing active**: the editor says so, but in the Document tab.
 
 mod curve;
+mod document;
+mod header;
 mod instance;
 mod modifiers;
 mod object;
@@ -37,23 +41,25 @@ mod tabs;
 
 pub(crate) use tabs::Tab;
 
+use header::{Name, header};
+
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::session::Owner;
 use koebi_doc::{NodeId, Session, ops, transforms};
-use koebi_i18n::{n_, tr};
+use koebi_i18n::tr;
 use koebi_icons::IconId;
 use koebi_tokens::component;
 use koebi_ui::{
     BarLayout, CollapsiblePanel, CollapsiblePanelState, ListItem, MenuState, PropertyGroup,
-    ScrollAxes, ScrollState, TextField, Ui, WidgetId,
+    ScrollAxes, ScrollState, Ui, WidgetId,
 };
 use koebi_workspace::EditorId;
 
 use super::fields::Edits;
 use super::inputs;
 use super::objects::ObjectKind;
-use super::placement::{Editing, Lengths};
+use super::placement::Editing;
 use crate::canvas::Previews;
 
 /// The owner of the gestures a Properties editor runs for `editor`: its fields' drags.
@@ -103,14 +109,11 @@ mod ids {
     pub(super) const STROKE: u64 = 11;
     /// The Modifiers tab; its parts are under it.
     pub(super) const MODIFIERS: u64 = 12;
+    /// The Document tab's Units panel; its fields are under it.
+    pub(super) const UNITS: u64 = 13;
+    /// The Document tab's Color panel; its fields are under it.
+    pub(super) const COLOR: u64 = 14;
 }
-
-/// Lengths in millimetres, the document's unit, until the Document tab gives one.
-const LENGTHS: Lengths = Lengths {
-    unit: &koebi_core::expr::MILLIMETER,
-    per_unit: 1.0,
-    decimals: 2,
-};
 
 /// A panel of a Properties editor: what its fold is saved by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,11 +136,15 @@ pub(crate) enum Panel {
     Stroke,
     /// The Paint tab's Paint Order.
     Order,
+    /// The Document tab's Units.
+    Units,
+    /// The Document tab's Color.
+    Color,
 }
 
 impl Panel {
     /// How many there are.
-    pub(crate) const COUNT: usize = 9;
+    pub(crate) const COUNT: usize = 11;
 
     /// Every panel, in the order the tabs show them.
     pub(crate) const ALL: [Self; Self::COUNT] = [
@@ -150,6 +157,8 @@ impl Panel {
         Self::Strokes,
         Self::Stroke,
         Self::Order,
+        Self::Units,
+        Self::Color,
     ];
 
     /// Its stable name in saved files.
@@ -164,6 +173,8 @@ impl Panel {
             Self::Strokes => "strokes",
             Self::Stroke => "stroke",
             Self::Order => "order",
+            Self::Units => "units",
+            Self::Color => "color",
         }
     }
 
@@ -202,17 +213,6 @@ impl Default for Saved {
     }
 }
 
-/// The name field's text: the active object's name while it is not edited.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct Name {
-    /// What the field shows.
-    text: String,
-    /// The object whose name it holds.
-    of: Option<NodeId>,
-    /// Whether the field was editing on the last frame: its text is then the user's.
-    editing: bool,
-}
-
 /// One Properties editor's own state: its tab, its panels' folds, each tab's scroll position
 /// and the height of its content on the last frame, its rails, its menus, its fields' gesture
 /// and its name's text.
@@ -227,6 +227,8 @@ pub(crate) struct View {
     fields: [inputs::States; 2],
     spline: MenuState,
     blend: MenuState,
+    /// The Document tab's menus: the unit system's and the print technique's.
+    setup: [MenuState; 2],
     edits: Edits,
     name: Name,
 }
@@ -243,6 +245,7 @@ impl Default for View {
             fields: Default::default(),
             spline: MenuState::new(),
             blend: MenuState::new(),
+            setup: [MenuState::new(), MenuState::new()],
             edits: Edits::default(),
             name: Name::default(),
         };
@@ -348,7 +351,8 @@ pub(crate) fn top_bar(
 }
 
 /// Draws a Properties editor of `view` in `rect`, editing the active object of `shown`'s
-/// session. Returns the operation a button asks the window to run.
+/// session, or in the Document tab how its document is set up. Returns the operation a button
+/// asks the window to run.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -372,24 +376,34 @@ pub(crate) fn show(
         .selection()
         .active()
         .and_then(|object| transforms::local(graph, object).map(|local| (object, local)));
-    let Some(active) = active else {
+    let tab = view
+        .tab
+        .shown(session.document(), active.map(|(object, _)| object));
+    if active.is_none() || tab == Tab::Document {
         // The name's field shows no more: an edit of it ended.
         view.name.editing = false;
         view.name.of = None;
-        let style = ui.styles();
-        let (font, color) = (style.text.label.clone(), style.text.secondary);
-        ui.paragraph(tr("No active object"), rect.inset(margin), &font, color);
-        view.edits.end_frame(session, owner);
-        return None;
+    }
+    let active = match active {
+        Some(active) => Some(active),
+        None if tab == Tab::Document => None,
+        None => {
+            let style = ui.styles();
+            let (font, color) = (style.text.label.clone(), style.text.secondary);
+            ui.paragraph(tr("No active object"), rect.inset(margin), &font, color);
+            view.edits.end_frame(session, owner);
+            return None;
+        }
     };
-    let tab = view.tab.shown(session.document(), Some(active.0));
     let at = tab.index();
     let content = Vec2::new(rect.width(), view.heights[at]);
     let mut scroll = view.scrolls[at];
     let mut chosen = None;
-    let has_path =
-        ops::path_of(session.document(), active.0).is_some_and(|path| !path.subpaths.is_empty());
-    let has_source = ops::source_of(session.document(), active.0).is_some();
+    let document = session.document();
+    let has_path = active.is_some_and(|(object, _)| {
+        ops::path_of(document, object).is_some_and(|path| !path.subpaths.is_empty())
+    });
+    let has_source = active.is_some_and(|(object, _)| ops::source_of(document, object).is_some());
     let style = paint::Style::resolve(design);
     let View {
         panels:
@@ -403,12 +417,15 @@ pub(crate) fn show(
                 strokes,
                 stroke,
                 order,
+                units,
+                color,
             ],
         rails,
         modifiers,
         fields,
         spline,
         blend,
+        setup: [unit_menu, print_menu],
         edits,
         name,
         ..
@@ -432,11 +449,35 @@ pub(crate) fn show(
                 y: top + margin,
                 gap: ui.styles().collapsible_panel.gap,
             };
-            let row = ui.styles().property_group.row_height;
-            let at = stack.take(row);
-            header(ui, id.with(ids::NAME), at, &mut editing, name, active.0);
-            match tab {
-                Tab::Object => {
+            // The active object's name, over its tabs.
+            if let Some((object, _)) = active.filter(|_| tab != Tab::Document) {
+                let row = ui.styles().property_group.row_height;
+                let at = stack.take(row);
+                header(ui, id.with(ids::NAME), at, &mut editing, name, object);
+            }
+            match (tab, active) {
+                (Tab::Document, _) => {
+                    let title = tr("Units");
+                    stack.panel(
+                        ui,
+                        CollapsiblePanel::new(id.with(ids::UNITS), units, title),
+                        |ui, rect| {
+                            let at = (id.with(ids::UNITS), rect, window);
+                            document::units(ui, at, &mut editing, unit_menu)
+                        },
+                    );
+                    let title = tr("Color");
+                    stack.panel(
+                        ui,
+                        CollapsiblePanel::new(id.with(ids::COLOR), color, title),
+                        |ui, rect| {
+                            let at = (id.with(ids::COLOR), rect, window);
+                            document::color(ui, at, &mut editing, print_menu)
+                        },
+                    );
+                }
+                (_, None) => {}
+                (Tab::Object, Some(active)) => {
                     stack.panel(
                         ui,
                         CollapsiblePanel::new(id.with(ids::TRANSFORM), transform, tr("Transform")),
@@ -478,7 +519,7 @@ pub(crate) fn show(
                         },
                     );
                 }
-                Tab::Modifiers => {
+                (Tab::Modifiers, Some(active)) => {
                     let at = (
                         id.with(ids::MODIFIERS),
                         window,
@@ -486,7 +527,7 @@ pub(crate) fn show(
                     );
                     modifiers.show(ui, at, &mut stack, &mut editing, active.0);
                 }
-                Tab::Paint => {
+                (Tab::Paint, Some(active)) => {
                     let [fill_fields, stroke_fields] = fields;
                     let tab = paint::Panels {
                         kept: [
@@ -516,52 +557,6 @@ pub(crate) fn show(
     view.heights[at] = height;
     view.edits.end_frame(session, owner);
     chosen
-}
-
-/// The header in `rect`: the icon of `object`'s kind, and its name in a field that renames it.
-fn header(
-    ui: &mut Ui<'_>,
-    id: WidgetId,
-    rect: Rect,
-    editing: &mut Editing<'_>,
-    name: &mut Name,
-    object: NodeId,
-) {
-    let named = editing
-        .session
-        .document()
-        .graph()
-        .node(object)
-        .map_or("", |node| node.name.as_str());
-    // The field shows the object's name, copied when it differs only, into the text's own
-    // room: out of an edit, as a rename made elsewhere changes it; at once when another object
-    // shows, an edit of the other's name going on over this one's.
-    if name.of != Some(object) || (!name.editing && name.text != named) {
-        name.text.clear();
-        name.text.push_str(named);
-        name.of = Some(object);
-    }
-    let (icon, kind) = kind_of(editing.session, object);
-    let response = TextField::new(id, &mut name.text)
-        .icon(icon)
-        .enabled(editing.session.may_edit(editing.owner))
-        .show(ui, rect);
-    ui.tooltip(id, kind, rect);
-    name.editing = response.editing;
-    if response.confirmed() && name.of == Some(object) {
-        let text = name.text.trim();
-        let same = editing
-            .session
-            .document()
-            .graph()
-            .node(object)
-            .is_some_and(|node| node.name == text);
-        if !text.is_empty() && !same {
-            Edits::once(editing.session, n_!("Rename"), |document| {
-                ops::rename(document, object, text)
-            });
-        }
-    }
 }
 
 #[cfg(test)]

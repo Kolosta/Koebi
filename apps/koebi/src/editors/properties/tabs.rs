@@ -6,10 +6,11 @@
 //!   applies.
 //! - **Paint**, for a path object only, shows its fills, its strokes and the order they paint
 //!   in.
+//! - **Document** shows how the document is set up, whatever is active: its units and colors.
 //!
 //! A tab that does not show for the active object (or none) is disabled, and the editor shows
 //! the Object tab: the choice stays, so that the next path object shows it again. Choosing a
-//! tab changes the editor's own state: no undo step. Document joins them (#380, part 5).
+//! tab changes the editor's own state: no undo step.
 //!
 //! Each tab shows its icon and its name while the bar has room for all of them; in a narrower
 //! bar, or a language writing longer names, only the tab shown keeps its name, then none does.
@@ -32,14 +33,18 @@ pub(crate) enum Tab {
     Modifiers,
     /// Its fills and strokes: a path object's.
     Paint,
+    /// How the document is set up, whatever is active.
+    Document,
 }
 
 impl Tab {
     /// How many there are.
-    pub(crate) const COUNT: usize = 3;
+    pub(crate) const COUNT: usize = 4;
 
-    /// Every tab, in the order the top bar lists them.
-    pub(crate) const ALL: [Self; Self::COUNT] = [Self::Object, Self::Modifiers, Self::Paint];
+    /// Every tab, in the order the top bar lists them: the active object's, then the
+    /// document's.
+    pub(crate) const ALL: [Self; Self::COUNT] =
+        [Self::Object, Self::Modifiers, Self::Paint, Self::Document];
 
     /// Its place in [`Self::ALL`]: what it keeps of its own is indexed by it.
     pub(crate) const fn index(self) -> usize {
@@ -52,6 +57,7 @@ impl Tab {
             Self::Object => n_!("Object"),
             Self::Modifiers => nc_!("geometry", "Modifiers"),
             Self::Paint => n_!("Paint"),
+            Self::Document => n_!("Document"),
         }
     }
 
@@ -59,7 +65,7 @@ impl Tab {
     pub(crate) fn text(self) -> &'static str {
         match self {
             Self::Modifiers => trc("geometry", self.label()),
-            Self::Object | Self::Paint => tr(self.label()),
+            Self::Object | Self::Paint | Self::Document => tr(self.label()),
         }
     }
 
@@ -73,6 +79,7 @@ impl Tab {
             Self::Paint => {
                 n_!("The active path object's fills, strokes and the order they paint in")
             }
+            Self::Document => n_!("How the document is set up: its units and colors"),
         }
     }
 
@@ -82,6 +89,7 @@ impl Tab {
             Self::Object => koebi_icons::modes::OBJECT,
             Self::Modifiers => koebi_icons::modifiers::MODIFIER,
             Self::Paint => koebi_icons::tools::COLORIZE,
+            Self::Document => koebi_icons::objects::DOCUMENT,
         }
     }
 
@@ -91,6 +99,7 @@ impl Tab {
             Self::Object => "object",
             Self::Modifiers => "modifiers",
             Self::Paint => "paint",
+            Self::Document => "document",
         }
     }
 
@@ -100,10 +109,10 @@ impl Tab {
     }
 
     /// Whether it shows for `active`, the document's active object: Object for any, Modifiers
-    /// and Paint for a path object.
+    /// and Paint for a path object, Document whatever is active.
     pub(crate) fn shows_for(self, document: &Document, active: Option<NodeId>) -> bool {
         match self {
-            Self::Object => true,
+            Self::Object | Self::Document => true,
             Self::Modifiers | Self::Paint => active
                 .and_then(|object| document.graph().node(object))
                 .is_some_and(|node| node.kind().id() == path_object::KIND.id),

@@ -14,7 +14,7 @@
 //! - **A part a link drives** shows the value the link gives, as evaluation draws it, and is
 //!   held as a locked part is ([`transforms::driven`]); its padlock stays the user's.
 
-use koebi_core::expr::{DEGREE, Unit};
+use koebi_core::expr::DEGREE;
 use koebi_doc::session::Owner;
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{NodeId, Session, ops};
@@ -24,6 +24,7 @@ use koebi_icons::actions::{LOCK, LOCK_OPEN};
 use koebi_ui::{Button, NumberField, PropertyGroup, Ui, WidgetId};
 
 use super::fields::Edits;
+use super::lengths::Lengths;
 
 /// The fields that edit, in order: location x and y, rotation, scale x and y. Their ids are
 /// `0` to `4` under the placement's.
@@ -70,17 +71,6 @@ const PADLOCKS: [Padlock; 3] = [
         unlock: n_!("Unlock Scale"),
     },
 ];
-
-/// How the location's fields count lengths.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Lengths {
-    /// Their unit.
-    pub(crate) unit: &'static Unit,
-    /// Document units in one of that unit.
-    pub(crate) per_unit: f64,
-    /// Their decimals.
-    pub(crate) decimals: usize,
-}
 
 /// What edits the document for the fields: the session, the editor's owner of its gestures,
 /// and the field holding a gesture open.
