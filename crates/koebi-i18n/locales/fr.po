@@ -430,6 +430,136 @@ msgctxt "blend mode"
 msgid "Erase"
 msgstr "Effacement"
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "fill rule"
+msgid "Non-Zero"
+msgstr "Non nul"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "fill rule"
+msgid "Even-Odd"
+msgstr "Pair-impair"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Center"
+msgstr "Centré"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Inside"
+msgstr "Intérieur"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Outside"
+msgstr "Extérieur"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Left"
+msgstr "Gauche"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Right"
+msgstr "Droite"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Butt"
+msgstr "Plate"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Round"
+msgstr "Ronde"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Square"
+msgstr "Carrée"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Taper"
+msgstr "Effilée"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke join"
+msgid "Miter"
+msgstr "Pointe"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke join"
+msgid "Round"
+msgstr "Arrondi"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke join"
+msgid "Bevel"
+msgstr "Biseau"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke units"
+msgid "Document"
+msgstr "Document"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke units"
+msgid "View Pixels"
+msgstr "Pixels de la vue"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Bounds"
+msgstr "Cadre"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Outline"
+msgstr "Forme"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Stroke Inner Edge"
+msgstr "Bord intérieur du contour"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Stroke Outer Edge"
+msgstr "Bord extérieur du contour"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern anchor"
+msgid "Object"
+msgstr "Objet"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern anchor"
+msgid "Document"
+msgstr "Document"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "instanced layout"
+msgid "Grid"
+msgstr "Grille"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "instanced layout"
+msgid "Scatter"
+msgstr "Dispersion"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "scatter mode"
+msgid "By Distance"
+msgstr "Par distance"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "scatter mode"
+msgid "By Count"
+msgstr "Par nombre"
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr "Supprimer les messages"
@@ -653,22 +783,26 @@ msgstr "Sélectionnables"
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 msgid "Pattern Fill"
 msgstr "Remplissage à motif"
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 msgid "Instanced Fill"
 msgstr "Remplissage instancié"
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
 msgstr "Contour"
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
 msgstr "Remplissage"
@@ -715,6 +849,7 @@ msgstr "Rendre unique"
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Blend Mode"
 msgstr "Fusion"
@@ -1026,6 +1161,7 @@ msgid "Location"
 msgstr "Position"
 
 #: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Rotation"
 msgstr "Rotation"
@@ -1113,18 +1249,6 @@ msgstr "Courbe"
 msgid "Compositing"
 msgstr "Composition"
 
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Fills"
-msgstr "Remplissages"
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Strokes"
-msgstr "Contours"
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Paint Order"
-msgstr "Ordre de peinture"
-
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1135,6 +1259,7 @@ msgid "Visible"
 msgstr "Visible"
 
 #: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/settings/customisation/components.rs
@@ -1156,6 +1281,18 @@ msgstr "Aucune peinture"
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Shows or hides the paint, keeping it"
 msgstr "Affiche ou masque la peinture, en la gardant"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Fills"
+msgstr "Remplissages"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Strokes"
+msgstr "Contours"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Paint Order"
+msgstr "Ordre de peinture"
 
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Show Paint"
@@ -1184,6 +1321,126 @@ msgstr "Ajouter un remplissage"
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Remove Fill"
 msgstr "Retirer le remplissage"
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Color"
+msgstr "Couleur"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Fill Rule"
+msgstr "Règle"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Spacing"
+msgstr "Espacement"
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Phase"
+msgstr "Phase"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Motif Rotation"
+msgstr "Angle du motif"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Motif Scale"
+msgstr "Échelle du motif"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Clip"
+msgstr "Découpe"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Anchor"
+msgstr "Ancrage"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Layout"
+msgstr "Disposition"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Triangular"
+msgstr "Triangulaire"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Axis Angles"
+msgstr "Angles"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Position Jitter"
+msgstr "Aléa de position"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Scatter"
+msgstr "Dispersion"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Count"
+msgstr "Nombre"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Min Distance"
+msgstr "Distance min."
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Max Distance"
+msgstr "Distance max."
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Avoid Collisions"
+msgstr "Éviter les chevauchements"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Rotation Jitter"
+msgstr "Aléa de rotation"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Seed"
+msgstr "Graine"
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Units"
+msgstr "Unités"
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/gallery/typography.rs
+msgid "Width"
+msgstr "Largeur"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Align"
+msgstr "Alignement"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Offset"
+msgstr "Décalage"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Cap"
+msgstr "Extrémité"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Cap Tilt"
+msgstr "Inclinaison"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Taper Length"
+msgstr "Effilage"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgctxt "stroke"
+msgid "Join"
+msgstr "Raccord"
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Miter Limit"
+msgstr "Limite de pointe"
 
 #: apps/koebi/src/editors/properties/tabs.rs
 msgid "Paint"
@@ -1417,13 +1674,6 @@ msgstr "Sans remplissage"
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "No stroke"
 msgstr "Sans contour"
-
-#: apps/koebi/src/editors/viewport/header/paint.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/gallery/typography.rs
-msgid "Width"
-msgstr "Largeur"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Increment"
@@ -1998,10 +2248,6 @@ msgid "Stroke's Color"
 msgstr "Couleur du contour"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Color"
-msgstr "Couleur"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Start Cap"
 msgstr "Bout initial"
 
@@ -2139,16 +2385,8 @@ msgid "Position"
 msgstr "Position"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Units"
-msgstr "Unités"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "% of Width"
 msgstr "% de largeur"
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Phase"
-msgstr "Phase"
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Pattern's Length"

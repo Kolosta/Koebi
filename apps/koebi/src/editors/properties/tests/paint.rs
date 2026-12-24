@@ -13,7 +13,7 @@ fn tab(tab: Tab) -> WidgetId {
 }
 
 /// The id of the part `part` of the rail of panel `panel`.
-fn rail(panel: u64, part: u64) -> WidgetId {
+pub(super) fn rail(panel: u64, part: u64) -> WidgetId {
     ID.with(panel).with(part)
 }
 
@@ -41,7 +41,7 @@ fn painted() -> (Harness, NodeId, [NodeId; 3]) {
 impl Harness {
     /// Clicks the tab `tab`; its panels show whole the frame after their first, which measures
     /// them.
-    fn show_tab(&mut self, tab: Tab) {
+    pub(super) fn show_tab(&mut self, tab: Tab) {
         self.click(self::tab(tab));
         self.frame();
     }
@@ -61,7 +61,7 @@ impl Harness {
     }
 
     /// Where a press on `paint`'s row in `panel`'s rail lands: on its label, before its eye.
-    fn row_of(&self, panel: u64, paint: NodeId) -> Vec2 {
+    pub(super) fn row_of(&self, panel: u64, paint: NodeId) -> Vec2 {
         let eye = self.rect_of(eye(panel, paint));
         Vec2::new(eye.min.x - 60.0, eye.center().y)
     }
@@ -83,9 +83,20 @@ impl Harness {
     }
 
     /// Opens every panel at once; they show whole the frame after the one that measures them.
-    fn open_every_panel(&mut self) {
+    pub(super) fn open_every_panel(&mut self) {
+        self.open_but(&[]);
+    }
+
+    /// Opens Paint Order, and the rails above it, folding the chosen paints' panels: the whole
+    /// tab shows in the editor.
+    fn open_order(&mut self) {
+        self.open_but(&[Panel::Fill, Panel::Stroke]);
+    }
+
+    /// Opens every panel but `folded` at once.
+    pub(super) fn open_but(&mut self, folded: &[Panel]) {
         self.view.restore(super::super::Saved {
-            open: [true; Panel::COUNT],
+            open: Panel::ALL.map(|panel| !folded.contains(&panel)),
             ..self.view.saved()
         });
         self.frame();
@@ -93,7 +104,7 @@ impl Harness {
     }
 
     /// `object`'s paints, bottom first.
-    fn paints(&self, object: NodeId) -> Vec<NodeId> {
+    pub(super) fn paints(&self, object: NodeId) -> Vec<NodeId> {
         ops::paints(self.document(), object).collect()
     }
 
@@ -254,7 +265,7 @@ fn a_drag_among_the_strokes_leaves_the_fills_in_their_places() {
 #[test]
 fn paint_order_moves_a_stroke_under_a_fill() {
     let (mut harness, square, [fill, stroke, top]) = painted();
-    harness.open_every_panel();
+    harness.open_order();
     assert_eq!(harness.listed(ids::ORDER, square), [top, stroke, fill]);
     let from = harness.row_of(ids::ORDER, stroke);
     let under = harness.rect_of(eye(ids::ORDER, fill));
@@ -329,7 +340,7 @@ fn what_feeds_the_paints_without_being_a_paint_is_not_listed_and_stays_in_place(
             Ok::<_, koebi_doc::EditError>(color)
         })
         .unwrap();
-    harness.open_every_panel();
+    harness.open_order();
     assert_eq!(harness.paints(square), [fill, stroke, top, color]);
     assert_eq!(harness.listed(ids::ORDER, square), [top, stroke, fill]);
     assert!(paint::row(harness.document(), color).is_none());

@@ -12,6 +12,8 @@
 //! - **A muted paint** (ADR 0034) is struck through and dimmed. The eye at its row's end mutes
 //!   it or paints it again, keeping its links and values.
 //! - **Each change is one undo step.** While a gesture runs, the rails wait.
+//! - **Below Fills and Strokes**, the panel of the paint chosen in the rail ([`super::settings`]),
+//!   as the rail settled it.
 
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
@@ -20,12 +22,13 @@ use koebi_doc::{Document, NodeId, ops};
 use koebi_i18n::{n_, tr};
 use koebi_tokens::component;
 use koebi_ui::{
-    Align, Button, DropPlace, ListDelegate, ListItem, ListOptions, ListSelection, ListState,
-    PropertyGroup, Ui, WidgetId,
+    Align, Button, CollapsiblePanel, CollapsiblePanelState, DropPlace, ListDelegate, ListItem,
+    ListOptions, ListSelection, ListState, PropertyGroup, Ui, WidgetId,
 };
 
-use super::inset;
+use super::{Stack, inset, settings};
 use crate::editors::fields::Edits;
+use crate::editors::inputs;
 use crate::editors::placement::Editing;
 
 /// The ids of a rail's parts, under its panel's.
@@ -133,6 +136,21 @@ impl Rails {
             Rail::Order => &mut self.order,
         }
     }
+
+    /// The paint chosen in `rail` for `object`, a path object of `document`: its active row's,
+    /// or its top paint of the rail's kind while none is, as the rail shows it.
+    pub(super) fn chosen(&self, rail: Rail, document: &Document, object: NodeId) -> Option<NodeId> {
+        let state = match rail {
+            Rail::Fills => &self.fills,
+            Rail::Strokes => &self.strokes,
+            Rail::Order => &self.order,
+        };
+        let listed = |paint: &NodeId| rail.lists(document, *paint);
+        let held = |paint: &NodeId| ops::paints(document, object).any(|held| held == *paint);
+        (state.active().map(NodeId))
+            .filter(|paint| listed(paint) && held(paint))
+            .or_else(|| ops::paints(document, object).rev().find(listed))
+    }
 }
 
 /// What a rail draws with besides its editor's edits: its style, and its rows, kept from frame
@@ -226,10 +244,86 @@ pub(super) fn row(document: &Document, paint: NodeId) -> Option<ListItem<'static
     Some(item.with_dimmed(muted).with_struck(muted))
 }
 
+/// The panels of a rail and of the paint chosen in it, as a Properties editor keeps them: their
+/// folds, and the chosen paint's menus and pickers.
+pub(super) type RailPanels<'a> = (
+    &'a mut CollapsiblePanelState,
+    Option<(&'a mut CollapsiblePanelState, &'a mut inputs::States)>,
+);
+
+/// What the Paint tab draws with, of a Properties editor's own: the panels of its rails (Fills,
+/// Strokes, Paint Order), the first two with the chosen paint's below, the rails' states, and
+/// how their rows are drawn.
+pub(super) struct Panels<'a> {
+    /// Fills', Strokes' and Paint Order's.
+    pub(super) kept: [RailPanels<'a>; 3],
+    /// The rails' states.
+    pub(super) rails: &'a mut Rails,
+    /// How their rows are drawn.
+    pub(super) drawn: Drawn<'a>,
+}
+
+impl Panels<'_> {
+    /// Shows the tab's panels down `stack` for the path object `object`, under `id`: each rail,
+    /// then the panel of the paint chosen in it, as the rail settled it.
+    pub(super) fn show(
+        self,
+        ui: &mut Ui<'_>,
+        (id, window): (WidgetId, Rect),
+        stack: &mut Stack,
+        editing: &mut Editing<'_>,
+        object: NodeId,
+    ) {
+        use super::ids::{FILL, FILLS, ORDER, STROKE, STROKES};
+        let Self {
+            kept: [fills, strokes, order],
+            rails,
+            drawn: Drawn { style, items },
+        } = self;
+        let titled = [
+            ((FILLS, Some(FILL)), tr("Fills"), Rail::Fills, fills),
+            (
+                (STROKES, Some(STROKE)),
+                tr("Strokes"),
+                Rail::Strokes,
+                strokes,
+            ),
+            ((ORDER, None), tr("Paint Order"), Rail::Order, order),
+        ];
+        for ((part, chosen_part), title, kind, (state, chosen)) in titled {
+            let rail_id = id.with(part);
+            stack.panel(
+                ui,
+                CollapsiblePanel::new(rail_id, state, title),
+                |ui, rect| {
+                    let drawn = Drawn {
+                        style,
+                        items: &mut *items,
+                    };
+                    rail(
+                        ui,
+                        (rail_id, rect),
+                        editing,
+                        drawn,
+                        (&mut *rails, kind, object),
+                    )
+                },
+            );
+            let Some((chosen_part, kept)) = chosen_part.zip(chosen) else {
+                continue;
+            };
+            if let Some(paint) = rails.chosen(kind, editing.session.document(), object) {
+                let at = (id.with(chosen_part), window);
+                settings::panel(ui, at, stack, editing, kept, paint);
+            }
+        }
+    }
+}
+
 /// The content of the panel of `rail` in `rect` for the path object `object`, editing it
 /// through `editing`: its rows, top first, and beside them the buttons that add and remove one.
 /// Returns its height.
-pub(super) fn rail(
+fn rail(
     ui: &mut Ui<'_>,
     (id, rect): (WidgetId, Rect),
     editing: &mut Editing<'_>,

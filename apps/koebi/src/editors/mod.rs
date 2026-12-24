@@ -9,8 +9,10 @@
 //! steps, the [`placement`]'s fields and what an object's kind shows ([`objects`]).
 
 mod blend_modes;
+mod choices;
 pub(crate) mod fields;
 pub(crate) mod info;
+mod inputs;
 mod mark_shapes;
 pub(crate) mod objects;
 pub(crate) mod outliner;

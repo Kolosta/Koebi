@@ -1,0 +1,145 @@
+//! The choices of the enumerations a node's inputs hold, as the editors name them, in the order
+//! they list them ([`super::inputs`]): each variant's index ([`koebi_doc::SocketEnum::index`])
+//! and its name, a message to translate in its enumeration's context.
+
+use koebi_doc::EnumKind;
+use koebi_i18n::nc_;
+
+use super::blend_modes::{BLEND, BLENDS};
+
+/// The choices of an enumeration: its names' context, then each variant's index and name.
+pub(crate) type Choices = (&'static str, &'static [(u32, &'static str)]);
+
+/// The most choices an enumeration has: the blend modes'.
+pub(crate) const MAX: usize = BLENDS.len();
+
+/// The blend modes, in [`BLENDS`]' order, by their indexes.
+const BLEND_CHOICES: [(u32, &str); MAX] = {
+    let mut choices = [(0, ""); MAX];
+    let mut at = 0;
+    while at < MAX {
+        let (mode, name) = BLENDS[at];
+        choices[at] = (mode as u32, name);
+        at += 1;
+    }
+    choices
+};
+
+/// The choices of `kind`.
+pub(crate) const fn of(kind: EnumKind) -> Choices {
+    match kind {
+        EnumKind::BlendMode => (BLEND, &BLEND_CHOICES),
+        EnumKind::FillRule => (
+            "fill rule",
+            &[
+                (0, nc_!("fill rule", "Non-Zero")),
+                (1, nc_!("fill rule", "Even-Odd")),
+            ],
+        ),
+        EnumKind::StrokeAlign => (
+            "stroke align",
+            &[
+                (0, nc_!("stroke align", "Center")),
+                (1, nc_!("stroke align", "Inside")),
+                (2, nc_!("stroke align", "Outside")),
+                (3, nc_!("stroke align", "Left")),
+                (4, nc_!("stroke align", "Right")),
+            ],
+        ),
+        EnumKind::StrokeCap => (
+            "stroke cap",
+            &[
+                (0, nc_!("stroke cap", "Butt")),
+                (1, nc_!("stroke cap", "Round")),
+                (2, nc_!("stroke cap", "Square")),
+                (3, nc_!("stroke cap", "Taper")),
+            ],
+        ),
+        EnumKind::StrokeJoin => (
+            "stroke join",
+            &[
+                (0, nc_!("stroke join", "Miter")),
+                (1, nc_!("stroke join", "Round")),
+                (2, nc_!("stroke join", "Bevel")),
+            ],
+        ),
+        EnumKind::StrokeUnits => (
+            "stroke units",
+            &[
+                (0, nc_!("stroke units", "Document")),
+                (1, nc_!("stroke units", "View Pixels")),
+            ],
+        ),
+        EnumKind::PatternClip => (
+            "pattern clip",
+            &[
+                (0, nc_!("pattern clip", "Bounds")),
+                (1, nc_!("pattern clip", "Outline")),
+                (2, nc_!("pattern clip", "Stroke Inner Edge")),
+                (3, nc_!("pattern clip", "Stroke Outer Edge")),
+            ],
+        ),
+        EnumKind::PatternAnchor => (
+            "pattern anchor",
+            &[
+                (0, nc_!("pattern anchor", "Object")),
+                (1, nc_!("pattern anchor", "Document")),
+            ],
+        ),
+        EnumKind::InstancedLayout => (
+            "instanced layout",
+            &[
+                (0, nc_!("instanced layout", "Grid")),
+                (1, nc_!("instanced layout", "Scatter")),
+            ],
+        ),
+        EnumKind::ScatterMode => (
+            "scatter mode",
+            &[
+                (0, nc_!("scatter mode", "By Distance")),
+                (1, nc_!("scatter mode", "By Count")),
+            ],
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use koebi_doc::{
+        BlendMode, InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum,
+        StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+    };
+    use koebi_geom::FillRule;
+
+    use super::*;
+
+    /// Whether `kind`'s choices name each of `all`'s indexes once.
+    fn names_every<T: SocketEnum>(all: &[T]) -> bool {
+        let (_, choices) = of(T::KIND);
+        assert!(
+            choices.len() <= MAX,
+            "{:?} has more choices than a menu",
+            T::KIND
+        );
+        let mut named: Vec<u32> = choices.iter().map(|(index, _)| *index).collect();
+        let mut indexes: Vec<u32> = all.iter().map(|variant| variant.index()).collect();
+        named.sort_unstable();
+        indexes.sort_unstable();
+        named == indexes
+    }
+
+    #[test]
+    fn every_enumeration_names_each_of_its_variants_once() {
+        assert!(names_every(BlendMode::ALL));
+        assert!(names_every(FillRule::ALL));
+        assert!(names_every(StrokeAlign::ALL));
+        assert!(names_every(StrokeCap::ALL));
+        assert!(names_every(StrokeJoin::ALL));
+        assert!(names_every(StrokeUnits::ALL));
+        assert!(names_every(PatternClip::ALL));
+        assert!(names_every(PatternAnchor::ALL));
+        assert!(names_every(InstancedLayout::ALL));
+        assert!(names_every(ScatterMode::ALL));
+        assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
+    }
+}
