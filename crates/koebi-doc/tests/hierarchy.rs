@@ -3,7 +3,7 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{
-    group_object as g, instance_object, merge, path_object as o, transform, vector,
+    float, group_object as g, instance_object, merge, path_object as o, transform, vector,
 };
 use koebi_doc::ops::{self, ClearParent, OpError, Shape};
 use koebi_doc::transforms::{self, close};
@@ -447,4 +447,146 @@ fn members_of_an_object_whose_parent_a_node_drives_keep_their_place_through_a_re
     assert_eq!(transforms::holder(doc.graph(), inner), Some(outer));
     assert_eq!(Evaluator::new().bounds(&doc, y), drawn);
     assert_drawn_at_its_world(&doc, y);
+}
+
+/// Regression (#379): an object whose location, rotation and scale other nodes drive lies where
+/// evaluation draws it, and so does what lies under it.
+#[test]
+fn an_object_whose_placement_other_nodes_drive_lies_where_it_is_drawn() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let parent = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let child = square(&mut doc, stack, 4.0, (80.0, 40.0));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    let location = doc.add_node(vector::KIND).expect("a vector");
+    let rotation = doc.add_node(float::KIND).expect("a number");
+    let scale = doc.add_node(vector::KIND).expect("a vector");
+    let driven = Transform {
+        location: Vector::new(20.0, 30.0),
+        rotation: 0.5,
+        scale: Vector::new(2.0, 1.5),
+    };
+    set(
+        &mut doc,
+        location,
+        vector::VALUE.index(),
+        Value::Vector(driven.location),
+    );
+    set(
+        &mut doc,
+        rotation,
+        float::VALUE.index(),
+        Value::Float(driven.rotation),
+    );
+    set(
+        &mut doc,
+        scale,
+        vector::VALUE.index(),
+        Value::Vector(driven.scale),
+    );
+    // Each node's value, passed through.
+    for (from, input) in [
+        (location, o::LOCATION.index()),
+        (rotation, o::ROTATION.index()),
+        (scale, o::SCALE.index()),
+    ] {
+        doc.link(SocketRef::new(from, 0), SocketRef::new(parent, input))
+            .expect("linked");
+    }
+    assert_eq!(transforms::local(doc.graph(), parent), Some(driven));
+    assert_drawn_at_its_world(&doc, parent);
+    assert_drawn_at_its_world(&doc, child);
+}
+
+/// The own value of `object`'s input `index`, whatever a link into it gives.
+fn own(doc: &Document, object: NodeId, index: usize) -> Option<Value> {
+    doc.graph().node(object)?.input(index).cloned()
+}
+
+/// A Vector node driving `object`'s location, at `at`.
+fn drive_location(doc: &mut Document, object: NodeId, at: Vector) {
+    let value = doc.add_node(vector::KIND).expect("a vector");
+    set(doc, value, vector::VALUE.index(), Value::Vector(at));
+    doc.link(
+        SocketRef::new(value, 0),
+        SocketRef::new(object, o::LOCATION.index()),
+    )
+    .expect("linked");
+}
+
+/// Setting the placement of an object whose location a node drives keeps the location's own
+/// value, by a move, a transform or a move of its page; its other parts still change.
+#[test]
+fn setting_a_placement_keeps_the_own_value_of_a_part_a_link_drives() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let object = square(&mut doc, page.stack, 10.0, (60.0, 40.0));
+    let location = o::LOCATION.index();
+    let before = own(&doc, object, location);
+    let driven = Vector::new(5.0, 5.0);
+    drive_location(&mut doc, object, driven);
+    ops::set_location(&mut doc, object, Vector::new(1.0, 2.0)).expect("set");
+    let turned = Transform {
+        location: Vector::new(3.0, 4.0),
+        rotation: 0.5,
+        scale: Vector::new(2.0, 2.0),
+    };
+    ops::set_transform(&mut doc, object, turned).expect("set");
+    ops::move_page(&mut doc, page.page, Vector::new(100.0, 0.0)).expect("moved");
+    assert_eq!(own(&doc, object, location), before);
+    let local = transforms::local(doc.graph(), object).expect("an object");
+    assert_eq!(
+        local,
+        Transform {
+            location: driven,
+            ..turned
+        }
+    );
+    assert_drawn_at_its_world(&doc, object);
+}
+
+/// Regression (#379): an object whose rotation a node drives stays where it lies when its parent
+/// is cleared, keeping its transform: its parent inverse makes up for the turn it cannot take.
+#[test]
+fn clearing_the_parent_of_an_object_whose_rotation_a_node_drives_keeps_it_in_place() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let parent = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let child = square(&mut doc, stack, 4.0, (80.0, 40.0));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    let turn = doc.add_node(float::KIND).expect("a number");
+    set(&mut doc, turn, float::VALUE.index(), Value::Float(0.3));
+    doc.link(
+        SocketRef::new(turn, 0),
+        SocketRef::new(child, o::ROTATION.index()),
+    )
+    .expect("linked");
+    let mut local = transforms::local(doc.graph(), parent).expect("an object");
+    local.rotation = 0.5;
+    ops::set_transform(&mut doc, parent, local).expect("turned");
+    let before = world(&doc, child);
+    ops::clear_parent(&mut doc, child, ClearParent::KeepTransform).expect("cleared");
+    assert!(close(world(&doc, child), before, 1e-9));
+    assert_drawn_at_its_world(&doc, child);
+}
+
+/// A link kept when invalid (ADR 0028), here of a transform into a location, drives nothing:
+/// the object's own location places it, and setting it sets that.
+#[test]
+fn a_location_an_invalid_link_feeds_is_the_object_s_own() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let object = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let node = doc.add_node(transform::KIND).expect("a transform");
+    doc.link(
+        SocketRef::new(node, transform::TRANSFORM.index()),
+        SocketRef::new(object, o::LOCATION.index()),
+    )
+    .expect("linked");
+    assert!(!transforms::driven(doc.graph(), object).location);
+    let local = |doc: &Document| transforms::local(doc.graph(), object).expect("an object");
+    assert_eq!(local(&doc).location, Vector::new(60.0, 40.0));
+    ops::set_location(&mut doc, object, Vector::new(10.0, 20.0)).expect("set");
+    assert_eq!(local(&doc).location, Vector::new(10.0, 20.0));
+    assert_drawn_at_its_world(&doc, object);
 }

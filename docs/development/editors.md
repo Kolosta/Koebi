@@ -218,7 +218,8 @@ its panels' folds, its scroll position and its menus. With no active object, it 
   in place: one *Rename* step once confirmed; an empty name, or the same, changes nothing.
 - **Transform** shows the placement's fields a Viewport's Item tab shows too
   ([`placement.rs`](../../apps/koebi/src/editors/placement.rs)): location, rotation and scale
-  with their padlocks, in millimetres until the Document tab gives a unit. *Apply Scale* runs
+  with their padlocks, in millimetres until the Document tab gives a unit; a part a link drives
+  shows the link's value, dimmed, and is not edited. *Apply Scale* runs
   the operation of the Apply menu (Ctrl+A).
 - **Curve**, for a path object of its own points, shows its subpaths' spline (Bézier,
   polyline, NURBS), a NURBS's order and, in Edit mode, the selected points' weight; then the

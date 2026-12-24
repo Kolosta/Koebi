@@ -120,6 +120,12 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
         SocketRef::new(objects[0], path_object::PARENT.index()),
     )
     .expect("its space");
+    // A member's location the same Vector node drives: read through the link.
+    doc.link(
+        SocketRef::new(location, 0),
+        SocketRef::new(objects[2], path_object::LOCATION.index()),
+    )
+    .expect("its location");
     let graph = doc.graph();
     let deepest = objects[5];
     let first = (

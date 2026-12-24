@@ -199,7 +199,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   decorators, locks that part ([Transforms](#transforms)) as one undo step of its own (*Lock
   Location*, *Unlock Location*): the group's fields turn read-only, where Blender's locks hold its
   transforms only, as Carto's padlocks and the locks modules force do. The locks are the
-  document's, kept in the `.koebi` file. The dimensions, read-only, are the size of the geometry the object
+  document's, kept in the `.koebi` file. A part a link of the node graph drives shows the link's
+  value, dimmed like a locked one, and keeps its own value. The dimensions, read-only, are the size of the geometry the object
   draws, without its strokes' widths, along its own axes at its scale in the world, as Blender's
   are. An editor closed or turned into another kind ends the gestures of all its owners. In Line
   Mark mode a *Marks* tab joins it (`sidebar/marks.rs`); the tab shown comes back with the mode,
@@ -339,7 +340,8 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
 - **Locks** (`koebi_doc::transforms::Locks`, the Item tab's padlocks) keep an object's
   location, rotation or scale as it was, as Blender's do: an object whose location is locked
   stays, one whose rotation is locked goes round the pivot without turning. The snap pie's moves
-  of the selection leave a locked location too.
+  of the selection leave a locked location too. A part a link drives
+  (`koebi_doc::transforms::driven`) is held as a locked one: what shows is the link's.
 - **X, Y** keep a move or a scale to an axis, pressed again to free it; **Shift** slows the
   pointer to a tenth; the left button or Enter confirm as one step, Escape or the right button
   cancel exactly.
