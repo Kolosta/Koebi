@@ -29,7 +29,8 @@ Editors have icons of their own (`editors/*`), shown in their tabs and the type 
 (`EditorHost::icon`, `EditorHost::kind_icons`), as do the settings pages (`settings/*`) in the
 settings' column, and the outliner's rows: the document, groups (`objects/folder`) and layers
 (`objects/layer`, in the layer's color), and the badges of masks (`objects/mask`, a rectangle
-with a hole) and of what objects clip (`objects/clip`, a frame holding a quarter disk).
+with a hole), of what objects clip (`objects/clip`, a frame holding a quarter disk) and of
+customized clusters (`objects/customized`, two nodes and their link).
 
 ## The file
 

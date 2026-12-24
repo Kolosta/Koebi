@@ -135,14 +135,14 @@ fn masks_and_what_objects_clip_show_under_them_badged() {
         *shown.iter().find(|item| item.id == key).unwrap()
     };
     assert_eq!(
-        item(Target::Object(hill)).badge,
-        Some(badge_icon(Badge::Mask))
+        item(Target::Object(hill)).badges,
+        [Some(badge_icon(Badge::Mask)), None]
     );
     assert_eq!(
-        item(Target::Object(moon)).badge,
-        Some(badge_icon(Badge::Clipped))
+        item(Target::Object(moon)).badges,
+        [Some(badge_icon(Badge::Clipped)), None]
     );
-    assert_eq!(item(Target::Object(clouds)).badge, None);
+    assert_eq!(item(Target::Object(clouds)).badges, [None; 2]);
 }
 
 #[test]

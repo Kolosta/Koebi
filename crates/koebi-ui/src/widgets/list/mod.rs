@@ -231,9 +231,10 @@ pub struct ListItem<'a> {
     /// Found by a search: its background and label in the search's colors
     /// ([`ListStyle::found`]).
     pub found: bool,
-    /// An icon after its mark, before its label, in the label's color: what the row is to
-    /// the row it lies under (a mask, what an object clips).
-    pub badge: Option<IconId>,
+    /// Icons after its mark, before its label, in the label's color, in order: what the row
+    /// is to the row it lies under (a mask, what an object clips), how it differs from what it
+    /// would be (customized).
+    pub badges: [Option<IconId>; 2],
 }
 
 impl<'a> ListItem<'a> {
@@ -248,14 +249,15 @@ impl<'a> ListItem<'a> {
             dimmed: false,
             dot: false,
             found: false,
-            badge: None,
+            badges: [None; 2],
         }
     }
 
-    /// The same row, showing `badge` after its mark ([`ListItem::badge`]), or none.
+    /// The same row, showing `badges` after its mark, those given in order
+    /// ([`ListItem::badges`]).
     #[must_use]
-    pub const fn with_badge(mut self, badge: Option<IconId>) -> Self {
-        self.badge = badge;
+    pub const fn with_badges(mut self, badges: [Option<IconId>; 2]) -> Self {
+        self.badges = badges;
         self
     }
 

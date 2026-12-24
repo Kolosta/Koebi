@@ -678,6 +678,11 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+msgid "Reset to Automatic"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 msgid "Clip to First Child"
 msgstr ""
 

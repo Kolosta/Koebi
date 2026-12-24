@@ -677,6 +677,11 @@ msgstr "レイヤーを解除"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+msgid "Reset to Automatic"
+msgstr "自動に戻す"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
 msgid "Clip to First Child"
 msgstr "最初の子でクリップ"
 

@@ -498,7 +498,7 @@ impl Ui<'_> {
     }
 
     /// The mark before `item`'s label (an icon, a color, a preview `delegate` gives) at `x` in
-    /// the row `rect`, at `opacity`, then its badge; returns where the label starts. A preview
+    /// the row `rect`, at `opacity`, then its badges; returns where the label starts. A preview
     /// dragged rows would go onto (`targeted`) stands out.
     pub(super) fn list_mark(
         &mut self,
@@ -508,25 +508,25 @@ impl Ui<'_> {
         rect: Rect,
         opacity: f32,
     ) -> f32 {
-        let after = self.list_mark_alone(item, delegate, (x, targeted), rect, opacity);
-        let Some(badge) = item.badge else {
-            return after;
-        };
+        let mut after = self.list_mark_alone(item, delegate, (x, targeted), rect, opacity);
         let styles = self.styles();
         let icon_size = styles.icon.size;
-        let slot = Rect::from_min_max(
-            Vec2::new(after, rect.min.y),
-            Vec2::new(after + icon_size, rect.max.y),
-        );
-        self.icon(
-            icon_bounds(slot, icon_size),
-            badge,
-            fade(styles.list.label, opacity),
-        );
-        after + icon_size + styles.list.gap
+        for &badge in item.badges.iter().flatten() {
+            let slot = Rect::from_min_max(
+                Vec2::new(after, rect.min.y),
+                Vec2::new(after + icon_size, rect.max.y),
+            );
+            self.icon(
+                icon_bounds(slot, icon_size),
+                badge,
+                fade(styles.list.label, opacity),
+            );
+            after += icon_size + styles.list.gap;
+        }
+        after
     }
 
-    /// The mark before `item`'s label, as [`Ui::list_mark`] draws it, without its badge.
+    /// The mark before `item`'s label, as [`Ui::list_mark`] draws it, without its badges.
     fn list_mark_alone(
         &mut self,
         item: &ListItem<'_>,

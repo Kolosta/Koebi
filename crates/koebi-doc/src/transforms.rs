@@ -205,7 +205,7 @@ pub fn stack_holder(graph: &Graph, stack: NodeId) -> Option<NodeId> {
 
 /// Whether input `input` of `node` holds a stack of objects: a group's content, or an
 /// object's clip stack.
-fn holds_stack(graph: &Graph, node: NodeId, input: usize) -> bool {
+pub(crate) fn holds_stack(graph: &Graph, node: NodeId, input: usize) -> bool {
     if is_kind(graph, node, group_object::KIND.id) {
         return input == group_object::CONTENT.index();
     }

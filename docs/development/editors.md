@@ -44,23 +44,24 @@ built again only when the document changes (its revision):
   nests what lies under it: its children under a dotted line, a group's members under a plain
   one. An object in two collections shows in both, its rows selected together. A row's key
   mixes its parent row's with what it shows, so folds and the selection stay through edits.
-- **Layers mode** ([`rows/layers.rs`](../../apps/koebi/src/editors/outliner/rows/layers.rs)):
-  a view of the graph's stacks and nothing besides (ADR 0028). Each page, in the document's
-  order, holds the layers of its stack (the Merge linked into its content) top first, as they
-  enter the Merge's Layers input; a group holds its own stack's the same way. Parenting does
-  not structure this view, the stacks do. Under an object comes what it holds, top first as it
-  draws: its masks, in the order they apply, badged as masks (a rectangle with a hole); then
-  what it draws over itself: a group's stack, or what a path or an instance clips (its clip
-  stack), top first, badged as clipped (a frame with a quarter disk), as are the layers above
-  the first child of a group clipping to it; then what it draws itself (its linked data, its
-  paints). The badge lies between the row's preview and its label, in the label's color. A
-  node entering a stack that is no object shows as it is: a Merge as a stack of its own with
-  its layers under it, another node as a layer, named as the node is; a mask through another
-  node than an object's layer, as that node. A layer's row is keyed by the link it enters by
-  (a mask's, the link into what it masks), which a move keeps:
-  its fold and selection follow it between stacks. A node met again (linked twice into a
-  stack, held by two, or inside itself through a link kept invalid) shows its row each time,
-  what it holds only the first: the rows stay as many as the links.
+- **Layers mode** ([`rows/layers.rs`](../../apps/koebi/src/editors/outliner/rows/layers.rs)): a
+  view of the graph's stacks and nothing besides (ADR 0028). Each page, in the document's order,
+  holds the layers of its stack (the Merge linked into its content) top first, as they enter the
+  Merge's Layers input; a group holds its own stack's the same way. Parenting does not structure
+  this view, the stacks do. Under an object comes what it holds, top first as it draws: its
+  masks, in the order they apply, badged as masks (a rectangle with a hole); then what it draws
+  over itself: a group's stack, or what a path or an instance clips (its clip stack), top first,
+  badged as clipped (a frame with a quarter disk), as are the layers above the first child of a
+  group clipping to it; then what it draws itself (its linked data, its paints). An object whose
+  cluster is customized (ADR 0028, *Customized clusters*) carries a second badge, two nodes and
+  their link. Badges lie between the row's preview and its label, in the label's color. A node
+  entering a stack that is no object shows as it is: a Merge as a stack of its own with its
+  layers under it, another node as a layer, named as the node is; a mask through another node
+  than an object's layer, as that node. A layer's row is keyed by the link it enters by (a
+  mask's, the link into what it masks), which a move keeps: its fold and selection follow it
+  between stacks. A node met again (linked twice into a stack, held by two, or inside itself
+  through a link kept invalid) shows its row each time, what it holds only the first: the rows
+  stay as many as the links.
 - **Previews** (Layers mode): rows are taller (`outliner.layers.row-height`, about 2.4 rows),
   and those of objects and groups show what they draw instead of their icon, live, fitted to
   its bounds; a hidden object shows what it would draw. Only the rows in sight ask for theirs
@@ -102,31 +103,32 @@ built again only when the document changes (its revision):
   *Add Collection* inside it, *Rename*, *Icon Color ▸* (the tags, each folder in its color),
   *Delete* (what it holds moves up to its parent, as in Blender), *Delete Hierarchy* (the
   collections inside it go too, and the objects no collection outside holds). An object's:
-  *Select*, *Deselect*; *Cut*, *Copy*, *Paste*, *Duplicate*, *Delete*, run as their keys;
-  *Move to Collection ▸* (the collections depth first, indented, out of every other),
-  *Remove from Collections*, *New Collection from Selection* (inside the collection the row
-  lies in), *Unparent* (each keeping its place); a paint's or a mark's row opens its object's.
-  An instance's linked data: *Select Original*, *Select Linked* (the original and every
-  instance showing it), *Make Single* (the instance becomes a path object drawing its own
-  copy of what the original draws, keeping its name, place, parent, collections and blend;
-  every selected instance when it is one; only an instance showing its original as a linked
-  duplicate does). A page's: *Define Preview ▸ Whole Page*
-  (*Zone…* is drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The
-  project's and the empty space's: *Add Collection* at the top (dimmed while the rows list no
-  collections). A choice acts on the row right-clicked, and on the selected ones of its kind
-  when it is one of them. Each choice is one undo step, but an operation of the selection on an
-  object that is not selected: it selects the object alone first, a step of its own, as a
-  click would. A collection added is renamed at once, *Collection 1*, *Collection 2*… until a
-  name is typed. While another editor's gesture holds the session, every edit is dimmed. Each
-  kind of menu opens over the item it chose last, never over another kind's. In Layers mode,
-  an object's menu (and its paints' and marks') holds *Select*, *Deselect*, *Group*,
-  *Ungroup*, *Blend Mode ▸* (how it composites in its stack, its Merge entry; every selected
-  object when it is one, those blended so already left out of the step), *Release* (the
-  objects clipped or masking out, each back in the stack of what held it, just above it;
-  *Release Layers* in the history), *Clip to First Child* (checked as the group right-clicked
-  is, every selected group made the other way), *Rename*, *Duplicate*, *Delete*; a layer that
-  is no object's, *Rename*; pages and linked data open
-  their usual menus; the empty space opens none.
+  *Select*, *Deselect*; *Cut*, *Copy*, *Paste*, *Duplicate*, *Delete*, run as their keys; *Move
+  to Collection ▸* (the collections depth first, indented, out of every other), *Remove from
+  Collections*, *New Collection from Selection* (inside the collection the row lies in),
+  *Unparent* (each keeping its place); a paint's or a mark's row opens its object's. An
+  instance's linked data: *Select Original*, *Select Linked* (the original and every instance
+  showing it), *Make Single* (the instance becomes a path object drawing its own copy of what
+  the original draws, what it clips and its masks included, keeping its name, place, parent,
+  collections and blend; every selected instance when it is one; only an instance showing its
+  original as a linked duplicate does). A page's: *Define Preview ▸ Whole Page* (*Zone…* is
+  drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The project's and the
+  empty space's: *Add Collection* at the top (dimmed while the rows list no collections). A
+  choice acts on the row right-clicked, and on the selected ones of its kind when it is one of
+  them. Each choice is one undo step, but an operation of the selection on an object that is not
+  selected: it selects the object alone first, a step of its own, as a click would. A collection
+  added is renamed at once, *Collection 1*, *Collection 2*… until a name is typed. While another
+  editor's gesture holds the session, every edit is dimmed. Each kind of menu opens over the
+  item it chose last, never over another kind's. In Layers mode, an object's menu (and its
+  paints' and marks') holds *Select*, *Deselect*, *Group*, *Ungroup*, *Blend Mode ▸* (how it
+  composites in its stack, its Merge entry; every selected object when it is one, those blended
+  so already left out of the step), *Release* (the objects clipped or masking out, each back in
+  the stack of what held it, just above it; *Release Layers* in the history), *Clip to First
+  Child* (checked as the group right-clicked is, every selected group made the other way),
+  *Reset to Automatic* (the selected objects' customized clusters made canonical again,
+  `ops::reset_to_automatic`; off when none is customized), *Rename*, *Duplicate*, *Delete*; a
+  layer that is no object's, *Rename*; pages and linked data open their usual menus; the empty
+  space opens none.
 - **Keys** over an Outliner: Delete (X, Delete) deletes the selected objects and collections
   in one step, what a collection holds moving up to its parent; keypad . unfolds what holds the active
   object's row and centers it; keypad + and - unfold and fold every row.

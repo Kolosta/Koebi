@@ -158,6 +158,12 @@ pub(super) fn choose(
                 ops::release(document, &targets)
             });
         }
+        (Entry::Reset, None, On::Layer(object, _)) => {
+            let targets: Vec<NodeId> = objects(session, object).collect();
+            run(session, n_!("Reset to Automatic"), |document| {
+                ops::reset_to_automatic(document, &targets)
+            });
+        }
         (Entry::ClipToFirst, None, On::Layer(object, _)) => {
             // As the row right-clicked shows, made the other way for every group.
             let document = session.document();

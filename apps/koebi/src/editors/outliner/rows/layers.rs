@@ -118,6 +118,9 @@ impl Rows {
         if let Some(kind) = object_kind(doc, layer) {
             self.push_keyed(key, depth, Target::Object(layer), kind, Guide::Line, name);
             self.badge_last(badge);
+            if let Some(row) = self.list.last_mut() {
+                row.customized = ops::is_customized(doc, layer);
+            }
             if met.insert(layer) {
                 self.held(doc, layer, (depth + 1, kind), met);
                 self.parts(doc, layer, depth + 1, key);
