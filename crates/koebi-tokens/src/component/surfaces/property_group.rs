@@ -19,6 +19,10 @@ koebi_design::tokens! {
     /// Property group: share of the width the labels take, before the inputs.
     PROPERTY_GROUP_LABEL_WIDTH_RATIO = "property-group.label.width-ratio": Number = 0.35,
         range(0.0, 1.0);
+    /// Property group: the most of the width the labels take when they widen to fit their
+    /// measured texts; a longer label is cut.
+    PROPERTY_GROUP_LABEL_MAX_WIDTH_RATIO = "property-group.label.max-width-ratio": Number = 0.5,
+        range(0.0, 1.0);
     /// Property group: gap between a label and its input.
     PROPERTY_GROUP_COLUMN_GAP_DEFAULT = "property-group.column.gap.default": Dimension =
         px(8.0), range(0.0, 32.0);

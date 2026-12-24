@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: tabs in its top bar (Object; Paint for a path object), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Paint for a path object), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -248,6 +248,18 @@ menus. With no active object, it says so.
   other kind keeping its places ([`ops::order_paints`](../../crates/koebi-doc/src/ops.rs)).
   The eye at a row's end mutes the paint or paints it again
   ([ADR 0034](../adr/0034-muted-nodes.md)): a muted paint's row is struck through and dimmed.
+- **The chosen paint's panel**, below Fills and below Strokes, is titled by its kind and edits
+  its inputs ([`inputs.rs`](../../apps/koebi/src/editors/inputs.rs), laid out per kind in
+  [`settings.rs`](../../apps/koebi/src/editors/properties/settings.rs)): a fill's color,
+  opacity, fill rule and blend mode; a pattern fill's lattice, motif rotation and scale, clip
+  and anchor; an instanced fill's color, a grid's lattice or a scatter's density, jitters, seed
+  and rotation; a stroke's color, opacity, width and units, alignment, caps and joins. A detail
+  shows only for the choice it applies to (an aligned stroke's offset, a butt cap's tilt, a
+  taper's length, a miter's limit, a grid's or a scatter's distances or count), and a stroke's
+  lengths read in the view's pixels when it counts them. The labels' column widens to the
+  widest label of the kind's layout as the language writes it (`PropertyGroup::fit_label`, up
+  to `property-group.label.max-width-ratio`), so that it stays put as details show. A driven
+  input's field and label are dimmed; menus and pickers are kept per paint.
 - **Paint Order**, folded at first, lists every paint: a drag moves one among all of them, a
   stroke under a fill as well.
 

@@ -418,6 +418,136 @@ msgctxt "blend mode"
 msgid "Erase"
 msgstr ""
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "fill rule"
+msgid "Non-Zero"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "fill rule"
+msgid "Even-Odd"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Center"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Inside"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Outside"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Left"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke align"
+msgid "Right"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Butt"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Round"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Square"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke cap"
+msgid "Taper"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke join"
+msgid "Miter"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke join"
+msgid "Round"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke join"
+msgid "Bevel"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke units"
+msgid "Document"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "stroke units"
+msgid "View Pixels"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Bounds"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Outline"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Stroke Inner Edge"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern clip"
+msgid "Stroke Outer Edge"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern anchor"
+msgid "Object"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "pattern anchor"
+msgid "Document"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "instanced layout"
+msgid "Grid"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "instanced layout"
+msgid "Scatter"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "scatter mode"
+msgid "By Distance"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "scatter mode"
+msgid "By Count"
+msgstr ""
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr ""
@@ -641,22 +771,26 @@ msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 msgid "Pattern Fill"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 msgid "Instanced Fill"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
 msgstr ""
@@ -703,6 +837,7 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Blend Mode"
 msgstr ""
@@ -1004,6 +1139,7 @@ msgid "Location"
 msgstr ""
 
 #: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Rotation"
 msgstr ""
@@ -1089,18 +1225,6 @@ msgstr ""
 msgid "Compositing"
 msgstr ""
 
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Fills"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Strokes"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Paint Order"
-msgstr ""
-
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1111,6 +1235,7 @@ msgid "Visible"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/settings/customisation/components.rs
@@ -1131,6 +1256,18 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Shows or hides the paint, keeping it"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Fills"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Strokes"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Paint Order"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/paint.rs
@@ -1159,6 +1296,126 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Remove Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Color"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Fill Rule"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Spacing"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Phase"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Motif Rotation"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Motif Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Clip"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Anchor"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Layout"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Triangular"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Axis Angles"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Position Jitter"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Scatter"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Count"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Min Distance"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Max Distance"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Avoid Collisions"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Rotation Jitter"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Seed"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Units"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/gallery/typography.rs
+msgid "Width"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Align"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Offset"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Cap"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Cap Tilt"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Taper Length"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgctxt "stroke"
+msgid "Join"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Miter Limit"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs
@@ -1388,13 +1645,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "No stroke"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/paint.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/gallery/typography.rs
-msgid "Width"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
@@ -1934,10 +2184,6 @@ msgid "Stroke's Color"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Color"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Start Cap"
 msgstr ""
 
@@ -2075,15 +2321,7 @@ msgid "Position"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Units"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "% of Width"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Phase"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs

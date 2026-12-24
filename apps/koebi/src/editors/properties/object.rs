@@ -11,7 +11,6 @@
 //!   ([`ops::set_clip_to_first`]). What a link drives is dimmed: what shows is the link's.
 
 use koebi_core::Rect;
-use koebi_core::expr::MILLIMETER;
 use koebi_doc::{NodeId, kinds, ops};
 use koebi_geom::Transform;
 use koebi_i18n::{n_, tr, trc};
@@ -19,18 +18,12 @@ use koebi_ui::{
     BarMapping, Button, Checkbox, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId,
 };
 
+use super::LENGTHS;
 use super::group;
 use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::fields::Edits;
-use crate::editors::placement::{self, Editing, Lengths};
+use crate::editors::placement::{self, Editing};
 use crate::operations::object::origin::APPLY_SCALE;
-
-/// Lengths in millimetres, the document's unit, until the Document tab gives one.
-const LENGTHS: Lengths = Lengths {
-    unit: &MILLIMETER,
-    per_unit: 1.0,
-    decimals: 2,
-};
 
 /// The ids of the Transform panel's parts, under its own; the placement's fields and padlocks
 /// take theirs below these ([`placement::show`]).

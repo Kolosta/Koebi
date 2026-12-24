@@ -216,6 +216,13 @@ pub fn parent(graph: &Graph, object: NodeId) -> Option<NodeId> {
         .filter(|&source| placement(graph, source).is_some())
 }
 
+/// Whether a valid link drives `input`: evaluation reads the link, not the input's own value,
+/// which a property editor then leaves as it is. An invalid link (a cycle, a type that does not
+/// convert) drives nothing.
+pub fn is_driven(graph: &Graph, input: SocketRef) -> bool {
+    valid_source(graph, input).is_some()
+}
+
 /// The source of the valid link into `input`, and how its value goes through.
 fn valid_source(graph: &Graph, input: SocketRef) -> Option<(SocketRef, crate::Conversion)> {
     let statuses = graph.statuses();
@@ -230,8 +237,9 @@ fn valid_source(graph: &Graph, input: SocketRef) -> Option<(SocketRef, crate::Co
 
 /// The value `input` takes, as evaluation reads it where the graph alone decides it: through
 /// the valid link into it, else its own value. `None` when it is empty, or its link comes from
-/// what only evaluation gives (a geometry, a layer, a node group's output).
-fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
+/// what only evaluation gives (a geometry, a layer, a node group's output). What a property
+/// editor shows of an input a link drives.
+pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
     if let Some((from, conversion)) = valid_source(graph, input) {
         return conversion.apply(&output_value(graph, from)?);
     }

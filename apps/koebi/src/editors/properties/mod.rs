@@ -14,7 +14,8 @@
 //!   of its placement it copies of the source's, and *Make Single*. Then its *Compositing*: its
 //!   eye, its own opacity, its blend mode in its stack, and *Clip to First Child* for a group.
 //! - **The Paint tab** ([`paint`]) shows its *Fills*, its *Strokes* and their *Paint Order*:
-//!   rails to choose, add, remove, mute and reorder them.
+//!   rails to choose, add, remove, mute and reorder them. Below each rail, the panel of the
+//!   paint chosen in it ([`settings`]): its color, opacity, blend mode and what its kind has.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
 //!   gesture runs, they are dimmed, and so is what a link drives.
@@ -27,6 +28,7 @@ mod curve;
 mod instance;
 mod object;
 mod paint;
+mod settings;
 mod tabs;
 
 pub(crate) use tabs::Tab;
@@ -45,8 +47,9 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use super::fields::Edits;
+use super::inputs;
 use super::objects::ObjectKind;
-use super::placement::Editing;
+use super::placement::{Editing, Lengths};
 
 /// The owner of the gestures a Properties editor runs for `editor`: its fields' drags.
 pub(crate) fn owner(editor: EditorId) -> Owner {
@@ -87,7 +90,18 @@ mod ids {
     pub(super) const ORDER: u64 = 8;
     /// The tabs, in the top bar.
     pub(super) const TABS: u64 = 9;
+    /// The chosen fill's panel; its fields are under it.
+    pub(super) const FILL: u64 = 10;
+    /// The chosen stroke's panel; its fields are under it.
+    pub(super) const STROKE: u64 = 11;
 }
+
+/// Lengths in millimetres, the document's unit, until the Document tab gives one.
+const LENGTHS: Lengths = Lengths {
+    unit: &koebi_core::expr::MILLIMETER,
+    per_unit: 1.0,
+    decimals: 2,
+};
 
 /// A panel of a Properties editor: what its fold is saved by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,15 +116,19 @@ pub(crate) enum Panel {
     Compositing,
     /// The Paint tab's Fills.
     Fills,
+    /// The Paint tab's chosen fill.
+    Fill,
     /// The Paint tab's Strokes.
     Strokes,
+    /// The Paint tab's chosen stroke.
+    Stroke,
     /// The Paint tab's Paint Order.
     Order,
 }
 
 impl Panel {
     /// How many there are.
-    pub(crate) const COUNT: usize = 7;
+    pub(crate) const COUNT: usize = 9;
 
     /// Every panel, in the order the tabs show them.
     pub(crate) const ALL: [Self; Self::COUNT] = [
@@ -119,7 +137,9 @@ impl Panel {
         Self::Instance,
         Self::Compositing,
         Self::Fills,
+        Self::Fill,
         Self::Strokes,
+        Self::Stroke,
         Self::Order,
     ];
 
@@ -131,7 +151,9 @@ impl Panel {
             Self::Instance => "instance",
             Self::Compositing => "compositing",
             Self::Fills => "fills",
+            Self::Fill => "fill",
             Self::Strokes => "strokes",
+            Self::Stroke => "stroke",
             Self::Order => "order",
         }
     }
@@ -192,6 +214,7 @@ pub(crate) struct View {
     scrolls: [ScrollState; Tab::COUNT],
     heights: [f32; Tab::COUNT],
     rails: paint::Rails,
+    fields: [inputs::States; 2],
     spline: MenuState,
     blend: MenuState,
     edits: Edits,
@@ -206,6 +229,7 @@ impl Default for View {
             scrolls: [ScrollState::new(); Tab::COUNT],
             heights: [0.0; Tab::COUNT],
             rails: paint::Rails::default(),
+            fields: Default::default(),
             spline: MenuState::new(),
             blend: MenuState::new(),
             edits: Edits::default(),
@@ -363,10 +387,13 @@ pub(crate) fn show(
                 instance,
                 compositing,
                 fills,
+                fill,
                 strokes,
+                stroke,
                 order,
             ],
         rails,
+        fields,
         spline,
         blend,
         edits,
@@ -439,22 +466,17 @@ pub(crate) fn show(
                     );
                 }
                 Tab::Paint => {
-                    let panels = [
-                        (ids::FILLS, fills, tr("Fills"), paint::Rail::Fills),
-                        (ids::STROKES, strokes, tr("Strokes"), paint::Rail::Strokes),
-                        (ids::ORDER, order, tr("Paint Order"), paint::Rail::Order),
-                    ];
-                    for (part, state, title, rail) in panels {
-                        let id = id.with(part);
-                        stack.panel(ui, CollapsiblePanel::new(id, state, title), |ui, rect| {
-                            let drawn = paint::Drawn {
-                                style,
-                                items: &mut *items,
-                            };
-                            let at = (&mut *rails, rail, active.0);
-                            paint::rail(ui, (id, rect), &mut editing, drawn, at)
-                        });
-                    }
+                    let [fill_fields, stroke_fields] = fields;
+                    let tab = paint::Panels {
+                        kept: [
+                            (fills, Some((fill, fill_fields))),
+                            (strokes, Some((stroke, stroke_fields))),
+                            (order, None),
+                        ],
+                        rails,
+                        drawn: paint::Drawn { style, items },
+                    };
+                    tab.show(ui, (id, window), &mut stack, &mut editing, active.0);
                 }
             }
             // The same margin below the last panel as above the first.

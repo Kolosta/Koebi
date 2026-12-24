@@ -3,7 +3,9 @@
 //!
 //! A [`PropertyGroup`] lays rows out from the top of an area: each row's label is
 //! right-aligned in the first column (`property-group.label.width-ratio` of the width, 35 % by
-//! default) and its input fills the second. Rows of a sub-group follow each other closely
+//! default, widened to fit the widest of its measured labels with
+//! [`PropertyGroup::fit_label`], up to `property-group.label.max-width-ratio`) and its input
+//! fills the second. Rows of a sub-group follow each other closely
 //! (`property-group.row.gap`); sub-groups are apart (`property-group.gap.size`). A vector's
 //! label goes with its first component only: "Location X", then "Y" and "Z"
 //! ([`PropertyGroup::vector`]). The group draws labels; the caller shows the inputs in the
@@ -26,6 +28,8 @@ use crate::ui::Ui;
 pub struct PropertyGroupStyle {
     /// Share of the width the labels take.
     pub label_ratio: f32,
+    /// The most of the width the labels take when they widen to fit.
+    pub label_ratio_max: f32,
     /// Height of a row.
     pub row_height: f32,
     /// Gap between two rows of a sub-group.
@@ -48,6 +52,7 @@ impl PropertyGroupStyle {
         use component as c;
         Self {
             label_ratio: tokens.get(c::PROPERTY_GROUP_LABEL_WIDTH_RATIO),
+            label_ratio_max: tokens.get(c::PROPERTY_GROUP_LABEL_MAX_WIDTH_RATIO),
             row_height: tokens.get(c::PROPERTY_GROUP_ROW_HEIGHT_DEFAULT),
             row_gap: tokens.get(c::PROPERTY_GROUP_ROW_GAP_DEFAULT),
             group_gap: tokens.get(c::PROPERTY_GROUP_GAP_SIZE_DEFAULT),
@@ -75,6 +80,7 @@ pub struct PropertyGroup<'a> {
     new_group: bool,
     enabled: bool,
     label_ratio: f32,
+    label_ratio_max: f32,
     row_height: f32,
     row_gap: f32,
     group_gap: f32,
@@ -98,6 +104,7 @@ impl<'a> PropertyGroup<'a> {
             new_group: false,
             enabled: true,
             label_ratio: style.label_ratio,
+            label_ratio_max: style.label_ratio_max,
             row_height: style.row_height,
             row_gap: style.row_gap,
             group_gap: style.group_gap,
@@ -110,6 +117,28 @@ impl<'a> PropertyGroup<'a> {
     /// Resolves `prop` against the tokens.
     fn resolve<K: kind::Kind>(&self, prop: impl Into<Prop<K>>) -> K::Value {
         prop.into().resolve(self.tokens)
+    }
+
+    /// The width of the label made of `parts`, written one after the other in the labels'
+    /// font: what [`Self::fit_label`] makes room for. A vector's first row is labeled with its
+    /// label, a space and its first component's.
+    pub fn label_width(ui: &mut Ui<'_>, parts: &[&str]) -> f32 {
+        let font = &ui.styles().text.body;
+        parts.iter().map(|part| ui.text_width(part, font)).sum()
+    }
+
+    /// Widens the labels' column, never narrowing it, so that a label `width` wide
+    /// ([`Self::label_width`]) fits whole: give it the widest of the labels the group shows,
+    /// measured in the language shown. The column takes at most
+    /// `property-group.label.max-width-ratio` of the width, past which a label is cut.
+    #[must_use]
+    pub fn fit_label(mut self, width: f32) -> Self {
+        let total = self.area.width();
+        if total > 0.0 {
+            let needed = (width.max(0.0) + self.column_gap).ceil() / total;
+            self.label_ratio = self.label_ratio.max(needed.min(self.label_ratio_max));
+        }
+        self
     }
 
     /// Gives the labels `ratio` of the width (0 to 1) in place of the token's share.
@@ -406,6 +435,36 @@ mod tests {
         );
         assert_eq!(two.center().y, f32::midpoint(x.min.y, y.max.y));
         assert_eq!(two.max.x, 310.0);
+    }
+
+    #[test]
+    fn the_labels_column_widens_to_fit_a_measured_label_up_to_its_bound() {
+        let style = crate::test_styles().property_group;
+        let ((kept, fitted, bounded, measured), _) = frame(|ui| {
+            let kept = PropertyGroup::new(ui, area()).fit_label(1.0).row(ui, "A");
+            let fitted = PropertyGroup::new(ui, area()).fit_label(130.0).row(ui, "B");
+            let bounded = PropertyGroup::new(ui, area())
+                .fit_label(1000.0)
+                .row(ui, "C");
+            let measured = (
+                PropertyGroup::label_width(ui, &["Location", " ", "X"]),
+                PropertyGroup::label_width(ui, &["Location"])
+                    + PropertyGroup::label_width(ui, &[" ", "X"]),
+            );
+            (kept, fitted, bounded, measured)
+        });
+        // A short label keeps the token's share.
+        assert_eq!(kept.min.x, 10.0 + (300.0 * style.label_ratio).round());
+        // A longer one widens the column to its width and the gap after it.
+        assert_eq!(fitted.min.x, 10.0 + (130.0 + style.column_gap).ceil());
+        // Never past the bound.
+        assert_eq!(
+            bounded.min.x,
+            10.0 + (300.0 * style.label_ratio_max).round()
+        );
+        // A label's parts measure one after the other.
+        assert!(measured.0 > 0.0);
+        assert!((measured.0 - measured.1).abs() < 1e-3);
     }
 
     #[test]
