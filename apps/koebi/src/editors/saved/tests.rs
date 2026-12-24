@@ -396,7 +396,7 @@ fn broken_properties_lines_are_skipped_and_unknown_tabs_and_panels_passed_over()
 fn a_tab_of_no_known_name_shows_the_object_tab_keeping_the_folds() {
     let text = format!(
         "{HEADER}\narea 0 0 0 65536 65536\nstack 0 0 3\neditor 3 properties\n\
-         properties 3 modifiers -curve\n"
+         properties 3 sculpt -curve\n"
     );
     let (_, editors, skipped) = decode(&text).unwrap();
     assert_eq!(skipped, Vec::<String>::new());

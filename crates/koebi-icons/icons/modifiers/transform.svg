@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e3e3e3" stroke-width="2" stroke-linecap="square" stroke-linejoin="round">
+  <!-- Transform geometry: a shape, and the arrow that moves it. -->
+  <rect class="ds-secondary" stroke="#9c9c9c" x="3" y="11" width="10" height="10" rx="2"/>
+  <path class="ds-primary" d="M10 14L19 5M13 5H19V11"/>
+</svg>

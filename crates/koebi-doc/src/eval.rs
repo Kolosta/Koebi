@@ -40,20 +40,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use koebi_core::LinearRgba;
 use koebi_geom::{
-    Affine, Anchor, Cap, Contours, FillRule, Join, Path, Point, Rect, Spline, StrokeStyle, Subpath,
-    Transform, Vector,
+    Affine, Cap, Contours, FillRule, Join, Path, Point, Rect, StrokeStyle, Transform, Vector,
 };
 
 use crate::document::Document;
 use crate::graph::{KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
 use crate::instanced::InstancedRecipe;
 use crate::kinds::{
-    blend, coverage, document, ellipse, group_object, instance_object, layer_coverage, mask, merge,
-    page, path_data, path_object, polygon, rectangle, transform, transform_geometry,
+    blend, coverage, document, group_object, instance_object, layer_coverage, mask, merge, page,
+    path_object, transform,
 };
 use crate::transforms::{self, Placement};
 use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUnits, Value};
 
+mod geometry;
 mod paints;
 mod vignettes;
 
@@ -1052,49 +1052,8 @@ impl Evaluator {
             };
             return Out::Value(Value::Transform(local.to_affine()));
         }
-        if id == rectangle::KIND.id {
-            let size = vector(self, rectangle::SIZE.index(), Vector::new(100.0, 100.0));
-            let radius = float(self, rectangle::CORNER_RADIUS.index(), 0.0);
-            return Out::Geometry(Arc::new(rounded_rectangle(size, radius).contours()));
-        }
-        if id == ellipse::KIND.id {
-            let radii = vector(self, ellipse::RADII.index(), Vector::new(50.0, 50.0));
-            let exact = self
-                .value::<bool>(context, node, ellipse::EXACT.index())
-                .unwrap_or(false);
-            let path = if exact {
-                Path::exact_ellipse(Point::ORIGIN, radii)
-            } else {
-                Path::ellipse(Point::ORIGIN, radii)
-            };
-            return Out::Geometry(Arc::new(path.contours()));
-        }
-        if id == polygon::KIND.id {
-            let radius = float(self, polygon::RADIUS.index(), 50.0);
-            let sides = self
-                .value::<i64>(context, node, polygon::SIDES.index())
-                .unwrap_or(6);
-            let rotation = float(self, polygon::ROTATION.index(), 0.0);
-            let sides = usize::try_from(sides.clamp(3, 1024)).unwrap_or(3);
-            return Out::Geometry(Arc::new(
-                Path::polygon(Point::ORIGIN, radius, sides, rotation).contours(),
-            ));
-        }
-        if id == path_data::KIND.id {
-            return match &current.settings {
-                Settings::Path(path) => Out::Geometry(Arc::new(path.contours())),
-                _ => Out::Geometry(Arc::new(Contours::default())),
-            };
-        }
-        if id == transform_geometry::KIND.id {
-            let geometry = self.input(context, node, transform_geometry::GEOMETRY.index());
-            let affine = self
-                .value::<Affine>(context, node, transform_geometry::TRANSFORM.index())
-                .unwrap_or(Affine::IDENTITY);
-            return match geometry {
-                Out::Geometry(contours) => Out::Geometry(Arc::new(contours.transformed(affine))),
-                _ => Out::None,
-            };
+        if let Some(geometry) = self.geometry_value(context, node, id) {
+            return geometry;
         }
         if let Some(paint) = self.paint_value(context, node, id) {
             return Out::Paint(Arc::new(paint));
@@ -2033,62 +1992,6 @@ fn flatten(
     });
     seen.insert(key, id);
     id
-}
-
-/// A rectangle of `size` centered on the origin, its corners rounded by `radius` (quarter
-/// circles as cubics, as the editable ellipse's).
-fn rounded_rectangle(size: Vector, radius: f64) -> Path {
-    let (half_w, half_h) = (size.x.abs() * 0.5, size.y.abs() * 0.5);
-    let bounds = Rect::new(Point::new(-half_w, -half_h), Point::new(half_w, half_h));
-    let radius = radius.clamp(0.0, half_w.min(half_h));
-    if radius <= 0.0 {
-        return Path::rectangle(bounds);
-    }
-    // The handle of a quarter circle as a cubic.
-    let handle = radius * 0.552_284_749_830_793_4;
-    let corner = |x: f64, y: f64, handle_in: Vector, handle_out: Vector| Anchor {
-        handle_in: Some(handle_in),
-        handle_out: Some(handle_out),
-        ..Anchor::corner(Point::new(x, y))
-    };
-    let (left, right, top, bottom) = (-half_w, half_w, -half_h, half_h);
-    let anchors = vec![
-        corner(left + radius, top, Vector::new(-handle, 0.0), Vector::ZERO),
-        corner(right - radius, top, Vector::ZERO, Vector::new(handle, 0.0)),
-        corner(right, top + radius, Vector::new(0.0, -handle), Vector::ZERO),
-        corner(
-            right,
-            bottom - radius,
-            Vector::ZERO,
-            Vector::new(0.0, handle),
-        ),
-        corner(
-            right - radius,
-            bottom,
-            Vector::new(handle, 0.0),
-            Vector::ZERO,
-        ),
-        corner(
-            left + radius,
-            bottom,
-            Vector::ZERO,
-            Vector::new(-handle, 0.0),
-        ),
-        corner(
-            left,
-            bottom - radius,
-            Vector::new(0.0, handle),
-            Vector::ZERO,
-        ),
-        corner(left, top + radius, Vector::ZERO, Vector::new(0.0, -handle)),
-    ];
-    Path {
-        subpaths: vec![Subpath {
-            anchors,
-            closed: true,
-            spline: Spline::Bezier,
-        }],
-    }
 }
 
 /// A key for a stroke style and a tolerance: everything its outline depends on.

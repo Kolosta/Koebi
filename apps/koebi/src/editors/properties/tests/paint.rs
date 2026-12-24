@@ -10,7 +10,7 @@ use super::super::paint::{self, ids as paint_ids};
 use super::*;
 
 /// The id of the top bar's button of `tab`.
-fn tab(tab: Tab) -> WidgetId {
+pub(super) fn tab(tab: Tab) -> WidgetId {
     ID.with(ids::TABS).with(tab.index() as u64)
 }
 

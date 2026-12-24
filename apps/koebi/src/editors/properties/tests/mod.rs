@@ -1,8 +1,8 @@
 //! Tests of the Properties editor (#380): a [`Harness`] showing it in a window of its own,
 //! the Object tab's header, Transform and Compositing panels ([`object`]), its Curve panel
 //! ([`curve`]) and its Instance panel ([`instance`]), the tabs and the Paint tab's rails
-//! ([`paint`]) and the chosen paints' panels ([`settings`]), editing the document's active
-//! object in undo steps, with their images.
+//! ([`paint`]), the chosen paints' panels ([`settings`]) and the Modifiers tab
+//! ([`modifiers`]), editing the document's active object in undo steps, with their images.
 
 use std::time::Duration;
 
@@ -295,6 +295,7 @@ fn assert_golden(harness: &mut Harness, name: &str) {
 
 mod curve;
 mod instance;
+mod modifiers;
 mod object;
 mod paint;
 mod settings;

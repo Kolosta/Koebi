@@ -30,17 +30,15 @@ use koebi_geom::{Affine, Path};
 
 use super::copies::ids_in_order;
 use super::masks::drop_emptied;
+use super::modifiers::{self, MAX_CHAIN, is_modifier};
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, Settings, SocketRef, add, ellipse, fill,
     group_object, instance_object, instanced_fill, is_kind, keep_world, link, link_as, merge,
     path_data, path_object, pattern_fill, placement, polygon, rectangle, stroke, transaction,
-    transform_geometry, transforms,
+    transforms,
 };
 use crate::graph::{Graph, KindRef, Link, LinkStatus, Node};
 use crate::kinds::{layer_coverage, page};
-
-/// The most nodes a geometry chain is read through.
-const MAX_CHAIN: usize = 1024;
 
 /// How an object's cluster differs from its canonical form, with what [`reset_to_automatic`]
 /// does about it.
@@ -211,14 +209,10 @@ fn geometry(
         (ellipse::KIND.id, ellipse::GEOMETRY.index()),
         (polygon::KIND.id, polygon::GEOMETRY.index()),
     ];
-    const MODIFIER: (&str, usize) = (
-        transform_geometry::KIND.id,
-        transform_geometry::RESULT.index(),
-    );
     // A loop is closed by a link kept invalid. What the loop shares is the loop's: that link
     // is all the chain reports until it is dropped, or a copy of the chain would loop again.
     let modifier =
-        |link: &Link| link.from.index == MODIFIER.1 && is_kind(graph, link.from.node, MODIFIER.0);
+        |link: &Link| link.from.index == modifiers::RESULT && is_modifier(graph, link.from.node);
     let mut on = input;
     for _ in 0..MAX_CHAIN {
         let Some(link) = first_into(graph, on) else {
@@ -230,7 +224,7 @@ fn geometry(
         if !modifier(link) {
             break;
         }
-        on = SocketRef::new(link.from.node, transform_geometry::GEOMETRY.index());
+        on = SocketRef::new(link.from.node, modifiers::GEOMETRY);
     }
     // No loop, then: the bound is a guard.
     let mut shared = false;
@@ -259,7 +253,7 @@ fn geometry(
         if source {
             return ControlFlow::Continue(());
         }
-        input = SocketRef::new(node, transform_geometry::GEOMETRY.index());
+        input = SocketRef::new(node, modifiers::GEOMETRY);
     }
     ControlFlow::Continue(())
 }

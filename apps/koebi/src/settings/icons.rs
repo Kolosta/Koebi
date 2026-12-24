@@ -5,7 +5,7 @@
 
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::{DesignSystem, TokenId};
-use koebi_i18n::{fill, tr};
+use koebi_i18n::{fill, tr, trc};
 use koebi_icons::{IconId, Role};
 use koebi_render::{ICON_ZONES, IconColors, IconPrimitive, RectPrimitive};
 use koebi_tokens::{component, primitive, semantic};
@@ -100,6 +100,7 @@ fn category_title(category: &str) -> &str {
         "interface" => tr("Interface"),
         "marks" => tr("Line Marks"),
         "modes" => tr("Modes"),
+        "modifiers" => trc("geometry", "Modifiers"),
         "navigation" => tr("Navigation"),
         "objects" => tr("Objects"),
         "orientation" => tr("Transform Orientation"),

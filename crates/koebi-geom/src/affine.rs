@@ -224,6 +224,30 @@ pub struct Decomposed {
     pub skew: f64,
 }
 
+impl Decomposed {
+    /// The transform this is made of, its skew included: [`Affine::decompose`] undone.
+    #[must_use]
+    pub fn to_affine(self) -> Affine {
+        let Transform {
+            location,
+            rotation,
+            scale,
+        } = self.transform;
+        let (sin, cos) = rotation.sin_cos();
+        // The second axis, in the frame of the turned first one: along it by the skew, across
+        // it by the second scale.
+        let (along, across) = (self.skew * scale.x, scale.y);
+        Affine::new([
+            cos * scale.x,
+            sin * scale.x,
+            cos * along - sin * across,
+            sin * along + cos * across,
+            location.x,
+            location.y,
+        ])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,6 +343,17 @@ mod tests {
             placement.to_affine(),
             1e-12
         ));
+    }
+
+    #[test]
+    fn a_decomposed_transform_makes_itself_again_skew_included() {
+        let sheared = Affine::translate(Vector::new(4.0, -3.0))
+            * Affine::scale(2.0, 1.0)
+            * Affine::rotate(0.6)
+            * Affine::scale(1.0, -0.5);
+        let found = sheared.decompose();
+        assert!(found.skew.abs() > 0.1, "{found:?}");
+        assert!(close(found.to_affine(), sheared, 1e-12));
     }
 
     #[test]

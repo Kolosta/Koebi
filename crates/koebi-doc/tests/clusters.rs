@@ -4,7 +4,7 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{
-    blend, coverage, fill, group_object, instance_object, merge, path_object, transform,
+    blend, boolean, coverage, fill, group_object, instance_object, merge, path_object, transform,
     transform_geometry,
 };
 use koebi_doc::ops::{self, Deviation, OpError, Shape, StackPlace};
@@ -537,22 +537,33 @@ fn a_loop_through_a_shared_node_keeps_the_same_link_invalid() {
     let rectangle = from_of(&doc, into(&doc, object, geometry));
     cut(&mut doc, object, geometry);
     cut(&mut doc, other, geometry);
-    let modifier = doc.add_node(transform_geometry::KIND).expect("a modifier");
+    let modifier = doc.add_node(boolean::KIND).expect("a modifier");
     doc.link(
         rectangle,
-        SocketRef::new(modifier, transform_geometry::GEOMETRY.index()),
+        SocketRef::new(modifier, boolean::GEOMETRY.index()),
     )
     .expect("linked");
-    let result = SocketRef::new(modifier, transform_geometry::RESULT.index());
+    let result = SocketRef::new(modifier, boolean::RESULT.index());
     doc.link(result, SocketRef::new(object, geometry))
         .expect("linked");
     doc.link(result, SocketRef::new(other, geometry))
         .expect("linked");
-    // The object's world transforms its own geometry: a loop, this link kept invalid.
-    let closing = doc
+    // The object's world transform drives its own geometry: read in its space, no loop.
+    let space = doc
         .link(
             SocketRef::new(object, path_object::WORLD.index()),
-            SocketRef::new(modifier, transform_geometry::TRANSFORM.index()),
+            SocketRef::new(modifier, boolean::SPACE.index()),
+        )
+        .expect("linked");
+    assert!(matches!(
+        doc.graph().status(space),
+        Some(koebi_doc::LinkStatus::Valid(_))
+    ));
+    // Its geometry cut by itself: a loop, this link kept invalid.
+    let closing = doc
+        .link(
+            SocketRef::new(object, path_object::WORLD_GEOMETRY.index()),
+            SocketRef::new(modifier, boolean::OPERAND.index()),
         )
         .expect("linked");
     assert!(matches!(

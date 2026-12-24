@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 10] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 11] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -69,6 +69,11 @@ const ENUMS: [(EnumKind, &str, &[&str]); 10] = [
         EnumKind::ScatterMode,
         "scatter-mode",
         &["distance", "count"],
+    ),
+    (
+        EnumKind::BooleanOp,
+        "boolean-op",
+        &["union", "intersect", "subtract", "xor"],
     ),
 ];
 
@@ -194,6 +199,10 @@ mod tests {
             (EnumKind::PatternAnchor, PatternAnchor::ALL.len()),
             (EnumKind::InstancedLayout, InstancedLayout::ALL.len()),
             (EnumKind::ScatterMode, ScatterMode::ALL.len()),
+            (
+                EnumKind::BooleanOp,
+                <koebi_geom::BooleanOp as SocketEnum>::ALL.len(),
+            ),
         ];
         for (kind, count) in counts {
             let (_, _, variants) = ENUMS.iter().find(|(known, _, _)| *known == kind).unwrap();

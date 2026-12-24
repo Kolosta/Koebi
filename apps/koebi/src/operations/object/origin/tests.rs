@@ -1,4 +1,4 @@
-use koebi_doc::kinds::{float, stroke};
+use koebi_doc::kinds::{boolean, float, offset, stroke};
 use koebi_doc::ops::Shape;
 use koebi_doc::{Document, Selection, SocketRef, Value, transforms};
 use koebi_geom::{Point, Vector};
@@ -118,7 +118,8 @@ fn what_could_not_follow_is_said_and_a_selection_left_whole_is_warned_of() {
         })
         .unwrap();
     select(&mut session, &[a]);
-    let shared = "1 object was left as it was: instances or patterns show it, and would change.";
+    let shared = "1 object was left as it was: other objects show it, through instances, \
+        patterns or their geometry, and would change.";
     assert_eq!(
         run(APPLY_SCALE.id, &mut session),
         Some(Outcome::Refused(shared.to_owned()))
@@ -141,7 +142,7 @@ fn what_could_not_follow_is_said_and_a_selection_left_whole_is_warned_of() {
         })
         .unwrap();
     select(&mut session, &[b]);
-    let driven = "1 object was left as it was: links drive its transform.";
+    let driven = "1 object was left as it was: links drive its transform or its modifiers.";
     assert_eq!(
         run(APPLY_ROTATION.id, &mut session),
         Some(Outcome::Refused(driven.to_owned()))
@@ -166,4 +167,28 @@ fn only_object_mode_with_a_shape_or_a_group_selected_sets_origins() {
         .copy;
     select(&mut session, &[instance]);
     assert!(!find(APPLY_ALL.id).unwrap().poll(&session));
+}
+
+#[test]
+fn an_offset_applied_under_a_stretch_is_told() {
+    // Baked at the source of a chain the Boolean reads in the object's space, the Offset takes
+    // the mean scale: no distance grows the stretched square as the stretch of the grown one.
+    let (mut document, page) = ops::new_document().unwrap();
+    let host = square(&mut document, page.stack, (20.0, 20.0));
+    let cutter = square(&mut document, page.stack, (25.0, 20.0));
+    ops::add_modifier(&mut document, host, offset::KIND).unwrap();
+    let cut = ops::add_modifier(&mut document, host, boolean::KIND).unwrap();
+    ops::set_operand(&mut document, cut, Some(cutter)).unwrap();
+    let stretch = Value::Vector(Vector::new(2.0, 1.0));
+    ops::set_property(&mut document, host, path_object::SCALE.index(), stretch).unwrap();
+    document.reset_history();
+    let mut session = Session::new(document);
+    select(&mut session, &[host]);
+    let told = "1 object's offsets changed: no distance grows a stretched or skewed shape alike.";
+    assert_eq!(
+        run(APPLY_SCALE.id, &mut session),
+        Some(Outcome::Done(Some(told.to_owned())))
+    );
+    let local = transforms::local(session.document().graph(), host).unwrap();
+    assert_eq!(local.scale, Vector::new(1.0, 1.0));
 }
