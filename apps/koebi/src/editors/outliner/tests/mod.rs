@@ -209,6 +209,8 @@ struct Harness {
     session: Session,
     /// The document's generation, as the window counts documents.
     generation: u64,
+    /// When the document was made, as its file says.
+    made: u64,
     view: View,
     design: DesignSystem,
     styles: Styles,
@@ -248,6 +250,7 @@ impl Harness {
         let mut harness = Self {
             session: Session::new(document),
             generation: 0,
+            made: 1,
             view: View::default(),
             styles: Styles::resolve(&design),
             design,
@@ -309,6 +312,7 @@ impl Harness {
             let shown = Shown {
                 editor: editor(),
                 generation: self.generation,
+                created: self.made,
                 session: &mut self.session,
                 design: &self.design,
                 pages: self.pages.as_deref(),

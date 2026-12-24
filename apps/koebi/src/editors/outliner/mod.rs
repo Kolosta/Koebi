@@ -36,7 +36,9 @@
 //!   Numpad . shows the active object's row in the middle, fold and unfold all, and the list's
 //!   own (arrows, Ctrl+A).
 //!
-//! Each Outliner keeps its own mode, folds, scroll position, search, filter and sync ([`View`]).
+//! Each Outliner keeps its own mode, folds, scroll position, search, filter and sync ([`View`]);
+//! the workspace saves them but the scroll position, the folds for the document they are of
+//! ([`folds`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
@@ -45,6 +47,7 @@ mod drag;
 mod edit;
 mod ends;
 pub(crate) mod filter;
+pub(crate) mod folds;
 mod look;
 mod menu;
 pub(crate) mod mode;
@@ -67,6 +70,7 @@ use koebi_workspace::EditorId;
 
 use ends::{ENDS, Ends};
 use filter::{Filter, Listing, State};
+use folds::{Folds, Met};
 use look::{Style, icon_of};
 use mode::Mode;
 use rows::{Layout, Rows};
@@ -153,7 +157,17 @@ pub(crate) struct View {
     layers: ListState,
     /// The rows of objects holding others each of those lists has met, by [`Layout::index`]:
     /// they start folded.
-    met: [edit::Met; 3],
+    met: [Met; 3],
+    /// When the document shown was made, `0` for one never saved: what saved folds are of.
+    created: u64,
+    /// The folds the workspace saved of each list, by [`Layout::index`], waiting for the
+    /// document they are of.
+    restored: [Option<Folds>; 3],
+    /// Advanced whenever the workspace gives folds back.
+    restorations: u64,
+    /// Advanced whenever another document generation makes the lists anew: their revisions
+    /// start again then.
+    resets: u64,
     /// The list while a search is typed, nothing folded at first.
     found: ListState,
     rows: Rows,
@@ -281,6 +295,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) editor: EditorId,
     /// The document's generation: another document shows anew.
     pub(crate) generation: u64,
+    /// When the document was made, `0` for one never saved: what its saved folds are of.
+    pub(crate) created: u64,
     /// The session of the document shown, edited by the Outliner.
     pub(crate) session: &'a mut Session,
     /// The design system, for the Outliner's own colors.
@@ -323,6 +339,7 @@ pub(crate) fn show(
     let Shown {
         editor,
         generation,
+        created,
         session,
         design,
         pages,
@@ -330,7 +347,15 @@ pub(crate) fn show(
         previews,
     } = shown;
     let style = Style::resolve(design);
-    refresh(view, session.document(), generation, pages);
+    refresh(
+        view,
+        session.document(),
+        Built {
+            generation,
+            created,
+        },
+        pages,
+    );
     if let Some(added) = view.menu.added.take() {
         edit::rename_added(view, added);
     }
@@ -429,21 +454,38 @@ pub(crate) fn show(
     chosen
 }
 
-/// Builds the rows again when the document's outline, the mode or the filter's collections changed,
-/// works out their marks again when anything else did, lists them again when what the filter,
-/// the search or `pages` keep changed, and follows the session's selection when it changed:
-/// what the rows listed hold, by kind, is counted again then.
-fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<&[NodeId]>) {
-    // Another document: what this one folded or scrolled means nothing there (its ids start
-    // again, and so would its rows' keys).
+/// Which document an Outliner's rows are built for.
+#[derive(Clone, Copy, Debug)]
+struct Built {
+    /// Its generation: another document, or the same opened again, shows anew.
+    generation: u64,
+    /// When it was made, `0` for one never saved: what saved folds are of.
+    created: u64,
+}
+
+/// Builds the rows again when `document` ([`Built`]), its outline, the mode or the filter's
+/// collections changed, works out their marks again when anything else did, lists them again
+/// when what the filter, the search or `pages` keep changed, and follows the session's
+/// selection when it changed: what the rows listed hold, by kind, is counted again then.
+fn refresh(view: &mut View, document: &Document, of: Built, pages: Option<&[NodeId]>) {
+    let Built {
+        generation,
+        created,
+    } = of;
+    // Another generation: what was folded or scrolled is made anew (another document's ids
+    // start again, and so would its rows' keys). The folds wait as saved ones do: they apply
+    // again where the same document builds a list, and another document saved drops them.
     if view.built.is_some_and(|(shown, ..)| shown != generation) {
+        view.restored = Layout::ALL.map(|layout| view.folds(layout));
         view.list = ListState::new();
         view.flat = ListState::new();
         view.layers = ListState::new();
         view.found = ListState::new();
         view.met = Default::default();
+        view.resets += 1;
         view.menu.close();
     }
+    view.created = created;
     let layout = view.layout();
     let built = (generation, document.outline_revision(), layout);
     if view.built != Some(built) {
@@ -462,6 +504,7 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
             found,
             rows,
             met,
+            restored,
             ..
         } = &mut *view;
         let list = match layout {
@@ -470,7 +513,20 @@ fn refresh(view: &mut View, document: &Document, generation: u64, pages: Option<
             Layout::Layers => layers,
         };
         list.retain(|key| rows.of(key).is_some());
-        met[layout.index()].fold_new(list, rows);
+        // Saved folds apply once, where their document first builds this list; another
+        // document saved drops them, one never saved lets them wait.
+        let index = layout.index();
+        let saved = if created == 0 {
+            None
+        } else {
+            restored[index]
+                .take()
+                .filter(|folds| folds.created == created)
+        };
+        match saved {
+            Some(folds) => met[index].restore(list, rows, &folds),
+            None => met[index].fold_new(list, rows),
+        }
         found.retain(|key| rows.of(key).is_some());
         view.synced = None;
     } else if view.styled != Some(document.revision()) {

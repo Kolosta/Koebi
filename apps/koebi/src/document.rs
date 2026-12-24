@@ -313,6 +313,12 @@ impl DocumentState {
         self.generation
     }
 
+    /// When the document was made, in seconds since the Unix epoch, as its file says: what tells
+    /// it apart from others (the Outliner's saved folds are of it). `0` until its first save.
+    pub(crate) fn created(&self) -> u64 {
+        self.meta.created
+    }
+
     /// The programs of the document's pages, in its order: evaluated again when the document
     /// changed, the same ones otherwise.
     #[cfg(test)]

@@ -115,3 +115,30 @@ fn folds_open_along_the_curve_of_their_token() {
     // Linear: a quarter of the time, a quarter of the way.
     assert!((row_of(&state, 3).openness - 0.25).abs() < 1e-3);
 }
+
+/// What saves the folds compares their revision alone: it moves with every change of them and
+/// only then.
+#[test]
+fn the_fold_revision_moves_with_the_folds_alone() {
+    let mut state = ListState::new();
+    let items = items();
+    let start = state.fold_revision();
+    state.set_folded(3, false);
+    assert_eq!(state.fold_revision(), start, "nothing changed");
+    state.set_folded(3, true);
+    let folded = state.fold_revision();
+    assert_ne!(folded, start);
+    assert_eq!(state.folded().collect::<Vec<_>>(), [3]);
+    state.set_folded(3, true);
+    assert_eq!(state.fold_revision(), folded, "already folded");
+    // Selecting and keeping every row leave it.
+    state.retain(|_| true);
+    assert_eq!(state.fold_revision(), folded);
+    // An animated fold and a folded row forgotten move it.
+    state.fold_subtree(&items, 0, true);
+    let animated = state.fold_revision();
+    assert_ne!(animated, folded);
+    state.retain(|id| id != 1);
+    assert_ne!(state.fold_revision(), animated);
+    assert!(!state.is_folded(1));
+}
