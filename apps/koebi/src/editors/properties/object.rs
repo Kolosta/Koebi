@@ -2,8 +2,8 @@
 //! Compositing panels.
 //!
 //! - **Transform**: its location, rotation and scale with their padlocks, as a Viewport's Item
-//!   tab shows them ([`placement`]), in millimetres; then *Apply Scale*, the operation Ctrl+A
-//!   runs, which bakes the selected objects' scales into what they hold.
+//!   tab shows them ([`placement`]), in millimetres; then *Apply Scale*, the operation of the
+//!   Apply menu (Ctrl+A) that bakes the selected objects' scales into what they hold.
 //! - **Compositing**, its toggles across the panel and its values in the columns: its eye
 //!   ([`ops::set_visible`]); its own opacity, which what it draws, clips and masks takes before
 //!   its stack blends it ([`ops::set_opacity`]); its blend mode in its stack
@@ -89,7 +89,7 @@ pub(super) fn compositing(
     let visibility = ops::visibility(document, object);
     let opacity = ops::opacity(document, object);
     let entry = ops::entry_of(document, object);
-    let group = ops::type_of(document, object) == Some(kinds::group_object::KIND.id);
+    let is_group = ops::type_of(document, object) == Some(kinds::group_object::KIND.id);
     let clips = ops::clips_to_first(document, object);
     // The eye.
     if let Some(visibility) = visibility {
@@ -147,7 +147,7 @@ pub(super) fn compositing(
         });
     }
     // A group's first child clipping the others.
-    if group {
+    if is_group {
         let mut clip = clips;
         rows.start_group();
         Checkbox::new(id.with(ids::CLIP), &mut clip)

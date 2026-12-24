@@ -15,6 +15,7 @@
 use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops, transforms};
 
 use super::{Guide, Kind, MAX_DEPTH, Rows, Target, by_name, identity, kind_of, mix};
+use crate::editors::objects::ObjectKind;
 
 impl Rows {
     /// The rows of Collections mode, with `doc`'s `collections` or without them.
@@ -124,7 +125,7 @@ impl Rows {
             return;
         };
         let kind = kind_of(doc, object);
-        let guide = if kind == Kind::Group {
+        let guide = if kind == Kind::Object(ObjectKind::Group) {
             Guide::Line
         } else {
             Guide::Dotted

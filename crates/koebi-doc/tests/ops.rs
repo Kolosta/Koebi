@@ -1614,6 +1614,12 @@ fn an_object_s_own_opacity_is_one_step_apart_from_its_entry_s() {
     assert_eq!(doc.undo_labels().count(), steps);
     ops::set_opacity(&mut doc, shape, 1.5).unwrap();
     assert_eq!(doc.undo_labels().count(), steps);
+    // No number is no opacity.
+    assert_eq!(
+        ops::set_opacity(&mut doc, shape, f64::NAN),
+        Err(OpError::Degenerate)
+    );
+    assert_eq!(ops::opacity(&doc, shape), Some(opaque));
     ops::set_opacity(&mut doc, shape, 0.25).unwrap();
     assert_eq!(doc.undo_labels().last(), Some("Opacity"));
     assert_eq!(ops::opacity(&doc, shape).map(|o| o.value), Some(0.25));

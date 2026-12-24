@@ -3,14 +3,16 @@
 //! Each editor keeps a state for every kind it has shown: switching its type and back finds
 //! it as it was. The gallery shows the component sheet; the [`viewport`] shows the document,
 //! drawn by the canvas, on a camera that pans and zooms without limit; the [`outliner`] shows
-//! it as a tree of rows and edits it; the other kinds are templates: [`info`] (on the list and
-//! tree view), [`timeline`] (scrolling both ways) and [`properties`] (the components in real
-//! use, editing the document's object).
+//! it as a tree of rows and edits it; [`properties`] edits its active object in panels; the
+//! other kinds are templates: [`info`] (on the list and tree view) and [`timeline`] (scrolling
+//! both ways). What several editors share lies beside them: the [`fields`] that edit in undo
+//! steps, the [`placement`]'s fields and what an object's kind shows ([`objects`]).
 
 mod blend_modes;
 pub(crate) mod fields;
 pub(crate) mod info;
 mod mark_shapes;
+pub(crate) mod objects;
 pub(crate) mod outliner;
 pub(crate) mod placement;
 pub(crate) mod properties;

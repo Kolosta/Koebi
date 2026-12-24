@@ -439,6 +439,7 @@ msgid "Circle"
 msgstr "円"
 
 #: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/tools/shape.rs
@@ -479,6 +480,30 @@ msgstr "ギャラリー"
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
 msgstr "プロパティ"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr "グループ化"
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Instance"
+msgstr "インスタンス"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Ellipse"
+msgstr "楕円"
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Polygon"
+msgstr "多角形"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/context.rs
+msgid "Path"
+msgstr "パス"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 #: apps/koebi/src/settings/icons.rs
@@ -975,20 +1000,6 @@ msgid "Rotation"
 msgstr "回転"
 
 #: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr "グループ化"
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Instance"
-msgstr "インスタンス"
-
-#: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/editors/viewport/context.rs
-msgid "Path"
-msgstr "パス"
-
-#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
 msgstr "アクティブなオブジェクトがありません"
@@ -1089,11 +1100,6 @@ msgid ""
 "Opens the Add menu where the pointer is: shapes and curves, "
 "added at the 2D cursor."
 msgstr "ポインターの位置に追加メニューを開きます：図形とカーブを2Dカーソルに追加します。"
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/shape.rs
-msgid "Ellipse"
-msgstr "楕円"
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs

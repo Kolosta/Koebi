@@ -18,12 +18,11 @@
 
 use core::cmp::Ordering;
 
-use koebi_doc::kinds::{
-    ellipse, group_object, instance_object, instanced_fill, pattern_fill, polygon, rectangle,
-    stroke,
-};
+use koebi_doc::kinds::{instanced_fill, pattern_fill, stroke};
 use koebi_doc::session::MarkRef;
 use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops};
+
+use crate::editors::objects::ObjectKind;
 
 mod collections;
 mod layers;
@@ -134,18 +133,8 @@ pub(crate) enum Kind {
     Project,
     /// A collection, with its color tag.
     Collection(ColorTag),
-    /// A group object.
-    Group,
-    /// An instance object.
-    Instance,
-    /// A path object made by a rectangle.
-    Rectangle,
-    /// A path object made by an ellipse.
-    Ellipse,
-    /// A path object made by a polygon.
-    Polygon,
-    /// A path object of its own points.
-    Path,
+    /// An object, of its kind.
+    Object(ObjectKind),
     /// A page.
     Page,
     /// A solid fill.
@@ -483,19 +472,12 @@ pub(crate) fn by_name(doc: &Document, a: NodeId, b: NodeId) -> Ordering {
 
 /// The icon of `object`: by what makes its geometry, or its own kind.
 fn kind_of(doc: &Document, object: NodeId) -> Kind {
-    object_kind(doc, object).unwrap_or(Kind::Path)
+    Kind::Object(ObjectKind::of(doc, object).unwrap_or(ObjectKind::Path))
 }
 
 /// The icon of `node` when it is an object ([`kind_of`]), `None` when it is not.
 fn object_kind(doc: &Document, node: NodeId) -> Option<Kind> {
-    Some(match ops::type_of(doc, node)? {
-        id if id == group_object::KIND.id => Kind::Group,
-        id if id == instance_object::KIND.id => Kind::Instance,
-        id if id == rectangle::KIND.id => Kind::Rectangle,
-        id if id == ellipse::KIND.id => Kind::Ellipse,
-        id if id == polygon::KIND.id => Kind::Polygon,
-        _ => Kind::Path,
-    })
+    ObjectKind::of(doc, node).map(Kind::Object)
 }
 
 /// The icon of `paint`, by its kind.

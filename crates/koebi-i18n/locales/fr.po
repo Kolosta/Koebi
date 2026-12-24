@@ -452,6 +452,7 @@ msgid "Circle"
 msgstr "Cercle"
 
 #: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/tools/shape.rs
@@ -492,6 +493,30 @@ msgstr "Galerie"
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
 msgstr "Propriétés"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr "Grouper"
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Instance"
+msgstr "Instance"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Ellipse"
+msgstr "Ellipse"
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Polygon"
+msgstr "Polygone"
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/context.rs
+msgid "Path"
+msgstr "Chemin"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 #: apps/koebi/src/settings/icons.rs
@@ -998,20 +1023,6 @@ msgid "Rotation"
 msgstr "Rotation"
 
 #: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr "Grouper"
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Instance"
-msgstr "Instance"
-
-#: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/editors/viewport/context.rs
-msgid "Path"
-msgstr "Chemin"
-
-#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
 msgstr "Aucun objet actif"
@@ -1114,11 +1125,6 @@ msgid ""
 msgstr ""
 "Ouvre le menu Ajouter sous le pointeur : des formes et des courbes, "
 "ajoutées au curseur 2D."
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/shape.rs
-msgid "Ellipse"
-msgstr "Ellipse"
 
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs

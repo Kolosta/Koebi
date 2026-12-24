@@ -26,6 +26,7 @@ use std::collections::BTreeSet;
 use koebi_doc::{Document, LinkId, NodeId, ops};
 
 use super::{Badge, Guide, Kind, MAX_DEPTH, Rows, Target, identity, mix, object_kind};
+use crate::editors::objects::ObjectKind;
 
 /// The key of the row of what enters by `link`: a layer of a stack, a holder's content, a
 /// mask.
@@ -150,7 +151,7 @@ impl Rows {
             let mask = ops::mask_object(doc, coverage).unwrap_or(coverage);
             self.layer(doc, (link, mask), (depth, Some(Badge::Mask)), met);
         }
-        if kind == Kind::Group {
+        if kind == Kind::Object(ObjectKind::Group) {
             self.drawn(doc, object, depth, met);
         } else if let Some(stack) = ops::clip_stack(doc, object) {
             self.stack(doc, stack, (depth, Clipping::All), met);

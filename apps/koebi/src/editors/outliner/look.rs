@@ -72,12 +72,7 @@ pub(super) fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option
     match kind {
         Kind::Project => (koebi_icons::objects::DOCUMENT, None),
         Kind::Collection(tag) => (koebi_icons::objects::FOLDER, style.tag(tag)),
-        Kind::Group => (koebi_icons::objects::SHAPE_CATEGORY, None),
-        Kind::Instance => (koebi_icons::actions::NEW_INSTANCE, None),
-        Kind::Rectangle => (koebi_icons::shapes::RECTANGLE, None),
-        Kind::Ellipse => (koebi_icons::shapes::ELLIPSE, None),
-        Kind::Polygon => (koebi_icons::shapes::TRIANGLE, None),
-        Kind::Path => (koebi_icons::curves::BEZIER, None),
+        Kind::Object(object) => (object.icon(), None),
         Kind::Page => (koebi_icons::objects::FRAME_FILLED, None),
         Kind::Fill => (koebi_icons::tools::COLORIZE, None),
         Kind::PatternFill => (koebi_icons::view::TEXTURE, None),

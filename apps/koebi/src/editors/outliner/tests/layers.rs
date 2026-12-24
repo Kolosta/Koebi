@@ -14,6 +14,7 @@ use super::super::rows::Kind;
 use super::filter::{bar_part, listed_in};
 use super::parts::holders;
 use super::*;
+use crate::editors::objects::ObjectKind;
 
 impl Harness {
     /// The same Outliner in Layers mode.
@@ -126,7 +127,7 @@ fn nodes_that_are_no_objects_show_as_the_layers_they_are_and_loops_stop_at_once(
     let kind = |target| rows.of(key(&rows, target)).unwrap().kind;
     assert_eq!(kind(Target::Layer(inner)), Kind::Stack);
     assert_eq!(kind(Target::Layer(mix)), Kind::Layer);
-    assert_eq!(kind(Target::Object(a)), Kind::Rectangle);
+    assert_eq!(kind(Target::Object(a)), Kind::Object(ObjectKind::Rectangle));
     // B lies in the Merge's stack: a drop beside it goes there.
     let row = rows.of(key(&rows, Target::Object(b))).unwrap();
     assert_eq!(rows.at(row.container).unwrap().target, Target::Layer(inner));

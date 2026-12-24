@@ -440,6 +440,7 @@ msgid "Circle"
 msgstr ""
 
 #: apps/koebi/src/editors/mark_shapes.rs
+#: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/header/line_mark.rs
 #: apps/koebi/src/tools/shape.rs
@@ -479,6 +480,30 @@ msgstr ""
 
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
+msgstr ""
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Group"
+msgstr ""
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Instance"
+msgstr ""
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/tools/shape.rs
+msgid "Ellipse"
+msgstr ""
+
+#: apps/koebi/src/editors/objects.rs
+msgid "Polygon"
+msgstr ""
+
+#: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/viewport/context.rs
+msgid "Path"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
@@ -976,20 +1001,6 @@ msgid "Rotation"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Group"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/mod.rs
-msgid "Instance"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/editors/viewport/context.rs
-msgid "Path"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs
 msgid "No active object"
 msgstr ""
@@ -1089,11 +1100,6 @@ msgstr ""
 msgid ""
 "Opens the Add menu where the pointer is: shapes and curves, "
 "added at the 2D cursor."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/tools/shape.rs
-msgid "Ellipse"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs

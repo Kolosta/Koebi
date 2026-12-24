@@ -60,10 +60,11 @@ pub enum OpError {
     Customized(&'static str),
     /// It would close a cycle: an object its own ancestor, or what it shows feeding it.
     Cycle,
-    /// A transform that cannot be undone (a scale of 0).
+    /// A value that cannot be: a transform that cannot be undone (a scale of 0), a size that is
+    /// not positive, an opacity that is no number.
     Degenerate,
-    /// Links drive what the operation would set: an object's location, rotation or scale, or
-    /// whether it shows.
+    /// Links drive what the operation would set: an object's location, rotation or scale, its
+    /// opacity, or whether it shows.
     Driven,
     /// What the operation would change shows elsewhere and could not follow: an object's
     /// instances or the patterns of it.
@@ -1457,12 +1458,15 @@ pub fn opacity(doc: &Document, object: NodeId) -> Option<Opacity> {
 ///
 /// # Errors
 ///
-/// When `object` is not an object, a link drives its Opacity input ([`OpError::Driven`]), or
-/// the edit fails.
+/// When `object` is not an object, a link drives its Opacity input ([`OpError::Driven`]),
+/// `opacity` is no number ([`OpError::Degenerate`]), or the edit fails.
 pub fn set_opacity(doc: &mut Document, object: NodeId, opacity: f64) -> Result<(), OpError> {
     let current = self::opacity(doc, object).ok_or(OpError::WrongKind(object))?;
     if current.linked {
         return Err(OpError::Driven);
+    }
+    if opacity.is_nan() {
+        return Err(OpError::Degenerate);
     }
     let opacity = opacity.clamp(0.0, 1.0);
     if current.value.to_bits() == opacity.to_bits() {

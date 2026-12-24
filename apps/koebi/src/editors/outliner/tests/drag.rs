@@ -7,6 +7,7 @@ use koebi_ui::{DropPlace, Landing, RowSummary, SummaryPart};
 use super::super::drag;
 use super::super::rows::Kind;
 use super::*;
+use crate::editors::objects::ObjectKind;
 
 impl Harness {
     /// Presses the row at `from`, drags it to `to`, `modifiers` held from then on, and drops
@@ -415,7 +416,7 @@ fn the_pill_counts_by_kind_and_an_object_dragged_through_two_rows_once() {
     ];
     let icon_of = |kind| match kind {
         Kind::Collection(_) => koebi_icons::objects::FOLDER,
-        Kind::Group => koebi_icons::objects::SHAPE_CATEGORY,
+        Kind::Object(ObjectKind::Group) => koebi_icons::objects::SHAPE_CATEGORY,
         _ => koebi_icons::curves::BEZIER,
     };
     let (mut carried, mut summary) = (drag::Carried::new(), RowSummary::default());

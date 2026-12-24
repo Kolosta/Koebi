@@ -7,11 +7,14 @@ use std::time::Duration;
 use koebi_core::{Color, Extent, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::ops::{self, Shape};
+use koebi_doc::session::Owner;
 use koebi_doc::{BlendMode, Document, NodeId, Selection, Session, SocketRef, transforms};
 use koebi_geom::{Transform, Vector};
 use koebi_render::Scene;
 use koebi_text::Fonts;
-use koebi_ui::{Input, MENU_CHOOSE, MENU_NEXT, Styles, TEXT_CONFIRM, Ui, UiState, WidgetId};
+use koebi_ui::{
+    Input, MENU_CHOOSE, MENU_NEXT, Styles, TEXT_CANCEL, TEXT_CONFIRM, Ui, UiState, WidgetId,
+};
 use koebi_workspace::EditorId;
 
 use super::{Shown, View, ids, show};
@@ -137,6 +140,25 @@ impl Harness {
         self.session.document()
     }
 
+    /// Makes `object` the only one selected, and active, as another window does.
+    fn activate(&mut self, object: NodeId) {
+        let mut selection = Selection::default();
+        selection.select(object);
+        self.session
+            .select(Owner(99), selection)
+            .expect("no gesture runs");
+        self.frame();
+    }
+
+    fn name(&self, object: NodeId) -> String {
+        self.document()
+            .graph()
+            .node(object)
+            .expect("a node")
+            .name
+            .clone()
+    }
+
     fn steps(&self) -> usize {
         self.document().undo_labels().count()
     }
@@ -223,6 +245,48 @@ fn the_name_is_edited_in_place_in_one_step() {
 }
 
 #[test]
+fn the_header_follows_the_active_object_even_through_an_edit() {
+    let (document, [square, group]) = document(0);
+    let mut harness = Harness::new(document);
+    // Another window makes the group active: the header shows its name.
+    harness.activate(group);
+    assert_eq!(harness.view.name.text, harness.name(group));
+    // The square becomes active again while the group's name is edited: the field shows the
+    // square's name, and confirming it renames nothing.
+    harness.click(ID.with(ids::NAME));
+    harness.input.typed("Star");
+    harness.frame();
+    harness.activate(square);
+    assert_eq!(harness.view.name.text, "Square");
+    let steps = harness.steps();
+    harness.input.trigger(&TEXT_CONFIRM);
+    harness.frame();
+    assert_eq!(harness.name(square), "Square");
+    assert_ne!(harness.name(group), "Star");
+    assert_eq!(harness.steps(), steps);
+    // Nothing active while its name is edited, then the group: the field shows the group's.
+    harness.click(ID.with(ids::NAME));
+    harness.input.typed("Star");
+    harness.frame();
+    harness
+        .session
+        .select(Owner(99), Selection::default())
+        .expect("no gesture runs");
+    harness.frame();
+    harness.activate(group);
+    assert_eq!(harness.view.name.text, harness.name(group));
+}
+
+#[test]
+fn the_header_shows_the_object_s_kind_as_the_outliner_does() {
+    let (document, [square, group]) = document(0);
+    let harness = Harness::new(document);
+    let kind = |object| super::kind_of(&harness.session, object);
+    assert_eq!(kind(square), (koebi_icons::shapes::RECTANGLE, "Rectangle"));
+    assert_eq!(kind(group), (koebi_icons::objects::SHAPE_CATEGORY, "Group"));
+}
+
+#[test]
 fn the_transform_fields_edit_the_placement_in_millimetres() {
     let (document, [square, _]) = document(0);
     let mut harness = Harness::new(document);
@@ -258,7 +322,7 @@ fn the_transform_fields_edit_the_placement_in_millimetres() {
 }
 
 #[test]
-fn apply_scale_runs_the_operation_of_ctrl_a() {
+fn apply_scale_runs_the_operation_of_the_apply_menu() {
     let (document, [square, _]) = document(0);
     let mut harness = Harness::new(document);
     let stretched = Transform {
@@ -330,6 +394,18 @@ fn an_opacity_a_link_drives_is_not_edited() {
         .unwrap();
     let mut harness = Harness::new(document);
     let steps = harness.steps();
+    // A field of its own value edits its text on a click; the driven one does not.
+    harness.click(field(0));
+    harness.frame();
+    assert!(harness.state.is_editing_text());
+    harness.input.trigger(&TEXT_CANCEL);
+    harness.frame();
+    harness.click(compositing(super::object::ids::OPACITY));
+    harness.frame();
+    assert!(
+        !harness.state.is_editing_text(),
+        "a driven field edits nothing"
+    );
     harness.type_in(compositing(super::object::ids::OPACITY), "0.5");
     assert_eq!(
         ops::opacity(harness.document(), square).map(|o| o.value),

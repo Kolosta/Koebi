@@ -21,7 +21,7 @@ mod object;
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::session::Owner;
-use koebi_doc::{NodeId, Session, kinds, ops, transforms};
+use koebi_doc::{NodeId, Session, ops, transforms};
 use koebi_i18n::{n_, tr};
 use koebi_icons::IconId;
 use koebi_tokens::component;
@@ -32,6 +32,7 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use super::fields::Edits;
+use super::objects::ObjectKind;
 use super::placement::Editing;
 
 /// The owner of the gestures a Properties editor runs for `editor`: its fields' drags.
@@ -146,17 +147,11 @@ impl Stack {
     }
 }
 
-/// The icon of `object`'s kind and its name, as the header shows them.
+/// The icon of `object`'s kind and its name, as the header shows them: as the Outliner's rows
+/// show them.
 fn kind_of(session: &Session, object: NodeId) -> (IconId, &'static str) {
-    match ops::type_of(session.document(), object) {
-        Some(id) if id == kinds::group_object::KIND.id => {
-            (koebi_icons::objects::SHAPE_CATEGORY, tr("Group"))
-        }
-        Some(id) if id == kinds::instance_object::KIND.id => {
-            (koebi_icons::actions::NEW_INSTANCE, tr("Instance"))
-        }
-        _ => (koebi_icons::curves::BEZIER, tr("Path")),
-    }
+    let kind = ObjectKind::of(session.document(), object).unwrap_or(ObjectKind::Path);
+    (kind.icon(), kind.name())
 }
 
 /// Draws a Properties editor of `view` in `rect`, editing the active object of `shown`'s
@@ -183,6 +178,9 @@ pub(crate) fn show(
         .active()
         .and_then(|object| transforms::local(graph, object).map(|local| (object, local)));
     let Some(active) = active else {
+        // The name's field shows no more: an edit of it ended.
+        view.name.editing = false;
+        view.name.of = None;
         let style = ui.styles();
         let (font, color) = (style.text.label.clone(), style.text.secondary);
         ui.paragraph(tr("No active object"), rect.inset(margin), &font, color);
@@ -269,9 +267,10 @@ fn header(
         .graph()
         .node(object)
         .map_or("", |node| node.name.as_str());
-    // Out of an edit, the field shows the object's name: copied when it differs only, into the
-    // text's own room.
-    if !name.editing && (name.of != Some(object) || name.text != named) {
+    // The field shows the object's name, copied when it differs only, into the text's own
+    // room: out of an edit, as a rename made elsewhere changes it; at once when another object
+    // shows, an edit of the other's name going on over this one's.
+    if name.of != Some(object) || (!name.editing && name.text != named) {
         name.text.clear();
         name.text.push_str(named);
         name.of = Some(object);
