@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e3e3e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Along a path: a curve, and a shape's copies laid out on it. -->
+  <path class="ds-secondary" stroke="#9c9c9c" d="M5 17C9 5 15 19 19 7"/>
+  <rect class="ds-primary" fill="#e3e3e3" stroke="none" x="2" y="14" width="6" height="6" rx="1.5"/>
+  <rect class="ds-secondary" fill="#9c9c9c" stroke="none" x="9" y="9" width="6" height="6" rx="1.5"/>
+  <rect class="ds-secondary" fill="#9c9c9c" stroke="none" x="16" y="4" width="6" height="6" rx="1.5"/>
+</svg>

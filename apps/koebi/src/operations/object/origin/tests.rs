@@ -198,7 +198,7 @@ fn copies_an_array_cannot_keep_in_place_are_told() {
     // Round a circle, each copy turned to face out: moved with the origin, the circle's center
     // moves too, and no radius keeps the copies where they were. Facing the way they lie, they
     // stay.
-    let told = "1 object's array copies moved: its arrays cannot lay them out where they were.";
+    let told = "1 object's copies moved: its modifiers cannot lay them out where they were.";
     for (is_aligned, said) in [(true, Some(told.to_owned())), (false, None)] {
         let (mut document, page) = ops::new_document().unwrap();
         let object = square(&mut document, page.stack, (20.0, 20.0));

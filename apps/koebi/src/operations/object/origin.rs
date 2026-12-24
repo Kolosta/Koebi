@@ -240,8 +240,8 @@ struct Left {
     unkept: u64,
     /// Those of them whose Offsets could not follow a stretch or a skew.
     stretched: u64,
-    /// Those of them whose arrays could not lay their copies out where they lay.
-    arrays: u64,
+    /// Those of them whose copying modifiers could not lay their copies out where they lay.
+    copies: u64,
     /// The objects left as they were: a scale of zero flattens them.
     flat: u64,
     /// Left as they were: other objects show them, through instances, patterns or their
@@ -260,7 +260,7 @@ impl Left {
                 self.done += 1;
                 self.unkept += u64::from(unkept.paints > 0);
                 self.stretched += u64::from(unkept.modifiers > 0);
-                self.arrays += u64::from(unkept.arrays > 0);
+                self.copies += u64::from(unkept.copies > 0);
             }
             // Nothing changed of it: the others still do.
             Err(OpError::Degenerate) => self.flat += 1,
@@ -316,11 +316,11 @@ impl Left {
                 ),
             ),
             (
-                self.arrays,
+                self.copies,
                 trn(
-                    "{count} object's array copies moved: its arrays cannot lay them out where they were.",
-                    "{count} objects' array copies moved: their arrays cannot lay them out where they were.",
-                    self.arrays,
+                    "{count} object's copies moved: its modifiers cannot lay them out where they were.",
+                    "{count} objects' copies moved: their modifiers cannot lay them out where they were.",
+                    self.copies,
                 ),
             ),
         ]

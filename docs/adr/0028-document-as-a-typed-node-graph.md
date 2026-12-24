@@ -148,6 +148,18 @@ feed it.
     the inputs it needs (`Drawing` its geometry and paints), so the way back into the object is
     no cycle. An Array lays out 10 000 copies at most, and fewer of a drawing that weighs much
     (its outlines' segments), so that Arrays of Arrays stay within what evaluation can hold.
+    An Along path adds, over what its chain gives, copies of its content spread along its path:
+    the object's own `Local geometry` (its geometry in its space, which reads no layer: no
+    cycle), and another path object's `Local layer`, as an instance shows it. Its content is
+    an object rather than shapes of its own, so that anything a path object draws, modified and
+    painted, can be copied, and a shape made for it stays editable as any other. Its groups
+    spread as a stroke's repeats do (a count, a spacing, a gap or a density; or one on each
+    point), round a closed subpath it is not trimmed of from the phase, their pitch fitted to
+    the lap; each copy turns with the path or keeps the object's axes, lies on it or beside it,
+    and the copies composite over the chain's layer by a blend mode and an opacity of their
+    own. They are the object's, as what an instance shows is the instance's: picking one finds
+    the object they lie along. Their weight is bounded as an Array's, and so is the work their
+    numbers ask: no more places are worked out than copies may be laid out.
     Putting them between the object's layer and its stack, as first planned, would
     have made every holder, stack, instance and operation that finds an object by its layer walk
     through them.
@@ -165,7 +177,8 @@ An object's cluster is canonical when each of its inputs is wired as operations 
 - **Paints** (a path object): fills, strokes, pattern and instanced fills, each painting it
   alone.
 - **Arranged** (a path object): nothing, or an instancing chain of its own from its `Drawing`,
-  each node feeding the next alone.
+  each node feeding the next alone; an Along path's path its own `Local geometry`, its content
+  nothing or a path object's `Local layer`.
 - **Content** (a group) and **what it clips**, when it clips something: a Merge of its own.
 - **Masks:** Layer coverages of its own, each of another object's layer.
 - **Source** (an instance): an object's local layer, which any number of instances may show.
@@ -183,7 +196,8 @@ object no parent carries where it is in the world (one whose space cannot be inv
 placed back once the repairs are done, after what it lies under:
 - a node it shares with others: it gets its own copy, which takes what that node takes;
 - an empty geometry or content: an empty path or stack takes its place;
-- an instancing node's empty layer: its object's drawing takes its place;
+- an instancing node's empty layer: its object's drawing takes its place; an Along path's empty
+  or foreign path, its object's own; a foreign content, nothing;
 - a content or clip stack that is no Merge: it goes into a Merge of its own;
 - its layer in several holders: it stays in the first;
 - its layer entering another node, or a page's content straight, on its way to a stack: it
@@ -284,6 +298,12 @@ ported.
     out or nothing moves its center. Elsewhere they take the nearest layout and the Info editor
     says which objects' copies moved. Setting an origin bakes a move: only a circle facing
     out cannot follow it.
+  - Along paths follow their path, which moves with the geometry: their lengths along it and
+    across it, and their copies' scale, grow as lengths do, a density shrinking, and copies
+    that keep the object's axes turn as it does; exactly under a uniform scale and a turn, by
+    the mean scale under a mirror, a stretch or a skew (the Info editor says which objects'
+    copies moved). An object whose layer an Along path copies is left as it was, as one an
+    instance shows.
   - The object is left as it was when another object reads its chain or shows its arrays'
     copies, which baking would move, or when links drive the chain's transforms or distances,
     or its arrays' layouts, which baking could not change.

@@ -4,18 +4,22 @@
 //! - **Its geometry chain** runs from its source to its Geometry input: Transform, Boolean and
 //!   Offset geometry nodes, the first one its source feeds.
 //! - **Its instancing chain** runs from what it draws (its Drawing output) to what it shows in
-//!   its place (its Arranged input): Arrays, each copying what the one before gives. Without
-//!   one, its Arranged input is empty, and it shows what it draws.
+//!   its place (its Arranged input): Arrays, each copying what the one before gives, and Along
+//!   Paths, each adding copies of another object's layer along the object's own geometry (its
+//!   Path input linked from the object's Local geometry). Without one, its Arranged input is
+//!   empty, and it shows what it draws.
 //!
 //! The geometry chain applies first. [`modifiers_into`] lists it, then the instancing chain,
 //! each in the order it applies; [`add_modifier`] adds one at the end of its chain,
 //! [`remove_modifier`] takes one out of it and [`move_modifier`] moves one within it;
-//! [`set_operand`] picks the object a Boolean combines its geometry with.
+//! [`set_operand`] picks the object a Boolean combines its geometry with, [`set_copied`] the
+//! object an Along Path copies.
 //!
 //! A muted modifier passes what it takes on ([`super::set_muted`]): what the Modifiers tab calls
 //! enabled. A Boolean reads its operand in its object's space, its Space input linked from the
 //! object's world transform, which reads the object's placement alone; an instancing chain reads
-//! the object's drawing, which reads its geometry and its paints alone: no cycle
+//! the object's drawing, which reads its geometry and its paints alone, and an Along Path its
+//! local geometry, which reads its geometry alone: no cycle
 //! ([`crate::NodeKind::reads`]). [`bake`] keeps both chains' look when the object's transform
 //! is applied.
 //!
@@ -23,23 +27,24 @@
 
 mod bake;
 
-pub(super) use bake::{bake_arrays, bake_at_source, reads_world};
+pub(super) use bake::{bake_at_source, bake_copies, reads_world};
 
 use super::{
     Document, Edit, Graph, LinkStatus, NodeId, OpError, SocketRef, add, check_path_object, is_kind,
     link, transaction,
 };
 use crate::kind::{Family, NodeKind};
-use crate::kinds::{array, boolean, offset, path_object, transform_geometry};
+use crate::kinds::{along_path, array, boolean, offset, path_object, transform_geometry};
 
 /// The modifier kinds Add Modifier offers, in its menu's order: the geometry modifiers, then
 /// the instancing ones. Each takes what it changes at its first input and gives the result at
 /// its first output.
-pub const KINDS: [&NodeKind; 4] = [
+pub const KINDS: [&NodeKind; 5] = [
     transform_geometry::KIND,
     boolean::KIND,
     offset::KIND,
     array::KIND,
+    along_path::KIND,
 ];
 
 /// The input of a modifier that takes what it changes: a geometry, or a layer.
@@ -53,10 +58,12 @@ const _: () = assert!(
         && boolean::GEOMETRY.index() == INPUT
         && offset::GEOMETRY.index() == INPUT
         && array::LAYER.index() == INPUT
+        && along_path::LAYER.index() == INPUT
         && transform_geometry::RESULT.index() == RESULT
         && boolean::RESULT.index() == RESULT
         && offset::RESULT.index() == RESULT
-        && array::RESULT.index() == RESULT,
+        && array::RESULT.index() == RESULT
+        && along_path::RESULT.index() == RESULT,
     "a modifier takes what it changes and gives its result at the chain's sockets"
 );
 
@@ -199,9 +206,10 @@ pub(super) fn chain_order(doc: &Document, object: NodeId, which: Chain) -> Vec<N
 }
 
 /// Adds a modifier of `kind` (one of [`KINDS`]) to path object `object`, applied last in its
-/// chain, just before the object; returns it. The first Array copies what the object draws. A
-/// Boolean reads its operand in the object's space: its Space input is linked from the object's
-/// world transform. One undo step.
+/// chain, just before the object; returns it. The first copying modifier copies what the object
+/// draws. A Boolean reads its operand in the object's space: its Space input is linked from the
+/// object's world transform. An Along Path follows the object's own geometry, copying nothing
+/// until [`set_copied`]. One undo step.
 ///
 /// # Errors
 ///
@@ -228,6 +236,11 @@ pub fn add_modifier(
             let world = SocketRef::new(object, path_object::WORLD.index());
             let space = SocketRef::new(modifier, boolean::SPACE.index());
             link(doc, world, space, None, None)?;
+        }
+        if kind.id == along_path::KIND.id {
+            let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
+            let path = SocketRef::new(modifier, along_path::PATH.index());
+            link(doc, geometry, path, None, None)?;
         }
         Ok(modifier)
     })
@@ -411,6 +424,59 @@ pub fn operand_of(doc: &Document, modifier: NodeId) -> Option<NodeId> {
     let graph = doc.graph();
     let from = feeding(graph, SocketRef::new(modifier, boolean::OPERAND.index()))?;
     (from.index == path_object::WORLD_GEOMETRY.index()
+        && is_kind(graph, from.node, path_object::KIND.id))
+    .then_some(from.node)
+}
+
+/// Sets the object Along Path `modifier` copies: `content`'s own layer, as an instance shows
+/// it, or nothing (`None`), which leaves what its chain gives as it is. One undo step.
+///
+/// # Errors
+///
+/// When `modifier` is no Along Path, `content` is no path object, the link would close a cycle
+/// (the content made from the Along Path's own result: its object, or an object showing it,
+/// [`OpError::Cycle`]), or an edit fails.
+pub fn set_copied(
+    doc: &mut Document,
+    modifier: NodeId,
+    content: Option<NodeId>,
+) -> Result<(), OpError> {
+    let graph = doc.graph();
+    if graph.node(modifier).is_none() {
+        return Err(OpError::NoNode(modifier));
+    }
+    if !is_kind(graph, modifier, along_path::KIND.id) {
+        return Err(OpError::WrongKind(modifier));
+    }
+    if let Some(content) = content {
+        check_path_object(doc, content)?;
+    }
+    let input = SocketRef::new(modifier, along_path::CONTENT.index());
+    let from = content.map(|content| SocketRef::new(content, path_object::LOCAL_LAYER.index()));
+    if feeding(doc.graph(), input) == from {
+        return Ok(());
+    }
+    transaction(doc, "Set Content", |doc| {
+        if let Some(&id) = doc.graph().links_into(input).first() {
+            doc.apply(Edit::Unlink(id))?;
+        }
+        if let Some(from) = from {
+            let id = link(doc, from, input, None, None)?;
+            if matches!(doc.graph().status(id), Some(LinkStatus::Invalid(_))) {
+                return Err(OpError::Cycle);
+            }
+        }
+        Ok(())
+    })
+}
+
+/// The object Along Path `modifier` copies: the path object whose own layer feeds its content.
+/// `None` without one, or when another node feeds it.
+#[must_use]
+pub fn copied_by(doc: &Document, modifier: NodeId) -> Option<NodeId> {
+    let graph = doc.graph();
+    let from = feeding(graph, SocketRef::new(modifier, along_path::CONTENT.index()))?;
+    (from.index == path_object::LOCAL_LAYER.index()
         && is_kind(graph, from.node, path_object::KIND.id))
     .then_some(from.node)
 }

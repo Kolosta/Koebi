@@ -4,14 +4,15 @@
 //! - **A geometry chain reading the object's space** (a Boolean's) takes what is baked at its
 //!   source ([`bake_at_source`]): its Transform modifiers are conjugated, its Offsets' distances
 //!   scale.
-//! - **An instancing chain** keeps its copies where they lie ([`bake_arrays`]): each Array's
-//!   layout is conjugated as far as its inputs can say it.
+//! - **An instancing chain** keeps its copies where they lie ([`bake_copies`]): each Array's
+//!   layout is conjugated as far as its inputs can say it; each Along Path's path moves with
+//!   the geometry, its lengths and its copies' scale growing as lengths do.
 
 use koebi_geom::{Affine, Vector};
 
 use super::{Chain, INPUT, chain, chain_order, feeding, is_geometry_modifier, is_shared_modifier};
 use crate::graph::Graph;
-use crate::kinds::{array, offset, path_object, transform_geometry};
+use crate::kinds::{along_path, array, offset, path_object, transform_geometry};
 use crate::ops::{
     Document, Edit, NodeId, OpError, SocketRef, add, bake_into, is_kind, link, set_input,
 };
@@ -240,20 +241,83 @@ fn array_follows(
     })
 }
 
-/// Keeps the copies of path object `object`'s Arrays where they lie when what it draws moves
-/// by `baked` in its own space, its transform losing as much: each Array's layout is
-/// conjugated by `baked`, as far as its inputs can say it ([`array_follows`]). Returns how many
-/// Arrays could not keep their copies where they lay: their layout follows as closely as it
-/// can.
+/// The inputs of Along Path `node` that change once `baked` moves the path it follows, and
+/// whether its copies then lie where they lay. Its path moves with what is baked, and so do the
+/// copies' places; the lengths along it and across it, and each copy's scale, grow as lengths
+/// do, a density shrinking; copies that keep the document's axes turn as `baked` does. Exact
+/// when `baked` turns and scales both axes alike, unmirrored (Apply keeps a mirror in the
+/// transform); else the lengths take the mean scale.
+fn along_follows(
+    doc: &Document,
+    node: NodeId,
+    baked: Affine,
+) -> Option<(Vec<(usize, Value)>, bool)> {
+    let current = doc.graph().node(node)?;
+    let float = |input: usize| {
+        current
+            .input(input)
+            .and_then(f64::from_value)
+            .unwrap_or(0.0)
+    };
+    let [a, b, ..] = baked.coefficients;
+    let determinant = baked.determinant();
+    let is_kept = determinant > 0.0 && uniform_scale(baked).is_some();
+    let factor = determinant.abs().sqrt();
+    let mut edits = Vec::new();
+    if (factor - 1.0).abs() > 1e-12 {
+        let lengths = [
+            along_path::SPACING,
+            along_path::GAP,
+            along_path::OFFSET,
+            along_path::GROUP_PITCH,
+            along_path::PHASE,
+            along_path::START_TRIM,
+            along_path::END_TRIM,
+            along_path::SCALE,
+        ];
+        for input in lengths {
+            let input = input.index();
+            edits.push((input, Value::Float(float(input) * factor)));
+        }
+        let density = along_path::DENSITY.index();
+        edits.push((density, Value::Float(float(density) / factor)));
+    }
+    let is_aligned = current
+        .input(along_path::ALIGN.index())
+        .and_then(bool::from_value)
+        .unwrap_or(true);
+    let turn = b.atan2(a);
+    if is_kept && !is_aligned && turn.abs() > 1e-12 {
+        let rotation = along_path::ROTATION.index();
+        edits.push((rotation, Value::Float(float(rotation) + turn)));
+    }
+    Some((edits, is_kept))
+}
+
+/// The inputs of instancing node `node` its own values set: what its links carry aside (what it
+/// adds to, an Along Path's path and content).
+fn layout_inputs(doc: &Document, node: NodeId) -> core::ops::Range<usize> {
+    if is_kind(doc.graph(), node, along_path::KIND.id) {
+        along_path::DISTRIBUTION.index()..along_path::KIND.inputs.len()
+    } else {
+        array::MODE.index()..array::KIND.inputs.len()
+    }
+}
+
+/// Keeps the copies of path object `object`'s instancing chain where they lie when what it
+/// draws moves by `baked` in its own space, its transform losing as much: each Array's layout
+/// is conjugated by `baked`, as far as its inputs can say it ([`array_follows`]), and each
+/// Along Path follows its path ([`along_follows`]). Returns how many could not keep their
+/// copies where they lay: their layout follows as closely as it can.
 ///
 /// # Errors
 ///
-/// When an Array gives its copies to something else too, which would change with it, or the
-/// chain copies another node's layer than the object's drawing, which does not move with it
+/// When a node of the chain gives what it makes to something else too, which would change with
+/// it, or the chain copies another node's layer than the object's drawing, or an Along Path
+/// follows another path than the object's geometry, which do not move with it
 /// ([`OpError::Shared`]); when `baked` cannot be undone ([`OpError::Degenerate`]), a link drives
-/// an Array's layout, which its stored values would not tell ([`OpError::Driven`]), or an edit
-/// fails.
-pub(in crate::ops) fn bake_arrays(
+/// a layout, which its stored values would not tell ([`OpError::Driven`]), or an edit fails.
+pub(in crate::ops) fn bake_copies(
     doc: &mut Document,
     object: NodeId,
     baked: Affine,
@@ -266,14 +330,22 @@ pub(in crate::ops) fn bake_arrays(
     let copied = order
         .first()
         .and_then(|first| feeding(graph, SocketRef::new(*first, INPUT)));
+    let geometry = SocketRef::new(object, path_object::LOCAL_GEOMETRY.index());
+    // One following no path copies nothing.
+    let follows_another = |node: &NodeId| {
+        is_kind(graph, *node, along_path::KIND.id)
+            && feeding(graph, SocketRef::new(*node, along_path::PATH.index()))
+                .is_some_and(|path| path != geometry)
+    };
     if order.iter().any(|node| is_shared_modifier(doc, *node))
         || copied.is_some_and(|copied| Some(copied) != Chain::Instancing.start(object))
+        || order.iter().any(follows_another)
     {
         return Err(OpError::Shared);
     }
     // Its layout as stored is its layout: no link drives it.
     let is_driven = |node: NodeId| {
-        (1..array::KIND.inputs.len())
+        layout_inputs(doc, node)
             .any(|input| !graph.links_into(SocketRef::new(node, input)).is_empty())
     };
     if order.iter().any(|&node| is_driven(node)) {
@@ -283,12 +355,16 @@ pub(in crate::ops) fn bake_arrays(
     let mut unkept = 0;
     let mut changed = Vec::new();
     for &node in &order {
-        let Some((input, is_kept)) = array_follows(doc, node, baked, inverse) else {
+        let followed = if is_kind(graph, node, along_path::KIND.id) {
+            along_follows(doc, node, baked)
+        } else {
+            array_follows(doc, node, baked, inverse)
+                .map(|(input, is_kept)| (input.into_iter().collect(), is_kept))
+        };
+        let Some((edits, is_kept)) = followed else {
             continue;
         };
-        if let Some((input, value)) = input {
-            changed.push((node, input, value));
-        }
+        changed.extend(edits.into_iter().map(|(input, value)| (node, input, value)));
         unkept += usize::from(!is_kept);
     }
     for (node, input, value) in changed {

@@ -9,12 +9,17 @@
 //!   line's spacing and the offset, the distance or the endpoint it reads, then how much more
 //!   each copy turns and scales; a circle's radius, how its copies spread and over what, and
 //!   whether they turn to face out.
+//! - **Along Path:** below its content, how its groups spread, the count, spacing, gap or
+//!   density that says it and the phase that moves them (none for one on each point); how each
+//!   copy turns, scales and lies across the path; its groups' copies and their spacing and the
+//!   trims; then how the copies composite.
 
-use koebi_doc::kinds::{array, boolean, offset, transform_geometry};
+use koebi_doc::kinds::{along_path, array, boolean, offset, transform_geometry};
 use koebi_doc::{Document, NodeId, NodeKind, ops};
 use koebi_i18n::{n_, nc_};
 use koebi_icons::IconId;
 
+use super::picker::{self, Picked};
 use crate::editors::inputs::{self, Field};
 
 /// Mitered joins: an offset's miter limit shows for them.
@@ -107,6 +112,56 @@ const ARRAY: [Field; 14] = {
     ]
 };
 
+/// An Along Path's distributions ([`koebi_doc::AlongDistribution`]) and sides
+/// ([`koebi_doc::AlongSide`]): what their fields show for.
+const BY_COUNT: u32 = 0;
+const BY_SPACING: u32 = 1;
+const BY_GAP: u32 = 2;
+const BY_DENSITY: u32 = 3;
+const ON_EACH_POINT: u32 = 4;
+const ON_THE_PATH: u32 = 0;
+
+/// An Along Path's fields, below its content: how its groups spread, how each copy lies, its
+/// groups and trims, then how the copies composite. Its lengths are never negative: their
+/// direction is the side's.
+const ALONG_PATH: [Field; 17] = {
+    let (distribution, side) = (along_path::DISTRIBUTION.index(), along_path::SIDE.index());
+    [
+        Field::new(distribution, n_!("Distribution")),
+        Field::new(along_path::COUNT.index(), n_!("Count"))
+            .when(distribution, BY_COUNT)
+            .min(1.0),
+        Field::new(along_path::SPACING.index(), n_!("Spacing"))
+            .when(distribution, BY_SPACING)
+            .min(0.0),
+        Field::new(along_path::GAP.index(), n_!("Gap"))
+            .when(distribution, BY_GAP)
+            .min(0.0),
+        Field::new(along_path::DENSITY.index(), n_!("Density"))
+            .when(distribution, BY_DENSITY)
+            .min(0.0),
+        Field::new(along_path::PHASE.index(), n_!("Phase")).unless(distribution, ON_EACH_POINT),
+        // Each copy.
+        Field::new(along_path::ALIGN.index(), n_!("Align to Path")).group(),
+        Field::new(along_path::ROTATION.index(), n_!("Rotation")),
+        Field::new(along_path::SCALE.index(), n_!("Scale")),
+        Field::new(side, n_!("Side")).group(),
+        Field::new(along_path::OFFSET.index(), n_!("Offset"))
+            .unless(side, ON_THE_PATH)
+            .min(0.0),
+        // Groups and trims.
+        Field::new(along_path::GROUP_COUNT.index(), n_!("Copies per Group"))
+            .group()
+            .min(1.0),
+        Field::new(along_path::GROUP_PITCH.index(), n_!("Spacing in Group")).min(0.0),
+        Field::new(along_path::START_TRIM.index(), n_!("Start Trim")).min(0.0),
+        Field::new(along_path::END_TRIM.index(), n_!("End Trim")).min(0.0),
+        // Compositing.
+        Field::new(along_path::BLEND.index(), n_!("Blend Mode")).group(),
+        Field::new(along_path::OPACITY.index(), n_!("Opacity")),
+    ]
+};
+
 /// A modifier kind as the tab shows it.
 pub(super) struct Kind {
     /// Its nodes' kind.
@@ -117,6 +172,8 @@ pub(super) struct Kind {
     pub(super) icon: IconId,
     /// Its fields.
     pub(super) fields: &'static [Field],
+    /// The object it reads, shown above its fields.
+    pub(super) picked: Option<&'static Picked>,
 }
 
 /// The modifier kinds, in Add Modifier's order ([`ops::MODIFIERS`]).
@@ -126,24 +183,35 @@ pub(super) static KINDS: [Kind; ops::MODIFIERS.len()] = [
         name: n_!("Transform"),
         icon: koebi_icons::modifiers::TRANSFORM,
         fields: &TRANSFORM,
+        picked: None,
     },
     Kind {
         node: boolean::KIND,
         name: n_!("Boolean"),
         icon: koebi_icons::modifiers::BOOLEAN,
         fields: &BOOLEAN,
+        picked: Some(&picker::OPERAND),
     },
     Kind {
         node: offset::KIND,
         name: n_!("Offset"),
         icon: koebi_icons::modifiers::OFFSET,
         fields: &OFFSET,
+        picked: None,
     },
     Kind {
         node: array::KIND,
         name: n_!("Array"),
         icon: koebi_icons::modifiers::ARRAY,
         fields: &ARRAY,
+        picked: None,
+    },
+    Kind {
+        node: along_path::KIND,
+        name: n_!("Along Path"),
+        icon: koebi_icons::modifiers::ALONG_PATH,
+        fields: &ALONG_PATH,
+        picked: Some(&picker::CONTENT),
     },
 ];
 
@@ -153,6 +221,7 @@ const _: () = assert!(
         && BOOLEAN.len() <= inputs::MAX_FIELDS
         && OFFSET.len() <= inputs::MAX_FIELDS
         && ARRAY.len() <= inputs::MAX_FIELDS
+        && ALONG_PATH.len() <= inputs::MAX_FIELDS
 );
 
 /// How the tab shows modifier node `node` of `document`; `None` for a node that is none.
@@ -163,7 +232,10 @@ pub(super) fn of(document: &Document, node: NodeId) -> Option<&'static Kind> {
 
 #[cfg(test)]
 mod tests {
-    use koebi_doc::{ArrayLine, ArrayMode, ArraySpread, SocketEnum, SocketType, StrokeJoin};
+    use koebi_doc::{
+        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, SocketEnum, SocketType,
+        StrokeJoin,
+    };
 
     use super::*;
 
@@ -185,12 +257,25 @@ mod tests {
         );
         let spreads = [ArraySpread::Arc, ArraySpread::Step];
         assert_eq!(spreads.map(ArraySpread::index), [OVER_AN_ARC, BY_ANGLE]);
+        let distributions = [
+            AlongDistribution::Count,
+            AlongDistribution::Spacing,
+            AlongDistribution::Gap,
+            AlongDistribution::Density,
+            AlongDistribution::Points,
+        ];
+        assert_eq!(
+            distributions.map(AlongDistribution::index),
+            [BY_COUNT, BY_SPACING, BY_GAP, BY_DENSITY, ON_EACH_POINT]
+        );
+        assert_eq!(AlongSide::Center.index(), ON_THE_PATH);
     }
 
     #[test]
     fn every_input_with_a_value_of_its_own_has_a_field_once() {
         // A Boolean's operand and space come by link: its operand row picks the one, its object
-        // gives the other. What a modifier changes comes by link too: geometry, or a layer.
+        // gives the other. What a modifier changes comes by link too: geometry, or a layer; so
+        // do an Along Path's path, its object's, and content, which its content row picks.
         for kind in &KINDS {
             let by_link: &[usize] = if kind.node.id == boolean::KIND.id {
                 &[boolean::SPACE.index()]

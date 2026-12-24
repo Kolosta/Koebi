@@ -171,6 +171,10 @@ pub enum EnumKind {
     ArrayLine,
     /// [`ArraySpread`].
     ArraySpread,
+    /// [`AlongDistribution`].
+    AlongDistribution,
+    /// [`AlongSide`].
+    AlongSide,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -644,7 +648,9 @@ impl SocketEnum for BooleanOp {
 }
 enum_socket!(BooleanOp, BooleanOp);
 
+mod along;
 mod arrays;
+pub use along::{AlongDistribution, AlongSide};
 pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
 
 #[cfg(test)]

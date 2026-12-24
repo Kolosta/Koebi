@@ -24,6 +24,7 @@ pub mod edit;
 mod repeat;
 
 pub use decorate::{Decorations, decorate, mirrored};
+pub(crate) use repeat::repeat_positions;
 
 use koebi_core::LinearRgba;
 use koebi_geom::{DashAnchor, DashCenter, Dashes};
