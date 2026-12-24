@@ -143,6 +143,32 @@ impl KindRef {
         }
     }
 
+    /// Whether its nodes can be muted: an application's kind that gives something of its own
+    /// from what goes through it ([`NodeKind::can_mute`]), or a use of a node group. Not a
+    /// group's inputs and outputs, which are its interface, nor a kind this version does not
+    /// know, whose record keeps what it says.
+    pub fn can_mute(&self) -> bool {
+        match self {
+            Self::Static(kind) => kind.can_mute(),
+            Self::Group { .. } => true,
+            Self::GroupInput(_) | Self::GroupOutput(_) | Self::Opaque(_) => false,
+        }
+    }
+
+    /// The input whose value output `output` gives while the node is muted: the first of its
+    /// type ([`NodeKind::muted_input`]). None for a pass-through output, which carries its own
+    /// input muted or not, and for an output no input matches, which then gives nothing.
+    pub fn muted_input(&self, output: usize) -> Option<usize> {
+        match self {
+            Self::Static(kind) => kind.muted_input(output),
+            Self::Group { interface, .. } => {
+                let ty = interface.outputs.get(output)?.ty;
+                interface.inputs.iter().position(|input| input.ty == ty)
+            }
+            Self::GroupInput(_) | Self::GroupOutput(_) | Self::Opaque(_) => None,
+        }
+    }
+
     /// The number of inputs.
     pub fn input_count(&self) -> usize {
         match self {
@@ -226,6 +252,9 @@ pub struct Node {
     pub settings: Settings,
     /// Its place in the Node Graph editor.
     pub position: Point,
+    /// Whether it is muted: its outputs give what an input of their type takes, or nothing
+    /// ([`KindRef::muted_input`]).
+    muted: bool,
 }
 
 /// Nodes are equal when they hold the same: their revisions only count changes.
@@ -237,6 +266,7 @@ impl PartialEq for Node {
             && self.name == other.name
             && self.settings == other.settings
             && self.position == other.position
+            && self.muted == other.muted
     }
 }
 
@@ -261,6 +291,12 @@ impl Node {
         self.inputs.get(index)
     }
 
+    /// Whether it is muted: its declared outputs give what an input of their type takes, or
+    /// nothing ([`KindRef::muted_input`]). Its pass-through outputs still carry their inputs.
+    pub const fn is_muted(&self) -> bool {
+        self.muted
+    }
+
     /// The node as one of `kind`: its id, name, settings and place, and the values of its inputs
     /// that `moved` pairs with inputs of `kind` of the same type; the others as `kind` starts
     /// them.
@@ -283,6 +319,7 @@ impl Node {
         }
         node.settings = self.settings.clone();
         node.position = self.position;
+        node.muted = self.muted && node.kind.can_mute();
         node
     }
 }
@@ -492,6 +529,20 @@ impl Graph {
         self.clock
     }
 
+    /// Mutes node `id` or not, when its kind can be muted ([`KindRef::can_mute`]); returns
+    /// whether it was. None when there is no such node, or its kind cannot be muted.
+    pub(crate) fn set_muted(&mut self, id: NodeId, muted: bool) -> Option<bool> {
+        let node = self
+            .nodes
+            .get_mut(&id)
+            .filter(|node| node.kind.can_mute())?;
+        let was = core::mem::replace(&mut node.muted, muted);
+        if was != muted {
+            self.touch(id);
+        }
+        Some(was)
+    }
+
     /// Advances node `id`'s revision: what its outputs depend on changed.
     pub(crate) fn touch(&mut self, id: NodeId) {
         self.clock += 1;
@@ -569,6 +620,7 @@ impl Graph {
             name,
             settings,
             position: Point::ORIGIN,
+            muted: false,
         }
     }
 

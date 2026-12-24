@@ -998,17 +998,26 @@ impl Evaluator {
         let Some(current) = context.doc.graph().node(node) else {
             return Out::None;
         };
+        if let KindRef::Static(kind) = current.kind() {
+            if output == SHOWN && transforms::placement(context.doc.graph(), node).is_some() {
+                return self.object(context, node, output);
+            }
+            // A pass-through output carries its input's value.
+            if output >= kind.outputs.len() {
+                let input = kind.passed_through(output);
+                return input.map_or(Out::None, |index| self.input(context, node, index));
+            }
+        }
+        // A muted node gives what its input of the output's type takes, or nothing. Its
+        // dependencies stay all its inputs ([`dependencies`]): read once per structure, they
+        // must hold once it is unmuted.
+        if current.is_muted() {
+            let input = current.kind().muted_input(output);
+            return input.map_or(Out::None, |index| self.input(context, node, index));
+        }
         let KindRef::Static(kind) = current.kind() else {
             return Out::None;
         };
-        if output == SHOWN && transforms::placement(context.doc.graph(), node).is_some() {
-            return self.object(context, node, output);
-        }
-        // A pass-through output carries its input's value.
-        if output >= kind.outputs.len() {
-            let input = kind.passed_through(output);
-            return input.map_or(Out::None, |index| self.input(context, node, index));
-        }
         let id = kind.id;
         let float = |this: &mut Self, index: usize, default: f64| {
             this.value::<f64>(context, node, index).unwrap_or(default)

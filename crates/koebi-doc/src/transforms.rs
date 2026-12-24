@@ -242,16 +242,24 @@ fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
 }
 
 /// The value output `output` gives, as evaluation computes it, for the outputs the graph alone
-/// decides: a pass-through output's input, a Transform node's transform, an object's world
-/// transform. `None` for any other.
+/// decides: a pass-through output's input, a muted node's input of the output's type, a
+/// Transform node's transform, an object's world transform. `None` for any other.
 fn output_value(graph: &Graph, output: SocketRef) -> Option<Value> {
-    let KindRef::Static(kind) = graph.node(output.node)?.kind() else {
-        return None;
-    };
-    if output.index >= kind.outputs.len() {
+    let node = graph.node(output.node)?;
+    if let KindRef::Static(kind) = node.kind()
+        && output.index >= kind.outputs.len()
+    {
         let input = kind.passed_through(output.index)?;
         return input_value(graph, SocketRef::new(output.node, input));
     }
+    // A muted node gives what its input of the output's type takes, or nothing.
+    if node.is_muted() {
+        let input = node.kind().muted_input(output.index)?;
+        return input_value(graph, SocketRef::new(output.node, input));
+    }
+    let KindRef::Static(kind) = node.kind() else {
+        return None;
+    };
     if kind.id == transform::KIND.id {
         let read = |index: usize| input_value(graph, SocketRef::new(output.node, index));
         let vector = |index: usize, default: Vector| match read(index) {

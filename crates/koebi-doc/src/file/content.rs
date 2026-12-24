@@ -44,7 +44,9 @@ use crate::{Graph, kinds};
 ///   `Clip` input (ADR 0028, *Masks and clips*). An object of an older format lacks them and
 ///   takes their initial values, nothing clipped or masked, which is what it meant: no
 ///   migration.
-pub(super) const GRAPH_FORMAT: u64 = 4;
+/// - **5:** a node may be muted (`muted`, written only when set): a muted paint paints nothing.
+///   A node of an older format is not, which is what it meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 5;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -57,7 +59,8 @@ pub(super) struct Migration {
     pub(super) apply: fn(&Record<'_>) -> RecordWriter,
 }
 
-/// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings.
+/// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
+/// 5 a node field.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by
@@ -262,6 +265,9 @@ pub(super) fn write_graph(graph: &Graph) -> RecordWriter {
                 record.record("inputs", inputs);
                 if let Some(settings) = write_settings(&node.settings) {
                     record.record("settings", settings);
+                }
+                if node.is_muted() {
+                    record.bool("muted", true);
                 }
             }
             record
@@ -604,6 +610,13 @@ fn read_graph_into(
             if let Some(settings) = settings {
                 made.settings = settings;
             }
+        }
+        // A kind this version does not let be muted plays as it is.
+        if node.bool("muted")? == Some(true) && graph.set_muted(id, true).is_none() {
+            issues.push(Issue::SkippedField {
+                at: format!("node {}", id.0),
+                field: "muted".to_owned(),
+            });
         }
         skipped(node, &format!("node {}", id.0), issues);
     }

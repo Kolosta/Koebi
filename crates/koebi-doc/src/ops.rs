@@ -841,6 +841,25 @@ pub fn remove_paint(doc: &mut Document, object: NodeId, paint: NodeId) -> Result
     })
 }
 
+/// Mutes `node` or not, as one step: a muted paint paints nothing, a muted modifier passes its
+/// geometry through ([`crate::Node::is_muted`]). Nothing changes when it already is so.
+///
+/// # Errors
+///
+/// When there is no such node, its kind cannot be muted ([`crate::KindRef::can_mute`]), or an
+/// edit fails.
+pub fn set_muted(doc: &mut Document, node: NodeId, muted: bool) -> Result<(), OpError> {
+    let current = doc.graph().node(node).ok_or(OpError::NoNode(node))?;
+    if !current.kind().can_mute() {
+        return Err(OpError::WrongKind(node));
+    }
+    if current.is_muted() == muted {
+        return Ok(());
+    }
+    let label = if muted { "Mute" } else { "Unmute" };
+    transaction(doc, label, |doc| Ok(doc.apply(Edit::Mute { node, muted })?))
+}
+
 /// Moves `paint` to `position` among `object`'s paints (0: painted first, at the bottom).
 ///
 /// # Errors
@@ -885,19 +904,24 @@ pub fn paints(doc: &Document, object: NodeId) -> impl DoubleEndedIterator<Item =
         .map(|link| link.from.node)
 }
 
-/// `object`'s plain paints of `kind` (fills or strokes), bottom first: their nodes.
+/// `object`'s plain paints of `kind` (fills or strokes) that paint, bottom first: their nodes.
+/// A muted one is left aside: what reads and sets an object's style reads and sets what it is
+/// painted with, and leaves a muted paint as it is.
 fn plain_paints<'a>(
     doc: &'a Document,
     object: NodeId,
     kind: &'static NodeKind,
 ) -> impl Iterator<Item = NodeId> + 'a {
     let graph = doc.graph();
-    paints(doc, object).filter(move |paint| is_kind(graph, *paint, kind.id))
+    paints(doc, object).filter(move |paint| {
+        is_kind(graph, *paint, kind.id) && graph.node(*paint).is_some_and(|node| !node.is_muted())
+    })
 }
 
 /// The strokes of `object` that draw marks, bottom first: its plain strokes measured in
-/// document units, as one measured in the view's pixels draws none. Line Mark mode places new
-/// marks on the top one. None when `object` is not a path object.
+/// document units and not muted, as one measured in the view's pixels draws none, nor does a
+/// muted one. Line Mark mode places new marks on the top one. None when `object` is not a path
+/// object.
 pub fn mark_strokes(doc: &Document, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     let graph = doc.graph();
     check_path_object(doc, object)
@@ -1173,8 +1197,8 @@ pub fn delete_marks(doc: &mut Document, marks: &[MarkRef]) -> Result<usize, OpEr
 }
 
 /// What path object `object` is painted with, as a style: its top fill's color, and its top
-/// stroke's color and width. Pattern and instanced fills are not part of it. `None` when
-/// `object` is not a path object.
+/// stroke's color and width, of those not muted. Pattern and instanced fills are not part of
+/// it. `None` when `object` is not a path object.
 pub fn style_of(doc: &Document, object: NodeId) -> Option<DefaultStyle> {
     check_path_object(doc, object).ok()?;
     let graph = doc.graph();
@@ -1192,8 +1216,8 @@ pub fn style_of(doc: &Document, object: NodeId) -> Option<DefaultStyle> {
     Some(DefaultStyle { fill, stroke })
 }
 
-/// Removes `object`'s plain paints of `kind`: each node, or only its link when it also feeds
-/// something else.
+/// Removes `object`'s plain paints of `kind` not muted: each node, or only its link when it also
+/// feeds something else.
 fn remove_plain_paints(
     doc: &mut Document,
     object: NodeId,
@@ -1212,8 +1236,8 @@ fn remove_plain_paints(
     Ok(())
 }
 
-/// `object`'s top plain paint of `kind`, or a new one linked from its `output` at `position`
-/// among the object's paints (on top when `None`).
+/// `object`'s top plain paint of `kind` not muted, or a new one linked from its `output` at
+/// `position` among the object's paints (on top when `None`).
 fn top_or_new(
     doc: &mut Document,
     object: NodeId,
@@ -1235,9 +1259,9 @@ fn top_or_new(
     Ok(paint)
 }
 
-/// Sets `object`'s fill, as the header's fill chip does: the color of its top fill, or of one
-/// added below its other paints when it has none; `None` removes its fills. Pattern and
-/// instanced fills stay.
+/// Sets `object`'s fill, as the header's fill chip does: the color of its top fill not muted,
+/// or of one added below its other paints when it has none; `None` removes those fills. Muted
+/// fills, pattern and instanced fills stay.
 ///
 /// # Errors
 ///
@@ -1258,7 +1282,8 @@ pub fn set_fill(
 }
 
 /// Sets `object`'s stroke, as the header's stroke chip does: the color and width of its top
-/// stroke, or of one added on top of its paints when it has none; `None` removes its strokes.
+/// stroke not muted, or of one added on top of its paints when it has none; `None` removes
+/// those strokes. Muted strokes stay.
 ///
 /// # Errors
 ///
@@ -2246,10 +2271,13 @@ fn bake_geometry(doc: &mut Document, object: NodeId, baked: Affine) -> Result<()
 /// rectangle's size and an ellipse's radii, by scales along the axes alone (a rectangle with
 /// round corners, by a uniform one); a polygon's radius and turn, by a uniform scale and a
 /// turn. Each without a mirror (its contours would start and run otherwise) nor a move, and
-/// through inputs no link drives. Returns whether it did.
+/// through inputs no link drives; never into a muted node, which does not read them. Returns
+/// whether it did.
 fn bake_into(doc: &mut Document, node: NodeId, baked: Affine) -> Result<bool, OpError> {
     let graph = doc.graph();
-    let Some(current) = graph.node(node) else {
+    // A muted node does not read what it would be baked into: a node after it takes it, so
+    // that the geometry is right muted or not.
+    let Some(current) = graph.node(node).filter(|current| !current.is_muted()) else {
         return Ok(false);
     };
     let free = |index: usize| graph.links_into(SocketRef::new(node, index)).is_empty();

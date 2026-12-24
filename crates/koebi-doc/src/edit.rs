@@ -70,6 +70,13 @@ pub enum Edit {
         /// Its new place.
         position: Point,
     },
+    /// Mutes a node or not ([`crate::Node::is_muted`]): one its kind lets be muted.
+    Mute {
+        /// The node.
+        node: NodeId,
+        /// Whether it is muted.
+        muted: bool,
+    },
     /// Adds a collection, as given.
     AddCollection(Box<Collection>),
     /// Removes a collection, which holds no other collection.
@@ -94,13 +101,14 @@ impl Edit {
             Self::SetCollection(collection) => Some((4, collection.id.0, 0)),
             Self::Select(_) => Some((5, 0, 0)),
             Self::SetMode(_) => Some((6, 0, 0)),
+            Self::Mute { node, .. } => Some((7, node.0, 0)),
             _ => None,
         }
     }
 
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
-    /// [`Edit::marks`]), places in the Node Graph, the selection and the mode leave it.
+    /// [`Edit::marks`]), places in the Node Graph, mutes, the selection and the mode leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)
@@ -115,6 +123,7 @@ impl Edit {
             Self::SetInput { .. }
             | Self::SetSettings { .. }
             | Self::Move { .. }
+            | Self::Mute { .. }
             | Self::Select(_)
             | Self::SetMode(_) => false,
         }
@@ -151,6 +160,8 @@ pub enum EditError {
     Collection(CollectionId),
     /// The collection holds other collections, or would lie inside itself.
     CollectionTree(CollectionId),
+    /// The node's kind cannot be muted ([`crate::KindRef::can_mute`]).
+    NotMutable(NodeId),
 }
 
 /// Applies `edit` to `graph` and `collections`, and returns its inverse.
@@ -265,6 +276,15 @@ pub(crate) fn apply(
                 node,
                 position: old,
             })
+        }
+        Edit::Mute { node, muted } => {
+            if graph.node(node).is_none() {
+                return Err(EditError::NoNode(node));
+            }
+            let was = graph
+                .set_muted(node, muted)
+                .ok_or(EditError::NotMutable(node))?;
+            Ok(Edit::Mute { node, muted: was })
         }
         Edit::AddCollection(collection) => {
             let id = collection.id;

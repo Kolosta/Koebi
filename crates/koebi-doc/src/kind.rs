@@ -390,6 +390,33 @@ impl NodeKind {
             .map(|(index, _)| index)
     }
 
+    /// Whether its nodes can be muted (ADR 0034): those that give something of their own from
+    /// what goes through them, as geometry, paints and compositing do. Not:
+    /// - the document, its pages and its objects, which hold the rest and have their own
+    ///   visibility;
+    /// - a kind whose muted output would pass the first entry of a list, a Merge's stack, whose
+    ///   entries have their own visibility;
+    /// - a kind whose outputs all pass its inputs through (Color, Float, Vector) or that has
+    ///   none (Preview): muting it would change nothing.
+    pub fn can_mute(&self) -> bool {
+        !matches!(
+            self.family,
+            Family::Document | Family::Page | Family::Object
+        ) && !self.outputs.is_empty()
+            && (0..self.outputs.len()).all(|output| {
+                self.muted_input(output)
+                    .is_none_or(|input| !self.inputs[input].multi)
+            })
+    }
+
+    /// The input whose value declared output `output` gives while the node is muted: its first
+    /// input of the output's type, as Blender passes a muted node's input through. None when
+    /// it has none, and then the output gives nothing: a muted fill paints nothing.
+    pub fn muted_input(&self, output: usize) -> Option<usize> {
+        let ty = self.outputs.get(output)?.ty;
+        self.inputs.iter().position(|input| input.ty == ty)
+    }
+
     /// The pass-through output of input `input`, if it has one.
     pub fn pass_through_of(&self, input: usize) -> Option<usize> {
         let declared = self.inputs.get(input)?;
