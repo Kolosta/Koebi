@@ -109,10 +109,14 @@ fn input_names(kind: &KindRef) -> Vec<String> {
     }
 }
 
-/// The names of `kind`'s outputs, in index order.
-fn output_names(kind: &KindRef) -> Vec<String> {
+/// The names of `kind`'s outputs, in index order: a static kind's pass-through ones after its
+/// declared ones, named after their inputs.
+pub(super) fn output_names(kind: &KindRef) -> Vec<String> {
     match kind {
-        KindRef::Static(kind) => kind.outputs.iter().map(|o| o.name.to_owned()).collect(),
+        KindRef::Static(kind) => (0..kind.output_count())
+            .filter_map(|index| kind.output(index))
+            .map(|(name, _)| name.to_owned())
+            .collect(),
         KindRef::Group { interface, .. } => {
             interface.outputs.iter().map(|s| s.name.clone()).collect()
         }
