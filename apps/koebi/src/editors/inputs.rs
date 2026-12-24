@@ -7,8 +7,9 @@
 //!
 //! - **By type and quantity:** a color in a color field and its picker; a number in a number
 //!   field, a length in the document's unit, an angle in degrees, a share on a bar from 0 to 1;
-//!   a whole number; a vector in two fields; a switch in a checkbox across the panel; a choice
-//!   in a dropdown of its names ([`super::choices`]).
+//!   a whole number; a vector in two fields; a transform in its location, rotation and scale
+//!   (a skew it holds kept); a switch in a checkbox across the panel; a choice in a dropdown of
+//!   its names ([`super::choices`]).
 //! - **Undo:** a drag, or the picker's changes, is one gesture kept as one step; a typed value,
 //!   a switch or a choice, one step. The step is named as the field.
 //! - **What shows:** a field may show only while other inputs hold given choices
@@ -36,6 +37,8 @@ use koebi_ui::{
 use super::choices;
 use super::fields::Edits;
 use super::placement::{Editing, Lengths};
+
+mod transform;
 
 /// The most fields a panel lays out.
 pub(crate) const MAX_FIELDS: usize = 24;
@@ -165,13 +168,14 @@ impl Field {
 }
 
 /// What a panel of fields keeps between frames, for the node it shows: each field's menu, by
-/// its place in the layout, and each color field's picker, by its place among the layout's
-/// color fields, shown or not.
+/// its place in the layout, each color field's picker, by its place among the layout's color
+/// fields, shown or not, and the parts a transform field showed last.
 #[derive(Clone, Debug)]
 pub(crate) struct States {
     node: Option<NodeId>,
     menus: [MenuState; MAX_FIELDS],
     colors: [ColorFieldState; MAX_COLORS],
+    transform: transform::Kept,
 }
 
 impl Default for States {
@@ -180,6 +184,7 @@ impl Default for States {
             node: None,
             menus: core::array::from_fn(|_| MenuState::new()),
             colors: core::array::from_fn(|_| ColorFieldState::new()),
+            transform: None,
         }
     }
 }
@@ -258,7 +263,7 @@ fn lengths_of(editing: &Editing<'_>, node: NodeId, field: &Field, lengths: Lengt
 
 /// The width of the widest label of `fields`, fields of a node of kind `kind`, in the labels'
 /// column, whether it shows or not. A switch's label is across the panel.
-fn widest_label(ui: &mut Ui<'_>, kind: &NodeKind, fields: &[Field]) -> f32 {
+pub(crate) fn widest_label(ui: &mut Ui<'_>, kind: &NodeKind, fields: &[Field]) -> f32 {
     fields
         .iter()
         .filter_map(|field| {
@@ -268,6 +273,12 @@ fn widest_label(ui: &mut Ui<'_>, kind: &NodeKind, fields: &[Field]) -> f32 {
                 SocketType::Vector => {
                     Some(PropertyGroup::label_width(ui, &[field.text(), " ", "X"]))
                 }
+                SocketType::Transform => Some(
+                    transform::PARTS
+                        .iter()
+                        .map(|&(label, _)| PropertyGroup::label_width(ui, &[tr(label), " ", "X"]))
+                        .fold(0.0, f32::max),
+                ),
                 _ => Some(PropertyGroup::label_width(ui, &[field.text()])),
             }
         })
@@ -395,6 +406,10 @@ pub(crate) fn show(
                         (component, |value| Value::Vector(rebuilt(value))),
                     );
                 }
+            }
+            (SocketType::Transform, Some(Value::Transform(affine)), _) => {
+                let kept = (slot, &mut states.transform);
+                transform::fields(ui, (rows, lengths), editing, shown, (affine, kept));
             }
             (SocketType::Bool, Some(Value::Bool(on)), _) => {
                 let mut checked = on;

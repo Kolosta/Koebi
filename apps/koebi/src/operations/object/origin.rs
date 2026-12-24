@@ -12,9 +12,9 @@
 //!   document units stay as thick, patterns pinned to the objects follow.
 //!
 //! The Info editor says how many objects were left as they were, and why: a scale of zero
-//! flattens them, instances or patterns show them and would change (Apply), links drive their
-//! transforms; and how many changed but for strokes or fills that could not follow. When every
-//! object was left, it warns.
+//! flattens them, other objects show them and would change (Apply), links drive their
+//! transforms or their modifiers; and how many changed but for strokes, fills or offsets that
+//! could not follow. When every object was left, it warns.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-node-graph.md
 
@@ -238,11 +238,14 @@ struct Left {
     done: u64,
     /// Those of them whose strokes or fills could not follow.
     unkept: u64,
+    /// Those of them whose Offsets could not follow a stretch or a skew.
+    stretched: u64,
     /// The objects left as they were: a scale of zero flattens them.
     flat: u64,
-    /// Left as they were: instances or patterns show them, and could not follow.
+    /// Left as they were: other objects show them, through instances, patterns or their
+    /// geometry, and could not follow.
     shared: u64,
-    /// Left as they were: links drive their transforms.
+    /// Left as they were: links drive their transforms or their modifiers.
     driven: u64,
 }
 
@@ -254,6 +257,7 @@ impl Left {
             Ok(unkept) => {
                 self.done += 1;
                 self.unkept += u64::from(unkept.paints > 0);
+                self.stretched += u64::from(unkept.modifiers > 0);
             }
             // Nothing changed of it: the others still do.
             Err(OpError::Degenerate) => self.flat += 1,
@@ -279,16 +283,16 @@ impl Left {
             (
                 self.shared,
                 trn(
-                    "{count} object was left as it was: instances or patterns show it, and would change.",
-                    "{count} objects were left as they were: instances or patterns show them, and would change.",
+                    "{count} object was left as it was: other objects show it, through instances, patterns or their geometry, and would change.",
+                    "{count} objects were left as they were: other objects show them, through instances, patterns or their geometry, and would change.",
                     self.shared,
                 ),
             ),
             (
                 self.driven,
                 trn(
-                    "{count} object was left as it was: links drive its transform.",
-                    "{count} objects were left as they were: links drive their transforms.",
+                    "{count} object was left as it was: links drive its transform or its modifiers.",
+                    "{count} objects were left as they were: links drive their transforms or their modifiers.",
                     self.driven,
                 ),
             ),
@@ -298,6 +302,14 @@ impl Left {
                     "{count} object's strokes or fills changed: others share them, links drive them, or they are laid out anew.",
                     "{count} objects' strokes or fills changed: others share them, links drive them, or they are laid out anew.",
                     self.unkept,
+                ),
+            ),
+            (
+                self.stretched,
+                trn(
+                    "{count} object's offsets changed: no distance grows a stretched or skewed shape alike.",
+                    "{count} objects' offsets changed: no distance grows a stretched or skewed shape alike.",
+                    self.stretched,
                 ),
             ),
         ]

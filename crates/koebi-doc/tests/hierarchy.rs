@@ -245,7 +245,7 @@ fn ungrouping_keeps_the_group_s_children_where_they_are() {
 }
 
 #[test]
-fn a_parent_lying_under_the_child_or_showing_it_is_refused() {
+fn a_parent_lying_under_the_child_or_holding_it_is_refused() {
     let mut doc = Document::new();
     let stack = ops::add_page(&mut doc).expect("a page").stack;
     let member = square(&mut doc, stack, 10.0, (60.0, 40.0));
@@ -256,12 +256,7 @@ fn a_parent_lying_under_the_child_or_showing_it_is_refused() {
         .copy;
     let before = content(&doc);
     let steps = doc.undo_labels().count();
-    for (child, parent) in [
-        (member, member),
-        (group, member),
-        (member, group),
-        (source, instance),
-    ] {
+    for (child, parent) in [(member, member), (group, member), (member, group)] {
         assert_eq!(
             ops::parent(&mut doc, child, parent),
             Err(OpError::Cycle),
@@ -270,6 +265,17 @@ fn a_parent_lying_under_the_child_or_showing_it_is_refused() {
         assert_eq!(content(&doc), before);
     }
     assert_eq!(doc.undo_labels().count(), steps);
+    // A parent showing the child: the instance's world reads its placement alone, no loop.
+    let placed = world(&doc, source);
+    ops::parent(&mut doc, source, instance).expect("parented");
+    assert_at(&doc, &[source], &[placed]);
+    let at = origin(&doc, instance).to_vector();
+    ops::set_location(&mut doc, instance, at + Vector::new(5.0, 0.0)).expect("moved");
+    assert_at(
+        &doc,
+        &[source],
+        &[Affine::translate(Vector::new(5.0, 0.0)) * placed],
+    );
 }
 
 #[test]

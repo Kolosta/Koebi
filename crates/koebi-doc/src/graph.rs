@@ -169,6 +169,28 @@ impl KindRef {
         }
     }
 
+    /// Whether output `output` reads input `input` ([`NodeKind::reads`]): every output of a
+    /// kind that is not the application's reads every input.
+    pub fn reads(&self, output: usize, input: usize) -> bool {
+        match self {
+            Self::Static(kind) => kind.reads(output, input),
+            Self::Group { .. } | Self::GroupInput(_) | Self::GroupOutput(_) | Self::Opaque(_) => {
+                true
+            }
+        }
+    }
+
+    /// The number of outputs, pass-through ones included.
+    pub fn output_count(&self) -> usize {
+        match self {
+            Self::Static(kind) => kind.output_count(),
+            Self::Group { interface, .. } => interface.outputs.len(),
+            Self::GroupInput(interface) => interface.inputs.len(),
+            Self::GroupOutput(_) => 0,
+            Self::Opaque(opaque) => opaque.outputs.len(),
+        }
+    }
+
     /// The number of inputs.
     pub fn input_count(&self) -> usize {
         match self {
@@ -833,40 +855,58 @@ impl Graph {
             .get_or_init(|| Arc::new(self.work_out_statuses()))
     }
 
-    /// The links' statuses, worked out from the links ([`Self::statuses`]).
+    /// The links' statuses, worked out from the links ([`Self::statuses`]). A cycle runs
+    /// through what outputs read ([`KindRef::reads`]): an object's world transform reads its
+    /// placement alone, so it may drive a node of its own geometry.
     fn work_out_statuses(&self) -> BTreeMap<LinkId, LinkStatus> {
         let mut statuses = BTreeMap::new();
-        let mut downstream: BTreeMap<NodeId, BTreeSet<NodeId>> = BTreeMap::new();
+        // The inputs each output enters through the valid links so far.
+        let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
         for link in self.links.values() {
             let status = self.typed_status(link).unwrap_or_else(|| {
-                let reaches = |from: NodeId, target: NodeId| {
-                    let mut stack = vec![from];
-                    let mut seen = BTreeSet::new();
-                    while let Some(node) = stack.pop() {
-                        if node == target {
-                            return true;
-                        }
-                        if seen.insert(node)
-                            && let Some(next) = downstream.get(&node)
-                        {
-                            stack.extend(next.iter().copied());
-                        }
-                    }
-                    false
-                };
-                if reaches(link.to.node, link.from.node) {
+                let from = (link.from.node, link.from.index);
+                if self.reaches(&downstream, link.to, from) {
                     LinkStatus::Invalid(Invalid::Cycle)
                 } else {
-                    downstream
-                        .entry(link.from.node)
-                        .or_default()
-                        .insert(link.to.node);
+                    downstream.entry(from).or_default().push(link.to);
                     LinkStatus::Valid(self.conversion(link).unwrap_or(Conversion::Same))
                 }
             });
             statuses.insert(link.id, status);
         }
         statuses
+    }
+
+    /// Whether what enters input `from` reaches output `target`: through the outputs that read
+    /// it, then the inputs their links in `downstream` enter, and so on.
+    fn reaches(
+        &self,
+        downstream: &BTreeMap<(NodeId, usize), Vec<SocketRef>>,
+        from: SocketRef,
+        target: (NodeId, usize),
+    ) -> bool {
+        let mut inputs = vec![from];
+        let mut seen = BTreeSet::new();
+        while let Some(input) = inputs.pop() {
+            let Some(node) = self.nodes.get(&input.node) else {
+                continue;
+            };
+            for output in 0..node.kind.output_count() {
+                if !node.kind.reads(output, input.index) {
+                    continue;
+                }
+                let at = (input.node, output);
+                if at == target {
+                    return true;
+                }
+                if seen.insert(at)
+                    && let Some(next) = downstream.get(&at)
+                {
+                    inputs.extend(next.iter().copied());
+                }
+            }
+        }
+        false
     }
 
     /// The status of link `id` (see [`Self::statuses`]).
@@ -1100,7 +1140,9 @@ fn zero(ty: SocketType) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kinds::{color, document, fill, float, merge, page, path_object, preview, stroke};
+    use crate::kinds::{
+        color, document, fill, float, merge, page, path_object, preview, stroke, transform_geometry,
+    };
     use crate::value::{EnumKind, SocketType};
     use koebi_core::LinearRgba;
 
@@ -1167,6 +1209,46 @@ mod tests {
         // Removing the oldest link of the cycle makes the newest valid.
         graph.unlink(ab);
         assert!(matches!(graph.status(ca), Some(LinkStatus::Valid(_))));
+    }
+
+    #[test]
+    fn a_cycle_runs_through_what_outputs_read() {
+        let mut graph = Graph::new();
+        // A pass-through output reads its input alone: it may drive another input of its node.
+        let paint = graph.add_kind(fill::KIND);
+        let opacity = fill::KIND.pass_through_of(fill::OPACITY.index()).unwrap();
+        let gray = graph
+            .link(socket(paint, opacity), socket(paint, fill::COLOR.index()))
+            .unwrap()
+            .id;
+        assert!(matches!(graph.status(gray), Some(LinkStatus::Valid(_))));
+        // An object's world reads its placement alone: it may drive its own geometry's nodes.
+        let object = graph.add_kind(path_object::KIND);
+        let moved = graph.add_kind(transform_geometry::KIND);
+        let geometry = socket(object, path_object::GEOMETRY.index());
+        graph
+            .link(socket(moved, transform_geometry::RESULT.index()), geometry)
+            .unwrap();
+        let world = socket(object, path_object::WORLD.index());
+        let driven = graph
+            .link(world, socket(moved, transform_geometry::TRANSFORM.index()))
+            .unwrap()
+            .id;
+        assert!(matches!(graph.status(driven), Some(LinkStatus::Valid(_))));
+        // Not its own parent, which its world reads.
+        let parent = socket(object, path_object::PARENT.index());
+        let own = graph.link(world, parent).unwrap().id;
+        assert_eq!(graph.status(own), Some(LinkStatus::Invalid(Invalid::Cycle)));
+        // Nor its geometry made from itself.
+        let made = socket(object, path_object::LOCAL_GEOMETRY.index());
+        let looped = graph
+            .link(made, socket(moved, transform_geometry::GEOMETRY.index()))
+            .unwrap()
+            .id;
+        assert_eq!(
+            graph.status(looped),
+            Some(LinkStatus::Invalid(Invalid::Cycle))
+        );
     }
 
     #[test]

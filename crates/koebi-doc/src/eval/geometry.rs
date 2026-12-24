@@ -1,0 +1,190 @@
+//! The geometry nodes ([`super`]): sources (a path, a rectangle, an ellipse, a polygon) and the
+//! modifiers of a geometry chain (a transform, a boolean, an offset), as the contours they give
+//! from their inputs.
+
+use std::sync::Arc;
+
+use koebi_geom::{
+    Affine, Anchor, BooleanOp, Contours, FillRule, Join, Path, Point, Rect, Spline, Subpath, Vector,
+};
+
+use super::{Context, Evaluator, Out};
+use crate::graph::{NodeId, Settings};
+use crate::kinds::{boolean, ellipse, offset, path_data, polygon, rectangle, transform_geometry};
+use crate::value::StrokeJoin;
+
+impl Evaluator {
+    /// What geometry node `node`, of kind `id`, gives from its inputs, unmuted. `None` for a
+    /// node that is no geometry node.
+    pub(super) fn geometry_value(
+        &mut self,
+        context: &Context<'_>,
+        node: NodeId,
+        id: &str,
+    ) -> Option<Out> {
+        let current = context.doc.graph().node(node)?;
+        let float = |this: &mut Self, index: usize, default: f64| {
+            this.value::<f64>(context, node, index).unwrap_or(default)
+        };
+        let vector = |this: &mut Self, index: usize, default: Vector| {
+            this.value::<Vector>(context, node, index)
+                .unwrap_or(default)
+        };
+        if id == rectangle::KIND.id {
+            let size = vector(self, rectangle::SIZE.index(), Vector::new(100.0, 100.0));
+            let radius = float(self, rectangle::CORNER_RADIUS.index(), 0.0);
+            return Some(Out::Geometry(Arc::new(
+                rounded_rectangle(size, radius).contours(),
+            )));
+        }
+        if id == ellipse::KIND.id {
+            let radii = vector(self, ellipse::RADII.index(), Vector::new(50.0, 50.0));
+            let exact = self
+                .value::<bool>(context, node, ellipse::EXACT.index())
+                .unwrap_or(false);
+            let path = if exact {
+                Path::exact_ellipse(Point::ORIGIN, radii)
+            } else {
+                Path::ellipse(Point::ORIGIN, radii)
+            };
+            return Some(Out::Geometry(Arc::new(path.contours())));
+        }
+        if id == polygon::KIND.id {
+            let radius = float(self, polygon::RADIUS.index(), 50.0);
+            let sides = self
+                .value::<i64>(context, node, polygon::SIDES.index())
+                .unwrap_or(6);
+            let rotation = float(self, polygon::ROTATION.index(), 0.0);
+            let sides = usize::try_from(sides.clamp(3, 1024)).unwrap_or(3);
+            return Some(Out::Geometry(Arc::new(
+                Path::polygon(Point::ORIGIN, radius, sides, rotation).contours(),
+            )));
+        }
+        if id == path_data::KIND.id {
+            return Some(Out::Geometry(Arc::new(match &current.settings {
+                Settings::Path(path) => path.contours(),
+                _ => Contours::default(),
+            })));
+        }
+        if id == transform_geometry::KIND.id {
+            let geometry = self.input(context, node, transform_geometry::GEOMETRY.index());
+            let affine = self
+                .value::<Affine>(context, node, transform_geometry::TRANSFORM.index())
+                .unwrap_or(Affine::IDENTITY);
+            return Some(match geometry {
+                Out::Geometry(contours) => Out::Geometry(Arc::new(contours.transformed(affine))),
+                _ => Out::None,
+            });
+        }
+        if id == boolean::KIND.id {
+            let Out::Geometry(geometry) = self.input(context, node, boolean::GEOMETRY.index())
+            else {
+                return Some(Out::None);
+            };
+            let Out::Geometry(operand) = self.input(context, node, boolean::OPERAND.index()) else {
+                return Some(Out::Geometry(geometry));
+            };
+            let space = self
+                .value::<Affine>(context, node, boolean::SPACE.index())
+                .unwrap_or(Affine::IDENTITY);
+            // A space that flattens the geometry has no inside to read the operand in.
+            let Some(into) = space.inverse() else {
+                return Some(Out::Geometry(geometry));
+            };
+            let op = self
+                .value::<BooleanOp>(context, node, boolean::OPERATION.index())
+                .unwrap_or(BooleanOp::Subtract);
+            let rule = self
+                .value::<FillRule>(context, node, boolean::RULE.index())
+                .unwrap_or_default();
+            let operand = operand.transformed(into);
+            return Some(Out::Geometry(Arc::new(koebi_geom::boolean(
+                &geometry, rule, &operand, rule, op,
+            ))));
+        }
+        if id == offset::KIND.id {
+            let Out::Geometry(geometry) = self.input(context, node, offset::GEOMETRY.index())
+            else {
+                return Some(Out::None);
+            };
+            let distance = float(self, offset::DISTANCE.index(), 5.0);
+            let join = match self
+                .value::<StrokeJoin>(context, node, offset::JOIN.index())
+                .unwrap_or(StrokeJoin::Round)
+            {
+                StrokeJoin::Miter => Join::Miter {
+                    limit: float(self, offset::MITER_LIMIT.index(), 4.0).max(1.0),
+                },
+                StrokeJoin::Round => Join::Round,
+                StrokeJoin::Bevel => Join::Bevel,
+            };
+            let rule = self
+                .value::<FillRule>(context, node, offset::RULE.index())
+                .unwrap_or_default();
+            return Some(Out::Geometry(Arc::new(koebi_geom::offset_region(
+                &geometry,
+                rule,
+                distance,
+                join,
+                self.tolerance,
+            ))));
+        }
+        None
+    }
+}
+
+/// A rectangle of `size` centered on the origin, its corners rounded by `radius` (quarter
+/// circles as cubics, as the editable ellipse's).
+fn rounded_rectangle(size: Vector, radius: f64) -> Path {
+    let (half_w, half_h) = (size.x.abs() * 0.5, size.y.abs() * 0.5);
+    let bounds = Rect::new(Point::new(-half_w, -half_h), Point::new(half_w, half_h));
+    let radius = radius.clamp(0.0, half_w.min(half_h));
+    if radius <= 0.0 {
+        return Path::rectangle(bounds);
+    }
+    // The handle of a quarter circle as a cubic.
+    let handle = radius * 0.552_284_749_830_793_4;
+    let corner = |x: f64, y: f64, handle_in: Vector, handle_out: Vector| Anchor {
+        handle_in: Some(handle_in),
+        handle_out: Some(handle_out),
+        ..Anchor::corner(Point::new(x, y))
+    };
+    let (left, right, top, bottom) = (-half_w, half_w, -half_h, half_h);
+    let anchors = vec![
+        corner(left + radius, top, Vector::new(-handle, 0.0), Vector::ZERO),
+        corner(right - radius, top, Vector::ZERO, Vector::new(handle, 0.0)),
+        corner(right, top + radius, Vector::new(0.0, -handle), Vector::ZERO),
+        corner(
+            right,
+            bottom - radius,
+            Vector::ZERO,
+            Vector::new(0.0, handle),
+        ),
+        corner(
+            right - radius,
+            bottom,
+            Vector::new(handle, 0.0),
+            Vector::ZERO,
+        ),
+        corner(
+            left + radius,
+            bottom,
+            Vector::ZERO,
+            Vector::new(-handle, 0.0),
+        ),
+        corner(
+            left,
+            bottom - radius,
+            Vector::new(0.0, handle),
+            Vector::ZERO,
+        ),
+        corner(left, top + radius, Vector::ZERO, Vector::new(0.0, -handle)),
+    ];
+    Path {
+        subpaths: vec![Subpath {
+            anchors,
+            closed: true,
+            spline: Spline::Bezier,
+        }],
+    }
+}

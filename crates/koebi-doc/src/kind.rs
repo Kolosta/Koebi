@@ -109,6 +109,7 @@ impl<K, T: Socket> Out<K, T> {
             index: self.index,
             name,
             ty: T::TYPE,
+            reads: None,
         }
     }
 }
@@ -230,6 +231,19 @@ pub struct OutputDecl {
     pub name: &'static str,
     /// Its type.
     pub ty: SocketType,
+    /// The inputs it reads, when not all of its node's: an object's world transform reads its
+    /// placement alone. What it does not read cannot close a cycle through it
+    /// ([`NodeKind::reads`]).
+    pub reads: Option<&'static [usize]>,
+}
+
+impl OutputDecl {
+    /// Reading `inputs` alone, by index.
+    #[must_use]
+    pub const fn reads(mut self, inputs: &'static [usize]) -> Self {
+        self.reads = Some(inputs);
+        self
+    }
 }
 
 /// The families of node kinds, for menus and colors.
@@ -352,6 +366,13 @@ impl NodeKind {
                 self.outputs[o].index == o,
                 "an output declared out of its handle's place"
             );
+            if let Some(reads) = self.outputs[o].reads {
+                let mut r = 0;
+                while r < reads.len() {
+                    assert!(reads[r] < self.inputs.len(), "an output reading no input");
+                    r += 1;
+                }
+            }
             o += 1;
         }
     }
@@ -388,6 +409,20 @@ impl NodeKind {
             .filter(|(_, input)| input.pass_through)
             .nth(passed)
             .map(|(index, _)| index)
+    }
+
+    /// Whether output `output` reads input `input`: whether what links into that input can
+    /// change what the output gives, so a link from the output into it would close a cycle. A
+    /// pass-through output reads its input alone, a declared output what it declares
+    /// ([`OutputDecl::reads`]), all its node's inputs by default.
+    pub fn reads(&self, output: usize, input: usize) -> bool {
+        if let Some(passed) = self.passed_through(output) {
+            return passed == input;
+        }
+        self.outputs
+            .get(output)
+            .and_then(|declared| declared.reads)
+            .is_none_or(|reads| reads.contains(&input))
     }
 
     /// Whether its nodes can be muted (ADR 0034): those that give something of their own from

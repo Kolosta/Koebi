@@ -548,6 +548,26 @@ msgctxt "scatter mode"
 msgid "By Count"
 msgstr ""
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean operation"
+msgid "Union"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean operation"
+msgid "Difference"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean operation"
+msgid "Intersection"
+msgstr ""
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean operation"
+msgid "Exclusion"
+msgstr ""
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr ""
@@ -562,6 +582,25 @@ msgstr ""
 
 #: apps/koebi/src/editors/info.rs
 msgid "Deletes every message."
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/transform.rs
+#: apps/koebi/src/editors/placement.rs
+msgid "Location"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/transform.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Rotation"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/transform.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+msgid "Scale"
 msgstr ""
 
 #: apps/koebi/src/editors/mark_shapes.rs
@@ -1105,12 +1144,6 @@ msgid "Rotate"
 msgstr ""
 
 #: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-msgid "Scale"
-msgstr ""
-
-#: apps/koebi/src/editors/placement.rs
 msgid "Lock Location"
 msgstr ""
 
@@ -1132,16 +1165,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/placement.rs
 msgid "Unlock Scale"
-msgstr ""
-
-#: apps/koebi/src/editors/placement.rs
-msgid "Location"
-msgstr ""
-
-#: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Rotation"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/curve.rs
@@ -1211,6 +1234,7 @@ msgid "No active object"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Transform"
@@ -1223,6 +1247,99 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/mod.rs
 msgid "Compositing"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Operation"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Fill Rule"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+#: apps/koebi/src/settings/keymaps/binding.rs
+msgid "Distance"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+msgctxt "stroke"
+msgid "Join"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Miter Limit"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Boolean"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/settings.rs
+msgid "Offset"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Add Modifier"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Adds a modifier to the object's geometry, applied last"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Operand"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Applies the modifier, or lets the geometry through it unchanged"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Remove Modifier"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Drag to move the modifier up or down the stack"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgctxt "object"
+msgid "None"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Selects the object the geometry is combined with"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Combines the geometry with the other path object selected"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Combines the geometry with nothing: it passes unchanged"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Disable Modifier"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Enable Modifier"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Move Modifier"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers.rs
+msgid "Set Operand"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/object.rs
@@ -1301,10 +1418,6 @@ msgstr ""
 #: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Color"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Fill Rule"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
@@ -1394,10 +1507,6 @@ msgid "Align"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
-msgid "Offset"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
 msgid "Cap"
 msgstr ""
 
@@ -1409,13 +1518,10 @@ msgstr ""
 msgid "Taper Length"
 msgstr ""
 
-#: apps/koebi/src/editors/properties/settings.rs
-msgctxt "stroke"
-msgid "Join"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Miter Limit"
+#: apps/koebi/src/editors/properties/tabs.rs
+#: apps/koebi/src/settings/icons.rs
+msgctxt "geometry"
+msgid "Modifiers"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs
@@ -1424,6 +1530,10 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs
 msgid "The active object's placement, curve, instance and compositing"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active path object's modifiers: what changes its geometry, in order"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs
@@ -2210,12 +2320,6 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
 msgid "Side"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-#: apps/koebi/src/settings/keymaps/binding.rs
-msgid "Distance"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/sidebar/marks/objects.rs
@@ -3621,18 +3725,21 @@ msgstr[1] ""
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
-"{count} object was left as it was: instances or patterns show "
-"it, and would change."
+"{count} object was left as it was: other objects show it, through "
+"instances, patterns or their geometry, and would change."
 msgid_plural ""
-"{count} objects were left as they were: instances or patterns "
-"show them, and would change."
+"{count} objects were left as they were: other objects show them, "
+"through instances, patterns or their geometry, and would change."
 msgstr[0] ""
 msgstr[1] ""
 
 #: apps/koebi/src/operations/object/origin.rs
-msgid "{count} object was left as it was: links drive its transform."
+msgid ""
+"{count} object was left as it was: links drive its transform "
+"or its modifiers."
 msgid_plural ""
-"{count} objects were left as they were: links drive their transforms."
+"{count} objects were left as they were: links drive their transforms "
+"or their modifiers."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3643,6 +3750,16 @@ msgid ""
 msgid_plural ""
 "{count} objects' strokes or fills changed: others share them, "
 "links drive them, or they are laid out anew."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object's offsets changed: no distance grows a stretched "
+"or skewed shape alike."
+msgid_plural ""
+"{count} objects' offsets changed: no distance grows a stretched "
+"or skewed shape alike."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use koebi_core::LinearRgba;
-use koebi_geom::{Affine, FillRule, Path, Vector};
+use koebi_geom::{Affine, BooleanOp, FillRule, Path, Vector};
 
 /// The type of a socket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -163,6 +163,8 @@ pub enum EnumKind {
     InstancedLayout,
     /// [`ScatterMode`].
     ScatterMode,
+    /// [`BooleanOp`].
+    BooleanOp,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -327,6 +329,7 @@ impl Stored for PatternClip {}
 impl Stored for PatternAnchor {}
 impl Stored for InstancedLayout {}
 impl Stored for ScatterMode {}
+impl Stored for BooleanOp {}
 
 /// An enumeration a socket can hold.
 pub trait SocketEnum: Copy + Sized + 'static {
@@ -620,6 +623,20 @@ impl SocketEnum for ScatterMode {
     }
 }
 enum_socket!(ScatterMode, ScatterMode);
+
+impl SocketEnum for BooleanOp {
+    const KIND: EnumKind = EnumKind::BooleanOp;
+    const ALL: &'static [Self] = &[Self::Union, Self::Intersect, Self::Subtract, Self::Xor];
+    fn index(self) -> u32 {
+        match self {
+            Self::Union => 0,
+            Self::Intersect => 1,
+            Self::Subtract => 2,
+            Self::Xor => 3,
+        }
+    }
+}
+enum_socket!(BooleanOp, BooleanOp);
 
 #[cfg(test)]
 mod tests {

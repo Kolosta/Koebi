@@ -593,7 +593,13 @@ fn strokes_other_objects_share_or_links_drive_are_counted_as_they_stay() {
     place(&mut doc, a, (0.0, 0.0), 0.0, (2.0, 2.0));
     let width = input(&doc, shared, stroke::WIDTH.index());
     let unkept = ops::apply_transform(&mut doc, a, Apply::Scale).expect("applied");
-    assert_eq!(unkept, Unkept { paints: 2 });
+    assert_eq!(
+        unkept,
+        Unkept {
+            paints: 2,
+            modifiers: 0
+        }
+    );
     assert_eq!(input(&doc, shared, stroke::WIDTH.index()), width);
     assert_eq!(ops::stroke_settings(&doc, driven).cloned(), settings);
 }
@@ -648,7 +654,13 @@ fn patterns_follow_their_object_and_their_motif() {
     // A turn too, but the bounds of the turned ellipse are not the turned bounds: the region,
     // and the motifs drawn, change (#312).
     let unkept = ops::apply_transform(&mut doc, host, Apply::Rotation).expect("applied");
-    assert_eq!(unkept, Unkept { paints: 1 });
+    assert_eq!(
+        unkept,
+        Unkept {
+            paints: 1,
+            modifiers: 0
+        }
+    );
     let turned = look(&doc, host);
     assert!(same_look(
         &Look {
@@ -696,7 +708,13 @@ fn instanced_fills_pinned_to_the_object_are_counted_as_laid_out_anew() {
     let fill = ops::add_instanced_fill(&mut doc, host).expect("an instanced fill");
     let at = Point::new(10.0, 5.0);
     let unkept = set_origin(&mut doc, host, SetOrigin::ToPoint(at)).expect("set");
-    assert_eq!(unkept, Unkept { paints: 1 });
+    assert_eq!(
+        unkept,
+        Unkept {
+            paints: 1,
+            modifiers: 0
+        }
+    );
     set(
         &mut doc,
         fill,

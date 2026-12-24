@@ -16,7 +16,7 @@ use crate::value::{
     StrokeUnits,
 };
 use koebi_core::LinearRgba;
-use koebi_geom::{Affine, FillRule, Vector};
+use koebi_geom::{Affine, BooleanOp, FillRule, Vector};
 
 /// Every kind of this module, for [`crate::Registry::standard`].
 pub const ALL: &[&NodeKind] = &[
@@ -30,6 +30,8 @@ pub const ALL: &[&NodeKind] = &[
     ellipse::KIND,
     polygon::KIND,
     transform_geometry::KIND,
+    boolean::KIND,
+    offset::KIND,
     fill::KIND,
     pattern_fill::KIND,
     instanced_fill::KIND,
@@ -81,6 +83,9 @@ macro_rules! placement {
         pub const OPACITY: In<$marker, f64> = In::new($first + 4);
         /// Whether it shows.
         pub const VISIBLE: In<$marker, bool> = In::new($first + 5);
+        /// What its world transform reads: its location, rotation, scale and parent. Its world
+        /// may then drive what it draws, its geometry's nodes included, without a cycle.
+        const PLACED: [usize; 4] = [$first, $first + 1, $first + 2, $first + 3];
     };
 }
 
@@ -215,7 +220,7 @@ pub mod path_object {
             LOCAL_LAYER.decl("Local layer"),
             WORLD_GEOMETRY.decl("World geometry"),
             LOCAL_GEOMETRY.decl("Local geometry"),
-            WORLD.decl("World transform"),
+            WORLD.decl("World transform").reads(&PLACED),
         ],
     };
 }
@@ -252,7 +257,10 @@ pub mod group_object {
             CLIP.decl("Clip").initial(Initial::Bool(false)),
             MASKS.decl("Masks").multi(),
         ],
-        outputs: &[LAYER.decl("Layer"), WORLD.decl("World transform")],
+        outputs: &[
+            LAYER.decl("Layer"),
+            WORLD.decl("World transform").reads(&PLACED),
+        ],
     };
 }
 
@@ -288,7 +296,10 @@ pub mod instance_object {
             CLIPPED.decl("Clipped"),
             MASKS.decl("Masks").multi(),
         ],
-        outputs: &[LAYER.decl("Layer"), WORLD.decl("World transform")],
+        outputs: &[
+            LAYER.decl("Layer"),
+            WORLD.decl("World transform").reads(&PLACED),
+        ],
     };
 }
 
@@ -416,6 +427,83 @@ pub mod transform_geometry {
         inputs: &[
             GEOMETRY.decl("Geometry"),
             TRANSFORM.decl("Transform").initial(Initial::Identity),
+        ],
+        outputs: &[RESULT.decl("Geometry")],
+    };
+}
+
+/// The boolean of geometry with another, both filled by a fill rule: what lies in either, in
+/// both, in the geometry and not the other, or in exactly one. The other, placed in the world,
+/// is read in the geometry's space.
+pub mod boolean {
+    use super::*;
+    kind!(Boolean);
+    /// The geometry.
+    pub const GEOMETRY: In<Boolean, Geometry> = In::new(0);
+    /// The other geometry, placed in the world: an object's world geometry by link. Without
+    /// one, the geometry passes unchanged.
+    pub const OPERAND: In<Boolean, Geometry> = In::new(1);
+    /// What the boolean keeps.
+    pub const OPERATION: In<Boolean, BooleanOp> = In::new(2);
+    /// How both are filled.
+    pub const RULE: In<Boolean, FillRule> = In::new(3);
+    /// The geometry's space, where the operand is read: its object's world transform by link.
+    pub const SPACE: In<Boolean, Affine> = In::new(4);
+    /// The result: loops whose inside is toward their normal, filling the same under either
+    /// rule.
+    pub const RESULT: Out<Boolean, Geometry> = Out::new(0);
+    /// Its definition.
+    pub const KIND: &NodeKind = &NodeKind {
+        id: "koebi.geometry.boolean",
+        name: "Boolean",
+        family: Family::Geometry,
+        inputs: &[
+            GEOMETRY.decl("Geometry"),
+            OPERAND.decl("Operand"),
+            OPERATION
+                .decl("Operation")
+                .initial(Initial::Enum(EnumKind::BooleanOp, 2)),
+            RULE.decl("Fill rule")
+                .initial(Initial::Enum(EnumKind::FillRule, 0)),
+            SPACE.decl("Space").initial(Initial::Identity),
+        ],
+        outputs: &[RESULT.decl("Geometry")],
+    };
+}
+
+/// Geometry grown by a distance, or shrunk when it is negative: the region it fills under a
+/// fill rule, its corners grown by a join.
+pub mod offset {
+    use super::*;
+    kind!(Offset);
+    /// The geometry.
+    pub const GEOMETRY: In<Offset, Geometry> = In::new(0);
+    /// How far it grows, or shrinks when negative.
+    pub const DISTANCE: In<Offset, f64> = In::new(1);
+    /// How its corners grow.
+    pub const JOIN: In<Offset, StrokeJoin> = In::new(2);
+    /// The longest miter, as a multiple of the distance.
+    pub const MITER_LIMIT: In<Offset, f64> = In::new(3);
+    /// How it is filled.
+    pub const RULE: In<Offset, FillRule> = In::new(4);
+    /// The grown region: loops whose inside is toward their normal.
+    pub const RESULT: Out<Offset, Geometry> = Out::new(0);
+    /// Its definition.
+    pub const KIND: &NodeKind = &NodeKind {
+        id: "koebi.geometry.offset",
+        name: "Offset",
+        family: Family::Geometry,
+        inputs: &[
+            GEOMETRY.decl("Geometry"),
+            DISTANCE
+                .decl("Distance")
+                .quantity(Quantity::Length)
+                .initial(Initial::Float(5.0)),
+            JOIN.decl("Join")
+                .initial(Initial::Enum(EnumKind::StrokeJoin, 1)),
+            MITER_LIMIT.decl("Miter limit").initial(Initial::Float(4.0)),
+            RULE.decl("Fill rule")
+                .initial(Initial::Enum(EnumKind::FillRule, 0)),
         ],
         outputs: &[RESULT.decl("Geometry")],
     };

@@ -222,8 +222,8 @@ fn only_an_instance_showing_an_object_copies() {
 #[test]
 fn a_copy_closing_a_loop_is_refused_and_one_kept_invalid_is_left_as_it_is() {
     let (mut doc, square, instance) = source_and_instance();
-    // The square's location is the instance's, then the instance shows the square again: that
-    // newer link closes a loop, and so would any copy made after it.
+    // The square's location is the instance's, then the instance shows the square again:
+    // copying the square's location would close a loop.
     let source = SocketRef::new(instance, i::SOURCE.index());
     let shown = (doc.graph().links_into(source).iter())
         .find_map(|&id| doc.graph().link_of(id))
@@ -249,15 +249,15 @@ fn a_copy_closing_a_loop_is_refused_and_one_kept_invalid_is_left_as_it_is() {
     assert_eq!((links(&doc), doc.undo_labels().count()), (before, steps));
     // A copy link drawn anyway stays invalid, copying nothing; asking for it again changes
     // nothing, nor does asking for no copy.
-    let rotation = o::KIND.pass_through_of(o::ROTATION.index()).unwrap();
+    let location = o::KIND.pass_through_of(o::LOCATION.index()).unwrap();
     doc.link(
-        SocketRef::new(square, rotation),
-        SocketRef::new(instance, i::ROTATION.index()),
+        SocketRef::new(square, location),
+        SocketRef::new(instance, i::LOCATION.index()),
     )
     .expect("linked anyway");
     let (before, steps) = (links(&doc), doc.undo_labels().count());
     let again = Copies {
-        rotation: true,
+        location: true,
         ..Copies::default()
     };
     assert!(ops::set_copies(&mut doc, instance, again).is_err());

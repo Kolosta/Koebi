@@ -74,7 +74,11 @@ edits it through named operations.
   (a Merge's layers, a Document's pages), which takes an ordered list. A link is **valid** when:
   - the types match or an explicit conversion exists (`Float → Color` as a gray,
     `Color → Float` as luminance, `Int ↔ Float`, `Bool → Float`);
-  - and it creates no cycle.
+  - and it creates no cycle. A cycle runs through what outputs read: an output reads its
+    node's inputs, except a pass-through output, which reads its input alone, and an object's
+    world transform, which reads its placement alone (location, rotation, scale, parent). So an
+    object's world may drive a node of its own geometry, as a Boolean's space, and a cutter
+    parented to the object it cuts closes no cycle.
 
   An invalid link stays in the document, is drawn in the editor's error color with a tooltip
   saying why, and evaluation uses the input's own value instead. Nothing removes a link but
@@ -132,7 +136,10 @@ feed it.
 - **Instances** (linked duplicates) take another object's `Local layer`, with their own
   transform. Copying the original's location, rotation or scale is a link.
 - **Modifiers:**
-  - Boolean, Offset and the like are geometry nodes in the object's geometry chain;
+  - Boolean, Offset and the like are geometry nodes in the object's geometry chain. A Boolean
+    combines the chain's geometry with an operand, another object's world geometry, read in
+    the object's space: its Space input is linked from the object's world transform. A muted
+    modifier passes its geometry on: the Modifiers tab's *enabled*;
   - Array and Along path are instancing nodes between the object's layer and its stack.
 - **The canonical form** of an object is that cluster wired the standard way. Automated
   operations (below) produce and maintain it. A cluster that differs is *customized*. It
@@ -250,7 +257,15 @@ ported.
     - *Clear Parent Inverse*.
 - **Apply (Ctrl+A)**, as in Blender: Location, Rotation, Scale, or All bakes those parts into
   the geometry and resets them. The object keeps its look: its *original* scale becomes the
-  applied one, and its children compensate so that they keep their world placement.
+  applied one, and its children compensate so that they keep their world placement. A geometry
+  chain whose modifiers read the object's space (a Boolean's) takes it at its source, its
+  Transform geometry nodes conjugated, so that what the chain reads in that space stays where
+  it is.
+  - An Offset's distance scales with it: exactly under a uniform scale, by the mean scale
+    under a stretch or a skew, which no distance grows alike (the Info editor says so).
+  - The object is left as it was when another object reads its chain, which baking at the
+    source would move, or when links drive the chain's transforms or distances, which baking
+    could not change.
 - **A group is not a physical object.** It has no geometry and no paints: it holds objects.
   - Its children composite together through its Merge, and blend into its parent's stack as a
     unit.

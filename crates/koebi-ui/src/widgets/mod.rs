@@ -25,6 +25,7 @@ mod panel;
 mod parts;
 mod pie;
 mod property_group;
+mod reorder;
 mod reset_dot;
 mod scroll;
 mod scrollbar;
@@ -83,6 +84,7 @@ pub use pie::{
     PIE, PIE_ACTIONS, PIE_CHOOSE, PIE_CLOSE, PieItem, PieState, PieStyle, SLOTS as PIE_SLOTS,
 };
 pub use property_group::{PropertyGroup, PropertyGroupStyle};
+pub use reorder::{Reorder, ReorderState};
 pub use reset_dot::ResetDotStyle;
 pub use scroll::{SCROLL, ScrollAxes, ScrollContent, ScrollState, ScrollStyle};
 pub use scrollbar::{ScrollAxis, Scrollbar, ScrollbarResponse, ScrollbarState};

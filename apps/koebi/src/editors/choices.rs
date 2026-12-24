@@ -100,6 +100,16 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
                 (1, nc_!("scatter mode", "By Count")),
             ],
         ),
+        // As drawing applications list them: what adds, what cuts, what keeps.
+        EnumKind::BooleanOp => (
+            "boolean operation",
+            &[
+                (0, nc_!("boolean operation", "Union")),
+                (2, nc_!("boolean operation", "Difference")),
+                (1, nc_!("boolean operation", "Intersection")),
+                (3, nc_!("boolean operation", "Exclusion")),
+            ],
+        ),
     }
 }
 
@@ -109,7 +119,7 @@ mod tests {
         BlendMode, InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum,
         StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
     };
-    use koebi_geom::FillRule;
+    use koebi_geom::{BooleanOp, FillRule};
 
     use super::*;
 
@@ -140,6 +150,7 @@ mod tests {
         assert!(names_every(PatternAnchor::ALL));
         assert!(names_every(InstancedLayout::ALL));
         assert!(names_every(ScatterMode::ALL));
+        assert!(names_every(BooleanOp::ALL));
         assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
     }
 }

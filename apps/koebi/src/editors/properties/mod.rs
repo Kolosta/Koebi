@@ -2,8 +2,8 @@
 //! Properties editor edits the active object. Every field edits the graph through
 //! `koebi_doc::ops`, as the Outliner does: the editor keeps nothing of the document besides.
 //!
-//! - **The tabs** in its top bar ([`tabs`]) choose what it shows: the Object tab, or the Paint
-//!   tab for a path object.
+//! - **The tabs** in its top bar ([`tabs`]) choose what it shows: the Object tab, or for a
+//!   path object the Modifiers or the Paint tab.
 //! - **The header** shows the active object's kind by its icon (and its tooltip), and its
 //!   name, edited in place: one undo step once confirmed. An empty name, or the same, changes
 //!   nothing.
@@ -13,6 +13,9 @@
 //!   weights and toggles. For an instance, its *Instance* ([`instance`]): its source, the parts
 //!   of its placement it copies of the source's, and *Make Single*. Then its *Compositing*: its
 //!   eye, its own opacity, its blend mode in its stack, and *Clip to First Child* for a group.
+//! - **The Modifiers tab** ([`modifiers`]) shows its geometry modifiers, a panel each in the
+//!   order they apply: *Add Modifier* above them, each header's eye, cross and grip to mute,
+//!   remove and reorder one, its fields below.
 //! - **The Paint tab** ([`paint`]) shows its *Fills*, its *Strokes* and their *Paint Order*:
 //!   rails to choose, add, remove, mute and reorder them. Below each rail, the panel of the
 //!   paint chosen in it ([`settings`]): its color, opacity, blend mode and what its kind has.
@@ -26,6 +29,7 @@
 
 mod curve;
 mod instance;
+mod modifiers;
 mod object;
 mod paint;
 mod settings;
@@ -97,6 +101,8 @@ mod ids {
     pub(super) const FILL: u64 = 10;
     /// The chosen stroke's panel; its fields are under it.
     pub(super) const STROKE: u64 = 11;
+    /// The Modifiers tab; its parts are under it.
+    pub(super) const MODIFIERS: u64 = 12;
 }
 
 /// Lengths in millimetres, the document's unit, until the Document tab gives one.
@@ -217,6 +223,7 @@ pub(crate) struct View {
     scrolls: [ScrollState; Tab::COUNT],
     heights: [f32; Tab::COUNT],
     rails: paint::Rails,
+    modifiers: modifiers::Modifiers,
     fields: [inputs::States; 2],
     spline: MenuState,
     blend: MenuState,
@@ -232,6 +239,7 @@ impl Default for View {
             scrolls: [ScrollState::new(); Tab::COUNT],
             heights: [0.0; Tab::COUNT],
             rails: paint::Rails::default(),
+            modifiers: modifiers::Modifiers::default(),
             fields: Default::default(),
             spline: MenuState::new(),
             blend: MenuState::new(),
@@ -397,6 +405,7 @@ pub(crate) fn show(
                 order,
             ],
         rails,
+        modifiers,
         fields,
         spline,
         blend,
@@ -468,6 +477,14 @@ pub(crate) fn show(
                             object::compositing(ui, at, &mut editing, blend, active.0)
                         },
                     );
+                }
+                Tab::Modifiers => {
+                    let at = (
+                        id.with(ids::MODIFIERS),
+                        window,
+                        modifiers::Style::resolve(design),
+                    );
+                    modifiers.show(ui, at, &mut stack, &mut editing, active.0);
                 }
                 Tab::Paint => {
                     let [fill_fields, stroke_fields] = fields;

@@ -11,6 +11,7 @@ mod clusters;
 mod copies;
 mod instances;
 mod masks;
+mod modifiers;
 mod stacks;
 
 use std::sync::Arc;
@@ -46,6 +47,10 @@ pub use instances::{
 pub use masks::{
     Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
     set_clip_to_first, use_as_mask,
+};
+pub use modifiers::{
+    KINDS as MODIFIERS, add_modifier, is_modifier, is_shared_modifier, modifiers_into,
+    move_modifier, operand_of, remove_modifier, set_operand,
 };
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
@@ -579,9 +584,9 @@ pub fn edited_paths(doc: &Document) -> impl Iterator<Item = NodeId> + '_ {
 }
 
 /// An object's type, as the id of a node kind: for a path object, the kind of the node that
-/// makes its geometry (a path, a rectangle, an ellipse…), through the transforms applied to it
-/// ([`apply_transform`]); for another object, its own kind (a group, an instance). `None` when
-/// `object` is not an object.
+/// makes its geometry (a path, a rectangle, an ellipse…), through its modifiers (the transforms
+/// [`apply_transform`] adds among them); for another object, its own kind (a group, an
+/// instance). `None` when `object` is not an object.
 #[must_use]
 pub fn type_of(doc: &Document, object: NodeId) -> Option<&str> {
     let graph = doc.graph();
@@ -596,14 +601,14 @@ pub fn type_of(doc: &Document, object: NodeId) -> Option<&str> {
                 .map(|link| link.from.node)
         };
         let mut next = source(object, path_object::GEOMETRY.index());
-        // Down the transforms applied, a step per node at most: a cycle ends the walk.
+        // Down the modifiers, a step per node at most: a cycle ends the walk.
         for _ in 0..graph.nodes().count() {
             let Some(node) = next else { break };
             made_by = node;
-            if !is_kind(graph, node, transform_geometry::KIND.id) {
+            if !is_modifier(graph, node) {
                 break;
             }
-            next = source(node, transform_geometry::GEOMETRY.index());
+            next = source(node, modifiers::GEOMETRY);
         }
     }
     Some(graph.node(made_by)?.kind().id())
@@ -1874,16 +1879,21 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
 /// # Errors
 ///
 /// When either is not an object; [`OpError::Cycle`] when the parent lies under the child (as
-/// under a parent or a group) or shows it, and nothing changed; or when an edit fails.
+/// under a parent or a group), holds it already (its group: its space), or its world would
+/// read itself, and nothing changed; or when an edit fails.
 ///
-/// The link's status is a node's, not a transform's: a parent that reads the child's group
-/// through links of its own (that group as its parent) closes a loop of links, refused too,
-/// though their transforms would not loop.
+/// A parent may show the child (an instance of it) or be made from it (a Boolean cutting it
+/// with the child): its world reads its placement alone, so their transforms do not loop.
 pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), OpError> {
     let sockets = placement(doc.graph(), child).ok_or(OpError::WrongKind(child))?;
     let parent_sockets = placement(doc.graph(), parent).ok_or(OpError::WrongKind(parent))?;
-    // No cycle: the child must not lie above the parent, as its parent or its group.
-    if parent == child || transforms::ancestors(doc.graph(), parent).any(|above| above == child) {
+    // No cycle: the child must not lie above the parent, as its parent or its group. Its own
+    // holder is its space already.
+    let graph = doc.graph();
+    if parent == child
+        || transforms::ancestors(graph, parent).any(|above| above == child)
+        || transforms::holder(graph, child) == Some(parent)
+    {
         return Err(OpError::Cycle);
     }
     transaction(doc, "Parent", |doc| {
@@ -1902,7 +1912,7 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
             None,
             None,
         )?;
-        // Nor through what the parent shows: an instance of the child.
+        // Nor through what drives the parent's placement.
         if !matches!(
             doc.graph().statuses().get(&made),
             Some(LinkStatus::Valid(_))
@@ -1973,6 +1983,10 @@ pub struct Unkept {
     /// or that links drive; instanced fills laid out anew from its origin; patterns and instanced
     /// fills that a turn or a skew lays out anew, as the bounds they fill change.
     pub paints: usize,
+    /// The modifiers of its geometry that could not follow: Offsets of a chain baked at its
+    /// source under a stretch or a skew, which no distance grows alike, their distance taking
+    /// the mean scale.
+    pub modifiers: usize,
 }
 
 /// Bakes `what` of `object`'s transform into what it holds and resets it, as Blender's Ctrl+A:
@@ -1997,9 +2011,11 @@ pub struct Unkept {
 /// # Errors
 ///
 /// When `object` is not a path or group object; [`OpError::Driven`] when links drive its
-/// location, rotation or scale; [`OpError::Degenerate`] when what it would bake flattens it (a
-/// scale of zero); [`OpError::Shared`] when instances or patterns show what it holds, as Blender
-/// refuses to apply to data other objects use; or when an edit fails.
+/// location, rotation or scale, or the transforms or distances of a geometry chain baked at its
+/// source; [`OpError::Degenerate`] when what it would bake flattens it (a scale of zero);
+/// [`OpError::Shared`] when instances or patterns show what it holds, or other objects read a
+/// geometry chain baked at its source, as Blender refuses to apply to data other objects use; or
+/// when an edit fails.
 pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Result<Unkept, OpError> {
     let local = holder(doc, object)?;
     // A mirror stays, on the axis that has it: when one alone does.
@@ -2271,8 +2287,9 @@ fn bake(
     }));
     let mut unkept = Unkept::default();
     if is_kind(graph, object, path_object::KIND.id) {
-        bake_geometry(doc, object, baked)?;
+        let modifiers = bake_geometry(doc, object, baked)?;
         unkept = follow_paints(doc, object, baked)?;
+        unkept.modifiers = modifiers;
     }
     for dependent in dependents {
         let inverse = transforms::parent_inverse(doc.graph(), dependent);
@@ -2281,17 +2298,23 @@ fn bake(
     Ok(unkept)
 }
 
-/// Moves path object `object`'s geometry by `baked`: into the node that makes it when that
-/// node is the object's alone and can take it exactly ([`bake_into`]), else through a Transform
-/// geometry node of its own.
-fn bake_geometry(doc: &mut Document, object: NodeId, baked: Affine) -> Result<(), OpError> {
+/// Moves path object `object`'s geometry by `baked`: into the node that feeds the object when
+/// that node is the object's alone and can take it exactly ([`bake_into`]), else through a
+/// Transform geometry node of its own. A chain with a modifier reading the object's space (a
+/// Boolean's operand) takes it at its source instead ([`modifiers::bake_at_source`]). Returns
+/// how many of its modifiers could not keep their look.
+fn bake_geometry(doc: &mut Document, object: NodeId, baked: Affine) -> Result<usize, OpError> {
+    // A chain reading the object's space moves with it: baked at its source.
+    if modifiers::reads_world(doc.graph(), object) {
+        return modifiers::bake_at_source(doc, object, baked);
+    }
     let geometry = SocketRef::new(object, path_object::GEOMETRY.index());
     let Some(&id) = doc.graph().links_into(geometry).first() else {
-        return Ok(());
+        return Ok(0);
     };
     let source = doc.graph().link_of(id).ok_or(EditError::NoLink(id))?.from;
     if doc.graph().links_from(source).count() == 1 && bake_into(doc, source.node, baked)? {
-        return Ok(());
+        return Ok(0);
     }
     doc.apply(Edit::Unlink(id))?;
     let moved = add(doc, transform_geometry::KIND)?;
@@ -2305,7 +2328,7 @@ fn bake_geometry(doc: &mut Document, object: NodeId, baked: Affine) -> Result<()
     link(doc, source, into, None, None)?;
     let out = SocketRef::new(moved, transform_geometry::RESULT.index());
     link(doc, out, geometry, None, None)?;
-    Ok(())
+    Ok(0)
 }
 
 /// Moves the geometry that geometry node `node` makes by `baked`, through its own inputs, when
