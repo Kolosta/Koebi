@@ -11,6 +11,8 @@
 //!   ([`crate::transform`]), and its fields turn read-only. Blender's locks hold its transforms
 //!   only; here a lock holds the value by hand too, as Carto's padlocks did and as the locks a
 //!   module forces will (ADR 0033).
+//! - **A part a link drives** shows the value the link gives, as evaluation draws it, and is
+//!   held as a locked part is ([`transforms::driven`]); its padlock stays the user's.
 
 use koebi_core::expr::{DEGREE, Unit};
 use koebi_doc::session::Owner;
@@ -102,7 +104,10 @@ pub(crate) fn show(
     (object, local): (NodeId, Transform),
     lengths: Lengths,
 ) {
-    let locks = transforms::locks(editing.session.document().graph(), object);
+    let graph = editing.session.document().graph();
+    let locks = transforms::locks(graph, object);
+    // A part a link drives shows the link's value, left as it is like a locked part.
+    let driven = transforms::driven(graph, object);
     // Another gesture holds the document: the fields wait for it, and the padlocks for any
     // gesture, the editor's own drag included.
     let enabled = editing.session.may_edit(editing.owner);
@@ -115,13 +120,15 @@ pub(crate) fn show(
         local.scale.x,
         local.scale.y,
     ];
-    // A locked part's labels are dimmed like its fields.
+    // A locked part's labels are dimmed like its fields, and a driven part's.
     let locked = [locks.location, locks.rotation, locks.scale];
-    group.set_enabled(!locked[0]);
+    let held = locks.union(driven);
+    let held = [held.location, held.rotation, held.scale];
+    group.set_enabled(!held[0]);
     let [x, y] = group.vector(ui, tr("Location"), ["X", "Y"]);
-    group.set_enabled(!locked[1]);
+    group.set_enabled(!held[1]);
     let rotation = group.row(ui, tr("Rotation"));
-    group.set_enabled(!locked[2]);
+    group.set_enabled(!held[2]);
     let [width, height] = group.vector(ui, tr("Scale"), ["X", "Y"]);
     group.set_enabled(true);
     let rows = [x, y, rotation, width, height];
@@ -145,7 +152,7 @@ pub(crate) fn show(
         }
     }
     for (index, (value, rect)) in values.iter_mut().zip(rows).enumerate() {
-        let free = !locked[PARTS[index]];
+        let free = !held[PARTS[index]];
         let field = NumberField::new(id.with(index as u64), value).enabled(enabled && free);
         let field = match index {
             0 | 1 => field.unit(lengths.unit).decimals(lengths.decimals),

@@ -185,6 +185,42 @@ fn a_typed_value_is_one_undo_step() {
     assert_eq!(local.rotation, 0.0);
 }
 
+/// Regression (#379): a location a link drives shows the link's value and is left as it is.
+#[test]
+fn a_driven_location_shows_the_link_s_value_and_is_not_edited() {
+    let (mut harness, rectangle) = item_tab();
+    let driven = Vector::new(40.0, 30.0);
+    harness
+        .session
+        .run("Drive", |document| {
+            let value = document.add_node(koebi_doc::kinds::vector::KIND)?;
+            document.apply(koebi_doc::Edit::SetInput {
+                node: value,
+                index: koebi_doc::kinds::vector::VALUE.index(),
+                value: koebi_doc::Value::Vector(driven),
+            })?;
+            document.link(
+                koebi_doc::SocketRef::new(value, 0),
+                koebi_doc::SocketRef::new(
+                    rectangle,
+                    koebi_doc::kinds::path_object::LOCATION.index(),
+                ),
+            )?;
+            Ok::<_, koebi_doc::ops::OpError>(())
+        })
+        .unwrap();
+    harness.frame();
+    assert_eq!(local_of(&harness, rectangle).location, driven);
+    let steps = harness.session.document().undo_labels().count();
+    type_in(&mut harness, 0, "120");
+    assert_eq!(local_of(&harness, rectangle).location, driven);
+    assert_eq!(harness.session.document().undo_labels().count(), steps);
+    // The rotation is its own still.
+    type_in(&mut harness, 2, "30");
+    let turned = local_of(&harness, rectangle).rotation;
+    assert!((turned - 30_f64.to_radians()).abs() < 1e-12, "{turned}");
+}
+
 #[test]
 fn a_padlock_locks_its_group_against_fields_and_transforms_as_one_step() {
     let (mut harness, rectangle) = item_tab();

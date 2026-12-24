@@ -167,11 +167,29 @@ fn set_parent_inverse(doc: &mut Document, object: NodeId, inverse: Affine) -> Re
     Ok(())
 }
 
+/// Sets `object`'s location, rotation and scale to `local`'s, but for the parts a link drives
+/// ([`transforms::driven`]): they keep their own values, what shows being the link's.
 fn set_local(doc: &mut Document, object: NodeId, local: Transform) -> Result<(), OpError> {
     let sockets = placement(doc.graph(), object).ok_or(OpError::WrongKind(object))?;
-    set_input(doc, object, sockets.location, local.location.into_value())?;
-    set_input(doc, object, sockets.rotation, local.rotation.into_value())?;
-    set_input(doc, object, sockets.scale, local.scale.into_value())
+    let driven = transforms::driven(doc.graph(), object);
+    for (index, value, driven) in [
+        (
+            sockets.location,
+            local.location.into_value(),
+            driven.location,
+        ),
+        (
+            sockets.rotation,
+            local.rotation.into_value(),
+            driven.rotation,
+        ),
+        (sockets.scale, local.scale.into_value(), driven.scale),
+    ] {
+        if !driven {
+            set_input(doc, object, index, value)?;
+        }
+    }
+    Ok(())
 }
 
 /// The links of `object`'s layer into stacks (Merges): one, on a canonical cluster.
@@ -1288,8 +1306,9 @@ pub fn set_location(doc: &mut Document, object: NodeId, location: Vector) -> Res
     })
 }
 
-/// Sets `object`'s location, rotation and scale, in its space: a rotation or a scale. Within a
-/// gesture's transaction, setting them again keeps one step.
+/// Sets `object`'s location, rotation and scale, in its space: a rotation or a scale. A part a
+/// link drives keeps its own value ([`transforms::driven`]). Within a gesture's transaction,
+/// setting them again keeps one step.
 ///
 /// # Errors
 ///

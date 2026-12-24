@@ -575,7 +575,8 @@ fn held(session: &Session) -> Vec<HeldObject> {
                 world: transforms::world(graph, object),
                 to_local,
                 to_location: Affine::new([a, b, c, d, 0.0, 0.0]),
-                locks: transforms::locks(graph, object),
+                // A part a link drives stays as a locked one does.
+                locks: transforms::locks(graph, object).union(transforms::driven(graph, object)),
             })
         })
         .collect()
@@ -1004,6 +1005,48 @@ mod tests {
             None,
             Change::Move(Vector::ZERO)
         ));
+    }
+
+    /// Regression (#379): a part a link drives is held as a locked one, its own value kept.
+    #[test]
+    fn driven_parts_are_held_as_locked_ones() {
+        let (mut session, _, _, other) = session();
+        let location = koebi_doc::kinds::path_object::LOCATION.index();
+        let own = |session: &Session| {
+            let node = session.document().graph().node(other).unwrap();
+            node.input(location).cloned()
+        };
+        let before = own(&session);
+        session
+            .run("Drive", |document| {
+                let value = document.add_node(koebi_doc::kinds::vector::KIND)?;
+                let at = Value::Vector(Vector::new(60.0, 40.0));
+                document.apply(koebi_doc::Edit::SetInput {
+                    node: value,
+                    index: koebi_doc::kinds::vector::VALUE.index(),
+                    value: at,
+                })?;
+                document.link(
+                    koebi_doc::SocketRef::new(value, 0),
+                    koebi_doc::SocketRef::new(other, location),
+                )?;
+                Ok::<_, OpError>(())
+            })
+            .unwrap();
+        // It lies where the link places it.
+        assert!(near(origin(&session, other), Point::new(60.0, 40.0)));
+        select(&mut session, &[other]);
+        let mut moving = Gesture::begin(&mut session, OWNER, "Move", None).unwrap();
+        assert!(!moving.moves(session.document().graph(), other));
+        moving.update(&mut session, Change::Move(Vector::new(20.0, 8.0)));
+        moving.commit(&mut session);
+        assert!(near(origin(&session, other), Point::new(60.0, 40.0)));
+        // A turn turns it in place, its own location kept.
+        let mut turning = Gesture::begin(&mut session, OWNER, "Rotate", None).unwrap();
+        turning.update(&mut session, Change::Rotate(core::f64::consts::FRAC_PI_2));
+        turning.commit(&mut session);
+        assert!(near(origin(&session, other), Point::new(60.0, 40.0)));
+        assert_eq!(own(&session), before);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{
-    group_object as g, instance_object, merge, path_object as o, transform, vector,
+    float, group_object as g, instance_object, merge, path_object as o, transform, vector,
 };
 use koebi_doc::ops::{self, ClearParent, OpError, Shape};
 use koebi_doc::transforms::{self, close};
@@ -447,4 +447,53 @@ fn members_of_an_object_whose_parent_a_node_drives_keep_their_place_through_a_re
     assert_eq!(transforms::holder(doc.graph(), inner), Some(outer));
     assert_eq!(Evaluator::new().bounds(&doc, y), drawn);
     assert_drawn_at_its_world(&doc, y);
+}
+
+/// Regression (#379): an object whose location, rotation and scale other nodes drive lies where
+/// evaluation draws it, and so does what lies under it.
+#[test]
+fn an_object_whose_placement_other_nodes_drive_lies_where_it_is_drawn() {
+    let mut doc = Document::new();
+    let stack = ops::add_page(&mut doc).expect("a page").stack;
+    let parent = square(&mut doc, stack, 10.0, (60.0, 40.0));
+    let child = square(&mut doc, stack, 4.0, (80.0, 40.0));
+    ops::parent(&mut doc, child, parent).expect("parented");
+    let location = doc.add_node(vector::KIND).expect("a vector");
+    let rotation = doc.add_node(float::KIND).expect("a number");
+    let scale = doc.add_node(vector::KIND).expect("a vector");
+    let driven = Transform {
+        location: Vector::new(20.0, 30.0),
+        rotation: 0.5,
+        scale: Vector::new(2.0, 1.5),
+    };
+    set(
+        &mut doc,
+        location,
+        vector::VALUE.index(),
+        Value::Vector(driven.location),
+    );
+    set(
+        &mut doc,
+        rotation,
+        float::VALUE.index(),
+        Value::Float(driven.rotation),
+    );
+    set(
+        &mut doc,
+        scale,
+        vector::VALUE.index(),
+        Value::Vector(driven.scale),
+    );
+    // Each node's value, passed through.
+    for (from, input) in [
+        (location, o::LOCATION.index()),
+        (rotation, o::ROTATION.index()),
+        (scale, o::SCALE.index()),
+    ] {
+        doc.link(SocketRef::new(from, 0), SocketRef::new(parent, input))
+            .expect("linked");
+    }
+    assert_eq!(transforms::local(doc.graph(), parent), Some(driven));
+    assert_drawn_at_its_world(&doc, parent);
+    assert_drawn_at_its_world(&doc, child);
 }

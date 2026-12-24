@@ -6,13 +6,15 @@
 //! ([`parent`]), else the transform the node it comes from gives (a Transform node, read
 //! through the values feeding it). Otherwise its space is the world transform of the object
 //! holding it ([`holder`]: its group, the object it is clipped in, or the object it masks);
-//! otherwise the identity. Its *local* transform is its location, rotation and scale: the
-//! values its inputs hold, their own even when a link drives them (evaluation reads those
-//! through the links).
+//! otherwise the identity. Its *local* transform is its location, rotation and scale, read as
+//! evaluation reads them: through the valid links into them, else the values their inputs hold
+//! ([`local`]).
 //!
 //! Each of those three parts can be locked ([`Locks`], in the object's settings): the editors'
 //! transforms and fields leave a locked part as it is, as Blender's transform locks do. The
 //! operations of [`crate::ops`] still set them: a lock is the editors' policy, not a constraint.
+//! A part a link drives ([`driven`]) is left as a locked one, and setting a placement keeps its
+//! own value: what shows is the link's.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -94,22 +96,24 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
     }
 }
 
-/// An object's local transform, from its location, rotation and scale.
+/// An object's local transform, from its location, rotation and scale as evaluation reads them:
+/// through the valid links into them, else their own values. What gives none takes
+/// evaluation's default: a location of zero, a rotation of 0, a scale of 1.
 pub fn local(graph: &Graph, object: NodeId) -> Option<Transform> {
     let sockets = placement(graph, object)?;
-    let node = graph.node(object)?;
-    let vector = |index: usize| match node.input(index) {
-        Some(Value::Vector(v)) => Some(*v),
-        _ => None,
+    let read = |index: usize| input_value(graph, SocketRef::new(object, index));
+    let vector = |index: usize, default: Vector| match read(index) {
+        Some(Value::Vector(v)) => v,
+        _ => default,
     };
-    let rotation = match node.input(sockets.rotation) {
-        Some(Value::Float(angle)) => *angle,
-        _ => return None,
+    let rotation = match read(sockets.rotation) {
+        Some(Value::Float(angle)) => angle,
+        _ => 0.0,
     };
     Some(Transform {
-        location: vector(sockets.location)?,
+        location: vector(sockets.location, Vector::ZERO),
         rotation,
-        scale: vector(sockets.scale)?,
+        scale: vector(sockets.scale, Vector::new(1.0, 1.0)),
     })
 }
 
@@ -136,6 +140,16 @@ pub struct Locks {
 }
 
 impl Locks {
+    /// The parts locked in `self` or in `other`.
+    #[must_use]
+    pub const fn union(self, other: Self) -> Self {
+        Self {
+            location: self.location || other.location,
+            rotation: self.rotation || other.rotation,
+            scale: self.scale || other.scale,
+        }
+    }
+
     /// `after` with the parts locked kept as they are in `before`, `after` written first as
     /// `before` is ([`Transform::written_as`]): a placement decomposed from a turn or a scale
     /// of a flipped object comes back flipped as it was, and its parts are its own.
@@ -159,6 +173,21 @@ impl Locks {
                 after.scale
             },
         }
+    }
+}
+
+/// The parts of `object`'s placement that a valid link drives: what shows is the link's value
+/// ([`local`]). The editors' transforms and fields leave them as they are, as locked parts,
+/// and setting a placement keeps their own values. None for a node that is not an object.
+pub fn driven(graph: &Graph, object: NodeId) -> Locks {
+    let Some(sockets) = placement(graph, object) else {
+        return Locks::default();
+    };
+    let linked = |index: usize| valid_source(graph, SocketRef::new(object, index)).is_some();
+    Locks {
+        location: linked(sockets.location),
+        rotation: linked(sockets.rotation),
+        scale: linked(sockets.scale),
     }
 }
 
