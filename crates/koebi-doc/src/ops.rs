@@ -876,6 +876,48 @@ pub fn move_paint(
     transaction(doc, "Move paint", |doc| relink_at(doc, id, position))
 }
 
+/// Puts `object`'s paints in `order`, bottom first (painted first), as one step: the same
+/// paints, each keeping its link and its stack entry. A paint feeding the object twice comes
+/// twice in `order`. Nothing changes when they are in that order already.
+///
+/// # Errors
+///
+/// When `object` is not a path object, `order` is not its paints in some order, or an edit
+/// fails.
+pub fn order_paints(doc: &mut Document, object: NodeId, order: &[NodeId]) -> Result<(), OpError> {
+    check_path_object(doc, object)?;
+    let mut held: Vec<NodeId> = paints(doc, object).collect();
+    let mut asked = order.to_vec();
+    held.sort_unstable();
+    asked.sort_unstable();
+    if held != asked {
+        return Err(OpError::Customized("not the object's paints"));
+    }
+    let socket = SocketRef::new(object, path_object::PAINTS.index());
+    transaction(doc, "Order paints", |doc| {
+        // Each in its place in turn, from a link among those not placed yet: those before it
+        // are in theirs, a paint linked twice the same.
+        for (position, &paint) in order.iter().enumerate() {
+            let graph = doc.graph();
+            let links = graph.links_into(socket);
+            let found = links.iter().skip(position).position(|id| {
+                graph
+                    .link_of(*id)
+                    .is_some_and(|link| link.from.node == paint)
+            });
+            match found {
+                Some(0) => {}
+                Some(offset) => {
+                    let id = links[position + offset];
+                    relink_at(doc, id, position)?;
+                }
+                None => return Err(OpError::Customized("not the object's paints")),
+            }
+        }
+        Ok(())
+    })
+}
+
 /// Puts link `id` back at `position` of its input's list, keeping its id and entry.
 fn relink_at(doc: &mut Document, id: LinkId, position: usize) -> Result<(), OpError> {
     let entry = doc.graph().merge_entry(id);

@@ -1,5 +1,6 @@
 //! The text form of the workspace: its areas, the editors of each area, each editor's kind, by
-//! stable names, and what its Outliner keeps, its folds among them.
+//! stable names, what its Outliner keeps, its folds among them, and what its Properties editor
+//! keeps.
 //!
 //! ```text
 //! # Koebi workspace 1
@@ -8,6 +9,7 @@
 //! editor 0 gallery
 //! outliner 4 layers ogp selected 1 - cloud a
 //! folds 4 layers 1766534400 +5f1c03e9a2b4d871 -0c7d22aa91e04f3b
+//! properties 2 paint -transform +order
 //! ```
 //!
 //! - `area <id> <x0> <y0> <x1> <y1>` places an area on the grid.
@@ -25,6 +27,9 @@
 //!   `created` ([`super::outliner::folds`]): `+` and the key of a row folded that starts open,
 //!   `-` and the key of an object's row open (one holding others starts folded), in
 //!   hexadecimal.
+//! - `properties <id> <tab> <panel>...` gives what its Properties editor keeps when it is not
+//!   the default: its tab (`object`, `paint`), then `+` and the name of each panel open that
+//!   starts folded, `-` and the name of each folded that starts open ([`Panel::key`]).
 //!
 //! Unknown lines and kinds are skipped, so that files survive code changes; a layout that does
 //! not tile the grid is refused.
@@ -38,6 +43,7 @@ use super::outliner::filter::{Filter, Kinds, State};
 use super::outliner::folds::Folds;
 use super::outliner::mode::Mode;
 use super::outliner::rows::Layout as Rows;
+use super::properties::{self, Panel, Tab};
 use super::{EditorKind, Editors};
 
 /// The first line of a saved workspace.
@@ -223,6 +229,50 @@ fn decode_folds(line: &str) -> Option<(u32, Rows, Folds)> {
     Some((editor, layout, folds))
 }
 
+/// Writes the `properties` line of `editor` when its Properties editor keeps something besides
+/// the default.
+fn encode_properties(text: &mut String, editor: EditorId, editors: &Editors) {
+    let Some(saved) = editors.get(editor).map(|entry| entry.properties.saved()) else {
+        return;
+    };
+    if saved == properties::Saved::default() {
+        return;
+    }
+    let _infallible = write!(text, "properties {} {}", editor.get(), saved.tab.key());
+    for (panel, open) in Panel::ALL.into_iter().zip(saved.open) {
+        if open != panel.starts_open() {
+            let sign = if open { '+' } else { '-' };
+            let _infallible = write!(text, " {sign}{}", panel.key());
+        }
+    }
+    text.push('\n');
+}
+
+/// The `properties` line `line`, after its keyword: the editor and what it keeps; `None` when
+/// it is not one. A tab or a panel of no known name, a later version's, is passed over: the
+/// Object tab shows.
+fn decode_properties(line: &str) -> Option<(u32, properties::Saved)> {
+    let mut words = line.split_whitespace();
+    let editor = words.next()?.parse().ok()?;
+    let tab = Tab::from_key(words.next()?).unwrap_or_default();
+    let mut saved = properties::Saved {
+        tab,
+        ..properties::Saved::default()
+    };
+    for word in words {
+        let (sign, key) = word.split_at_checked(1)?;
+        let open = match sign {
+            "+" => true,
+            "-" => false,
+            _ => return None,
+        };
+        if let Some(panel) = Panel::from_key(key) {
+            saved.open[panel.index()] = open;
+        }
+    }
+    Some((editor, saved))
+}
+
 /// `workspace` and the kinds of its editors as text.
 pub(crate) fn encode(workspace: &Workspace, editors: &Editors) -> String {
     let mut text = String::from(HEADER);
@@ -259,6 +309,7 @@ pub(crate) fn encode(workspace: &Workspace, editors: &Editors) -> String {
     for editor in workspace.editors() {
         encode_outliner(&mut text, editor, editors);
         encode_folds(&mut text, editor, editors);
+        encode_properties(&mut text, editor, editors);
     }
     text
 }
@@ -281,6 +332,7 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
     let mut kinds = Vec::new();
     let mut outliners = Vec::new();
     let mut folds = Vec::new();
+    let mut properties = Vec::new();
     for line in lines {
         if line.starts_with('#') {
             continue;
@@ -300,6 +352,13 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
                 match decode_folds(&line["folds".len()..]) {
                     Some(kept) => folds.push(kept),
                     None => skipped.push(format!("unknown folds line: {line}")),
+                }
+                continue;
+            }
+            "properties" => {
+                match decode_properties(&line["properties".len()..]) {
+                    Some(kept) => properties.push(kept),
+                    None => skipped.push(format!("unknown properties line: {line}")),
                 }
                 continue;
             }
@@ -362,11 +421,19 @@ pub(crate) fn decode(text: &str) -> Result<(Workspace, Editors, Vec<String>), St
         };
         editors.entry(editor).outliner.restore_folds(layout, kept);
     }
+    for (id, kept) in properties {
+        let Some(editor) = known(id) else {
+            skipped.push(format!("properties line of no editor: {id}"));
+            continue;
+        };
+        editors.entry(editor).properties.restore(kept);
+    }
     Ok((workspace, editors, skipped))
 }
 
 /// Whether `editors` gives the editors of `workspace` what `saved` gives them: their kinds,
-/// and what their Outliners keep, their folds' revisions for their folds. Allocates nothing.
+/// what their Outliners keep, their folds' revisions for their folds, and what their
+/// Properties editors keep. Allocates nothing.
 pub(crate) fn same_editors(workspace: &Workspace, editors: &Editors, saved: &Editors) -> bool {
     fn outliner(editors: &Editors, editor: EditorId) -> (Saved<'_>, [u64; 9]) {
         editors
@@ -374,9 +441,15 @@ pub(crate) fn same_editors(workspace: &Workspace, editors: &Editors, saved: &Edi
             .map(|entry| (entry.outliner.saved(), entry.outliner.fold_state()))
             .unwrap_or_default()
     }
+    fn properties(editors: &Editors, editor: EditorId) -> properties::Saved {
+        (editors.get(editor))
+            .map(|entry| entry.properties.saved())
+            .unwrap_or_default()
+    }
     workspace.editors().all(|editor: EditorId| {
         editors.kind(editor) == saved.kind(editor)
             && outliner(editors, editor) == outliner(saved, editor)
+            && properties(editors, editor) == properties(saved, editor)
     })
 }
 

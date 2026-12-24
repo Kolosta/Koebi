@@ -134,7 +134,7 @@ fn the_instance_panel_golden() {
     // Its location copied, the Transform panel folded.
     let (document, _, _) = instanced();
     let mut harness = Harness::sized(document, 240.0);
-    harness.view.transform = koebi_ui::CollapsiblePanelState::new(false);
+    harness.view.fold(Panel::Transform);
     harness.frame();
     harness.frame();
     harness.click(instance(instance_ids::LOCATION));

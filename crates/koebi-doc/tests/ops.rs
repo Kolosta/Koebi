@@ -87,6 +87,9 @@ fn every_operation_undoes_and_redoes() {
     round_trip(&mut doc);
     ops::move_paint(&mut doc, square, stroke, 0).unwrap();
     round_trip(&mut doc);
+    let order: Vec<NodeId> = ops::paints(&doc, square).rev().collect();
+    ops::order_paints(&mut doc, square, &order).unwrap();
+    round_trip(&mut doc);
     ops::remove_paint(&mut doc, square, second).unwrap();
     round_trip(&mut doc);
     ops::set_blend(&mut doc, circle, BlendMode::Multiply).unwrap();

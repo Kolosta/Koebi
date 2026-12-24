@@ -130,6 +130,7 @@ const SCHEMA: Schema = Schema::new(
         component::NODE_PORT::GROUP,
         component::NODE_CABLE::GROUP,
         component::TIMELINE::GROUP,
+        component::PROPERTIES::GROUP,
     ],
     themes::BUILT_IN,
 );
@@ -231,6 +232,7 @@ pub static FEATURES: [Feature; 5] = [
             component::NODE_PORT::GROUP,
             component::NODE_CABLE::GROUP,
             component::TIMELINE::GROUP,
+            component::PROPERTIES::GROUP,
         ],
     },
     Feature {

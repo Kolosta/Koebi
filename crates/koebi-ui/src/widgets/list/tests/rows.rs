@@ -1,6 +1,6 @@
 //! Tests of what lists do for rows that show something of their own (the Outliner): Alt,
 //! secondary presses that leave the selection, the row a click reports, renaming, dimmed rows,
-//! found rows, dots, centering, what folded rows hold.
+//! struck rows, found rows, dots, centering, what folded rows hold.
 
 use super::*;
 
@@ -131,6 +131,26 @@ fn a_rename_ends_with_its_row_and_a_row_out_of_sight_keeps_its_text() {
     harness.list.rename(7, "Notes");
     harness.list.retain(|id| id != 7);
     assert_eq!(harness.list.renaming(), None);
+}
+
+#[test]
+fn a_struck_row_is_crossed_out_in_its_label_s_color() {
+    let mut harness = Harness::new(ListOptions::LIST);
+    harness.state.set_fonts(Fonts::with_embedded());
+    let label = harness.styles.list.label.premultiplied();
+    let lines = |harness: &Harness| {
+        harness
+            .scene
+            .rect_fills()
+            .filter(|fill| fill.iter().zip(label).all(|(a, b)| (a - b).abs() < 1e-6))
+            .count()
+    };
+    harness.frame();
+    let (plain, inked) = (harness.scene.rect_count(), lines(&harness));
+    harness.items[1] = harness.items[1].with_struck(true);
+    harness.frame();
+    assert_eq!(harness.scene.rect_count(), plain + 1);
+    assert_eq!(lines(&harness), inked + 1);
 }
 
 #[test]

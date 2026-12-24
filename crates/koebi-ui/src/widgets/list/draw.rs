@@ -382,6 +382,7 @@ impl Ui<'_> {
                 1.0
             };
         let ink = fade(style.label, opacity);
+        let marked = x;
         x = self.list_mark(item, delegate, (x, onto), rect, opacity);
 
         // Clear of the scrollbar, which lies over the rows and takes the pointer there.
@@ -442,6 +443,15 @@ impl Ui<'_> {
             text,
             Align::Start,
         );
+        if item.struck {
+            // Across the mark and the label, through the row's middle.
+            let width = style.strike_width;
+            let line = self.pixel_grid().snap_rect(Rect::from_min_max(
+                Vec2::new(marked, rect.center().y - width * 0.5),
+                Vec2::new(x + drawn, rect.center().y + width * 0.5),
+            ));
+            self.scene.push_rect(&RectPrimitive::new(line, text));
+        }
         // Never past the room left before the row's end items.
         let start = x + drawn + style.gap;
         let after = Rect::from_min_max(

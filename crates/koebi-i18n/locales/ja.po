@@ -639,19 +639,23 @@ msgid "Selectable"
 msgstr "選択可能"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 msgid "Pattern Fill"
 msgstr "パターン塗り"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 msgid "Instanced Fill"
 msgstr "インスタンス塗り"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
 msgstr "線"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
 msgstr "塗り"
@@ -755,6 +759,7 @@ msgid "Collection"
 msgstr "コレクション"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
+#: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
@@ -1083,6 +1088,18 @@ msgstr "カーブ"
 msgid "Compositing"
 msgstr "合成"
 
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Fills"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Strokes"
+msgstr "線"
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Paint Order"
+msgstr "ペイント順"
+
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1098,6 +1115,62 @@ msgstr "表示"
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Opacity"
 msgstr "不透明度"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No fills"
+msgstr "塗りなし"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No strokes"
+msgstr "線なし"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No paints"
+msgstr "ペイントなし"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Shows or hides the paint, keeping it"
+msgstr "ペイントを残したまま表示または非表示にします"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Show Paint"
+msgstr "ペイントを表示"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Hide Paint"
+msgstr "ペイントを隠す"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Move Paint"
+msgstr "ペイントを移動"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Add Stroke"
+msgstr "線を追加"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Remove Stroke"
+msgstr "線を削除"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Add Fill"
+msgstr "塗りを追加"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Remove Fill"
+msgstr "塗りを削除"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "Paint"
+msgstr "ペイント"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active object's placement, curve, instance and compositing"
+msgstr "アクティブなオブジェクトの配置、カーブ、インスタンス、合成"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active path object's fills, strokes and the order they paint in"
+msgstr "アクティブなパスオブジェクトの塗りと線、その描画順"
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Next frame"

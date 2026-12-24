@@ -103,6 +103,8 @@ pub struct ListStyle {
     pub double_click: Duration,
     /// Opacity of a dimmed row's content.
     pub dimmed_opacity: f32,
+    /// Width of the line across a struck row's mark and label.
+    pub strike_width: f32,
     /// Width of the column of dots.
     pub dot_slot: f32,
     /// Diameter of a dot.
@@ -205,6 +207,7 @@ impl ListStyle {
             drag_threshold: tokens.get(semantic::INPUT_DRAG_THRESHOLD),
             double_click: tokens.get(semantic::INPUT_DOUBLE_CLICK_TIME),
             dimmed_opacity: tokens.get(component::LIST_ROW_DIMMED_OPACITY),
+            strike_width: tokens.get(component::LIST_ROW_STRIKE_WIDTH_DEFAULT),
             dot_slot: tokens.get(component::LIST_ROW_DOT_SLOT_DEFAULT),
             dot_size: tokens.get(component::LIST_ROW_DOT_SIZE_DEFAULT),
             dot: tokens.get(component::LIST_ROW_DOT_COLOR_DEFAULT),

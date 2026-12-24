@@ -2,6 +2,8 @@
 //! Properties editor edits the active object. Every field edits the graph through
 //! `koebi_doc::ops`, as the Outliner does: the editor keeps nothing of the document besides.
 //!
+//! - **The tabs** in its top bar ([`tabs`]) choose what it shows: the Object tab, or the Paint
+//!   tab for a path object.
 //! - **The header** shows the active object's kind by its icon (and its tooltip), and its
 //!   name, edited in place: one undo step once confirmed. An empty name, or the same, changes
 //!   nothing.
@@ -11,16 +13,23 @@
 //!   weights and toggles. For an instance, its *Instance* ([`instance`]): its source, the parts
 //!   of its placement it copies of the source's, and *Make Single*. Then its *Compositing*: its
 //!   eye, its own opacity, its blend mode in its stack, and *Clip to First Child* for a group.
+//! - **The Paint tab** ([`paint`]) shows its *Fills*, its *Strokes* and their *Paint Order*:
+//!   rails to choose, add, remove, mute and reorder them.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
 //!   gesture runs, they are dimmed, and so is what a link drives.
-//! - **Every Properties editor** edits the same object. Each keeps its own panels' folds, its
-//!   scroll position and its menus. Lengths count in millimetres, the document's unit.
+//! - **Every Properties editor** edits the same object. Each keeps its own tab, its panels'
+//!   folds (saved with the workspace, [`Saved`]), each tab's scroll position and its menus.
+//!   Lengths count in millimetres, the document's unit.
 //! - **Nothing active**: the editor says so.
 
 mod curve;
 mod instance;
 mod object;
+mod paint;
+mod tabs;
+
+pub(crate) use tabs::Tab;
 
 use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
@@ -30,8 +39,8 @@ use koebi_i18n::{n_, tr};
 use koebi_icons::IconId;
 use koebi_tokens::component;
 use koebi_ui::{
-    CollapsiblePanel, CollapsiblePanelState, MenuState, PropertyGroup, ScrollAxes, ScrollState,
-    TextField, Ui, WidgetId,
+    BarLayout, CollapsiblePanel, CollapsiblePanelState, ListItem, MenuState, PropertyGroup,
+    ScrollAxes, ScrollState, TextField, Ui, WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -52,6 +61,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) session: &'a mut Session,
     /// The window, which its menus open inside.
     pub(crate) window: Rect,
+    /// The rows of its rails, the window's, kept from frame to frame for their allocation.
+    pub(crate) items: &'a mut Vec<ListItem<'static>>,
 }
 
 /// The ids of the parts of a Properties editor, under its own.
@@ -68,6 +79,96 @@ mod ids {
     pub(super) const CURVE: u64 = 4;
     /// The Instance panel; its fields are under it.
     pub(super) const INSTANCE: u64 = 5;
+    /// The Fills panel; its rail is under it.
+    pub(super) const FILLS: u64 = 6;
+    /// The Strokes panel; its rail is under it.
+    pub(super) const STROKES: u64 = 7;
+    /// The Paint Order panel; its rail is under it.
+    pub(super) const ORDER: u64 = 8;
+    /// The tabs, in the top bar.
+    pub(super) const TABS: u64 = 9;
+}
+
+/// A panel of a Properties editor: what its fold is saved by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Panel {
+    /// The Object tab's Transform.
+    Transform,
+    /// The Object tab's Curve.
+    Curve,
+    /// The Object tab's Instance.
+    Instance,
+    /// The Object tab's Compositing.
+    Compositing,
+    /// The Paint tab's Fills.
+    Fills,
+    /// The Paint tab's Strokes.
+    Strokes,
+    /// The Paint tab's Paint Order.
+    Order,
+}
+
+impl Panel {
+    /// How many there are.
+    pub(crate) const COUNT: usize = 7;
+
+    /// Every panel, in the order the tabs show them.
+    pub(crate) const ALL: [Self; Self::COUNT] = [
+        Self::Transform,
+        Self::Curve,
+        Self::Instance,
+        Self::Compositing,
+        Self::Fills,
+        Self::Strokes,
+        Self::Order,
+    ];
+
+    /// Its stable name in saved files.
+    pub(crate) const fn key(self) -> &'static str {
+        match self {
+            Self::Transform => "transform",
+            Self::Curve => "curve",
+            Self::Instance => "instance",
+            Self::Compositing => "compositing",
+            Self::Fills => "fills",
+            Self::Strokes => "strokes",
+            Self::Order => "order",
+        }
+    }
+
+    /// The panel saved as `key`.
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|panel| panel.key() == key)
+    }
+
+    /// Its place in [`Self::ALL`]: what it keeps of its own is indexed by it.
+    pub(crate) const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// Whether it starts open: all but Paint Order, which the rails above show in part.
+    pub(crate) const fn starts_open(self) -> bool {
+        !matches!(self, Self::Order)
+    }
+}
+
+/// What a Properties editor keeps in the saved workspace: its tab, and which of its panels are
+/// open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Saved {
+    /// The tab it chose.
+    pub(crate) tab: Tab,
+    /// Whether each panel is open, by [`Panel::ALL`]'s order.
+    pub(crate) open: [bool; Panel::COUNT],
+}
+
+impl Default for Saved {
+    fn default() -> Self {
+        Self {
+            tab: Tab::Object,
+            open: Panel::ALL.map(Panel::starts_open),
+        }
+    }
 }
 
 /// The name field's text: the active object's name while it is not edited.
@@ -81,16 +182,16 @@ struct Name {
     editing: bool,
 }
 
-/// One Properties editor's own state: its panels' folds, its scroll position and the height of
-/// its content on the last frame, its menus, its fields' gesture and its name's text.
-#[derive(Clone, Debug, PartialEq)]
+/// One Properties editor's own state: its tab, its panels' folds, each tab's scroll position
+/// and the height of its content on the last frame, its rails, its menus, its fields' gesture
+/// and its name's text.
+#[derive(Clone, Debug)]
 pub(crate) struct View {
-    transform: CollapsiblePanelState,
-    curve: CollapsiblePanelState,
-    instance: CollapsiblePanelState,
-    compositing: CollapsiblePanelState,
-    scroll: ScrollState,
-    height: f32,
+    tab: Tab,
+    panels: [CollapsiblePanelState; Panel::COUNT],
+    scrolls: [ScrollState; Tab::COUNT],
+    heights: [f32; Tab::COUNT],
+    rails: paint::Rails,
     spline: MenuState,
     blend: MenuState,
     edits: Edits,
@@ -99,29 +200,55 @@ pub(crate) struct View {
 
 impl Default for View {
     fn default() -> Self {
-        Self {
-            transform: CollapsiblePanelState::new(true),
-            curve: CollapsiblePanelState::new(true),
-            instance: CollapsiblePanelState::new(true),
-            compositing: CollapsiblePanelState::new(true),
-            scroll: ScrollState::new(),
-            height: 0.0,
+        let mut view = Self {
+            tab: Tab::Object,
+            panels: [CollapsiblePanelState::new(true); Panel::COUNT],
+            scrolls: [ScrollState::new(); Tab::COUNT],
+            heights: [0.0; Tab::COUNT],
+            rails: paint::Rails::default(),
             spline: MenuState::new(),
             blend: MenuState::new(),
             edits: Edits::default(),
             name: Name::default(),
+        };
+        view.restore(Saved::default());
+        view
+    }
+}
+
+impl View {
+    /// What it keeps in the saved workspace.
+    pub(crate) fn saved(&self) -> Saved {
+        Saved {
+            tab: self.tab,
+            open: self.panels.map(|panel| panel.is_open()),
         }
     }
+
+    /// Takes back what `saved` kept: its panels at rest, open or folded.
+    pub(crate) fn restore(&mut self, saved: Saved) {
+        self.tab = saved.tab;
+        self.panels = saved.open.map(CollapsiblePanelState::new);
+    }
+    /// Folds `panel` at once.
+    #[cfg(test)]
+    fn fold(&mut self, panel: Panel) {
+        self.panels[panel.index()] = CollapsiblePanelState::new(false);
+    }
+}
+
+/// `rect` inset by the panels' padding on both sides: where a panel's rows lie.
+fn inset(ui: &Ui<'_>, rect: Rect) -> Rect {
+    let padding = ui.styles().panel.padding;
+    Rect::from_min_max(
+        Vec2::new(rect.min.x + padding, rect.min.y),
+        Vec2::new((rect.max.x - padding).max(rect.min.x + padding), rect.max.y),
+    )
 }
 
 /// The rows of a property group inset by the panels' padding in `rect`.
 fn group<'a>(ui: &Ui<'a>, rect: Rect) -> PropertyGroup<'a> {
-    let padding = ui.styles().panel.padding;
-    let inset = Rect::from_min_max(
-        Vec2::new(rect.min.x + padding, rect.min.y),
-        Vec2::new((rect.max.x - padding).max(rect.min.x + padding), rect.max.y),
-    );
-    PropertyGroup::new(ui, inset)
+    PropertyGroup::new(ui, inset(ui, rect))
 }
 
 /// The height a panel lays its content out in: the content measures what it uses.
@@ -168,6 +295,23 @@ fn kind_of(session: &Session, object: NodeId) -> (IconId, &'static str) {
     (kind.icon(), kind.name())
 }
 
+/// The tabs of a Properties editor of `view` in its top bar `bar`, the active object of
+/// `session`'s document choosing which show: a click chooses one.
+pub(crate) fn top_bar(
+    ui: &mut Ui<'_>,
+    id: WidgetId,
+    view: &mut View,
+    bar: &mut BarLayout,
+    session: &Session,
+) {
+    let document = session.document();
+    let active = session.selection().active();
+    let shown = view.tab.shown(document, active);
+    if let Some(tab) = tabs::show(ui, id.with(ids::TABS), bar, (document, active), shown) {
+        view.tab = tab;
+    }
+}
+
 /// Draws a Properties editor of `view` in `rect`, editing the active object of `shown`'s
 /// session. Returns the operation a button asks the window to run.
 pub(crate) fn show(
@@ -182,6 +326,7 @@ pub(crate) fn show(
         editor,
         session,
         window,
+        items,
     } = shown;
     let owner = owner(editor);
     view.edits.begin_frame(session, owner);
@@ -201,17 +346,27 @@ pub(crate) fn show(
         view.edits.end_frame(session, owner);
         return None;
     };
-    let content = Vec2::new(rect.width(), view.height);
-    let mut scroll = view.scroll;
+    let tab = view.tab.shown(session.document(), Some(active.0));
+    let at = tab.index();
+    let content = Vec2::new(rect.width(), view.heights[at]);
+    let mut scroll = view.scrolls[at];
     let mut chosen = None;
     let has_path =
         ops::path_of(session.document(), active.0).is_some_and(|path| !path.subpaths.is_empty());
     let has_source = ops::source_of(session.document(), active.0).is_some();
+    let style = paint::Style::resolve(design);
     let View {
-        transform,
-        curve,
-        instance,
-        compositing,
+        panels:
+            [
+                transform,
+                curve,
+                instance,
+                compositing,
+                fills,
+                strokes,
+                order,
+            ],
+        rails,
         spline,
         blend,
         edits,
@@ -240,54 +395,78 @@ pub(crate) fn show(
             let row = ui.styles().property_group.row_height;
             let at = stack.take(row);
             header(ui, id.with(ids::NAME), at, &mut editing, name, active.0);
-            stack.panel(
-                ui,
-                CollapsiblePanel::new(id.with(ids::TRANSFORM), transform, tr("Transform")),
-                |ui, rect| {
-                    let id = id.with(ids::TRANSFORM);
-                    let (height, asked) = object::transform(ui, (id, rect), &mut editing, active);
-                    chosen = asked;
-                    height
-                },
-            );
-            if has_path {
-                stack.panel(
-                    ui,
-                    CollapsiblePanel::new(id.with(ids::CURVE), curve, tr("Curve")),
-                    |ui, rect| {
-                        let at = (id.with(ids::CURVE), rect, window);
-                        curve::curve(ui, at, &mut editing, spline, active.0)
-                    },
-                );
+            match tab {
+                Tab::Object => {
+                    stack.panel(
+                        ui,
+                        CollapsiblePanel::new(id.with(ids::TRANSFORM), transform, tr("Transform")),
+                        |ui, rect| {
+                            let id = id.with(ids::TRANSFORM);
+                            let (height, asked) =
+                                object::transform(ui, (id, rect), &mut editing, active);
+                            chosen = asked;
+                            height
+                        },
+                    );
+                    if has_path {
+                        stack.panel(
+                            ui,
+                            CollapsiblePanel::new(id.with(ids::CURVE), curve, tr("Curve")),
+                            |ui, rect| {
+                                let at = (id.with(ids::CURVE), rect, window);
+                                curve::curve(ui, at, &mut editing, spline, active.0)
+                            },
+                        );
+                    }
+                    if has_source {
+                        stack.panel(
+                            ui,
+                            CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
+                            |ui, rect| {
+                                let at = (id.with(ids::INSTANCE), rect);
+                                instance::instance(ui, at, &mut editing, active.0)
+                            },
+                        );
+                    }
+                    let title = tr("Compositing");
+                    stack.panel(
+                        ui,
+                        CollapsiblePanel::new(id.with(ids::COMPOSITING), compositing, title),
+                        |ui, rect| {
+                            let at = (id.with(ids::COMPOSITING), rect, window);
+                            object::compositing(ui, at, &mut editing, blend, active.0)
+                        },
+                    );
+                }
+                Tab::Paint => {
+                    let panels = [
+                        (ids::FILLS, fills, tr("Fills"), paint::Rail::Fills),
+                        (ids::STROKES, strokes, tr("Strokes"), paint::Rail::Strokes),
+                        (ids::ORDER, order, tr("Paint Order"), paint::Rail::Order),
+                    ];
+                    for (part, state, title, rail) in panels {
+                        let id = id.with(part);
+                        stack.panel(ui, CollapsiblePanel::new(id, state, title), |ui, rect| {
+                            let drawn = paint::Drawn {
+                                style,
+                                items: &mut *items,
+                            };
+                            let at = (&mut *rails, rail, active.0);
+                            paint::rail(ui, (id, rect), &mut editing, drawn, at)
+                        });
+                    }
+                }
             }
-            if has_source {
-                stack.panel(
-                    ui,
-                    CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
-                    |ui, rect| {
-                        let at = (id.with(ids::INSTANCE), rect);
-                        instance::instance(ui, at, &mut editing, active.0)
-                    },
-                );
-            }
-            stack.panel(
-                ui,
-                CollapsiblePanel::new(id.with(ids::COMPOSITING), compositing, tr("Compositing")),
-                |ui, rect| {
-                    let at = (id.with(ids::COMPOSITING), rect, window);
-                    object::compositing(ui, at, &mut editing, blend, active.0)
-                },
-            );
             // The same margin below the last panel as above the first.
             stack.y - stack.gap + margin - top
         },
     );
-    view.scroll = scroll;
-    if (height - view.height).abs() > 0.01 {
+    view.scrolls[at] = scroll;
+    if (height - view.heights[at]).abs() > 0.01 {
         // The scroll area took the last frame's height: the next frame scrolls the new one.
         ui.request_redraw_at(ui.input().time());
     }
-    view.height = height;
+    view.heights[at] = height;
     view.edits.end_frame(session, owner);
     chosen
 }

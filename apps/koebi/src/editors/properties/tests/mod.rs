@@ -1,7 +1,7 @@
 //! Tests of the Properties editor (#380): a [`Harness`] showing it in a window of its own,
 //! the Object tab's header, Transform and Compositing panels ([`object`]), its Curve panel
-//! ([`curve`]) and its Instance panel ([`instance`]), editing the document's active object in
-//! undo steps, with their images.
+//! ([`curve`]) and its Instance panel ([`instance`]), the tabs and the Paint tab's rails
+//! ([`paint`]), editing the document's active object in undo steps, with their images.
 
 use std::time::Duration;
 
@@ -14,7 +14,8 @@ use koebi_geom::{Transform, Vector};
 use koebi_render::Scene;
 use koebi_text::Fonts;
 use koebi_ui::{
-    Input, MENU_CHOOSE, MENU_NEXT, Styles, TEXT_CANCEL, TEXT_CONFIRM, Ui, UiState, WidgetId,
+    BarLayout, Input, ListItem, MENU_CHOOSE, MENU_NEXT, Styles, TEXT_CANCEL, TEXT_CONFIRM, Ui,
+    UiState, WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -22,7 +23,7 @@ use super::curve::ids as curve_ids;
 use super::instance::ids as instance_ids;
 use super::object::APPLY;
 use super::object::ids as compositing_ids;
-use super::{Shown, View, ids, kind_of, show};
+use super::{Panel, Shown, View, ids, kind_of, show, top_bar};
 
 const ID: WidgetId = WidgetId::new("properties");
 
@@ -50,7 +51,13 @@ struct Harness {
     input: Input,
     rect: Rect,
     scene: Scene,
+    items: Vec<ListItem<'static>>,
+    /// The top bar its tabs show in, above the editor: none in the Object tab's tests.
+    bar: Option<Rect>,
 }
+
+/// The height of the top bar of [`Harness::with_bar`], and the gap between its parts.
+const BAR: (f32, f32) = (28.0, 4.0);
 
 impl Harness {
     /// An editor of `document` 320 by 480, which shows the Object tab whole.
@@ -74,8 +81,19 @@ impl Harness {
             input,
             rect: Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, height)),
             scene: Scene::new(),
+            items: Vec::new(),
+            bar: None,
         };
         // The first frame measures the panels' content, which the second shows whole.
+        harness.frame();
+        harness.frame();
+        harness
+    }
+
+    /// An editor of `document` 320 by `height` under a top bar showing its tabs.
+    fn with_bar(document: Document, height: f32) -> Self {
+        let mut harness = Self::sized(document, height);
+        harness.bar = Some(Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, BAR.0)));
         harness.frame();
         harness.frame();
         harness
@@ -87,12 +105,21 @@ impl Harness {
         let asked;
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+            let content = match self.bar {
+                Some(bar) => {
+                    let mut layout = BarLayout::new(bar, BAR.1);
+                    top_bar(&mut ui, ID, &mut self.view, &mut layout, &self.session);
+                    Rect::from_min_max(Vec2::new(self.rect.min.x, bar.max.y), self.rect.max)
+                }
+                None => self.rect,
+            };
             let shown = Shown {
                 editor: EditorId::from_saved(5),
                 session: &mut self.session,
                 window: self.rect,
+                items: &mut self.items,
             };
-            asked = show(&mut ui, ID, self.rect, &self.design, &mut self.view, shown);
+            asked = show(&mut ui, ID, content, &self.design, &mut self.view, shown);
         }
         if let Some(operation) = asked {
             crate::operations::run(operation, &mut self.session);
@@ -241,3 +268,4 @@ fn assert_golden(harness: &Harness, name: &str) {
 mod curve;
 mod instance;
 mod object;
+mod paint;

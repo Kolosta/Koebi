@@ -501,6 +501,7 @@ impl EditorHost for Host<'_> {
                     editor,
                     session: content.document.session_mut(),
                     window: self.window,
+                    items: &mut content.items,
                 };
                 if let Some(operation) =
                     properties::show(ui, id, rect, self.design, &mut entry.properties, shown)
@@ -557,10 +558,11 @@ impl EditorHost for Host<'_> {
                 let window = (self.window, viewports);
                 outliner::bar::show(ui, id, outliner, &mut bar, self.design, window);
             }
-            EditorKind::Gallery
-            | EditorKind::Info
-            | EditorKind::Timeline
-            | EditorKind::Properties => {}
+            EditorKind::Properties => {
+                let session = self.content.document.session();
+                properties::top_bar(ui, id, &mut entry.properties, &mut bar, session);
+            }
+            EditorKind::Gallery | EditorKind::Info | EditorKind::Timeline => {}
         }
     }
 

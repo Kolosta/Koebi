@@ -308,7 +308,7 @@ fn the_curve_panel_golden() {
     // A NURBS subpath's point edited, the Transform panel folded.
     let (document, object) = lines();
     let mut harness = Harness::sized(document, 240.0);
-    harness.view.transform = koebi_ui::CollapsiblePanelState::new(false);
+    harness.view.fold(Panel::Transform);
     edit_point(&mut harness, object, 1, 1);
     for _ in 0..3 {
         harness.frame();

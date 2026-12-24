@@ -278,6 +278,12 @@ impl<'a> PropertyGroup<'a> {
         self.band(self.row_height)
     }
 
+    /// A block across both columns `height` high (a list of rows), and the decorators' column
+    /// of a decorated group.
+    pub fn wide_block(&mut self, height: f32) -> Rect {
+        self.band(height.max(0.0))
+    }
+
     /// The rows of a vector, a sub-group of its own: `label` goes with the first component
     /// only ("Location X", then "Y" and "Z"). Returns the inputs' rectangles.
     pub fn vector<const N: usize>(
