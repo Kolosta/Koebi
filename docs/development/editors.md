@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Paint for a path object), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in millimetres; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -212,8 +212,12 @@ their folds, which then fold rows of the same keys, at worst others than they we
 The Properties editor ([`editors/properties/`](../../apps/koebi/src/editors/properties/)) shows
 the document's active object and edits it through `koebi_doc::ops`, as the Outliner does: it
 keeps nothing of the document besides. Every Properties editor shows the same object; each keeps
-its panels' folds, its scroll position and its menus. With no active object, it says so.
+its tab, its panels' folds (both saved with the workspace), each tab's scroll position and its
+menus. With no active object, it says so.
 
+- **The tabs** in its top bar choose what it shows: *Object*, or *Paint* for a path object.
+  For another object the Paint button is disabled and the Object tab shows; the choice stays,
+  so the next path object shows its paints again. Choosing a tab is no undo step.
 - **The header** shows the object's kind by its icon (its tooltip names it) and its name, edited
   in place: one *Rename* step once confirmed; an empty name, or the same, changes nothing.
 - **Transform** shows the placement's fields a Viewport's Item tab shows too
@@ -237,6 +241,15 @@ its panels' folds, its scroll position and its menus. With no active object, it 
 - **Compositing** shows the object's eye, its own opacity (what it draws, clips and masks takes
   before its stack blends it, apart from its stack entry's opacity), its blend mode in its stack
   (dimmed when it lies in none) and, for a group, *Clip to First Child*.
+- **Fills** and **Strokes**, in the Paint tab, list the object's fills (solid, pattern,
+  instanced) and strokes top first, as they paint: each by its color, or its kind's icon, and
+  its kind's name, as the Outliner's paint rows. A click chooses one; beside the rail, *+* adds
+  one on top, chosen, and *−* removes the one chosen. A drag moves a paint among its kind, the
+  other kind keeping its places ([`ops::order_paints`](../../crates/koebi-doc/src/ops.rs)).
+  The eye at a row's end mutes the paint or paints it again
+  ([ADR 0034](../adr/0034-muted-nodes.md)): a muted paint's row is struck through and dimmed.
+- **Paint Order**, folded at first, lists every paint: a drag moves one among all of them, a
+  stroke under a fill as well.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
 value is one undo step, a drag a gesture of the editor kept as one step, which every viewport
@@ -250,7 +263,9 @@ The areas, the editors of each area, each editor's kind and what its Outliner ke
 the defaults (mode, filter, sync, search:
 `outliner <id> <mode> <kinds> <state> <invert> <sync> <search>`, lines saved before modes
 reading in Collections mode; the folds of each list:
-`folds <id> <list> <document> <+key|-key>...`) are saved in `workspace.txt`, and
+`folds <id> <list> <document> <+key|-key>...`), what its Properties editor keeps besides the
+defaults (its tab and its panels' folds: `properties <id> <tab> <+panel|-panel>...`) are saved
+in `workspace.txt`, and
 the shortcuts that differ from their defaults in `shortcuts.txt`, next to `design.kds` in the
 data directory ([Gallery](../design-system/gallery.md#saved-state)). The workspace is saved a
 second after the last change (one write per pause while a gutter drags), the shortcuts as soon
@@ -266,7 +281,7 @@ Both files are text keyed by stable names: kinds (`gallery`, `viewport`, `outlin
 `properties`, `info`, `timeline`) and action identifiers (`viewport.view-all = F`). Lines a version of Koebi does
 not know are skipped with a warning, so files survive code changes; a layout that does not
 tile the window is refused and the default workspace opens. Editors' views (scrolling, zoom)
-are not saved yet, the Outliners' folds aside; a sync with an editor gone or no longer a
+are not saved yet, the Outliners' folds and the Properties editors' tabs and folds aside; a sync with an editor gone or no longer a
 viewport ends.
 
 ## Shortcut rules

@@ -640,19 +640,23 @@ msgid "Selectable"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 msgid "Pattern Fill"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 msgid "Instanced Fill"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
 msgstr ""
@@ -756,6 +760,7 @@ msgid "Collection"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
+#: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
@@ -1084,6 +1089,18 @@ msgstr ""
 msgid "Compositing"
 msgstr ""
 
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Fills"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Strokes"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Paint Order"
+msgstr ""
+
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1098,6 +1115,62 @@ msgstr ""
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Opacity"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No fills"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No strokes"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No paints"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Shows or hides the paint, keeping it"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Show Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Hide Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Move Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Add Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Remove Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Add Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Remove Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active object's placement, curve, instance and compositing"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active path object's fills, strokes and the order they paint in"
 msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs

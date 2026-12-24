@@ -1,0 +1,400 @@
+//! The tabs, and the Paint tab's rails: Fills, Strokes and Paint Order, each change one undo
+//! step.
+
+use koebi_ui::{DropPlace, ListItem};
+
+use super::super::Tab;
+use super::super::paint::{self, ids as paint_ids};
+use super::*;
+
+/// The id of the top bar's button of `tab`.
+fn tab(tab: Tab) -> WidgetId {
+    ID.with(ids::TABS).with(tab.index() as u64)
+}
+
+/// The id of the part `part` of the rail of panel `panel`.
+fn rail(panel: u64, part: u64) -> WidgetId {
+    ID.with(panel).with(part)
+}
+
+/// The id of the eye at the end of `paint`'s row in the rail of panel `panel`.
+fn eye(panel: u64, paint: NodeId) -> WidgetId {
+    rail(panel, paint_ids::LIST)
+        .with(paint_ids::EYES)
+        .with(paint.0)
+}
+
+/// The square of [`document`] with a stroke over its fill and a second fill on top, in an
+/// editor showing the Paint tab: the editor, the square and its paints, bottom first.
+fn painted() -> (Harness, NodeId, [NodeId; 3]) {
+    let (mut document, [square, _]) = document(0);
+    let fill = ops::paints(&document, square)
+        .next()
+        .expect("a shape comes with a fill");
+    let stroke = ops::add_stroke(&mut document, square).unwrap();
+    let top = ops::add_fill(&mut document, square).unwrap();
+    let mut harness = Harness::with_bar(document, 360.0);
+    harness.show_tab(Tab::Paint);
+    (harness, square, [fill, stroke, top])
+}
+
+impl Harness {
+    /// Clicks the tab `tab`; its panels show whole the frame after their first, which measures
+    /// them.
+    fn show_tab(&mut self, tab: Tab) {
+        self.click(self::tab(tab));
+        self.frame();
+    }
+
+    /// The paints `panel`'s rail lists, top first, by their eyes' places.
+    fn listed(&self, panel: u64, object: NodeId) -> Vec<NodeId> {
+        let mut rows: Vec<(f32, NodeId)> = ops::paints(self.document(), object)
+            .filter_map(|paint| {
+                let at = self.state.widget_rect(eye(panel, paint))?;
+                Some((at.min.y, paint))
+            })
+            .collect();
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // A paint feeding the object twice has one row.
+        rows.dedup_by_key(|(_, paint)| *paint);
+        rows.into_iter().map(|(_, paint)| paint).collect()
+    }
+
+    /// Where a press on `paint`'s row in `panel`'s rail lands: on its label, before its eye.
+    fn row_of(&self, panel: u64, paint: NodeId) -> Vec2 {
+        let eye = self.rect_of(eye(panel, paint));
+        Vec2::new(eye.min.x - 60.0, eye.center().y)
+    }
+
+    /// Drags from `from` to `to`, a second after the last.
+    fn drag(&mut self, from: Vec2, to: Vec2) {
+        self.input
+            .set_time(self.input.time() + Duration::from_secs(1));
+        self.input.pointer_moved(from);
+        self.frame();
+        self.input.primary_button(true, from);
+        self.frame();
+        self.input.pointer_moved(to);
+        self.frame();
+        self.frame();
+        self.input.primary_button(false, to);
+        self.frame();
+        self.frame();
+    }
+
+    /// Opens every panel at once; they show whole the frame after the one that measures them.
+    fn open_every_panel(&mut self) {
+        self.view.restore(super::super::Saved {
+            open: [true; Panel::COUNT],
+            ..self.view.saved()
+        });
+        self.frame();
+        self.frame();
+    }
+
+    /// `object`'s paints, bottom first.
+    fn paints(&self, object: NodeId) -> Vec<NodeId> {
+        ops::paints(self.document(), object).collect()
+    }
+
+    /// Whether `paint` is muted.
+    fn is_muted(&self, paint: NodeId) -> bool {
+        (self.document().graph().node(paint)).is_some_and(koebi_doc::Node::is_muted)
+    }
+}
+
+#[test]
+fn the_paint_tab_shows_for_a_path_object_and_stays_chosen_through_another() {
+    let (document, [square, group]) = document(0);
+    let mut harness = Harness::with_bar(document, 360.0);
+    assert_eq!(harness.view.saved().tab, Tab::Object);
+    assert!(harness.state.widget_rect(field(0)).is_some());
+    // Choosing a tab is no step.
+    let steps = harness.steps();
+    harness.show_tab(Tab::Paint);
+    assert_eq!(harness.steps(), steps);
+    assert_eq!(harness.view.saved().tab, Tab::Paint);
+    assert!(harness.state.widget_rect(field(0)).is_none());
+    assert!(
+        (harness.state)
+            .widget_rect(rail(ids::FILLS, paint_ids::ADD))
+            .is_some()
+    );
+    // A group has no paints: its Object tab shows, the choice staying.
+    harness.activate(group);
+    assert!(harness.state.widget_rect(field(0)).is_some());
+    assert!(
+        (harness.state)
+            .widget_rect(rail(ids::FILLS, paint_ids::ADD))
+            .is_none()
+    );
+    harness.show_tab(Tab::Paint);
+    assert!(harness.state.widget_rect(field(0)).is_some());
+    assert_eq!(harness.view.saved().tab, Tab::Paint);
+    harness.activate(square);
+    assert!(harness.state.widget_rect(field(0)).is_none());
+    harness.show_tab(Tab::Object);
+    assert_eq!(harness.view.saved().tab, Tab::Object);
+    assert!(harness.state.widget_rect(field(0)).is_some());
+}
+
+#[test]
+fn each_rail_lists_its_paints_top_first() {
+    let (harness, square, [fill, stroke, top]) = painted();
+    assert_eq!(harness.listed(ids::FILLS, square), [top, fill]);
+    assert_eq!(harness.listed(ids::STROKES, square), [stroke]);
+    // Paint Order starts folded.
+    assert_eq!(harness.listed(ids::ORDER, square), []);
+}
+
+#[test]
+fn the_buttons_add_and_remove_a_paint_in_one_step_each() {
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    let steps = harness.steps();
+    harness.click(rail(ids::STROKES, paint_ids::ADD));
+    let added = *harness.paints(square).last().expect("a paint");
+    assert!(
+        (harness
+            .document()
+            .graph()
+            .typed::<koebi_doc::kinds::stroke::Stroke>(added))
+        .is_some()
+    );
+    assert_eq!(harness.steps(), steps + 1);
+    assert_eq!(harness.last_step(), Some("Add Stroke"));
+    // The panel grows the frame after it measures its new row.
+    harness.frame();
+    assert_eq!(harness.listed(ids::STROKES, square), [added, stroke]);
+    // The paint added is chosen: Remove removes it.
+    harness.click(rail(ids::STROKES, paint_ids::REMOVE));
+    assert_eq!(harness.paints(square), [fill, stroke, top]);
+    assert_eq!(harness.last_step(), Some("Remove Stroke"));
+    // The top fill is chosen as the rail first shows.
+    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
+    assert_eq!(harness.paints(square), [fill, stroke]);
+    assert_eq!(harness.last_step(), Some("Remove Fill"));
+    harness.click(rail(ids::FILLS, paint_ids::ADD));
+    assert_eq!(harness.paints(square).len(), 3);
+    assert_eq!(harness.last_step(), Some("Add Fill"));
+    assert_eq!(harness.steps(), steps + 4);
+}
+
+#[test]
+fn a_click_on_a_row_chooses_the_paint_removed() {
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    let at = harness.row_of(ids::FILLS, fill);
+    harness.input.pointer_moved(at);
+    harness.frame();
+    harness.input.primary_button(true, at);
+    harness.frame();
+    harness.input.primary_button(false, at);
+    harness.frame();
+    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
+    assert_eq!(harness.paints(square), [stroke, top]);
+    // Without fills, the rail says so and nothing is to remove.
+    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
+    assert_eq!(harness.paints(square), [stroke]);
+    let steps = harness.steps();
+    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
+    assert_eq!(harness.steps(), steps);
+}
+
+#[test]
+fn the_eye_mutes_a_paint_and_shows_it_again_in_one_step_each() {
+    let (mut harness, _, [fill, _, _]) = painted();
+    let steps = harness.steps();
+    harness.click(eye(ids::FILLS, fill));
+    assert!(harness.is_muted(fill));
+    assert_eq!(harness.last_step(), Some("Hide Paint"));
+    harness.click(eye(ids::FILLS, fill));
+    assert!(!harness.is_muted(fill));
+    assert_eq!(harness.last_step(), Some("Show Paint"));
+    assert_eq!(harness.steps(), steps + 2);
+}
+
+#[test]
+fn a_muted_paint_s_row_is_struck_and_dimmed() {
+    let (mut document, [square, _]) = document(0);
+    let fill = ops::paints(&document, square).next().unwrap();
+    ops::set_muted(&mut document, fill, true).unwrap();
+    let item = paint::row(&document, fill).expect("a paint's row");
+    assert!(item.struck && item.dimmed);
+    ops::set_muted(&mut document, fill, false).unwrap();
+    let item = paint::row(&document, fill).expect("a paint's row");
+    assert!(!item.struck && !item.dimmed);
+}
+
+#[test]
+fn a_drag_in_a_rail_moves_a_paint_among_its_kind_the_others_keeping_their_places() {
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    let steps = harness.steps();
+    // The bottom fill dragged above the top one: the fills swap, the stroke stays between.
+    let from = harness.row_of(ids::FILLS, fill);
+    let over = harness.rect_of(eye(ids::FILLS, top));
+    harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
+    assert_eq!(harness.paints(square), [top, stroke, fill]);
+    assert_eq!(harness.steps(), steps + 1);
+    assert_eq!(harness.last_step(), Some("Move Paint"));
+    assert_eq!(harness.listed(ids::FILLS, square), [fill, top]);
+}
+
+#[test]
+fn a_drag_among_the_strokes_leaves_the_fills_in_their_places() {
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    harness.click(rail(ids::STROKES, paint_ids::ADD));
+    harness.frame();
+    let second = *harness.paints(square).last().expect("a paint");
+    // The first stroke dragged above the second one: the strokes swap their places.
+    let from = harness.row_of(ids::STROKES, stroke);
+    let over = harness.rect_of(eye(ids::STROKES, second));
+    harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
+    assert_eq!(harness.paints(square), [fill, second, top, stroke]);
+}
+
+#[test]
+fn paint_order_moves_a_stroke_under_a_fill() {
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    harness.open_every_panel();
+    assert_eq!(harness.listed(ids::ORDER, square), [top, stroke, fill]);
+    let from = harness.row_of(ids::ORDER, stroke);
+    let under = harness.rect_of(eye(ids::ORDER, fill));
+    harness.drag(from, Vec2::new(from.x, under.max.y - 2.0));
+    assert_eq!(harness.paints(square), [stroke, fill, top]);
+    assert_eq!(harness.last_step(), Some("Move Paint"));
+}
+
+#[test]
+fn a_rail_s_order_keeps_the_others_in_their_places() {
+    let (harness, square, [fill, stroke, top]) = painted();
+    let items = [ListItem::new(top.0, "top"), ListItem::new(fill.0, "fill")];
+    let moved =
+        |key: NodeId, place| paint::moved_to(harness.document(), square, &items, (key.0, place));
+    assert_eq!(moved(fill, DropPlace::Before(top.0)), [top, stroke, fill]);
+    assert_eq!(moved(top, DropPlace::After(fill.0)), [top, stroke, fill]);
+    assert_eq!(moved(fill, DropPlace::After(top.0)), [fill, stroke, top]);
+    // A place naming no row of the rail leaves the order as it is.
+    assert_eq!(
+        moved(fill, DropPlace::Before(stroke.0)),
+        [fill, stroke, top]
+    );
+}
+
+#[test]
+fn a_paint_feeding_the_object_twice_moves_from_its_top_place_only() {
+    // Regression test: the rail lists it once, but its places among the paints took a row
+    // each, giving another set of paints, or another order for the same rows.
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    let fill_kind = koebi_doc::kinds::fill::PAINT.index();
+    harness
+        .session
+        .run("Link", |document| {
+            let paints = SocketRef::new(square, koebi_doc::kinds::path_object::PAINTS.index());
+            document.link(SocketRef::new(fill, fill_kind), paints)
+        })
+        .unwrap();
+    // Bottom first: fill, stroke, top, fill; the rail lists the fill at its top place.
+    harness.frame();
+    harness.frame();
+    assert_eq!(harness.paints(square), [fill, stroke, top, fill]);
+    assert_eq!(harness.listed(ids::FILLS, square), [fill, top]);
+    let items = [ListItem::new(fill.0, "fill"), ListItem::new(top.0, "top")];
+    let moved =
+        |key: NodeId, place| paint::moved_to(harness.document(), square, &items, (key.0, place));
+    // Back where it was: nothing changes.
+    assert_eq!(
+        moved(fill, DropPlace::Before(top.0)),
+        [fill, stroke, top, fill]
+    );
+    assert_eq!(
+        moved(top, DropPlace::Before(fill.0)),
+        [fill, stroke, fill, top]
+    );
+    // Dragged in the rail, as one step.
+    let from = harness.row_of(ids::FILLS, top);
+    let over = harness.rect_of(eye(ids::FILLS, fill));
+    harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
+    assert_eq!(harness.paints(square), [fill, stroke, fill, top]);
+    assert_eq!(harness.last_step(), Some("Move Paint"));
+}
+
+#[test]
+fn what_feeds_the_paints_without_being_a_paint_is_not_listed_and_stays_in_place() {
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    let color = harness
+        .session
+        .run("Link", |document| {
+            let color = document.add_node(koebi_doc::kinds::color::KIND)?;
+            let paints = SocketRef::new(square, koebi_doc::kinds::path_object::PAINTS.index());
+            document.link(SocketRef::new(color, 0), paints)?;
+            Ok::<_, koebi_doc::EditError>(color)
+        })
+        .unwrap();
+    harness.open_every_panel();
+    assert_eq!(harness.paints(square), [fill, stroke, top, color]);
+    assert_eq!(harness.listed(ids::ORDER, square), [top, stroke, fill]);
+    assert!(paint::row(harness.document(), color).is_none());
+    assert!(harness.state.widget_rect(eye(ids::ORDER, color)).is_none());
+    // The stroke dragged above the top fill: the color stays on top of all.
+    let from = harness.row_of(ids::ORDER, stroke);
+    let over = harness.rect_of(eye(ids::ORDER, top));
+    harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
+    assert_eq!(harness.paints(square), [fill, top, stroke, color]);
+}
+
+#[test]
+fn the_rails_wait_while_a_gesture_runs() {
+    let (mut harness, square, [fill, _, top]) = painted();
+    let held = Owner(99);
+    harness
+        .session
+        .begin(held, "Hold")
+        .expect("no gesture runs");
+    harness.frame();
+    let paints = harness.paints(square);
+    harness.click(rail(ids::FILLS, paint_ids::ADD));
+    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
+    harness.click(eye(ids::FILLS, fill));
+    let from = harness.row_of(ids::FILLS, fill);
+    let over = harness.rect_of(eye(ids::FILLS, top));
+    harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
+    assert_eq!(harness.paints(square), paints);
+    assert!(!harness.is_muted(fill));
+    harness.session.cancel(held);
+}
+
+#[test]
+fn a_steady_frame_of_the_paint_tab_allocates_nothing() {
+    let (mut harness, _, _) = painted();
+    harness.open_every_panel();
+    harness.frame();
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame());
+    assert_eq!(count, 0, "a steady frame of the Paint tab allocated");
+}
+
+#[test]
+fn the_paint_tab_cuts_no_label_in_any_language() {
+    for language in koebi_i18n::languages() {
+        koebi_i18n::with_language(language, || {
+            let (mut harness, _, _) = painted();
+            harness.open_every_panel();
+            let cut: Vec<_> = harness.state.truncated_labels().collect();
+            assert!(cut.is_empty(), "{}: {cut:?}", language.code());
+        });
+    }
+}
+
+#[test]
+fn the_paint_tab_golden() {
+    // A fill, a stroke over it and a muted instanced fill on top.
+    let (mut document, [square, _]) = document(0);
+    ops::add_stroke(&mut document, square).unwrap();
+    let dots = ops::add_instanced_fill(&mut document, square).unwrap();
+    ops::set_muted(&mut document, dots, true).unwrap();
+    let mut harness = Harness::with_bar(document, 240.0);
+    harness.show_tab(Tab::Paint);
+    harness.input.pointer_moved(Vec2::new(-10.0, -10.0));
+    for _ in 0..3 {
+        harness.frame();
+    }
+    assert_golden(&harness, "properties_paint");
+}

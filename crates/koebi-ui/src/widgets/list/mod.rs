@@ -213,6 +213,10 @@ pub enum TreeGuide {
 
 /// A row of a list, as the application gives it.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent looks of a row, each set by the application"
+)]
 pub struct ListItem<'a> {
     /// The application's stable key for the row: folding, selection and drops refer to it.
     pub id: u64,
@@ -226,6 +230,9 @@ pub struct ListItem<'a> {
     pub guide: TreeGuide,
     /// Its content faded: what it shows is hidden, or lies inside what is.
     pub dimmed: bool,
+    /// A line across its mark and its label, in the label's color: what it shows is switched
+    /// off, as a muted paint.
+    pub struck: bool,
     /// A dot before it, in a list that keeps a column for dots ([`ListOptions::dots`]).
     pub dot: bool,
     /// Found by a search: its background and label in the search's colors
@@ -247,6 +254,7 @@ impl<'a> ListItem<'a> {
             mark: ItemMark::None,
             guide: TreeGuide::Line,
             dimmed: false,
+            struck: false,
             dot: false,
             found: false,
             badges: [None; 2],
@@ -265,6 +273,13 @@ impl<'a> ListItem<'a> {
     #[must_use]
     pub const fn with_dimmed(mut self, dimmed: bool) -> Self {
         self.dimmed = dimmed;
+        self
+    }
+
+    /// The same row, struck through or not ([`ListItem::struck`]).
+    #[must_use]
+    pub const fn with_struck(mut self, struck: bool) -> Self {
+        self.struck = struck;
         self
     }
 

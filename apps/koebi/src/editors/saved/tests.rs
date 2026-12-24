@@ -1,4 +1,5 @@
-//! Tests of the workspace's text form: layouts, kinds, what Outliners keep, their folds.
+//! Tests of the workspace's text form: layouts, kinds, what Outliners keep, their folds, what
+//! Properties editors keep.
 
 use super::super::default_workspace;
 use super::*;
@@ -333,4 +334,80 @@ fn fold_changes_make_the_workspace_differ_from_what_it_saved() {
     let saved = restored.clone();
     build(&mut restored, &document, (3, MADE + 1));
     assert!(!same_editors(&workspace, &restored, &saved));
+}
+
+#[test]
+fn what_a_properties_editor_keeps_reads_back_and_its_changes_count() {
+    let (workspace, mut editors) = default_workspace();
+    let editor = workspace.editors().next().expect("an editor");
+    editors.set(editor, EditorKind::Properties);
+    // Nothing but the defaults: no line.
+    assert!(!encode(&workspace, &editors).contains("\nproperties "));
+    let mut open = properties::Saved::default().open;
+    open[Panel::Transform.index()] = false;
+    open[Panel::Order.index()] = true;
+    let kept = properties::Saved {
+        tab: Tab::Paint,
+        open,
+    };
+    editors.entry(editor).properties.restore(kept);
+    let text = encode(&workspace, &editors);
+    let line = format!("properties {} paint -transform +order\n", editor.get());
+    assert!(text.contains(&line), "{text}");
+    let (_, restored, skipped) = decode(&text).unwrap();
+    assert_eq!(skipped, Vec::<String>::new());
+    assert!(same_editors(&workspace, &restored, &editors));
+    let saved = restored.get(editor).map(|entry| entry.properties.saved());
+    assert_eq!(saved, Some(kept));
+    // Another tab differs from the one saved, and so does a fold alone.
+    editors.entry(editor).properties.restore(properties::Saved {
+        tab: Tab::Object,
+        ..kept
+    });
+    assert!(!same_editors(&workspace, &restored, &editors));
+    let mut folded = kept;
+    folded.open[Panel::Strokes.index()] = false;
+    editors.entry(editor).properties.restore(folded);
+    assert!(!same_editors(&workspace, &restored, &editors));
+}
+
+#[test]
+fn broken_properties_lines_are_skipped_and_unknown_tabs_and_panels_passed_over() {
+    let text = format!(
+        "{HEADER}\narea 0 0 0 65536 65536\nstack 0 0 3\neditor 3 properties\n\
+         properties 9 paint\nproperties 3 object *fills\nproperties x\n\
+         properties 3 paint +modifiers -fills\n"
+    );
+    let (_, editors, skipped) = decode(&text).unwrap();
+    assert_eq!(skipped.len(), 3, "{skipped:?}");
+    let saved = editors
+        .get(EditorId::from_saved(3))
+        .map(|entry| entry.properties.saved());
+    let mut open = properties::Saved::default().open;
+    open[Panel::Fills.index()] = false;
+    let expected = properties::Saved {
+        tab: Tab::Paint,
+        open,
+    };
+    assert_eq!(saved, Some(expected));
+}
+
+#[test]
+fn a_tab_of_no_known_name_shows_the_object_tab_keeping_the_folds() {
+    let text = format!(
+        "{HEADER}\narea 0 0 0 65536 65536\nstack 0 0 3\neditor 3 properties\n\
+         properties 3 modifiers -curve\n"
+    );
+    let (_, editors, skipped) = decode(&text).unwrap();
+    assert_eq!(skipped, Vec::<String>::new());
+    let saved = editors
+        .get(EditorId::from_saved(3))
+        .map(|entry| entry.properties.saved());
+    let mut open = properties::Saved::default().open;
+    open[Panel::Curve.index()] = false;
+    let expected = properties::Saved {
+        tab: Tab::Object,
+        open,
+    };
+    assert_eq!(saved, Some(expected));
 }

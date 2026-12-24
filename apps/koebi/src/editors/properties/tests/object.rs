@@ -282,7 +282,7 @@ fn the_compositing_panel_golden() {
             ops::set_clip_to_first(document, group, true)
         })
         .unwrap();
-    harness.view.transform = koebi_ui::CollapsiblePanelState::new(false);
+    harness.view.fold(Panel::Transform);
     for _ in 0..3 {
         harness.frame();
     }

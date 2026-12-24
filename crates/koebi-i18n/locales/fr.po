@@ -652,19 +652,23 @@ msgid "Selectable"
 msgstr "Sélectionnables"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 msgid "Pattern Fill"
 msgstr "Remplissage à motif"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 msgid "Instanced Fill"
 msgstr "Remplissage instancié"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
 msgstr "Contour"
 
 #: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/properties/paint.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
 msgstr "Remplissage"
@@ -768,6 +772,7 @@ msgid "Collection"
 msgstr "Collection"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
+#: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
 #: apps/koebi/src/gallery/menus.rs
@@ -1108,6 +1113,18 @@ msgstr "Courbe"
 msgid "Compositing"
 msgstr "Composition"
 
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Fills"
+msgstr "Remplissages"
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Strokes"
+msgstr "Contours"
+
+#: apps/koebi/src/editors/properties/mod.rs
+msgid "Paint Order"
+msgstr "Ordre de peinture"
+
 #: apps/koebi/src/editors/properties/object.rs
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply Scale"
@@ -1123,6 +1140,64 @@ msgstr "Visible"
 #: apps/koebi/src/settings/customisation/components.rs
 msgid "Opacity"
 msgstr "Opacité"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No fills"
+msgstr "Aucun remplissage"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No strokes"
+msgstr "Aucun contour"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "No paints"
+msgstr "Aucune peinture"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Shows or hides the paint, keeping it"
+msgstr "Affiche ou masque la peinture, en la gardant"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Show Paint"
+msgstr "Afficher la peinture"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Hide Paint"
+msgstr "Masquer la peinture"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Move Paint"
+msgstr "Déplacer la peinture"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Add Stroke"
+msgstr "Ajouter un contour"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Remove Stroke"
+msgstr "Retirer le contour"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Add Fill"
+msgstr "Ajouter un remplissage"
+
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Remove Fill"
+msgstr "Retirer le remplissage"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "Paint"
+msgstr "Peinture"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active object's placement, curve, instance and compositing"
+msgstr "Le placement, la courbe, l'instance et la composition de l'objet actif"
+
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "The active path object's fills, strokes and the order they paint in"
+msgstr ""
+"Les remplissages et contours de l'objet chemin actif, et l'ordre "
+"dans lequel ils peignent"
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Next frame"

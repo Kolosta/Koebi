@@ -114,4 +114,8 @@ koebi_design::tokens! {
     /// List row: color of a row's dot: the active object's, as its contour in the viewports.
     LIST_ROW_DOT_COLOR_DEFAULT = "list-row.dot.color.default": Color ->
         VIEWPORT_SELECTION_ACTIVE;
+    /// List row: width of the line across a struck row's mark and label, what is switched off
+    /// (a muted paint), in its label's color.
+    LIST_ROW_STRIKE_WIDTH_DEFAULT = "list-row.strike.width.default": Dimension =
+        px(1.0), range(1.0, 4.0);
 }
