@@ -608,8 +608,10 @@ pub(super) fn upstream(
     found
 }
 
-/// New link ids, one for each of `originals`, given in the originals' order: of links closing a
-/// cycle, the one kept invalid among the new is the one among the originals.
+/// New link ids, one for each of `originals`, given in the originals' order, so that the new
+/// links order among themselves as the originals do: of a cycle through them alone, the one kept
+/// invalid is the original's. A cycle through links left as they are may keep another (ids only
+/// grow, the new ones come after all).
 pub(super) fn ids_in_order(doc: &mut Document, originals: &[LinkId]) -> Vec<LinkId> {
     let mut order: Vec<(LinkId, usize)> = originals.iter().copied().zip(0..).collect();
     order.sort_unstable();

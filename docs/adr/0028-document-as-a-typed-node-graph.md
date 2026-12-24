@@ -158,15 +158,16 @@ An object's cluster is canonical when each of its inputs is wired as operations 
 
 The Outliner's Layers rows badge a customized object. *Reset to Automatic* makes its cluster
 canonical in one undo step, keeping what it shows where a canonical cluster can show it, every
-object no parent carries where it is in the world (one whose space cannot be inverted aside):
+object no parent carries where it is in the world (one whose space cannot be inverted aside),
+placed back once the repairs are done, after what it lies under:
 - a node it shares with others: it gets its own copy, which takes what that node takes;
 - an empty geometry or content: an empty path or stack takes its place;
 - a content or clip stack that is no Merge: it goes into a Merge of its own;
 - its layer in several holders: it stays in the first;
-- its layer entering another node on its way to a stack: it enters that stack itself, just
-  above where that way enters (a group's content or what an object clips, entered straight,
-  put in a Merge first); a way meeting an object or ending leaves it in no stack, as a motif
-  kept aside;
+- its layer entering another node, or a page's content straight, on its way to a stack: it
+  enters that stack itself, just above where that way enters (a group's content, what an object
+  clips or a page's content, entered straight, put in a Merge first); a way meeting an object
+  or ending leaves it in no stack, as a motif kept aside;
 - a paint, a mask or a source from a node no operation puts there, or a link kept invalid:
   dropped, since no canonical node shows the same. Undo brings it back.
 

@@ -4,7 +4,8 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{
-    blend, coverage, fill, group_object, instance_object, merge, path_object, transform_geometry,
+    blend, coverage, fill, group_object, instance_object, merge, path_object, transform,
+    transform_geometry,
 };
 use koebi_doc::ops::{self, Deviation, OpError, Shape, StackPlace};
 use koebi_doc::{Collections, Document, Edit, Graph, LinkId, NodeId, SocketRef, Value};
@@ -615,4 +616,108 @@ fn make_single_copies_what_is_clipped_and_leaves_what_drives() {
     };
     assert_ne!(inner, member);
     assert_eq!(collections(&doc, inner), ["Shelf"]);
+}
+
+/// Review of part 4: an object whose world reads another's through a parent is placed back
+/// after it, whatever their holders: the group carried by an object a reset moves into a
+/// nested group stays where it was, and its member with it.
+#[test]
+fn objects_are_placed_back_after_what_they_lie_under() {
+    let (mut doc, _, objects) = document(&[(40.0, 4.0), (0.0, 4.0), (80.0, 4.0)]);
+    let [inner, member, driver] = objects[..] else {
+        unreachable!()
+    };
+    // Group K, off the origin, inside group J.
+    let k = ops::group(&mut doc, &[inner]).expect("grouped");
+    ops::group(&mut doc, &[k]).expect("grouped");
+    let content = from_of(&doc, into(&doc, k, group_object::CONTENT.index())).node;
+    // The driver, in no stack, reaches K's stack through a Blend.
+    let layer = path_object::LAYER.index();
+    let entered = out(&doc, driver, layer);
+    unlink(&mut doc, entered);
+    let node = doc.add_node(blend::KIND).expect("a blend");
+    doc.link(
+        SocketRef::new(driver, layer),
+        SocketRef::new(node, blend::SOURCE.index()),
+    )
+    .expect("linked");
+    doc.link(
+        SocketRef::new(node, blend::LAYER.index()),
+        SocketRef::new(content, merge::LAYERS.index()),
+    )
+    .expect("linked");
+    // A group of the member, parented to the driver.
+    let carried = ops::group(&mut doc, &[member]).expect("grouped");
+    ops::parent(&mut doc, carried, driver).expect("parented");
+    let drawn = [bounds(&doc, member), bounds(&doc, driver)];
+    reset(&mut doc, &[driver]);
+    assert_eq!(ops::held(&doc, driver), Some(ops::Held::Member(k)));
+    assert_eq!([bounds(&doc, member), bounds(&doc, driver)], drawn);
+}
+
+/// Review of part 4: a layer straight in a page's content goes into a Merge there, drawn where
+/// it was.
+#[test]
+fn a_layer_straight_in_a_page_s_content_goes_into_a_stack_there() {
+    let (mut doc, stack, objects) = document(&[(20.0, 10.0)]);
+    let [object] = objects[..] else {
+        unreachable!()
+    };
+    let content = doc
+        .graph()
+        .links_from(SocketRef::new(stack, merge::LAYER.index()))
+        .next()
+        .expect("the page's content")
+        .to;
+    let drawn = bounds(&doc, object);
+    doc.apply(Edit::RemoveNode(stack)).expect("removed");
+    let straight = doc
+        .link(SocketRef::new(object, path_object::LAYER.index()), content)
+        .expect("linked");
+    assert_eq!(
+        ops::customization(&doc, object),
+        [Deviation::Detour(straight)]
+    );
+    reset(&mut doc, &[object]);
+    let merge = from_of(&doc, doc.graph().links_into(content)[0]).node;
+    let layers: Vec<NodeId> = ops::layers(&doc, merge).map(|(_, layer)| layer).collect();
+    assert_eq!(layers, [object]);
+    assert_eq!(bounds(&doc, object), drawn);
+}
+
+/// Review of part 4: an object whose parent is driven by a value node has that node's space,
+/// whatever holds it: a reset leaves it where it is.
+#[test]
+fn an_object_whose_parent_a_value_drives_stays_where_it_is() {
+    let (mut doc, _, objects) = document(&[(30.0, 4.0), (60.0, 4.0)]);
+    let [held, _] = objects[..] else {
+        unreachable!()
+    };
+    let group = ops::group(&mut doc, &[held]).expect("grouped");
+    let value = doc.add_node(transform::KIND).expect("a transform");
+    let shift = Value::Vector(Vector::new(5.0, 5.0));
+    doc.apply(Edit::SetInput {
+        node: value,
+        index: transform::LOCATION.index(),
+        value: shift,
+    })
+    .expect("set");
+    doc.link(
+        SocketRef::new(value, transform::TRANSFORM.index()),
+        SocketRef::new(held, path_object::PARENT.index()),
+    )
+    .expect("linked");
+    // The group's content straight its member's layer.
+    let content = into(&doc, group, group_object::CONTENT.index());
+    let stack = from_of(&doc, content).node;
+    doc.apply(Edit::RemoveNode(stack)).expect("removed");
+    doc.link(
+        SocketRef::new(held, path_object::LAYER.index()),
+        SocketRef::new(group, group_object::CONTENT.index()),
+    )
+    .expect("linked");
+    let drawn = bounds(&doc, held);
+    reset(&mut doc, &[group]);
+    assert_eq!(ops::held(&doc, held), Some(ops::Held::Member(group)));
+    assert_eq!(bounds(&doc, held), drawn);
 }
