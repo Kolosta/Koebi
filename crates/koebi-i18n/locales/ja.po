@@ -487,6 +487,7 @@ msgid "Group"
 msgstr "グループ化"
 
 #: apps/koebi/src/editors/objects.rs
+#: apps/koebi/src/editors/properties/mod.rs
 msgid "Instance"
 msgstr "インスタンス"
 
@@ -690,6 +691,7 @@ msgid "Unparent"
 msgstr "親子関係を解除"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/properties/instance.rs
 msgid "Make Single"
 msgstr "シングルユーザー化"
 
@@ -1034,6 +1036,32 @@ msgstr "巡回"
 #: apps/koebi/src/editors/properties/curve.rs
 msgid "Endpoint"
 msgstr "終点"
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Copy Location"
+msgstr "位置をコピー"
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Copy Rotation"
+msgstr "回転をコピー"
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Copy Scale"
+msgstr "スケールをコピー"
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Source"
+msgstr "ソース"
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid "Selects the object the instance shows"
+msgstr "インスタンスが表示するオブジェクトを選択します"
+
+#: apps/koebi/src/editors/properties/instance.rs
+msgid ""
+"Makes the instance an object of its own, drawing its own copy "
+"of its source"
+msgstr "インスタンスを独立したオブジェクトにし、ソースの複製を自身で描画します"
 
 #: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/viewport/sidebar/item.rs

@@ -84,18 +84,26 @@ macro_rules! placement {
     };
 }
 
+/// The declarations of an object's placement inputs. Its location, rotation and scale pass
+/// through, as they resolve: what an instance copies of its source's
+/// ([`crate::ops::set_copies`]).
 macro_rules! placement_decls {
     () => {
         [
             LOCATION
                 .decl("Location")
                 .quantity(Quantity::Length)
-                .initial(Initial::Vector(0.0, 0.0)),
+                .initial(Initial::Vector(0.0, 0.0))
+                .pass_through(),
             ROTATION
                 .decl("Rotation")
                 .quantity(Quantity::Angle)
-                .initial(Initial::Float(0.0)),
-            SCALE.decl("Scale").initial(Initial::Vector(1.0, 1.0)),
+                .initial(Initial::Float(0.0))
+                .pass_through(),
+            SCALE
+                .decl("Scale")
+                .initial(Initial::Vector(1.0, 1.0))
+                .pass_through(),
             PARENT.decl("Parent").initial(Initial::Identity),
             OPACITY
                 .decl("Opacity")

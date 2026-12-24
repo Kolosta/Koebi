@@ -40,7 +40,9 @@ pub use clusters::{Deviation, customization, is_customized, reset_to_automatic};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
-pub use instances::{can_make_single, instances_of, make_single, source_of};
+pub use instances::{
+    Copies, can_make_single, copies, instances_of, make_single, set_copies, source_of,
+};
 pub use masks::{
     Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
     set_clip_to_first, use_as_mask,

@@ -1006,13 +1006,7 @@ impl Evaluator {
         }
         // A pass-through output carries its input's value.
         if output >= kind.outputs.len() {
-            let input = kind
-                .inputs
-                .iter()
-                .enumerate()
-                .filter(|(_, i)| i.pass_through)
-                .nth(output - kind.outputs.len())
-                .map(|(index, _)| index);
+            let input = kind.passed_through(output);
             return input.map_or(Out::None, |index| self.input(context, node, index));
         }
         let id = kind.id;

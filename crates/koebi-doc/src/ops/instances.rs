@@ -1,5 +1,10 @@
 //! Instances and what they show: an instance's source ([`source_of`]), the instances showing
-//! an object ([`instances_of`]), and an instance made an object of its own ([`make_single`]).
+//! an object ([`instances_of`]), the parts of its placement an instance copies of its source's
+//! ([`copies`]), and an instance made an object of its own ([`make_single`]).
+//!
+//! - **Copied**, an instance's location, rotation or scale is its source's as it resolves: a
+//!   link from the source's own (its pass-through output) into the instance's. No longer
+//!   copied, the part keeps the value it took, and the instance stays where it lies.
 //!
 //! - **Made single**, an instance becomes the path object it showed, drawing its own copy of
 //!   its source's geometry and paints, what it clips and its masks (those objects copied too,
@@ -17,13 +22,16 @@
 use std::collections::BTreeMap;
 
 use super::copies::{comes_along, copy_of, draws, ids_in_order, incoming, is_path, upstream};
+use super::set_input;
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, edit_collection,
     instance_object, is_kind, link_as, path_object, placement, transaction,
 };
 use crate::collection::CollectionId;
 use crate::edit::PlacedLink;
-use crate::graph::{Graph, Link, Node};
+use crate::graph::{Graph, KindRef, Link, Node};
+use crate::transforms;
+use crate::value::SocketValue;
 
 /// The object instance `instance` shows, its source; `None` when it is no instance or shows no
 /// object.
@@ -47,6 +55,99 @@ pub fn instances_of(doc: &Document, source: NodeId) -> Vec<NodeId> {
     instances.sort_unstable();
     instances.dedup();
     instances
+}
+
+/// The parts of its placement an instance copies of its source's ([`set_copies`]): each
+/// linked from the source's own, as it resolves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Copies {
+    /// Its location is its source's.
+    pub location: bool,
+    /// Its rotation is its source's.
+    pub rotation: bool,
+    /// Its scale is its source's.
+    pub scale: bool,
+}
+
+/// The parts of its placement `instance` copies of its source's: those linked from the
+/// source's own. None for what is no instance of an object.
+pub fn copies(doc: &Document, instance: NodeId) -> Copies {
+    let graph = doc.graph();
+    let linked = |(input, from): (usize, SocketRef)| {
+        let into = graph.links_into(SocketRef::new(instance, input));
+        into.iter()
+            .filter_map(|&id| graph.link_of(id))
+            .any(|link| link.from == from)
+    };
+    match source_of(doc, instance).and_then(|source| copied_from(graph, instance, source)) {
+        Some([location, rotation, scale]) => Copies {
+            location: linked(location),
+            rotation: linked(rotation),
+            scale: linked(scale),
+        },
+        None => Copies::default(),
+    }
+}
+
+/// Sets the parts of its placement `instance` copies of its source's, as one step. A part
+/// copied now is linked from the source's own, in place of what drove it; one no longer
+/// copied is unlinked and keeps the value it took, so that the instance stays where it lies.
+///
+/// # Errors
+///
+/// When `instance` is no instance of an object, or an edit fails.
+pub fn set_copies(doc: &mut Document, instance: NodeId, copies: Copies) -> Result<(), OpError> {
+    let graph = doc.graph();
+    if !is_kind(graph, instance, instance_object::KIND.id) {
+        return Err(OpError::WrongKind(instance));
+    }
+    let parts = source_of(doc, instance)
+        .and_then(|source| copied_from(graph, instance, source))
+        .ok_or(OpError::Customized("the instance shows no object"))?;
+    let local = transforms::local(graph, instance).ok_or(OpError::WrongKind(instance))?;
+    let values = [
+        local.location.into_value(),
+        local.rotation.into_value(),
+        local.scale.into_value(),
+    ];
+    let was = self::copies(doc, instance);
+    let changes = [
+        (copies.location, was.location),
+        (copies.rotation, was.rotation),
+        (copies.scale, was.scale),
+    ];
+    transaction(doc, "Copy Placement", |doc| {
+        for (((input, from), value), (on, was)) in parts.into_iter().zip(values).zip(changes) {
+            let to = SocketRef::new(instance, input);
+            if on && !was {
+                doc.link(from, to)?;
+            } else if was && !on {
+                for id in doc.graph().links_into(to).to_vec() {
+                    doc.apply(Edit::Unlink(id))?;
+                }
+                set_input(doc, instance, input, value)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// The location, rotation and scale inputs of `instance`, each with the output of `source`
+/// it copies it from: the source's own, passed through.
+fn copied_from(graph: &Graph, instance: NodeId, source: NodeId) -> Option<[(usize, SocketRef); 3]> {
+    let (to, from) = (placement(graph, instance)?, placement(graph, source)?);
+    let KindRef::Static(kind) = graph.node(source)?.kind() else {
+        return None;
+    };
+    let output = |input: usize| {
+        let passed = kind.pass_through_of(input)?;
+        Some(SocketRef::new(source, passed))
+    };
+    Some([
+        (to.location, output(from.location)?),
+        (to.rotation, output(from.rotation)?),
+        (to.scale, output(from.scale)?),
+    ])
 }
 
 /// Whether `instance` can be made an object of its own ([`make_single`]): an instance showing
@@ -194,11 +295,14 @@ const fn path_input(index: usize) -> usize {
 }
 
 /// The output of a path object that gives what output `index` of an instance gives: its layer,
-/// its world transform.
-const fn path_output(index: usize) -> usize {
+/// its world transform, a part of its placement passed through.
+fn path_output(index: usize) -> usize {
     if index == instance_object::WORLD.index() {
-        path_object::WORLD.index()
-    } else {
-        path_object::LAYER.index()
+        return path_object::WORLD.index();
     }
+    instance_object::KIND
+        .passed_through(index)
+        .filter(|&input| input >= instance_object::LOCATION.index())
+        .and_then(|input| path_object::KIND.pass_through_of(path_input(input)))
+        .unwrap_or(path_object::LAYER.index())
 }

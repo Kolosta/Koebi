@@ -658,9 +658,12 @@ fn links_into<'a>(
                 to.index = instance_input(to.index);
             }
             if linked && own.contains(&from.node) && is_path(graph, from.node) {
-                // An instance gives its layer and its place; its geometry is its source's.
+                // An instance gives its layer, its place and its placement's parts; its geometry
+                // is its source's.
                 if from.index == path_object::WORLD.index() {
                     from.index = instance_object::WORLD.index();
+                } else if let Some(passed) = instance_output(from.index) {
+                    from.index = passed;
                 } else if from.index != path_object::LAYER.index() {
                     original = true;
                 }
@@ -680,6 +683,15 @@ fn links_into<'a>(
 /// after their own.
 const fn instance_input(index: usize) -> usize {
     index - path_object::LOCATION.index() + instance_object::LOCATION.index()
+}
+
+/// The output of an instance that gives what output `index` of a path object gives, when it
+/// is a part of its placement passed through.
+fn instance_output(index: usize) -> Option<usize> {
+    path_object::KIND
+        .passed_through(index)
+        .filter(|&input| input >= path_object::LOCATION.index())
+        .and_then(|input| instance_object::KIND.pass_through_of(instance_input(input)))
 }
 
 /// `node`, or an instance placed as it is when it is a path object.

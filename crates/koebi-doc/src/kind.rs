@@ -378,6 +378,18 @@ impl NodeKind {
         self.outputs.len() + self.inputs.iter().filter(|i| i.pass_through).count()
     }
 
+    /// The input whose value output `output` carries, when it is a pass-through output: the
+    /// inverse of [`Self::pass_through_of`].
+    pub fn passed_through(&self, output: usize) -> Option<usize> {
+        let passed = output.checked_sub(self.outputs.len())?;
+        self.inputs
+            .iter()
+            .enumerate()
+            .filter(|(_, input)| input.pass_through)
+            .nth(passed)
+            .map(|(index, _)| index)
+    }
+
     /// The pass-through output of input `input`, if it has one.
     pub fn pass_through_of(&self, input: usize) -> Option<usize> {
         let declared = self.inputs.get(input)?;

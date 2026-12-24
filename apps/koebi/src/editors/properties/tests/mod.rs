@@ -1,6 +1,7 @@
 //! Tests of the Properties editor (#380): a [`Harness`] showing it in a window of its own,
-//! the Object tab's header, Transform and Compositing panels ([`object`]) and its Curve panel
-//! ([`curve`]), editing the document's active object in undo steps, with their images.
+//! the Object tab's header, Transform and Compositing panels ([`object`]), its Curve panel
+//! ([`curve`]) and its Instance panel ([`instance`]), editing the document's active object in
+//! undo steps, with their images.
 
 use std::time::Duration;
 
@@ -18,6 +19,7 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use super::curve::ids as curve_ids;
+use super::instance::ids as instance_ids;
 use super::object::APPLY;
 use super::object::ids as compositing_ids;
 use super::{Shown, View, ids, kind_of, show};
@@ -237,4 +239,5 @@ fn assert_golden(harness: &Harness, name: &str) {
 }
 
 mod curve;
+mod instance;
 mod object;
