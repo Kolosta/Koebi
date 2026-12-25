@@ -72,6 +72,28 @@ impl Ui<'_> {
     /// it this frame, if they did, its action consumed; the operation then takes nothing more.
     /// Call it every frame the operation lasts.
     pub fn operation(&mut self) -> Option<OperationEnd> {
+        let end = self.operation_end();
+        if end.is_none() {
+            self.grab(OPERATION);
+        }
+        end
+    }
+
+    /// Keeps a session going: an operation lasting across clicks (the object eyedropper's)
+    /// during which the user still scrolls, pans and zooms. Until the next frame, the
+    /// operation's keys come first wherever the pointer is ([`Ui::lead`]), the pointer staying
+    /// free for what lies under it; returns how the user ended it this frame, if they did, its
+    /// action consumed. Call it every frame the session lasts.
+    pub fn session(&mut self) -> Option<OperationEnd> {
+        let end = self.operation_end();
+        if end.is_none() {
+            self.lead(OPERATION);
+        }
+        end
+    }
+
+    /// How the user ended the operation this frame, its action consumed.
+    fn operation_end(&mut self) -> Option<OperationEnd> {
         if self.triggered(&OPERATION_CANCEL) {
             self.consume(&OPERATION_CANCEL);
             return Some(OperationEnd::Cancelled);
@@ -80,7 +102,6 @@ impl Ui<'_> {
             self.consume(&OPERATION_CONFIRM);
             return Some(OperationEnd::Confirmed);
         }
-        self.grab(OPERATION);
         None
     }
 }
@@ -128,5 +149,33 @@ mod tests {
                 .iter()
                 .all(|action| action.context == OPERATION)
         );
+    }
+
+    #[test]
+    fn a_session_keeps_its_keys_first_and_leaves_the_rest_to_what_lies_under_the_pointer() {
+        let styles = crate::test_styles();
+        let (mut scene, mut state, mut input) = (Scene::new(), UiState::new(), Input::new());
+        let (area, app) = (
+            Rect::from_origin_size(Vec2::ZERO, Vec2::new(100.0, 100.0)),
+            Context::new("app"),
+        );
+        let mut frame = |input: &mut Input, state: &mut UiState| {
+            let mut ui = Ui::new(&mut scene, &styles, input, state);
+            let end = ui.zone(area, app, Ui::session);
+            drop(ui);
+            let mut chain = Vec::new();
+            state.chain_at(Some(Vec2::new(50.0, 50.0)), &mut chain);
+            input.end_frame();
+            (end, chain, state.is_action_in_progress())
+        };
+        assert_eq!(
+            frame(&mut input, &mut state),
+            (None, vec![OPERATION, app], false)
+        );
+        input.trigger(&OPERATION_CANCEL);
+        let (end, chain, _) = frame(&mut input, &mut state);
+        assert_eq!(end, Some(OperationEnd::Cancelled));
+        // Ended, it leads no more.
+        assert_eq!(chain, [app]);
     }
 }

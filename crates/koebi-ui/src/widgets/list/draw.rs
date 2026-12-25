@@ -75,10 +75,17 @@ impl Ui<'_> {
         response: &mut ListResponse,
     ) {
         let style = self.styles().list;
-        // The empty space: a press clears the selection, a secondary press asks for a menu.
-        let background = self.interact(id.with(BACKGROUND), viewport);
+        // The empty space: a press clears the selection, a secondary press asks for a menu; a
+        // crosshair while rows are picked, which leaves the selection as it is.
+        let background = if options.picking {
+            let picking = CursorShape::Crosshair;
+            self.interact_with_cursor(id.with(BACKGROUND), viewport, picking)
+        } else {
+            self.interact(id.with(BACKGROUND), viewport)
+        };
         let modifiers = self.input().modifiers();
         if background.pressed
+            && !options.picking
             && options.selection != ListSelection::None
             && !primary_held(modifiers)
             && !modifiers.shift()
@@ -87,7 +94,7 @@ impl Ui<'_> {
             state.clear_selection();
             response.selection_changed = true;
         }
-        if background.secondary_pressed && state.drag.is_none() {
+        if background.secondary_pressed && state.drag.is_none() && !options.picking {
             response.context_menu = Some(ListContextMenu {
                 at: self
                     .button_press_position(PointerButton::Secondary)
@@ -152,12 +159,23 @@ impl Ui<'_> {
                 let input = if holder == Some(item.id) {
                     held = true;
                     self.interact_with_cursor(row_id, shown, cursor)
+                } else if options.picking {
+                    self.interact_with_cursor(row_id, shown, CursorShape::Crosshair)
                 } else {
                     self.interact(row_id, shown)
                 };
-                hovered = input.hovered;
-                let draggable = input.pressed && delegate.can_drag(item.id);
-                self.list_row_input(state, (options, draggable), item, input, response);
+                if options.picking {
+                    // Only a row that may be picked lights, and a click picks it.
+                    let pickable = delegate.can_pick(item.id);
+                    hovered = input.hovered && pickable;
+                    if input.clicked && pickable {
+                        response.picked = Some(item.id);
+                    }
+                } else {
+                    hovered = input.hovered;
+                    let draggable = input.pressed && delegate.can_drag(item.id);
+                    self.list_row_input(state, (options, draggable), item, input, response);
+                }
             }
             let selectable = options.selection != ListSelection::None;
             let active = selectable && state.active == Some(item.id);

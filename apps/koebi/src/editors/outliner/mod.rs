@@ -75,6 +75,7 @@ use look::{Style, icon_of};
 use mode::Mode;
 use rows::{Layout, Rows};
 
+use super::picking::Picking;
 use super::viewport::Chosen;
 use crate::canvas::Previews;
 
@@ -308,6 +309,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) window: Rect,
     /// The previews of objects the window's rows ask for.
     pub(crate) previews: &'a mut Previews,
+    /// The eyedropper's session: while it lasts, a click on an object's row picks it.
+    pub(crate) picking: &'a mut Picking,
 }
 
 /// The list's behaviours: a tree whose right clicks leave the selection, with a column for the
@@ -345,6 +348,7 @@ pub(crate) fn show(
         pages,
         window,
         previews,
+        picking,
     } = shown;
     let style = Style::resolve(design);
     refresh(
@@ -387,6 +391,7 @@ pub(crate) fn show(
             moving: &mut view.moving,
             summaries: &view.summaries,
             previews,
+            picking: &*picking,
         };
         let list = if searching {
             &mut view.found
@@ -399,12 +404,21 @@ pub(crate) fn show(
         };
         let options = ListOptions {
             row_height: row_height(layout, &style, ui.scale_factor()),
+            // The eyedropper's session picks the objects the rows show or belong to.
+            picking: picking.is_picking(),
             ..OPTIONS
         };
         let response = ui.zone(rect, OUTLINER, |ui| {
             ui.list(id, rect, list, &rows, &options, &mut ends)
         });
-        (response, ends.clicked)
+        let clicked = ends.clicked;
+        if let Some(object) = (response.picked)
+            .and_then(|key| view.rows.of(key))
+            .and_then(|row| row.target.object())
+        {
+            picking.pick(object);
+        }
+        (response, clicked)
     };
     *items = super::recycle(rows);
 

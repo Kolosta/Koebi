@@ -70,18 +70,24 @@ fn the_source_is_picked_from_the_path_objects_whose_link_closes_no_loop() {
     assert_eq!(harness.last_step(), Some("Set Source"));
     assert!(ops::copies(harness.document(), copy).location);
     assert_eq!(harness.local(copy).location, harness.local(target).location);
-    // The masked object selected, the instance active: nothing to take.
-    let mut selection = Selection::default();
-    selection.select(masked);
-    selection.select(copy);
-    (harness.session)
-        .select(Owner(99), selection)
-        .expect("no gesture runs");
-    harness.frame();
+    // The eyedropper refuses the masked object; pressed again, it gives up.
     let steps = harness.steps();
+    assert!(!harness.eyedrop(row.with(1), masked));
     harness.click(row.with(1));
+    assert!(!harness.picking.is_picking());
     assert_eq!(harness.steps(), steps);
-    assert_eq!(ops::source_of(harness.document(), copy), Some(target));
+    // A press on another control ends it too, doing nothing else: the copy toggles stay.
+    harness.click(row.with(1));
+    assert!(harness.picking.is_picking());
+    let copied = ops::copies(harness.document(), copy);
+    harness.click(instance(instance_ids::ROTATION));
+    assert!(!harness.picking.is_picking());
+    assert_eq!(ops::copies(harness.document(), copy), copied);
+    assert_eq!(harness.steps(), steps);
+    // It takes the square back, in one step.
+    assert!(harness.eyedrop(row.with(1), square));
+    assert_eq!(ops::source_of(harness.document(), copy), Some(square));
+    assert_eq!(harness.steps(), steps + 1);
 }
 
 #[test]

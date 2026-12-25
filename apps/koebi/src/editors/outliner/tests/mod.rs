@@ -13,6 +13,7 @@ mod layers;
 mod masks;
 mod menu;
 mod parts;
+mod picking;
 mod rows;
 mod selection;
 mod stacks;
@@ -40,6 +41,7 @@ use super::mode::Mode;
 use super::rows::{Layout, Row, Rows, Target};
 use super::{Shown, View, show};
 use crate::canvas::Previews;
+use crate::editors::picking::Picking;
 use crate::editors::viewport::Chosen;
 
 /// An object of [`sample`]: its name, its center and size, its linear color.
@@ -229,6 +231,8 @@ struct Harness {
     scene: Scene,
     /// The previews its rows ask for, as the window's.
     previews: Previews,
+    /// The eyedropper's session, as the window's content keeps it.
+    picking: Picking,
 }
 
 fn editor() -> EditorId {
@@ -264,6 +268,7 @@ impl Harness {
             zone: None,
             scene: Scene::new(),
             previews: Previews::default(),
+            picking: Picking::default(),
         };
         harness.frame();
         harness
@@ -309,6 +314,8 @@ impl Harness {
                     (window, self.viewports),
                 );
             }
+            // The eyedropper's session picks on the rows, as the window's editors say.
+            self.picking.target(self.rect);
             let shown = Shown {
                 editor: editor(),
                 generation: self.generation,
@@ -318,6 +325,7 @@ impl Harness {
                 pages: self.pages.as_deref(),
                 window,
                 previews: &mut self.previews,
+                picking: &mut self.picking,
             };
             chosen = show(
                 &mut ui,
@@ -327,6 +335,8 @@ impl Harness {
                 shown,
                 &mut self.items,
             );
+            // As the window ends its frame: a press outside the rows ends the session.
+            crate::editors::picking::elsewhere(&mut ui, window, &mut self.picking);
         }
         // As the window does after its frame: what a menu chose and the operations triggered
         // run.

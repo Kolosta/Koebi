@@ -61,6 +61,11 @@ pub struct UiState {
     /// last complete frame and from the frame being built, innermost last.
     grabs: Vec<Context>,
     grabbing: Vec<Context>,
+    /// Contexts whose shortcuts come first wherever the pointer is, before those under it, the
+    /// pointer staying free (a session: [`Ui::lead`]), from the last complete frame and from the
+    /// frame being built, innermost last.
+    leads: Vec<Context>,
+    leading: Vec<Context>,
     /// A component takes the wheel with the modifiers held ([`Ui::claim_wheel`]), in the last
     /// complete frame and in the frame being built.
     wheel_claimed: bool,
@@ -318,13 +323,18 @@ impl UiState {
 
     /// The chain of contexts an input event at `point` goes through, innermost first: during an
     /// action only its own ([`Ui::grab`]), the pointer being nowhere for shortcuts; otherwise
-    /// the contexts under the point.
+    /// the contexts that lead ([`Ui::lead`]), then those under the point.
     pub fn chain_at(&self, point: Option<Vec2>, chain: &mut Vec<Context>) {
         chain.clear();
         if self.is_action_in_progress() {
             chain.extend(self.grabs.iter().rev());
-        } else if let Some(point) = point {
+            return;
+        }
+        if let Some(point) = point {
             self.previous.contexts_at(point, chain);
+        }
+        if !self.leads.is_empty() {
+            chain.splice(0..0, self.leads.iter().rev().copied());
         }
     }
 }
@@ -539,6 +549,7 @@ impl<'a> Ui<'a> {
         state.press_target = reach(topmost(input.pressed_at()));
         state.secondary_target = reach(topmost(input.button_pressed_at(PointerButton::Secondary)));
         state.grabbing.clear();
+        state.leading.clear();
         state.holding_next = false;
         state.wheel_claiming = false;
         state.redraw_at = None;
@@ -622,6 +633,15 @@ impl<'a> Ui<'a> {
     /// later grabs come first in the chain.
     pub fn grab(&mut self, context: Context) {
         self.state.grabbing.push(context);
+    }
+
+    /// Puts `context` first in the chain of the next frame, wherever the pointer is: its
+    /// shortcuts come before those of what lies under the pointer, which keeps the others, and
+    /// the pointer stays free. A session lasting across clicks (the object eyedropper's) keeps
+    /// its keys this way while the user scrolls, pans and zooms. Call it every frame it lasts;
+    /// later leads come first, and grabs ([`Ui::grab`]) replace them while they last.
+    pub fn lead(&mut self, context: Context) {
+        self.state.leading.push(context);
     }
 
     /// Holds the pointer in the next frame for an action that is not a widget's (panning a
@@ -1036,6 +1056,7 @@ impl Drop for Ui<'_> {
         core::mem::swap(&mut state.previous, &mut state.current);
         core::mem::swap(&mut state.truncated_previous, &mut state.truncated);
         core::mem::swap(&mut state.grabs, &mut state.grabbing);
+        core::mem::swap(&mut state.leads, &mut state.leading);
         state.holding = core::mem::take(&mut state.holding_next);
         state.wheel_claimed = core::mem::take(&mut state.wheel_claiming);
         state.text.end_frame();
@@ -1252,6 +1273,45 @@ mod tests {
         state.chain_at(None, &mut chain);
         assert_eq!(chain, [modal, menu]);
         // A frame without grabs releases the keyboard.
+        drop(Ui::new(&mut scene, &styles, &input, &mut state));
+        state.chain_at(Some(Vec2::new(5.0, 5.0)), &mut chain);
+        assert_eq!(chain, Vec::<Context>::new());
+    }
+
+    #[test]
+    fn leads_come_before_the_zones_under_the_pointer_which_stays_free() {
+        let styles = crate::test_styles();
+        let (mut scene, mut state, input) = (Scene::new(), UiState::new(), Input::new());
+        let (app, session, menu) = (
+            Context::new("app"),
+            Context::new("session"),
+            Context::new("menu"),
+        );
+        let area = rect(0.0, 0.0, 100.0, 100.0);
+        let frame = |state: &mut UiState, scene: &mut Scene, grab: bool| {
+            let mut ui = Ui::new(scene, &styles, &input, state);
+            ui.zone(area, app, |ui| {
+                ui.lead(session);
+                if grab {
+                    ui.grab(menu);
+                }
+                ui.pointer_is_free()
+            })
+        };
+        frame(&mut state, &mut scene, false);
+        let mut chain = Vec::new();
+        state.chain_at(Some(Vec2::new(5.0, 5.0)), &mut chain);
+        assert_eq!(chain, [session, app]);
+        state.chain_at(None, &mut chain);
+        assert_eq!(chain, [session]);
+        assert!(
+            frame(&mut state, &mut scene, true),
+            "a lead leaves the pointer free"
+        );
+        // A grab takes the keys alone while it lasts.
+        state.chain_at(Some(Vec2::new(5.0, 5.0)), &mut chain);
+        assert_eq!(chain, [menu]);
+        // A frame without leads gives the keys back to the zones.
         drop(Ui::new(&mut scene, &styles, &input, &mut state));
         state.chain_at(Some(Vec2::new(5.0, 5.0)), &mut chain);
         assert_eq!(chain, Vec::<Context>::new());

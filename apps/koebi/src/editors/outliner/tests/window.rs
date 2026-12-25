@@ -341,6 +341,43 @@ fn the_outliner_s_search_golden() {
     gpu.assert_no_validation_errors();
 }
 
+/// Review of the eyedropper: the light of the row an object may stand in covered its label.
+#[test]
+fn the_outliner_picking_for_the_eyedropper_golden() {
+    let name = "the_outliner_picking_for_the_eyedropper_golden";
+    let Some(gpu) = koebi_testkit::gpu_or_skip(name) else {
+        return;
+    };
+    let mut offscreen = Offscreen::new(&gpu);
+    let sample = sample();
+    let (sky, tree, clouds) = (sample.sky, sample.tree, sample.clouds);
+    let mut harness = Harness::sized(sample.document, 240.0);
+    // The selection shows as it was; the tree's row lights under the pointer, its label over
+    // the light; the sky's, which may not stand, does not.
+    harness.select_elsewhere(&[clouds]);
+    let asker = harness.picking.asker(WidgetId::new("row"), sky);
+    harness.picking.start(asker, &[tree]);
+    harness.frame();
+    let at = harness.row(Target::Object(tree), 0);
+    harness.input.pointer_moved(at);
+    for _ in 0..2 {
+        harness.frame();
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(10));
+    }
+    let image = offscreen.render(&mut harness);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    koebi_testkit::assert_golden_at(
+        &root.join("tests").join("golden"),
+        &std::env::temp_dir().join("koebi-golden-failures"),
+        "outliner_picking",
+        &image,
+        koebi_testkit::Tolerance::new(3, 8),
+    );
+    gpu.assert_no_validation_errors();
+}
+
 /// A frame of an Outliner 240 high (twelve rows) of [`sample`] with `selected` selected, the
 /// `nth` row of the object or collection named `from` dragged onto the row named `to` and held
 /// there until the rows settle, checked against the golden image `name`.

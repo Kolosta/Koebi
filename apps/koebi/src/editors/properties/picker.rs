@@ -6,10 +6,11 @@
 //!   person types ([`koebi_ui::Ui::search_menu`]): the path objects whose link there would
 //!   close no loop ([`ops::operands`], [`ops::contents`], [`ops::sources`]). They are listed
 //!   again when the document's outline changes, its links among it, not while a gesture runs.
-//! - **Beside it**, a button takes the other path object selected last, when it may stand
-//!   there, and a cross clears the object where nothing may stand for it.
+//! - **Beside it**, the eyedropper picks the object in any viewport or Outliner of any window
+//!   ([`crate::editors::picking`]): it shows pressed while its session lasts, and pressing it
+//!   again gives up. A cross clears the object where nothing may stand for it.
 //! - **Each choice is one undo step**, run by the panel showing the row. While a gesture runs,
-//!   the row waits.
+//!   the row waits, and its eyedropper gives up.
 
 use std::cmp::Ordering;
 
@@ -24,7 +25,11 @@ use koebi_ui::{
 
 use super::kind_of;
 use crate::editors::objects::ObjectKind;
+use crate::editors::picking::Picking;
 use crate::editors::placement::Editing;
+
+/// The eyedropper's tip, a message to translate.
+const EYEDROPPER: &str = n_!("Picks the object in a viewport or an outliner");
 
 /// The object a node reads, as its row shows it and sets it.
 #[derive(Debug)]
@@ -39,8 +44,8 @@ pub(super) struct Picked {
     pub(super) set: fn(&mut Document, NodeId, Option<NodeId>) -> Result<(), ops::OpError>,
     /// The name of the step that does it, a message to translate.
     pub(super) step: &'static str,
-    /// The tips, to translate, of the dropdown and of the button taking the selected object.
-    pub(super) tips: [&'static str; 2],
+    /// The dropdown's tip, a message to translate.
+    pub(super) tip: &'static str,
     /// The tip, to translate, of the cross clearing it, when the node may read nothing.
     pub(super) clear: Option<&'static str>,
 }
@@ -52,10 +57,7 @@ pub(super) const OPERAND: Picked = Picked {
     candidates: ops::operands,
     set: ops::set_operand,
     step: n_!("Set Operand"),
-    tips: [
-        n_!("The object the geometry is combined with"),
-        n_!("Combines the geometry with the other path object selected"),
-    ],
+    tip: n_!("The object the geometry is combined with"),
     clear: Some(n_!(
         "Combines the geometry with nothing: it passes unchanged"
     )),
@@ -68,10 +70,7 @@ pub(super) const CONTENT: Picked = Picked {
     candidates: ops::contents,
     set: ops::set_copied,
     step: n_!("Set Content"),
-    tips: [
-        n_!("The object copied along the path"),
-        n_!("Copies the other path object selected along the path"),
-    ],
+    tip: n_!("The object copied along the path"),
     clear: Some(n_!(
         "Copies nothing: what the object draws passes unchanged"
     )),
@@ -88,10 +87,7 @@ pub(super) const SOURCE: Picked = Picked {
         None => Ok(()),
     },
     step: n_!("Set Source"),
-    tips: [
-        n_!("The object the instance shows"),
-        n_!("Shows the other path object selected"),
-    ],
+    tip: n_!("The object the instance shows"),
     clear: None,
 };
 
@@ -195,16 +191,16 @@ fn find(state: &mut PickerState, document: &Document, node: NodeId, picked: &Pic
     });
 }
 
-/// The row of what `node` (path object `object`'s modifier, or an instance) reads as `picked`
-/// says, in `rows`, under `id`, its menu inside `window`: the object in a dropdown listing
-/// those that may take its place; the other path object selected last, taking it; clearing
-/// it. What the person chose.
+/// The row of what `node` (a path object's modifier, or an instance) reads as `picked` says,
+/// in `rows`, under `id`, its menu inside `window`: the object in a dropdown listing those that
+/// may take its place; the eyedropper, its session in `picking`; clearing it. What the person
+/// chose, in the menu or with the eyedropper.
 pub(super) fn row(
     ui: &mut Ui<'_>,
     (id, rows, window): (WidgetId, &mut PropertyGroup<'_>, Rect),
     editing: &Editing<'_>,
-    (object, node, picked): (NodeId, NodeId, &Picked),
-    state: &mut PickerState,
+    (node, picked): (NodeId, &Picked),
+    (state, picking): (&mut PickerState, &mut Picking),
 ) -> Option<Pick> {
     let session = &*editing.session;
     let document = session.document();
@@ -219,10 +215,14 @@ pub(super) fn row(
     } else {
         state.menu.close();
     }
-    let allowed = &state.allowed;
-    let selected = (session.selection().objects().iter().rev().copied()).find(|&other| {
-        other != object && Some(other) != current && allowed.binary_search(&other).is_ok()
-    });
+    let asker = picking.asker(id, node);
+    if !is_idle && picking.asks(asker) {
+        // Another gesture took over.
+        picking.cancel();
+    }
+    // Taken only to apply it: another gesture under way would refuse it.
+    let eyedropped = is_idle.then(|| picking.take(asker)).flatten();
+    let is_picking = picking.asks(asker);
     let at = rows.row(ui, tr(picked.label));
     let dropdown = Button::new(id.with(0))
         .dropdown_look()
@@ -243,8 +243,9 @@ pub(super) fn row(
         GroupCell::new(dropdown),
         GroupCell::new(
             Button::new(id.with(1))
-                .icon(koebi_icons::tools::SELECT)
-                .enabled(is_idle && selected.is_some()),
+                .icon(koebi_icons::interface::EYEDROPPER)
+                .selected(is_picking)
+                .enabled(is_idle),
         ),
         GroupCell::new(
             Button::new(id.with(2))
@@ -267,15 +268,22 @@ pub(super) fn row(
         span(buttons, buttons + side),
         span(buttons + side, at.max.x),
     ];
-    let tips = picked.tips.into_iter().chain(picked.clear);
+    let tips = [picked.tip, EYEDROPPER].into_iter().chain(picked.clear);
     for (index, (cell, tip)) in spans.into_iter().zip(tips).enumerate() {
         ui.tooltip(id.with(index as u64), tr(tip), cell);
     }
     let chosen = menu(ui, id, window, document, current, state);
     match response.clicked {
-        Some(1) => selected.map(Pick::Object),
+        Some(1) => {
+            if is_picking {
+                picking.cancel();
+            } else {
+                picking.start(asker, &state.allowed);
+            }
+            None
+        }
         Some(2) => Some(Pick::Cleared),
-        _ => chosen.map(Pick::Object),
+        _ => chosen.or(eyedropped).map(Pick::Object),
     }
 }
 

@@ -1651,6 +1651,10 @@ msgid "Remove Fill"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
+msgid "Picks the object in a viewport or an outliner"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
 msgid "Operand"
 msgstr ""
 
@@ -1660,10 +1664,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "The object the geometry is combined with"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/picker.rs
-msgid "Combines the geometry with the other path object selected"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
@@ -1683,10 +1683,6 @@ msgid "The object copied along the path"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgid "Copies the other path object selected along the path"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/picker.rs
 msgid "Copies nothing: what the object draws passes unchanged"
 msgstr ""
 
@@ -1700,10 +1696,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "The object the instance shows"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/picker.rs
-msgid "Shows the other path object selected"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
