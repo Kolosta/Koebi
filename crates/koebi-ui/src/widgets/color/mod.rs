@@ -10,11 +10,13 @@
 //!   or a square) reaching its real corners under rounded ones, the strip of the third and the
 //!   strip of the opacity, each marked by two triangles; the current, previous and original
 //!   colors; the switch of the model its fields edit (RGB, HSV, HSL, OKLCH, CMYK, hex) and
-//!   those fields, grouped ([`crate::FieldGroup`]); a palette. Its parts, its title and its
-//!   palette are the caller's to choose. Dragging hides the pointer, which comes back at the
+//!   those fields, grouped ([`crate::FieldGroup`]); a palette ([`ColorPalette`]), named, marking
+//!   the color it follows, adding the color. Its parts, its title and its palette are the
+//!   caller's to choose. Dragging hides the pointer, which comes back at the
 //!   mark; Shift makes it finer; Escape brings the color back. Every change shows at once.
 
 mod field;
+mod palette;
 mod picker;
 mod shape;
 mod strip;
@@ -24,7 +26,10 @@ use koebi_design::Resolve;
 use koebi_tokens::component;
 
 pub use field::{ColorField, ColorFieldResponse, ColorFieldState, Transparency};
-pub use picker::{ColorMode, ColorPicker, ColorPickerState, PICKER_SECTIONS, PickerSection};
+pub use palette::{ColorPalette, PaletteChoice};
+pub use picker::{
+    ColorMode, ColorPicker, ColorPickerState, PICKER_SECTIONS, PickerResponse, PickerSection,
+};
 pub use shape::{OKLCH_CHROMA, PickerShape, RING_INNER};
 pub use strip::{ColorStrip, ColorStripState, StripFill, StripResponse};
 

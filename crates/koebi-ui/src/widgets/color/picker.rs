@@ -4,7 +4,8 @@
 //! the model the fields edit, those fields, and a palette.
 //!
 //! Every change shows at once: the color is written on every frame something moves it (a drag
-//! in the area or a strip, a field, a swatch), and the caller sees it in the same frame.
+//! in the area or a strip, a field, a swatch), and the caller sees it in the same frame, with
+//! what the user did with the palette ([`PickerResponse`]).
 
 use koebi_core::input::ModifierKey;
 use koebi_core::{Cmyk, Color, Hsl, Hsv, Oklch, Rect, Vec2};
@@ -12,6 +13,7 @@ use koebi_i18n::tr;
 use koebi_render::{Corners, Fill, FillPrimitive, RectPrimitive};
 
 use super::field::{Transparency, paint_color};
+use super::palette::{self, ColorPalette, PaletteChoice};
 use super::shape::{
     Components, OKLCH_CHROMA, PickerShape, RING_INNER, area_point, from_area, hue_at, on_ring,
     ring_point,
@@ -229,7 +231,7 @@ pub struct ColorPicker<'a> {
     shape: PickerShape,
     title: Option<&'a str>,
     original: Option<Color>,
-    palette: &'a [Color],
+    palette: ColorPalette<'a>,
     sections: &'a [PickerSection],
     /// Whether it has an eyedropper.
     eyedropper: bool,
@@ -247,7 +249,7 @@ impl<'a> ColorPicker<'a> {
             shape: PickerShape::SquareSv,
             title: None,
             original: None,
-            palette: &[],
+            palette: ColorPalette::new(&[]),
             sections: &PICKER_SECTIONS,
             eyedropper: false,
             opacity: true,
@@ -286,9 +288,9 @@ impl<'a> ColorPicker<'a> {
         self
     }
 
-    /// Colors offered below, each a swatch that picks it.
+    /// Colors offered below, each a swatch that picks it ([`ColorPalette`]).
     #[must_use]
-    pub fn palette(mut self, palette: &'a [Color]) -> Self {
+    pub fn palette(mut self, palette: ColorPalette<'a>) -> Self {
         self.palette = palette;
         self
     }
@@ -318,20 +320,21 @@ impl<'a> ColorPicker<'a> {
         PickerLayout {
             shape: self.shape,
             titled: self.title.is_some(),
-            swatches: self.palette.len(),
+            tiles: self.palette.tiles(),
             fields: field_count(self.state.mode, self.opacity),
             sections: self.sections,
             opacity: self.opacity,
         }
     }
 
-    /// Shows the picker in `rect` (as large as [`ColorPicker::size`]); returns whether the
-    /// color changed.
-    pub fn show(mut self, ui: &mut Ui<'_>, rect: Rect) -> bool {
+    /// Shows the picker in `rect` (as large as [`ColorPicker::size`]); whether the color
+    /// changed, and what the user did with the palette.
+    pub fn show(mut self, ui: &mut Ui<'_>, rect: Rect) -> PickerResponse {
         self.state.sync(*self.color);
         let gap = ui.styles().color_picker.gap;
         let mut y = rect.min.y;
         let mut changed = None;
+        let mut chosen = None;
         let layout = self.layout();
         for section in layout.shown() {
             let height = layout.section_height(ui, section, rect.width());
@@ -350,7 +353,15 @@ impl<'a> ColorPicker<'a> {
                     None
                 }
                 PickerSection::Values => self.values(ui, at),
-                PickerSection::Palette => self.palette_row(ui, at),
+                PickerSection::Palette => {
+                    chosen = self.palette.show(ui, self.id, at, *self.color);
+                    match chosen {
+                        Some(PaletteChoice::Picked(index)) => {
+                            self.palette.color(index).map(Change::Color)
+                        }
+                        _ => None,
+                    }
+                }
             };
             changed = next.or(changed);
             y += height + gap;
@@ -361,29 +372,49 @@ impl<'a> ColorPicker<'a> {
             // eyedropper on a translucent pixel), the color stays opaque.
             changed = changed.map(|change| match change {
                 Change::Color(color) => Change::Color(color.with_alpha(1.0)),
+                Change::Previous(color) => Change::Previous(color.with_alpha(1.0)),
                 Change::Components => {
                     self.state.alpha = 1.0;
                     Change::Components
                 }
             });
         }
-        match changed {
-            Some(Change::Components) => {
-                let color = self.state.color_of(self.shape);
-                self.state.take(color, Some(self.shape));
-                self.state.hex = hex_of(color);
-                *self.color = color;
-                true
+        let color = match changed {
+            Some(Change::Components) => self.state.color_of(self.shape),
+            Some(Change::Color(color) | Change::Previous(color)) => color,
+            None => {
+                return PickerResponse {
+                    changed: false,
+                    palette: chosen,
+                    restored: false,
+                };
             }
-            Some(Change::Color(color)) => {
-                self.state.take(color, None);
-                self.state.hex = hex_of(color);
-                *self.color = color;
-                true
-            }
-            None => false,
+        };
+        let kept = matches!(changed, Some(Change::Components)).then_some(self.shape);
+        self.state.take(color, kept);
+        self.state.hex = hex_of(color);
+        // A swatch of the color it has picks it all the same.
+        let restored = matches!(changed, Some(Change::Previous(_)));
+        let changed = *self.color != color;
+        *self.color = color;
+        PickerResponse {
+            changed,
+            palette: chosen,
+            restored,
         }
     }
+}
+
+/// What a picker's frame did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PickerResponse {
+    /// Whether the color changed.
+    pub changed: bool,
+    /// What the user did with the palette, if anything.
+    pub palette: Option<PaletteChoice>,
+    /// The swatch of the color before the picker opened brought it back: a caller whose changes
+    /// did more than set the color (a swatch followed) puts everything back as it was.
+    pub restored: bool,
 }
 
 /// What the size of a picker and the place of its parts depend on.
@@ -391,7 +422,7 @@ impl<'a> ColorPicker<'a> {
 pub(super) struct PickerLayout<'a> {
     pub(super) shape: PickerShape,
     pub(super) titled: bool,
-    pub(super) swatches: usize,
+    pub(super) tiles: usize,
     /// How many fields the model edited has.
     pub(super) fields: usize,
     pub(super) sections: &'a [PickerSection],
@@ -423,7 +454,7 @@ impl PickerLayout<'_> {
             .copied()
             .filter(|section| match section {
                 PickerSection::Title => self.titled,
-                PickerSection::Palette => self.swatches > 0,
+                PickerSection::Palette => self.tiles > 0,
                 _ => true,
             })
     }
@@ -435,21 +466,18 @@ impl PickerLayout<'_> {
             PickerSection::Area => style.area_size,
             PickerSection::Title | PickerSection::Modes => row,
             PickerSection::Values => row * self.fields as f32,
-            PickerSection::Palette => {
-                let (columns, side) = palette_grid(width, row, style.gap, self.swatches);
-                let lines = self.swatches.div_ceil(columns.max(1)) as f32;
-                lines * side + (lines - 1.0).max(0.0) * style.gap
-            }
+            PickerSection::Palette => palette::height(width, row, style.gap, self.tiles),
         }
     }
 }
 
-/// What changed this frame: the components (a drag, a strip), or the whole color (a field, a
-/// swatch).
+/// What changed this frame: the components (a drag, a strip), the whole color (a field, a
+/// swatch), or the color back to the one before the picker opened (its swatch).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Change {
     Components,
     Color(Color),
+    Previous(Color),
 }
 
 impl ColorPicker<'_> {
@@ -752,8 +780,12 @@ impl ColorPicker<'_> {
                 tr("The color without any change"),
             ][index];
             ui.tooltip(id, tip, at);
-            if index > 0 && response.clicked {
-                chosen = Some(Change::Color(color));
+            if response.clicked {
+                chosen = match index {
+                    0 => chosen,
+                    1 => Some(Change::Previous(color)),
+                    _ => Some(Change::Color(color)),
+                };
             }
             y += height + style.gap;
         }
@@ -819,36 +851,6 @@ impl ColorPicker<'_> {
             ))
         })
     }
-
-    /// The palette in `rect`: a swatch per color, picking it.
-    fn palette_row(&mut self, ui: &mut Ui<'_>, rect: Rect) -> Option<Change> {
-        let style = ui.styles().color_picker;
-        let row = ui.styles().button.height;
-        let (columns, side) = palette_grid(rect.width(), row, style.gap, self.palette.len());
-        let mut chosen = None;
-        for (index, &color) in self.palette.iter().enumerate() {
-            let (column, line) = (index % columns, index / columns);
-            let at = Rect::from_origin_size(
-                Vec2::new(
-                    rect.min.x + (side + style.gap) * column as f32,
-                    rect.min.y + (side + style.gap) * line as f32,
-                ),
-                Vec2::splat(side),
-            );
-            if ui
-                .swatch(
-                    self.id.with(100 + index as u64),
-                    at,
-                    color,
-                    color == *self.color,
-                )
-                .clicked
-            {
-                chosen = Some(Change::Color(color));
-            }
-        }
-        chosen
-    }
 }
 
 impl ColorPicker<'_> {
@@ -897,19 +899,6 @@ fn marker(ui: &mut Ui<'_>, center: Vec2, color: Color) {
             .with_border(outline, style.marker_outline)
             .with_edges(exact),
     );
-}
-
-/// How many swatches of a palette go in a row of `width`, and their side.
-fn palette_grid(width: f32, row: f32, gap: f32, count: usize) -> (usize, f32) {
-    let side = (row * 0.8).max(1.0);
-    let fitting = ((width + gap) / (side + gap)).floor();
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a few swatches, a positive whole number"
-    )]
-    let columns = (fitting.max(1.0) as usize).min(count.max(1));
-    (columns, side)
 }
 
 /// How many fields `mode` has: its components and, with `opacity`, the opacity; one text for
@@ -1235,12 +1224,5 @@ mod tests {
         let synced = state.synced;
         state.sync(Color::rgb(0.5, 0.5, 0.5));
         assert_eq!(state.synced, synced);
-    }
-
-    #[test]
-    fn palettes_fill_rows_of_swatches() {
-        assert_eq!(palette_grid(100.0, 20.0, 4.0, 10), (5, 16.0));
-        assert_eq!(palette_grid(100.0, 20.0, 4.0, 2), (2, 16.0));
-        assert_eq!(palette_grid(5.0, 20.0, 4.0, 3).0, 1);
     }
 }

@@ -87,7 +87,9 @@ impl Harness {
                 .shape(self.shape)
                 .eyedropper(true);
             let size = picker.size(&ui);
-            let changed = picker.show(&mut ui, Rect::from_origin_size(Vec2::new(10.0, 10.0), size));
+            let changed = picker
+                .show(&mut ui, Rect::from_origin_size(Vec2::new(10.0, 10.0), size))
+                .changed;
             self.below = Button::new(WidgetId::new("below"))
                 .label("Below")
                 .show(&mut ui, BELOW);

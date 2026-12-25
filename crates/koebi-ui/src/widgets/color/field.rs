@@ -9,6 +9,7 @@ use koebi_core::{Color, Rect, Vec2};
 use koebi_i18n::tr;
 use koebi_render::{Corners, Fill, FillPrimitive, RectPrimitive};
 
+use super::palette::{ColorPalette, PaletteChoice};
 use super::picker::{
     ColorPicker, ColorPickerState, PICKER_SECTIONS, PickerLayout, PickerSection, field_count,
 };
@@ -148,6 +149,10 @@ pub struct ColorFieldResponse {
     pub response: Response,
     /// The color changed, in its picker.
     pub changed: bool,
+    /// What the user did with its picker's palette, if anything.
+    pub palette: Option<PaletteChoice>,
+    /// Its picker brought back the color it opened with ([`crate::PickerResponse::restored`]).
+    pub restored: bool,
 }
 
 /// A color field editing `color` in a picker, configured then shown with [`ColorField::show`].
@@ -165,7 +170,7 @@ pub struct ColorField<'a> {
     shape: PickerShape,
     title: Option<&'a str>,
     original: Option<Color>,
-    palette: &'a [Color],
+    palette: ColorPalette<'a>,
     sections: Option<&'a [PickerSection]>,
     eyedropper: bool,
     opacity: bool,
@@ -184,7 +189,7 @@ impl<'a> ColorField<'a> {
             shape: PickerShape::SquareSv,
             title: None,
             original: None,
-            palette: &[],
+            palette: ColorPalette::new(&[]),
             sections: None,
             eyedropper: true,
             opacity: true,
@@ -238,7 +243,7 @@ impl<'a> ColorField<'a> {
 
     /// Colors its picker offers ([`ColorPicker::palette`]).
     #[must_use]
-    pub fn palette(mut self, palette: &'a [Color]) -> Self {
+    pub fn palette(mut self, palette: ColorPalette<'a>) -> Self {
         self.palette = palette;
         self
     }
@@ -319,7 +324,7 @@ impl<'a> ColorField<'a> {
         let layout = PickerLayout {
             shape,
             titled: title.is_some(),
-            swatches: palette.len(),
+            tiles: palette.tiles(),
             fields: field_count(state.picker.mode(), opacity),
             sections,
             opacity,
@@ -327,7 +332,7 @@ impl<'a> ColorField<'a> {
         let size = layout.size(ui);
         // The panel takes the menu, the picker the rest.
         let ColorFieldState { menu, picker } = state;
-        let changed = ui
+        let picked = ui
             .popup(id.with(2), menu, size, bounds, |ui, content| {
                 let mut shown = ColorPicker::new(id.with(1), picker, color)
                     .shape(shape)
@@ -345,7 +350,12 @@ impl<'a> ColorField<'a> {
                 }
                 shown.show(ui, content)
             })
-            .unwrap_or(false);
-        ColorFieldResponse { response, changed }
+            .unwrap_or_default();
+        ColorFieldResponse {
+            response,
+            changed: picked.changed,
+            palette: picked.palette,
+            restored: picked.restored,
+        }
     }
 }

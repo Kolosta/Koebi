@@ -28,7 +28,15 @@ settings below to try.
   pixel under it, Escape or the secondary button gives up.
 - **The switch of the model** the fields edit, as grouped buttons across the picker, then **the
   fields**, stacked and grouped (`FieldGroup`), each a slider of its component.
-- **What the caller chooses**: a title, a palette of swatches, the order of the parts
+- **A palette** (`ColorPalette`), when the caller gives one: swatches in rows, named in their
+  tooltips, a little smaller than a row of the interface and the picker's gap apart. It marks
+  the swatches of the picker's color, or the one swatch the color follows (`.followed`)
+  whatever the color; a last tile, a plus (`.adding`), asks for the color to be added. The
+  picker says which swatch was picked, even one of the color it has, or that the plus was
+  (`PickerResponse::palette`), and when the swatch of the color it opened with brought that
+  color back (`PickerResponse::restored`), so that a caller whose changes did more than set
+  the color puts everything back.
+- **What the caller chooses**: a title, a palette, the order of the parts
   (`PickerSection`), the shape. A picker opened by its caller's own control (a popup, like the
   Viewport header's chips) calls `ColorPickerState::opened_with(color)` as it opens, so that
   the swatch of the color when the picker opened brings that color back.
