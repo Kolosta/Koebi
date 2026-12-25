@@ -206,6 +206,12 @@ fn row_at(view: &View, height: f32, rect: Rect, target: Target, nth: usize) -> V
     rect.min + Vec2::new(rect.width() * 0.4, y)
 }
 
+/// The eyedropper's row asking for an object for `node`, in another window than the Outliner's.
+fn picking_asker(node: NodeId) -> crate::editors::picking::Asker {
+    let window = crate::editors::picking::TEST_WINDOWS[1];
+    crate::editors::picking::Asker::in_window(window, WidgetId::new("row"), node)
+}
+
 /// An Outliner in a window of its own, frame by frame, the window's operations run after each.
 struct Harness {
     session: Session,
@@ -305,6 +311,7 @@ impl Harness {
                 let gap = ui.styles().workspace.top_bar_gap;
                 let mut layout = BarLayout::new(bar, gap);
                 let id = WidgetId::new("outliner");
+                self.picking.target(bar);
                 super::bar::show(
                     &mut ui,
                     id,
@@ -314,7 +321,10 @@ impl Harness {
                     (window, self.viewports),
                 );
             }
-            // The eyedropper's session picks on the rows, as the window's editors say.
+            // The eyedropper's session picks on the rows, as the window's editors say, its row
+            // in another window.
+            let windows = crate::editors::picking::TEST_WINDOWS;
+            self.picking.enter(windows[0], self.generation);
             self.picking.target(self.rect);
             let shown = Shown {
                 editor: editor(),
@@ -335,7 +345,7 @@ impl Harness {
                 shown,
                 &mut self.items,
             );
-            // As the window ends its frame: a press outside the rows ends the session.
+            // As the window ends its frame: a press outside the Outliner ends the session.
             crate::editors::picking::elsewhere(&mut ui, window, &mut self.picking);
         }
         // As the window does after its frame: what a menu chose and the operations triggered

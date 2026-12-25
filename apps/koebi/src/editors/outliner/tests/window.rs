@@ -355,7 +355,7 @@ fn the_outliner_picking_for_the_eyedropper_golden() {
     // The selection shows as it was; the tree's row lights under the pointer, its label over
     // the light; the sky's, which may not stand, does not.
     harness.select_elsewhere(&[clouds]);
-    let asker = harness.picking.asker(WidgetId::new("row"), sky);
+    let asker = picking_asker(sky);
     harness.picking.start(asker, &[tree]);
     harness.frame();
     let at = harness.row(Target::Object(tree), 0);

@@ -9,7 +9,7 @@ fn a_click_on_an_object_s_row_picks_it_for_the_eyedropper_selecting_nothing() {
     let sample = sample();
     let (sky, tree, front) = (sample.sky, sample.tree, sample.front);
     let mut harness = Harness::new(sample.document);
-    let asker = harness.picking.asker(WidgetId::new("row"), sky);
+    let asker = picking_asker(sky);
     harness.picking.start(asker, &[tree]);
     harness.frame();
     let (steps, selected) = (harness.steps(), harness.selected());

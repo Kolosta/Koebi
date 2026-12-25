@@ -8,24 +8,31 @@
 //!   to, and only the rows of objects that may stand light under the pointer. An object that
 //!   may stand ends the session, and the row that asked sets it in one undo step
 //!   ([`Picking::take`]); another object, or nothing, leaves the session going.
-//! - **Finding the object**: meanwhile, the Outliners scroll and fold, the viewports pan and
-//!   zoom, and their tools rest.
-//! - **Giving up**: the operation's cancel ([`koebi_ui::OPERATION_CANCEL`]: Escape, Delete, a
-//!   secondary press), first wherever the pointer is ([`Ui::session`]); a press anywhere but on
-//!   a viewport or an Outliner ([`elsewhere`]); a question of a window's; or the window of the
-//!   row that asked closing ([`Picking::forget`]). The session ends, picking nothing.
+//! - **Finding the object**: meanwhile, the Outliners scroll, fold and search, their bars
+//!   working; the viewports pan and zoom, their tools resting, their palettes and redo panels
+//!   hidden. What floats (a menu the canvas's sidebar opened) works as ever, and the shortcuts
+//!   of where the pointer is but the operation's run.
+//! - **Giving up**: the operation's keys ([`koebi_ui::OPERATION_CANCEL`]: Escape, Delete, a
+//!   secondary press; [`koebi_ui::OPERATION_CONFIRM`]: Enter), first wherever the pointer is
+//!   ([`Ui::session`]); a press anywhere but on a viewport's canvas or an Outliner ([`elsewhere`]),
+//!   the row's eyedropper among them; a question of a window's ([`Picking::give_way`]); the row
+//!   that asked no longer drawn, its window closing ([`Picking::forget`]), or another document
+//!   shown. The session ends, picking nothing.
 //! - **Windows**: the row that asked lies in the window it was drawn in ([`Picking::enter`]);
-//!   what a session picks reaches it in that window's next frame, or is dropped. Every window
-//!   draws again when a session starts or ends ([`Picking::revision`]).
+//!   what a session picks reaches it in that window's next frame, or is dropped. The window
+//!   where a session starts or ends draws again at once, the others as they see
+//!   [`Picking::revision`] change.
 //!
 //! The color picker's eyedropper ([`Ui::start_screen_pick`]) is another session: it reads the
 //! pixels of the screen where this one asks the canvases and the Outliners what they show.
+
+use core::time::Duration;
 
 use koebi_core::input::CursorShape;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::NodeId;
 use koebi_platform::WindowId;
-use koebi_ui::{Layer, OperationEnd, Ui, WidgetId};
+use koebi_ui::{Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
@@ -49,13 +56,31 @@ pub(crate) struct Asker {
     node: NodeId,
 }
 
+#[cfg(test)]
+impl Asker {
+    /// The asker for a row of widget `row` drawn in `window`, reading an object for `node`: in
+    /// the tests of an editor, a Properties row in another window than theirs.
+    pub(crate) const fn in_window(window: WindowId, row: WidgetId, node: NodeId) -> Self {
+        Self {
+            window: Some(window),
+            row,
+            node,
+        }
+    }
+}
+
+/// The window the tests of an editor draw, and the one the row asking lies in.
+#[cfg(test)]
+pub(crate) const TEST_WINDOWS: [WindowId; 2] = [WindowId(1), WindowId(2)];
+
 /// An object picked, until the row that asked takes it.
 #[derive(Clone, Copy, Debug)]
 struct Picked {
     asker: Asker,
     object: NodeId,
-    /// Whether a whole frame of the row's window drew since: the next one drops it.
-    offered: bool,
+    /// Whether it was picked in the frame of the row's window that draws: the row reads it in
+    /// the next one.
+    pending: bool,
 }
 
 /// The eyedropper's session, for every window, and what it picked until the row that asked
@@ -78,15 +103,29 @@ pub(crate) struct Picking {
     targets: Vec<Rect>,
     /// The rest of the window, which takes its presses; kept from frame to frame.
     rest: Vec<Rect>,
+    /// Whether the row that asked was drawn in the frame of its window drawing.
+    kept: bool,
+    /// The generation of the document shown ([`crate::document::DocumentState::generation`]):
+    /// another ends the session.
+    generation: u64,
     /// Counts the sessions started and ended.
     revision: u64,
+    /// The revision when the frame of the window drawing began.
+    entered: u64,
 }
 
 impl Picking {
-    /// Window `window` draws next: the rows asking and the viewports picking in its frame lie
-    /// in it.
-    pub(crate) const fn enter(&mut self, window: WindowId) {
+    /// Window `window` draws next, showing generation `generation` of the document: the rows
+    /// asking and the viewports picking in its frame lie in it. Another document than the
+    /// session's ends it, and drops what it picked.
+    pub(crate) fn enter(&mut self, window: WindowId, generation: u64) {
         self.drawing = Some(window);
+        if generation != self.generation {
+            self.generation = generation;
+            self.cancel();
+            self.picked = None;
+        }
+        self.entered = self.revision;
     }
 
     /// The asker for the row of widget `row` (in the window drawing) reading an object for
@@ -107,6 +146,7 @@ impl Picking {
         self.allowed.extend_from_slice(allowed);
         self.asking = None;
         self.picked = None;
+        self.kept = true;
         self.revision += 1;
     }
 
@@ -146,6 +186,23 @@ impl Picking {
         self.asker == Some(asker)
     }
 
+    /// `asker` is drawn in this frame: the session it started goes on. The row that asked
+    /// calls it every frame; one not drawn in a frame of its window ends its session.
+    pub(crate) fn keep(&mut self, asker: Asker) {
+        if self.asks(asker) {
+            self.kept = true;
+        }
+    }
+
+    /// Something modal shows over the window drawing (a question): the session ends, and the
+    /// window draws again without it.
+    pub(crate) fn give_way(&mut self, ui: &mut Ui<'_>) {
+        if self.is_picking() {
+            self.cancel();
+            ui.request_redraw_after(Duration::ZERO);
+        }
+    }
+
     /// Whether `object` may be picked in the session that lasts.
     pub(crate) fn allows(&self, object: NodeId) -> bool {
         self.is_picking() && self.allowed.binary_search(&object).is_ok()
@@ -160,7 +217,7 @@ impl Picking {
         self.picked = Some(Picked {
             asker,
             object,
-            offered: false,
+            pending: asker.window == self.drawing,
         });
         self.cancel();
         true
@@ -174,51 +231,61 @@ impl Picking {
     }
 
     /// `area` (in the window's logical pixels) takes the session's clicks this frame: a
-    /// viewport's or an Outliner's, which presses there do not end.
+    /// viewport's canvas or an Outliner, which presses there do not end. Kept whether a
+    /// session lasts or not: one that starts later in the frame lies around them.
     pub(crate) fn target(&mut self, area: Rect) {
-        if self.is_picking() {
-            self.targets.push(area);
-        }
+        self.targets.push(area);
     }
 
     /// Changes whenever a session starts or ends: every window draws again.
     pub(crate) const fn revision(&self) -> u64 {
         self.revision
     }
+
+    /// The frame of the window drawing ends: what was picked for one of its rows and not read
+    /// in the frame after goes, and the session ends when its row was not drawn. Returns
+    /// whether a session started or ended since the frame began: the window draws again.
+    fn end_frame(&mut self) -> bool {
+        self.targets.clear();
+        if let Some(picked) = &mut self.picked
+            && picked.asker.window == self.drawing
+        {
+            if picked.pending {
+                picked.pending = false;
+            } else {
+                self.picked = None;
+            }
+        }
+        if self.asker.is_some_and(|asker| asker.window == self.drawing) {
+            if !self.kept {
+                self.cancel();
+            }
+            self.kept = false;
+        }
+        self.revision != self.entered
+    }
 }
 
-/// At the end of a frame of the window drawing (`window`, its area in logical pixels): drops
-/// what was picked for one of its rows that did not take it in the frame after, and while a
-/// session lasts, takes the presses outside the viewports and the Outliners, which end it, and
-/// keeps the operation's keys first.
+/// At the end of a frame of the window drawing (`window`, its area in logical pixels), in its
+/// zone, on its base layer, after all that lies there: while a session lasts, keeps the
+/// operation's keys first, and takes the presses outside the viewports' canvases and the
+/// Outliners, which end it, below what floats. Then ends the frame ([`Picking::end_frame`]),
+/// the window drawing again at once when a session started or ended in it.
 pub(crate) fn elsewhere(ui: &mut Ui<'_>, window: Rect, picking: &mut Picking) {
-    if let Some(picked) = &mut picking.picked
-        && picked.asker.window == picking.drawing
-    {
-        if picked.offered {
-            picking.picked = None;
-        } else {
-            picked.offered = true;
-        }
-    }
-    if !picking.is_picking() {
-        picking.targets.clear();
-        return;
-    }
-    let ended = ui.session();
-    outside(window, &picking.targets, &mut picking.rest);
-    picking.targets.clear();
-    let rest = &picking.rest;
-    let pressed = ui.on_layer(Layer::MODAL, |ui| {
+    if picking.is_picking() {
+        let ended = ui.session();
+        outside(window, &picking.targets, &mut picking.rest);
         let mut pressed = false;
-        for (index, &rect) in rest.iter().enumerate() {
+        for (index, &rect) in picking.rest.iter().enumerate() {
             let response = ui.interact(ELSEWHERE.with(index as u64), rect);
             pressed |= response.pressed || response.secondary_pressed;
         }
-        pressed
-    });
-    if pressed || ended == Some(OperationEnd::Cancelled) {
-        picking.cancel();
+        if pressed || ended.is_some() {
+            picking.cancel();
+        }
+    }
+    if picking.end_frame() {
+        ui.request_redraw_after(Duration::ZERO);
     }
 }
 
@@ -256,7 +323,7 @@ pub(crate) fn canvas(
         views.pick(editor, pixel, reach);
         picking.asking = Some((picking.drawing, editor));
         // The canvas answers before the next frame.
-        ui.request_redraw_after(core::time::Duration::ZERO);
+        ui.request_redraw_after(Duration::ZERO);
     }
 }
 
@@ -295,17 +362,207 @@ fn outside(area: Rect, holes: &[Rect], out: &mut Vec<Rect>) {
 
 #[cfg(test)]
 mod tests {
+    use koebi_design::DesignSystem;
+    use koebi_render::Scene;
+    use koebi_ui::{Input, Styles, UiState};
+
     use super::*;
 
     fn ids(count: u64) -> Vec<NodeId> {
         (1..=count).map(NodeId).collect()
     }
 
+    /// A window 200 by 100, its left half a target, frame by frame.
+    struct Window {
+        styles: Styles,
+        state: UiState,
+        input: Input,
+        scene: Scene,
+    }
+
+    impl Window {
+        const AREA: Rect = Rect::from_min_max(Vec2::ZERO, Vec2::new(200.0, 100.0));
+        const TARGET: Rect = Rect::from_min_max(Vec2::ZERO, Vec2::new(100.0, 100.0));
+
+        fn new() -> Self {
+            let design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
+            Self {
+                styles: Styles::resolve(&design),
+                state: UiState::new(),
+                input: Input::new(),
+                scene: Scene::new(),
+            }
+        }
+
+        /// A frame of window 1 showing generation `generation`, in which `draw` runs after the
+        /// target is drawn, as a Properties row drawn last; returns whether the window asked to
+        /// draw again at once.
+        fn frame(
+            &mut self,
+            picking: &mut Picking,
+            generation: u64,
+            draw: impl FnOnce(&mut Picking),
+        ) -> bool {
+            self.scene.clear();
+            self.state.set_window(Self::AREA);
+            picking.enter(TEST_WINDOWS[0], generation);
+            {
+                let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+                picking.target(Self::TARGET);
+                draw(picking);
+                elsewhere(&mut ui, Self::AREA, picking);
+            }
+            let now = self.input.time();
+            self.input.end_frame();
+            self.state.redraw_at().is_some_and(|at| at <= now)
+        }
+    }
+
+    /// Review of the eyedropper: a session started late in a frame left the targets drawn
+    /// before it out of that frame, so that the next press there, which no frame between
+    /// showed on touch, ended it; and the window kept its look until the next input.
+    #[test]
+    fn a_session_started_late_in_a_frame_spares_the_targets_and_draws_again_at_once() {
+        let objects = ids(2);
+        let (mut window, mut picking) = (Window::new(), Picking::default());
+        window.frame(&mut picking, 0, |_| {});
+        let asker = picking.asker(WidgetId::new("row"), objects[0]);
+        let started = window.frame(&mut picking, 0, |picking| {
+            picking.start(asker, &objects);
+        });
+        assert!(started, "the window draws again with the session");
+        // A tap on the target, the next frame: the session goes on.
+        window.input.primary_button(true, Window::TARGET.center());
+        let kept = |picking: &mut Picking| picking.keep(asker);
+        window.frame(&mut picking, 0, kept);
+        assert!(picking.is_picking());
+        window.input.primary_button(false, Window::TARGET.center());
+        window.frame(&mut picking, 0, kept);
+        // Elsewhere, it ends, and the window draws again without it.
+        let beside = Window::TARGET.center() + Vec2::new(100.0, 0.0);
+        window.input.pointer_moved(beside);
+        window.frame(&mut picking, 0, kept);
+        window.input.primary_button(true, beside);
+        assert!(
+            window.frame(&mut picking, 0, kept),
+            "drawn again once ended"
+        );
+        assert!(!picking.is_picking());
+    }
+
+    /// Review of the eyedropper: Enter confirmed the operation, which then lost its keys while
+    /// the session went on.
+    #[test]
+    fn the_operation_s_confirm_ends_the_session_as_its_cancel_does() {
+        let objects = ids(2);
+        let (mut window, mut picking) = (Window::new(), Picking::default());
+        picking.enter(TEST_WINDOWS[0], 0);
+        for end in [&koebi_ui::OPERATION_CONFIRM, &koebi_ui::OPERATION_CANCEL] {
+            let asker = picking.asker(WidgetId::new("row"), objects[0]);
+            window.frame(&mut picking, 0, |picking| picking.start(asker, &objects));
+            window.input.trigger(end);
+            window.frame(&mut picking, 0, |picking| picking.keep(asker));
+            assert!(!picking.is_picking(), "{}", end.id);
+        }
+    }
+
+    /// Review of the eyedropper: a session outlived the row that asked, deleted or folded, and
+    /// the document it was started in, whose node ids another may share.
+    #[test]
+    fn a_session_ends_with_its_row_or_its_document() {
+        let objects = ids(2);
+        let (mut window, mut picking) = (Window::new(), Picking::default());
+        picking.enter(TEST_WINDOWS[0], 0);
+        let asker = picking.asker(WidgetId::new("row"), objects[0]);
+        window.frame(&mut picking, 0, |picking| picking.start(asker, &objects));
+        // Drawn, the row keeps it; not drawn in a frame of its window, it ends.
+        window.frame(&mut picking, 0, |picking| picking.keep(asker));
+        assert!(picking.is_picking());
+        assert!(window.frame(&mut picking, 0, |_| {}));
+        assert!(!picking.is_picking());
+        // A frame of another window leaves it going.
+        window.frame(&mut picking, 0, |picking| picking.start(asker, &objects));
+        picking.enter(TEST_WINDOWS[1], 0);
+        assert!(!picking.end_frame());
+        assert!(picking.is_picking());
+        // Another document shown: it ends, and what it picked goes.
+        assert!(picking.pick(objects[1]));
+        window.frame(&mut picking, 1, |_| {});
+        assert!(!picking.is_picking());
+        assert_eq!(picking.take(asker), None);
+    }
+
+    /// Review of the eyedropper: what was picked for a row waited for it forever, and one
+    /// picked in another window was dropped a frame later than one picked in the row's.
+    #[test]
+    fn a_pick_waits_for_one_frame_of_the_row_s_window() {
+        let objects = ids(2);
+        let [own, other] = TEST_WINDOWS;
+        let mut picking = Picking::default();
+        picking.enter(own, 0);
+        let asker = picking.asker(WidgetId::new("row"), objects[0]);
+        // Picked in the row's window: the frame after reads it, or it goes.
+        for taken in [true, false] {
+            picking.start(asker, &objects);
+            picking.keep(asker);
+            assert!(picking.pick(objects[1]));
+            picking.end_frame();
+            picking.enter(own, 0);
+            if taken {
+                assert_eq!(picking.take(asker), Some(objects[1]));
+            }
+            picking.end_frame();
+            picking.enter(own, 0);
+            assert_eq!(picking.take(asker), None);
+        }
+        // Picked in another window: the row's next frame reads it, or it goes; frames of the
+        // other window leave it.
+        picking.start(asker, &objects);
+        picking.enter(other, 0);
+        assert!(picking.pick(objects[1]));
+        picking.end_frame();
+        picking.enter(other, 0);
+        picking.end_frame();
+        picking.enter(own, 0);
+        picking.end_frame();
+        picking.enter(own, 0);
+        assert_eq!(picking.take(asker), None, "dropped after the row's frame");
+        picking.start(asker, &objects);
+        picking.enter(other, 0);
+        assert!(picking.pick(objects[1]));
+        picking.end_frame();
+        picking.enter(own, 0);
+        assert_eq!(picking.take(asker), Some(objects[1]));
+    }
+
+    /// Review of the eyedropper: a question over the window ends the session, whose targets
+    /// would lie under it, and the window draws again without it.
+    #[test]
+    fn a_question_ends_the_session_and_the_window_draws_again() {
+        let objects = ids(1);
+        let (mut window, mut picking) = (Window::new(), Picking::default());
+        picking.enter(TEST_WINDOWS[0], 0);
+        let asker = picking.asker(WidgetId::new("row"), objects[0]);
+        window.frame(&mut picking, 0, |picking| picking.start(asker, &objects));
+        window.scene.clear();
+        let now = window.input.time();
+        let mut ui = Ui::new(
+            &mut window.scene,
+            &window.styles,
+            &window.input,
+            &mut window.state,
+        );
+        picking.give_way(&mut ui);
+        drop(ui);
+        assert!(!picking.is_picking());
+        assert!(window.state.redraw_at().is_some_and(|at| at <= now));
+    }
+
     #[test]
     fn a_session_ends_with_an_object_that_may_stand_for_the_row_that_asked() {
         let objects = ids(3);
         let mut picking = Picking::default();
-        picking.enter(WindowId(1));
+        picking.enter(WindowId(1), 0);
         let asker = picking.asker(WidgetId::new("row"), objects[0]);
         let other = picking.asker(WidgetId::new("other"), objects[0]);
         assert!(!picking.is_picking() && !picking.allows(objects[1]));
@@ -334,7 +591,7 @@ mod tests {
     fn a_pick_belongs_to_the_window_of_the_row_that_asked() {
         let objects = ids(2);
         let mut picking = Picking::default();
-        picking.enter(WindowId(1));
+        picking.enter(WindowId(1), 0);
         let asker = picking.asker(WidgetId::new("row"), objects[0]);
         picking.start(asker, &objects);
         // Its window closes: the session ends.
@@ -345,7 +602,7 @@ mod tests {
         // A row of the same widget in another window is another asker.
         picking.start(asker, &objects);
         assert!(picking.pick(objects[1]));
-        picking.enter(WindowId(2));
+        picking.enter(WindowId(2), 0);
         let elsewhere = picking.asker(WidgetId::new("row"), objects[0]);
         assert_ne!(elsewhere, asker);
         assert_eq!(picking.take(elsewhere), None);

@@ -177,5 +177,11 @@ mod tests {
         assert_eq!(end, Some(OperationEnd::Cancelled));
         // Ended, it leads no more.
         assert_eq!(chain, [app]);
+        // Confirmed likewise: what keeps it calls it no more.
+        assert_eq!(frame(&mut input, &mut state).1, [OPERATION, app]);
+        input.trigger(&OPERATION_CONFIRM);
+        let (end, chain, _) = frame(&mut input, &mut state);
+        assert_eq!(end, Some(OperationEnd::Confirmed));
+        assert_eq!(chain, [app]);
     }
 }

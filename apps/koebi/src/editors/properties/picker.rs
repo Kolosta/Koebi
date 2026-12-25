@@ -7,8 +7,9 @@
 //!   close no loop ([`ops::operands`], [`ops::contents`], [`ops::sources`]). They are listed
 //!   again when the document's outline changes, its links among it, not while a gesture runs.
 //! - **Beside it**, the eyedropper picks the object in any viewport or Outliner of any window
-//!   ([`crate::editors::picking`]): it shows pressed while its session lasts, and pressing it
-//!   again gives up. A cross clears the object where nothing may stand for it.
+//!   ([`crate::editors::picking`]): it shows pressed while its session lasts, which a press on
+//!   it again, as anywhere else, ends. A cross clears the object where nothing may stand for
+//!   it.
 //! - **Each choice is one undo step**, run by the panel showing the row. While a gesture runs,
 //!   the row waits, and its eyedropper gives up.
 
@@ -220,6 +221,7 @@ pub(super) fn row(
         // Another gesture took over.
         picking.cancel();
     }
+    picking.keep(asker);
     // Taken only to apply it: another gesture under way would refuse it.
     let eyedropped = is_idle.then(|| picking.take(asker)).flatten();
     let is_picking = picking.asks(asker);
@@ -274,12 +276,9 @@ pub(super) fn row(
     }
     let chosen = menu(ui, id, window, document, current, state);
     match response.clicked {
+        // While its session lasts, a press on it ends it before it sees it.
         Some(1) => {
-            if is_picking {
-                picking.cancel();
-            } else {
-                picking.start(asker, &state.allowed);
-            }
+            picking.start(asker, &state.allowed);
             None
         }
         Some(2) => Some(Pick::Cleared),

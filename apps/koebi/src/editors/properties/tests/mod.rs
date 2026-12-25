@@ -113,6 +113,9 @@ impl Harness {
         self.scene.clear();
         self.previews.begin_frame();
         self.state.set_window(self.rect);
+        // As the window begins its frame: the eyedropper's rows lie in it.
+        self.picking
+            .enter(crate::editors::picking::TEST_WINDOWS[0], 0);
         let asked;
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);

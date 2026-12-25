@@ -430,7 +430,7 @@ impl EditorHost for Host<'_> {
         match entry.kind {
             EditorKind::Gallery => content.gallery.show(ui, self.design, rect, self.window),
             EditorKind::Outliner => {
-                // The eyedropper's session picks on its rows.
+                // The eyedropper's session picks on its rows, its bar working.
                 content.picking.target(ui.window_rect(rect));
                 let generation = content.document.generation();
                 let created = content.document.created();
@@ -571,6 +571,8 @@ impl EditorHost for Host<'_> {
                 viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, edited);
             }
             EditorKind::Outliner => {
+                // The eyedropper's session leaves its bar working: it searches and filters.
+                self.content.picking.target(ui.window_rect(bar.rect()));
                 let outliner = &mut entry.outliner;
                 let window = (self.window, viewports);
                 outliner::bar::show(ui, id, outliner, &mut bar, self.design, window);

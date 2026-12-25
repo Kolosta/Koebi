@@ -189,6 +189,12 @@ pub(super) const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
 #[cfg(not(target_vendor = "apple"))]
 pub(super) const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
 
+/// The eyedropper's row asking for an object for `node`, in another window than the viewport's.
+fn picking_asker(node: koebi_doc::NodeId) -> crate::editors::picking::Asker {
+    let window = crate::editors::picking::TEST_WINDOWS[1];
+    crate::editors::picking::Asker::in_window(window, WidgetId::new("row"), node)
+}
+
 /// A viewport in a window of its own, its input routed through the application's keymap as
 /// [`AppWindow::handle`](crate::window::AppWindow::handle) routes it, one frame at a time.
 struct Harness {
@@ -301,7 +307,10 @@ impl Harness {
             let active = self.session.document().selection().page();
             let page = crate::document::active_of(pages, active).map(|page| page.bounds());
             let mut ui = Ui::new(scene, &self.styles, &self.input, &mut self.state);
-            // The eyedropper's session picks on the canvas, as the window's editors say.
+            // The eyedropper's session picks on the canvas, as the window's editors say, its
+            // row in another window.
+            let window = crate::editors::picking::TEST_WINDOWS[0];
+            self.picking.enter(window, self.generation);
             self.picking.target(self.rect);
             let shown = Shown {
                 editor: EditorId::from_saved(1),
@@ -1153,7 +1162,7 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.frame();
     harness.hold(Modifiers::NONE);
     // The eyedropper's session, the pointer over the canvas.
-    let asker = harness.picking.asker(WidgetId::new("row"), rectangle);
+    let asker = picking_asker(rectangle);
     harness.picking.start(asker, &[rectangle]);
     harness.move_to(harness.area().center());
     check(&mut harness, "picking for the eyedropper");

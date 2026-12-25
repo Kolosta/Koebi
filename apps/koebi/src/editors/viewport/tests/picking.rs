@@ -39,7 +39,7 @@ fn a_click_picks_the_object_under_the_pointer_for_the_eyedropper_selecting_nothi
     let inside = Point::new(bounds.max.x - 10.0, bounds.max.y - 10.0);
     let at = harness.view.to_screen_f32(harness.area(), inside);
     // A session in which the rectangle may not stand: the click picks nothing.
-    let asker = harness.picking.asker(WidgetId::new("row"), rectangle);
+    let asker = picking_asker(rectangle);
     harness.picking.start(asker, &[]);
     harness.frame();
     click_answered(&mut harness, &mut offscreen, at);
