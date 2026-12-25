@@ -34,7 +34,12 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
   them, and the graph stays in canonical form. An input another node drives names its source
   (`ops::link_source`: the output, and the object that holds its node, found along the
   structural links), and unlinking it keeps the value it showed as its own
-  (`ops::unlink_input`).
+  (`ops::unlink_input`). The Fill and Stroke editors edit paints across the selection by their
+  place, a family (fills or strokes) and a rank in it top first (`ops::PaintPlace`): an input
+  read there is one value or mixed; setting it, removing, muting or moving at a place edits
+  every selected path object holding a paint of the active one's kind there, and adding gives
+  every selected path object a paint, each in one step. A color they all follow one swatch for
+  recolors the swatch; otherwise each takes the value as its own.
 - **A modal gesture is a live transaction** (ADR 0032): the document is in its intermediate
   state, so every editor shows the gesture. The selection shows in every editor; the previews
   of an action in progress (guides, axis lines, pivot) only in the editor it runs from.
