@@ -38,16 +38,22 @@ pub(super) fn toggle(harness: &mut Harness) {
 /// The Item tab's fields as the open sidebar lays them out: location x and y, rotation, scale
 /// x and y, dimensions x and y.
 fn fields(harness: &Harness) -> [Rect; 7] {
-    laid_out(harness).0
+    laid_out(harness, false).0
+}
+
+/// The same while a link drives the location: its source's row below it.
+fn driven_fields(harness: &Harness) -> [Rect; 7] {
+    laid_out(harness, true).0
 }
 
 /// The Item tab's padlocks as the open sidebar lays them out: location, rotation, scale.
 fn padlocks(harness: &Harness) -> [Rect; 3] {
-    laid_out(harness).1
+    laid_out(harness, false).1
 }
 
-/// The Item tab's fields and padlocks as the open sidebar lays them out.
-fn laid_out(harness: &Harness) -> ([Rect; 7], [Rect; 3]) {
+/// The Item tab's fields and padlocks as the open sidebar lays them out, a row below the
+/// location naming its source when `is_location_driven`.
+fn laid_out(harness: &Harness, is_location_driven: bool) -> ([Rect; 7], [Rect; 3]) {
     let panel = harness.view.sidebar.covered().panel;
     let style = harness.styles.sidebar;
     let content = Rect::from_min_max(
@@ -62,6 +68,9 @@ fn laid_out(harness: &Harness) -> ([Rect; 7], [Rect; 3]) {
     let mut ui = Ui::new(&mut scene, &harness.styles, &input, &mut state);
     let mut group = PropertyGroup::new(&ui, content).decorated();
     let [x, y] = group.vector(&mut ui, "Location", ["X", "Y"]);
+    if is_location_driven {
+        group.spanning_row();
+    }
     let rotation = group.row(&mut ui, "Rotation");
     let [width, height] = group.vector(&mut ui, "Scale", ["X", "Y"]);
     let [across, down] = group.vector(&mut ui, "Dimensions", ["X", "Y"]);
@@ -80,6 +89,11 @@ fn item_tab() -> (Harness, NodeId) {
 /// Clicks the field `index`, types `text` and confirms it with Enter.
 fn type_in(harness: &mut Harness, index: usize, text: &str) {
     let field = fields(harness)[index];
+    type_at(harness, field, text);
+}
+
+/// Clicks the field laid out at `field`, types `text` and confirms it with Enter.
+fn type_at(harness: &mut Harness, field: Rect, text: &str) {
     click_at(harness, field.center(), MouseButton::Left);
     harness.input.typed(text);
     harness.frame();
@@ -218,8 +232,10 @@ fn a_driven_location_shows_the_link_s_value_and_is_not_edited() {
     type_in(&mut harness, 0, "120");
     assert_eq!(local_of(&harness, rectangle).location, driven);
     assert_eq!(harness.session.document().undo_labels().count(), steps);
-    // The rotation is its own still; setting it keeps the location's own value.
-    type_in(&mut harness, 2, "30");
+    // The rotation is its own still, below the location's source; setting it keeps the
+    // location's own value.
+    let rotation = driven_fields(&harness)[2];
+    type_at(&mut harness, rotation, "30");
     let turned = local_of(&harness, rectangle).rotation;
     assert!((turned - 30_f64.to_radians()).abs() < 1e-12, "{turned}");
     assert_eq!(own(&harness), before);

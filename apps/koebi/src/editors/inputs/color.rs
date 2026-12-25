@@ -8,12 +8,13 @@
 //! - **Otherwise** the field edits the input's own color, and the palette marks no swatch:
 //!   picking one follows it. Another node driving the input dims the field.
 
-use koebi_core::{Color, LinearRgba, Rect, Vec2};
+use koebi_core::{Color, LinearRgba, Rect};
 use koebi_doc::{NodeId, SwatchId, Swatches, ops};
 use koebi_i18n::{fill, n_, tr};
 use koebi_ui::{Button, ColorField, ColorFieldState, ColorPalette, PaletteChoice, Ui, WidgetId};
 
 use super::Shown;
+use super::link::split;
 use crate::editors::fields::Edits;
 use crate::editors::placement::Editing;
 
@@ -97,7 +98,10 @@ pub(super) fn field(
     palette.sync(editing.session.document().swatches());
     let enabled = editing.session.may_edit(editing.owner) && !shown.is_driven;
     let (field_at, unlink_at) = match followed {
-        Some(_) => split(ui, at),
+        Some(_) => {
+            let (field_at, square) = split(ui, at);
+            (field_at, Some(square))
+        }
         None => (at, None),
     };
     let mut picked = color.to_srgb();
@@ -138,16 +142,6 @@ pub(super) fn field(
     if let Some(unlink_at) = unlink_at {
         unlink(ui, unlink_at, editing, (key, node, input));
     }
-}
-
-/// `at` cut in two: the field, and a square at its end, the gap of the row's columns between.
-fn split(ui: &Ui<'_>, at: Rect) -> (Rect, Option<Rect>) {
-    let side = at.height();
-    let gap = ui.styles().property_group.column_gap;
-    let square = Rect::from_min_max(Vec2::new(at.max.x - side, at.min.y), at.max);
-    let end = (square.min.x - gap).max(at.min.x);
-    let field = Rect::from_min_max(at.min, Vec2::new(end, at.max.y));
-    (field, Some(square))
 }
 
 /// The button in `at` unlinking color input `input` of `node` (the field `key`'s) from its

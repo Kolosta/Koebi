@@ -681,6 +681,22 @@ msgstr ""
 msgid "Unlink from the swatch, keeping its color"
 msgstr ""
 
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Unlink"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Select the object the value comes from"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "The value comes from a node no object holds"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Unlink, keeping the value"
+msgstr ""
+
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
 msgid "Location"
@@ -749,6 +765,256 @@ msgstr ""
 
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Document"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Page"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Path object"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group object"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Instance object"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Path data"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rectangle"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Ellipse"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Polygon"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Transform geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Boolean"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Offset"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pattern Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Instanced Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Merge"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Blend"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Mask"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Coverage"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layer coverage"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Color"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Swatch"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Float"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Vector"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Transform"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Preview"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Along Path"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Array"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Size"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Background"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Position"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layer"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Local layer"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "World geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Local geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "World transform"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Drawing"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Location"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotation"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Corner radius"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Radii"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Radius"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Sides"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Opacity"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Width"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Value"
 msgstr ""
 
 #: apps/koebi/src/editors/objects.rs

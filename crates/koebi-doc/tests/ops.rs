@@ -1639,6 +1639,7 @@ fn an_object_s_own_opacity_is_one_step_apart_from_its_entry_s() {
     )
     .unwrap();
     assert_eq!(ops::opacity(&doc, shape).map(|o| o.linked), Some(true));
+    assert_eq!(ops::opacity(&doc, shape).map(|o| o.value), Some(0.0));
     assert_eq!(ops::set_opacity(&mut doc, shape, 0.5), Err(OpError::Driven));
     // What is not an object has no opacity.
     assert_eq!(ops::opacity(&doc, stack), None);

@@ -693,6 +693,22 @@ msgstr "Nuance {number}"
 msgid "Unlink from the swatch, keeping its color"
 msgstr "Délier de la nuance, en gardant sa couleur"
 
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Unlink"
+msgstr "Délier"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Select the object the value comes from"
+msgstr "Sélectionner l’objet d’où vient la valeur"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "The value comes from a node no object holds"
+msgstr "La valeur vient d’un nœud qu’aucun objet ne contient"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Unlink, keeping the value"
+msgstr "Délier, en gardant la valeur"
+
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
 msgid "Location"
@@ -762,6 +778,256 @@ msgstr "Galerie"
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
 msgstr "Propriétés"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Document"
+msgstr "Document"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Page"
+msgstr "Page"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Path object"
+msgstr "Objet tracé"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group object"
+msgstr "Objet groupe"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Instance object"
+msgstr "Objet instance"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Path data"
+msgstr "Données de tracé"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rectangle"
+msgstr "Rectangle"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Ellipse"
+msgstr "Ellipse"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Polygon"
+msgstr "Polygone"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Transform geometry"
+msgstr "Transformation de géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Boolean"
+msgstr "Booléen"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Offset"
+msgstr "Décalage"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Fill"
+msgstr "Remplissage"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pattern Fill"
+msgstr "Remplissage à motif"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Instanced Fill"
+msgstr "Remplissage instancié"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Stroke"
+msgstr "Contour"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Merge"
+msgstr "Fusion"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Blend"
+msgstr "Fondu"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Mask"
+msgstr "Masque"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Coverage"
+msgstr "Couverture"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layer coverage"
+msgstr "Couverture de calque"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Color"
+msgstr "Couleur"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Swatch"
+msgstr "Nuance"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Float"
+msgstr "Nombre"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Vector"
+msgstr "Vecteur"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Transform"
+msgstr "Transformation"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Preview"
+msgstr "Aperçu"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Along Path"
+msgstr "Le long du chemin"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Array"
+msgstr "Réseau"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Size"
+msgstr "Taille"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Background"
+msgstr "Arrière-plan"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Position"
+msgstr "Position"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layer"
+msgstr "Calque"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Local layer"
+msgstr "Calque local"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "World geometry"
+msgstr "Géométrie globale"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Local geometry"
+msgstr "Géométrie locale"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "World transform"
+msgstr "Transformation globale"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Drawing"
+msgstr "Dessin"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Location"
+msgstr "Position"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotation"
+msgstr "Rotation"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scale"
+msgstr "Échelle"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr "Géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Corner radius"
+msgstr "Rayon des coins"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Radii"
+msgstr "Rayons"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Radius"
+msgstr "Rayon"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Sides"
+msgstr "Côtés"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paint"
+msgstr "Peinture"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Opacity"
+msgstr "Opacité"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Width"
+msgstr "Largeur"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Value"
+msgstr "Valeur"
 
 #: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
@@ -6977,6 +7243,78 @@ msgstr "Division verticale"
 msgid "Horizontal split"
 msgstr "Division horizontale"
 
+#~ msgid "Path object"
+#~ msgstr "Objet tracé"
+
+#~ msgid "Group object"
+#~ msgstr "Objet groupe"
+
+#~ msgid "Instance object"
+#~ msgstr "Objet instance"
+
+#~ msgid "Path data"
+#~ msgstr "Données de tracé"
+
+#~ msgid "Transform geometry"
+#~ msgstr "Transformation de géométrie"
+
+#~ msgid "Blend"
+#~ msgstr "Fondu"
+
+#~ msgid "Mask"
+#~ msgstr "Masque"
+
+#~ msgid "Coverage"
+#~ msgstr "Couverture"
+
+#~ msgid "Layer coverage"
+#~ msgstr "Couverture de calque"
+
+#~ msgid "Swatch"
+#~ msgstr "Nuance"
+
+#~ msgid "Float"
+#~ msgstr "Nombre"
+
+#~ msgid "Vector"
+#~ msgstr "Vecteur"
+
+#~ msgid "Preview"
+#~ msgstr "Aperçu"
+
+#~ msgid "Background"
+#~ msgstr "Arrière-plan"
+
+#~ msgid "Local layer"
+#~ msgstr "Calque local"
+
+#~ msgid "World geometry"
+#~ msgstr "Géométrie globale"
+
+#~ msgid "Local geometry"
+#~ msgstr "Géométrie locale"
+
+#~ msgid "World transform"
+#~ msgstr "Transformation globale"
+
+#~ msgid "Drawing"
+#~ msgstr "Dessin"
+
+#~ msgid "Geometry"
+#~ msgstr "Géométrie"
+
+#~ msgid "Corner radius"
+#~ msgstr "Rayon des coins"
+
+#~ msgid "Radii"
+#~ msgstr "Rayons"
+
+#~ msgid "Sides"
+#~ msgstr "Côtés"
+
+#~ msgid "Value"
+#~ msgstr "Valeur"
+
 #~ msgid "Combines the geometry with the other path object selected"
 #~ msgstr "Combine la géométrie avec l'autre objet chemin sélectionné"
 
@@ -7104,9 +7442,6 @@ msgstr "Division horizontale"
 
 #~ msgid "when a group is unfolded"
 #~ msgstr "quand un groupe est déplié"
-
-#~ msgid "Background"
-#~ msgstr "Arrière-plan"
 
 #~ msgid "Sketch"
 #~ msgstr "Esquisse"

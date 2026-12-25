@@ -8,7 +8,8 @@
 //!   ([`ops::set_visible`]); its own opacity, which what it draws, clips and masks takes before
 //!   its stack blends it ([`ops::set_opacity`]); its blend mode in its stack
 //!   ([`ops::set_blend`]), dimmed when it lies in none; for a group, *Clip to First Child*
-//!   ([`ops::set_clip_to_first`]). What a link drives is dimmed: what shows is the link's.
+//!   ([`ops::set_clip_to_first`]). What a link drives is dimmed: what shows is the link's, and a
+//!   row below says where it comes from and unlinks it ([`link`]).
 
 use koebi_core::Rect;
 use koebi_doc::{NodeId, kinds, ops};
@@ -21,6 +22,7 @@ use koebi_ui::{
 use super::group;
 use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::fields::Edits;
+use crate::editors::inputs::link;
 use crate::editors::lengths::Lengths;
 use crate::editors::placement::{self, Editing};
 use crate::operations::object::origin::APPLY_SCALE;
@@ -85,6 +87,7 @@ pub(super) fn compositing(
     let entry = ops::entry_of(document, object);
     let is_group = ops::type_of(document, object) == Some(kinds::group_object::KIND.id);
     let clips = ops::clips_to_first(document, object);
+    let inputs = ops::placement_inputs(document, object);
     // The eye.
     if let Some(visibility) = visibility {
         let mut visible = visibility.visible;
@@ -97,6 +100,14 @@ pub(super) fn compositing(
             Edits::once(editing.session, step, |document| {
                 ops::set_visible(document, object, visible)
             });
+        }
+        if let Some(inputs) = inputs.filter(|_| visibility.linked) {
+            link::source_row(
+                ui,
+                &mut rows,
+                editing,
+                (id.with(ids::VISIBLE), inputs.visible),
+            );
         }
     }
     // Its own opacity, on a bar, and its blend mode: values in the columns, between the
@@ -119,6 +130,14 @@ pub(super) fn compositing(
             response,
             |document| ops::set_opacity(document, object, value),
         );
+        if let Some(inputs) = inputs.filter(|_| opacity.linked) {
+            link::source_row(
+                ui,
+                &mut rows,
+                editing,
+                (id.with(ids::OPACITY), inputs.opacity),
+            );
+        }
     }
     // Its blend mode in its stack.
     let current = entry.map(|entry| entry.blend);

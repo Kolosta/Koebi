@@ -307,6 +307,13 @@ impl<'a> PropertyGroup<'a> {
         self.band(self.row_height)
     }
 
+    /// A row across both columns, the decorators' column of a decorated group left free: a line
+    /// about the input above, ending where inputs end.
+    pub fn spanning_row(&mut self) -> Rect {
+        let band = self.band(self.row_height);
+        Rect::from_min_max(band.min, Vec2::new(self.input(band).max.x, band.max.y))
+    }
+
     /// A block across both columns `height` high (a list of rows), and the decorators' column
     /// of a decorated group.
     pub fn wide_block(&mut self, height: f32) -> Rect {
@@ -468,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn wide_unlabeled_and_tall_rows_take_their_columns_and_height() {
+    fn wide_spanning_unlabeled_and_tall_rows_take_their_columns_and_height() {
         let style = crate::test_styles().property_group;
         let (rects, _) = frame(|ui| {
             let mut group = PropertyGroup::new(ui, area());
@@ -482,6 +489,17 @@ mod tests {
         assert_eq!((wide.min.x, wide.max.x), (10.0, 310.0));
         assert_eq!(bare.min.x, 10.0 + (300.0 * style.label_ratio).round());
         assert_eq!(tall.height(), 100.0);
+        // Across both columns, the decorators' left free where a decorated group has them.
+        let (spans, _) = frame(|ui| {
+            let plain = PropertyGroup::new(ui, area()).spanning_row();
+            let mut decorated = PropertyGroup::new(ui, area()).decorated();
+            let input = decorated.row(ui, "Location");
+            (plain, decorated.spanning_row(), input)
+        });
+        let (plain, decorated, input) = spans;
+        assert_eq!((plain.min.x, plain.max.x), (10.0, 310.0));
+        assert_eq!((decorated.min.x, decorated.max.x), (10.0, input.max.x));
+        assert!(input.max.x < 310.0);
         let ratio = frame(|ui| {
             let mut group = PropertyGroup::new(ui, area()).label_ratio(0.5);
             group.row(ui, "Half")

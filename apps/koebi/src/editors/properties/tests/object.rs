@@ -213,9 +213,13 @@ fn an_opacity_a_link_drives_is_not_edited() {
         "a driven field edits nothing"
     );
     harness.type_in(compositing(compositing_ids::OPACITY), "0.5");
+    // It shows the link's value; its own stays.
+    let own = harness.document().graph().node(square).unwrap();
+    let own = own.input(koebi_doc::kinds::path_object::OPACITY.index());
+    assert_eq!(own, Some(&koebi_doc::Value::Float(1.0)));
     assert_eq!(
         ops::opacity(harness.document(), square).map(|o| o.value),
-        Some(1.0)
+        Some(0.0)
     );
     assert_eq!(harness.steps(), steps);
 }

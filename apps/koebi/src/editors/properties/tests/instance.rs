@@ -63,6 +63,8 @@ fn the_source_is_picked_from_the_path_objects_whose_link_closes_no_loop() {
     harness.frame();
     // Copying its source's location, it copies the new one's.
     harness.click(instance(instance_ids::LOCATION));
+    // The panels below the Transform panel slide as it shows the location's source.
+    harness.settle();
     let steps = harness.steps();
     harness.pick(row.with(0), "targ");
     assert_eq!(ops::source_of(harness.document(), copy), Some(target));
@@ -96,6 +98,8 @@ fn copying_a_part_links_it_in_one_step_and_holds_it_where_the_source_puts_it() {
     let mut harness = Harness::new(document);
     let steps = harness.steps();
     harness.click(instance(instance_ids::LOCATION));
+    // The panels below the Transform panel slide as it shows the location's source.
+    harness.settle();
     harness.click(instance(instance_ids::SCALE));
     let copies = Copies {
         location: true,
