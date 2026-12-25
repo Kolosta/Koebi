@@ -167,6 +167,12 @@ pub enum Issue {
     },
     /// A graph written in a newer format: what this version knows of it is read.
     NewerGraph(u64),
+    /// Swatch nodes naming this swatch, which the document does not hold: they keep their
+    /// color, following none.
+    MissingSwatch(u64),
+    /// A swatch whose color could not be read: it took the color its Swatch nodes kept, or
+    /// black.
+    SwatchColor(u64),
 }
 
 impl fmt::Display for Issue {
@@ -188,6 +194,14 @@ impl fmt::Display for Issue {
             Self::NewerGraph(format) => {
                 write!(f, "the graph was written in the newer format {format}")
             }
+            Self::MissingSwatch(id) => write!(
+                f,
+                "Swatch nodes named the missing swatch {id}: they kept their color"
+            ),
+            Self::SwatchColor(id) => write!(
+                f,
+                "the color of the swatch {id} could not be read: it took its nodes' color, or black"
+            ),
         }
     }
 }
@@ -375,13 +389,13 @@ fn read_with(
         }
         None => crate::Collections::default(),
     };
-    let swatches = match section(SWAT) {
+    let (mut swatches, uncolored) = match section(SWAT) {
         Some(found) => {
             swatches::read_swatches(&Record::parse(found.data)?, &mut graph, &mut issues)?
         }
-        None => crate::Swatches::default(),
+        None => (crate::Swatches::default(), Vec::new()),
     };
-    swatches::follow(&mut graph, &swatches);
+    swatches::follow(&mut graph, &mut swatches, &uncolored, &mut issues);
     let (meta, setup) = match section(META) {
         Some(found) => read_meta(&Record::parse(found.data)?, &mut issues)?,
         None => (Meta::default(), Setup::default()),

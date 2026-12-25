@@ -389,8 +389,8 @@ impl Document {
         true
     }
 
-    /// Applies `edit` to the graph, the collections, the setup and the focus, and advances the
-    /// revisions it changes; returns its inverse.
+    /// Applies `edit` to the graph, the collections, the setup, the swatches and the focus, and
+    /// advances the revisions it changes; returns its inverse.
     fn put(&mut self, edit: Edit) -> Result<Edit, EditError> {
         let outlines = edit.outlines();
         let mark_count = edit.stroke_mark_count();

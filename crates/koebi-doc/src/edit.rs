@@ -220,6 +220,8 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
         Edit::AddSwatch { swatch, position } => {
             let id = swatch.id;
             if swatches.insert(position, *swatch) {
+                // Its id, which the graph's counter gives too, is never given again.
+                graph.reserve(id.0);
                 Ok(Edit::RemoveSwatch(id))
             } else {
                 Err(EditError::Swatch(id))

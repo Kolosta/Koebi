@@ -1,10 +1,11 @@
-//! Swatches: named colors of the document that color inputs follow through Swatch nodes,
-//! recolored with them in one step and evaluated again alone, freed and removed keeping what
-//! shows, carried by copies to other documents, and kept in the file.
+//! Swatches: named colors of the document that color inputs follow through Swatch nodes, their
+//! color the inputs' own value too, recolored with them in one step and evaluated again alone,
+//! followed and freed in steps that undo whole, removed keeping what shows, carried by copies
+//! at home and to other documents, and kept in the file.
 
 use koebi_core::LinearRgba;
 use koebi_doc::eval::{Evaluator, Step};
-use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
+use koebi_doc::file::{self, DocumentFile, Issue, Meta, PreviewZone};
 use koebi_doc::kinds::{color, fill, path_object, rectangle, swatch};
 use koebi_doc::ops::{self, OpError, Shape};
 use koebi_doc::{Document, Edit, NodeId, Session, Settings, SocketRef, SwatchId, Value};
@@ -14,16 +15,20 @@ const TEAL: LinearRgba = LinearRgba::new(0.0, 0.4, 0.5, 1.0);
 const RED: LinearRgba = LinearRgba::new(0.9, 0.1, 0.0, 1.0);
 const BLACK: LinearRgba = LinearRgba::new(0.0, 0.0, 0.0, 1.0);
 
-/// The bytes of `doc`'s file, and the document they hold.
-fn saved(doc: &Document) -> (Vec<u8>, Document) {
-    let file = DocumentFile {
+/// The bytes of `doc`'s file.
+fn saved_bytes(doc: &Document) -> Vec<u8> {
+    file::write(&DocumentFile {
         document: doc.clone(),
         meta: Meta::default(),
         zone: PreviewZone::FirstPage,
         preview: None,
         kept: Vec::new(),
-    };
-    let bytes = file::write(&file);
+    })
+}
+
+/// The bytes of `doc`'s file, and the document they hold.
+fn saved(doc: &Document) -> (Vec<u8>, Document) {
+    let bytes = saved_bytes(doc);
     let (opened, issues) = file::read(&bytes).expect("opened");
     assert_eq!(issues, []);
     (bytes, opened.document)
@@ -197,6 +202,127 @@ fn freeing_an_input_or_removing_its_swatch_keeps_the_color_it_shows() {
 }
 
 #[test]
+fn following_and_freeing_undo_whole_the_swatch_s_color_the_input_s_own_too() {
+    let (mut doc, _, fills) = document();
+    let input = fill::COLOR.index();
+    let teal = ops::add_swatch(&mut doc, "Teal", TEAL).unwrap();
+    let red = ops::add_swatch(&mut doc, "Red", RED).unwrap();
+    let own = |doc: &Document| doc.graph().node(fills[0]).unwrap().input(input).cloned();
+    // Followed: a Swatch node of its own, the swatch's color its own value too.
+    let before = doc.content().0.clone();
+    ops::follow_swatch(&mut doc, fills[0], input, teal).unwrap();
+    let followed = doc.content().0.clone();
+    assert_eq!(own(&doc), Some(Value::Color(TEAL)));
+    assert!(doc.undo());
+    assert_eq!(doc.content().0, &before);
+    assert!(doc.redo());
+    assert_eq!(doc.content().0, &followed);
+    // Following another: its node names it instead, in a step that undoes whole.
+    let nodes = swatch_nodes(&doc);
+    ops::follow_swatch(&mut doc, fills[0], input, red).unwrap();
+    assert_eq!(
+        (swatch_nodes(&doc), own(&doc)),
+        (nodes, Some(Value::Color(RED)))
+    );
+    let renamed = doc.content().0.clone();
+    assert!(doc.undo());
+    assert_eq!(doc.content().0, &followed);
+    assert!(doc.redo());
+    assert_eq!(doc.content().0, &renamed);
+    // Recolored, the swatch recolors its followers' own values: the link gone, they show it.
+    ops::set_swatch_color(&mut doc, red, BLACK).unwrap();
+    assert_eq!(own(&doc), Some(Value::Color(BLACK)));
+    let mut unlinked = doc.clone();
+    let link = unlinked.graph().links_into(SocketRef::new(fills[0], input))[0];
+    unlinked.apply(Edit::Unlink(link)).unwrap();
+    assert_eq!(shown(&unlinked, fills[0]), Some(BLACK));
+    // Freed, in a step that undoes whole.
+    let recolored = doc.content().0.clone();
+    ops::free_color(&mut doc, fills[0], input).unwrap();
+    let freed = doc.content().0.clone();
+    assert_eq!(
+        (swatch_nodes(&doc), shown(&doc, fills[0])),
+        (vec![], Some(BLACK))
+    );
+    assert!(doc.undo());
+    assert_eq!(doc.content().0, &recolored);
+    assert!(doc.redo());
+    assert_eq!(doc.content().0, &freed);
+}
+
+#[test]
+fn an_input_sharing_a_swatch_node_follows_another_swatch_on_its_own() {
+    let (mut doc, _, fills) = document();
+    let input = fill::COLOR.index();
+    let teal = ops::add_swatch(&mut doc, "Teal", TEAL).unwrap();
+    let red = ops::add_swatch(&mut doc, "Red", RED).unwrap();
+    ops::follow_swatch(&mut doc, fills[0], input, teal).unwrap();
+    let shared = swatch_nodes(&doc)[0];
+    doc.link(
+        SocketRef::new(shared, swatch::COLOR.index()),
+        SocketRef::new(fills[1], input),
+    )
+    .unwrap();
+    // The second follows red through a node of its own; the first, teal still.
+    ops::follow_swatch(&mut doc, fills[1], input, red).unwrap();
+    assert_eq!(swatch_nodes(&doc).len(), 2);
+    let followed = fills.map(|paint| ops::followed_swatch(&doc, paint, input));
+    assert_eq!(followed, [Some(teal), Some(red)]);
+    let mut evaluator = Evaluator::new();
+    assert_eq!(drawn(&mut evaluator, &doc), [TEAL, RED]);
+    // A row of an input a Swatch node following no swatch drives: its own value, hidden.
+    let unbound = doc.add_node(swatch::KIND).unwrap();
+    let link = doc.graph().links_into(SocketRef::new(fills[1], input))[0];
+    doc.apply(Edit::Unlink(link)).unwrap();
+    doc.link(SocketRef::new(unbound, 0), SocketRef::new(fills[1], input))
+        .unwrap();
+    ops::set_color(&mut doc, fills[1], input, BLACK).unwrap();
+    let own = doc.graph().node(fills[1]).unwrap().input(input).cloned();
+    assert_eq!(own, Some(Value::Color(BLACK)));
+    assert_eq!(
+        shown(&doc, fills[1]),
+        Some(LinearRgba::new(1.0, 1.0, 1.0, 1.0))
+    );
+}
+
+#[test]
+fn copies_pasted_at_home_follow_their_swatch_as_it_is_now_or_bring_it_back() {
+    let (mut doc, page, fills) = document();
+    let input = fill::COLOR.index();
+    let teal = ops::add_swatch(&mut doc, "Teal", TEAL).unwrap();
+    ops::follow_swatch(&mut doc, fills[0], input, teal).unwrap();
+    let square = squares(&doc)[0];
+    let mut session = Session::new(doc);
+    let copied = ops::copy_objects(session.document(), &[square])
+        .unwrap()
+        .unwrap();
+    session.clipboard_mut().copy_objects(copied);
+    // Recolored since: the copy follows it in its color now, its own value too.
+    session
+        .run("Recolor", |doc| ops::set_swatch_color(doc, teal, RED))
+        .unwrap();
+    let pasted = session.paste_objects(page).unwrap();
+    let doc = session.document();
+    let copy = fill_of(doc, pasted[0].copy);
+    assert_eq!(ops::followed_swatch(doc, copy, input), Some(teal));
+    assert_eq!(shown(doc, copy), Some(RED));
+    let own = doc.graph().node(copy).unwrap().input(input).cloned();
+    assert_eq!(own, Some(Value::Color(RED)));
+    // Removed since: it comes back as it was copied, under an id of its own.
+    session
+        .run("Remove", |doc| ops::remove_swatch(doc, teal))
+        .unwrap();
+    let pasted = session.paste_objects(page).unwrap();
+    let doc = session.document();
+    let copy = fill_of(doc, pasted[0].copy);
+    let back = ops::followed_swatch(doc, copy, input).expect("the swatch back");
+    let swatch = doc.swatches().get(back).unwrap();
+    assert_ne!(back, teal);
+    assert_eq!((swatch.name.as_str(), swatch.color), ("Teal", TEAL));
+    assert_eq!(shown(doc, copy), Some(TEAL));
+}
+
+#[test]
 fn following_takes_a_color_input_no_other_node_drives() {
     let (mut doc, _, fills) = document();
     let teal = ops::add_swatch(&mut doc, "Teal", TEAL).unwrap();
@@ -347,9 +473,11 @@ fn swatches_keep_their_order_in_the_file_and_nodes_follow_them_there() {
     })
     .unwrap();
     assert_eq!(shown(&saved(&doc).1, fills[0]), Some(RED));
-    // One whose swatch the file lacks keeps the color it had.
+    // One whose swatch the file lacks keeps the color it had, following none, and says so.
     doc.apply(Edit::RemoveSwatch(red)).unwrap();
-    let opened = saved(&doc).1;
+    let (opened, issues) = file::read(&saved_bytes(&doc)).expect("opened");
+    assert_eq!(issues, [Issue::MissingSwatch(red.0)]);
+    let opened = opened.document;
     assert_eq!(shown(&opened, fills[0]), Some(BLACK));
     assert_eq!(
         ops::followed_swatch(&opened, fills[0], fill::COLOR.index()),
