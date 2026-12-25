@@ -1,7 +1,12 @@
 //! The editors' tests: the default workspaces, kinds and states kept, gestures and syncs
 //! ended with their editors.
 
+use koebi_core::Rect;
+use koebi_design::DesignSystem;
+use koebi_ui::EditorHost;
+
 use super::*;
+use crate::canvas::CanvasViews;
 
 #[test]
 fn the_default_workspace_holds_every_kind_of_editor() {
@@ -61,7 +66,10 @@ fn copies_keep_their_kind_and_removed_editors_go() {
     host.copied(a, b);
     assert_eq!(host.title(b), "Outliner");
     assert_eq!(host.kind(b), 2);
-    host.set_kind(b, 5);
+    let timeline = EditorKind::ALL
+        .iter()
+        .position(|kind| *kind == EditorKind::Timeline);
+    host.set_kind(b, timeline.expect("a kind"));
     assert_eq!(host.title(b), "Timeline");
     host.removed(&[a]);
     assert_eq!(editors.kind(b), EditorKind::Timeline);

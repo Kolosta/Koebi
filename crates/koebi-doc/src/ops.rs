@@ -51,6 +51,7 @@ pub use instances::{
 };
 pub use links::{
     LinkSource, PlacementInputs, holding_object, link_source, placement_inputs, unlink_input,
+    unlink_inputs_at,
 };
 pub use masks::{
     Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
@@ -62,9 +63,9 @@ pub use modifiers::{
 };
 pub use pickable::{contents, may_feed, operands, sources};
 pub use places::{
-    NewPaint, PaintFamily, PaintPlace, PaintTargets, SharedInput, add_paints, family_len,
-    follow_swatch_at, free_colors_at, input_of, move_paints_at, mute_paints_at, paint_at,
-    paints_at, place_of, remove_paints_at, set_input_at,
+    NewPaint, PaintFamily, PaintPlace, PaintTargets, SharedInput, add_paints, edit_input_at,
+    family_len, follow_swatch_at, free_colors_at, input_of, move_paints_at, mute_paints_at,
+    paint_at, paints_at, place_of, remove_paints_at, set_input_at,
 };
 pub use setup::set_setup;
 pub use stacks::{

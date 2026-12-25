@@ -19,8 +19,8 @@ use koebi_ui::{
     WidgetId,
 };
 
-use super::group;
 use crate::editors::fields::Edits;
+use crate::editors::panels::group;
 use crate::editors::placement::Editing;
 
 /// The ids of the tab's parts, under their panel's.

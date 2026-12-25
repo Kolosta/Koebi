@@ -19,11 +19,11 @@ use koebi_ui::{
     BarMapping, Button, Checkbox, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId,
 };
 
-use super::group;
 use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::fields::Edits;
 use crate::editors::inputs::link;
 use crate::editors::lengths::Lengths;
+use crate::editors::panels::group;
 use crate::editors::placement::{self, Editing};
 use crate::operations::object::origin::APPLY_SCALE;
 

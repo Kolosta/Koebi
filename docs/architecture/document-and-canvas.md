@@ -39,7 +39,9 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
   read there is one value or mixed; setting it, removing, muting or moving at a place edits
   every selected path object holding a paint of the active one's kind there, and adding gives
   every selected path object a paint, each in one step. A color they all follow one swatch for
-  recolors the swatch; otherwise each takes the value as its own.
+  recolors the swatch; otherwise each takes the value as its own, and a vector's part edited
+  keeps each paint's other part (`ops::edit_input_at`). Only a color input follows a swatch: a
+  number a Swatch node drives (by its luminance) is driven like any other link.
 - **A modal gesture is a live transaction** (ADR 0032): the document is in its intermediate
   state, so every editor shows the gesture. The selection shows in every editor; the previews
   of an action in progress (guides, axis lines, pivot) only in the editor it runs from.

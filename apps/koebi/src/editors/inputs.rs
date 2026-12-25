@@ -1,20 +1,24 @@
 //! The fields of a node's inputs, as a panel lays them out ([`Field`]): what a Properties
-//! editor shows of a paint. Each field shows its input as the graph decides it
-//! ([`transforms::input_value`]): an input a valid link drives ([`transforms::is_driven`])
-//! shows the link's value, dimmed with its label, and is not edited; a row below says where
-//! the value comes from and unlinks it ([`link`]). A link from what only evaluation computes (a
-//! math node, a node group's output) has no value here: the field then shows the input's own,
-//! dimmed.
+//! editor shows of a paint, and a Fill or Stroke editor of the paints at one place across the
+//! selection ([`Target`]). Each field shows its input as the graph decides it
+//! ([`koebi_doc::transforms::input_value`]): an input a valid link drives
+//! ([`koebi_doc::transforms::is_driven`]) shows the link's value, dimmed with its label, and is
+//! not edited; a row below says where the value comes from and unlinks it ([`link`]). A link
+//! from what only evaluation computes (a math node, a node group's output) has no value here:
+//! the field then shows the input's own, dimmed.
 //!
 //! - **By type and quantity:** a color in a color field and its picker; a number in a number
 //!   field, a length in the document's unit, an angle in degrees, a share on a bar from 0 to 1;
 //!   a whole number; a vector in two fields; a transform in its location, rotation and scale
 //!   (a skew it holds kept); a switch in a checkbox across the panel; a choice in a dropdown of
-//!   its names ([`super::choices`]).
+//!   its names ([`super::choices`]). Across the selection, a value the paints differ in shows
+//!   mixed, and a change goes to every paint ([`target`]).
 //! - **Undo:** a drag, or the picker's changes, is one gesture kept as one step; a typed value,
 //!   a switch or a choice, one step. The step is named as the field.
 //! - **What shows:** a field may show only while other inputs hold given choices
-//!   ([`Field::when`], [`Field::unless`]); the rows below close up. Its lengths may count the
+//!   ([`Field::when`], [`Field::unless`]); the rows below close up. Across the selection, the
+//!   lead's choices decide; a length is not edited while the paints differ in the choice its
+//!   unit follows ([`Field::pixels_when`]): one number would mean two lengths. Its lengths may count the
 //!   view's pixels while another input holds a choice ([`Field::pixels_when`]). A field reads
 //!   the choices of the fields above it, as they settled this frame. The labels' column fits
 //!   the widest label of the layout, shown or not, so that it stays put as fields show.
@@ -24,25 +28,23 @@
 //!   any gesture.
 
 use koebi_core::Rect;
-use koebi_core::expr::{DEGREE, PIXEL};
-use koebi_doc::{
-    EnumKind, KindRef, NodeId, NodeKind, Quantity, SocketRef, SocketType, Value, ops, transforms,
-};
+use koebi_core::expr::PIXEL;
+use koebi_doc::{Document, KindRef, NodeId, NodeKind, SocketRef, SocketType, Value};
 use koebi_geom::Vector;
 use koebi_i18n::{tr, trc};
-use koebi_ui::{
-    BarMapping, Checkbox, ColorFieldState, Dropdown, MenuItem, MenuState, NumberField,
-    PropertyGroup, Ui, WidgetId,
-};
+use koebi_ui::{Checkbox, ColorFieldState, MenuState, NumberField, PropertyGroup, Ui, WidgetId};
 
-use super::choices;
 use super::fields::Edits;
 use super::lengths::Lengths;
 use super::placement::Editing;
 
 mod color;
 pub(crate) mod link;
+mod scalar;
+mod target;
 mod transform;
+
+pub(crate) use target::{Across, Target};
 
 /// The most fields a panel lays out.
 pub(crate) const MAX_FIELDS: usize = 24;
@@ -223,25 +225,17 @@ pub(crate) struct Place<'a, 'g> {
     pub(crate) lengths: Lengths,
 }
 
-/// The value of input `input` of `node`, as the graph decides it, and whether a valid link
-/// drives it.
-fn read(editing: &Editing<'_>, node: NodeId, input: usize) -> (Option<Value>, bool) {
-    let graph = editing.session.document().graph();
-    let socket = SocketRef::new(node, input);
-    let is_driven = transforms::is_driven(graph, socket);
-    let value = transforms::input_value(graph, socket).or_else(|| {
-        // A link from what only evaluation computes: the input's own value.
-        graph
-            .node(node)
-            .and_then(|current| current.input(input))
-            .cloned()
-    });
-    (value, is_driven)
+/// The value input `input` of `node` shows, as the graph decides it.
+fn read(editing: &Editing<'_>, node: NodeId, input: usize) -> Option<Value> {
+    let document = editing.session.document();
+    Target::Node(node)
+        .read(document, input)
+        .map(|shared| shared.value)
 }
 
 /// Whether condition `when` holds for `node`.
 fn holds(editing: &Editing<'_>, node: NodeId, when: When) -> bool {
-    let held = match read(editing, node, when.input).0 {
+    let held = match read(editing, node, when.input) {
         Some(Value::Enum(_, variant)) => Some(variant),
         _ => None,
     };
@@ -294,14 +288,15 @@ pub(crate) fn widest_label(ui: &mut Ui<'_>, kind: &NodeKind, fields: &[Field]) -
         .fold(0.0, f32::max)
 }
 
-/// Shows the fields `fields` of `node`, a node of a static kind, in `place`'s rows, editing it
-/// through `editing`, their menus and pickers kept in `states`.
+/// Shows the fields `fields` of `target`'s node, a node of a static kind, in `place`'s rows,
+/// editing its nodes through `editing`, their menus and pickers kept in `states`. The fields
+/// show for the choices the node shown holds.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     place: Place<'_, '_>,
     editing: &mut Editing<'_>,
     states: &mut States,
-    (node, fields): (NodeId, &[Field]),
+    (target, fields): (Target<'_>, &[Field]),
 ) {
     let Place {
         id,
@@ -309,6 +304,7 @@ pub(crate) fn show(
         window,
         lengths: document_lengths,
     } = place;
+    let node = target.node();
     let kind = match editing
         .session
         .document()
@@ -337,114 +333,101 @@ pub(crate) fn show(
         if field.is_group_start {
             rows.start_group();
         }
-        let (value, mut is_driven) = read(editing, node, field.input);
-        // A swatch it follows drives it, which its field edits.
-        let followed = color_slot
-            .and_then(|_| ops::followed_swatch(editing.session.document(), node, field.input));
-        is_driven &= followed.is_none();
-        // A driven input's label is dimmed with its field.
-        rows.set_enabled(!is_driven);
+        let Some(shared) = target.read(editing.session.document(), field.input) else {
+            continue;
+        };
+        // A swatch the colors follow drives them, which their field edits.
+        let is_driven = shared.is_driven;
+        // Lengths the paints count in different units take no one number.
+        let is_unit_mixed = field.pixels.is_some_and(|when| {
+            let document = editing.session.document();
+            (target.read(document, when.input)).is_some_and(|units| units.is_mixed)
+        });
+        let is_fixed = is_driven || is_unit_mixed;
+        // A field not edited is dimmed with its label.
+        rows.set_enabled(!is_fixed);
         let lengths = lengths_of(editing, node, field, document_lengths);
         let key = id.with(field.input as u64);
         let shown = Shown {
             key,
-            node,
+            target,
             field,
-            is_driven,
+            is_fixed,
+            is_mixed: shared.is_mixed,
         };
         let picker = color_slot.and_then(|slot| states.colors.get_mut(slot));
-        match (decl.ty, value, picker) {
-            (SocketType::Color, Some(Value::Color(color)), Some(state)) => {
+        match (decl.ty, shared.value, picker) {
+            (SocketType::Color, Value::Color(color), Some(state)) => {
                 let at = rows.row(ui, field.text());
-                let kept = (color, followed, state, &mut states.palette);
+                let kept = (color, shared.followed, state, &mut states.palette);
                 color::field(ui, (at, window), editing, shown, kept);
             }
-            (SocketType::Float, Some(Value::Float(number)), _) => {
+            (SocketType::Float, Value::Float(number), _) => {
                 let at = rows.row(ui, field.text());
-                number_field(ui, (at, decl.quantity, lengths), editing, shown, number);
+                scalar::number_field(ui, (at, decl.quantity, lengths), editing, shown, number);
             }
-            (SocketType::Int, Some(Value::Int(number)), _) => {
+            (SocketType::Int, Value::Int(number), _) => {
                 let at = rows.row(ui, field.text());
-                let mut value = number;
-                let enabled = editing.session.may_edit(editing.owner) && !is_driven;
-                let mut built = NumberField::new(key, &mut value).enabled(enabled);
-                if let Some(min) = field.min {
-                    // A whole minimum, as its field counts.
-                    #[allow(clippy::cast_possible_truncation, reason = "a small whole bound")]
-                    let min = min as i64;
-                    built = built.min(min);
-                }
-                let response = built.show(ui, at);
-                editing.edits.answer(
-                    editing.session,
-                    editing.owner,
-                    key,
-                    field.label,
-                    response,
-                    |document| ops::set_property(document, node, field.input, Value::Int(value)),
-                );
+                whole_field(ui, at, editing, shown, number);
             }
-            (SocketType::Vector, Some(Value::Vector(vector)), _) => {
+            (SocketType::Vector, Value::Vector(vector), _) => {
                 let rects = rows.vector(ui, field.text(), ["X", "Y"]);
                 for (axis, rect) in rects.into_iter().enumerate() {
-                    let component = if axis == 0 { vector.x } else { vector.y };
+                    let part = move |value: &Value| match value {
+                        Value::Vector(vector) if axis == 0 => Some(vector.x),
+                        Value::Vector(vector) => Some(vector.y),
+                        _ => None,
+                    };
+                    let document = editing.session.document();
                     let shown = Shown {
                         key: key.with(axis as u64),
+                        is_mixed: target.is_part_mixed(document, field.input, part),
                         ..shown
                     };
-                    let rebuilt = move |value: f64| {
-                        if axis == 0 {
-                            Vector::new(value, vector.y)
-                        } else {
-                            Vector::new(vector.x, value)
+                    let component = if axis == 0 { vector.x } else { vector.y };
+                    // Each node's other part kept.
+                    let rebuilt = move |number: f64, current: &Value| match current {
+                        Value::Vector(vector) if axis == 0 => {
+                            Some(Value::Vector(Vector::new(number, vector.y)))
                         }
+                        Value::Vector(vector) => Some(Value::Vector(Vector::new(vector.x, number))),
+                        _ => None,
                     };
-                    number_part(
-                        ui,
-                        (rect, decl.quantity, lengths),
-                        editing,
-                        shown,
-                        (component, |value| Value::Vector(rebuilt(value))),
-                    );
+                    let measured = (rect, decl.quantity, lengths);
+                    scalar::number_part(ui, measured, editing, shown, (component, rebuilt));
                 }
             }
-            (SocketType::Transform, Some(Value::Transform(affine)), _) => {
+            (SocketType::Transform, Value::Transform(affine), _) => {
                 let kept = (slot, &mut states.transform);
                 transform::fields(ui, (rows, lengths), editing, shown, (affine, kept));
             }
-            (SocketType::Bool, Some(Value::Bool(on)), _) => {
+            (SocketType::Bool, Value::Bool(on), _) => {
                 let mut checked = on;
                 let idle = editing.session.owner().is_none();
-                Checkbox::new(key, &mut checked)
+                let changed = Checkbox::new(key, &mut checked)
                     .label(field.text())
-                    .enabled(idle && !is_driven)
-                    .show(ui, rows.wide_row());
-                if checked != on {
+                    .mixed(shown.is_mixed)
+                    .enabled(idle && !is_fixed)
+                    .show(ui, rows.wide_row())
+                    .changed;
+                if changed {
                     Edits::once(editing.session, field.label, |document| {
-                        ops::set_property(document, node, field.input, Value::Bool(checked))
+                        target.set(document, field.input, Value::Bool(checked))
                     });
                 }
             }
-            (SocketType::Enum(enumeration), Some(Value::Enum(_, variant)), _) => {
+            (SocketType::Enum(enumeration), Value::Enum(_, variant), _) => {
                 let at = rows.row(ui, field.text());
                 let menu = &mut states.menus[slot];
-                let chosen = dropdown(
-                    ui,
-                    (key, at, window),
-                    editing,
-                    menu,
-                    (enumeration, variant, is_driven),
-                );
+                let at = (key, at, window);
+                let chosen =
+                    scalar::dropdown(ui, at, editing, menu, (enumeration, variant, &shown));
                 if let Some(chosen) = chosen
-                    && chosen != variant
+                    && (chosen != variant || shown.is_mixed)
                 {
                     Edits::once(editing.session, field.label, |document| {
-                        ops::set_property(
-                            document,
-                            node,
-                            field.input,
-                            Value::Enum(enumeration, chosen),
-                        )
+                        let value = Value::Enum(enumeration, chosen);
+                        target.set(document, field.input, value)
                     });
                 }
             }
@@ -454,101 +437,54 @@ pub(crate) fn show(
         }
         if is_driven {
             rows.set_enabled(true);
-            link::source_row(ui, rows, editing, (key, SocketRef::new(node, field.input)));
+            let input = (key, SocketRef::new(node, field.input));
+            let unlink = |document: &mut Document| target.unlink(document, field.input);
+            link::source_row_with(ui, rows, editing, input, unlink);
         }
     }
     rows.set_enabled(true);
 }
 
-/// What a number field edits: its id, its node and field, and whether a link drives it.
-#[derive(Clone, Copy, Debug)]
-struct Shown<'f> {
-    key: WidgetId,
-    node: NodeId,
-    field: &'f Field,
-    is_driven: bool,
-}
-
-/// The number field of a number input in `rect`, holding `number` (in the input's own units),
-/// shown as its `quantity` reads.
-fn number_field(
+/// The field of a whole number input in `at`, holding `number`, never under its field's least.
+fn whole_field(
     ui: &mut Ui<'_>,
-    measured: (Rect, Quantity, Lengths),
+    at: Rect,
     editing: &mut Editing<'_>,
     shown: Shown<'_>,
-    number: f64,
+    number: i64,
 ) {
-    number_part(ui, measured, editing, shown, (number, Value::Float));
-}
-
-/// The number field of `number` (in the input's own units) in `rect`, shown as `quantity`
-/// reads; `value` makes the input's value from the number set.
-fn number_part(
-    ui: &mut Ui<'_>,
-    (rect, quantity, lengths): (Rect, Quantity, Lengths),
-    editing: &mut Editing<'_>,
-    shown: Shown<'_>,
-    (number, value): (f64, impl FnOnce(f64) -> Value),
-) {
-    // How many of the input's units one of the field's is.
-    let per = match quantity {
-        Quantity::Length => lengths.per_unit,
-        Quantity::Angle => 1.0_f64.to_radians(),
-        _ => 1.0,
-    };
-    let mut shown_value = number / per;
-    let enabled = editing.session.may_edit(editing.owner) && !shown.is_driven;
-    let built = NumberField::new(shown.key, &mut shown_value).enabled(enabled);
-    let built = match quantity {
-        Quantity::Length => built.unit(lengths.unit).decimals(lengths.decimals),
-        Quantity::Angle => built.unit(&DEGREE).decimals(2),
-        Quantity::Percent => built.range(0.0, 1.0).bar(BarMapping::Linear).decimals(3),
-        Quantity::Scalar => built.decimals(3),
-    };
-    let built = match shown.field.min {
-        Some(min) => built.min(min / per),
-        None => built,
-    };
-    let response = built.show(ui, rect);
-    let set = value(shown_value * per);
-    let (node, input) = (shown.node, shown.field.input);
+    let mut value = number;
+    let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
+    let mut built = NumberField::new(shown.key, &mut value)
+        .enabled(enabled)
+        .mixed(shown.is_mixed);
+    if let Some(min) = shown.field.min {
+        // A whole minimum, as its field counts.
+        #[allow(clippy::cast_possible_truncation, reason = "a small whole bound")]
+        let min = min as i64;
+        built = built.min(min);
+    }
+    let response = built.show(ui, at);
+    let (target, input) = (shown.target, shown.field.input);
     editing.edits.answer(
         editing.session,
         editing.owner,
         shown.key,
         shown.field.label,
         response,
-        |document| ops::set_property(document, node, input, set),
+        |document| target.set(document, input, Value::Int(value)),
     );
 }
 
-/// The dropdown of an input holding the choice `variant` of `enumeration` in `rect`, its menu
-/// kept in `menu`: the choice made, if any.
-fn dropdown(
-    ui: &mut Ui<'_>,
-    (key, rect, window): (WidgetId, Rect, Rect),
-    editing: &Editing<'_>,
-    menu: &mut MenuState,
-    (enumeration, variant, is_driven): (EnumKind, u32, bool),
-) -> Option<u32> {
-    let (context, listed) = choices::of(enumeration);
-    let items: [MenuItem<'_>; choices::MAX] = core::array::from_fn(|at| {
-        listed
-            .get(at)
-            .map_or(MenuItem::action(""), |&(index, name)| {
-                MenuItem::action(trc(context, name)).selected(index == variant)
-            })
-    });
-    let label = listed
-        .iter()
-        .find(|(index, _)| *index == variant)
-        .map_or("", |(_, name)| trc(context, name));
-    let idle = editing.session.owner().is_none();
-    let choice = Dropdown::new(key, menu, &items[..listed.len().min(choices::MAX)])
-        .label(label)
-        .enabled(idle && !is_driven)
-        .show(ui, rect, window)?;
-    listed.get(choice.index()).map(|(index, _)| *index)
+/// What a field edits: its id, its target and field, whether it is not edited (a link drives
+/// it, or its nodes count its lengths in different units) and whether its nodes differ in it.
+#[derive(Clone, Copy, Debug)]
+struct Shown<'f> {
+    key: WidgetId,
+    target: Target<'f>,
+    field: &'f Field,
+    is_fixed: bool,
+    is_mixed: bool,
 }
 
 #[cfg(test)]
@@ -587,13 +523,11 @@ mod tests {
         };
         let input = fill::OPACITY.index();
         // What the field shows, and whether it is dimmed and left as it is.
-        assert_eq!(
-            read(&editing, driven, input),
-            (Some(Value::Float(0.5)), true)
-        );
-        assert_eq!(
-            read(&editing, ignored, input),
-            (Some(Value::Float(1.0)), false)
-        );
+        let shown = |paint| {
+            let shared = Target::Node(paint).read(editing.session.document(), input);
+            shared.map(|shared| (shared.value, shared.is_driven))
+        };
+        assert_eq!(shown(driven), Some((Value::Float(0.5), true)));
+        assert_eq!(shown(ignored), Some((Value::Float(1.0), false)));
     }
 }

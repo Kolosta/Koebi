@@ -37,14 +37,13 @@ mod modifiers;
 mod object;
 mod paint;
 mod picker;
-mod settings;
 mod tabs;
 
 pub(crate) use tabs::Tab;
 
 use header::{Name, header};
 
-use koebi_core::{Rect, Vec2};
+use koebi_core::Rect;
 use koebi_design::DesignSystem;
 use koebi_doc::session::Owner;
 use koebi_doc::{NodeId, Session, ops, transforms};
@@ -52,14 +51,15 @@ use koebi_i18n::tr;
 use koebi_icons::IconId;
 use koebi_tokens::component;
 use koebi_ui::{
-    BarLayout, CollapsiblePanel, CollapsiblePanelState, ListItem, MenuState, PropertyGroup,
-    ScrollAxes, ScrollState, Ui, WidgetId,
+    BarLayout, CollapsiblePanel, CollapsiblePanelState, ListItem, MenuState, Ui, WidgetId,
 };
 use koebi_workspace::EditorId;
 
 use super::fields::Edits;
 use super::inputs;
 use super::objects::ObjectKind;
+use super::paint::rail;
+use super::panels::Column;
 use super::picking::Picking;
 use super::placement::Editing;
 use crate::canvas::Previews;
@@ -217,16 +217,15 @@ impl Default for Saved {
     }
 }
 
-/// One Properties editor's own state: its tab, its panels' folds, each tab's scroll position
-/// and the height of its content on the last frame, its rails, its menus, its fields' gesture
-/// and its name's text.
+/// One Properties editor's own state: its tab, its panels' folds, each tab's column (its scroll
+/// position and the height of its content on the last frame), its rails, its menus, its fields'
+/// gesture and its name's text.
 #[derive(Clone, Debug)]
 pub(crate) struct View {
     tab: Tab,
     panels: [CollapsiblePanelState; Panel::COUNT],
-    scrolls: [ScrollState; Tab::COUNT],
-    heights: [f32; Tab::COUNT],
-    rails: paint::Rails,
+    columns: [Column; Tab::COUNT],
+    rails: rail::Rails,
     modifiers: modifiers::Modifiers,
     fields: [inputs::States; 2],
     spline: MenuState,
@@ -244,9 +243,8 @@ impl Default for View {
         let mut view = Self {
             tab: Tab::Object,
             panels: [CollapsiblePanelState::new(true); Panel::COUNT],
-            scrolls: [ScrollState::new(); Tab::COUNT],
-            heights: [0.0; Tab::COUNT],
-            rails: paint::Rails::default(),
+            columns: [Column::default(); Tab::COUNT],
+            rails: rail::Rails::default(),
             modifiers: modifiers::Modifiers::default(),
             fields: Default::default(),
             spline: MenuState::new(),
@@ -279,57 +277,6 @@ impl View {
     #[cfg(test)]
     fn fold(&mut self, panel: Panel) {
         self.panels[panel.index()] = CollapsiblePanelState::new(false);
-    }
-}
-
-/// `rect` inset by the panels' padding on both sides: where a panel's rows lie.
-fn inset(ui: &Ui<'_>, rect: Rect) -> Rect {
-    let padding = ui.styles().panel.padding;
-    Rect::from_min_max(
-        Vec2::new(rect.min.x + padding, rect.min.y),
-        Vec2::new((rect.max.x - padding).max(rect.min.x + padding), rect.max.y),
-    )
-}
-
-/// The rows of a property group inset by the panels' padding in `rect`.
-fn group<'a>(ui: &Ui<'a>, rect: Rect) -> PropertyGroup<'a> {
-    PropertyGroup::new(ui, inset(ui, rect))
-}
-
-/// The height a panel lays its content out in: the content measures what it uses.
-const UNBOUNDED: f32 = 1.0e6;
-
-/// Panels stacked down a column, `gap` apart.
-struct Stack {
-    left: f32,
-    right: f32,
-    y: f32,
-    gap: f32,
-}
-
-impl Stack {
-    /// The rect of a block `height` high below the previous one, which it takes.
-    fn take(&mut self, height: f32) -> Rect {
-        let rect = Rect::from_min_max(
-            Vec2::new(self.left, self.y),
-            Vec2::new(self.right, self.y + height),
-        );
-        self.y += height + self.gap;
-        rect
-    }
-
-    /// Shows `panel` below the previous one, `add` drawing its content.
-    fn panel(
-        &mut self,
-        ui: &mut Ui<'_>,
-        panel: CollapsiblePanel<'_>,
-        add: impl FnOnce(&mut Ui<'_>, Rect) -> f32,
-    ) {
-        let at = Rect::from_min_max(
-            Vec2::new(self.left, self.y),
-            Vec2::new(self.right, self.y + UNBOUNDED),
-        );
-        self.y += panel.show(ui, at, add).height + self.gap;
     }
 }
 
@@ -403,16 +350,13 @@ pub(crate) fn show(
             return None;
         }
     };
-    let at = tab.index();
-    let content = Vec2::new(rect.width(), view.heights[at]);
-    let mut scroll = view.scrolls[at];
     let mut chosen = None;
     let document = session.document();
     let has_path = active.is_some_and(|(object, _)| {
         ops::path_of(document, object).is_some_and(|path| !path.subpaths.is_empty())
     });
     let has_source = active.is_some_and(|(object, _)| ops::source_of(document, object).is_some());
-    let style = paint::Style::resolve(design);
+    let style = rail::Style::resolve(design);
     let View {
         panels:
             [
@@ -428,6 +372,7 @@ pub(crate) fn show(
                 units,
                 color,
             ],
+        columns,
         rails,
         modifiers,
         fields,
@@ -444,132 +389,110 @@ pub(crate) fn show(
         owner,
         edits,
     };
-    let height = ui.scroll_area(
-        id.with(ids::SCROLL),
-        rect,
-        &mut scroll,
-        content,
-        ScrollAxes::Vertical,
-        |ui, area| {
-            let top = area.origin.y;
-            let mut stack = Stack {
-                left: area.origin.x + margin,
-                right: area.viewport.max.x - margin,
-                y: top + margin,
-                gap: ui.styles().collapsible_panel.gap,
-            };
-            // The active object's name, over its tabs.
-            if let Some((object, _)) = active.filter(|_| tab != Tab::Document) {
-                let row = ui.styles().property_group.row_height;
-                let at = stack.take(row);
-                header(ui, id.with(ids::NAME), at, &mut editing, name, object);
+    columns[tab.index()].show(ui, (id.with(ids::SCROLL), rect, margin), |ui, stack| {
+        // The active object's name, over its tabs.
+        if let Some((object, _)) = active.filter(|_| tab != Tab::Document) {
+            let row = ui.styles().property_group.row_height;
+            let at = stack.take(row);
+            header(ui, id.with(ids::NAME), at, &mut editing, name, object);
+        }
+        match (tab, active) {
+            (Tab::Document, _) => {
+                let title = tr("Units");
+                stack.panel(
+                    ui,
+                    CollapsiblePanel::new(id.with(ids::UNITS), units, title),
+                    |ui, rect| {
+                        let at = (id.with(ids::UNITS), rect, window);
+                        document::units(ui, at, &mut editing, unit_menu)
+                    },
+                );
+                let title = tr("Color");
+                stack.panel(
+                    ui,
+                    CollapsiblePanel::new(id.with(ids::COLOR), color, title),
+                    |ui, rect| {
+                        let at = (id.with(ids::COLOR), rect, window);
+                        document::color(ui, at, &mut editing, print_menu)
+                    },
+                );
             }
-            match (tab, active) {
-                (Tab::Document, _) => {
-                    let title = tr("Units");
+            (_, None) => {}
+            (Tab::Object, Some(active)) => {
+                stack.panel(
+                    ui,
+                    CollapsiblePanel::new(id.with(ids::TRANSFORM), transform, tr("Transform")),
+                    |ui, rect| {
+                        let id = id.with(ids::TRANSFORM);
+                        let (height, asked) =
+                            object::transform(ui, (id, rect), &mut editing, active);
+                        chosen = asked;
+                        height
+                    },
+                );
+                if has_path {
                     stack.panel(
                         ui,
-                        CollapsiblePanel::new(id.with(ids::UNITS), units, title),
+                        CollapsiblePanel::new(id.with(ids::CURVE), curve, tr("Curve")),
                         |ui, rect| {
-                            let at = (id.with(ids::UNITS), rect, window);
-                            document::units(ui, at, &mut editing, unit_menu)
-                        },
-                    );
-                    let title = tr("Color");
-                    stack.panel(
-                        ui,
-                        CollapsiblePanel::new(id.with(ids::COLOR), color, title),
-                        |ui, rect| {
-                            let at = (id.with(ids::COLOR), rect, window);
-                            document::color(ui, at, &mut editing, print_menu)
+                            let at = (id.with(ids::CURVE), rect, window);
+                            curve::curve(ui, at, &mut editing, spline, active.0)
                         },
                     );
                 }
-                (_, None) => {}
-                (Tab::Object, Some(active)) => {
+                if has_source {
                     stack.panel(
                         ui,
-                        CollapsiblePanel::new(id.with(ids::TRANSFORM), transform, tr("Transform")),
+                        CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
                         |ui, rect| {
-                            let id = id.with(ids::TRANSFORM);
-                            let (height, asked) =
-                                object::transform(ui, (id, rect), &mut editing, active);
-                            chosen = asked;
-                            height
-                        },
-                    );
-                    if has_path {
-                        stack.panel(
-                            ui,
-                            CollapsiblePanel::new(id.with(ids::CURVE), curve, tr("Curve")),
-                            |ui, rect| {
-                                let at = (id.with(ids::CURVE), rect, window);
-                                curve::curve(ui, at, &mut editing, spline, active.0)
-                            },
-                        );
-                    }
-                    if has_source {
-                        stack.panel(
-                            ui,
-                            CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
-                            |ui, rect| {
-                                let at = (id.with(ids::INSTANCE), rect, window);
-                                instance::instance(
-                                    ui,
-                                    at,
-                                    &mut editing,
-                                    (source, &mut *picking),
-                                    active.0,
-                                )
-                            },
-                        );
-                    }
-                    let title = tr("Compositing");
-                    stack.panel(
-                        ui,
-                        CollapsiblePanel::new(id.with(ids::COMPOSITING), compositing, title),
-                        |ui, rect| {
-                            let at = (id.with(ids::COMPOSITING), rect, window);
-                            object::compositing(ui, at, &mut editing, blend, active.0)
+                            let at = (id.with(ids::INSTANCE), rect, window);
+                            instance::instance(
+                                ui,
+                                at,
+                                &mut editing,
+                                (source, &mut *picking),
+                                active.0,
+                            )
                         },
                     );
                 }
-                (Tab::Modifiers, Some(active)) => {
-                    let at = (
-                        id.with(ids::MODIFIERS),
-                        window,
-                        modifiers::Style::resolve(design),
-                    );
-                    modifiers.show(ui, at, &mut stack, &mut editing, (active.0, &mut *picking));
-                }
-                (Tab::Paint, Some(active)) => {
-                    let [fill_fields, stroke_fields] = fields;
-                    let tab = paint::Panels {
-                        kept: [
-                            (fills, Some((fill, fill_fields))),
-                            (strokes, Some((stroke, stroke_fields))),
-                            (order, None),
-                        ],
-                        rails,
-                        drawn: paint::Drawn {
-                            style,
-                            items,
-                            previews,
-                        },
-                    };
-                    tab.show(ui, (id, window), &mut stack, &mut editing, active.0);
-                }
+                let title = tr("Compositing");
+                stack.panel(
+                    ui,
+                    CollapsiblePanel::new(id.with(ids::COMPOSITING), compositing, title),
+                    |ui, rect| {
+                        let at = (id.with(ids::COMPOSITING), rect, window);
+                        object::compositing(ui, at, &mut editing, blend, active.0)
+                    },
+                );
             }
-            // The same margin below the last panel as above the first.
-            stack.y - stack.gap + margin - top
-        },
-    );
-    view.scrolls[at] = scroll;
-    if (height - view.heights[at]).abs() > 0.01 {
-        // The scroll area took the last frame's height: the next frame scrolls the new one.
-        ui.request_redraw_at(ui.input().time());
-    }
-    view.heights[at] = height;
+            (Tab::Modifiers, Some(active)) => {
+                let at = (
+                    id.with(ids::MODIFIERS),
+                    window,
+                    modifiers::Style::resolve(design),
+                );
+                modifiers.show(ui, at, stack, &mut editing, (active.0, &mut *picking));
+            }
+            (Tab::Paint, Some(active)) => {
+                let [fill_fields, stroke_fields] = fields;
+                let tab = paint::Panels {
+                    kept: [
+                        (fills, Some((fill, fill_fields))),
+                        (strokes, Some((stroke, stroke_fields))),
+                        (order, None),
+                    ],
+                    rails,
+                    drawn: rail::Drawn {
+                        style,
+                        items,
+                        previews,
+                    },
+                };
+                tab.show(ui, (id, window), stack, &mut editing, active.0);
+            }
+        }
+    });
     view.edits.end_frame(session, owner);
     chosen
 }

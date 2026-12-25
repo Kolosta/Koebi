@@ -1,6 +1,6 @@
-//! The panels of the paints chosen in a Properties editor's Paint tab ([`super::paint`]): the
-//! chosen fill's below the Fills, the chosen stroke's below the Strokes, each titled by its kind
-//! and laid out for it ([`crate::editors::inputs`]).
+//! The panel of the paint chosen in a rail ([`super::rail`]), titled by its kind and laid out
+//! for it ([`crate::editors::inputs`]): of the active object's paint in a Properties editor, of
+//! the paints at its place across the selection in a Fill or Stroke editor.
 //!
 //! - **Fill:** its color and opacity, its fill rule and its blend mode onto the paints below.
 //! - **Pattern Fill:** its lattice (spacing, phase, rotation), its motif's rotation and scale,
@@ -18,9 +18,9 @@ use koebi_doc::{Document, NodeId};
 use koebi_i18n::{n_, nc_, tr};
 use koebi_ui::{CollapsiblePanel, CollapsiblePanelState, Ui, WidgetId};
 
-use super::{Stack, group};
 use crate::editors::inputs::{self, Field};
 use crate::editors::lengths::Lengths;
+use crate::editors::panels::{Stack, group};
 use crate::editors::placement::Editing;
 
 /// An instanced fill's layout on a grid: what a grid's fields show for.
@@ -139,17 +139,18 @@ const _: () = assert!(
         && STROKE.len() <= inputs::MAX_FIELDS
 );
 
-/// Shows the panel of paint `paint` down `stack`, under `id`, editing it through `editing`: its
-/// fold and its fields' menus and pickers are in `kept`. A node that is no paint has none.
-pub(super) fn panel(
+/// Shows the panel of the paint `target` shows down `stack`, under `id`, editing its paints
+/// through `editing`: its fold and its fields' menus and pickers are in `kept`. A node that is
+/// no paint has none.
+pub(crate) fn panel(
     ui: &mut Ui<'_>,
     (id, window): (WidgetId, Rect),
     stack: &mut Stack,
     editing: &mut Editing<'_>,
     (state, states): (&mut CollapsiblePanelState, &mut inputs::States),
-    paint: NodeId,
+    target: inputs::Target<'_>,
 ) {
-    let Some((title, fields)) = of(editing.session.document(), paint) else {
+    let Some((title, fields)) = of(editing.session.document(), target.node()) else {
         return;
     };
     stack.panel(
@@ -163,7 +164,7 @@ pub(super) fn panel(
                 window,
                 lengths: Lengths::of_document(editing.session.document()),
             };
-            inputs::show(ui, place, editing, states, (paint, fields));
+            inputs::show(ui, place, editing, states, (target, fields));
             rows.height()
         },
     );

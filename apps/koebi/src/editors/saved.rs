@@ -59,6 +59,8 @@ impl EditorKind {
             Self::Info => "info",
             Self::Timeline => "timeline",
             Self::Properties => "properties",
+            Self::Fill => "fill",
+            Self::Stroke => "stroke",
         }
     }
 

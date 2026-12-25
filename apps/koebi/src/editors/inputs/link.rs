@@ -12,13 +12,14 @@
 //!   a step of the history. A node no object holds has nothing to follow: its button is dimmed,
 //!   and its tooltip says so.
 //! - **Unlinking**, the square button at the row's end after the columns' gap, gives the input
-//!   the value it showed as its own, in one step ([`ops::unlink_input`]).
+//!   the value it showed as its own, in one step ([`ops::unlink_input`]); across the selection,
+//!   every paint's input a link drives at the place ([`ops::unlink_inputs_at`]).
 //! - While a gesture runs, both wait for it.
 
 use core::fmt::{self, Display, Write as _};
 
 use koebi_core::{Rect, Vec2};
-use koebi_doc::ops::{self, LinkSource};
+use koebi_doc::ops::{self, LinkSource, OpError};
 use koebi_doc::{Document, KindRef, Node, SocketRef};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{Align, Button, PropertyGroup, Ui, WidgetId};
@@ -54,6 +55,19 @@ pub(crate) fn source_row(
     editing: &mut Editing<'_>,
     (key, input): (WidgetId, SocketRef),
 ) {
+    let unlink = |document: &mut Document| ops::unlink_input(document, input.node, input.index);
+    source_row_with(ui, rows, editing, (key, input), unlink);
+}
+
+/// [`source_row`], whose button unlinks with `unlink`: the inputs of every paint edited with
+/// `input`'s node.
+pub(super) fn source_row_with<R>(
+    ui: &mut Ui<'_>,
+    rows: &mut PropertyGroup<'_>,
+    editing: &mut Editing<'_>,
+    (key, input): (WidgetId, SocketRef),
+    unlink: impl FnOnce(&mut Document) -> Result<R, OpError>,
+) {
     let document = editing.session.document();
     let Some(source) = ops::link_source(document, input) else {
         return;
@@ -84,17 +98,15 @@ pub(crate) fn source_row(
         // Refused while another editor's gesture holds the session, which the button waits for.
         let _ = editing.session.select(editing.owner, selection);
     }
-    let unlink = key.with(UNLINK_KEY);
-    let clicked = Button::new(unlink)
+    let button = key.with(UNLINK_KEY);
+    let clicked = Button::new(button)
         .icon(koebi_icons::actions::LINK_OFF)
         .enabled(is_idle)
         .show(ui, square)
         .clicked;
-    ui.tooltip(unlink, tr("Unlink, keeping the value"), square);
+    ui.tooltip(button, tr("Unlink, keeping the value"), square);
     if clicked {
-        Edits::once(editing.session, UNLINK, |document| {
-            ops::unlink_input(document, input.node, input.index)
-        });
+        Edits::once(editing.session, UNLINK, unlink);
     }
 }
 

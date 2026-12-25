@@ -18,11 +18,15 @@
 //! - **Setting** a color they all follow one swatch for recolors that swatch, as a Properties
 //!   editor does for one paint. Otherwise each paint takes the value as its own, freed from the
 //!   swatch it followed; an input another link drives keeps its link, as what shows is the
-//!   link's ([`set_input_at`]).
-//! - **Each edit is one step** for every object: setting an input, following a swatch
-//!   ([`follow_swatch_at`]) or freeing from it ([`free_colors_at`]), adding a paint on top
-//!   ([`add_paints`]), removing ([`remove_paints_at`]), muting ([`mute_paints_at`]) and moving
-//!   ([`move_paints_at`]) the paints at a place. An edit that changes nothing is no step.
+//!   link's ([`set_input_at`]). A vector's part set keeps each paint's other part
+//!   ([`edit_input_at`]).
+//! - **Moving** takes a paint by its row: the family's paints listed once each, at their top
+//!   place, top first, as a rail shows them ([`move_paints_at`]).
+//! - **Each edit is one step** for every object: setting an input, editing it per paint,
+//!   following a swatch ([`follow_swatch_at`]) or freeing from it ([`free_colors_at`]), adding
+//!   a paint on top ([`add_paints`]), removing ([`remove_paints_at`]), muting
+//!   ([`mute_paints_at`]) and moving the paints at a place, and unlinking their inputs
+//!   ([`super::unlink_inputs_at`]). An edit that changes nothing is no step.
 
 use super::{
     Document, Edit, OpError, add, check_path_object, follow_swatch, followed_swatch, free_color,
@@ -305,18 +309,60 @@ pub fn set_input_at(
             set_swatch_color(doc, id, *color)?;
             return Ok(found.len());
         }
-        let mut set = 0;
-        for &(_, paint) in &found {
-            if followed_swatch(doc, paint, index).is_some() {
-                free_color(doc, paint, index)?;
-            } else if transforms::is_driven(doc.graph(), SocketRef::new(paint, index)) {
-                continue;
-            }
-            set_input(doc, paint, index, value.clone())?;
-            set += 1;
-        }
-        Ok(set)
+        edit_found(doc, &found, index, |_| Some(value.clone()))
     })
+}
+
+/// Sets input `index` of each paint at `place` in `targets` to what `edit` makes of the value
+/// it shows, as one step: a vector's part edited keeps each paint's other part. A paint
+/// following a swatch is freed from it first; an input another link drives keeps its link, and
+/// one `edit` makes nothing of stays as it is. Returns how many paints took a value, a paint
+/// two objects share counting for each.
+///
+/// # Errors
+///
+/// When the lead does not exist ([`OpError::NoNode`]), is no path object or holds no paint
+/// there ([`OpError::WrongKind`]), a value made is not of the input's type, or an edit fails;
+/// nothing changes then.
+pub fn edit_input_at(
+    doc: &mut Document,
+    targets: &PaintTargets<'_>,
+    place: PaintPlace,
+    index: usize,
+    edit: impl Fn(&Value) -> Option<Value>,
+) -> Result<usize, OpError> {
+    let found = peers(doc, targets, place)?;
+    transaction(doc, "Set property", |doc| {
+        edit_found(doc, &found, index, edit)
+    })
+}
+
+/// Sets input `index` of each paint of `found` to what `edit` makes of the value it shows, as
+/// [`edit_input_at`] does, within the caller's step.
+fn edit_found(
+    doc: &mut Document,
+    found: &[(NodeId, NodeId)],
+    index: usize,
+    edit: impl Fn(&Value) -> Option<Value>,
+) -> Result<usize, OpError> {
+    let mut set = 0;
+    for &(_, paint) in found {
+        let is_followed = followed_swatch(doc, paint, index).is_some();
+        if !is_followed && transforms::is_driven(doc.graph(), SocketRef::new(paint, index)) {
+            continue;
+        }
+        // The paints at a place are of one kind: an input the first lacks, they all lack.
+        let current = shown(doc, paint, index).ok_or(OpError::WrongKind(paint))?;
+        let Some(value) = edit(&current) else {
+            continue;
+        };
+        if is_followed {
+            free_color(doc, paint, index)?;
+        }
+        set_input(doc, paint, index, value)?;
+        set += 1;
+    }
+    Ok(set)
 }
 
 /// Makes color input `index` of the paints at `place` in `targets` follow swatch `id`, as one
@@ -470,10 +516,11 @@ pub fn mute_paints_at(
     })
 }
 
-/// Moves the paints at `place` in `targets` to rank `rank` of their family, as one step: the
-/// family's paints take its places among all of the object's paints in their new order, the
-/// other family keeping its places. An object holding fewer paints of the family moves its own
-/// to the bottom of them. Returns how many moved.
+/// Moves the paints at `place` in `targets` to row `row` of their family, as one step: the
+/// family's paints listed once each, at their top place, top first, as a rail shows them. The
+/// rows take the top places in their new order, a paint's lower places and the other family
+/// keeping theirs. An object holding fewer rows moves its own to the bottom of them. Returns
+/// how many moved.
 ///
 /// # Errors
 ///
@@ -483,13 +530,13 @@ pub fn move_paints_at(
     doc: &mut Document,
     targets: &PaintTargets<'_>,
     place: PaintPlace,
-    rank: usize,
+    row: usize,
 ) -> Result<usize, OpError> {
     let found = peers(doc, targets, place)?;
     transaction(doc, "Move paint", |doc| {
         let mut moved = 0;
         for &(object, paint) in &found {
-            if let Some(order) = moved_order(doc, object, (paint, place), rank) {
+            if let Some(order) = moved_order(doc, object, (paint, place), row) {
                 order_paints(doc, object, &order)?;
                 moved += 1;
             }
@@ -498,34 +545,40 @@ pub fn move_paints_at(
     })
 }
 
-/// The order of `object`'s paints, bottom first, once `paint` at `place` goes to rank `rank` of
-/// its family: the family's paints in their new order in its places, the others in theirs.
-/// `None` when it stays, or is no longer at `place`.
+/// The order of `object`'s paints, bottom first, once `paint` at `place` goes to row `row` of
+/// its family ([`move_paints_at`]). `None` when it stays, or is no longer at `place`.
 fn moved_order(
     doc: &Document,
     object: NodeId,
     (paint, place): (NodeId, PaintPlace),
-    rank: usize,
+    row: usize,
 ) -> Option<Vec<NodeId>> {
-    let graph = doc.graph();
-    let slots: Vec<usize> = family_links(doc, object, place.family)
-        .map(|(position, _, _)| position)
-        .collect();
-    let last = slots.len().checked_sub(1)?;
-    // Bottom first, as the object's paints go.
-    let (from, to) = (last.checked_sub(place.rank)?, last - rank.min(last));
-    if from == to || paint_at(doc, object, place) != Some(paint) {
+    if paint_at(doc, object, place) != Some(paint) {
         return None;
     }
+    let graph = doc.graph();
     let socket = SocketRef::new(object, path_object::PAINTS.index());
     let mut order: Vec<NodeId> = (graph.links_into(socket).iter())
         .map(|&id| graph.link_of(id).map(|link| link.from.node))
         .collect::<Option<_>>()?;
-    let mut family: Vec<NodeId> = slots.iter().map(|&slot| order[slot]).collect();
-    let moving = family.remove(from);
-    family.insert(to, moving);
-    for (&slot, paint) in slots.iter().zip(family) {
-        order[slot] = paint;
+    // The rows, top first, each at its top place.
+    let mut rows: Vec<NodeId> = Vec::new();
+    let mut tops: Vec<usize> = Vec::new();
+    for (position, _, held) in family_links(doc, object, place.family).rev() {
+        if !rows.contains(&held) {
+            rows.push(held);
+            tops.push(position);
+        }
+    }
+    let from = rows.iter().position(|&held| held == paint)?;
+    let moving = rows.remove(from);
+    let to = row.min(rows.len());
+    if to == from {
+        return None;
+    }
+    rows.insert(to, moving);
+    for (&slot, held) in tops.iter().zip(rows) {
+        order[slot] = held;
     }
     Some(order)
 }

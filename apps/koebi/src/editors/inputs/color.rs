@@ -7,14 +7,16 @@
 //!   the row's columns, unlinks the input, which keeps the color as its own.
 //! - **Otherwise** the field edits the input's own color, and the palette marks no swatch:
 //!   picking one follows it. Another node driving the input dims the field.
+//! - **Across path objects** ([`super::Target::Across`]) the field shows mixed when the colors
+//!   differ; it marks and unlinks a swatch they all follow, and a change goes to every color.
 
 use koebi_core::{Color, LinearRgba, Rect};
-use koebi_doc::{NodeId, SwatchId, Swatches, ops};
+use koebi_doc::{SwatchId, Swatches, ops};
 use koebi_i18n::{fill, n_, tr};
 use koebi_ui::{Button, ColorField, ColorFieldState, ColorPalette, PaletteChoice, Ui, WidgetId};
 
-use super::Shown;
 use super::link::split;
+use super::{Shown, Target};
 use crate::editors::fields::Edits;
 use crate::editors::placement::Editing;
 
@@ -86,7 +88,7 @@ fn swatch_name(number: usize) -> String {
 
 /// The field of color input `shown`, which shows `color`, in `at`: its picker in `state`, opening
 /// inside `window` and offering the document's swatches (kept in `palette`); following swatch
-/// `followed`, the button unlinking it at the row's end.
+/// `followed` (every node edited following it), the button unlinking it at the row's end.
 pub(super) fn field(
     ui: &mut Ui<'_>,
     (at, window): (Rect, Rect),
@@ -94,9 +96,9 @@ pub(super) fn field(
     shown: Shown<'_>,
     (color, followed, state, palette): Kept<'_>,
 ) {
-    let (key, node, input) = (shown.key, shown.node, shown.field.input);
+    let (key, target, input) = (shown.key, shown.target, shown.field.input);
     palette.sync(editing.session.document().swatches());
-    let enabled = editing.session.may_edit(editing.owner) && !shown.is_driven;
+    let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
     let (field_at, unlink_at) = match followed {
         Some(_) => {
             let (field_at, square) = split(ui, at);
@@ -112,6 +114,7 @@ pub(super) fn field(
     let response = ColorField::new(key, &mut picked, state)
         .palette(offered)
         .enabled(enabled)
+        .mixed(shown.is_mixed)
         .show(ui, field_at, window);
     let answer = (response, state.is_open());
     // The color unchanged, exactly as the document holds it.
@@ -130,27 +133,27 @@ pub(super) fn field(
             // The palette laid out this frame, its index is one of them.
             Some(PaletteChoice::Picked(index)) => ids
                 .get(index)
-                .map_or(Ok(()), |&id| ops::follow_swatch(document, node, input, id)),
+                .map_or(Ok(()), |&id| target.follow(document, input, id)),
             Some(PaletteChoice::Added) => {
                 let name = ops::new_swatch_name(document, swatch_name);
                 let id = ops::add_swatch(document, &name, value)?;
-                ops::follow_swatch(document, node, input, id)
+                target.follow(document, input, id)
             }
-            None => ops::set_color(document, node, input, value),
+            None => target.set_color(document, input, value),
         },
     );
     if let Some(unlink_at) = unlink_at {
-        unlink(ui, unlink_at, editing, (key, node, input));
+        unlink(ui, unlink_at, editing, (key, target, input));
     }
 }
 
-/// The button in `at` unlinking color input `input` of `node` (the field `key`'s) from its
-/// swatch, keeping its color.
+/// The button in `at` unlinking color input `input` of `target`'s nodes (the field `key`'s) from
+/// their swatch, each keeping its color.
 fn unlink(
     ui: &mut Ui<'_>,
     at: Rect,
     editing: &mut Editing<'_>,
-    (key, node, input): (WidgetId, NodeId, usize),
+    (key, target, input): (WidgetId, Target<'_>, usize),
 ) {
     let id = key.with(10);
     let is_idle = editing.session.owner().is_none();
@@ -162,7 +165,7 @@ fn unlink(
     ui.tooltip(id, tr("Unlink from the swatch, keeping its color"), at);
     if clicked {
         Edits::once(editing.session, UNLINK, |document| {
-            ops::free_color(document, node, input)
+            target.free(document, input)
         });
     }
 }

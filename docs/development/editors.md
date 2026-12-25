@@ -7,14 +7,15 @@ areas, their top bars and tab bars; the application draws the editors' content t
 ## Kinds and their state
 
 The type dropdown at the start of a top bar switches an editor's kind: Gallery, Viewport,
-Outliner, Properties, Info or Timeline. An editor keeps a state for every kind it has shown (the
-viewport's pan, zoom and rulers, the outliner's folds, selection and scroll position, the
-timeline's scrolling and zoom...), so switching away and back finds it as it was. A split copies the state of every kind into the new editor; a join
+Outliner, Properties, Fill, Stroke, Info or Timeline. An editor keeps a state for every kind it
+has shown (the viewport's pan, zoom and rulers, the outliner's folds, selection and scroll
+position, the timeline's scrolling and zoom...), so switching away and back finds it as it was. A split copies the state of every kind into the new editor; a join
 forgets the states of the editors it removes.
 
 What editors show is shared: every outliner shows the same document, every Info editor the
-same messages, every timeline the same current frame, every Properties editor the same object. Only the view (folds, selection,
-scrolling, zoom) belongs to each editor.
+same messages, every timeline the same current frame, every Properties editor the same object,
+every Fill and Stroke editor the same selection. Only the view (folds, selection, scrolling, zoom)
+belongs to each editor.
 
 ## Templates
 
@@ -26,6 +27,8 @@ Templates exercise the editor framework until Koebi has real documents.
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
+| Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -258,12 +261,14 @@ menus. With no active object, it says so, but in the Document tab.
   row shows its kind's icon, as the Outliner's paint rows, until the GPU drew it. A click
   chooses one; beside the rail, a gap away (`properties.paint.rail.gap`), *+* adds one on top,
   chosen, and *−*, a gap below it (`properties.paint.buttons.gap`), removes the one chosen. A drag moves a paint among its kind, the
-  other kind keeping its places ([`ops::order_paints`](../../crates/koebi-doc/src/ops.rs)).
+  other kind keeping its places ([`ops::move_paints_at`](../../crates/koebi-doc/src/ops/places.rs)).
+  The rail ([`paint/rail.rs`](../../apps/koebi/src/editors/paint/rail.rs)) is the Fill and
+  Stroke editors' too; here it edits the active object alone.
   The eye at a row's end mutes the paint or paints it again
   ([ADR 0034](../adr/0034-muted-nodes.md)): a muted paint's row is struck through and dimmed.
 - **The chosen paint's panel**, below Fills and below Strokes, is titled by its kind and edits
   its inputs ([`inputs.rs`](../../apps/koebi/src/editors/inputs.rs), laid out per kind in
-  [`settings.rs`](../../apps/koebi/src/editors/properties/settings.rs)): a fill's color,
+  [`paint/settings.rs`](../../apps/koebi/src/editors/paint/settings.rs)): a fill's color,
   opacity, fill rule and blend mode; a pattern fill's lattice, motif rotation and scale, clip
   and anchor; an instanced fill's color, a grid's lattice or a scatter's density, jitters, seed
   and rotation; a stroke's color, opacity, width and units, alignment, caps and joins. A detail
@@ -360,6 +365,39 @@ value is one undo step, a drag a gesture of the editor kept as one step, which e
 shows as it goes. While another editor's gesture runs, the fields are dimmed; so is what a link
 drives, which shows the link's value. An editor removed, or showing another kind, ends its
 gesture.
+
+## Fill and Stroke
+
+The Fill and Stroke editors ([`editors/fill_stroke/`](../../apps/koebi/src/editors/fill_stroke/))
+edit the fills, or the strokes, of every selected path object together, with the Properties
+editor's rail and paint panels ([`editors/paint/`](../../apps/koebi/src/editors/paint/)). Each
+keeps its panels' folds, its scroll position, its rail's chosen row and its menus; the
+workspace saves its kind.
+
+- **The lead** is the active object when it is a path object, else the first path object
+  selected. The rail lists its fills, or its strokes, top first; the panel of the one chosen
+  shows below it. A line above the rail says how many path objects are edited, when they are
+  several. A selection without a path object says so.
+- **Across the selection**, each other path object's paint at the chosen one's place (its
+  family and its rank in it, top first), of the chosen one's kind, is edited with it
+  ([`ops::paints_at`](../../crates/koebi-doc/src/ops/places.rs)); an object holding another
+  kind there, or nothing, is left alone. Each field shows the lead's value, mixed where the
+  paints differ (a vector's part on its own); a change goes to each paint
+  ([`inputs/target.rs`](../../apps/koebi/src/editors/inputs/target.rs)), a vector's part
+  keeping each one's other part. A color they all follow a swatch for edits the swatch, and the
+  palette marks it; picking a swatch makes every color follow it; a color following another
+  swatch is freed from it when the field sets it. An input another link drives keeps its link;
+  the row below the field unlinks every paint's at once. The lead's choices decide which
+  fields show, and a length is not edited while the paints differ in the choice its unit
+  follows (a stroke's *Units*): one number would mean two lengths.
+- **The rail's buttons** add a paint on top of every selected path object's and remove the
+  paints at the chosen one's place; its eyes mute and paint them again, a drag moves them to
+  another rank of their family, every object at once. Each change is one undo step.
+- **With nothing selected**, *New Objects* edits what new objects are painted with, the
+  session's style the viewport header's chips set too: the fill's color, or the stroke's color
+  and width, then *No fill* or *No stroke*. Painting nothing keeps the color and width shown;
+  a color picked, or a width set, paints again. It is no undo step: the style belongs to the
+  session, not the document.
 
 ## Saved workspace and shortcuts
 
