@@ -3,7 +3,8 @@
 //! its own.
 //!
 //! Each half of the field shows the color's transparency its own way ([`Transparency`]): by
-//! default, the left half opaque and the right half over a checkerboard.
+//! default, the left half opaque and the right half over a checkerboard. A field of colors
+//! that differ shows a dash ([`ColorField::mixed`]).
 
 use koebi_core::{Color, Rect, Vec2};
 use koebi_i18n::tr;
@@ -15,8 +16,10 @@ use super::picker::{
 };
 use super::shape::PickerShape;
 use crate::id::WidgetId;
+use crate::text::Align;
 use crate::ui::{Response, Ui};
 use crate::widgets::menu::MenuState;
+use crate::widgets::parts::MIXED;
 
 /// How a color field shows the transparency of its color, in one half.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -105,6 +108,28 @@ pub(super) fn paint_color(
             ui.scene().push_rect(&RectPrimitive::new(part, color));
         }
     });
+    paint_outline(ui, rect, radii, hovered);
+}
+
+/// Paints a field of colors that differ in `rect`: a number field's background and a dash, in
+/// the outline of a color (lighter when `hovered`).
+fn paint_mixed(ui: &mut Ui<'_>, rect: Rect, radii: Corners, hovered: bool, enabled: bool) {
+    let style = ui.styles().color_field;
+    ui.scene()
+        .push_rect(&RectPrimitive::new(rect, style.mixed_background).with_corner_radii(radii));
+    let mark = if enabled {
+        style.mixed_mark
+    } else {
+        style.mixed_mark_disabled
+    };
+    let font = &ui.styles().text.body;
+    ui.label(MIXED, rect, font, mark, Align::Center);
+    paint_outline(ui, rect, radii, hovered);
+}
+
+/// The outline of a color field in `rect`, lighter when `hovered`.
+fn paint_outline(ui: &mut Ui<'_>, rect: Rect, radii: Corners, hovered: bool) {
+    let style = ui.styles().color_field;
     let outline = if hovered {
         style.outline_hovered
     } else {
@@ -175,6 +200,7 @@ pub struct ColorField<'a> {
     eyedropper: bool,
     opacity: bool,
     enabled: bool,
+    mixed: bool,
 }
 
 impl<'a> ColorField<'a> {
@@ -194,6 +220,7 @@ impl<'a> ColorField<'a> {
             eyedropper: true,
             opacity: true,
             enabled: true,
+            mixed: false,
         }
     }
 
@@ -270,6 +297,15 @@ impl<'a> ColorField<'a> {
         self
     }
 
+    /// Shows a dash on a number field's background in place of the color: the colors the field
+    /// stands for differ. Its picker opens on the color given, and what is picked there goes
+    /// to all.
+    #[must_use]
+    pub fn mixed(mut self, mixed: bool) -> Self {
+        self.mixed = mixed;
+        self
+    }
+
     /// Shows the field in `rect` and its picker while open, kept inside `bounds` (the window, in
     /// its logical pixels).
     pub fn show(self, ui: &mut Ui<'_>, rect: Rect, bounds: Rect) -> ColorFieldResponse {
@@ -299,14 +335,12 @@ impl<'a> ColorField<'a> {
             Some(placed) if self.dropdown => placed.control_corners(rect, radii),
             _ => radii,
         };
-        paint_color(
-            ui,
-            rect,
-            *self.color,
-            radii,
-            self.halves,
-            self.enabled && (response.hovered || self.state.menu.is_open()),
-        );
+        let is_hovered = self.enabled && (response.hovered || self.state.menu.is_open());
+        if self.mixed {
+            paint_mixed(ui, rect, radii, is_hovered, self.enabled);
+        } else {
+            paint_color(ui, rect, *self.color, radii, self.halves, is_hovered);
+        }
         let Self {
             id,
             color,

@@ -23,6 +23,9 @@
 //!   expression with units ([`koebi_core::expr`]) in the field's unit; an invalid expression
 //!   keeps the edit open, framed as an error.
 //! - **Numbers** ([`Numeric`]): floats, or integers without decimals and with whole steps.
+//! - **Mixed** ([`NumberField::mixed`]): a field standing for values that differ shows a dash
+//!   and no bar; typing starts empty, and whatever sets a value reports it, so that the caller
+//!   gives it to all.
 
 mod draw;
 mod format;
@@ -180,6 +183,7 @@ pub struct NumberField<'a, N: Numeric> {
     bar: Option<BarMapping>,
     vertical: bool,
     enabled: bool,
+    mixed: bool,
     step_buttons: Option<bool>,
     fine_mode: Option<FineMode>,
     fine_factor: Option<Prop<kind::Number>>,
@@ -207,6 +211,7 @@ impl<'a, N: Numeric> NumberField<'a, N> {
             bar: None,
             vertical: false,
             enabled: true,
+            mixed: false,
             step_buttons: None,
             fine_mode: None,
             fine_factor: None,
@@ -297,6 +302,16 @@ impl<'a, N: Numeric> NumberField<'a, N> {
     #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// Shows a dash in place of the value, and no bar: the values the field stands for differ.
+    /// A drag, a step or the wheel goes from the value given; typing starts empty, and an empty
+    /// text kept leaves the values as they are. Whatever sets a value reports a change, even
+    /// one equal to the value given, so that the caller gives it to all.
+    #[must_use]
+    pub fn mixed(mut self, mixed: bool) -> Self {
+        self.mixed = mixed;
         self
     }
 
@@ -448,7 +463,7 @@ impl<'a, N: Numeric> NumberField<'a, N> {
         self.min.is_finite() && self.max.is_finite() && self.max > self.min
     }
 
-    /// The bar's mapping, when the field shows one.
+    /// The bar's mapping, when the field has one (a mixed field has it without showing it).
     fn shown_bar(&self) -> Option<BarMapping> {
         self.bar.filter(|_| self.is_bounded())
     }

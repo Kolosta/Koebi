@@ -133,6 +133,18 @@ impl<N: Numeric> NumberField<'_, N> {
     /// Writes `value`, within the bounds, and says whether it changed.
     fn set(&mut self, value: f64, out: &mut NumberFieldResponse) {
         let new = self.bounded(value);
+        // A mixed field gives the value to all, also the one it was given.
+        if new != *self.value || self.mixed {
+            *self.value = new;
+            out.changed = true;
+            out.response.changed = true;
+        }
+    }
+
+    /// Restores `value`, which the field had before a cancelled drag: a change only when it
+    /// differs, a mixed field staying mixed when the drag set nothing.
+    fn restore(&mut self, value: f64, out: &mut NumberFieldResponse) {
+        let new = self.bounded(value);
         if new != *self.value {
             *self.value = new;
             out.changed = true;
@@ -181,7 +193,7 @@ impl<N: Numeric> NumberField<'_, N> {
         // The operation's keys: its cancel (the secondary button among them) and its confirm.
         let end = ui.operation();
         if end == Some(OperationEnd::Cancelled) {
-            self.set(drag.state.start, out);
+            self.restore(drag.state.start, out);
             out.ended = Some(EditEnd::Cancelled);
             // The right click cancels; it does not also ask for a context menu.
             out.response.secondary_pressed = false;
@@ -223,9 +235,14 @@ impl<N: Numeric> NumberField<'_, N> {
 
     /// Starts typing the value, after the edit of another field if one is still open.
     fn start_edit(&self, ui: &mut Ui<'_>) {
-        let text = ValueText::typed(self.value.to_f64(), self.decimals_shown(), self.unit)
-            .as_str()
-            .to_owned();
+        // Values that differ have no text to start from.
+        let text = if self.mixed {
+            String::new()
+        } else {
+            ValueText::typed(self.value.to_f64(), self.decimals_shown(), self.unit)
+                .as_str()
+                .to_owned()
+        };
         let edit = NumberEdit {
             id: self.id,
             text,
@@ -274,6 +291,11 @@ impl<N: Numeric> NumberField<'_, N> {
             .filter(|value| value.is_finite())
     }
 
+    /// `true` when `text` is empty in a mixed field: nothing typed, the values stay.
+    fn is_untouched(&self, text: &str) -> bool {
+        self.mixed && text.trim().is_empty()
+    }
+
     /// Where the value is typed: over the field, or across a vertical field in a box one
     /// control high and wide enough.
     fn edit_rect(&self, ui: &Ui<'_>, rect: Rect) -> Rect {
@@ -298,8 +320,12 @@ impl<N: Numeric> NumberField<'_, N> {
             ui.edit_text_field(field_id);
             edit.starting = false;
         }
-        // Enter on an invalid expression: the edit stays open.
-        if ui.triggered(&TEXT_CONFIRM) && self.evaluate(&edit.text).is_none() {
+        // Enter on an invalid expression: the edit stays open, unless nothing is typed in a
+        // mixed field.
+        if ui.triggered(&TEXT_CONFIRM)
+            && !self.is_untouched(&edit.text)
+            && self.evaluate(&edit.text).is_none()
+        {
             ui.consume(&TEXT_CONFIRM);
             edit.error = true;
         }
@@ -320,6 +346,11 @@ impl<N: Numeric> NumberField<'_, N> {
         };
         out.response.changed = false;
         match typed.ended {
+            // Nothing typed in a mixed field: the values stay as they are.
+            Some(EditEnd::Confirmed) if self.is_untouched(&edit.text) => {
+                out.ended = Some(EditEnd::Cancelled);
+                out.editing = false;
+            }
             Some(EditEnd::Confirmed) => {
                 if let Some(value) = self.evaluate(&edit.text) {
                     self.set(value, &mut out);

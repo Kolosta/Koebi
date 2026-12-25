@@ -1,5 +1,5 @@
 //! How a number field looks: its box in the colors of its state, the bar of a bounded field,
-//! its label, its value and unit, and on hover its step buttons.
+//! its label, its value and unit (a dash when mixed), and on hover its step buttons.
 
 use crate::icon::icon_bounds;
 use koebi_core::{Color, Rect, Vec2};
@@ -9,7 +9,7 @@ use super::format::ValueText;
 use super::{BACKGROUND, BORDER, FILL, NumberField, Numeric};
 use crate::text::Align;
 use crate::ui::{Response, Ui};
-use crate::widgets::parts::ControlState;
+use crate::widgets::parts::{ControlState, MIXED};
 use crate::widgets::snap;
 
 impl<N: Numeric> NumberField<'_, N> {
@@ -74,7 +74,8 @@ impl<N: Numeric> NumberField<'_, N> {
         border_width: f32,
         state: ControlState,
     ) {
-        let Some(mapping) = self.shown_bar() else {
+        // Values that differ fill no bar.
+        let Some(mapping) = self.shown_bar().filter(|_| !self.mixed) else {
             return;
         };
         #[allow(
@@ -204,8 +205,13 @@ impl<N: Numeric> NumberField<'_, N> {
         };
         let number = ValueText::shown(self.value.to_f64(), self.decimals_shown(), None);
         let unit = ValueText::unit(self.unit);
-        let unit = unit.as_str();
-        let number_width = ui.text_width(number.as_str(), font);
+        // Values that differ show a dash, without a unit.
+        let (number, unit) = if self.mixed {
+            (MIXED, "")
+        } else {
+            (number.as_str(), unit.as_str())
+        };
+        let number_width = ui.text_width(number, font);
         let unit_width = ui.text_width(unit, font);
         let total = number_width + unit_width;
         // A narrow vertical field shows no value rather than a cut one.
@@ -236,7 +242,7 @@ impl<N: Numeric> NumberField<'_, N> {
             Vec2::new(start, area.min.y),
             Vec2::new((start + number_width).min(area.max.x), area.max.y),
         );
-        ui.label(number.as_str(), number_rect, font, text_color, Align::Start);
+        ui.label(number, number_rect, font, text_color, Align::Start);
         if !unit.is_empty() {
             let unit_rect = Rect::from_min_max(
                 Vec2::new(number_rect.max.x, area.min.y),

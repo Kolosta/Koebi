@@ -45,7 +45,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Collapsible panel | `CollapsiblePanel::new(id, &mut state, title)` + options, then `.show(ui, area, add)` returns a `CollapsiblePanelResponse` | `component.panel.*` |
 | Reorder | `ReorderState`, one per column of blocks (panels, cards): `.begin(count, gap)`, then `.place(ui, place, top)` gives each block's top, slid out of the lifted one's way at the pace of folds (`None` for the lifted one, drawn last at `.lifted_top()`), `.laid(place, height)` records its height and `.grip(place, response)` takes its grip's interaction: a press lifts it, the release gives the `Reorder` where it lands | `component.panel.expand.*`, `component.panel.collapse.*` |
 | Separator | `Ui::separator(rect)`; `Ui::section_title(rect, title)` heads a section of a container that never folds: the title, then a line to the end of the row | `component.separator.*` |
-| Color field | `ColorField::new(id, &mut color, &mut state).show(ui, rect, bounds)`: the color one unit high, outlined in its own gray, each half showing transparency its way (`.halves(left, right)`), opening its picker as a dropdown (`.dropdown(true)`, the default) or a panel; `.shape`, `.title`, `.palette`, `.original`, `.sections`, `.eyedropper` set up the picker ([Color pickers](color-picker.md)) | `component.color-field.*` |
+| Color field | `ColorField::new(id, &mut color, &mut state).show(ui, rect, bounds)`: the color one unit high, outlined in its own gray, each half showing transparency its way (`.halves(left, right)`), opening its picker as a dropdown (`.dropdown(true)`, the default) or a panel; `.shape`, `.title`, `.palette`, `.original`, `.sections`, `.eyedropper` set up the picker ([Color pickers](color-picker.md)); `.mixed(true)`, for colors that differ, shows a dash on a number field's background (`color-field.mixed.*`), the picker opening on the color given | `component.color-field.*` |
 | Color picker | `ColorPicker::new(id, &mut state, &mut color).show(ui, rect)`, in place or opened by a field: an area, strips, swatches, an eyedropper, the switch of models and their fields, a palette (`ColorPalette::new(&colors)`, `.names`, `.followed`, `.adding`); a `PickerResponse` of whether the color changed, the palette's choice and a color brought back | `component.color-picker.*` |
 | Color strip | `ColorStrip::new(id, &mut state, &mut value, fill)`, vertical or horizontal (`.vertical(false)`), over a checkerboard (`.checker(true)`): one component, marked by two triangles | `component.color-picker.*` |
 | Curve editor | `CurveEditor::new(id, &mut curve, &mut state).show(ui, rect)`, `CurveEditor::height(ui)`: the graph of an easing curve (`koebi_design::value::Curve`) over a grid; keys selected and dragged (the operation's cancel brings a dragged key back), added by a double click or "Add key", removed by the secondary button or "Remove key"; the selected key's place and its segment's easing typed in grouped fields. **Temporary**, until curves get a fuller editor; the curve stays valid (ends fixed, keys in time order, values within `Curve::LIMIT`, eight keys at most) | `component.curve-editor.*` |
@@ -61,7 +61,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Search menu | `Ui::search_menu(id, &mut state, &items, bounds, placeholder)`: a menu headed by a search field, `items` only those `MenuState::finds` | `component.menu.*`, `component.text-field.*` |
 | Popup | `Ui::popup(id, &mut state, size, bounds, add)` draws custom content | `component.menu.*` |
 | Pie menu | `Ui::pie(id, &mut state, &items, bounds)` returns the index of the item chosen | `component.pie.*`, then the menu's |
-| Dropdown | `Dropdown::new(id, &mut state, &items)` + options, then `.show(ui, rect, bounds)` | `component.dropdown.*`, then the menu's |
+| Dropdown | `Dropdown::new(id, &mut state, &items)` + options, then `.show(ui, rect, bounds)`; `.mixed(true)` shows "Mixed" in place of the label, for choices that differ (mark no item) | `component.dropdown.*`, then the menu's |
 | Tooltip | `Ui::tooltip(id, text, anchor)` after the widget, `anchor` its rectangle; the window comes from `UiState::set_window` | `component.tooltip.*` |
 | Dialog | `Dialog::new(id, title, message)` + `.buttons(&labels)`, `.default_button(i)`, `.cancel_button(i)`, then `.show(ui, window)` every frame until it returns the button chosen | `component.dialog.*`, then the buttons' |
 | Status bar | `Ui::status_bar(rect, &entries, end)`: items one interface unit high, the bar's inset above and below; `StatusEntry`s (key caps and a label) from the left, thin lines between them, as many as fit, the highest priorities kept and the order given kept; `end` on the right | `component.status-bar.*` |
@@ -183,7 +183,8 @@ Blender's number button. `NumberField::new(id, &mut value)` edits any `Numeric`:
 `.max`), `.step(step)` (1 for integers; for floats, about a hundredth of a bounded range, or 0.1), `.decimals(count)` (2 for floats),
 `.unit(&unit)` (from `koebi_core::expr`, shown after the value and used for typed
 expressions), `.label(text)`, `.bar(mapping)`, `.vertical()`, `.step_buttons(shown)`,
-`.fine_mode(mode)`, `.fine_factor(factor)`, `.enabled(false)`, and the metrics and colors per state as tokens or values.
+`.fine_mode(mode)`, `.fine_factor(factor)`, `.enabled(false)`, `.mixed(true)`, and the metrics and
+colors per state as tokens or values.
 
 - **Showing**: the value rounded to its decimals, its unit in `number-field.unit.color`,
   centred, or after its label at the start. A bounded field with `.bar(BarMapping::Linear)`,
@@ -231,6 +232,12 @@ expressions), `.label(text)`, `.bar(mapping)`, `.vertical()`, `.step_buttons(sho
 - **Response**: `changed`, `dragging`, `editing`, and `ended` (`EditEnd::Confirmed` or
   `Cancelled`, also `confirmed()` and `cancelled()`) for a drag or an edit that ended this
   frame.
+- **Mixed values**: `.mixed(true)` stands for values that differ, such as the widths of several
+  selected objects. The field shows a dash, without its unit or bar. A drag, a step or the wheel
+  starts from the value given; typing starts from an empty text, and keeping it empty leaves the
+  values as they are. Whatever sets a value reports `changed`, even when it equals the value
+  given, so that the caller gives it to all. A drag cancelled before the threshold leaves the
+  field mixed.
 
 ## Property groups
 

@@ -141,6 +141,13 @@ impl<'a> Button<'a> {
         self
     }
 
+    /// Shows `label`, or no label.
+    #[must_use]
+    pub(crate) fn label_or_none(mut self, label: Option<&'a str>) -> Self {
+        self.content.label = label;
+        self
+    }
+
     /// Shows `icon` in place of the label, or after it.
     #[must_use]
     pub fn icon(mut self, icon: IconId) -> Self {

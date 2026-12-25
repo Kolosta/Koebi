@@ -52,6 +52,12 @@ pub struct ColorFieldStyle {
     pub checker_light: Color,
     /// Dark squares.
     pub checker_dark: Color,
+    /// Background of a mixed field.
+    pub mixed_background: Color,
+    /// The dash of a mixed field.
+    pub mixed_mark: Color,
+    /// The dash of a mixed field, disabled.
+    pub mixed_mark_disabled: Color,
 }
 
 impl ColorFieldStyle {
@@ -67,6 +73,9 @@ impl ColorFieldStyle {
             checker_size: tokens.get(c::COLOR_FIELD_CHECKER_SIZE_DEFAULT),
             checker_light: tokens.get(c::COLOR_FIELD_CHECKER_COLOR_LIGHT),
             checker_dark: tokens.get(c::COLOR_FIELD_CHECKER_COLOR_DARK),
+            mixed_background: tokens.get(c::COLOR_FIELD_MIXED_BACKGROUND_COLOR_DEFAULT),
+            mixed_mark: tokens.get(c::COLOR_FIELD_MIXED_MARK_COLOR_DEFAULT),
+            mixed_mark_disabled: tokens.get(c::COLOR_FIELD_MIXED_MARK_COLOR_DISABLED),
         }
     }
 }
