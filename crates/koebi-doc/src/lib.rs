@@ -29,9 +29,10 @@
 //! assert!(matches!(graph.status(link.id), Some(LinkStatus::Valid(_))));
 //! ```
 //!
-//! - [`Document`]: the graph, its [`collection`]s and its [`setup`] (units, color mode, print
-//!   technique), changed only by [`Edit`]s, each returning its inverse, grouped in transactions
-//!   kept in a bounded history.
+//! - [`Document`]: the graph, its [`collection`]s, its [`swatch`]es (named colors that inputs
+//!   follow through Swatch nodes) and its [`setup`] (units, color mode, print technique),
+//!   changed only by [`Edit`]s, each returning its inverse, grouped in transactions kept in a
+//!   bounded history.
 //!
 //! - [`Session`]: one open document, the edit context every editor shares, the gesture in
 //!   progress, and the [`clipboard`].
@@ -56,6 +57,7 @@ pub mod marks;
 pub mod ops;
 pub mod session;
 pub mod setup;
+pub mod swatch;
 pub mod transforms;
 pub mod value;
 
@@ -70,6 +72,7 @@ pub use graph::{
 pub use kind::{Family, In, Initial, InputDecl, Kind, NodeKind, Out, OutputDecl, Registry};
 pub use session::{Mode, Selection, Session};
 pub use setup::{ColorMode, PrintTechnique, Setup, UnitSystem};
+pub use swatch::{Swatch, SwatchId, Swatches};
 pub use value::{
     AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, Conversion,
     EnumKind, Geometry, InstancedLayout, PatternAnchor, PatternClip, Quantity, ScatterMode, Socket,

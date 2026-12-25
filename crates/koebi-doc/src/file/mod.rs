@@ -6,10 +6,10 @@
 //!     setup: its units, color mode and print technique;
 //!   - `GRPH` (required): the graph, its nodes, links and node groups;
 //!   - `COLL`: the collections;
+//!   - `SWAT`: the swatches, when there are any;
 //!   - `PZON`: the zone the preview shows;
 //!   - `PREV`: the preview, a PNG;
-//!   - `SWAT`, `VIEW` and any section this version does not know: kept, written back
-//!     unchanged.
+//!   - `VIEW` and any section this version does not know: kept, written back unchanged.
 //! - **Reading** checks everything before handing a document over: the signature, the
 //!   versions, the table, every length and checksum, unique ids. What it cannot use it reports
 //!   ([`Issue`]): skipped fields, unknown kinds (kept as opaque nodes), links whose ends are
@@ -23,6 +23,7 @@ mod container;
 mod content;
 mod names;
 mod record;
+mod swatches;
 mod values;
 
 use std::fmt;
@@ -166,6 +167,12 @@ pub enum Issue {
     },
     /// A graph written in a newer format: what this version knows of it is read.
     NewerGraph(u64),
+    /// Swatch nodes naming this swatch, which the document does not hold: they keep their
+    /// color, following none.
+    MissingSwatch(u64),
+    /// A swatch whose color could not be read: it took the color its Swatch nodes kept, or
+    /// black.
+    SwatchColor(u64),
 }
 
 impl fmt::Display for Issue {
@@ -187,6 +194,14 @@ impl fmt::Display for Issue {
             Self::NewerGraph(format) => {
                 write!(f, "the graph was written in the newer format {format}")
             }
+            Self::MissingSwatch(id) => write!(
+                f,
+                "Swatch nodes named the missing swatch {id}: they kept their color"
+            ),
+            Self::SwatchColor(id) => write!(
+                f,
+                "the color of the swatch {id} could not be read: it took its nodes' color, or black"
+            ),
         }
     }
 }
@@ -195,6 +210,7 @@ impl fmt::Display for Issue {
 const META: [u8; 4] = *b"META";
 const GRPH: [u8; 4] = *b"GRPH";
 const COLL: [u8; 4] = *b"COLL";
+const SWAT: [u8; 4] = *b"SWAT";
 const PZON: [u8; 4] = *b"PZON";
 const PREV: [u8; 4] = *b"PREV";
 
@@ -291,10 +307,12 @@ fn read_zone(record: &Record<'_>, issues: &mut Vec<Issue>) -> Result<PreviewZone
 
 /// The bytes of `file`. The same content always gives the same bytes.
 pub fn write(file: &DocumentFile) -> Vec<u8> {
-    let (graph, collections, setup) = file.document.content();
+    let (graph, collections, swatches, setup) = file.document.content();
     let meta = write_meta(&file.meta, setup).finish();
     let content = content::write_graph_section(graph).finish();
     let collections = content::write_collections(collections).finish();
+    // Only a document with swatches has the section: one without reads the same either way.
+    let swatches = (!swatches.is_empty()).then(|| swatches::write_swatches(swatches).finish());
     let zone = write_zone(file.zone).finish();
     let mut sections = vec![
         RawSection {
@@ -312,12 +330,19 @@ pub fn write(file: &DocumentFile) -> Vec<u8> {
             flags: 0,
             data: &collections,
         },
-        RawSection {
-            tag: PZON,
-            flags: 0,
-            data: &zone,
-        },
     ];
+    if let Some(swatches) = &swatches {
+        sections.push(RawSection {
+            tag: SWAT,
+            flags: 0,
+            data: swatches,
+        });
+    }
+    sections.push(RawSection {
+        tag: PZON,
+        flags: 0,
+        data: &zone,
+    });
     if let Some(preview) = &file.preview {
         sections.push(RawSection {
             tag: PREV,
@@ -364,6 +389,13 @@ fn read_with(
         }
         None => crate::Collections::default(),
     };
+    let (mut swatches, uncolored) = match section(SWAT) {
+        Some(found) => {
+            swatches::read_swatches(&Record::parse(found.data)?, &mut graph, &mut issues)?
+        }
+        None => (crate::Swatches::default(), Vec::new()),
+    };
+    swatches::follow(&mut graph, &mut swatches, &uncolored, &mut issues);
     let (meta, setup) = match section(META) {
         Some(found) => read_meta(&Record::parse(found.data)?, &mut issues)?,
         None => (Meta::default(), Setup::default()),
@@ -375,7 +407,7 @@ fn read_with(
     let preview = section(PREV).map(|found| found.data.to_vec());
     let mut kept = Vec::new();
     for other in &sections {
-        if [META, GRPH, COLL, PZON, PREV].contains(&other.tag) {
+        if [META, GRPH, COLL, SWAT, PZON, PREV].contains(&other.tag) {
             continue;
         }
         let required = other.flags & REQUIRED != 0;
@@ -389,7 +421,7 @@ fn read_with(
         });
     }
     let file = DocumentFile {
-        document: Document::restored(graph, collections, setup),
+        document: Document::restored(graph, collections, swatches, setup),
         meta,
         zone,
         preview,

@@ -27,7 +27,7 @@ fn document(squares: &[(f64, f64)]) -> (Document, NodeId, Vec<NodeId>) {
 }
 
 fn content(doc: &Document) -> (Graph, Collections) {
-    let (graph, collections, _) = doc.content();
+    let (graph, collections, ..) = doc.content();
     (graph.clone(), collections.clone())
 }
 

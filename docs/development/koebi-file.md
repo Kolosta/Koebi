@@ -34,8 +34,9 @@ offset  size  content
   left out and the reader reports it.
 - **An unknown section** refuses the file when it is required. Otherwise it is kept and written
   back unchanged.
-- **The order of sections** as written: `META`, `GRPH`, `COLL`, `PZON`, `PREV` (when there is a
-  preview), then the sections kept from the file that was read.
+- **The order of sections** as written: `META`, `GRPH`, `COLL`, `SWAT` (when there are
+  swatches), `PZON`, `PREV` (when there is a preview), then the sections kept from the file that
+  was read.
 
 ## Records
 
@@ -102,7 +103,7 @@ know leaves the field at its default, with a report.
 | `position` | floats | its place in the Node Graph, x and y |
 | `sockets` | record | `inputs` and `outputs`: lists of `name` and `type` (`float`, `enum:blend-mode`…), so that a reader that does not know the kind keeps the node |
 | `inputs` | record | the value of each unlinked input, by socket name: a bool, an int, a float, floats (2 for a vector, 4 for a linear color with straight alpha, 6 for an affine transform), text, a variant id, or a path record |
-| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`) |
+| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`), a Swatch node's `swatch` (absent for none) and `color`, the color it gives |
 | `group` | uint | for `koebi.group`: the node group it uses |
 | `muted` | bool | written only when set: the node is muted, its outputs giving its input of their type or nothing (ADR 0034) |
 
@@ -127,6 +128,15 @@ not know junctions draws the same too: their members are written where they lie.
 `collections`: a list of `id`, `name`, `color` (`none`, `red`… `brown`), `visible`,
 `selectable`, `parent` (absent at the top) and `members` (uints, node ids).
 
+### `SWAT`
+
+`swatches`, in their order: a list of `id`, `name` and `color` (4 floats, a linear color with
+straight alpha). A Swatch node names its swatch by id and keeps its color, which it gives; the
+color inputs following the swatch keep it too, as their own values, which a reader that does not
+know Swatch nodes shows. Read, a node takes its swatch's color; one naming a swatch that is not
+there (its section damaged) keeps its color and follows none, and a swatch whose color cannot be
+read takes the color its first node kept (black without one), both reported.
+
 ### `PZON`
 
 `zone`: `first-page` (the default), `page` with a `page` node id, or `rect` with `rect`, four
@@ -137,10 +147,10 @@ floats in document units (`x0`, `y0`, `x1`, `y1`).
 A PNG, not a record: the preview, read without the rest of the file by a thumbnailer
 (`koebi_doc::file::read_preview`).
 
-### `SWAT`, `VIEW`
+### `VIEW`
 
-Reserved for swatches and per-document session data. This version writes neither and keeps them
-as any unknown section.
+Reserved for per-document session data. This version does not write it and keeps it as any
+unknown section.
 
 ## Reading
 

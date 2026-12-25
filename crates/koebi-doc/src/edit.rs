@@ -10,6 +10,7 @@ use crate::collection::{Collection, CollectionId, Collections};
 use crate::graph::{Graph, Link, LinkId, MergeEntry, Node, NodeId, Settings};
 use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
+use crate::swatch::{Swatch, SwatchId, Swatches};
 use crate::value::Value;
 
 /// A link with its place in its input's list, and the Merge entry it has when it enters one.
@@ -86,6 +87,17 @@ pub enum Edit {
     SetCollection(Box<Collection>),
     /// Sets how the document is set up: its units, color mode and print technique.
     SetSetup(Setup),
+    /// Adds a swatch at its place among the swatches (past the end: last).
+    AddSwatch {
+        /// The swatch, with its id.
+        swatch: Box<Swatch>,
+        /// Its place.
+        position: usize,
+    },
+    /// Removes a swatch.
+    RemoveSwatch(SwatchId),
+    /// Sets a swatch's name and color.
+    SetSwatch(Box<Swatch>),
     /// Replaces the selection: a step that does not change the document.
     Select(Box<Selection>),
     /// Changes the mode: a step that does not change the document.
@@ -106,14 +118,15 @@ impl Edit {
             Self::SetMode(_) => Some((6, 0, 0)),
             Self::Mute { node, .. } => Some((7, node.0, 0)),
             Self::SetSetup(_) => Some((8, 0, 0)),
+            Self::SetSwatch(swatch) => Some((9, swatch.id.0, 0)),
             _ => None,
         }
     }
 
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
-    /// [`Edit::stroke_mark_count`]), places in the Node Graph, mutes, the setup, the selection
-    /// and the mode leave it.
+    /// [`Edit::stroke_mark_count`]), places in the Node Graph, mutes, the setup, the swatches,
+    /// the selection and the mode leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)
@@ -130,6 +143,9 @@ impl Edit {
             | Self::Move { .. }
             | Self::Mute { .. }
             | Self::SetSetup(_)
+            | Self::AddSwatch { .. }
+            | Self::RemoveSwatch(_)
+            | Self::SetSwatch(_)
             | Self::Select(_)
             | Self::SetMode(_) => false,
         }
@@ -168,6 +184,8 @@ pub enum EditError {
     CollectionTree(CollectionId),
     /// The node's kind cannot be muted ([`crate::KindRef::can_mute`]).
     NotMutable(NodeId),
+    /// No such swatch, or its id is taken.
+    Swatch(SwatchId),
 }
 
 /// What edits change: a document's content and its focus.
@@ -178,6 +196,8 @@ pub(crate) struct Parts<'a> {
     pub(crate) collections: &'a mut Collections,
     /// Its setup.
     pub(crate) setup: &'a mut Setup,
+    /// Its swatches.
+    pub(crate) swatches: &'a mut Swatches,
     /// Its mode and selection.
     pub(crate) focus: &'a mut Focus,
 }
@@ -192,10 +212,34 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
         graph,
         collections,
         setup,
+        swatches,
         focus,
     } = parts;
     match edit {
         Edit::SetSetup(new) => Ok(Edit::SetSetup(core::mem::replace(setup, new))),
+        Edit::AddSwatch { swatch, position } => {
+            let id = swatch.id;
+            if swatches.insert(position, *swatch) {
+                // Its id, which the graph's counter gives too, is never given again.
+                graph.reserve(id.0);
+                Ok(Edit::RemoveSwatch(id))
+            } else {
+                Err(EditError::Swatch(id))
+            }
+        }
+        Edit::RemoveSwatch(id) => {
+            let (position, swatch) = swatches.remove(id).ok_or(EditError::Swatch(id))?;
+            Ok(Edit::AddSwatch {
+                swatch: Box::new(swatch),
+                position,
+            })
+        }
+        Edit::SetSwatch(swatch) => {
+            let slot = swatches
+                .get_mut(swatch.id)
+                .ok_or(EditError::Swatch(swatch.id))?;
+            Ok(Edit::SetSwatch(Box::new(core::mem::replace(slot, *swatch))))
+        }
         Edit::Select(selection) => {
             let old = core::mem::replace(&mut focus.selection, *selection);
             focus.revision += 1;

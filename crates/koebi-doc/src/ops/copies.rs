@@ -20,6 +20,9 @@
 //!   them; elsewhere, those gone come along where they were, in no page's stack and no
 //!   collection: nothing selects them ([`super::selectable`]), and they go with the last object
 //!   using them ([`super::delete`]). Node groups do not go to another document yet.
+//! - **Swatches** come along with the Swatch nodes naming them ([`swatches`]): pasted in the
+//!   document they were copied from, the copies follow the same swatches, a removed one coming
+//!   back; elsewhere, a swatch of the same name and color, or else a copy of each, added.
 //! - **Links keep their order:** the copies' links, those into their stacks with them, are made
 //!   in the order of the originals', so that of links closing a cycle, the copy's invalid one is
 //!   the original's.
@@ -38,7 +41,10 @@ use super::{
 use crate::collection::CollectionId;
 use crate::graph::{Graph, KindRef, Link, Node};
 use crate::kinds::layer_coverage;
+use crate::swatch::Swatch;
 use crate::value::SocketType;
+
+mod swatches;
 
 /// How far from what lies under it a copy is put for both to show, in the world.
 pub const COPY_STEP: Vector = Vector::new(5.0, 5.0);
@@ -220,6 +226,8 @@ struct Copied {
     tops: Vec<NodeId>,
     /// How those entered their stack.
     entries: BTreeMap<NodeId, Entered>,
+    /// The swatches their Swatch nodes named, as they were.
+    swatches: Vec<Swatch>,
 }
 
 /// How an object entered its stack.
@@ -371,6 +379,7 @@ impl Copied {
                     Some((top, Entered { link, entry }))
                 })
                 .collect(),
+            swatches: swatches::named(doc, &all),
             tops,
         })
     }
@@ -389,6 +398,7 @@ impl Copied {
         enter: &dyn Fn(&Document, NodeId) -> Result<Entering, OpError>,
     ) -> Result<BTreeMap<NodeId, NodeId>, OpError> {
         let copied = self.inserted(doc.graph(), at_home);
+        let swatches = self.place_swatches(doc, at_home, &copied)?;
         let mut copies = BTreeMap::new();
         for CopiedNode { node, .. } in &self.nodes {
             if !copied.contains(&node.id()) {
@@ -399,7 +409,8 @@ impl Copied {
                     "node groups do not go to another document yet",
                 ));
             }
-            let copy = doc.graph_mut().copy_node(node);
+            let mut copy = doc.graph_mut().copy_node(node);
+            swatches::rename(&mut copy, &swatches, doc, at_home);
             copies.insert(node.id(), copy.id());
             doc.apply(Edit::AddNode(Box::new(copy)))?;
         }
@@ -459,6 +470,7 @@ impl Copied {
                 }
             }
         }
+        swatches::settle(doc, &copies)?;
         Ok(copies)
     }
 
@@ -756,8 +768,9 @@ mod tests {
         let (mut doc, page) = new_document().unwrap();
         let square = Shape::Rectangle(Vector::new(4.0, 4.0));
         let object = add_shape(&mut doc, page.stack, square).unwrap();
-        let (graph, collections, setup) = doc.content();
-        let (mut graph, collections) = (graph.clone(), collections.clone());
+        let (graph, collections, swatches, setup) = doc.content();
+        let (mut graph, collections, swatches) =
+            (graph.clone(), collections.clone(), swatches.clone());
         let paints = graph.links_into(SocketRef::new(object, path_object::PAINTS.index()));
         let paint = graph.link_of(paints[0]).unwrap().from.node;
         let interface = Interface {
@@ -772,7 +785,7 @@ mod tests {
         let user = graph.use_group(group).unwrap();
         let opacity = SocketRef::new(paint, fill::OPACITY.index());
         graph.link(SocketRef::new(user, 0), opacity).unwrap();
-        let mut doc = Document::restored(graph, collections, setup);
+        let mut doc = Document::restored(graph, collections, swatches, setup);
         let mut copied = copy_objects(&doc, &[object]).unwrap().unwrap();
         // Where the use is, the copy takes of it.
         paste_objects(&mut doc, &mut copied.clone(), page.page).unwrap();

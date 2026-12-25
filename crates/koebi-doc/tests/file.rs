@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{array, fill, group_object, merge, path_object, vector};
+use koebi_doc::kinds::{array, fill, group_object, merge, path_object, swatch, vector};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{
@@ -366,8 +366,33 @@ fn version_9() -> DocumentFile {
     sample
 }
 
+/// The document of the version 10 sample, of graph format 6, with a `SWAT` section: version
+/// 9's, with the swatches Ink and Teal, its first fill following Teal and its last driven by a
+/// Swatch node following none.
+fn version_10() -> DocumentFile {
+    let mut sample = version_9();
+    let doc = &mut sample.document;
+    let ink = LinearRgba::new(0.02, 0.02, 0.05, 1.0);
+    ops::add_swatch(doc, "Ink", ink).expect("a swatch");
+    let teal = ops::add_swatch(doc, "Teal", LinearRgba::new(0.0, 0.4, 0.5, 1.0)).expect("Teal");
+    let mut fills: Vec<NodeId> = (doc.graph().nodes())
+        .filter(|node| node.kind().id() == fill::KIND.id)
+        .map(koebi_doc::Node::id)
+        .collect();
+    fills.sort_unstable();
+    let input = fill::COLOR.index();
+    ops::follow_swatch(doc, fills[0], input, teal).expect("following Teal");
+    let unbound = doc.add_node(swatch::KIND).expect("a Swatch node");
+    let last = *fills.last().expect("fills");
+    doc.link(SocketRef::new(unbound, 0), SocketRef::new(last, input))
+        .expect("linked");
+    doc.reset_history();
+    sample.meta.name = "Version 10".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 9] {
+fn kept() -> [(&'static str, DocumentFile, bool); 10] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
@@ -377,7 +402,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 9] {
         ("version-6.koebi", version_6(), false),
         ("version-7.koebi", version_7(), false),
         ("version-8.koebi", version_8(), false),
-        ("version-9.koebi", version_9(), true),
+        ("version-9.koebi", version_9(), false),
+        ("version-10.koebi", version_10(), true),
     ]
 }
 

@@ -251,7 +251,8 @@ pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
 
 /// The value output `output` gives, as evaluation computes it, for the outputs the graph alone
 /// decides: a pass-through output's input, a muted node's input of the output's type, a
-/// Transform node's transform, an object's world transform. `None` for any other.
+/// Transform node's transform, a Swatch node's color, an object's world transform. `None` for
+/// any other.
 fn output_value(graph: &Graph, output: SocketRef) -> Option<Value> {
     let node = graph.node(output.node)?;
     if let KindRef::Static(kind) = node.kind()
@@ -284,6 +285,11 @@ fn output_value(graph: &Graph, output: SocketRef) -> Option<Value> {
             scale: vector(transform::SCALE.index(), Vector::new(1.0, 1.0)),
         };
         return Some(Value::Transform(local.to_affine()));
+    }
+    if let Settings::Swatch { color, .. } = node.settings
+        && kind.id == crate::kinds::swatch::KIND.id
+    {
+        return Some(Value::Color(color));
     }
     placement(graph, output.node)
         .filter(|sockets| sockets.world == output.index)
@@ -550,6 +556,10 @@ mod tests {
             (path_object::KIND.id, path_object::WORLD.index()),
             (group_object::KIND.id, group_object::WORLD.index()),
             (instance_object::KIND.id, instance_object::WORLD.index()),
+            (
+                crate::kinds::swatch::KIND.id,
+                crate::kinds::swatch::COLOR.index(),
+            ),
         ];
         for kind in ALL {
             for output in kind.outputs {

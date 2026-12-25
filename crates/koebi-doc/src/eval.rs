@@ -3,7 +3,8 @@
 //!
 //! - **Pulled** from the outputs a page needs, each node evaluated after its sources. A link
 //!   that is invalid is ignored: its input's own value is used. Nodes of unknown kinds give
-//!   nothing.
+//!   nothing. A Swatch node gives the color its settings keep, its swatch's: recoloring a
+//!   swatch sets those of its nodes, so that only they and what reads them evaluate again.
 //! - **Cached by revision:** each output is kept with its node's revision and the versions of
 //!   what it read, so an edit re-evaluates only what depends on it. Stroke outlines are kept by
 //!   content (the geometry and the style, not the color), so recoloring a stroke outlines
@@ -48,7 +49,7 @@ use crate::graph::{KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, So
 use crate::instanced::InstancedRecipe;
 use crate::kinds::{
     along_path, array, blend, coverage, document, group_object, instance_object, layer_coverage,
-    mask, merge, page, path_object, transform,
+    mask, merge, page, path_object, swatch, transform,
 };
 use crate::transforms::{self, Placement};
 use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUnits, Value};
@@ -1054,6 +1055,12 @@ impl Evaluator {
             this.value::<Vector>(context, node, index)
                 .unwrap_or(default)
         };
+        if id == swatch::KIND.id {
+            return match current.settings {
+                Settings::Swatch { color, .. } => Out::Value(Value::Color(color)),
+                _ => Out::None,
+            };
+        }
         if id == transform::KIND.id {
             let local = Transform {
                 location: vector(self, transform::LOCATION.index(), Vector::ZERO),
