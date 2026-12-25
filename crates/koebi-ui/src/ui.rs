@@ -199,6 +199,11 @@ impl UiState {
         self.truncated_previous.texts()
     }
 
+    /// The widget whose tooltip shows, if any. Tests check that help appears with it.
+    pub fn tooltip_shown(&self) -> Option<WidgetId> {
+        self.tooltip.shown.map(|shown| shown.widget)
+    }
+
     /// Where widget `id` lay on the last complete frame, clipped as the pointer finds it; the
     /// last of its rectangles when it registered several. Tests press and drag widgets they did
     /// not lay out themselves with it.

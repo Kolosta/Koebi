@@ -1,13 +1,14 @@
-//! The names of node kinds and of their outputs in the interface's language, which the row of
-//! an input a link drives shows of where its value comes from ([`super::inputs::link`]).
-//! `koebi-doc` names them in English; this table marks each one for translation, and a test
-//! keeps it complete.
+//! The names of node kinds, of their inputs and outputs, and of socket types in the interface's
+//! language: what the row of an input a link drives shows of where its value comes from
+//! ([`super::inputs::link`]), and what the Node Graph's nodes and links say
+//! ([`super::node_graph`]). `koebi-doc` names them in English; this table marks each one for
+//! translation, and a test keeps it complete.
 
-use koebi_doc::NodeKind;
+use koebi_doc::{NodeKind, SocketType};
 use koebi_i18n::{nc_, trc};
 
-/// Every name of a node kind or of one of its outputs, in English, in the context [`NODE`]:
-/// the marks the catalogs take them from.
+/// Every name of a node kind or of one of its inputs and outputs, in English, in the context
+/// [`NODE`]: the marks the catalogs take them from.
 #[cfg_attr(
     not(test),
     allow(
@@ -46,7 +47,7 @@ const NAMES: &[&str] = &[
     nc_!("node", "Preview"),
     nc_!("node", "Along Path"),
     nc_!("node", "Array"),
-    // Outputs, and the inputs pass-through outputs give.
+    // Outputs, and the inputs pass-through outputs give, and the other inputs.
     nc_!("node", "Size"),
     nc_!("node", "Background"),
     nc_!("node", "Position"),
@@ -68,13 +69,76 @@ const NAMES: &[&str] = &[
     nc_!("node", "Opacity"),
     nc_!("node", "Width"),
     nc_!("node", "Value"),
+    nc_!("node", "Pages"),
+    nc_!("node", "Content"),
+    nc_!("node", "Clip"),
+    nc_!("node", "Paints"),
+    nc_!("node", "Parent"),
+    nc_!("node", "Visible"),
+    nc_!("node", "Clipped"),
+    nc_!("node", "Masks"),
+    nc_!("node", "Arranged"),
+    nc_!("node", "Source"),
+    nc_!("node", "Exact"),
+    nc_!("node", "Operand"),
+    nc_!("node", "Operation"),
+    nc_!("node", "Fill rule"),
+    nc_!("node", "Space"),
+    nc_!("node", "Distance"),
+    nc_!("node", "Join"),
+    nc_!("node", "Miter limit"),
+    nc_!("node", "Mode"),
+    nc_!("node", "Count"),
+    nc_!("node", "Step"),
+    nc_!("node", "Line"),
+    nc_!("node", "Relative offset"),
+    nc_!("node", "End"),
+    nc_!("node", "Spin"),
+    nc_!("node", "Growth"),
+    nc_!("node", "Spread"),
+    nc_!("node", "Sweep"),
+    nc_!("node", "Angle"),
+    nc_!("node", "Align"),
+    nc_!("node", "Path"),
+    nc_!("node", "Distribution"),
+    nc_!("node", "Spacing"),
+    nc_!("node", "Gap"),
+    nc_!("node", "Density"),
+    nc_!("node", "Side"),
+    nc_!("node", "Group count"),
+    nc_!("node", "Group pitch"),
+    nc_!("node", "Phase"),
+    nc_!("node", "Start trim"),
+    nc_!("node", "End trim"),
+    nc_!("node", "Blend mode"),
+    nc_!("node", "Motif"),
+    nc_!("node", "Motif rotation"),
+    nc_!("node", "Anchor"),
+    nc_!("node", "Layout"),
+    nc_!("node", "Triangular"),
+    nc_!("node", "Axis angles"),
+    nc_!("node", "Scatter"),
+    nc_!("node", "Least distance"),
+    nc_!("node", "Most distance"),
+    nc_!("node", "Avoid collisions"),
+    nc_!("node", "Position jitter"),
+    nc_!("node", "Rotation jitter"),
+    nc_!("node", "Seed"),
+    nc_!("node", "Cap"),
+    nc_!("node", "Cap tilt"),
+    nc_!("node", "Taper length"),
+    nc_!("node", "Units"),
+    nc_!("node", "Layers"),
+    nc_!("node", "Backdrop"),
+    nc_!("node", "Isolate"),
+    nc_!("node", "Invert"),
 ];
 
 /// The context of the names: a node's, apart from the same words elsewhere ("Merge", an
 /// action; "Scale", a verb).
 const NODE: &str = "node";
 
-/// `name`, a node's or an output's, translated; as it is when the table misses it.
+/// `name`, a node's or a socket's, translated; as it is when the table misses it.
 fn translated(name: &'static str) -> &'static str {
     trc(NODE, name)
 }
@@ -90,6 +154,31 @@ pub(crate) fn output_name(kind: &NodeKind, index: usize) -> Option<&'static str>
     kind.output(index).map(|(name, _)| translated(name))
 }
 
+/// The name of input `index` of `kind`, translated.
+pub(crate) fn input_name(kind: &NodeKind, index: usize) -> Option<&'static str> {
+    kind.inputs.get(index).map(|input| translated(input.name))
+}
+
+/// The name of the socket type `ty`, translated, in lowercase: what a link that cannot carry a
+/// value says it links ([`super::node_graph`]).
+pub(crate) fn type_name(ty: SocketType) -> &'static str {
+    match ty {
+        SocketType::Bool => trc("socket type", "switch"),
+        SocketType::Int => trc("socket type", "whole number"),
+        SocketType::Float => trc("socket type", "number"),
+        SocketType::Vector => trc("socket type", "vector"),
+        SocketType::Color => trc("socket type", "color"),
+        SocketType::Transform => trc("socket type", "transform"),
+        SocketType::Geometry => trc("socket type", "geometry"),
+        SocketType::Paint => trc("socket type", "paint"),
+        SocketType::Layer => trc("socket type", "layer"),
+        SocketType::Coverage => trc("socket type", "coverage"),
+        SocketType::Text => trc("socket type", "text"),
+        SocketType::Enum(_) => trc("socket type", "choice"),
+        SocketType::Any => trc("socket type", "unknown"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use koebi_doc::kinds;
@@ -97,11 +186,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_kind_and_output_name_is_marked_for_translation() {
+    fn every_kind_input_and_output_name_is_marked_for_translation() {
         let mut missing = Vec::new();
         for kind in kinds::ALL {
             let outputs = (0..).map_while(|index| kind.output(index).map(|(name, _)| name));
-            for name in core::iter::once(kind.name).chain(outputs) {
+            let inputs = kind.inputs.iter().map(|input| input.name);
+            for name in core::iter::once(kind.name).chain(outputs).chain(inputs) {
                 if !NAMES.contains(&name) && !missing.contains(&name) {
                     missing.push(name);
                 }

@@ -7,15 +7,16 @@ areas, their top bars and tab bars; the application draws the editors' content t
 ## Kinds and their state
 
 The type dropdown at the start of a top bar switches an editor's kind: Gallery, Viewport,
-Outliner, Properties, Fill, Stroke, Strokes & Fills, Info or Timeline. An editor keeps a state for every kind it
-has shown (the viewport's pan, zoom and rulers, the outliner's folds, selection and scroll
-position, the timeline's scrolling and zoom...), so switching away and back finds it as it was. A split copies the state of every kind into the new editor; a join
+Outliner, Properties, Fill, Stroke, Strokes & Fills, Node Graph, Info or Timeline. An editor
+keeps a state for every kind it has shown (the viewport's pan, zoom and rulers, the Node Graph's
+pan and zoom, the outliner's folds, selection and scroll position, the timeline's scrolling and
+zoom...), so switching away and back finds it as it was. A split copies the state of every kind into the new editor; a join
 forgets the states of the editors it removes.
 
 What editors show is shared: every outliner shows the same document, every Info editor the
 same messages, every timeline the same current frame, every Properties editor the same object,
-every Fill, Stroke and Strokes & Fills editor the same selection. Only the view (folds, selection, scrolling, zoom)
-belongs to each editor.
+every Fill, Stroke and Strokes & Fills editor the same selection, every Node Graph the same
+graph. Only the view (folds, selection, scrolling, zoom) belongs to each editor.
 
 ## Templates
 
@@ -30,10 +31,11 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed (see [Node Graph](#node-graph)) | Node Graph: frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
-zone of the template's context (`viewport`, `outliner`, `info`, `timeline`). Lists add their
+zone of the template's context (`viewport`, `node-graph`, `outliner`, `info`, `timeline`). Lists add their
 own context inside it, which gives the list's keys (arrows, Ctrl+A) to every list; the same
 key may mean something else in another template (keypad + zooms a viewport, unfolds an
 outliner). The ctrl shortcuts use Command on Apple platforms.
@@ -418,6 +420,39 @@ scroll position, its stack's chosen row and its menus; the workspace saves its k
   Paint Order rail has no buttons: its Fills and Strokes rails add and remove.
 - **The chosen paint's panel** shows below the stack, as in the Properties editor. Each change
   is one undo step.
+
+## Node Graph
+
+The Node Graph ([`editors/node_graph/`](../../apps/koebi/src/editors/node_graph/)) shows the
+document's graph itself ([ADR 0028](../adr/0028-document-as-a-typed-node-graph.md)) in a
+zoomable space ([ADR 0030](../adr/0030-interface-in-zoomable-spaces.md)). It keeps its camera
+and its layout; the workspace saves its kind. Showing the graph never edits the document.
+
+- **Navigation** is the Viewport's
+  ([`editors/navigation.rs`](../../apps/koebi/src/editors/navigation.rs)) through actions of
+  its own context: the middle button drags the canvas with the pointer wrapped in it, the wheel
+  and a pinch zoom around the pointer, Ctrl and Shift with the wheel pan, two fingers drag and
+  spread it. Home frames every node in an eased motion; an editor frames them all when it first
+  shows a document.
+- **A node** is a header with its name (the kind's, translated, unless the node has one of its
+  own), tinted by its family (`component.node-box.family.color.*` through
+  `component.node-box.header.tint`), then a row per declared output and per input. Sockets are
+  dots in their type's color (`component.node-port.type.color.*`): outputs on the right edge,
+  inputs on the left, and on the right too the output passing an input through. A socket that
+  takes several links (a Merge's layers, an object's paints) grows to show their ends one below
+  the other, in their order. A node is as wide as its widest label: none is cut. Far out, where
+  labels are too small to read (`Ui::readable`), nodes keep their boxes and sockets only.
+- **Links** are curves under the nodes, leaving their output to the right and entering their
+  input from the left. An invalid link, kept in the document, is drawn in
+  `component.node-cable.color.incompatible`; the pointer resting on it, beside the nodes, shows
+  why in a tooltip (types that do not connect, or a cycle) and that the input keeps its own
+  value.
+- **The layout** places the nodes no one placed: each left of everything it feeds, level with
+  the highest of them (by input, then by the link's place on it), in columns by its depth from
+  what nothing reads, pushed down below the nodes it would cover, placed nodes first. Every
+  frame compares the document's revision and the context (language, fonts, metrics); on a
+  change, the nodes are measured again only when the document, its structure, the nodes' names
+  or the context changed, and laid out again, with the links' curves, when their places did.
 
 ## Saved workspace and shortcuts
 
