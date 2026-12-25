@@ -26,8 +26,9 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
 - **Swatches** are the document's named colors, outside the graph and kept in order. A color
   input follows one through a Swatch node linked into it, which keeps the swatch's color in
   its settings: the graph alone decides what every input shows, and recoloring a swatch
-  recolors its nodes in one step (`koebi_doc::ops::set_swatch_color`). Copies bring the
-  swatches they follow to another document, or follow one of the same name and color there.
+  recolors its nodes in one step (`koebi_doc::ops::set_swatch_color`). The input keeps the
+  color as its own value too, which shows once the link goes. Copies bring the swatches they
+  follow to another document, or follow one of the same name and color there.
 - **Operations** (`koebi_doc::ops`) are how the application edits the graph without the user
   touching it: add a shape, set a blend mode, group, parent, add a modifier. Every editor calls
   them, and the graph stays in canonical form.

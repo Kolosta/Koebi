@@ -2,11 +2,15 @@
 //! them through Swatch nodes ([`crate::kinds::swatch`]).
 //!
 //! - **Following** a swatch links a Swatch node into a color input. The node keeps the
-//!   swatch's color in its settings: the graph alone decides what the input shows.
-//! - **Recoloring** a swatch recolors its nodes with it, as one step, and so every input
-//!   following it.
+//!   swatch's color in its settings: the graph alone decides what the input shows. The input
+//!   keeps it too, as its own value: what shows once the link goes, and to a reader that does
+//!   not know Swatch nodes.
+//! - **Recoloring** a swatch recolors its nodes and the inputs following it with it, as one
+//!   step.
 //! - **Freeing** an input keeps the color it shows as its own value, and drops its Swatch node
 //!   when that fed nothing else. Removing a swatch frees every input following it.
+//! - **A Swatch node following no swatch** of the document (added in the Node Graph) drives
+//!   its inputs as any node does: setting one sets its own value, which the link hides.
 
 use koebi_core::LinearRgba;
 
@@ -43,7 +47,7 @@ pub fn add_swatch(doc: &mut Document, name: &str, color: LinearRgba) -> Result<S
     })
 }
 
-/// Recolors swatch `id`, its Swatch nodes with it, and so every input following it. Within a
+/// Recolors swatch `id`, its Swatch nodes and the inputs following it with it. Within a
 /// gesture's transaction, recoloring it again keeps one step.
 ///
 /// # Errors
@@ -63,6 +67,7 @@ pub fn set_swatch_color(
         ..swatch.clone()
     };
     let nodes = swatch_nodes(doc.graph(), id);
+    let followers = followers(doc.graph(), &nodes);
     transaction(doc, "Set swatch color", |doc| {
         doc.apply(Edit::SetSwatch(Box::new(recolored)))?;
         for node in nodes {
@@ -73,6 +78,9 @@ pub fn set_swatch_color(
                     color,
                 }),
             })?;
+        }
+        for input in followers {
+            set_input(doc, input.node, input.index, Value::Color(color))?;
         }
         Ok(())
     })
@@ -107,11 +115,7 @@ pub fn rename_swatch(doc: &mut Document, id: SwatchId, name: &str) -> Result<(),
 pub fn remove_swatch(doc: &mut Document, id: SwatchId) -> Result<(), OpError> {
     let color = doc.swatches().get(id).ok_or(OpError::NoSwatch(id))?.color;
     let nodes = swatch_nodes(doc.graph(), id);
-    let followers: Vec<SocketRef> = nodes
-        .iter()
-        .flat_map(|&node| fed(doc.graph(), node))
-        .filter(|&to| check_color_input(doc.graph(), to).is_ok())
-        .collect();
+    let followers = followers(doc.graph(), &nodes);
     transaction(doc, "Remove swatch", |doc| {
         for input in followers {
             set_input(doc, input.node, input.index, Value::Color(color))?;
@@ -135,8 +139,9 @@ pub fn followed_swatch(doc: &Document, node: NodeId, index: usize) -> Option<Swa
     }
 }
 
-/// Makes color input `index` of `node` follow swatch `id`; nothing when it follows it already.
-/// An input following another swatch follows this one instead.
+/// Makes color input `index` of `node` follow swatch `id`, the swatch's color its own value
+/// too; nothing when it follows it already. An input following another swatch follows this one
+/// instead.
 ///
 /// # Errors
 ///
@@ -191,7 +196,7 @@ pub fn follow_swatch(
                 )?;
             }
         }
-        Ok(())
+        set_input(doc, node, index, Value::Color(color))
     })
 }
 
@@ -223,8 +228,9 @@ pub fn free_color(doc: &mut Document, node: NodeId, index: usize) -> Result<(), 
 }
 
 /// Sets color input `index` of `node` as its row edits it: the swatch it follows, which
-/// recolors every input following it too, or else its own value. Within a gesture's
-/// transaction, setting it again keeps one step.
+/// recolors every input following it too, or else its own value (which a link from another
+/// node, a Swatch node following no swatch included, hides). Within a gesture's transaction,
+/// setting it again keeps one step.
 ///
 /// # Errors
 ///
@@ -260,6 +266,36 @@ fn fed(graph: &Graph, source: NodeId) -> impl Iterator<Item = SocketRef> + '_ {
 fn feeds_only(graph: &Graph, source: NodeId, to: SocketRef) -> bool {
     let mut fed = fed(graph, source);
     fed.next() == Some(to) && fed.next().is_none()
+}
+
+/// The color inputs the Swatch nodes `nodes` feed.
+fn followers(graph: &Graph, nodes: &[NodeId]) -> Vec<SocketRef> {
+    nodes
+        .iter()
+        .flat_map(|&node| fed(graph, node))
+        .filter(|&to| check_color_input(graph, to).is_ok())
+        .collect()
+}
+
+/// Gives input `to` the color of the Swatch node linked into it as its own value, as following
+/// its swatch does, when that node follows a swatch of `doc`: for a copy pasted
+/// ([`super::copies`]).
+pub(super) fn settle_input(doc: &mut Document, to: SocketRef) -> Result<(), OpError> {
+    let graph = doc.graph();
+    let Some((_, source)) = swatch_link_into(graph, to) else {
+        return Ok(());
+    };
+    let color = match graph.node(source).map(|node| &node.settings) {
+        Some(&Settings::Swatch {
+            swatch: Some(id),
+            color,
+        }) if doc.swatches().get(id).is_some() => color,
+        _ => return Ok(()),
+    };
+    if check_color_input(graph, to).is_err() {
+        return Ok(());
+    }
+    set_input(doc, to.node, to.index, Value::Color(color))
 }
 
 /// The Swatch nodes naming swatch `id`.

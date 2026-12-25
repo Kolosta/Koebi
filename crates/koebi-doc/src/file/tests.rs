@@ -248,11 +248,13 @@ fn damaged_files_are_refused_or_partly_read_and_never_crash() {
             match read(&damaged) {
                 Err(_) => refused += 1,
                 // Bytes no checksum covers (flags, reserved words, padding), or an optional
-                // section left out with a report.
+                // section left out with a report, and what it held missing (the swatches of
+                // Swatch nodes).
                 Ok((_, issues)) => assert!(
-                    issues
-                        .iter()
-                        .all(|issue| matches!(issue, Issue::DamagedSection(_))),
+                    issues.iter().all(|issue| matches!(
+                        issue,
+                        Issue::DamagedSection(_) | Issue::MissingSwatch(_)
+                    )),
                     "{issues:?}"
                 ),
             }

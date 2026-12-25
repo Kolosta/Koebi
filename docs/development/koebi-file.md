@@ -103,7 +103,7 @@ know leaves the field at its default, with a report.
 | `position` | floats | its place in the Node Graph, x and y |
 | `sockets` | record | `inputs` and `outputs`: lists of `name` and `type` (`float`, `enum:blend-mode`…), so that a reader that does not know the kind keeps the node |
 | `inputs` | record | the value of each unlinked input, by socket name: a bool, an int, a float, floats (2 for a vector, 4 for a linear color with straight alpha, 6 for an affine transform), text, a variant id, or a path record |
-| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`), a Swatch node's `swatch` (absent for none) |
+| `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`), a Swatch node's `swatch` (absent for none) and `color`, the color it gives |
 | `group` | uint | for `koebi.group`: the node group it uses |
 | `muted` | bool | written only when set: the node is muted, its outputs giving its input of their type or nothing (ADR 0034) |
 
@@ -131,9 +131,11 @@ not know junctions draws the same too: their members are written where they lie.
 ### `SWAT`
 
 `swatches`, in their order: a list of `id`, `name` and `color` (4 floats, a linear color with
-straight alpha). A Swatch node names its swatch by id; one naming a swatch that is not there
-gives nothing, and the color input it is linked into reads its own value, which keeps the
-swatch's last color.
+straight alpha). A Swatch node names its swatch by id and keeps its color, which it gives; the
+color inputs following the swatch keep it too, as their own values, which a reader that does not
+know Swatch nodes shows. Read, a node takes its swatch's color; one naming a swatch that is not
+there (its section damaged) keeps its color and follows none, and a swatch whose color cannot be
+read takes the color its first node kept (black without one), both reported.
 
 ### `PZON`
 

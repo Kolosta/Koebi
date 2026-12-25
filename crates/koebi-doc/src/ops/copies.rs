@@ -20,9 +20,9 @@
 //!   them; elsewhere, those gone come along where they were, in no page's stack and no
 //!   collection: nothing selects them ([`super::selectable`]), and they go with the last object
 //!   using them ([`super::delete`]). Node groups do not go to another document yet.
-//! - **Swatches** come along with the Swatch nodes naming them: pasted in the document they
-//!   were copied from, the copies follow the same swatches while it holds them; elsewhere, a
-//!   swatch of the same name and color, or else a copy of each, added.
+//! - **Swatches** come along with the Swatch nodes naming them ([`swatches`]): pasted in the
+//!   document they were copied from, the copies follow the same swatches, a removed one coming
+//!   back; elsewhere, a swatch of the same name and color, or else a copy of each, added.
 //! - **Links keep their order:** the copies' links, those into their stacks with them, are made
 //!   in the order of the originals', so that of links closing a cycle, the copy's invalid one is
 //!   the original's.
@@ -39,10 +39,12 @@ use super::{
     stack_entry, transaction, transforms,
 };
 use crate::collection::CollectionId;
-use crate::graph::{Graph, KindRef, Link, Node, Settings};
+use crate::graph::{Graph, KindRef, Link, Node};
 use crate::kinds::layer_coverage;
-use crate::swatch::{Swatch, SwatchId};
+use crate::swatch::Swatch;
 use crate::value::SocketType;
+
+mod swatches;
 
 /// How far from what lies under it a copy is put for both to show, in the world.
 pub const COPY_STEP: Vector = Vector::new(5.0, 5.0);
@@ -377,7 +379,7 @@ impl Copied {
                     Some((top, Entered { link, entry }))
                 })
                 .collect(),
-            swatches: named_swatches(doc, &all),
+            swatches: swatches::named(doc, &all),
             tops,
         })
     }
@@ -408,16 +410,7 @@ impl Copied {
                 ));
             }
             let mut copy = doc.graph_mut().copy_node(node);
-            // A Swatch node names the swatch placed for its own, in its color; one whose swatch
-            // was already gone keeps its color, naming it at home, where ids are not given
-            // again, and none elsewhere.
-            if let Settings::Swatch { swatch, color } = &mut copy.settings {
-                let placed = swatch.and_then(|id| swatches.get(&id).copied());
-                if let Some(held) = placed.and_then(|id| doc.swatches().get(id)) {
-                    *color = held.color;
-                }
-                *swatch = placed.or(swatch.filter(|_| at_home));
-            }
+            swatches::rename(&mut copy, &swatches, doc, at_home);
             copies.insert(node.id(), copy.id());
             doc.apply(Edit::AddNode(Box::new(copy)))?;
         }
@@ -477,54 +470,8 @@ impl Copied {
                 }
             }
         }
+        swatches::settle(doc, &copies)?;
         Ok(copies)
-    }
-
-    /// The swatches the `copied` Swatch nodes are to name in `doc`, by those they named: `at_home`,
-    /// the same while it holds them; else one of the same name and color, or else a copy,
-    /// added.
-    fn place_swatches(
-        &self,
-        doc: &mut Document,
-        at_home: bool,
-        copied: &BTreeSet<NodeId>,
-    ) -> Result<BTreeMap<SwatchId, SwatchId>, OpError> {
-        let mut placed = BTreeMap::new();
-        for node in self.nodes.iter().map(|node| &node.node) {
-            let Settings::Swatch {
-                swatch: Some(id), ..
-            } = node.settings
-            else {
-                continue;
-            };
-            let Some(swatch) = self.swatches.iter().find(|swatch| swatch.id == id) else {
-                continue;
-            };
-            if !copied.contains(&node.id()) || placed.contains_key(&id) {
-                continue;
-            }
-            let held = doc.swatches();
-            let same = (at_home && held.get(id).is_some()).then_some(id);
-            let alike = || {
-                held.iter()
-                    .find(|other| other.name == swatch.name && other.color == swatch.color)
-                    .map(|other| other.id)
-            };
-            if let Some(to) = same.or_else(alike) {
-                placed.insert(id, to);
-                continue;
-            }
-            let to = doc.new_swatch_id();
-            doc.apply(Edit::AddSwatch {
-                swatch: Box::new(Swatch {
-                    id: to,
-                    ..swatch.clone()
-                }),
-                position: usize::MAX,
-            })?;
-            placed.insert(id, to);
-        }
-        Ok(placed)
     }
 
     /// The nodes to copy into `graph`: the objects' own, and up the links into them those left
@@ -801,22 +748,6 @@ pub(super) fn comes_along(graph: &Graph, link: &Link) -> bool {
         output,
         Some(SocketType::Geometry | SocketType::Paint | SocketType::Coverage | SocketType::Layer)
     )
-}
-
-/// The swatches `doc` holds that Swatch nodes among `nodes` name, each once.
-fn named_swatches(doc: &Document, nodes: &BTreeSet<NodeId>) -> Vec<Swatch> {
-    let mut named: Vec<Swatch> = Vec::new();
-    for node in nodes.iter().filter_map(|&id| doc.graph().node(id)) {
-        if let Settings::Swatch {
-            swatch: Some(id), ..
-        } = node.settings
-            && let Some(swatch) = doc.swatches().get(id)
-            && !named.iter().any(|other| other.id == id)
-        {
-            named.push(swatch.clone());
-        }
-    }
-    named
 }
 
 #[cfg(test)]
