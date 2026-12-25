@@ -487,6 +487,7 @@ pub(crate) fn show(
                         style,
                         items,
                         previews,
+                        window,
                     },
                 };
                 tab.show(ui, (id, window), stack, &mut editing, active.0);

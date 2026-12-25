@@ -297,6 +297,10 @@ fn paint_order_moves_a_stroke_under_a_fill() {
     let (mut harness, square, [fill, stroke, top]) = painted();
     harness.open_order();
     assert_eq!(harness.listed(ids::ORDER, square), [top, stroke, fill]);
+    // No buttons beside it: the rails of fills and strokes add and remove.
+    for part in [paint_ids::ADD, paint_ids::REMOVE] {
+        assert!(harness.state.widget_rect(rail(ids::ORDER, part)).is_none());
+    }
     let from = harness.row_of(ids::ORDER, stroke);
     let under = harness.rect_of(eye(ids::ORDER, fill));
     harness.drag(from, Vec2::new(from.x, under.max.y - 2.0));

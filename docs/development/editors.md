@@ -7,14 +7,14 @@ areas, their top bars and tab bars; the application draws the editors' content t
 ## Kinds and their state
 
 The type dropdown at the start of a top bar switches an editor's kind: Gallery, Viewport,
-Outliner, Properties, Fill, Stroke, Info or Timeline. An editor keeps a state for every kind it
+Outliner, Properties, Fill, Stroke, Strokes & Fills, Info or Timeline. An editor keeps a state for every kind it
 has shown (the viewport's pan, zoom and rulers, the outliner's folds, selection and scroll
 position, the timeline's scrolling and zoom...), so switching away and back finds it as it was. A split copies the state of every kind into the new editor; a join
 forgets the states of the editors it removes.
 
 What editors show is shared: every outliner shows the same document, every Info editor the
 same messages, every timeline the same current frame, every Properties editor the same object,
-every Fill and Stroke editor the same selection. Only the view (folds, selection, scrolling, zoom)
+every Fill, Stroke and Strokes & Fills editor the same selection. Only the view (folds, selection, scrolling, zoom)
 belongs to each editor.
 
 ## Templates
@@ -29,6 +29,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
+| Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -262,8 +263,8 @@ menus. With no active object, it says so, but in the Document tab.
   chooses one; beside the rail, a gap away (`properties.paint.rail.gap`), *+* adds one on top,
   chosen, and *−*, a gap below it (`properties.paint.buttons.gap`), removes the one chosen. A drag moves a paint among its kind, the
   other kind keeping its places ([`ops::move_paints_at`](../../crates/koebi-doc/src/ops/places.rs)).
-  The rail ([`paint/rail.rs`](../../apps/koebi/src/editors/paint/rail.rs)) is the Fill and
-  Stroke editors' too; here it edits the active object alone.
+  The rail ([`paint/rail/`](../../apps/koebi/src/editors/paint/rail/)) is the Fill, Stroke and
+  Strokes & Fills editors' too; here it edits the active object alone.
   The eye at a row's end mutes the paint or paints it again
   ([ADR 0034](../adr/0034-muted-nodes.md)): a muted paint's row is struck through and dimmed.
 - **The chosen paint's panel**, below Fills and below Strokes, is titled by its kind and edits
@@ -398,6 +399,25 @@ workspace saves its kind.
   and width, then *No fill* or *No stroke*. Painting nothing keeps the color and width shown;
   a color picked, or a width set, paints again. It is no undo step: the style belongs to the
   session, not the document.
+
+## Strokes & Fills
+
+The Strokes & Fills editor ([`editors/strokes_fills/`](../../apps/koebi/src/editors/strokes_fills/))
+shows a path object's paints as the one stack they paint in, with the rail and the paint panel
+the Properties editor and the Fill and Stroke editors show. It keeps its panels' folds, its
+scroll position, its stack's chosen row and its menus; the workspace saves its kind.
+
+- **The lead** is the Fill and Stroke editors': the active object when it is a path object,
+  else the first path object selected. Its paints alone are edited: an order means nothing
+  across objects. Without a path object, selected or not, a line says so.
+- **The stack** (*Paint Order*) lists every paint top first. A drag moves one among all of them,
+  a stroke under a fill as well
+  ([`ops::order_paints`](../../crates/koebi-doc/src/ops.rs)); the eye at a row's end mutes it.
+  Beside it, *+* opens a menu of the paints it adds on top (*Fill*, *Instanced Fill*,
+  *Stroke*), the one added chosen, and *−* removes the one chosen. The Properties editor's
+  Paint Order rail has no buttons: its Fills and Strokes rails add and remove.
+- **The chosen paint's panel** shows below the stack, as in the Properties editor. Each change
+  is one undo step.
 
 ## Saved workspace and shortcuts
 

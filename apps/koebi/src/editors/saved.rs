@@ -61,6 +61,7 @@ impl EditorKind {
             Self::Properties => "properties",
             Self::Fill => "fill",
             Self::Stroke => "stroke",
+            Self::StrokesAndFills => "strokes_and_fills",
         }
     }
 
