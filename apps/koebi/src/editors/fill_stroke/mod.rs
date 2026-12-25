@@ -38,7 +38,8 @@ use super::panels::Column;
 use super::placement::Editing;
 use crate::canvas::Previews;
 
-/// The owner of the gestures a Fill or Stroke editor runs for `editor`: its fields' drags.
+/// The owner of the gestures a Fill, Stroke or Strokes & Fills editor runs for `editor`: its
+/// fields' drags.
 pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((5 << 32) | u64::from(editor.get()))
 }
@@ -55,7 +56,7 @@ mod ids {
     pub(super) const NEW_OBJECTS: u64 = 3;
 }
 
-/// What a Fill or Stroke editor shows and edits for one frame.
+/// What a Fill, Stroke or Strokes & Fills editor shows and edits for one frame.
 pub(crate) struct Shown<'a> {
     /// The editor showing it: whose gestures its fields run ([`owner`]).
     pub(crate) editor: EditorId,
@@ -119,7 +120,11 @@ fn is_path_object(document: &Document, object: NodeId) -> bool {
 
 /// The path object whose paints the editor lists among `objects`, the selection's: the active
 /// object `active` when it is one, else the first one selected.
-fn lead_of(document: &Document, active: Option<NodeId>, objects: &[NodeId]) -> Option<NodeId> {
+pub(super) fn lead_of(
+    document: &Document,
+    active: Option<NodeId>,
+    objects: &[NodeId],
+) -> Option<NodeId> {
     (active.filter(|&object| is_path_object(document, object)))
         .or_else(|| (objects.iter().copied()).find(|&object| is_path_object(document, object)))
 }
@@ -224,6 +229,7 @@ pub(crate) fn show(
                     style: rail::Style::resolve(design),
                     items: &mut *items,
                     previews: &mut *previews,
+                    window,
                 };
                 rail::rail(
                     ui,

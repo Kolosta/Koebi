@@ -30,6 +30,7 @@ pub(crate) mod picking;
 pub(crate) mod placement;
 pub(crate) mod properties;
 pub(crate) mod saved;
+mod strokes_fills;
 pub(crate) mod timeline;
 pub(crate) mod viewport;
 
@@ -70,6 +71,8 @@ pub(crate) enum EditorKind {
     Fill,
     /// The strokes of the selected path objects.
     Stroke,
+    /// The paints of a path object as the one stack they paint in.
+    StrokesAndFills,
 }
 
 impl EditorKind {
@@ -81,12 +84,13 @@ impl EditorKind {
         Self::Properties,
         Self::Fill,
         Self::Stroke,
+        Self::StrokesAndFills,
         Self::Info,
         Self::Timeline,
     ];
 
     /// How many kinds there are.
-    pub(crate) const COUNT: usize = 8;
+    pub(crate) const COUNT: usize = 9;
 
     /// The titles of [`EditorKind::ALL`] in the current language, for the dropdown.
     pub(crate) fn titles() -> [&'static str; Self::COUNT] {
@@ -101,6 +105,7 @@ impl EditorKind {
         koebi_icons::editors::PROPERTIES,
         koebi_icons::editors::FILL,
         koebi_icons::editors::STROKE,
+        koebi_icons::editors::STROKES_FILLS,
         koebi_icons::editors::INFO,
         koebi_icons::editors::TIMELINE,
     ];
@@ -114,6 +119,7 @@ impl EditorKind {
             Self::Properties => koebi_icons::editors::PROPERTIES,
             Self::Fill => koebi_icons::editors::FILL,
             Self::Stroke => koebi_icons::editors::STROKE,
+            Self::StrokesAndFills => koebi_icons::editors::STROKES_FILLS,
             Self::Info => koebi_icons::editors::INFO,
             Self::Timeline => koebi_icons::editors::TIMELINE,
         }
@@ -130,6 +136,7 @@ impl EditorKind {
             Self::Properties => tr("Properties"),
             Self::Fill => tr("Fill"),
             Self::Stroke => tr("Stroke"),
+            Self::StrokesAndFills => tr("Strokes & Fills"),
         }
     }
 }
@@ -146,6 +153,7 @@ pub(crate) struct Entry {
     properties: properties::View,
     fill: fill_stroke::View,
     stroke: fill_stroke::View,
+    strokes_and_fills: strokes_fills::View,
 }
 
 impl Entry {
@@ -160,6 +168,7 @@ impl Entry {
             properties: properties::View::default(),
             fill: fill_stroke::View::default(),
             stroke: fill_stroke::View::default(),
+            strokes_and_fills: strokes_fills::View::default(),
         }
     }
 }

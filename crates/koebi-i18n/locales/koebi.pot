@@ -654,6 +654,7 @@ msgid "Right"
 msgstr ""
 
 #: apps/koebi/src/editors/fill_stroke/mod.rs
+#: apps/koebi/src/editors/strokes_fills/mod.rs
 msgid "No path object selected"
 msgstr ""
 
@@ -819,7 +820,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
@@ -827,10 +828,14 @@ msgstr ""
 
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/mod.rs
+msgid "Strokes & Fills"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -1242,13 +1247,13 @@ msgid "Selectable"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 msgid "Pattern Fill"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 msgid "Instanced Fill"
 msgstr ""
@@ -1550,48 +1555,60 @@ msgstr ""
 msgid "Stops waiting for the viewport to sync the outliner with."
 msgstr ""
 
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "No fills"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "No strokes"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "No paints"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Shows or hides the paint, keeping it"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Show Paint"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Hide Paint"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Move Paint"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Add Stroke"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Remove Stroke"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/buttons.rs
 msgid "Add Fill"
 msgstr ""
 
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Add Instanced Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Add Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Remove Stroke"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
 msgid "Remove Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Add Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Remove Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "No fills"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "No strokes"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "No paints"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Shows or hides the paint, keeping it"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Show Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Hide Paint"
+msgstr ""
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Move Paint"
 msgstr ""
 
 #: apps/koebi/src/editors/paint/settings.rs
@@ -2031,6 +2048,7 @@ msgid "Visible"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/strokes_fills/mod.rs
 msgid "Paint Order"
 msgstr ""
 

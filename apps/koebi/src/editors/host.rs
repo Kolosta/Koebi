@@ -10,7 +10,8 @@ use koebi_workspace::EditorId;
 
 use super::timeline::Playhead;
 use super::{
-    EditorKind, Editors, fill_stroke, info, outliner, picking, properties, timeline, viewport,
+    EditorKind, Editors, fill_stroke, info, outliner, picking, properties, strokes_fills, timeline,
+    viewport,
 };
 use crate::canvas::CanvasViews;
 use crate::document::DocumentState;
@@ -118,6 +119,7 @@ impl EditorHost for Host<'_> {
             EditorKind::Properties => "editor.properties",
             EditorKind::Fill => "editor.fill",
             EditorKind::Stroke => "editor.stroke",
+            EditorKind::StrokesAndFills => "editor.strokes_and_fills",
             EditorKind::Timeline => "editor.timeline",
         });
         match entry.kind {
@@ -234,6 +236,17 @@ impl EditorHost for Host<'_> {
                 };
                 fill_stroke::show(ui, (id, rect), self.design, view, (shown, family));
             }
+            EditorKind::StrokesAndFills => {
+                let shown = fill_stroke::Shown {
+                    editor,
+                    session: content.document.session_mut(),
+                    window: self.window,
+                    items: &mut content.items,
+                    previews: &mut self.views.previews,
+                };
+                let view = &mut entry.strokes_and_fills;
+                strokes_fills::show(ui, (id, rect), self.design, view, shown);
+            }
             EditorKind::Timeline => timeline::show(
                 ui,
                 id,
@@ -294,7 +307,8 @@ impl EditorHost for Host<'_> {
             | EditorKind::Info
             | EditorKind::Timeline
             | EditorKind::Fill
-            | EditorKind::Stroke => {}
+            | EditorKind::Stroke
+            | EditorKind::StrokesAndFills => {}
         }
     }
 

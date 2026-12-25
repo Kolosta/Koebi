@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <path class="ds-primary" d="M180-840h360q25 0 42.5 17.5T600-780v140H320v280H180q-25 0-42.5-17.5T120-420v-360q0-25 17.5-42.5T180-840Z"/>
+  <path class="ds-primary" fill-rule="evenodd" d="M420-600h360q25 0 42.5 17.5T840-540v360q0 25-17.5 42.5T780-120H420q-25 0-42.5-17.5T360-180v-360q0-25 17.5-42.5T420-600Zm20 80v320h320v-320H440Z"/>
+</svg>

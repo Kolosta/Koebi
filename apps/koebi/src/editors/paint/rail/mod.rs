@@ -9,9 +9,10 @@
 //!   given ([`PaintTargets`]): the paints at the same place, of the same kind
 //!   ([`koebi_doc::ops::paints_at`]). The buttons beside a rail of fills or strokes add one on
 //!   top of each object's and remove the chosen one's place; a drag moves its place among its
-//!   kind, the others keeping theirs ([`koebi_doc::ops::move_paints_at`]). The rail of every
+//!   kind, the others keeping theirs ([`koebi_doc::ops::move_paints_at`]). A rail of every
 //!   paint, the lead's alone, moves one among all of them, a stroke under a fill as well
-//!   ([`koebi_doc::ops::order_paints`]).
+//!   ([`koebi_doc::ops::order_paints`]); the stack's ([`Rail::Stack`]) has the buttons too,
+//!   its first opening a menu of the paints it adds.
 //! - **A muted paint** (ADR 0034) is struck through and dimmed. The eye at its row's end mutes
 //!   it, with the paints at its place, or paints them again, keeping their links and values.
 //! - **Each change is one undo step.** While a gesture runs, the rail waits.
@@ -22,16 +23,19 @@ use koebi_doc::kinds::{fill, instanced_fill, pattern_fill, stroke};
 use koebi_doc::ops::{self, NewPaint, OpError, PaintPlace, PaintTargets};
 use koebi_doc::{Document, NodeId};
 use koebi_i18n::{n_, tr};
+use koebi_icons::IconId;
 use koebi_tokens::component;
 use koebi_ui::{
-    Align, Button, DropPlace, ItemPreview, ListDelegate, ListItem, ListOptions, ListSelection,
-    ListState, PropertyGroup, Ui, WidgetId,
+    Align, DropPlace, ItemPreview, ListDelegate, ListItem, ListOptions, ListSelection, ListState,
+    MenuState, PropertyGroup, Ui, WidgetId,
 };
 
 use crate::canvas::Previews;
 use crate::editors::fields::Edits;
 use crate::editors::panels::inset;
 use crate::editors::placement::Editing;
+
+mod buttons;
 
 /// The ids of a rail's parts, under its panel's.
 pub(crate) mod ids {
@@ -41,6 +45,8 @@ pub(crate) mod ids {
     pub(crate) const ADD: u64 = 1;
     /// The button removing the paint chosen.
     pub(crate) const REMOVE: u64 = 2;
+    /// The menu of the paints the stack's button adds, under that button's id.
+    pub(crate) const MENU: u64 = 3;
     /// The eyes at the rows' ends, under the list's id, then each row's key.
     pub(crate) const EYES: u64 = u64::from_le_bytes(*b"eyes\0\0\0\0");
 }
@@ -67,6 +73,29 @@ impl Paint {
         .into_iter()
         .find_map(|(kind, paint)| (kind == id).then_some(paint))
     }
+
+    /// Its name, to translate, and its kind's icon, as its rows show them.
+    const fn look(self) -> (&'static str, IconId) {
+        match self {
+            Self::Fill => (n_!("Fill"), koebi_icons::tools::COLORIZE),
+            Self::Stroke => (n_!("Stroke"), koebi_icons::tools::DRAW),
+            Self::Pattern => (n_!("Pattern Fill"), koebi_icons::view::TEXTURE),
+            Self::Instanced => (
+                n_!("Instanced Fill"),
+                koebi_icons::view::BACKGROUND_DOT_SMALL,
+            ),
+        }
+    }
+}
+
+impl From<NewPaint> for Paint {
+    fn from(paint: NewPaint) -> Self {
+        match paint {
+            NewPaint::Fill => Self::Fill,
+            NewPaint::InstancedFill => Self::Instanced,
+            NewPaint::Stroke => Self::Stroke,
+        }
+    }
 }
 
 /// What a rail lists.
@@ -76,8 +105,12 @@ pub(crate) enum Rail {
     Fills,
     /// The strokes.
     Strokes,
-    /// Every paint.
+    /// Every paint, without buttons: the Properties editor's Paint Order, beside its rails of
+    /// fills and strokes.
     Order,
+    /// Every paint, with the buttons adding any paint and removing the one chosen: the
+    /// Strokes & Fills editor's.
+    Stack,
 }
 
 impl Rail {
@@ -87,7 +120,7 @@ impl Rail {
             (_, None) => false,
             (Self::Fills, Some(kind)) => kind != Paint::Stroke,
             (Self::Strokes, Some(kind)) => kind == Paint::Stroke,
-            (Self::Order, Some(_)) => true,
+            (Self::Order | Self::Stack, Some(_)) => true,
         }
     }
 
@@ -96,17 +129,28 @@ impl Rail {
         match self {
             Self::Fills => n_!("No fills"),
             Self::Strokes => n_!("No strokes"),
-            Self::Order => n_!("No paints"),
+            Self::Order | Self::Stack => n_!("No paints"),
         }
     }
 
-    /// The paint its button adds; `None` for the rail of every paint, which has none.
+    /// The paint its button adds; `None` for a rail of every paint, whose button, if it has
+    /// one, opens a menu of them.
     const fn added(self) -> Option<NewPaint> {
         match self {
             Self::Fills => Some(NewPaint::Fill),
             Self::Strokes => Some(NewPaint::Stroke),
-            Self::Order => None,
+            Self::Order | Self::Stack => None,
         }
+    }
+
+    /// Whether the buttons adding and removing paints stand beside it.
+    const fn has_buttons(self) -> bool {
+        !matches!(self, Self::Order)
+    }
+
+    /// Whether it lists every paint, a drag moving one among all of them.
+    const fn is_every_paint(self) -> bool {
+        matches!(self, Self::Order | Self::Stack)
     }
 }
 
@@ -139,21 +183,35 @@ impl Style {
 }
 
 /// What an editor keeps of its rails between frames: each list's chosen row, its drag and its
-/// scroll.
+/// scroll, and the menu of the paints the stack adds. Paint Order and the stack share a list's
+/// state: no editor shows both.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Rails {
     fills: ListState,
     strokes: ListState,
     order: ListState,
+    adding: MenuState,
 }
 
 impl Rails {
+    /// Closes the menu of the paints the stack adds: an editor no longer showing its stack
+    /// closes it, not to open again when it shows one.
+    pub(crate) fn close_menu(&mut self) {
+        self.adding.close();
+    }
+
+    /// Whether the menu of the paints the stack adds is open.
+    #[cfg(test)]
+    pub(crate) fn is_adding(&self) -> bool {
+        self.adding.is_open()
+    }
+
     /// The state of the list of `rail`.
     fn state(&mut self, rail: Rail) -> &mut ListState {
         match rail {
             Rail::Fills => &mut self.fills,
             Rail::Strokes => &mut self.strokes,
-            Rail::Order => &mut self.order,
+            Rail::Order | Rail::Stack => &mut self.order,
         }
     }
 
@@ -163,7 +221,7 @@ impl Rails {
         let state = match rail {
             Rail::Fills => &self.fills,
             Rail::Strokes => &self.strokes,
-            Rail::Order => &self.order,
+            Rail::Order | Rail::Stack => &self.order,
         };
         let listed = |paint: &NodeId| rail.lists(document, *paint);
         let held = |paint: &NodeId| ops::paints(document, object).any(|held| held == *paint);
@@ -174,7 +232,8 @@ impl Rails {
 }
 
 /// What a rail draws with besides its editor's edits: its style, its rows, kept from frame to
-/// frame for their allocation, and the window's previews, which its vignettes are.
+/// frame for their allocation, the window's previews, which its vignettes are, and the window,
+/// which its menu opens inside.
 pub(crate) struct Drawn<'a> {
     /// Its style.
     pub(crate) style: Style,
@@ -182,6 +241,8 @@ pub(crate) struct Drawn<'a> {
     pub(crate) items: &'a mut Vec<ListItem<'static>>,
     /// The window's previews.
     pub(crate) previews: &'a mut Previews,
+    /// The window.
+    pub(crate) window: Rect,
 }
 
 /// Draws the eyes at the rows' ends and keeps the one clicked; lets every row drag before or
@@ -253,15 +314,8 @@ impl ListDelegate for Eyes<'_> {
 /// paints, its kind's icon as the Outliner's rows show it until then; struck through and
 /// dimmed when it is muted. `None` for a node that is no paint.
 pub(crate) fn row(document: &Document, paint: NodeId) -> Option<ListItem<'static>> {
-    let (label, icon) = match Paint::of(document, paint)? {
-        Paint::Fill => (tr("Fill"), koebi_icons::tools::COLORIZE),
-        Paint::Stroke => (tr("Stroke"), koebi_icons::tools::DRAW),
-        Paint::Pattern => (tr("Pattern Fill"), koebi_icons::view::TEXTURE),
-        Paint::Instanced => (
-            tr("Instanced Fill"),
-            koebi_icons::view::BACKGROUND_DOT_SMALL,
-        ),
-    };
+    let (label, icon) = Paint::of(document, paint)?.look();
+    let label = tr(label);
     let muted = document.graph().node(paint)?.is_muted();
     let item = ListItem::new(paint.0, label).with_preview(icon);
     Some(item.with_dimmed(muted).with_struck(muted))
@@ -269,8 +323,8 @@ pub(crate) fn row(document: &Document, paint: NodeId) -> Option<ListItem<'static
 
 /// The content of the panel of `rail` in `rect` for the path objects `targets`, editing them
 /// through `editing`: the lead's rows, top first, on whole pixels; to their right, a gap away,
-/// the column of the buttons that add and remove one, each a control high and a gap below the
-/// other. Returns its height.
+/// the column of the buttons that add and remove one (none beside Paint Order), each a control
+/// high and a gap below the other. Returns its height.
 pub(crate) fn rail(
     ui: &mut Ui<'_>,
     (id, rect): (WidgetId, Rect),
@@ -283,11 +337,12 @@ pub(crate) fn rail(
         style,
         items,
         previews,
+        window,
     } = drawn;
     let area = inset(ui, rect);
     let button = ui.whole_pixels(ui.styles().button.height);
     let row_height = ui.whole_pixels(style.row_height);
-    let has_buttons = rail.added().is_some();
+    let has_buttons = rail.has_buttons();
     // The column of buttons and the gap before it, on whole pixels.
     let (side, gap, buttons_gap) = if has_buttons {
         let gap = ui.whole_pixels(style.gap);
@@ -296,21 +351,21 @@ pub(crate) fn rail(
         (0.0, 0.0, 0.0)
     };
     let column_height = side * 2.0 + buttons_gap;
-    let state = rails.state(rail);
     // The buttons first, at the top of the column beside the rail: the rows show what they did.
     if has_buttons {
         let column = Rect::from_min_max(
             Vec2::new(area.max.x - side, area.min.y),
             Vec2::new(area.max.x, area.min.y + column_height),
         );
-        buttons(
+        buttons::buttons(
             ui,
-            (id, column, buttons_gap),
+            (id, column, buttons_gap, window),
             editing,
-            state,
+            rails,
             (rail, targets),
         );
     }
+    let state = rails.state(rail);
     let is_idle = editing.session.owner().is_none();
     let document = editing.session.document();
     // Top first, as they paint; a paint feeding the object twice shows once, at its top place.
@@ -376,7 +431,7 @@ pub(crate) fn rail(
     }
     if let (Some(place), Some(&moved)) = (dropped, state.dragged().first()) {
         let step = n_!("Move Paint");
-        if rail == Rail::Order {
+        if rail.is_every_paint() {
             let order = moved_to(editing.session.document(), object, items, (moved, place));
             Edits::once(editing.session, step, |document| {
                 ops::order_paints(document, object, &order)
@@ -455,66 +510,4 @@ pub(crate) fn moved_to(
         .collect();
     order.reverse();
     order
-}
-
-/// The buttons in `column`, beside the rail, `gap` apart: one adding a paint of `rail` on top of
-/// the paints of each of `targets`, the lead's chosen once added, then one removing the paints at
-/// the place of the lead's paint chosen in `state`.
-fn buttons(
-    ui: &mut Ui<'_>,
-    (id, column, gap): (WidgetId, Rect, f32),
-    editing: &mut Editing<'_>,
-    state: &mut ListState,
-    (rail, targets): (Rail, PaintTargets<'_>),
-) {
-    let Some(added) = rail.added() else {
-        return;
-    };
-    let object = targets.lead;
-    let is_idle = editing.session.owner().is_none();
-    let document = editing.session.document();
-    let chosen = (state.active().map(NodeId))
-        .filter(|paint| ops::paints(document, object).any(|held| held == *paint));
-    let side = column.width();
-    let square = |index: f32| {
-        let top = column.min.y + (side + gap) * index;
-        Rect::from_min_max(
-            Vec2::new(column.min.x, top),
-            Vec2::new(column.max.x, top + side),
-        )
-    };
-    let (add, remove) = match added {
-        NewPaint::Stroke => (n_!("Add Stroke"), n_!("Remove Stroke")),
-        NewPaint::Fill | NewPaint::InstancedFill => (n_!("Add Fill"), n_!("Remove Fill")),
-    };
-    let (adds, removes) = (id.with(ids::ADD), id.with(ids::REMOVE));
-    let at = square(0.0);
-    let is_added = Button::new(adds)
-        .icon(koebi_icons::interface::PLUS)
-        .enabled(is_idle)
-        .show(ui, at)
-        .clicked;
-    ui.tooltip(adds, tr(add), at);
-    let at = square(1.0);
-    let is_removed = Button::new(removes)
-        .icon(koebi_icons::interface::MINUS)
-        .enabled(is_idle && chosen.is_some())
-        .show(ui, at)
-        .clicked;
-    ui.tooltip(removes, tr(remove), at);
-    if is_added {
-        let place = Edits::once(editing.session, add, |document| {
-            ops::add_paints(document, &targets, added)
-        });
-        let document = editing.session.document();
-        if let Some(paint) = place.and_then(|place| ops::paint_at(document, object, place)) {
-            choose(state, Some(paint.0));
-        }
-    }
-    if is_removed && let Some(paint) = chosen {
-        Edits::once(editing.session, remove, |document| {
-            let place = place_in(document, object, paint)?;
-            ops::remove_paints_at(document, &targets, place)
-        });
-    }
 }

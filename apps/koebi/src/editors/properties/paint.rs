@@ -62,6 +62,7 @@ impl Panels<'_> {
                     style,
                     items,
                     previews,
+                    window: _,
                 },
         } = self;
         let titled = [
@@ -84,6 +85,7 @@ impl Panels<'_> {
                         style,
                         items: &mut *items,
                         previews: &mut *previews,
+                        window,
                     };
                     let targets = PaintTargets {
                         lead: object,

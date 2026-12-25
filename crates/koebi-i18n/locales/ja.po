@@ -653,6 +653,7 @@ msgid "Right"
 msgstr "右"
 
 #: apps/koebi/src/editors/fill_stroke/mod.rs
+#: apps/koebi/src/editors/strokes_fills/mod.rs
 msgid "No path object selected"
 msgstr "パスオブジェクトが選択されていません"
 
@@ -817,7 +818,7 @@ msgstr "プロパティ"
 
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Fill"
@@ -825,11 +826,15 @@ msgstr "塗り"
 
 #: apps/koebi/src/editors/mod.rs
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Stroke"
 msgstr "線"
+
+#: apps/koebi/src/editors/mod.rs
+msgid "Strokes & Fills"
+msgstr "線と塗り"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -1240,13 +1245,13 @@ msgid "Selectable"
 msgstr "選択可能"
 
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 msgid "Pattern Fill"
 msgstr "パターン塗り"
 
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/mod.rs
 #: apps/koebi/src/editors/paint/settings.rs
 msgid "Instanced Fill"
 msgstr "インスタンス塗り"
@@ -1548,49 +1553,61 @@ msgstr "同期を取り消す"
 msgid "Stops waiting for the viewport to sync the outliner with."
 msgstr "アウトライナーを同期するビューポートの待機をやめます。"
 
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "No fills"
-msgstr "塗りなし"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "No strokes"
-msgstr "線なし"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "No paints"
-msgstr "ペイントなし"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Shows or hides the paint, keeping it"
-msgstr "ペイントを残したまま表示または非表示にします"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Show Paint"
-msgstr "ペイントを表示"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Hide Paint"
-msgstr "ペイントを隠す"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Move Paint"
-msgstr "ペイントを移動"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Add Stroke"
-msgstr "線を追加"
-
-#: apps/koebi/src/editors/paint/rail.rs
-msgid "Remove Stroke"
-msgstr "線を削除"
-
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/buttons.rs
 msgid "Add Fill"
 msgstr "塗りを追加"
 
-#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Add Instanced Fill"
+msgstr "インスタンス塗りを追加"
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Add Stroke"
+msgstr "線を追加"
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Remove Stroke"
+msgstr "線を削除"
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
 msgid "Remove Fill"
 msgstr "塗りを削除"
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Add Paint"
+msgstr "ペイントを追加"
+
+#: apps/koebi/src/editors/paint/rail/buttons.rs
+msgid "Remove Paint"
+msgstr "ペイントを削除"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "No fills"
+msgstr "塗りなし"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "No strokes"
+msgstr "線なし"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "No paints"
+msgstr "ペイントなし"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Shows or hides the paint, keeping it"
+msgstr "ペイントを残したまま表示または非表示にします"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Show Paint"
+msgstr "ペイントを表示"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Hide Paint"
+msgstr "ペイントを隠す"
+
+#: apps/koebi/src/editors/paint/rail/mod.rs
+msgid "Move Paint"
+msgstr "ペイントを移動"
 
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
@@ -2029,6 +2046,7 @@ msgid "Visible"
 msgstr "表示"
 
 #: apps/koebi/src/editors/properties/paint.rs
+#: apps/koebi/src/editors/strokes_fills/mod.rs
 msgid "Paint Order"
 msgstr "ペイント順"
 

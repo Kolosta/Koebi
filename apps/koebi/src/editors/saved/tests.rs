@@ -5,6 +5,13 @@ use super::super::default_workspace;
 use super::*;
 
 #[test]
+fn every_kind_s_key_reads_back_as_that_kind() {
+    for kind in EditorKind::ALL {
+        assert_eq!(EditorKind::from_key(kind.key()), Some(kind), "{kind:?}");
+    }
+}
+
+#[test]
 fn workspaces_read_back_as_they_were_written() {
     let (workspace, editors) = default_workspace();
     let text = encode(&workspace, &editors);
