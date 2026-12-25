@@ -73,6 +73,9 @@ impl Window {
         let whole = Rect::from_min_max(Vec2::ZERO, RIGHT.max);
         self.state.set_window(whole);
         let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+        let generation = self.content.document.generation();
+        let windows = crate::editors::picking::TEST_WINDOWS;
+        self.content.picking.enter(windows[0], generation);
         let mut host = Host {
             editors: &mut self.editors,
             content: &mut self.content,
@@ -98,6 +101,8 @@ impl Window {
         } else {
             areas.for_each(&mut draw);
         }
+        // As the window ends its frame.
+        crate::editors::picking::elsewhere(&mut ui, whole, &mut host.content.picking);
         drop(ui);
         self.input.end_frame();
     }

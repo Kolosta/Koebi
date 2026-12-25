@@ -304,6 +304,9 @@ impl Harness {
         let chosen;
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+            // As the window begins its frame, the eyedropper's row in another window.
+            let windows = crate::editors::picking::TEST_WINDOWS;
+            self.picking.enter(windows[0], self.generation);
             if let Some(bar) = self.bar {
                 // As an area draws its top bar.
                 let color = ui.styles().workspace.top_bar;
@@ -321,10 +324,7 @@ impl Harness {
                     (window, self.viewports),
                 );
             }
-            // The eyedropper's session picks on the rows, as the window's editors say, its row
-            // in another window.
-            let windows = crate::editors::picking::TEST_WINDOWS;
-            self.picking.enter(windows[0], self.generation);
+            // The eyedropper's session picks on the rows, as the window's editors say.
             self.picking.target(self.rect);
             let shown = Shown {
                 editor: editor(),

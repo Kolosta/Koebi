@@ -571,8 +571,9 @@ impl EditorHost for Host<'_> {
                 viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, edited);
             }
             EditorKind::Outliner => {
-                // The eyedropper's session leaves its bar working: it searches and filters.
-                self.content.picking.target(ui.window_rect(bar.rect()));
+                // The eyedropper's session leaves its bar's tools working: it searches and
+                // filters.
+                self.content.picking.target(ui.window_rect(bar.remaining()));
                 let outliner = &mut entry.outliner;
                 let window = (self.window, viewports);
                 outliner::bar::show(ui, id, outliner, &mut bar, self.design, window);

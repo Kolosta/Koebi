@@ -8,10 +8,11 @@
 //!   to, and only the rows of objects that may stand light under the pointer. An object that
 //!   may stand ends the session, and the row that asked sets it in one undo step
 //!   ([`Picking::take`]); another object, or nothing, leaves the session going.
-//! - **Finding the object**: meanwhile, the Outliners scroll, fold and search, their bars
-//!   working; the viewports pan and zoom, their tools resting, their palettes and redo panels
-//!   hidden. What floats (a menu the canvas's sidebar opened) works as ever, and the shortcuts
-//!   of where the pointer is but the operation's run.
+//! - **Finding the object**: meanwhile, the Outliners scroll, fold and search, their bars'
+//!   tools working; the viewports pan and zoom, their tools resting, their palettes and redo
+//!   panels hidden. What floats (a menu the canvas's sidebar opened) works as ever. After the
+//!   operation's keys, the shortcuts of what lies under the pointer run over a canvas or an
+//!   Outliner, and the window's elsewhere.
 //! - **Giving up**: the operation's keys ([`koebi_ui::OPERATION_CANCEL`]: Escape, Delete, a
 //!   secondary press; [`koebi_ui::OPERATION_CONFIRM`]: Enter), first wherever the pointer is
 //!   ([`Ui::session`]); a press anywhere but on a viewport's canvas or an Outliner ([`elsewhere`]),
@@ -363,14 +364,18 @@ fn outside(area: Rect, holes: &[Rect], out: &mut Vec<Rect>) {
 #[cfg(test)]
 mod tests {
     use koebi_design::DesignSystem;
+    use koebi_input::Context;
     use koebi_render::Scene;
-    use koebi_ui::{Input, Styles, UiState};
+    use koebi_ui::{Input, Layer, OPERATION, Styles, UiState};
 
     use super::*;
 
     fn ids(count: u64) -> Vec<NodeId> {
         (1..=count).map(NodeId).collect()
     }
+
+    /// The zone of the window's own shortcuts.
+    const WINDOW_ZONE: Context = Context::new("window");
 
     /// A window 200 by 100, its left half a target, frame by frame.
     struct Window {
@@ -403,14 +408,26 @@ mod tests {
             generation: u64,
             draw: impl FnOnce(&mut Picking),
         ) -> bool {
+            self.frame_with(picking, generation, |_, picking| draw(picking))
+        }
+
+        /// [`Window::frame`], `draw` drawing too, all in the window's zone.
+        fn frame_with(
+            &mut self,
+            picking: &mut Picking,
+            generation: u64,
+            draw: impl FnOnce(&mut Ui<'_>, &mut Picking),
+        ) -> bool {
             self.scene.clear();
             self.state.set_window(Self::AREA);
             picking.enter(TEST_WINDOWS[0], generation);
             {
                 let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
-                picking.target(Self::TARGET);
-                draw(picking);
-                elsewhere(&mut ui, Self::AREA, picking);
+                ui.zone(Self::AREA, WINDOW_ZONE, |ui| {
+                    picking.target(Self::TARGET);
+                    draw(ui, picking);
+                    elsewhere(ui, Self::AREA, picking);
+                });
             }
             let now = self.input.time();
             self.input.end_frame();
@@ -438,6 +455,8 @@ mod tests {
         assert!(picking.is_picking());
         window.input.primary_button(false, Window::TARGET.center());
         window.frame(&mut picking, 0, kept);
+        // Going on, it asks for no frame of its own: steady frames stay idle.
+        assert!(!window.frame(&mut picking, 0, kept));
         // Elsewhere, it ends, and the window draws again without it.
         let beside = Window::TARGET.center() + Vec2::new(100.0, 0.0);
         window.input.pointer_moved(beside);
@@ -485,11 +504,54 @@ mod tests {
         picking.enter(TEST_WINDOWS[1], 0);
         assert!(!picking.end_frame());
         assert!(picking.is_picking());
-        // Another document shown: it ends, and what it picked goes.
-        assert!(picking.pick(objects[1]));
-        window.frame(&mut picking, 1, |_| {});
+        // Another document shown: it ends, though its row is drawn, before the frame draws
+        // (which then needs no other).
+        window.frame(&mut picking, 0, |picking| picking.keep(asker));
+        assert!(picking.is_picking());
+        assert!(!window.frame(&mut picking, 1, |picking| picking.keep(asker)));
         assert!(!picking.is_picking());
+        // And what it picked goes, before any frame could drop it.
+        window.frame(&mut picking, 1, |picking| picking.start(asker, &objects));
+        picking.keep(asker);
+        assert!(picking.pick(objects[1]));
+        picking.enter(TEST_WINDOWS[0], 2);
         assert_eq!(picking.take(asker), None);
+    }
+
+    /// Review of the eyedropper: the rest of the window lay over what floats, so that a menu
+    /// opened from a target lost its presses, and hid the window's shortcuts.
+    #[test]
+    fn what_floats_over_the_rest_takes_its_presses_and_the_window_s_shortcuts_run() {
+        const MENU: WidgetId = WidgetId::new("menu");
+        let objects = ids(1);
+        let (mut window, mut picking) = (Window::new(), Picking::default());
+        picking.enter(TEST_WINDOWS[0], 0);
+        let asker = picking.asker(WidgetId::new("row"), objects[0]);
+        window.frame(&mut picking, 0, |picking| picking.start(asker, &objects));
+        // A menu over the rest, opened from the target, the pointer over it.
+        let menu = Rect::from_min_max(Vec2::new(80.0, 20.0), Vec2::new(160.0, 80.0));
+        let mut pressed = false;
+        let mut menu_frame = |window: &mut Window, picking: &mut Picking| {
+            window.frame_with(picking, 0, |ui, picking| {
+                picking.keep(asker);
+                let response = ui.on_layer(Layer::FLOATING, |ui| ui.interact(MENU, menu));
+                pressed = response.pressed;
+            });
+            pressed
+        };
+        window.input.pointer_moved(menu.center());
+        assert!(!menu_frame(&mut window, &mut picking));
+        // Over the rest beside it, the operation's keys first, then the window's.
+        let mut chain = Vec::new();
+        window
+            .state
+            .chain_at(Some(Vec2::new(190.0, 50.0)), &mut chain);
+        assert_eq!(chain.first(), Some(&OPERATION));
+        assert!(chain.contains(&WINDOW_ZONE), "{chain:?}");
+        // A press on the menu is the menu's; the session goes on.
+        window.input.primary_button(true, menu.center());
+        assert!(menu_frame(&mut window, &mut picking));
+        assert!(picking.is_picking());
     }
 
     /// Review of the eyedropper: what was picked for a row waited for it forever, and one

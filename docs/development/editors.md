@@ -331,10 +331,10 @@ menus. With no active object, it says so, but in the Document tab.
   their bars working; the viewports pan and zoom, their tools resting and their palettes and
   redo panels hidden; menus that float work as ever, and nothing is selected. The operation's
   keys (Escape, Delete, a secondary press; Enter) come first wherever the pointer is
-  (`Ui::session`), and the shortcuts of where it is still run. They, a press anywhere but on a
-  viewport's canvas or an Outliner (a viewport's bar, the settings and the row's eyedropper
-  included), a question of a window's, the row no longer drawn, its window closing, or another
-  document shown, give up. A pick reaches the row in its window's next frame, or goes. The
+  (`Ui::session`); then, over a canvas or an Outliner, the shortcuts of what lies under the
+  pointer, and elsewhere the window's. They, a press anywhere but on a viewport's canvas or an
+  Outliner (a viewport's bar, the settings and the row's eyedropper included), a question of a
+  window's, the row no longer drawn, its window closing, or another document shown, give up. A pick reaches the row in its window's next frame, or goes. The
   window where a session starts or ends draws again at once, every other as it sees it.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
