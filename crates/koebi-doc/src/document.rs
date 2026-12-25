@@ -1,5 +1,5 @@
-//! The document: its graph, its collections and its setup, changed only through edits,
-//! grouped in transactions kept in a bounded history (ADR 0028, ADR 0032).
+//! The document: its graph, its collections, its swatches and its setup, changed only through
+//! edits, grouped in transactions kept in a bounded history (ADR 0028, ADR 0032).
 //!
 //! An open transaction is live: its edits show in the document as they apply. Committing it
 //! makes it one undo step; cancelling it reverts its edits. A continuous gesture (a drag, a
@@ -18,6 +18,7 @@ use crate::graph::{Graph, KindRef, Link, LinkId, NodeId, SocketRef};
 use crate::kind::NodeKind;
 use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
+use crate::swatch::{SwatchId, Swatches};
 
 /// How many steps the history keeps by default (Settings › General).
 pub const HISTORY: usize = 256;
@@ -42,11 +43,12 @@ struct Savepoint {
     recorded: usize,
 }
 
-/// A document: a graph, collections, its setup and their history.
+/// A document: a graph, collections, swatches, its setup and their history.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Document {
     graph: Graph,
     collections: Collections,
+    swatches: Swatches,
     setup: Setup,
     /// The mode and the selection.
     focus: Focus,
@@ -75,6 +77,7 @@ impl Document {
         Self {
             graph: Graph::new(),
             collections: Collections::default(),
+            swatches: Swatches::default(),
             setup: Setup::default(),
             focus: Focus::default(),
             open: None,
@@ -88,12 +91,18 @@ impl Document {
         }
     }
 
-    /// A document holding `graph`, `collections` and `setup`, as a file gave them: nothing to
-    /// undo, nothing changed.
-    pub(crate) fn restored(graph: Graph, collections: Collections, setup: Setup) -> Self {
+    /// A document holding `graph`, `collections`, `swatches` and `setup`, as a file gave them:
+    /// nothing to undo, nothing changed.
+    pub(crate) fn restored(
+        graph: Graph,
+        collections: Collections,
+        swatches: Swatches,
+        setup: Setup,
+    ) -> Self {
         Self {
             graph,
             collections,
+            swatches,
             setup,
             ..Self::new()
         }
@@ -107,6 +116,11 @@ impl Document {
     /// Its collections.
     pub const fn collections(&self) -> &Collections {
         &self.collections
+    }
+
+    /// Its swatches, in their order.
+    pub const fn swatches(&self) -> &Swatches {
+        &self.swatches
     }
 
     /// How it is set up: its units, color mode and print technique.
@@ -224,6 +238,11 @@ impl Document {
     /// A fresh collection id.
     pub fn new_collection_id(&mut self) -> CollectionId {
         CollectionId(self.graph.new_id())
+    }
+
+    /// A fresh swatch id.
+    pub fn new_swatch_id(&mut self) -> SwatchId {
+        SwatchId(self.graph.new_id())
     }
 
     /// Opens a transaction named `label`. One already open is committed first.
@@ -379,6 +398,7 @@ impl Document {
             graph: &mut self.graph,
             collections: &mut self.collections,
             setup: &mut self.setup,
+            swatches: &mut self.swatches,
             focus: &mut self.focus,
         };
         let inverse = edit::apply(parts, edit)?;
@@ -443,9 +463,10 @@ impl Document {
         self.changed = false;
     }
 
-    /// The graph, collections and setup alone, without history: for comparing documents.
-    pub fn content(&self) -> (&Graph, &Collections, Setup) {
-        (&self.graph, &self.collections, self.setup)
+    /// The graph, collections, swatches and setup alone, without history: for comparing
+    /// documents.
+    pub fn content(&self) -> (&Graph, &Collections, &Swatches, Setup) {
+        (&self.graph, &self.collections, &self.swatches, self.setup)
     }
 }
 

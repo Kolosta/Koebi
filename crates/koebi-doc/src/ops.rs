@@ -15,6 +15,7 @@ mod modifiers;
 mod pickable;
 mod setup;
 mod stacks;
+mod swatches;
 
 use std::sync::Arc;
 
@@ -59,6 +60,10 @@ pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
 };
+pub use swatches::{
+    add_swatch, follow_swatch, followed_swatch, free_color, new_swatch_name, remove_swatch,
+    rename_swatch, set_color, set_swatch_color,
+};
 
 /// Why an operation did not apply. The document is unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,6 +87,8 @@ pub enum OpError {
     Shared,
     /// No such collection.
     NoCollection(CollectionId),
+    /// No such swatch.
+    NoSwatch(crate::swatch::SwatchId),
     /// The node holds as many items of a list as can be told apart.
     Full(NodeId),
     /// An edit failed.

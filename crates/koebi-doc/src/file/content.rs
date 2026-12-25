@@ -18,8 +18,8 @@ use koebi_geom::{Affine, Point};
 use super::names::{quantity_id, quantity_of, type_id, type_of};
 use super::record::{Record, RecordWriter};
 use super::values::{
-    read_instanced, read_path, read_stroke, read_value, skipped, write_instanced, write_path,
-    write_stroke, write_value,
+    color_of, color_values, read_instanced, read_path, read_stroke, read_value, skipped,
+    write_instanced, write_path, write_stroke, write_value,
 };
 use super::{FileError, Issue};
 use crate::collection::{Collection, CollectionId, Collections, ColorTag};
@@ -215,6 +215,14 @@ fn write_settings(settings: &Settings) -> Option<RecordWriter> {
                     record
                 }),
             );
+            writer
+        }
+        Settings::Swatch { swatch, color } => {
+            let mut writer = RecordWriter::new();
+            if let Some(swatch) = swatch {
+                writer.uint("swatch", swatch.0);
+            }
+            writer.floats("color", &color_values(*color));
             writer
         }
         Settings::Object {
@@ -462,6 +470,12 @@ fn read_settings(
             }
             skipped(record, "settings", issues);
             Settings::Merge(entries)
+        }
+        Settings::Swatch { color, .. } => {
+            let swatch = record.uint("swatch")?.map(crate::swatch::SwatchId);
+            let color = record.floats_n::<4>("color")?.map_or(*color, color_of);
+            skipped(record, "settings", issues);
+            Settings::Swatch { swatch, color }
         }
         Settings::Object { .. } => {
             let parent_inverse = record

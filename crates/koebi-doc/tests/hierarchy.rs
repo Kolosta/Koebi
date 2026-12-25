@@ -24,7 +24,7 @@ fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
 
 /// What a document holds, to compare after undoing.
 fn content(doc: &Document) -> (Graph, Collections) {
-    let (graph, collections, _) = doc.content();
+    let (graph, collections, ..) = doc.content();
     (graph.clone(), collections.clone())
 }
 

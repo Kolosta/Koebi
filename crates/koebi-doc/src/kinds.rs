@@ -44,6 +44,7 @@ pub const ALL: &[&NodeKind] = &[
     coverage::KIND,
     layer_coverage::KIND,
     color::KIND,
+    swatch::KIND,
     float::KIND,
     vector::KIND,
     transform::KIND,
@@ -956,6 +957,25 @@ pub mod color {
         family: Family::Value,
         inputs: &[COLOR.decl("Color").initial(WHITE).pass_through()],
         outputs: &[],
+    };
+}
+
+/// A swatch of the document ([`crate::swatch`]): its color, which every input linked to it
+/// follows. The swatch and its color are the node's settings ([`crate::Settings::Swatch`]),
+/// kept alike by the operations: the graph alone decides what it gives, and one whose swatch
+/// the document no longer holds gives the color it last had.
+pub mod swatch {
+    use super::*;
+    kind!(SwatchValue);
+    /// The swatch's color.
+    pub const COLOR: Out<SwatchValue, LinearRgba> = Out::new(0);
+    /// Its definition.
+    pub const KIND: &NodeKind = &NodeKind {
+        id: "koebi.value.swatch",
+        name: "Swatch",
+        family: Family::Value,
+        inputs: &[],
+        outputs: &[COLOR.decl("Color")],
     };
 }
 

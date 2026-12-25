@@ -257,6 +257,14 @@ pub enum Settings {
         /// What transforms leave as it is.
         locks: crate::transforms::Locks,
     },
+    /// A Swatch node: the swatch it follows, if any, and the color it gives, the swatch's
+    /// ([`crate::ops::set_swatch_color`] keeps them alike) or the last it had.
+    Swatch {
+        /// The swatch.
+        swatch: Option<crate::swatch::SwatchId>,
+        /// Its color, linear and straight.
+        color: koebi_core::LinearRgba,
+    },
 }
 
 /// A node.
@@ -1137,6 +1145,11 @@ fn settings_of(kind: &NodeKind) -> Settings {
         Settings::Instanced(Arc::default())
     } else if is(kinds::merge::KIND) {
         Settings::Merge(BTreeMap::new())
+    } else if is(kinds::swatch::KIND) {
+        Settings::Swatch {
+            swatch: None,
+            color: koebi_core::LinearRgba::new(1.0, 1.0, 1.0, 1.0),
+        }
     } else if is(kinds::path_object::KIND)
         || is(kinds::group_object::KIND)
         || is(kinds::instance_object::KIND)

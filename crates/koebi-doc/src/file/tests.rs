@@ -20,8 +20,8 @@ fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
 }
 
 /// A document using every part of the format: shapes, strokes with marks, instanced and
-/// pattern fills, a group of objects, blended entries, collections, and a node group with its
-/// own graph.
+/// pattern fills, a group of objects, blended entries, collections, swatches a fill follows,
+/// and a node group with its own graph.
 pub(super) fn rich() -> Document {
     let (mut doc, page) = ops::new_document().expect("a document");
     let stack = page.stack;
@@ -103,9 +103,18 @@ pub(super) fn rich() -> Document {
     ops::set_collection_color(&mut doc, inner, ColorTag::Violet).expect("a color");
     ops::link_to_collection(&mut doc, parts, square).expect("linked");
     ops::link_to_collection(&mut doc, inner, group).expect("linked");
+    // Two swatches, the square's fill following the second.
+    let teal = LinearRgba::new(0.0, 0.4, 0.5, 1.0);
+    ops::add_swatch(&mut doc, "Ink", LinearRgba::new(0.1, 0.1, 0.1, 1.0)).expect("a swatch");
+    let swatch = ops::add_swatch(&mut doc, "Teal", teal).expect("a swatch");
+    let square_fill = doc
+        .graph()
+        .links_into(SocketRef::new(square, path_object::PAINTS.index()))[0];
+    let square_fill = doc.graph().link_of(square_fill).expect("a link").from.node;
+    ops::follow_swatch(&mut doc, square_fill, fill::COLOR.index(), swatch).expect("followed");
     // A node group, used once, with a node of its own linked inside.
-    let (graph, collections, _) = doc.content();
-    let (mut graph, collections) = (graph.clone(), collections.clone());
+    let (graph, collections, swatches, _) = doc.content();
+    let (mut graph, collections, swatches) = (graph.clone(), collections.clone(), swatches.clone());
     let interface = Interface {
         inputs: vec![GroupSocket {
             name: "Size".into(),
@@ -139,7 +148,7 @@ pub(super) fn rich() -> Document {
         color_mode: ColorMode::Cmyk,
         print_technique: PrintTechnique::Spot,
     };
-    Document::restored(graph, collections, setup)
+    Document::restored(graph, collections, swatches, setup)
 }
 
 pub(super) fn file_of(document: Document) -> DocumentFile {

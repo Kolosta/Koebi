@@ -99,7 +99,7 @@ pub(super) fn read_value(
 }
 
 /// A color's channels, as numbers of the file: f32 to f64 and back is exact.
-fn color_values(color: LinearRgba) -> [f64; 4] {
+pub(super) fn color_values(color: LinearRgba) -> [f64; 4] {
     [
         f64::from(color.r),
         f64::from(color.g),
@@ -112,7 +112,7 @@ fn color_values(color: LinearRgba) -> [f64; 4] {
     clippy::cast_possible_truncation,
     reason = "the file holds the f32 channels as f64, exactly"
 )]
-fn color_of([r, g, b, a]: [f64; 4]) -> LinearRgba {
+pub(super) fn color_of([r, g, b, a]: [f64; 4]) -> LinearRgba {
     LinearRgba::new(r as f32, g as f32, b as f32, a as f32)
 }
 
