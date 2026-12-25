@@ -65,12 +65,12 @@ pub enum Edit {
         /// Its new name.
         name: String,
     },
-    /// Moves a node in the Node Graph editor.
+    /// Moves a node in the Node Graph editor, or leaves it to the editor's automatic layout.
     Move {
         /// The node.
         node: NodeId,
-        /// Its new place.
-        position: Point,
+        /// Its new place, `None` for the automatic layout's.
+        position: Option<Point>,
     },
     /// Mutes a node or not ([`crate::Node::is_muted`]): one its kind lets be muted.
     Mute {

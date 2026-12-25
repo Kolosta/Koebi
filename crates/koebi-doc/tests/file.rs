@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{array, fill, group_object, merge, path_object, swatch, vector};
+use koebi_doc::kinds::{array, document, fill, group_object, merge, path_object, swatch, vector};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{
@@ -391,8 +391,34 @@ fn version_10() -> DocumentFile {
     sample
 }
 
+/// The document of the version 11 sample, of graph format 7, some nodes placed in the Node
+/// Graph editor: version 10's, its first fill at (120, -40) and its document output at the
+/// origin, placed there; its other nodes unplaced. In older samples every node lay at the
+/// origin, and reads as unplaced.
+fn version_11() -> DocumentFile {
+    let mut sample = version_10();
+    let doc = &mut sample.document;
+    let mut fills: Vec<NodeId> = (doc.graph().nodes())
+        .filter(|node| node.kind().id() == fill::KIND.id)
+        .map(koebi_doc::Node::id)
+        .collect();
+    fills.sort_unstable();
+    let output = (doc.graph().nodes())
+        .find(|node| node.kind().id() == document::KIND.id)
+        .expect("the document output")
+        .id();
+    let places = [
+        (fills[0], Some(Point::new(120.0, -40.0))),
+        (output, Some(Point::ORIGIN)),
+    ];
+    assert_eq!(ops::place_nodes(doc, &places), Ok(2));
+    doc.reset_history();
+    sample.meta.name = "Version 11".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 10] {
+fn kept() -> [(&'static str, DocumentFile, bool); 11] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
@@ -403,7 +429,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 10] {
         ("version-7.koebi", version_7(), false),
         ("version-8.koebi", version_8(), false),
         ("version-9.koebi", version_9(), false),
-        ("version-10.koebi", version_10(), true),
+        ("version-10.koebi", version_10(), false),
+        ("version-11.koebi", version_11(), true),
     ]
 }
 
