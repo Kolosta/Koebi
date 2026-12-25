@@ -361,11 +361,16 @@ its geometry and its paints, and nobody chose where they go in the graph.
   from the graph's structure and the nodes' measured sizes. Showing the graph never edits the
   document.
 - **Moving a node places it**, as one undo step (`ops::place_nodes`). An *Arrange* command
-  gives nodes back to the automatic layout.
-- **Files** write a place only when it is set. Before graph format 7 every node lay at the
-  origin, unplaced: a node there reads as unplaced.
+  gives nodes back to the automatic layout. A copy of a node, as Duplicate makes, is unplaced:
+  it goes beside what it feeds, not over its original.
+- **Files** write a place only when it is set, and read a place that is no finite number as
+  none. Before graph format 7 every node lay at the origin, unplaced: a node there reads as
+  unplaced.
 - **Selected nodes** are part of the selection, apart from the objects, so that every Node
-  Graph editor shows them (ADR 0032).
+  Graph editor shows them (ADR 0032). As in Blender, deselecting the objects keeps them: only
+  the Node Graph's own deselection clears them.
+- These are nodes of the top level of the graph, the only one the Node Graph shows for now; a
+  node group's nodes have ids of their own graph, and will be placed and selected with it.
 
 ### Operations: the application without the graph
 

@@ -88,7 +88,8 @@ pub struct Selection {
     marks: Vec<MarkRef>,
     /// Selected collections, sorted, each once: rows of the Outliners, in any mode.
     collections: Vec<CollectionId>,
-    /// Selected nodes of the document's graph, sorted, each once: the Node Graph editors'.
+    /// Selected nodes of the document's graph (its top level: a node group's nodes have ids of
+    /// their own graph), sorted, each once: the Node Graph editors'.
     nodes: Vec<NodeId>,
     /// The active node, among the selected ones: the last one clicked.
     active_node: Option<NodeId>,
@@ -143,7 +144,7 @@ impl Selection {
         self.page = page;
     }
 
-    /// Whether nothing is selected, in any mode.
+    /// Whether nothing is selected, in any mode nor in the Node Graph.
     pub fn is_empty(&self) -> bool {
         self.objects.is_empty()
             && self.elements.is_empty()
@@ -213,15 +214,15 @@ impl Selection {
         }
     }
 
-    /// Deselects every object, element, mark, collection and node; the last active object and
-    /// the active page are kept.
+    /// Deselects every object, element, mark and collection; the last active object, the
+    /// active page and the selected nodes are kept: the Node Graph's selection is its own, as
+    /// in Blender ([`Self::clear_nodes`]).
     pub fn clear(&mut self) {
         self.objects.clear();
         self.active = None;
         self.clear_elements();
         self.marks.clear();
         self.collections.clear();
-        self.clear_nodes();
     }
 
     /// Selects `element`, unless it is; the active element stays.
@@ -368,7 +369,8 @@ impl Selection {
         self.collections.binary_search(&collection).is_ok()
     }
 
-    /// The selected nodes, sorted.
+    /// The selected nodes of the top level of the document's graph, sorted: the Node Graph's
+    /// selection, which [`Self::clear`] keeps.
     pub fn nodes(&self) -> &[NodeId] {
         &self.nodes
     }

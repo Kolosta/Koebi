@@ -58,6 +58,8 @@ What Carto taught (inventory in `docs/development/feature-parity.md`):
   - the last active object, kept after a deselect for the N panel;
   - Edit mode's selected elements: subpath, anchor, point or in/out handle;
   - Line Mark mode's selected marks;
+  - the Outliners' selected collections;
+  - the Node Graph's selected and active nodes, which deselecting the objects keeps (ADR 0028);
 - **the edit context:**
   - mode (Object, Edit, Line Mark);
   - pivot point (bounding box center, 2D cursor, individual origins, median point, active

@@ -999,11 +999,13 @@ impl Graph {
         self.nodes.remove(&id).expect("just added")
     }
 
-    /// A copy of `node` with a fresh id, not yet in the graph: same kind, values, settings and
-    /// place, unlinked.
+    /// A copy of `node` with a fresh id, not yet in the graph: same kind, values and settings,
+    /// unlinked and unplaced, so that the Node Graph lays it out beside what it feeds rather
+    /// than on top of its original.
     pub(crate) fn copy_node(&mut self, node: &Node) -> Node {
         let mut copy = node.clone();
         copy.id = NodeId(self.fresh());
+        copy.position = None;
         // Its links' entries stay with them.
         if let Settings::Merge(entries) = &mut copy.settings {
             entries.clear();

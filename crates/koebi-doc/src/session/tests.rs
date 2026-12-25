@@ -131,11 +131,21 @@ fn nodes_select_apart_from_objects_and_keep_an_active_one() {
     selection.set_active_node(Some(a));
     assert_eq!(selection.active_node(), None);
     assert_eq!(selection.objects(), [object]);
-    // Clearing the nodes leaves the objects; clearing all clears the nodes too.
+    // Clearing the nodes leaves the objects, and clearing the objects leaves the nodes: the
+    // Node Graph's selection is its own.
     selection.clear_nodes();
-    assert!(selection.nodes().is_empty() && !selection.is_empty());
+    assert_eq!(
+        (selection.nodes(), selection.objects()),
+        (&[][..], &[object][..])
+    );
     selection.select_node(a);
     selection.clear();
+    assert_eq!(
+        (selection.nodes(), selection.objects()),
+        (&[a][..], &[][..])
+    );
+    assert!(!selection.is_empty());
+    selection.clear_nodes();
     assert!(selection.is_empty());
 }
 

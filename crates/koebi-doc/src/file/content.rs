@@ -1,8 +1,8 @@
 //! The graph and the collections as keyed records (ADR 0031).
 //!
-//! - **Nodes** are their id, their kind's id, their name, their place in the Node Graph, their
-//!   sockets (names and types, so that a reader that does not know the kind keeps it opaque),
-//!   their input values by socket name, and their settings.
+//! - **Nodes** are their id, their kind's id, their name, their place in the Node Graph when
+//!   placed, their sockets (names and types, so that a reader that does not know the kind keeps
+//!   it opaque), their input values by socket name, and their settings.
 //! - **Links** are their id, the node and output name they leave, the node and input name they
 //!   enter, and their order among the links into that input.
 //! - **Node groups** are their id, name, interface and graph, which holds the same records.
@@ -603,6 +603,8 @@ fn read_graph_into(
         let position = node
             .floats_n::<2>("position")?
             .map(|[x, y]| Point::new(x, y))
+            // A place that is no number is none: the editor lays the node out.
+            .filter(|at| at.x.is_finite() && at.y.is_finite())
             // Before format 7, every node lay at the origin, no one having placed it.
             .filter(|&at| reading.format >= UNPLACED || at != Point::ORIGIN);
         let _sockets = node.record("sockets")?;
