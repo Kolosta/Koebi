@@ -65,6 +65,11 @@ Operations that last (drags, previews) follow the same conventions:
   operation.
 - The operation takes over the input (`Keymap::cancel_presses`), so the release that ends a
   drag is not a click for what is under the pointer.
+- **A session** lasts across clicks (the object eyedropper's): its keys come first wherever
+  the pointer is (`Ui::session`, `Ui::lead`), but the pointer stays free, so the user scrolls,
+  pans and zooms meanwhile, and shortcuts the session does not take still reach what lies
+  under the pointer. Confirming or cancelling it ends it; what keeps it calls `Ui::session`
+  every frame it lasts.
 - Previews show the result before it happens; nothing changes until the confirmation.
 
 ## Operations

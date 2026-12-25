@@ -21,7 +21,7 @@ use koebi_workspace::Workspace;
 use crate::actions;
 use crate::canvas::CanvasViews;
 use crate::chrome::{AppChrome, AppCommand, WindowView};
-use crate::editors::{EditorKind, Editors, Host};
+use crate::editors::{EditorKind, Editors, Host, picking};
 use crate::files;
 use crate::frame_times::FrameTimes;
 use crate::gpu::WindowGpu;
@@ -274,6 +274,8 @@ impl AppWindow {
         state.set_window(area);
         let mut ui = Ui::new(scene, styles, input, state);
         shown.messages.collect();
+        // What the eyedropper's session asks and picks in this frame lies in this window.
+        shown.picking.enter(id, shown.document.generation());
         // The frame times lie above the status bar, where there is one.
         let mut above_bar = area;
         let mut frame_times = overlay.is_shown();
@@ -315,6 +317,8 @@ impl AppWindow {
                         files,
                     };
                     settings.show(ui, rest, design, &mut shared);
+                    // Settings take no part in the eyedropper's session: a press ends it.
+                    picking::elsewhere(ui, area, &mut shown.picking);
                 }
                 (
                     None,
@@ -350,11 +354,15 @@ impl AppWindow {
                         koebi_core::profile_scope!("ui.status_bar");
                         ui.status_bar(bar, entries, VERSION);
                     }
+                    // The eyedropper's session: presses outside its targets end it.
+                    picking::elsewhere(ui, area, &mut host.content.picking);
                     above_bar = Rect::from_min_max(area.min, Vec2::new(area.max.x, split));
                 }
             }
-            // The question about the document's changes, in the window whose command asked.
+            // The question about the document's changes, in the window whose command asked:
+            // it ends the eyedropper's session, whose targets would lie over it.
             if let Some(question) = question.as_ref().filter(|question| question.window == id) {
+                shown.picking.give_way(ui);
                 let buttons = [tr("Don't Save"), tr("Cancel"), tr("Save")];
                 let answer = Dialog::new(DIALOG_ID, &question.title, &question.message)
                     .buttons(&buttons)
@@ -656,6 +664,7 @@ mod tests {
                 ui.workspace(&mut view, &mut workspace, work, &mut host);
                 let bar = Rect::from_min_max(Vec2::new(rest.min.x, split), rest.max);
                 ui.status_bar(bar, entries, VERSION);
+                picking::elsewhere(ui, area, &mut host.content.picking);
             });
             ui.screen_pick_layer(area);
             drop(ui);

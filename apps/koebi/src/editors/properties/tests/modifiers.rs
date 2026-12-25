@@ -287,26 +287,22 @@ pub(super) fn drag_grip(harness: &mut Harness, grip: Vec2, y: f32) {
 }
 
 #[test]
-fn a_boolean_takes_its_operand_from_the_selection_or_its_list_and_clears_it() {
+fn a_boolean_takes_its_operand_from_its_list_or_the_eyedropper_and_clears_it() {
     let (mut harness, square, circle, added) = modified(&[boolean::KIND], 480.0);
     let cut = added[0];
-    // Nothing else selected: nothing to take, nothing to clear.
+    // Nothing to clear.
     let steps = harness.steps();
-    harness.click(picked(cut, 1));
     harness.click(picked(cut, 2));
     assert_eq!(harness.steps(), steps);
-    // The circle selected too, the square active.
-    let mut selection = Selection::default();
-    selection.select(circle);
-    selection.select(square);
-    harness
-        .session
-        .select(Owner(99), selection)
-        .expect("no gesture runs");
-    harness.frame();
-    // Selecting is a step of its own.
-    let steps = harness.steps();
+    // The eyedropper: pressed again, it gives up.
     harness.click(picked(cut, 1));
+    assert!(harness.picking.is_picking());
+    harness.click(picked(cut, 1));
+    assert!(!harness.picking.is_picking());
+    // It refuses the square, whose geometry comes from the Boolean, and takes the circle.
+    assert!(!harness.eyedrop(picked(cut, 1), square));
+    assert!(harness.picking.pick(circle));
+    harness.frame();
     assert_eq!(ops::operand_of(harness.document(), cut), Some(circle));
     assert_eq!(harness.last_step(), Some("Set Operand"));
     harness.click(picked(cut, 2));

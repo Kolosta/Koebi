@@ -85,6 +85,8 @@ struct Rules {
     /// Rows whose previews take drops.
     onto: Vec<u64>,
     toggled: Vec<u64>,
+    /// Rows that may not be picked.
+    unpickable: Vec<u64>,
     /// Where the room for the end items of the last row drawn stops.
     end: f32,
     /// What each folded row holds.
@@ -94,6 +96,10 @@ struct Rules {
 impl ListDelegate for Rules {
     fn can_drag(&self, row: u64) -> bool {
         !self.fixed.contains(&row)
+    }
+
+    fn can_pick(&self, row: u64) -> bool {
+        !self.unpickable.contains(&row)
     }
 
     fn drop_at(&mut self, _dragged: &[u64], place: DropPlace) -> Option<DropPlace> {

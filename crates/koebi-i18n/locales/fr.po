@@ -1679,6 +1679,10 @@ msgid "Remove Fill"
 msgstr "Retirer le remplissage"
 
 #: apps/koebi/src/editors/properties/picker.rs
+msgid "Picks the object in a viewport or an outliner"
+msgstr "Désigne l’objet dans une vue ou une arborescence"
+
+#: apps/koebi/src/editors/properties/picker.rs
 msgid "Operand"
 msgstr "Opérande"
 
@@ -1689,10 +1693,6 @@ msgstr "Définir l'opérande"
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "The object the geometry is combined with"
 msgstr "L’objet avec lequel la géométrie est combinée"
-
-#: apps/koebi/src/editors/properties/picker.rs
-msgid "Combines the geometry with the other path object selected"
-msgstr "Combine la géométrie avec l'autre objet chemin sélectionné"
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "Combines the geometry with nothing: it passes unchanged"
@@ -1711,10 +1711,6 @@ msgid "The object copied along the path"
 msgstr "L’objet copié le long du chemin"
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgid "Copies the other path object selected along the path"
-msgstr "Copie le long du chemin l’autre objet chemin sélectionné"
-
-#: apps/koebi/src/editors/properties/picker.rs
 msgid "Copies nothing: what the object draws passes unchanged"
 msgstr "Ne copie rien : ce que l’objet dessine passe inchangé"
 
@@ -1729,10 +1725,6 @@ msgstr "Définir la source"
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "The object the instance shows"
 msgstr "L’objet que l’instance montre"
-
-#: apps/koebi/src/editors/properties/picker.rs
-msgid "Shows the other path object selected"
-msgstr "Montre l’autre objet chemin sélectionné"
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgctxt "object"
@@ -6968,6 +6960,15 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Combines the geometry with the other path object selected"
+#~ msgstr "Combine la géométrie avec l'autre objet chemin sélectionné"
+
+#~ msgid "Copies the other path object selected along the path"
+#~ msgstr "Copie le long du chemin l’autre objet chemin sélectionné"
+
+#~ msgid "Shows the other path object selected"
+#~ msgstr "Montre l’autre objet chemin sélectionné"
 
 #~ msgid "Selects the object the instance shows"
 #~ msgstr "Sélectionne l'objet que l'instance montre"

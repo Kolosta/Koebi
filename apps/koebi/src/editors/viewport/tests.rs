@@ -24,6 +24,7 @@ mod line_mark_transforms;
 mod line_marks;
 mod object_copies;
 mod object_keys;
+mod picking;
 mod sidebar;
 mod sidebar_marks;
 mod units;
@@ -188,6 +189,12 @@ pub(super) const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
 #[cfg(not(target_vendor = "apple"))]
 pub(super) const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
 
+/// The eyedropper's row asking for an object for `node`, in another window than the viewport's.
+fn picking_asker(node: koebi_doc::NodeId) -> crate::editors::picking::Asker {
+    let window = crate::editors::picking::TEST_WINDOWS[1];
+    crate::editors::picking::Asker::in_window(window, WidgetId::new("row"), node)
+}
+
 /// A viewport in a window of its own, its input routed through the application's keymap as
 /// [`AppWindow::handle`](crate::window::AppWindow::handle) routes it, one frame at a time.
 struct Harness {
@@ -218,6 +225,9 @@ struct Harness {
     chosen: Option<PreviewZone>,
     /// What the operation a menu chose told, in the last frame that chose one.
     said: Option<crate::operations::Outcome>,
+    /// The eyedropper's session, as the window's content keeps it: the viewport picks for it
+    /// as the window's editors do.
+    picking: Picking,
 }
 
 impl Harness {
@@ -249,6 +259,7 @@ impl Harness {
             marks: crate::selection::SelectionMarks::default(),
             chosen: None,
             said: None,
+            picking: Picking::default(),
         };
         // The first frame frames the page and lays out the zones the keymap reads.
         harness.frame();
@@ -296,6 +307,11 @@ impl Harness {
             let active = self.session.document().selection().page();
             let page = crate::document::active_of(pages, active).map(|page| page.bounds());
             let mut ui = Ui::new(scene, &self.styles, &self.input, &mut self.state);
+            // The eyedropper's session picks on the canvas, as the window's editors say, its
+            // row in another window.
+            let window = crate::editors::picking::TEST_WINDOWS[0];
+            self.picking.enter(window, self.generation);
+            self.picking.target(self.rect);
             let shown = Shown {
                 editor: EditorId::from_saved(1),
                 page,
@@ -306,15 +322,19 @@ impl Harness {
                 zone: PreviewZone::FirstPage,
                 window: self.rect,
                 views: &mut self.views,
+                picking: &mut self.picking,
             };
-            show(
+            let chosen = show(
                 &mut ui,
                 WidgetId::new("viewport"),
                 self.rect,
                 &self.design,
                 &mut self.view,
                 shown,
-            )
+            );
+            // And over the rest of the window, last, as the window ends its frame.
+            crate::editors::picking::elsewhere(&mut ui, self.rect, &mut self.picking);
+            chosen
         };
         // As the window does after its frame: the operation chosen runs.
         self.chosen = match chosen {
@@ -1141,6 +1161,12 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.press(Key::Escape);
     harness.frame();
     harness.hold(Modifiers::NONE);
+    // The eyedropper's session, the pointer over the canvas.
+    let asker = picking_asker(rectangle);
+    harness.picking.start(asker, &[rectangle]);
+    harness.move_to(harness.area().center());
+    check(&mut harness, "picking for the eyedropper");
+    harness.picking.cancel();
     assert!(
         failures.is_empty(),
         "allocations in steady frames: {failures:#?}"

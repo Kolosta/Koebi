@@ -60,6 +60,7 @@ use koebi_workspace::EditorId;
 use super::fields::Edits;
 use super::inputs;
 use super::objects::ObjectKind;
+use super::picking::Picking;
 use super::placement::Editing;
 use crate::canvas::Previews;
 
@@ -80,6 +81,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) items: &'a mut Vec<ListItem<'static>>,
     /// The previews the window's rows ask for: its rails' vignettes.
     pub(crate) previews: &'a mut Previews,
+    /// The eyedropper's session, which its object rows start and read.
+    pub(crate) picking: &'a mut Picking,
 }
 
 /// The ids of the parts of a Properties editor, under its own.
@@ -371,6 +374,7 @@ pub(crate) fn show(
         window,
         items,
         previews,
+        picking,
     } = shown;
     let owner = owner(editor);
     view.edits.begin_frame(session, owner);
@@ -510,7 +514,13 @@ pub(crate) fn show(
                             CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
                             |ui, rect| {
                                 let at = (id.with(ids::INSTANCE), rect, window);
-                                instance::instance(ui, at, &mut editing, source, active.0)
+                                instance::instance(
+                                    ui,
+                                    at,
+                                    &mut editing,
+                                    (source, &mut *picking),
+                                    active.0,
+                                )
                             },
                         );
                     }
@@ -530,7 +540,7 @@ pub(crate) fn show(
                         window,
                         modifiers::Style::resolve(design),
                     );
-                    modifiers.show(ui, at, &mut stack, &mut editing, active.0);
+                    modifiers.show(ui, at, &mut stack, &mut editing, (active.0, &mut *picking));
                 }
                 (Tab::Paint, Some(active)) => {
                     let [fill_fields, stroke_fields] = fields;

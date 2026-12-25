@@ -740,8 +740,10 @@ impl KoebiApp {
     /// Closes the window at `index`. Keys and buttons held in it are forgotten: their releases
     /// will reach no window.
     fn close_window(&mut self, index: usize) {
-        self.windows.remove(index);
+        let window = self.windows.remove(index);
         self.interface.keymap.cancel_presses();
+        // The eyedropper's session of a row in it, and what it picked, go with it.
+        self.interface.content.picking.forget(window.id());
     }
 
     /// Draws and presents a frame of the window at `index`.

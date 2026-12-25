@@ -10,6 +10,7 @@ use koebi_i18n::n_;
 use koebi_ui::{DropPlace, ItemPreview, Landing, ListDelegate, ListItem, RowSummary, Ui, WidgetId};
 
 use crate::canvas::Previews;
+use crate::editors::picking::Picking;
 
 use super::rows::{Layout, Row, Rows, Target};
 use super::summary::Summaries;
@@ -48,6 +49,8 @@ pub(super) struct Ends<'a> {
     pub(super) summaries: &'a Summaries,
     /// The previews of the objects whose rows show them, the window's.
     pub(super) previews: &'a mut Previews,
+    /// The eyedropper's session: the rows of the objects that may stand in it may be picked.
+    pub(super) picking: &'a Picking,
 }
 
 impl Ends<'_> {
@@ -94,6 +97,12 @@ impl Ends<'_> {
 }
 
 impl ListDelegate for Ends<'_> {
+    fn can_pick(&self, row: u64) -> bool {
+        (self.rows.of(row))
+            .and_then(|row| row.target.object())
+            .is_some_and(|object| self.picking.allows(object))
+    }
+
     fn can_drag(&self, row: u64) -> bool {
         match self.layout {
             Layout::Collections => drag::can_drag(self.rows, row),

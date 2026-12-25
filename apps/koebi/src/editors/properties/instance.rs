@@ -23,6 +23,7 @@ use koebi_ui::{Button, Checkbox, Ui, WidgetId};
 use super::group;
 use super::picker::{self, PickerState};
 use crate::editors::fields::Edits;
+use crate::editors::picking::Picking;
 use crate::editors::placement::Editing;
 
 /// The ids of the Instance panel's parts, under its own.
@@ -56,13 +57,14 @@ fn part_of(copies: &mut Copies, part: u64) -> &mut bool {
 }
 
 /// The content of the Instance panel in `rect` for the instance `object`, editing it through
-/// `editing`, its source's menu kept in `source` and shown inside `window`: its height.
+/// `editing`, its source's menu kept in `source`, beside the eyedropper's session, and shown
+/// inside `window`: its height.
 /// Nothing shows for an instance showing no object.
 pub(super) fn instance(
     ui: &mut Ui<'_>,
     (id, rect, window): (WidgetId, Rect, Rect),
     editing: &mut Editing<'_>,
-    source: &mut PickerState,
+    source: (&mut PickerState, &mut Picking),
     object: NodeId,
 ) -> f32 {
     let mut rows = group(ui, rect);
@@ -75,7 +77,7 @@ pub(super) fn instance(
     let idle = editing.session.owner().is_none();
     // The source.
     let row = (id.with(ids::SOURCE), &mut rows, window);
-    let read = (object, object, &picker::SOURCE);
+    let read = (object, &picker::SOURCE);
     if let Some(picker::Pick::Object(chosen)) = picker::row(ui, row, editing, read, source) {
         Edits::once(editing.session, picker::SOURCE.step, |document| {
             (picker::SOURCE.set)(document, object, Some(chosen))

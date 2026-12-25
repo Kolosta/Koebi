@@ -13,6 +13,7 @@ mod layers;
 mod masks;
 mod menu;
 mod parts;
+mod picking;
 mod rows;
 mod selection;
 mod stacks;
@@ -40,6 +41,7 @@ use super::mode::Mode;
 use super::rows::{Layout, Row, Rows, Target};
 use super::{Shown, View, show};
 use crate::canvas::Previews;
+use crate::editors::picking::Picking;
 use crate::editors::viewport::Chosen;
 
 /// An object of [`sample`]: its name, its center and size, its linear color.
@@ -204,6 +206,12 @@ fn row_at(view: &View, height: f32, rect: Rect, target: Target, nth: usize) -> V
     rect.min + Vec2::new(rect.width() * 0.4, y)
 }
 
+/// The eyedropper's row asking for an object for `node`, in another window than the Outliner's.
+fn picking_asker(node: NodeId) -> crate::editors::picking::Asker {
+    let window = crate::editors::picking::TEST_WINDOWS[1];
+    crate::editors::picking::Asker::in_window(window, WidgetId::new("row"), node)
+}
+
 /// An Outliner in a window of its own, frame by frame, the window's operations run after each.
 struct Harness {
     session: Session,
@@ -229,6 +237,8 @@ struct Harness {
     scene: Scene,
     /// The previews its rows ask for, as the window's.
     previews: Previews,
+    /// The eyedropper's session, as the window's content keeps it.
+    picking: Picking,
 }
 
 fn editor() -> EditorId {
@@ -264,6 +274,7 @@ impl Harness {
             zone: None,
             scene: Scene::new(),
             previews: Previews::default(),
+            picking: Picking::default(),
         };
         harness.frame();
         harness
@@ -293,6 +304,9 @@ impl Harness {
         let chosen;
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
+            // As the window begins its frame, the eyedropper's row in another window.
+            let windows = crate::editors::picking::TEST_WINDOWS;
+            self.picking.enter(windows[0], self.generation);
             if let Some(bar) = self.bar {
                 // As an area draws its top bar.
                 let color = ui.styles().workspace.top_bar;
@@ -300,6 +314,7 @@ impl Harness {
                 let gap = ui.styles().workspace.top_bar_gap;
                 let mut layout = BarLayout::new(bar, gap);
                 let id = WidgetId::new("outliner");
+                self.picking.target(bar);
                 super::bar::show(
                     &mut ui,
                     id,
@@ -309,6 +324,8 @@ impl Harness {
                     (window, self.viewports),
                 );
             }
+            // The eyedropper's session picks on the rows, as the window's editors say.
+            self.picking.target(self.rect);
             let shown = Shown {
                 editor: editor(),
                 generation: self.generation,
@@ -318,6 +335,7 @@ impl Harness {
                 pages: self.pages.as_deref(),
                 window,
                 previews: &mut self.previews,
+                picking: &mut self.picking,
             };
             chosen = show(
                 &mut ui,
@@ -327,6 +345,8 @@ impl Harness {
                 shown,
                 &mut self.items,
             );
+            // As the window ends its frame: a press outside the Outliner ends the session.
+            crate::editors::picking::elsewhere(&mut ui, window, &mut self.picking);
         }
         // As the window does after its frame: what a menu chose and the operations triggered
         // run.
