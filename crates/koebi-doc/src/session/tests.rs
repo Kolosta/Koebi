@@ -110,6 +110,36 @@ fn collections_are_kept_sorted_and_once_and_cleared_with_the_rest() {
 }
 
 #[test]
+fn nodes_select_apart_from_objects_and_keep_an_active_one() {
+    let (a, b, object) = (NodeId(7), NodeId(3), NodeId(4));
+    let mut selection = Selection::default();
+    selection.select(object);
+    // A toggle selects a node and makes it active; another becomes active in its turn.
+    selection.toggle_node(a);
+    selection.toggle_node(b);
+    assert_eq!(selection.nodes(), [b, a]);
+    assert_eq!(selection.active_node(), Some(b));
+    // A selected node not active becomes active; the active one is deselected.
+    selection.toggle_node(a);
+    assert_eq!(selection.active_node(), Some(a));
+    selection.toggle_node(a);
+    assert_eq!(
+        (selection.nodes(), selection.active_node()),
+        (&[b][..], None)
+    );
+    // Only a selected node can be active; the objects stay as they were.
+    selection.set_active_node(Some(a));
+    assert_eq!(selection.active_node(), None);
+    assert_eq!(selection.objects(), [object]);
+    // Clearing the nodes leaves the objects; clearing all clears the nodes too.
+    selection.clear_nodes();
+    assert!(selection.nodes().is_empty() && !selection.is_empty());
+    selection.select_node(a);
+    selection.clear();
+    assert!(selection.is_empty());
+}
+
+#[test]
 fn elements_toggle_and_keep_an_active_one_as_objects_do() {
     let element = |object, anchor, part| Element {
         object: NodeId(object),

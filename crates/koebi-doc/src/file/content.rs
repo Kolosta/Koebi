@@ -49,7 +49,14 @@ use crate::{Graph, kinds};
 /// - **6:** path objects have an `Arranged` input and a `Drawing` output, between which their
 ///   instancing chain (Arrays) lies (ADR 0028, *Modifiers*). An object of an older format lacks
 ///   them and shows what it draws, which is what it meant: no migration.
-pub(super) const GRAPH_FORMAT: u64 = 6;
+/// - **7:** a node's place in the Node Graph editor is optional (`position`, written only when
+///   someone placed it; ADR 0028, *Placement*). Every node of an older format lay at the origin,
+///   where no one placed it: a node there reads as unplaced, laid out automatically.
+pub(super) const GRAPH_FORMAT: u64 = 7;
+
+/// The first graph format whose nodes at the origin were placed there: before it, every node
+/// lay there unplaced.
+const UNPLACED: u64 = 7;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -63,7 +70,7 @@ pub(super) struct Migration {
 }
 
 /// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
-/// 5 a node field, 6 an input and an output.
+/// 5 a node field, 6 an input and an output, 7 made a field optional.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by
@@ -261,7 +268,9 @@ pub(super) fn write_graph(graph: &Graph) -> RecordWriter {
             record.uint("id", node.id().0);
             record.text("kind", node.kind().id());
             record.text("name", &node.name);
-            record.floats("position", &[node.position.x, node.position.y]);
+            if let Some(position) = node.position {
+                record.floats("position", &[position.x, position.y]);
+            }
             record.record("sockets", write_sockets(node.kind()));
             if let KindRef::Group { group, .. } = node.kind() {
                 record.uint("group", group.0);
@@ -593,7 +602,9 @@ fn read_graph_into(
         }
         let position = node
             .floats_n::<2>("position")?
-            .map_or(Point::ORIGIN, |[x, y]| Point::new(x, y));
+            .map(|[x, y]| Point::new(x, y))
+            // Before format 7, every node lay at the origin, no one having placed it.
+            .filter(|&at| reading.format >= UNPLACED || at != Point::ORIGIN);
         let _sockets = node.record("sockets")?;
         if opaque {
             if let Some(made) = graph.node_mut(id) {

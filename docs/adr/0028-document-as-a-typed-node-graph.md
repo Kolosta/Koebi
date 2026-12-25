@@ -54,7 +54,8 @@ edits it through named operations.
   - one value per input, used while nothing is linked to it;
   - its settings: structured data that is not linkable, such as the marks of a stroke or the
     shapes of an instanced fill;
-  - its placement in the Node Graph editor.
+  - its placement in the Node Graph editor, or none while the editor lays it out
+    (*Placement in the Node Graph* below).
 - **Socket types** form a closed enum, `SocketType`:
   - values: `Bool`, `Int`, `Float`, `Vector`, `Color` (linear, straight alpha);
   - `Transform` (a 2D affine in f64);
@@ -348,6 +349,23 @@ ported.
   - A linked input shows its source ("from *Shape 2* › Fill › Color") with a button to follow
     or unlink it.
 - **The Node Graph editor** shows the graph itself, ADR 0030 and 0032.
+
+### Placement in the Node Graph
+
+Operations add nodes without placing them: a shape drawn in the Viewport adds a path object,
+its geometry and its paints, and nobody chose where they go in the graph.
+
+- **A node's place is optional.** `None` means no one placed it: every Node Graph editor lays
+  it out automatically, in columns by its depth from the document output, beside what it
+  feeds, without covering a placed node. The layout belongs to the editor's view, computed
+  from the graph's structure and the nodes' measured sizes. Showing the graph never edits the
+  document.
+- **Moving a node places it**, as one undo step (`ops::place_nodes`). An *Arrange* command
+  gives nodes back to the automatic layout.
+- **Files** write a place only when it is set. Before graph format 7 every node lay at the
+  origin, unplaced: a node there reads as unplaced.
+- **Selected nodes** are part of the selection, apart from the objects, so that every Node
+  Graph editor shows them (ADR 0032).
 
 ### Operations: the application without the graph
 

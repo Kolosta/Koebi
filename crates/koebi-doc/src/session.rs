@@ -67,7 +67,8 @@ pub struct MarkRef {
 }
 
 /// The selection: objects with the active one, Edit mode's elements and Line Mark mode's marks,
-/// the collections the Outliner selects, and the active page.
+/// the collections the Outliner selects, the nodes the Node Graph editors select with the active
+/// one, and the active page.
 ///
 /// Ids may name nodes that a later edit removed: an undo can bring them back, selected as they
 /// were. Readers skip what the graph no longer holds.
@@ -87,6 +88,10 @@ pub struct Selection {
     marks: Vec<MarkRef>,
     /// Selected collections, sorted, each once: rows of the Outliners, in any mode.
     collections: Vec<CollectionId>,
+    /// Selected nodes of the document's graph, sorted, each once: the Node Graph editors'.
+    nodes: Vec<NodeId>,
+    /// The active node, among the selected ones: the last one clicked.
+    active_node: Option<NodeId>,
     /// The active page, where new objects go; `None` for the document's first.
     page: Option<NodeId>,
 }
@@ -144,6 +149,7 @@ impl Selection {
             && self.elements.is_empty()
             && self.marks.is_empty()
             && self.collections.is_empty()
+            && self.nodes.is_empty()
     }
 
     /// Selects `object` and makes it active.
@@ -207,14 +213,15 @@ impl Selection {
         }
     }
 
-    /// Deselects every object, element, mark and collection; the last active object and the
-    /// active page are kept.
+    /// Deselects every object, element, mark, collection and node; the last active object and
+    /// the active page are kept.
     pub fn clear(&mut self) {
         self.objects.clear();
         self.active = None;
         self.clear_elements();
         self.marks.clear();
         self.collections.clear();
+        self.clear_nodes();
     }
 
     /// Selects `element`, unless it is; the active element stays.
@@ -359,6 +366,61 @@ impl Selection {
     /// Whether `collection` is selected.
     pub fn contains_collection(&self, collection: CollectionId) -> bool {
         self.collections.binary_search(&collection).is_ok()
+    }
+
+    /// The selected nodes, sorted.
+    pub fn nodes(&self) -> &[NodeId] {
+        &self.nodes
+    }
+
+    /// The active node, if one is selected and active.
+    pub const fn active_node(&self) -> Option<NodeId> {
+        self.active_node
+    }
+
+    /// Whether `node` is selected.
+    pub fn contains_node(&self, node: NodeId) -> bool {
+        self.nodes.binary_search(&node).is_ok()
+    }
+
+    /// Selects `node`, unless it is; the active node stays.
+    pub fn select_node(&mut self, node: NodeId) {
+        if let Err(at) = self.nodes.binary_search(&node) {
+            self.nodes.insert(at, node);
+        }
+    }
+
+    /// Deselects `node`, and makes no node active when it was.
+    pub fn deselect_node(&mut self, node: NodeId) {
+        if let Ok(at) = self.nodes.binary_search(&node) {
+            self.nodes.remove(at);
+        }
+        if self.active_node == Some(node) {
+            self.active_node = None;
+        }
+    }
+
+    /// Makes `node` the active one; it must be selected (or `None`).
+    pub fn set_active_node(&mut self, node: Option<NodeId>) {
+        self.active_node = node.filter(|&node| self.contains_node(node));
+    }
+
+    /// Selects `node` and makes it active, or deselects it when it is the active one: a
+    /// selected node that is not active becomes active instead, as objects do
+    /// ([`Self::toggle`]).
+    pub fn toggle_node(&mut self, node: NodeId) {
+        if self.active_node == Some(node) {
+            self.deselect_node(node);
+        } else {
+            self.select_node(node);
+            self.active_node = Some(node);
+        }
+    }
+
+    /// Deselects every node; the rest stays selected.
+    pub fn clear_nodes(&mut self) {
+        self.nodes.clear();
+        self.active_node = None;
     }
 }
 

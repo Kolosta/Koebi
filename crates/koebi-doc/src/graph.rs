@@ -280,8 +280,9 @@ pub struct Node {
     pub name: String,
     /// Its settings.
     pub settings: Settings,
-    /// Its place in the Node Graph editor.
-    pub position: Point,
+    /// Its place in the Node Graph editor, `None` while no one placed it: the editor lays it
+    /// out automatically then, beside what it feeds.
+    pub position: Option<Point>,
     /// Whether it is muted: its outputs give what an input of their type takes, or nothing
     /// ([`KindRef::muted_input`]).
     muted: bool,
@@ -649,7 +650,7 @@ impl Graph {
             revision,
             name,
             settings,
-            position: Point::ORIGIN,
+            position: None,
             muted: false,
         }
     }
