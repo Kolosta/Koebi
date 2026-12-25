@@ -320,7 +320,7 @@ impl<'a> ColorPicker<'a> {
         PickerLayout {
             shape: self.shape,
             titled: self.title.is_some(),
-            swatches: self.palette.tiles(),
+            tiles: self.palette.tiles(),
             fields: field_count(self.state.mode, self.opacity),
             sections: self.sections,
             opacity: self.opacity,
@@ -372,6 +372,7 @@ impl<'a> ColorPicker<'a> {
             // eyedropper on a translucent pixel), the color stays opaque.
             changed = changed.map(|change| match change {
                 Change::Color(color) => Change::Color(color.with_alpha(1.0)),
+                Change::Previous(color) => Change::Previous(color.with_alpha(1.0)),
                 Change::Components => {
                     self.state.alpha = 1.0;
                     Change::Components
@@ -380,11 +381,12 @@ impl<'a> ColorPicker<'a> {
         }
         let color = match changed {
             Some(Change::Components) => self.state.color_of(self.shape),
-            Some(Change::Color(color)) => color,
+            Some(Change::Color(color) | Change::Previous(color)) => color,
             None => {
                 return PickerResponse {
                     changed: false,
                     palette: chosen,
+                    restored: false,
                 };
             }
         };
@@ -392,11 +394,13 @@ impl<'a> ColorPicker<'a> {
         self.state.take(color, kept);
         self.state.hex = hex_of(color);
         // A swatch of the color it has picks it all the same.
+        let restored = matches!(changed, Some(Change::Previous(_)));
         let changed = *self.color != color;
         *self.color = color;
         PickerResponse {
             changed,
             palette: chosen,
+            restored,
         }
     }
 }
@@ -408,6 +412,9 @@ pub struct PickerResponse {
     pub changed: bool,
     /// What the user did with the palette, if anything.
     pub palette: Option<PaletteChoice>,
+    /// The swatch of the color before the picker opened brought it back: a caller whose changes
+    /// did more than set the color (a swatch followed) puts everything back as it was.
+    pub restored: bool,
 }
 
 /// What the size of a picker and the place of its parts depend on.
@@ -415,7 +422,7 @@ pub struct PickerResponse {
 pub(super) struct PickerLayout<'a> {
     pub(super) shape: PickerShape,
     pub(super) titled: bool,
-    pub(super) swatches: usize,
+    pub(super) tiles: usize,
     /// How many fields the model edited has.
     pub(super) fields: usize,
     pub(super) sections: &'a [PickerSection],
@@ -447,7 +454,7 @@ impl PickerLayout<'_> {
             .copied()
             .filter(|section| match section {
                 PickerSection::Title => self.titled,
-                PickerSection::Palette => self.swatches > 0,
+                PickerSection::Palette => self.tiles > 0,
                 _ => true,
             })
     }
@@ -459,17 +466,18 @@ impl PickerLayout<'_> {
             PickerSection::Area => style.area_size,
             PickerSection::Title | PickerSection::Modes => row,
             PickerSection::Values => row * self.fields as f32,
-            PickerSection::Palette => palette::height(width, row, style.gap, self.swatches),
+            PickerSection::Palette => palette::height(width, row, style.gap, self.tiles),
         }
     }
 }
 
-/// What changed this frame: the components (a drag, a strip), or the whole color (a field, a
-/// swatch).
+/// What changed this frame: the components (a drag, a strip), the whole color (a field, a
+/// swatch), or the color back to the one before the picker opened (its swatch).
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Change {
     Components,
     Color(Color),
+    Previous(Color),
 }
 
 impl ColorPicker<'_> {
@@ -772,8 +780,12 @@ impl ColorPicker<'_> {
                 tr("The color without any change"),
             ][index];
             ui.tooltip(id, tip, at);
-            if index > 0 && response.clicked {
-                chosen = Some(Change::Color(color));
+            if response.clicked {
+                chosen = match index {
+                    0 => chosen,
+                    1 => Some(Change::Previous(color)),
+                    _ => Some(Change::Color(color)),
+                };
             }
             y += height + style.gap;
         }

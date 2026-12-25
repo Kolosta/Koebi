@@ -1,6 +1,7 @@
 //! A color row following a swatch of the document: picked in its picker's palette or added with
 //! its plus, recolored with every input following it, unlinked by the button at its end, each
-//! change one undo step.
+//! change one undo step, all given up by the swatch of the color the picker opened with; and a
+//! row another node drives, which offers none.
 
 use koebi_doc::kinds::fill;
 use koebi_doc::{SwatchId, Value};
@@ -133,6 +134,75 @@ fn a_swatch_picked_is_followed_edited_by_its_row_and_unlinked_in_one_step_each()
         (steps + 1, Some("Unlink From Swatch"))
     );
     assert!(harness.state.widget_rect(unlink(color)).is_none());
+}
+
+#[test]
+fn the_color_the_picker_opened_with_puts_back_all_it_did() {
+    let (mut harness, paint, [_, red], color) = swatched();
+    let (own, steps) = (harness.own_color(paint), harness.steps());
+    harness.open_picker(color);
+    harness.click(tile(color, 1));
+    harness.frame();
+    assert_eq!(harness.followed(paint), Some(red));
+    // The swatch of the color before the picker opened: no swatch followed, none recolored.
+    harness.click(color.with(1).with(11));
+    harness.frame();
+    assert_eq!(harness.followed(paint), None);
+    assert_eq!(harness.own_color(paint), own);
+    let swatch = harness
+        .document()
+        .swatches()
+        .get(red)
+        .map(|swatch| swatch.color);
+    assert_eq!(swatch, Some(RED.to_linear()));
+    harness.close_picker();
+    assert_eq!((harness.steps(), harness.session.owner()), (steps, None));
+}
+
+#[test]
+fn a_swatch_of_the_row_s_own_color_is_followed_all_the_same() {
+    let (mut harness, paint, [teal, _], color) = swatched();
+    let input = fill::COLOR.index();
+    let own = Value::Color(TEAL.to_linear());
+    harness
+        .session
+        .run("Teal", |document| {
+            ops::set_property(document, paint, input, own)
+        })
+        .unwrap();
+    harness.frame();
+    let steps = harness.steps();
+    harness.open_picker(color);
+    harness.click(tile(color, 0));
+    harness.close_picker();
+    assert_eq!(harness.followed(paint), Some(teal));
+    assert_eq!(
+        (harness.steps(), harness.last_step()),
+        (steps + 1, Some("Color"))
+    );
+}
+
+#[test]
+fn a_row_another_node_drives_offers_no_swatch() {
+    // A Swatch node following no swatch, added in the Node Graph, drives the fill's color.
+    let (mut harness, square) = tall(|document, square| {
+        ops::add_swatch(document, "Teal", TEAL.to_linear()).unwrap();
+        let paint = ops::paints(document, square).next().unwrap();
+        let node = document.add_node(koebi_doc::kinds::swatch::KIND).unwrap();
+        let to = SocketRef::new(paint, fill::COLOR.index());
+        document.link(SocketRef::new(node, 0), to).unwrap();
+    });
+    harness.open_but(&[Panel::Fills, Panel::Strokes, Panel::Order]);
+    harness.frame();
+    let paint = harness.paints(square)[0];
+    let color = setting(ids::FILL, fill::COLOR.index());
+    assert_eq!(harness.followed(paint), None);
+    assert!(harness.state.widget_rect(unlink(color)).is_none());
+    // Dimmed, its picker does not open: no palette, no plus.
+    harness.click(color);
+    harness.frame();
+    assert!(harness.state.widget_rect(tile(color, 0)).is_none());
+    assert!(harness.state.widget_rect(plus(color)).is_none());
 }
 
 #[test]

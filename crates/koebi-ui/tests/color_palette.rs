@@ -1,6 +1,7 @@
 //! A color picker's palette: a swatch picks its color and says which it was, even of the color
 //! the picker has; the swatch followed is marked whatever the color; the plus asks for the color
-//! to be added; and its golden image, named swatches in rows with the plus after them.
+//! to be added; the swatch of the color the picker opened with says it brought it back; and its
+//! golden image, named swatches in rows with the plus after them.
 
 mod common;
 
@@ -24,6 +25,9 @@ const PICKER: WidgetId = WidgetId::new("picker");
 /// Only the palette.
 const PALETTE_ONLY: [PickerSection; 1] = [PickerSection::Palette];
 
+/// The area, with the swatch of the color before the picker opened, and the palette.
+const WITH_AREA: [PickerSection; 2] = [PickerSection::Area, PickerSection::Palette];
+
 const COLORS: [Color; 5] = [
     Color::from_hex(0x00_80_80),
     Color::from_hex(0xD0_30_20),
@@ -32,7 +36,8 @@ const COLORS: [Color; 5] = [
     Color::from_hex(0x1E_1E_1E),
 ];
 
-/// Frames of a picker showing only its palette, 180 wide, following swatch `followed`.
+/// Frames of a picker showing `sections`, 180 wide or as its area needs, its palette following
+/// swatch `followed`.
 struct Harness {
     styles: Styles,
     state: UiState,
@@ -41,10 +46,11 @@ struct Harness {
     color: Color,
     names: Vec<String>,
     followed: Option<usize>,
+    sections: &'static [PickerSection],
 }
 
 impl Harness {
-    fn new(followed: Option<usize>) -> Self {
+    fn new(followed: Option<usize>, sections: &'static [PickerSection]) -> Self {
         let mut state = UiState::new();
         state.set_fonts(Fonts::with_embedded());
         let design = DesignSystem::new(&KOEBI).expect("Koebi's schema is valid");
@@ -58,6 +64,7 @@ impl Harness {
                 .map(String::from)
                 .to_vec(),
             followed,
+            sections,
         }
     }
 
@@ -71,9 +78,11 @@ impl Harness {
                 .followed(self.followed)
                 .adding(true);
             let picker = ColorPicker::new(PICKER, &mut self.picker, &mut self.color)
-                .sections(&PALETTE_ONLY)
+                .sections(self.sections)
                 .palette(palette);
-            let size = Vec2::new(180.0, picker.size(&ui).y);
+            // As wide as its area needs, at least 180.
+            let natural = picker.size(&ui);
+            let size = Vec2::new(natural.x.max(180.0), natural.y);
             picker.show(&mut ui, Rect::from_origin_size(Vec2::splat(10.0), size))
         };
         self.input.end_frame();
@@ -95,13 +104,14 @@ impl Harness {
 
 #[test]
 fn a_swatch_picks_its_color_and_says_which_the_plus_asks_for_the_color() {
-    let mut harness = Harness::new(None);
+    let mut harness = Harness::new(None, &PALETTE_ONLY);
     let picked = harness.click(PICKER.with(101));
     assert_eq!(
         picked,
         PickerResponse {
             changed: true,
             palette: Some(PaletteChoice::Picked(1)),
+            restored: false,
         }
     );
     assert_eq!(harness.color, COLORS[1]);
@@ -130,12 +140,26 @@ fn a_swatch_picks_its_color_and_says_which_the_plus_asks_for_the_color() {
 }
 
 #[test]
+fn the_swatch_of_the_color_the_picker_opened_with_says_it_brought_it_back() {
+    let mut harness = Harness::new(None, &WITH_AREA);
+    harness.picker.opened_with(COLORS[3]);
+    harness.click(PICKER.with(101));
+    assert_eq!(harness.color, COLORS[1]);
+    let back = harness.click(PICKER.with(11));
+    assert_eq!((back.changed, back.restored), (true, true));
+    assert_eq!(harness.color, COLORS[3]);
+    // The current color's swatch does nothing.
+    let current = harness.click(PICKER.with(10));
+    assert_eq!((current.changed, current.restored), (false, false));
+}
+
+#[test]
 fn a_palette_of_named_swatches_marking_the_one_followed_matches_golden() {
     let Some(gpu) = gpu_or_skip("a_palette_of_named_swatches_marking_the_one_followed") else {
         return;
     };
     // Following Teal, though the color is Sky's: Teal is marked, Sky is not.
-    let mut harness = Harness::new(Some(0));
+    let mut harness = Harness::new(Some(0), &PALETTE_ONLY);
     harness.frame();
     let (_, mut scene) = harness.frame();
     scene.set_clear_color(harness.styles.background);

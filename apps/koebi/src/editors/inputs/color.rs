@@ -24,6 +24,9 @@ const UNLINK: &str = n_!("Unlink From Swatch");
 #[derive(Clone, Debug, Default)]
 pub(super) struct Palette {
     ids: Vec<SwatchId>,
+    /// Their colors as the document holds them, which tell a change.
+    linear: Vec<LinearRgba>,
+    /// The same, as the palette shows them.
     colors: Vec<Color>,
     names: Vec<String>,
 }
@@ -35,16 +38,19 @@ impl Palette {
             && swatches
                 .iter()
                 .zip(&self.ids)
-                .zip(&self.colors)
+                .zip(&self.linear)
                 .zip(&self.names)
                 .all(|(((swatch, &id), &color), name)| {
-                    swatch.id == id && swatch.color.to_srgb() == color && swatch.name == *name
+                    swatch.id == id && swatch.color == color && swatch.name == *name
                 });
         if is_same {
             return;
         }
         self.ids.clear();
         self.ids.extend(swatches.iter().map(|swatch| swatch.id));
+        self.linear.clear();
+        self.linear
+            .extend(swatches.iter().map(|swatch| swatch.color));
         self.colors.clear();
         self.colors
             .extend(swatches.iter().map(|swatch| swatch.color.to_srgb()));
@@ -63,25 +69,32 @@ impl Palette {
     }
 }
 
+/// What a color field keeps or reads: the color it shows, the swatch it follows, its picker's
+/// state and the palette.
+pub(super) type Kept<'a> = (
+    LinearRgba,
+    Option<SwatchId>,
+    &'a mut ColorFieldState,
+    &'a mut Palette,
+);
+
 /// The name a swatch added from a field takes: `Swatch N`, translated.
 fn swatch_name(number: usize) -> String {
     fill(tr("Swatch {number}"), &[("number", &number)])
 }
 
 /// The field of color input `shown`, which shows `color`, in `at`: its picker in `state`, opening
-/// inside `window` and offering the document's swatches (kept in `palette`); following a
-/// swatch, the button unlinking it at the row's end.
+/// inside `window` and offering the document's swatches (kept in `palette`); following swatch
+/// `followed`, the button unlinking it at the row's end.
 pub(super) fn field(
     ui: &mut Ui<'_>,
     (at, window): (Rect, Rect),
     editing: &mut Editing<'_>,
     shown: Shown<'_>,
-    (color, state, palette): (LinearRgba, &mut ColorFieldState, &mut Palette),
+    (color, followed, state, palette): Kept<'_>,
 ) {
     let (key, node, input) = (shown.key, shown.node, shown.field.input);
-    let document = editing.session.document();
-    palette.sync(document.swatches());
-    let followed = ops::followed_swatch(document, node, input);
+    palette.sync(editing.session.document().swatches());
     let enabled = editing.session.may_edit(editing.owner) && !shown.is_driven;
     let (field_at, unlink_at) = match followed {
         Some(_) => split(ui, at),
@@ -97,22 +110,24 @@ pub(super) fn field(
         .enabled(enabled)
         .show(ui, field_at, window);
     let answer = (response, state.is_open());
-    let value = picked.to_linear();
-    // A swatch picked, the one at its place (none when the palette changed meanwhile).
-    let picked_swatch = match response.palette {
-        Some(PaletteChoice::Picked(index)) => Some(palette.ids.get(index).copied()),
-        _ => None,
+    // The color unchanged, exactly as the document holds it.
+    let value = if response.changed {
+        picked.to_linear()
+    } else {
+        color
     };
-    let is_added = response.palette == Some(PaletteChoice::Added);
+    let ids = &palette.ids;
     editing.edits.answer_picker(
         editing.session,
         editing.owner,
         (key, shown.field.label),
         answer,
-        |document| match picked_swatch {
-            Some(Some(id)) => ops::follow_swatch(document, node, input, id),
-            Some(None) => Ok(()),
-            None if is_added => {
+        |document| match response.palette {
+            // The palette laid out this frame, its index is one of them.
+            Some(PaletteChoice::Picked(index)) => ids
+                .get(index)
+                .map_or(Ok(()), |&id| ops::follow_swatch(document, node, input, id)),
+            Some(PaletteChoice::Added) => {
                 let name = ops::new_swatch_name(document, swatch_name);
                 let id = ops::add_swatch(document, &name, value)?;
                 ops::follow_swatch(document, node, input, id)

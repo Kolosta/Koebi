@@ -10,8 +10,8 @@
 //!   kind) is forgotten.
 //! - **A color picker's changes** are a gesture too ([`Edits::answer_picker`]): its first change
 //!   (of its color, or a choice in its palette) begins it, each change shows at once, its
-//!   closing keeps them as one undo step; a picker whose field is not drawn ends kept, as a
-//!   drag lost.
+//!   closing keeps them as one undo step, and the swatch of the color it opened with gives
+//!   them all up; a picker whose field is not drawn ends kept, as a drag lost.
 //! - **A typed value, a step, a notch of the wheel**, or a choice of another control, is one
 //!   undo step of its own ([`Edits::once`]).
 
@@ -110,6 +110,7 @@ impl Edits {
         apply: impl FnOnce(&mut Document) -> Result<R, OpError>,
     ) {
         let is_change = response.changed || response.palette.is_some();
+        let was_held = self.held == Some(field);
         if is_change && self.held.is_none() && session.begin(owner, step).is_ok() {
             self.held = Some(field);
         }
@@ -118,6 +119,13 @@ impl Edits {
             return;
         }
         self.seen = true;
+        // The color it opened with brought back: all it did, undone exactly (a swatch it
+        // followed, recolored or added with it).
+        if response.restored && was_held {
+            session.cancel(owner);
+            self.held = None;
+            return;
+        }
         if is_change
             && let Some(document) = session.gesture(owner)
             && let Err(error) = apply(document)

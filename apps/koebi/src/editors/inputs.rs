@@ -337,13 +337,9 @@ pub(crate) fn show(
         }
         let (value, mut is_driven) = read(editing, node, field.input);
         // A swatch it follows drives it, which its field edits.
-        let document = editing.session.document();
-        if is_driven
-            && color_slot.is_some()
-            && ops::followed_swatch(document, node, field.input).is_some()
-        {
-            is_driven = false;
-        }
+        let followed = color_slot
+            .and_then(|_| ops::followed_swatch(editing.session.document(), node, field.input));
+        is_driven &= followed.is_none();
         // A driven input's label is dimmed with its field.
         rows.set_enabled(!is_driven);
         let lengths = lengths_of(editing, node, field, document_lengths);
@@ -358,7 +354,7 @@ pub(crate) fn show(
         match (decl.ty, value, picker) {
             (SocketType::Color, Some(Value::Color(color)), Some(state)) => {
                 let at = rows.row(ui, field.text());
-                let kept = (color, state, &mut states.palette);
+                let kept = (color, followed, state, &mut states.palette);
                 color::field(ui, (at, window), editing, shown, kept);
             }
             (SocketType::Float, Some(Value::Float(number)), _) => {

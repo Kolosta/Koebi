@@ -36,7 +36,7 @@ pub struct ColorPalette<'a> {
     colors: &'a [Color],
     names: &'a [String],
     marked: Marked,
-    adds: bool,
+    is_adding: bool,
 }
 
 impl Default for ColorPalette<'_> {
@@ -52,7 +52,7 @@ impl<'a> ColorPalette<'a> {
             colors,
             names: &[],
             marked: Marked::Equal,
-            adds: false,
+            is_adding: false,
         }
     }
 
@@ -72,8 +72,8 @@ impl<'a> ColorPalette<'a> {
 
     /// A last tile, a plus, asking for the color to be added ([`PaletteChoice::Added`]).
     #[must_use]
-    pub const fn adding(mut self, adds: bool) -> Self {
-        self.adds = adds;
+    pub const fn adding(mut self, is_adding: bool) -> Self {
+        self.is_adding = is_adding;
         self
     }
 
@@ -84,7 +84,7 @@ impl<'a> ColorPalette<'a> {
 
     /// How many tiles it shows: its swatches and its plus.
     pub(super) const fn tiles(&self) -> usize {
-        self.colors.len() + if self.adds { 1 } else { 0 }
+        self.colors.len() + if self.is_adding { 1 } else { 0 }
     }
 
     /// Shows the palette in `rect` (rows of tiles [`grid`] lays out), its widgets under `id`,
@@ -124,7 +124,7 @@ impl<'a> ColorPalette<'a> {
                 ui.tooltip(swatch, name, at);
             }
         }
-        if self.adds {
+        if self.is_adding {
             let at = place(self.colors.len());
             let add = id.with(99);
             let response = Button::new(add)

@@ -151,6 +151,8 @@ pub struct ColorFieldResponse {
     pub changed: bool,
     /// What the user did with its picker's palette, if anything.
     pub palette: Option<PaletteChoice>,
+    /// Its picker brought back the color it opened with ([`crate::PickerResponse::restored`]).
+    pub restored: bool,
 }
 
 /// A color field editing `color` in a picker, configured then shown with [`ColorField::show`].
@@ -322,7 +324,7 @@ impl<'a> ColorField<'a> {
         let layout = PickerLayout {
             shape,
             titled: title.is_some(),
-            swatches: palette.tiles(),
+            tiles: palette.tiles(),
             fields: field_count(state.picker.mode(), opacity),
             sections,
             opacity,
@@ -353,6 +355,7 @@ impl<'a> ColorField<'a> {
             response,
             changed: picked.changed,
             palette: picked.palette,
+            restored: picked.restored,
         }
     }
 }
