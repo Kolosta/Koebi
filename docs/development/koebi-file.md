@@ -100,7 +100,7 @@ know leaves the field at its default, with a report.
 | `id` | uint | unique in its graph |
 | `kind` | text | the kind's id: `koebi.object.path`, `koebi.group` for a use of a node group, `koebi.group.input` and `koebi.group.output` inside one |
 | `name` | text | its name |
-| `position` | floats | its place in the Node Graph, x and y |
+| `position` | floats | written only when someone placed the node: its place in the Node Graph, x and y; absent, the editor lays it out automatically |
 | `sockets` | record | `inputs` and `outputs`: lists of `name` and `type` (`float`, `enum:blend-mode`…), so that a reader that does not know the kind keeps the node |
 | `inputs` | record | the value of each unlinked input, by socket name: a bool, an int, a float, floats (2 for a vector, 4 for a linear color with straight alpha, 6 for an affine transform), text, a variant id, or a path record |
 | `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`), a Swatch node's `swatch` (absent for none) and `color`, the color it gives |
@@ -170,6 +170,8 @@ it reports as an `Issue` while the document still opens:
   formats 1 to 3, without the inputs of masks and clips (format 4), clip nothing and have no
   masks, and their groups do not clip to their first child. Nodes of formats 1 to 4 are not
   muted (format 5). A kind that cannot be muted ignores `muted`, reported as a skipped field.
+  Every node of formats 1 to 6 lay at the origin, where no one placed it: a node there reads
+  as unplaced (format 7).
 
 A document just opened has nothing to undo and is unchanged.
 
