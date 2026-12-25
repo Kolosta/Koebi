@@ -185,3 +185,36 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
     assert_eq!(places, 100);
     assert_eq!(count, 0, "asking again allocated {count} times");
 }
+
+#[test]
+fn reading_the_paints_at_a_place_again_allocates_nothing() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let objects: Vec<_> = (0..20)
+        .map(|i| {
+            let size = Vector::new(1.0 + f64::from(i), 2.0);
+            ops::add_shape(&mut doc, page.stack, Shape::Rectangle(size)).expect("a shape")
+        })
+        .collect();
+    let targets = ops::PaintTargets {
+        lead: objects[0],
+        objects: &objects,
+    };
+    let place = ops::PaintPlace {
+        family: ops::PaintFamily::Fills,
+        rank: 0,
+    };
+    let color = koebi_doc::kinds::fill::COLOR.index();
+    // As an editor keeps them: a list found once, then read field by field.
+    let mut found = Vec::with_capacity(objects.len());
+    let read = |found: &mut Vec<_>| {
+        found.clear();
+        found.extend(ops::paints_at(&doc, &targets, place).map(|(_, paint)| paint));
+        ops::input_of(&doc, found, color).map(|shared| shared.is_mixed)
+    };
+    assert_eq!(read(&mut found), Some(false));
+    let (count, mixed) =
+        koebi_testkit::allocations(|| (0..100).filter(|_| read(&mut found) == Some(true)).count());
+    assert_eq!(mixed, 0);
+    assert_eq!(count, 0, "reading again allocated {count} times");
+}

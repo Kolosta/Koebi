@@ -14,6 +14,7 @@ mod links;
 mod masks;
 mod modifiers;
 mod pickable;
+mod places;
 mod setup;
 mod stacks;
 mod swatches;
@@ -60,6 +61,11 @@ pub use modifiers::{
     move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
 pub use pickable::{contents, may_feed, operands, sources};
+pub use places::{
+    NewPaint, PaintFamily, PaintPlace, PaintTargets, SharedInput, add_paints, family_len,
+    follow_swatch_at, free_colors_at, input_of, move_paints_at, mute_paints_at, paint_at,
+    paints_at, place_of, remove_paints_at, set_input_at,
+};
 pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
@@ -850,7 +856,10 @@ fn paint_link(doc: &Document, object: NodeId, paint: NodeId) -> Result<LinkId, O
 pub fn remove_paint(doc: &mut Document, object: NodeId, paint: NodeId) -> Result<(), OpError> {
     check_path_object(doc, object)?;
     let id = paint_link(doc, object, paint)?;
-    let shared = doc.graph().links().filter(|l| l.from.node == paint).count() > 1;
+    let shared = (doc.graph().links_of(paint))
+        .filter(|l| l.from.node == paint)
+        .count()
+        > 1;
     transaction(doc, "Remove paint", |doc| {
         if shared {
             doc.apply(Edit::Unlink(id))?;
@@ -1288,7 +1297,10 @@ fn remove_plain_paints(
     let paints: Vec<NodeId> = plain_paints(doc, object, kind).collect();
     for paint in paints {
         let id = paint_link(doc, object, paint)?;
-        let shared = doc.graph().links().filter(|l| l.from.node == paint).count() > 1;
+        let shared = (doc.graph().links_of(paint))
+            .filter(|l| l.from.node == paint)
+            .count()
+            > 1;
         if shared {
             doc.apply(Edit::Unlink(id))?;
         } else {
