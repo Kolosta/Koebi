@@ -134,6 +134,7 @@ pub struct Dropdown<'a> {
     items: &'a [MenuItem<'a>],
     /// The current choice's label, which a mixed dropdown keeps without showing it.
     label: Option<&'a str>,
+    /// Whether it shows "Mixed" in place of the label.
     is_mixed: bool,
 }
 
@@ -170,9 +171,9 @@ impl<'a> Dropdown<'a> {
         self.with(|button| button.label(label))
     }
 
-    /// Shows "Mixed" in place of the label, before or after it is given: the things the
-    /// dropdown stands for differ. Mark none of the items as the choice; the one chosen goes to
-    /// all.
+    /// Shows "Mixed" ([`Dropdown::mixed_label`]) in place of the label, given before or after:
+    /// the things the dropdown stands for differ. Mark none of the items as the choice; the one
+    /// chosen goes to all. [`Dropdown::content`] given after replaces it.
     #[must_use]
     pub fn mixed(mut self, mixed: bool) -> Self {
         if mixed == self.is_mixed {
@@ -180,7 +181,7 @@ impl<'a> Dropdown<'a> {
         }
         self.is_mixed = mixed;
         let shown = if mixed {
-            Some(trc("values that differ", "Mixed"))
+            Some(Self::mixed_label())
         } else {
             self.label
         };
@@ -315,8 +316,15 @@ impl<'a> Dropdown<'a> {
         self.button.size(ui)
     }
 
+    /// What a mixed dropdown shows, in the interface's language: a layout reserving room for
+    /// the widest of its choices measures it too ([`Dropdown::measure`]).
+    pub fn mixed_label() -> &'static str {
+        trc("values that differ", "Mixed")
+    }
+
     /// The size a dropdown of the default look showing `label` asks for, without a menu: what
-    /// a layout reserves for the widest of its choices.
+    /// a layout reserves for the widest of its choices (and [`Dropdown::mixed_label`] when it may
+    /// be mixed).
     pub fn measure(ui: &mut Ui<'_>, label: &str) -> Vec2 {
         Button::new(WidgetId::new("dropdown-measure"))
             .dropdown_look()

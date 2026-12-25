@@ -13,6 +13,10 @@ settings below to try.
 - Each half shows the color's transparency its own way (`Transparency`): opaque, over what lies
   behind, over white, over black, or over a checkerboard. By default the left half is opaque
   and the right half over the checkerboard.
+- A field of colors that differ (`.mixed(true)`, several selected objects for example) shows a
+  dash on a number field's background (`color-field.mixed.*`). Its picker opens on the color
+  given, and what changes the color there goes to all; a color picked equal to the one given
+  changes nothing, while a palette's swatch picked is reported all the same.
 
 ## The picker
 

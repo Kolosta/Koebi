@@ -93,24 +93,35 @@ fn column(ui: &mut Ui<'_>, left: f32, mixed: bool) {
 }
 
 #[test]
-fn a_mixed_color_field_shows_a_dash_and_no_color() {
+fn a_mixed_color_field_shows_a_dash_on_a_number_fields_background() {
     let mut harness = Harness::new();
     let field = rect(10.0, 10.0, 145.0, 22.0);
     let bounds = rect(0.0, 0.0, 320.0, 128.0);
-    let shown = |harness: &mut Harness, mixed: bool| {
+    let shown = |harness: &mut Harness, mixed: bool, enabled: bool| {
         let mut color = COLOR;
         let mut state = ColorFieldState::new();
         harness.frame(|ui| {
             ColorField::new(WidgetId::new("color"), &mut color, &mut state)
                 .mixed(mixed)
+                .enabled(enabled)
                 .show(ui, field, bounds);
         })
     };
-    let plain = shown(&mut harness, false);
+    let plain = shown(&mut harness, false, true);
     // The checkerboard behind the right half, no text.
     assert_eq!((plain.fill_count(), plain.glyph_count()), (1, 0));
-    let mixed = shown(&mut harness, true);
-    assert_eq!((mixed.fill_count(), mixed.glyph_count()), (0, 1));
+    let style = harness.styles.color_field;
+    for (enabled, background) in [
+        (true, style.mixed_background),
+        (false, style.mixed_background_disabled),
+    ] {
+        let mixed = shown(&mut harness, true, enabled);
+        assert_eq!((mixed.fill_count(), mixed.glyph_count()), (0, 1));
+        // The background first, then the outline.
+        let first = mixed.rect_fills().next().expect("a background");
+        assert_eq!(first, background.premultiplied(), "enabled: {enabled}");
+    }
+    assert_ne!(style.mixed_background, style.mixed_background_disabled);
 }
 
 #[test]

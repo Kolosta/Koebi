@@ -36,6 +36,9 @@ koebi_design::tokens! {
     /// Color field: background of a mixed field (colors that differ), as a number field's.
     COLOR_FIELD_MIXED_BACKGROUND_COLOR_DEFAULT = "color-field.mixed.background.color.default":
         Color -> NUMBER_FIELD_BACKGROUND_COLOR_DEFAULT;
+    /// Color field: background of a mixed field, disabled.
+    COLOR_FIELD_MIXED_BACKGROUND_COLOR_DISABLED = "color-field.mixed.background.color.disabled":
+        Color -> NUMBER_FIELD_BACKGROUND_COLOR_DISABLED;
     /// Color field: the dash of a mixed field, as a number field's value.
     COLOR_FIELD_MIXED_MARK_COLOR_DEFAULT = "color-field.mixed.mark.color.default": Color ->
         NUMBER_FIELD_TEXT_COLOR_DEFAULT;

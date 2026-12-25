@@ -115,13 +115,13 @@ pub(super) fn paint_color(
 /// the outline of a color (lighter when `hovered`).
 fn paint_mixed(ui: &mut Ui<'_>, rect: Rect, radii: Corners, hovered: bool, enabled: bool) {
     let style = ui.styles().color_field;
-    ui.scene()
-        .push_rect(&RectPrimitive::new(rect, style.mixed_background).with_corner_radii(radii));
-    let mark = if enabled {
-        style.mixed_mark
+    let (background, mark) = if enabled {
+        (style.mixed_background, style.mixed_mark)
     } else {
-        style.mixed_mark_disabled
+        (style.mixed_background_disabled, style.mixed_mark_disabled)
     };
+    ui.scene()
+        .push_rect(&RectPrimitive::new(rect, background).with_corner_radii(radii));
     let font = &ui.styles().text.body;
     ui.label(MIXED, rect, font, mark, Align::Center);
     paint_outline(ui, rect, radii, hovered);
@@ -200,7 +200,7 @@ pub struct ColorField<'a> {
     eyedropper: bool,
     opacity: bool,
     enabled: bool,
-    mixed: bool,
+    is_mixed: bool,
 }
 
 impl<'a> ColorField<'a> {
@@ -220,7 +220,7 @@ impl<'a> ColorField<'a> {
             eyedropper: true,
             opacity: true,
             enabled: true,
-            mixed: false,
+            is_mixed: false,
         }
     }
 
@@ -298,11 +298,13 @@ impl<'a> ColorField<'a> {
     }
 
     /// Shows a dash on a number field's background in place of the color: the colors the field
-    /// stands for differ. Its picker opens on the color given, and what is picked there goes
-    /// to all.
+    /// stands for differ. Its picker opens on the color given, and what changes the color there
+    /// goes to all. A color picked equal to the one given is no change, which leaves the field
+    /// mixed; a palette's swatch picked is reported all the same
+    /// ([`ColorFieldResponse::palette`]).
     #[must_use]
     pub fn mixed(mut self, mixed: bool) -> Self {
-        self.mixed = mixed;
+        self.is_mixed = mixed;
         self
     }
 
@@ -336,7 +338,7 @@ impl<'a> ColorField<'a> {
             _ => radii,
         };
         let is_hovered = self.enabled && (response.hovered || self.state.menu.is_open());
-        if self.mixed {
+        if self.is_mixed {
             paint_mixed(ui, rect, radii, is_hovered, self.enabled);
         } else {
             paint_color(ui, rect, *self.color, radii, self.halves, is_hovered);

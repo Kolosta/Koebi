@@ -3,6 +3,7 @@
 
 use koebi_core::Vec2;
 use koebi_core::expr::MILLIMETER;
+use koebi_core::input::Modifiers;
 
 use super::*;
 use crate::operation::OPERATION_CANCEL;
@@ -99,7 +100,7 @@ fn a_step_from_a_mixed_field_is_reported_even_at_a_bound() {
 }
 
 #[test]
-fn a_drag_gives_its_value_to_all_and_a_cancel_restores_the_one_given() {
+fn a_drag_gives_its_value_to_all_once_it_moves_and_a_cancel_restores_the_one_given() {
     let mut harness = Harness::new();
     let mut value = 4.0;
     let unbounded = |harness: &mut Harness, value: &mut f64, mixed: bool| {
@@ -110,24 +111,44 @@ fn a_drag_gives_its_value_to_all_and_a_cancel_restores_the_one_given() {
     unbounded(&mut harness, &mut value, true);
     harness.input.primary_button(true, field().center());
     unbounded(&mut harness, &mut value, true);
-    // Past the threshold across the field: dragging, without travel along it.
+    // Past the threshold across the field: dragging, without travel along it. A jitter sets
+    // nothing: the values stay as they are.
     let threshold = harness.styles.input.drag_threshold;
     harness.input.pointer_moved_by(Vec2::new(0.0, threshold));
-    let dragged = unbounded(&mut harness, &mut value, true);
-    // At the value given, and reported, so that all take it.
+    let still = unbounded(&mut harness, &mut value, true);
     assert!(
-        dragged.dragging && dragged.changed && close(value, 4.0),
+        still.dragging && !still.changed && close(value, 4.0),
         "{value}"
     );
-    // The caller gave it to all: the field is no longer mixed. Further, then cancelled.
+    // Away from its start: set, so that all take it.
     let two = harness.steps(2.0);
     harness.input.pointer_moved_by(two);
-    unbounded(&mut harness, &mut value, false);
-    assert!(close(value, 4.2), "{value}");
+    let dragged = unbounded(&mut harness, &mut value, true);
+    assert!(dragged.changed && close(value, 4.2), "{value}");
+    // The caller gave it to all: the field is no longer mixed. Cancelled, it restores the value
+    // given; the caller puts each value back.
     harness.input.trigger(&OPERATION_CANCEL);
     let cancelled = unbounded(&mut harness, &mut value, false);
     assert_eq!(cancelled.ended, Some(EditEnd::Cancelled));
     assert!(cancelled.changed && close(value, 4.0), "{value}");
+}
+
+#[test]
+fn a_notch_sets_a_mixed_field_and_ctrl_held_after_it_sets_nothing() {
+    // Regression test: while Ctrl stayed held, each frame set the value to all again.
+    let mut harness = Harness::new();
+    let mut value = 10.0;
+    harness.input.pointer_moved(field().center());
+    show(&mut harness, &mut value, true);
+    harness.input.set_modifiers(Modifiers::LEFT_CTRL);
+    show(&mut harness, &mut value, true);
+    // At the bound: kept there, and given to all.
+    harness.input.scrolled(Vec2::new(0.0, 1.0));
+    let notched = show(&mut harness, &mut value, true).0;
+    assert!(notched.changed && close(value, 10.0), "{value}");
+    // A member the caller could not set keeps the field mixed: Ctrl alone sets nothing more.
+    let held = show(&mut harness, &mut value, true).0;
+    assert!(!held.changed);
 }
 
 #[test]

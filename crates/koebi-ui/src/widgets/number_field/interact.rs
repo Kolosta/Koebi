@@ -126,7 +126,12 @@ impl<N: Numeric> NumberField<'_, N> {
         };
         session.travel += notches * scale.notch_travel(precision);
         let value = session.state.value(session.travel, precision, &scale);
-        self.set(value, out);
+        // A notch sets the value, for all of a mixed field; Shift alone only moves it.
+        if notches == 0.0 {
+            self.restore(value, out);
+        } else {
+            self.set(value, out);
+        }
         ui.state.number.wheel = Some(session);
     }
 
@@ -134,15 +139,16 @@ impl<N: Numeric> NumberField<'_, N> {
     fn set(&mut self, value: f64, out: &mut NumberFieldResponse) {
         let new = self.bounded(value);
         // A mixed field gives the value to all, also the one it was given.
-        if new != *self.value || self.mixed {
+        if new != *self.value || self.is_mixed {
             *self.value = new;
             out.changed = true;
             out.response.changed = true;
         }
     }
 
-    /// Restores `value`, which the field had before a cancelled drag: a change only when it
-    /// differs, a mixed field staying mixed when the drag set nothing.
+    /// Writes `value`, within the bounds, and says whether it changed, a mixed field's too: what
+    /// moves the value without setting it (a cancel, a drag not yet away from its start).
+    /// A mixed field stays mixed as long as nothing set it.
     fn restore(&mut self, value: f64, out: &mut NumberFieldResponse) {
         let new = self.bounded(value);
         if new != *self.value {
@@ -203,7 +209,12 @@ impl<N: Numeric> NumberField<'_, N> {
         if drag.dragging {
             let precision = Precision::of(ui.input().modifiers(), self.fine_mode_shown());
             let value = drag.state.value(drag.travel, precision, scale);
-            self.set(value, out);
+            // A mixed field is set once the drag leaves the value it started from.
+            if self.bounded(value) == self.bounded(drag.state.start) {
+                self.restore(value, out);
+            } else {
+                self.set(value, out);
+            }
             out.dragging = true;
         }
         let release_at = self.release_point(track, drag.press);
@@ -236,7 +247,7 @@ impl<N: Numeric> NumberField<'_, N> {
     /// Starts typing the value, after the edit of another field if one is still open.
     fn start_edit(&self, ui: &mut Ui<'_>) {
         // Values that differ have no text to start from.
-        let text = if self.mixed {
+        let text = if self.is_mixed {
             String::new()
         } else {
             ValueText::typed(self.value.to_f64(), self.decimals_shown(), self.unit)
@@ -262,7 +273,8 @@ impl<N: Numeric> NumberField<'_, N> {
     /// Where the pointer comes back when the drag ends: at the end of a bounded field's bar
     /// on `track`, else where the press was.
     fn release_point(&self, track: Rect, press: Vec2) -> Vec2 {
-        let Some(mapping) = self.shown_bar() else {
+        // A mixed field shows no bar to come back on.
+        let Some(mapping) = self.shown_bar().filter(|_| !self.is_mixed) else {
             return press;
         };
         #[allow(
@@ -293,7 +305,7 @@ impl<N: Numeric> NumberField<'_, N> {
 
     /// `true` when `text` is empty in a mixed field: nothing typed, the values stay.
     fn is_untouched(&self, text: &str) -> bool {
-        self.mixed && text.trim().is_empty()
+        self.is_mixed && text.trim().is_empty()
     }
 
     /// Where the value is typed: over the field, or across a vertical field in a box one

@@ -24,8 +24,8 @@
 //!   keeps the edit open, framed as an error.
 //! - **Numbers** ([`Numeric`]): floats, or integers without decimals and with whole steps.
 //! - **Mixed** ([`NumberField::mixed`]): a field standing for values that differ shows a dash
-//!   and no bar; typing starts empty, and whatever sets a value reports it, so that the caller
-//!   gives it to all.
+//!   and no bar; typing starts empty, and what sets a value reports it, so that the caller gives
+//!   it to all.
 
 mod draw;
 mod format;
@@ -135,7 +135,8 @@ numeric_integer!(i32, i64, u8, u16, u32, u64, usize);
 pub struct NumberFieldResponse {
     /// The pointer's interaction with the field's body.
     pub response: Response,
-    /// The value changed this frame (dragged, stepped, typed, or restored by a cancel).
+    /// The value changed this frame (dragged, stepped, typed, or restored by a cancel), or a
+    /// mixed field's value was set to all, even to the value it was given.
     pub changed: bool,
     /// The field is being dragged past the threshold.
     pub dragging: bool,
@@ -183,7 +184,7 @@ pub struct NumberField<'a, N: Numeric> {
     bar: Option<BarMapping>,
     vertical: bool,
     enabled: bool,
-    mixed: bool,
+    is_mixed: bool,
     step_buttons: Option<bool>,
     fine_mode: Option<FineMode>,
     fine_factor: Option<Prop<kind::Number>>,
@@ -211,7 +212,7 @@ impl<'a, N: Numeric> NumberField<'a, N> {
             bar: None,
             vertical: false,
             enabled: true,
-            mixed: false,
+            is_mixed: false,
             step_buttons: None,
             fine_mode: None,
             fine_factor: None,
@@ -307,11 +308,13 @@ impl<'a, N: Numeric> NumberField<'a, N> {
 
     /// Shows a dash in place of the value, and no bar: the values the field stands for differ.
     /// A drag, a step or the wheel goes from the value given; typing starts empty, and an empty
-    /// text kept leaves the values as they are. Whatever sets a value reports a change, even
-    /// one equal to the value given, so that the caller gives it to all.
+    /// text kept leaves the values as they are. A step, a notch, a typed value or a drag away
+    /// from its start reports a change, even to the value given, so that the caller gives it to
+    /// all. A cancelled drag restores the value given alone: the caller puts each value back
+    /// ([`NumberFieldResponse::cancelled`]).
     #[must_use]
     pub fn mixed(mut self, mixed: bool) -> Self {
-        self.mixed = mixed;
+        self.is_mixed = mixed;
         self
     }
 

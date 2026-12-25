@@ -1,6 +1,8 @@
 //! How a number field looks: its box in the colors of its state, the bar of a bounded field,
 //! its label, its value and unit (a dash when mixed), and on hover its step buttons.
 
+use core::fmt::Write as _;
+
 use crate::icon::icon_bounds;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_render::{Corners, RectPrimitive};
@@ -75,7 +77,7 @@ impl<N: Numeric> NumberField<'_, N> {
         state: ControlState,
     ) {
         // Values that differ fill no bar.
-        let Some(mapping) = self.shown_bar().filter(|_| !self.mixed) else {
+        let Some(mapping) = self.shown_bar().filter(|_| !self.is_mixed) else {
             return;
         };
         #[allow(
@@ -203,14 +205,19 @@ impl<N: Numeric> NumberField<'_, N> {
         } else {
             style.unit
         };
-        let number = ValueText::shown(self.value.to_f64(), self.decimals_shown(), None);
-        let unit = ValueText::unit(self.unit);
         // Values that differ show a dash, without a unit.
-        let (number, unit) = if self.mixed {
-            (MIXED, "")
+        let (number, unit) = if self.is_mixed {
+            let mut dash = ValueText::new();
+            // A dash fits the buffer.
+            let _ = dash.write_str(MIXED);
+            (dash, ValueText::new())
         } else {
-            (number.as_str(), unit.as_str())
+            (
+                ValueText::shown(self.value.to_f64(), self.decimals_shown(), None),
+                ValueText::unit(self.unit),
+            )
         };
+        let (number, unit) = (number.as_str(), unit.as_str());
         let number_width = ui.text_width(number, font);
         let unit_width = ui.text_width(unit, font);
         let total = number_width + unit_width;

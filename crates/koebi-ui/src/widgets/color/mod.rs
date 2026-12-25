@@ -5,7 +5,7 @@
 //!   (`color-field.outline.*`, which stays when the interface's borders go); each half shows
 //!   the color's transparency its own way ([`Transparency`]). A click opens the picker below
 //!   it, their corners meeting (a dropdown), or as a panel of its own: a menu's panel either
-//!   way, kept on screen.
+//!   way, kept on screen. A field of colors that differ shows a dash ([`ColorField::mixed`]).
 //! - **The picker**: an area of two components (a square, a wheel, a ring holding a triangle
 //!   or a square) reaching its real corners under rounded ones, the strip of the third and the
 //!   strip of the opacity, each marked by two triangles; the current, previous and original
@@ -54,6 +54,8 @@ pub struct ColorFieldStyle {
     pub checker_dark: Color,
     /// Background of a mixed field.
     pub mixed_background: Color,
+    /// Background of a mixed field, disabled.
+    pub mixed_background_disabled: Color,
     /// The dash of a mixed field.
     pub mixed_mark: Color,
     /// The dash of a mixed field, disabled.
@@ -74,6 +76,7 @@ impl ColorFieldStyle {
             checker_light: tokens.get(c::COLOR_FIELD_CHECKER_COLOR_LIGHT),
             checker_dark: tokens.get(c::COLOR_FIELD_CHECKER_COLOR_DARK),
             mixed_background: tokens.get(c::COLOR_FIELD_MIXED_BACKGROUND_COLOR_DEFAULT),
+            mixed_background_disabled: tokens.get(c::COLOR_FIELD_MIXED_BACKGROUND_COLOR_DISABLED),
             mixed_mark: tokens.get(c::COLOR_FIELD_MIXED_MARK_COLOR_DEFAULT),
             mixed_mark_disabled: tokens.get(c::COLOR_FIELD_MIXED_MARK_COLOR_DISABLED),
         }
