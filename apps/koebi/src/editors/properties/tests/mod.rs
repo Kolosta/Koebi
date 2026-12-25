@@ -28,6 +28,7 @@ use super::object::APPLY;
 use super::object::ids as compositing_ids;
 use super::{Panel, Shown, View, ids, kind_of, show, top_bar};
 use crate::canvas::{PreviewAtlas, Previews};
+use crate::editors::picking::Picking;
 
 const ID: WidgetId = WidgetId::new("properties");
 
@@ -60,6 +61,8 @@ struct Harness {
     previews: Previews,
     /// The top bar its tabs show in, above the editor: none in the Object tab's tests.
     bar: Option<Rect>,
+    /// The eyedropper's session, as the window's content keeps it.
+    picking: Picking,
 }
 
 /// The height of the top bar of [`Harness::with_bar`], and the gap between its parts.
@@ -90,6 +93,7 @@ impl Harness {
             items: Vec::new(),
             previews: Previews::default(),
             bar: None,
+            picking: Picking::default(),
         };
         // The first frame measures the panels' content, which the second shows whole.
         harness.frame();
@@ -110,6 +114,9 @@ impl Harness {
         self.scene.clear();
         self.previews.begin_frame();
         self.state.set_window(self.rect);
+        // As the window begins its frame: the eyedropper's rows lie in it.
+        self.picking
+            .enter(crate::editors::picking::TEST_WINDOWS[0], 0);
         let asked;
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
@@ -127,8 +134,11 @@ impl Harness {
                 window: self.rect,
                 items: &mut self.items,
                 previews: &mut self.previews,
+                picking: &mut self.picking,
             };
             asked = show(&mut ui, ID, content, &self.design, &mut self.view, shown);
+            // As the window ends its frame: a press here ends the eyedropper's session.
+            crate::editors::picking::elsewhere(&mut ui, self.rect, &mut self.picking);
         }
         if let Some(operation) = asked {
             crate::operations::run(operation, &mut self.session);
@@ -177,6 +187,17 @@ impl Harness {
         self.input.trigger(&TEXT_CONFIRM);
         self.frame();
         self.frame();
+    }
+
+    /// Clicks the eyedropper `eyedropper` and picks `object` with it, as a viewport or an
+    /// Outliner does: whether it may stand there. One that may not leaves the session going.
+    fn eyedrop(&mut self, eyedropper: WidgetId, object: NodeId) -> bool {
+        self.click(eyedropper);
+        assert!(self.picking.is_picking(), "the eyedropper picks");
+        let picked = self.picking.pick(object);
+        self.frame();
+        self.frame();
+        picked
     }
 
     /// Opens dropdown `id` and chooses its item `index` with the keys.

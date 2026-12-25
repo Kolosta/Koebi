@@ -1662,6 +1662,10 @@ msgid "Remove Fill"
 msgstr "塗りを削除"
 
 #: apps/koebi/src/editors/properties/picker.rs
+msgid "Picks the object in a viewport or an outliner"
+msgstr "ビューポートまたはアウトライナーでオブジェクトを選び取ります"
+
+#: apps/koebi/src/editors/properties/picker.rs
 msgid "Operand"
 msgstr "オペランド"
 
@@ -1672,10 +1676,6 @@ msgstr "オペランドを設定"
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "The object the geometry is combined with"
 msgstr "ジオメトリと組み合わせるオブジェクト"
-
-#: apps/koebi/src/editors/properties/picker.rs
-msgid "Combines the geometry with the other path object selected"
-msgstr "選択中のもう一つのパスオブジェクトとジオメトリを組み合わせます"
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "Combines the geometry with nothing: it passes unchanged"
@@ -1694,10 +1694,6 @@ msgid "The object copied along the path"
 msgstr "パスに沿ってコピーされるオブジェクト"
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgid "Copies the other path object selected along the path"
-msgstr "選択中のもう一つのパスオブジェクトをパスに沿ってコピーします"
-
-#: apps/koebi/src/editors/properties/picker.rs
 msgid "Copies nothing: what the object draws passes unchanged"
 msgstr "何もコピーしません：オブジェクトが描くものはそのまま通ります"
 
@@ -1712,10 +1708,6 @@ msgstr "ソースを設定"
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "The object the instance shows"
 msgstr "インスタンスが表示するオブジェクト"
-
-#: apps/koebi/src/editors/properties/picker.rs
-msgid "Shows the other path object selected"
-msgstr "選択中のもう一つのパスオブジェクトを表示します"
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgctxt "object"
@@ -6565,6 +6557,15 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Combines the geometry with the other path object selected"
+#~ msgstr "選択中のもう一つのパスオブジェクトとジオメトリを組み合わせます"
+
+#~ msgid "Copies the other path object selected along the path"
+#~ msgstr "選択中のもう一つのパスオブジェクトをパスに沿ってコピーします"
+
+#~ msgid "Shows the other path object selected"
+#~ msgstr "選択中のもう一つのパスオブジェクトを表示します"
 
 #~ msgid "Selects the object the instance shows"
 #~ msgstr "インスタンスが表示するオブジェクトを選択します"

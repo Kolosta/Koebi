@@ -56,6 +56,7 @@ use super::{Stack, UNBOUNDED, group};
 use crate::editors::fields::Edits;
 use crate::editors::inputs;
 use crate::editors::lengths::Lengths;
+use crate::editors::picking::Picking;
 use crate::editors::placement::Editing;
 
 /// The ids of the tab's parts, under its own.
@@ -184,10 +185,8 @@ impl Default for Modifiers {
 }
 
 /// What every panel of a frame shares.
-struct Frame {
+struct Frame<'a> {
     id: WidgetId,
-    /// The path object whose modifiers they are.
-    object: NodeId,
     window: Rect,
     left: f32,
     right: f32,
@@ -198,6 +197,8 @@ struct Frame {
     shaping: usize,
     count: usize,
     asked: Option<Asked>,
+    /// The eyedropper's session, which an object row starts.
+    picking: &'a mut Picking,
 }
 
 impl Modifiers {
@@ -210,14 +211,15 @@ impl Modifiers {
     }
 
     /// Shows the tab down `stack` for path object `object`, under `id`, editing it through
-    /// `editing`; its menus open inside `window`.
+    /// `editing`, its object rows' eyedropper picking in `picking`; its menus open inside
+    /// `window`.
     pub(super) fn show(
         &mut self,
         ui: &mut Ui<'_>,
         (id, window, style): (WidgetId, Rect, Style),
         stack: &mut Stack,
         editing: &mut Editing<'_>,
-        object: NodeId,
+        (object, picking): (NodeId, &mut Picking),
     ) {
         let Self {
             add,
@@ -250,7 +252,6 @@ impl Modifiers {
             .count();
         let mut frame = Frame {
             id,
-            object,
             window,
             left: stack.left,
             right: stack.right,
@@ -260,6 +261,7 @@ impl Modifiers {
             shaping,
             count: chain.len(),
             asked: None,
+            picking,
         };
         // Add Modifier, across the column.
         let at = stack.take(ui.styles().property_group.row_height);
@@ -313,7 +315,7 @@ impl Modifiers {
     }
 }
 
-impl Frame {
+impl Frame<'_> {
     /// Shows the panel of `view`'s modifier, the block at `place` of `reorder`'s column, its top
     /// at `top`: its height.
     fn panel(
@@ -346,7 +348,7 @@ impl Frame {
             Vec2::new(self.left, top),
             Vec2::new(self.right, top + UNBOUNDED),
         );
-        let (window, object, asked) = (self.window, self.object, &mut self.asked);
+        let (window, asked, picking) = (self.window, &mut self.asked, &mut *self.picking);
         let ModifierView {
             panel,
             fields,
@@ -364,8 +366,9 @@ impl Frame {
                     let widest = inputs::widest_label(ui, kind.node, kind.fields).max(label);
                     rows = rows.fit_label(widest);
                     let row = (key.with(part::PICKED), &mut rows, window);
-                    let read = (object, node, picked);
-                    if let Some(chosen) = picker::row(ui, row, editing, read, picker) {
+                    let read = (node, picked);
+                    let pickers = (&mut *picker, &mut *picking);
+                    if let Some(chosen) = picker::row(ui, row, editing, read, pickers) {
                         *asked = Some(Asked::Pick(node, chosen.object()));
                     }
                 }

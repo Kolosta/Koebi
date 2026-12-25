@@ -29,6 +29,11 @@
 //!   would land; several rows travel as a pill counting them, a line previewing the drop. The
 //!   row they go into is highlighted. The application moves its own data when
 //!   [`ListResponse::dropped`] says so.
+//! - **Picking** ([`ListOptions::picking`]): while the application asks for a row (an
+//!   eyedropper), the cursor is a crosshair over the rows, only those the delegate lets be
+//!   picked ([`ListDelegate::can_pick`]) light under the pointer, and a click on one reports it
+//!   ([`ListResponse::picked`]). Nothing is selected, dragged, renamed or opened meanwhile; the
+//!   rows still fold and scroll, and the items at their ends still work.
 
 mod drag;
 mod draw;
@@ -381,6 +386,9 @@ pub struct ListOptions {
     pub secondary_selects: bool,
     /// A column before the rows for their dots ([`ListItem::dot`]).
     pub dots: bool,
+    /// Rows are picked rather than selected, while the application asks for one (an
+    /// eyedropper): see the module's documentation.
+    pub picking: bool,
 }
 
 impl ListOptions {
@@ -395,6 +403,7 @@ impl ListOptions {
         drag: false,
         secondary_selects: true,
         dots: false,
+        picking: false,
     };
 
     /// A tree: folding with lines and counts, multiple selection, drag and drop.
@@ -408,6 +417,7 @@ impl ListOptions {
         drag: true,
         secondary_selects: true,
         dots: false,
+        picking: false,
     };
 }
 
@@ -468,6 +478,8 @@ pub struct ListResponse {
     /// The row a click selected or deselected: rows showing the same thing as it follow it
     /// (an object listed twice).
     pub clicked: Option<u64>,
+    /// The row a click picked ([`ListOptions::picking`]).
+    pub picked: Option<u64>,
 }
 
 /// What the application decides about its list. Every method has a default: `&mut ()` lets
@@ -475,6 +487,13 @@ pub struct ListResponse {
 pub trait ListDelegate {
     /// Whether a press on `row` may drag it.
     fn can_drag(&self, row: u64) -> bool {
+        let _ = row;
+        true
+    }
+
+    /// Whether `row` may be picked ([`ListOptions::picking`]): it lights under the pointer, and
+    /// a click picks it. By default every row.
+    fn can_pick(&self, row: u64) -> bool {
         let _ = row;
         true
     }
@@ -581,7 +600,7 @@ impl Ui<'_> {
             start: viewport.min.x + style.padding + if options.dots { style.dot_slot } else { 0.0 },
             preview: (row_height - 2.0 * style.preview_inset).max(styles.icon.size),
         };
-        if state.drag.is_none() && self.pointer_within(id) {
+        if state.drag.is_none() && !options.picking && self.pointer_within(id) {
             response.selection_changed |=
                 self.list_keys(state, items, options, viewport.height(), row_height);
         }

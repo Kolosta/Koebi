@@ -6,7 +6,9 @@
 //! it as a tree of rows and edits it; [`properties`] edits its active object in panels; the
 //! other kinds are templates: [`info`] (on the list and tree view) and [`timeline`] (scrolling
 //! both ways). What several editors share lies beside them: the [`fields`] that edit in undo
-//! steps, the [`placement`]'s fields and what an object's kind shows ([`objects`]).
+//! steps, the [`placement`]'s fields, what an object's kind shows ([`objects`]) and the
+//! eyedropper picking an object for the Properties editor in every viewport and Outliner
+//! ([`picking`]).
 
 mod blend_modes;
 mod choices;
@@ -17,6 +19,7 @@ pub(crate) mod lengths;
 mod mark_shapes;
 pub(crate) mod objects;
 pub(crate) mod outliner;
+pub(crate) mod picking;
 pub(crate) mod placement;
 pub(crate) mod properties;
 pub(crate) mod saved;
@@ -337,6 +340,8 @@ pub(crate) struct Content {
     items: Vec<ListItem<'static>>,
     /// The pages the viewport a synced Outliner follows shows, sorted.
     scope: Vec<koebi_doc::NodeId>,
+    /// The eyedropper's session, which every window's viewports and Outliners pick for.
+    pub(crate) picking: picking::Picking,
 }
 
 impl Content {
@@ -348,6 +353,7 @@ impl Content {
             playhead: Playhead::new(),
             items: Vec::new(),
             scope: Vec::new(),
+            picking: picking::Picking::default(),
         }
     }
 }
@@ -424,6 +430,8 @@ impl EditorHost for Host<'_> {
         match entry.kind {
             EditorKind::Gallery => content.gallery.show(ui, self.design, rect, self.window),
             EditorKind::Outliner => {
+                // The eyedropper's session picks on its rows, its bar working.
+                content.picking.target(ui.window_rect(rect));
                 let generation = content.document.generation();
                 let created = content.document.created();
                 let session = match shown {
@@ -451,6 +459,7 @@ impl EditorHost for Host<'_> {
                     pages: shown.is_some().then_some(content.scope.as_slice()),
                     window: self.window,
                     previews: &mut self.views.previews,
+                    picking: &mut content.picking,
                 };
                 let outliner = &mut entry.outliner;
                 match outliner::show(ui, id, rect, outliner, shown, &mut content.items) {
@@ -474,6 +483,8 @@ impl EditorHost for Host<'_> {
                 if let Some(outliner) = waiting {
                     picked = Some((outliner, outliner::sync::target(ui, id, rect, self.design)));
                 }
+                // The eyedropper's session picks on its canvas.
+                content.picking.target(ui.window_rect(rect));
                 let before = entry.viewport.shown();
                 let (page, generation, zone) = (
                     content.document.page(),
@@ -491,6 +502,7 @@ impl EditorHost for Host<'_> {
                     zone,
                     window: self.window,
                     views: self.views,
+                    picking: &mut content.picking,
                 };
                 match viewport::show(ui, id, rect, self.design, &mut entry.viewport, shown) {
                     Some(viewport::Chosen::Zone(zone)) => content.document.set_zone(zone),
@@ -506,6 +518,7 @@ impl EditorHost for Host<'_> {
                     window: self.window,
                     items: &mut content.items,
                     previews: &mut self.views.previews,
+                    picking: &mut content.picking,
                 };
                 if let Some(operation) =
                     properties::show(ui, id, rect, self.design, &mut entry.properties, shown)
@@ -558,6 +571,9 @@ impl EditorHost for Host<'_> {
                 viewport::top_bar(ui, id, &mut entry.viewport, &mut bar, edited);
             }
             EditorKind::Outliner => {
+                // The eyedropper's session leaves its bar's tools working: it searches and
+                // filters.
+                self.content.picking.target(ui.window_rect(bar.remaining()));
                 let outliner = &mut entry.outliner;
                 let window = (self.window, viewports);
                 outliner::bar::show(ui, id, outliner, &mut bar, self.design, window);

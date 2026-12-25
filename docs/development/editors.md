@@ -326,9 +326,23 @@ menus. With no active object, it says so, but in the Document tab.
   ([`ops::operands`, `ops::contents`, `ops::sources`](../../crates/koebi-doc/src/ops/pickable.rs);
   an instance's source must also let it copy what it copies of its placement). The menu
   searches as the person types ([`Ui::search_menu`](../../crates/koebi-ui/src/widgets/menu/search.rs):
-  Up and Down move, Enter chooses, Escape closes); a button takes the other path object
-  selected last when it may stand there; a cross clears it where nothing may stand for it.
-  Each choice is one undo step.
+  Up and Down move, Enter chooses, Escape closes); the eyedropper picks it; a cross clears it
+  where nothing may stand for it. Each choice is one undo step.
+- **The eyedropper** ([`picking.rs`](../../apps/koebi/src/editors/picking.rs), ADR 0032)
+  starts a session the window's content keeps, so every window picks for it: over each
+  viewport's canvas and each Outliner's rows the cursor is a crosshair, a click on a canvas
+  asks it what it shows there, and a click on a row picks the object it shows or belongs to
+  (the list's picking, its row lighting with the rows' hover fill only when its object may
+  stand). An object that may stand ends the session and the row sets it, in the window it lies
+  in; another, or nothing, leaves it going. Meanwhile the Outliners scroll, fold and search,
+  their bars working; the viewports pan and zoom, their tools resting and their palettes and
+  redo panels hidden; menus that float work as ever, and nothing is selected. The operation's
+  keys (Escape, Delete, a secondary press; Enter) come first wherever the pointer is
+  (`Ui::session`); then, over a canvas or an Outliner, the shortcuts of what lies under the
+  pointer, and elsewhere the window's. They, a press anywhere but on a viewport's canvas or an
+  Outliner (a viewport's bar, the settings and the row's eyedropper included), a question of a
+  window's, the row no longer drawn, its window closing, or another document shown, give up. A pick reaches the row in its window's next frame, or goes. The
+  window where a session starts or ends draws again at once, every other as it sees it.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
 value is one undo step, a drag a gesture of the editor kept as one step, which every viewport

@@ -156,8 +156,10 @@ Pickers in the property editors (an object, a motif, an operand) are *pick opera
 - their eyedropper cursor works in any Viewport or Outliner, and in any window;
 - clicking delivers the object.
 
-This reuses the eyedropper operation of the color picker (#211), generalized from pixels to
-objects.
+This generalizes the eyedropper operation of the color picker (#211) from pixels to objects.
+It is a session of its own (`apps/koebi/src/editors/picking.rs`): where the color picker's
+reads the screen's pixels, it asks the canvases and the Outliners what they show, and while it
+lasts the user still scrolls, pans and zooms to find the object.
 
 ## Consequences
 

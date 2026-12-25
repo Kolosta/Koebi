@@ -5,6 +5,49 @@
 use super::*;
 
 #[test]
+fn while_rows_are_picked_a_click_picks_one_that_may_be_and_nothing_else_changes() {
+    let picking = ListOptions {
+        picking: true,
+        ..ListOptions::TREE
+    };
+    // Three rows show: the others lie below, to scroll to.
+    let mut harness = Harness::with_height(picking, 3.0 * ROW);
+    harness.rules.unpickable = vec![2];
+    // Under the pointer, a row that may be picked lights; one that may not does not.
+    let lit = |harness: &mut Harness, at: Vec2| {
+        harness.input.pointer_moved(at);
+        harness.frame();
+        harness.frame();
+        harness.scene.rect_count()
+    };
+    let away = lit(&mut harness, Vec2::new(150.0, 500.0));
+    assert_eq!(lit(&mut harness, Harness::row(1)), away);
+    assert_eq!(lit(&mut harness, Harness::row(2)), away + 1);
+    assert_eq!(harness.click(Harness::row(1)).picked, None);
+    let response = harness.click(Harness::row(2));
+    assert_eq!(response.picked, Some(3));
+    // Nothing is selected, opened or dragged meanwhile.
+    assert!(!response.selection_changed && response.clicked.is_none());
+    let again = harness.click(Harness::row(2));
+    assert!(again.double_clicked.is_none() && harness.selected().is_empty());
+    harness.drag_to(Harness::row(2), Harness::row(0));
+    assert!(!harness.list.is_dragging());
+    harness.input.primary_button(false, Harness::row(0));
+    harness.frame();
+    // The rows still scroll and fold.
+    harness.input.pointer_moved(Harness::row(1));
+    harness.input.scrolled(Vec2::new(0.0, -1.0));
+    harness.frame();
+    harness.frame();
+    assert!(harness.list.scroll().offset().y > 0.0);
+    harness.list.scroll().set_offset(Vec2::ZERO);
+    harness.frame();
+    let arrow = harness.arrow(0, 0);
+    harness.click(arrow);
+    assert!(harness.list.is_folded(1));
+}
+
+#[test]
 fn a_click_reports_the_row_it_selected_or_deselected() {
     let mut harness = Harness::new(ListOptions::TREE);
     assert_eq!(harness.click(Harness::row(1)).clicked, Some(2));

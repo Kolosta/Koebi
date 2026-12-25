@@ -45,6 +45,7 @@ use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
 use crate::editors::lengths::Lengths;
+use crate::editors::picking::{self, Picking};
 use crate::elements::{AnchorStyle, Edited};
 use crate::line_marks::{LineMarkStyle, Lines};
 use crate::selection::Mark;
@@ -777,6 +778,16 @@ impl View {
         )
     }
 
+    /// The physical pixel of the canvas's target at `point` of the last frame's area, at
+    /// `scale` physical pixels per logical one: what the canvas picks at.
+    pub(crate) fn pixel_at(&self, point: Vec2, scale: f32) -> Option<[f64; 2]> {
+        let (_, snapped) = self.canvas(self.area, scale)?;
+        Some([
+            f64::from((point.x - snapped.min.x) * scale),
+            f64::from((point.y - snapped.min.y) * scale),
+        ])
+    }
+
     /// The canvas's view of `area` at `scale` physical pixels per logical one, and the area
     /// snapped to whole physical pixels, which its image fills texel for pixel.
     fn canvas(&self, area: Rect, scale: f32) -> Option<(koebi_canvas::View, Rect)> {
@@ -843,6 +854,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) window: Rect,
     /// The window's views of the document.
     pub(crate) views: &'a mut CanvasViews,
+    /// The eyedropper's session: while it lasts, the canvas picks for it, and its tools rest.
+    pub(crate) picking: &'a mut Picking,
 }
 
 /// What a viewport's menus chose, for the window to carry out after its frame.
@@ -886,6 +899,7 @@ pub(crate) fn show(
     if view.advance(ui.input().time(), style.frame_duration, &style.frame_easing) {
         ui.request_redraw_at(ui.input().time());
     }
+    picking::answer(shown.editor, shown.views, shown.picking);
     ui.zone(rect, VIEWPORT, |ui| {
         // The zone tool, while it runs, takes the canvas's gestures.
         let mut tool = core::mem::take(&mut view.zone);
@@ -925,11 +939,14 @@ pub(crate) fn show(
             // Everything over the canvas lies in the tool's zone, so that its keys apply there:
             // its input, the canvas, what it draws over the canvas, the palette.
             let mut content = |ui: &mut Ui<'_>| {
+                // The eyedropper's session leaves the canvas to its clicks, and to navigation.
+                let is_picking = shown.picking.is_picking();
                 // What the pages' names may do: nothing while another gesture holds the canvas.
                 let idle = !tool.is_editing()
                     && view.modal.is_none()
                     && view.placing.is_none()
-                    && !view.pie.is_open();
+                    && !view.pie.is_open()
+                    && !is_picking;
                 let camera = view.camera;
                 let to_document = move |point: Vec2| camera.document(area, point);
                 let to_screen = move |point: Point| camera.screen(area, point);
@@ -944,15 +961,17 @@ pub(crate) fn show(
                 };
                 // Shift and the right button place the 2D cursor under any tool; the snap pie
                 // takes the input while it is open.
-                place_cursor(
-                    ui,
-                    area,
-                    palette_rect,
-                    view,
-                    &mut shown,
-                    &to_document,
-                    snap_view,
-                );
+                if !is_picking {
+                    place_cursor(
+                        ui,
+                        area,
+                        palette_rect,
+                        view,
+                        &mut shown,
+                        &to_document,
+                        snap_view,
+                    );
+                }
                 let busy = view.placing.is_some() || view.pie.is_open();
                 if tool.is_editing() {
                     chosen = tool.edit(ui, area, view, &style.zone).map(Chosen::Zone);
@@ -965,33 +984,37 @@ pub(crate) fn show(
                 } else {
                     let framed = (shown.page, all_pages(shown.pages));
                     handle_input(ui, rect, area, view, &style, framed);
-                    snap(ui, area, palette_rect, view, &style, &mut shown);
-                    // Shift+A opens the Add menu where the pointer is.
-                    let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
-                    if !held
-                        && ui.triggered(&add::ADD)
-                        && let Some(pointer) = ui
-                            .pointer()
-                            .filter(|point| area.contains(*point) && !blocked.contains(*point))
-                    {
-                        view.adding.open_at_pointer(pointer);
-                    }
-                    // Shift+G, V, M and X open their mode's menus where the pointer is.
-                    if !held {
-                        view.context.open_keyed(ui, area, blocked);
-                        // A transform takes its keys from the frame it starts.
-                        view.modal =
-                            start_transform(ui, area, blocked, &view.lines, &mut shown, maps);
-                    }
-                    if let Some(modal) = &mut view.modal {
-                        // What the tool aimed at no longer shows: the transform has the pointer.
-                        view.tools.aimed_mark = None;
-                        let end = modal.update(ui, shown.session, area, maps, snap_view);
-                        ended(view, end, shown.session);
+                    // The eyedropper's session leaves the canvas to navigation and its clicks.
+                    if !is_picking {
+                        snap(ui, area, palette_rect, view, &style, &mut shown);
+                        // Shift+A opens the Add menu where the pointer is.
+                        let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
+                        if !held
+                            && ui.triggered(&add::ADD)
+                            && let Some(pointer) = ui
+                                .pointer()
+                                .filter(|point| area.contains(*point) && !blocked.contains(*point))
+                        {
+                            view.adding.open_at_pointer(pointer);
+                        }
+                        // Shift+G, V, M and X open their mode's menus where the pointer is.
+                        if !held {
+                            view.context.open_keyed(ui, area, blocked);
+                            // A transform takes its keys from the frame it starts.
+                            view.modal =
+                                start_transform(ui, area, blocked, &view.lines, &mut shown, maps);
+                        }
+                        if let Some(modal) = &mut view.modal {
+                            // What the tool aimed at no longer shows: the transform has the pointer.
+                            view.tools.aimed_mark = None;
+                            let end = modal.update(ui, shown.session, area, maps, snap_view);
+                            ended(view, end, shown.session);
+                        }
                     }
                 }
                 let busy = view.placing.is_some() || view.pie.is_open();
-                let using = current.filter(|_| !tool.is_editing() && view.modal.is_none() && !busy);
+                let using = current
+                    .filter(|_| !tool.is_editing() && view.modal.is_none() && !busy && !is_picking);
                 // The tool's pointer over the canvas, under the names and the palette.
                 if let Some(cursor) = using.and_then(|current| current.cursor(shown.session)) {
                     ui.cursor_over(area, cursor);
@@ -1006,6 +1029,17 @@ pub(crate) fn show(
                         &style,
                         &mut shown,
                         false,
+                    );
+                } else if is_picking && !busy && !tool.is_editing() && view.modal.is_none() {
+                    let scale = ui.scale_factor();
+                    let pixel_at = |point| view.pixel_at(point, scale);
+                    let reach = f64::from(style.reach * scale);
+                    picking::canvas(
+                        ui,
+                        (id, shown.editor),
+                        (area, &pixel_at),
+                        (&mut *shown.views, reach),
+                        shown.picking,
                     );
                 }
                 draw_canvas(ui, area, view, &style, &mut shown);
@@ -1098,7 +1132,8 @@ pub(crate) fn show(
         }
         if chosen.is_none() {
             let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
-            if !held {
+            // A secondary press ends the eyedropper's session instead.
+            if !held && !shown.picking.is_picking() {
                 view.context.open(ui, area, blocked, &tool);
             }
             chosen = context::show(ui, id, view, &mut tool, &style, &mut shown);

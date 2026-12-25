@@ -1,5 +1,5 @@
-//! A list's interaction outside drawing: the keyboard, the drag in progress, and what a
-//! press or a click on a row does to the selection.
+//! A list's interaction outside drawing: the keyboard, the drag in progress, what a press or
+//! a click on a row does to the selection.
 
 use core::time::Duration;
 

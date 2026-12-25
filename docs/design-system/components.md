@@ -452,6 +452,11 @@ One component draws every list of the application (outliner, layers, color usage
   bottom edge scrolls. The operation's cancel (`operation.cancel`: Escape, Delete, a right
   click) puts nothing anywhere. The list moves nothing itself: when `ListResponse::dropped`
   says where, the application moves the rows `ListState::dragged` lists.
+- **Picking** (`ListOptions::picking`): while the application asks for a row (the object
+  eyedropper), the cursor is a crosshair over the rows, only those `ListDelegate::can_pick`
+  lets be picked light with the rows' hover fill, and a click on one reports it
+  (`ListResponse::picked`). Nothing is selected, dragged, renamed or opened meanwhile; rows
+  still fold and scroll, and the items at their ends still work.
 
 ## Menus
 
