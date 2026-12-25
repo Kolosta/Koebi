@@ -94,7 +94,9 @@ fn a_swatch_picked_is_followed_edited_by_its_row_and_unlinked_in_one_step_each()
         (harness.steps(), harness.last_step()),
         (steps + 1, Some("Color"))
     );
-    // The button at the row's end, a square after the gap of the row's columns.
+    // The button at the row's end, a square after the gap of the row's columns; the field
+    // edits the swatch, so no row says where the color comes from.
+    assert!(harness.state.widget_rect(color.with(40)).is_none());
     let (field, button) = (harness.rect_of(color), harness.rect_of(unlink(color)));
     let opacity = harness.rect_of(setting(ids::FILL, fill::OPACITY.index()));
     let gap = harness.styles.property_group.column_gap;

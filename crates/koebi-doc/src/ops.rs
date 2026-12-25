@@ -10,6 +10,7 @@
 mod clusters;
 mod copies;
 mod instances;
+mod links;
 mod masks;
 mod modifiers;
 mod pickable;
@@ -46,6 +47,9 @@ pub use copies::{
 };
 pub use instances::{
     Copies, can_make_single, copies, instances_of, make_single, set_copies, set_source, source_of,
+};
+pub use links::{
+    LinkSource, PlacementInputs, holding_object, link_source, placement_inputs, unlink_input,
 };
 pub use masks::{
     Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
@@ -1488,10 +1492,17 @@ pub fn set_entry_opacity(doc: &mut Document, object: NodeId, opacity: f64) -> Re
 /// How an object shows by its own Visible input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Visibility {
-    /// The input's value.
+    /// What the input shows: the value of the link driving it, else its own.
     pub visible: bool,
-    /// Whether a link drives it: what shows is then the link's, which the value cannot change.
+    /// Whether a link drives it: its own value, which setting changes, then does not show.
     pub linked: bool,
+}
+
+/// The value `input` shows: the value of the valid link driving it, else its own (a link
+/// from what only evaluation computes leaves it its own).
+fn shown_input(graph: &Graph, input: SocketRef) -> Option<Value> {
+    transforms::input_value(graph, input)
+        .or_else(|| graph.node(input.node)?.input(input.index).cloned())
 }
 
 /// How `object` shows by its Visible input; `None` when it is not an object. Collections may
@@ -1500,14 +1511,10 @@ pub struct Visibility {
 pub fn visibility(doc: &Document, object: NodeId) -> Option<Visibility> {
     let graph = doc.graph();
     let sockets = placement(graph, object)?;
-    let node = graph.node(object)?;
-    let statuses = graph.statuses();
+    let input = SocketRef::new(object, sockets.visible);
     Some(Visibility {
-        visible: !matches!(node.input(sockets.visible), Some(Value::Bool(false))),
-        linked: graph
-            .links_into(SocketRef::new(object, sockets.visible))
-            .iter()
-            .any(|id| matches!(statuses.get(id), Some(LinkStatus::Valid(_)))),
+        visible: !matches!(shown_input(graph, input), Some(Value::Bool(false))),
+        linked: transforms::is_driven(graph, input),
     })
 }
 
@@ -1536,9 +1543,9 @@ pub fn set_visible(doc: &mut Document, object: NodeId, visible: bool) -> Result<
 /// takes before a stack blends it (ADR 0028), as a mask's says where it shows what it masks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Opacity {
-    /// The input's value.
+    /// What the input shows: the value of the link driving it, else its own.
     pub value: f64,
-    /// Whether a link drives it: what shows is then the link's, which the value cannot change.
+    /// Whether a link drives it: its own value, which setting changes, then does not show.
     pub linked: bool,
 }
 
@@ -1547,17 +1554,13 @@ pub struct Opacity {
 pub fn opacity(doc: &Document, object: NodeId) -> Option<Opacity> {
     let graph = doc.graph();
     let sockets = placement(graph, object)?;
-    let node = graph.node(object)?;
-    let statuses = graph.statuses();
+    let input = SocketRef::new(object, sockets.opacity);
     Some(Opacity {
-        value: match node.input(sockets.opacity) {
-            Some(Value::Float(value)) => *value,
+        value: match shown_input(graph, input) {
+            Some(Value::Float(value)) => value,
             _ => 1.0,
         },
-        linked: graph
-            .links_into(SocketRef::new(object, sockets.opacity))
-            .iter()
-            .any(|id| matches!(statuses.get(id), Some(LinkStatus::Valid(_)))),
+        linked: transforms::is_driven(graph, input),
     })
 }
 

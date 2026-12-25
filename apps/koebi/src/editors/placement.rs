@@ -12,7 +12,8 @@
 //!   only; here a lock holds the value by hand too, as Carto's padlocks did and as the locks a
 //!   module forces will (ADR 0033).
 //! - **A part a link drives** shows the value the link gives, as evaluation draws it, and is
-//!   held as a locked part is ([`transforms::driven`]); its padlock stays the user's.
+//!   held as a locked part is ([`transforms::driven`]); its padlock stays the user's. A row
+//!   below its fields says where the value comes from and unlinks it ([`link`]).
 
 use koebi_core::expr::DEGREE;
 use koebi_doc::session::Owner;
@@ -24,6 +25,7 @@ use koebi_icons::actions::{LOCK, LOCK_OPEN};
 use koebi_ui::{Button, NumberField, PropertyGroup, Ui, WidgetId};
 
 use super::fields::Edits;
+use super::inputs::link;
 use super::lengths::Lengths;
 
 /// The fields that edit, in order: location x and y, rotation, scale x and y. Their ids are
@@ -44,6 +46,9 @@ const STEPS: [&str; FIELDS] = [
 
 /// The part of each field: location, rotation, scale.
 const PARTS: [usize; FIELDS] = [0, 0, 1, 2, 2];
+
+/// The first field of each part: the row of where a link drives the part from is under its id.
+const FIRST_FIELDS: [u64; 3] = [0, 2, 3];
 
 /// The padlock of a part: what it locks, and its undo step when it locks and when it unlocks,
 /// which is also its hint.
@@ -98,6 +103,7 @@ pub(crate) fn show(
     let locks = transforms::locks(graph, object);
     // A part a link drives shows the link's value, left as it is like a locked part.
     let driven = transforms::driven(graph, object);
+    let inputs = ops::placement_inputs(editing.session.document(), object);
     // Another gesture holds the document: the fields wait for it, and the padlocks for any
     // gesture, the editor's own drag included.
     let enabled = editing.session.may_edit(editing.owner);
@@ -114,13 +120,26 @@ pub(crate) fn show(
     let locked = [locks.location, locks.rotation, locks.scale];
     let held = locks.union(driven);
     let held = [held.location, held.rotation, held.scale];
+    // Each part's rows, then the row of where a link drives it from.
+    let mut source = |ui: &mut Ui<'_>, group: &mut PropertyGroup<'_>, part: usize| {
+        group.set_enabled(true);
+        let input = inputs.map(|inputs| [inputs.location, inputs.rotation, inputs.scale][part]);
+        if let Some(input) =
+            input.filter(|_| [driven.location, driven.rotation, driven.scale][part])
+        {
+            let first = id.with(FIRST_FIELDS[part]);
+            link::source_row(ui, group, editing, (first, input));
+        }
+    };
     group.set_enabled(!held[0]);
     let [x, y] = group.vector(ui, tr("Location"), ["X", "Y"]);
+    source(ui, group, 0);
     group.set_enabled(!held[1]);
     let rotation = group.row(ui, tr("Rotation"));
+    source(ui, group, 1);
     group.set_enabled(!held[2]);
     let [width, height] = group.vector(ui, tr("Scale"), ["X", "Y"]);
-    group.set_enabled(true);
+    source(ui, group, 2);
     let rows = [x, y, rotation, width, height];
     // Each padlock across its part's rows: a click locks or unlocks, as one undo step.
     let parts = [x.union(&y), rotation, width.union(&height)];

@@ -39,7 +39,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Button group | `ButtonGroup::horizontal()` or `::vertical()` + options, then `.show(ui, rect, &mut cells)` | `component.button.*`, `component.button.group.*` |
 | Checkbox | `Checkbox::new(id, &mut checked)` + options, then `.show(ui, rect)` | `component.checkbox.*` |
 | Number field | `NumberField::new(id, &mut value)` + options, then `.show(ui, rect)` returns a `NumberFieldResponse` | `component.number-field.*` |
-| Property group | `PropertyGroup::new(ui, area)`, then `.row(ui, label)`, `.vector(ui, label, ["X", "Y", "Z"])`, `.unlabeled_row()`, `.wide_row()` return the inputs' rectangles | `component.property-group.*` |
+| Property group | `PropertyGroup::new(ui, area)`, then `.row(ui, label)`, `.vector(ui, label, ["X", "Y", "Z"])`, `.unlabeled_row()`, `.wide_row()`, `.spanning_row()` return the inputs' rectangles | `component.property-group.*` |
 | Text field | `TextField::new(id, &mut text)` + options, then `.show(ui, rect)` returns a `TextFieldResponse` | `component.text-field.*` |
 | Panel | `Ui::panel(rect, level)` returns the content area | `component.panel.*` |
 | Collapsible panel | `CollapsiblePanel::new(id, &mut state, title)` + options, then `.show(ui, area, add)` returns a `CollapsiblePanelResponse` | `component.panel.*` |
@@ -255,7 +255,8 @@ caller shows its input in:
   first component only ("Location X", then "Y", "Z"), drawn without allocating. A label too
   long for its column is cut part by part, so that the axis letter stays.
 - `unlabeled_row()`: the input column alone (a checkbox, whose label follows its box);
-  `wide_row()`: both columns (a button, a message).
+  `wide_row()`: both columns and the decorators' (a button, a message); `spanning_row()`: both
+  columns, the decorators' left free (a linked input's source, below its field).
 - `start_group()` starts a sub-group: rows of a sub-group are `property-group.row.gap` apart,
   sub-groups `property-group.gap.size`. `set_enabled(false)` dims the labels that follow, like
   the disabled inputs beside them.

@@ -227,7 +227,8 @@ menus. With no active object, it says so, but in the Document tab.
 - **Transform** shows the placement's fields a Viewport's Item tab shows too
   ([`placement.rs`](../../apps/koebi/src/editors/placement.rs)): location, rotation and scale
   with their padlocks, in the document's unit; a part a link drives
-  shows the link's value, dimmed, and is not edited. *Apply Scale* runs
+  shows the link's value, dimmed, and is not edited, its source below it (see *A linked input's
+  source*). *Apply Scale* runs
   the operation of the Apply menu (Ctrl+A).
 - **Curve**, for a path object of its own points, shows its subpaths' spline (Bézier,
   polyline, NURBS), a NURBS's order and, in Edit mode, the selected points' weight; then the
@@ -271,7 +272,7 @@ menus. With no active object, it says so, but in the Document tab.
   lengths read in the view's pixels when it counts them. The labels' column widens to the
   widest label of the kind's layout as the language writes it (`PropertyGroup::fit_label`, up
   to `property-group.label.max-width-ratio`), so that it stays put as details show. A driven
-  input's field and label are dimmed; menus and pickers are kept per paint.
+  input's field and label are dimmed, its source below it; menus and pickers are kept per paint.
 - **A color's picker** offers the document's swatches, named in their tooltips, then a plus
   adding the color as a new swatch (*Swatch N*)
   ([`inputs/color.rs`](../../apps/koebi/src/editors/inputs/color.rs)). A swatch picked or
@@ -279,6 +280,16 @@ menus. With no active object, it says so, but in the Document tab.
   with it, the palette marks it whatever the color, and a square at the row's end, after the
   gap of the row's columns, unlinks the input, which keeps the color as its own. Each is one
   undo step; another node driving the input dims its field.
+- **A linked input's source**: below a field a node drives (another object's color, a value
+  node's location, a group's opacity), a row across the labels' and the inputs' columns names
+  where the value comes from, as *object › node › output*: the object that holds the node (the
+  node left out when it is the object itself), the node by its kind's translated name unless
+  renamed, then its output ([`inputs/link.rs`](../../apps/koebi/src/editors/inputs/link.rs),
+  [`ops::link_source`](../../crates/koebi-doc/src/ops/links.rs)). A click selects that object,
+  disabled for a node no object holds; the square at the row's end, where a swatch's is, unlinks
+  the input, which keeps the value it showed as its own, in one *Unlink* step
+  ([`ops::unlink_input`](../../crates/koebi-doc/src/ops/links.rs)). The Viewport's Item tab
+  shows the same rows under a driven location, rotation or scale.
 - **Paint Order**, folded at first, lists every paint: a drag moves one among all of them, a
   stroke under a fill as well.
 - **The Modifiers tab**

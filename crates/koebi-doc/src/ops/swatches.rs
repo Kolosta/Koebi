@@ -248,6 +248,15 @@ pub fn set_color(
     }
 }
 
+/// The Swatch node link `id` into `to` leaves, when it feeds `to` and nothing else: what goes
+/// with the link.
+pub(super) fn lone_swatch(graph: &Graph, id: LinkId, to: SocketRef) -> Option<NodeId> {
+    let link = graph.link_of(id)?;
+    let source = graph.node(link.from.node)?;
+    let is_swatch = matches!(source.kind(), KindRef::Static(kind) if kind.id == swatch::KIND.id);
+    (is_swatch && feeds_only(graph, link.from.node, to)).then_some(link.from.node)
+}
+
 /// The link into `to` from a Swatch node, with that node.
 fn swatch_link_into(graph: &Graph, to: SocketRef) -> Option<(LinkId, NodeId)> {
     let link = graph.link_of(*graph.links_into(to).first()?)?;

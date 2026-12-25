@@ -223,6 +223,12 @@ pub fn is_driven(graph: &Graph, input: SocketRef) -> bool {
     valid_source(graph, input).is_some()
 }
 
+/// The output the valid link into `input` leaves: where the value of an input a link drives
+/// comes from. `None` when no valid link enters it.
+pub fn source(graph: &Graph, input: SocketRef) -> Option<SocketRef> {
+    valid_source(graph, input).map(|(from, _)| from)
+}
+
 /// The source of the valid link into `input`, and how its value goes through.
 fn valid_source(graph: &Graph, input: SocketRef) -> Option<(SocketRef, crate::Conversion)> {
     let statuses = graph.statuses();

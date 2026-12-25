@@ -31,7 +31,10 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
   follow to another document, or follow one of the same name and color there.
 - **Operations** (`koebi_doc::ops`) are how the application edits the graph without the user
   touching it: add a shape, set a blend mode, group, parent, add a modifier. Every editor calls
-  them, and the graph stays in canonical form.
+  them, and the graph stays in canonical form. An input another node drives names its source
+  (`ops::link_source`: the output, and the object that holds its node, found along the
+  structural links), and unlinking it keeps the value it showed as its own
+  (`ops::unlink_input`).
 - **A modal gesture is a live transaction** (ADR 0032): the document is in its intermediate
   state, so every editor shows the gesture. The selection shows in every editor; the previews
   of an action in progress (guides, axis lines, pivot) only in the editor it runs from.

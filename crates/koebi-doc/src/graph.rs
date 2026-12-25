@@ -674,6 +674,12 @@ impl Graph {
         self.nodes.values()
     }
 
+    /// How many nodes it holds.
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
     /// The node `id` seen as kind `K`, if it is one.
     pub fn typed<K: Kind>(&self, id: NodeId) -> Option<NodeRef<'_, K>> {
         let node = self.nodes.get(&id)?;

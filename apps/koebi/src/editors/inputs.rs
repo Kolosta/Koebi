@@ -1,9 +1,10 @@
 //! The fields of a node's inputs, as a panel lays them out ([`Field`]): what a Properties
 //! editor shows of a paint. Each field shows its input as the graph decides it
 //! ([`transforms::input_value`]): an input a valid link drives ([`transforms::is_driven`])
-//! shows the link's value, dimmed with its label, and is not edited. A link from what only
-//! evaluation computes (a math node, a node group's output) has no value here: the field then
-//! shows the input's own, dimmed.
+//! shows the link's value, dimmed with its label, and is not edited; a row below says where
+//! the value comes from and unlinks it ([`link`]). A link from what only evaluation computes (a
+//! math node, a node group's output) has no value here: the field then shows the input's own,
+//! dimmed.
 //!
 //! - **By type and quantity:** a color in a color field and its picker; a number in a number
 //!   field, a length in the document's unit, an angle in degrees, a share on a bar from 0 to 1;
@@ -40,6 +41,7 @@ use super::lengths::Lengths;
 use super::placement::Editing;
 
 mod color;
+pub(crate) mod link;
 mod transform;
 
 /// The most fields a panel lays out.
@@ -449,6 +451,10 @@ pub(crate) fn show(
             // What only links carry, a value of another type, a color past the pickers: no
             // field.
             _ => {}
+        }
+        if is_driven {
+            rows.set_enabled(true);
+            link::source_row(ui, rows, editing, (key, SocketRef::new(node, field.input)));
         }
     }
     rows.set_enabled(true);
