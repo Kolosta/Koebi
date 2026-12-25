@@ -20,6 +20,8 @@ pub(super) struct Frame {
     pub(super) columns: Columns,
     /// How far the items reach past the panel: what the wheel can scroll.
     pub(super) overflow: f32,
+    /// The height above the rows that does not scroll: a search field's, at the root.
+    pub(super) head: f32,
 }
 
 impl Frame {
@@ -43,14 +45,18 @@ impl Ui<'_> {
     /// Lays every open level out: the root beside its control (at least as wide when above or
     /// below it) or at its point, each submenu beside its item, its first row level with the
     /// item, on the side the previous level went. Scrolls the level the keyboard moved in to
-    /// show its highlight.
+    /// show its highlight. A searching root's rows lie below its search field's band (`search`,
+    /// [`Ui::search_head`]), and it keeps the size it opened with while what it lists changes:
+    /// it neither shrinks nor moves.
     pub(super) fn menu_layout(
         &mut self,
         state: &mut MenuState,
         items: &[MenuItem<'_>],
         bounds: Rect,
-        moved: Option<usize>,
+        (moved, search): (Option<usize>, Option<Vec2>),
     ) -> [Frame; MAX_DEPTH] {
+        // The narrowest a searching root is beside its field, and the band's height.
+        let head = search.unwrap_or(Vec2::ZERO);
         let style = &self.styles().menu;
         let mut frames = [Frame::default(); MAX_DEPTH];
         // The open child's row, its panel and the side its panel went, for the next level.
@@ -63,10 +69,24 @@ impl Ui<'_> {
             };
             let columns = measure(self, level_items);
             let content = columns.size.y;
+            let (above, narrowest) = if level == 0 {
+                (head.y, head.x)
+            } else {
+                (0.0, 0.0)
+            };
             let mut size = Vec2::new(
-                columns.size.x,
-                content.min(style.max_height).min(bounds.height()).max(0.0),
+                columns.size.x.max(narrowest),
+                (above + content)
+                    .min(style.max_height)
+                    .min(bounds.height())
+                    .max(0.0),
             );
+            if level == 0 && search.is_some() {
+                // Within what the bounds hold now.
+                let room = Vec2::new(size.x.max(bounds.width()), size.y.max(bounds.height()));
+                size = size.max(state.search.opened.min(room));
+                state.search.opened = size;
+            }
             let anchor = state.anchor.map(|anchor| anchor.in_window(state.space));
             let placed = match (level, anchor, parent) {
                 (0, Some(Anchor::Point(point)), _) => Placed {
@@ -77,10 +97,12 @@ impl Ui<'_> {
                 (0, Some(Anchor::Pointer(pointer)), _) => {
                     let item = state.item_under_pointer(level_items);
                     let (top, height) = row_span(style, level_items, item);
-                    let middle = style.border_width + style.rows_inset() + top + height * 0.5;
+                    let middle =
+                        style.border_width + above + style.rows_inset() + top + height * 0.5;
                     // Already scrolled to it in a long menu, highlighted, and not taken over by
                     // the pointer that has not moved.
-                    let scroll = (middle - size.y * 0.5).clamp(0.0, (content - size.y).max(0.0));
+                    let scroll =
+                        (middle - size.y * 0.5).clamp(0.0, (above + content - size.y).max(0.0));
                     state.levels[0].scroll = scroll;
                     state.levels[0].highlighted = Some(item);
                     state.pointed = Some((0, item));
@@ -117,8 +139,8 @@ impl Ui<'_> {
                 }
                 _ => break,
             };
-            let overflow = (content - placed.rect.height()).max(0.0);
-            let visible = placed.rect.height() - 2.0 * style.border_width;
+            let overflow = (above + content - placed.rect.height()).max(0.0);
+            let visible = placed.rect.height() - 2.0 * style.border_width - above;
             let current = &mut state.levels[level];
             if moved == Some(level)
                 && let Some(highlighted) = current.highlighted
@@ -137,11 +159,12 @@ impl Ui<'_> {
                 placed: Some(placed),
                 columns,
                 overflow,
+                head: above,
             };
             parent = (level + 1 < depth).then(|| {
                 let child = state.levels[level + 1].parent;
                 let (offset, height) = row_span(style, level_items, child);
-                let top = placed.rect.min.y + style.border_width + style.rows_inset()
+                let top = placed.rect.min.y + style.border_width + above + style.rows_inset()
                     - state.levels[level].scroll
                     + offset;
                 let row = Rect::from_min_max(

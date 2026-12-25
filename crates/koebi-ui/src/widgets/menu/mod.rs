@@ -20,6 +20,8 @@
 //!   [`MENU_OPEN_SUBMENU`], [`MENU_CLOSE_SUBMENU`], [`MENU_CHOOSE`] and [`MENU_CLOSE`] (which
 //!   closes the innermost menu). The pointer takes the highlight back only when it moves.
 //! - **Long menus** scroll with the wheel and follow the keyboard's highlight.
+//! - **Searching** ([`Ui::search_menu`], [`search`]): a text field heads the root menu, typed
+//!   into at once, and the caller lists the items its text finds ([`MenuState::finds`]).
 //! - **Custom content**: [`Ui::popup`] opens and closes like a menu and draws what the caller
 //!   gives it ([`popup`]).
 
@@ -27,6 +29,7 @@ mod interact;
 mod item;
 mod layout;
 mod popup;
+mod search;
 mod state;
 mod style;
 
@@ -39,6 +42,7 @@ pub use style::MenuStyle;
 
 use koebi_core::input::Key;
 use koebi_core::{Rect, Vec2};
+use koebi_i18n::tr;
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
 use koebi_render::{Corners, RectPrimitive};
 
@@ -214,6 +218,39 @@ impl Ui<'_> {
         items: &[MenuItem<'_>],
         bounds: Rect,
     ) -> Option<MenuChoice> {
+        self.menu_shown(id, state, items, bounds, None)
+    }
+
+    /// Shows the menu of `state` as [`Ui::menu`] does, a search field showing `placeholder`
+    /// heading its root: list in `items` only what [`MenuState::finds`]. The field edits from
+    /// the first frame, the item marked selected (or the first) highlighted; Up and Down move
+    /// the highlight, Enter chooses it, Escape closes the menu, and the pointer moving away
+    /// closes nothing.
+    pub fn search_menu(
+        &mut self,
+        id: WidgetId,
+        state: &mut MenuState,
+        items: &[MenuItem<'_>],
+        bounds: Rect,
+        placeholder: &str,
+    ) -> Option<MenuChoice> {
+        if items.is_empty() && state.is_open() {
+            // Nothing found: a dimmed row says so.
+            let nothing = [MenuItem::action(tr("Nothing found")).enabled(false)];
+            return self.menu_shown(id, state, &nothing, bounds, Some(placeholder));
+        }
+        self.menu_shown(id, state, items, bounds, Some(placeholder))
+    }
+
+    /// The menu of `state`, headed by a search field showing `search` when it searches.
+    fn menu_shown(
+        &mut self,
+        id: WidgetId,
+        state: &mut MenuState,
+        items: &[MenuItem<'_>],
+        bounds: Rect,
+        search: Option<&str>,
+    ) -> Option<MenuChoice> {
         if !state.is_open() {
             return None;
         }
@@ -225,8 +262,11 @@ impl Ui<'_> {
             return None;
         }
         state.prune(items);
+        if search.is_some() {
+            state.search_found(items);
+        }
         self.grab(MENU);
-        let keys = self.menu_keys(state, items);
+        let keys = self.menu_keys(state, items, search.is_some());
         if let Some(choice) = keys.choice {
             state.close_with(&choice);
             return Some(choice);
@@ -237,13 +277,15 @@ impl Ui<'_> {
         // The pointer first, against the last frame: this frame shows what it decides.
         let hovered = self.menu_hovered(id, state, items);
         self.menu_pointer(state, items, hovered);
-        let frames = self.menu_layout(state, items, bounds, keys.moved);
+        let head = search.map(|_| self.search_head(id));
+        let frames = self.menu_layout(state, items, bounds, (keys.moved, head));
         let depth = state.depth;
         let mut panels = [Rect::ZERO; MAX_DEPTH];
         for (panel, frame) in panels.iter_mut().zip(&frames).take(depth) {
             *panel = frame.rect();
         }
-        if self.menu_too_far(state, &panels[..depth]) {
+        // Typing, the pointer may lie anywhere.
+        if search.is_none() && self.menu_too_far(state, &panels[..depth]) {
             state.close();
             // Its control, drawn earlier in this frame, shows open until the next one.
             self.request_redraw_at(self.input().time());
@@ -251,7 +293,7 @@ impl Ui<'_> {
         }
 
         let style = &self.styles().menu;
-        let (mut chosen, mut opened) = (None, None);
+        let (mut chosen, mut opened, mut typed) = (None, None, search::Typed::default());
         self.on_layer(Layer::FLOATING, |ui| {
             // Presses outside the menus close them, and reach nothing else.
             let outside = ui.interact(id.with(OUTSIDE), bounds);
@@ -283,6 +325,12 @@ impl Ui<'_> {
                             .with_border(style.border_width, style.border_color),
                     );
                     let content = panel.inset(style.border_width);
+                    if let (0, Some(placeholder)) = (level, search) {
+                        typed = ui.search_field(id, state, content, placeholder);
+                    }
+                    // The rows, below what heads them.
+                    let top = (content.min.y + frame.head).min(content.max.y);
+                    let content = Rect::from_min_max(Vec2::new(content.min.x, top), content.max);
                     let child = (level + 1 < depth).then(|| state.levels[level + 1].parent);
                     let child_left = frames
                         .get(level + 1)
@@ -348,6 +396,19 @@ impl Ui<'_> {
         });
         if !state.is_open() {
             return None;
+        }
+        if typed.cancelled {
+            state.close();
+            return None;
+        }
+        if typed.entered && chosen.is_none() {
+            let highlighted = state.levels[0].highlighted;
+            match highlighted.and_then(|index| Some((index, items.get(index)?))) {
+                Some((index, MenuItem::Action(action))) if action.enabled && state.depth == 1 => {
+                    chosen = Some(state.choice(0, index));
+                }
+                _ => self.search_again(id),
+            }
         }
         if let Some(choice) = chosen {
             state.close_with(&choice);

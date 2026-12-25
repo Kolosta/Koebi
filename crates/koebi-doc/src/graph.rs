@@ -909,6 +909,40 @@ impl Graph {
         false
     }
 
+    /// The outputs what enters input `input` reaches along valid links: those of its node that
+    /// read it, then those of the nodes their links enter that read those inputs, and so on. A
+    /// link from one of them into `input` would close a cycle ([`Self::statuses`]); a link from
+    /// any other output would not.
+    pub fn reached_from(&self, input: SocketRef) -> BTreeSet<(NodeId, usize)> {
+        let statuses = self.statuses();
+        let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
+        for link in self.links.values() {
+            if matches!(statuses.get(&link.id), Some(LinkStatus::Valid(_))) {
+                (downstream
+                    .entry((link.from.node, link.from.index))
+                    .or_default())
+                .push(link.to);
+            }
+        }
+        let mut inputs = vec![input];
+        let mut reached = BTreeSet::new();
+        while let Some(input) = inputs.pop() {
+            let Some(node) = self.nodes.get(&input.node) else {
+                continue;
+            };
+            for output in 0..node.kind.output_count() {
+                let at = (input.node, output);
+                if node.kind.reads(output, input.index)
+                    && reached.insert(at)
+                    && let Some(next) = downstream.get(&at)
+                {
+                    inputs.extend(next.iter().copied());
+                }
+            }
+        }
+        reached
+    }
+
     /// The status of link `id` (see [`Self::statuses`]).
     pub fn status(&self, id: LinkId) -> Option<LinkStatus> {
         self.statuses().get(&id).copied()

@@ -73,8 +73,14 @@ fn heading(
 
 impl Ui<'_> {
     /// The keyboard: closing the innermost menu, moving the highlight, opening and closing
-    /// submenus, choosing.
-    pub(super) fn menu_keys(&mut self, state: &mut MenuState, items: &[MenuItem<'_>]) -> Keys {
+    /// submenus, choosing. While a search field heads the menu (`searching`), its Enter
+    /// chooses ([`super::search`]): Space types, it chooses nothing.
+    pub(super) fn menu_keys(
+        &mut self,
+        state: &mut MenuState,
+        items: &[MenuItem<'_>],
+        searching: bool,
+    ) -> Keys {
         let mut keys = Keys::default();
         let deepest = state.depth - 1;
         let Some(level_items) = state.items_at(items, deepest) else {
@@ -105,7 +111,7 @@ impl Ui<'_> {
         let highlighted = state.levels[deepest]
             .highlighted
             .and_then(|index| Some((index, level_items.get(index)?)));
-        let choose = self.triggered(&MENU_CHOOSE);
+        let choose = !searching && self.triggered(&MENU_CHOOSE);
         let open = choose || self.triggered(&MENU_OPEN_SUBMENU);
         match highlighted {
             Some((index, item)) if open && item.opens(deepest).is_some() => {

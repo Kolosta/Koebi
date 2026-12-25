@@ -12,6 +12,7 @@ use crate::{Input, PointerButton, ScrollAxes, ScrollState, Styles, UiState};
 
 mod items;
 mod opening;
+mod search;
 
 const MENU_ID: WidgetId = WidgetId::new("menu");
 

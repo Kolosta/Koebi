@@ -1,6 +1,7 @@
-//! Instances and what they show: an instance's source ([`source_of`]), the instances showing
-//! an object ([`instances_of`]), the parts of its placement an instance copies of its source's
-//! ([`copies`]), and an instance made an object of its own ([`make_single`]).
+//! Instances and what they show: an instance's source ([`source_of`], [`set_source`]), the
+//! instances showing an object ([`instances_of`]), the parts of its placement an instance
+//! copies of its source's ([`copies`]), and an instance made an object of its own
+//! ([`make_single`]).
 //!
 //! - **Copied**, an instance's location, rotation or scale is its source's as it resolves: a
 //!   valid link from the source's own (its pass-through output) into the instance's. No longer
@@ -176,7 +177,11 @@ fn copied_values(doc: &Document, instance: NodeId) -> Vec<(usize, Value)> {
 
 /// The location, rotation and scale inputs of `instance`, each with the output of `source`
 /// it copies it from: the source's own, passed through.
-fn copied_from(graph: &Graph, instance: NodeId, source: NodeId) -> Option<[(usize, SocketRef); 3]> {
+pub(super) fn copied_from(
+    graph: &Graph,
+    instance: NodeId,
+    source: NodeId,
+) -> Option<[(usize, SocketRef); 3]> {
     let (to, from) = (placement(graph, instance)?, placement(graph, source)?);
     let KindRef::Static(kind) = graph.node(source)?.kind() else {
         return None;
@@ -196,6 +201,54 @@ fn copied_from(graph: &Graph, instance: NodeId, source: NodeId) -> Option<[(usiz
 /// a path object's local layer.
 pub fn can_make_single(doc: &Document, instance: NodeId) -> bool {
     single_source(doc.graph(), instance).is_some()
+}
+
+/// Makes instance `instance` show path object `source`, as a linked duplicate of it does: its
+/// local layer. What the instance copied of its former source's placement ([`copies`]) it
+/// copies of the new one's. One undo step; nothing for the source it shows already.
+///
+/// # Errors
+///
+/// When `instance` is no instance, `source` is no path object, `source` draws from the
+/// instance or copying a part of its placement would close a loop (its part comes from the
+/// instance's, [`OpError::Cycle`]: [`super::sources`] lists those that may stand), or an edit
+/// fails.
+pub fn set_source(doc: &mut Document, instance: NodeId, source: NodeId) -> Result<(), OpError> {
+    let graph = doc.graph();
+    if !is_kind(graph, instance, instance_object::KIND.id) {
+        return Err(OpError::WrongKind(instance));
+    }
+    if !is_path(graph, source) {
+        return Err(OpError::WrongKind(source));
+    }
+    let input = SocketRef::new(instance, instance_object::SOURCE.index());
+    let from = SocketRef::new(source, path_object::LOCAL_LAYER.index());
+    if source_link(graph, instance).is_some_and(|link| link.from == from) {
+        return Ok(());
+    }
+    let copied = copies(doc, instance);
+    transaction(doc, "Set Source", |doc| {
+        // Its parts copied of the former source keep the values they took meanwhile.
+        if copied != Copies::default() {
+            set_copies(doc, instance, Copies::default())?;
+        }
+        for id in doc.graph().links_into(input).to_vec() {
+            doc.apply(Edit::Unlink(id))?;
+        }
+        let link = doc.link(from, input)?;
+        if !matches!(doc.graph().status(link), Some(LinkStatus::Valid(_))) {
+            return Err(OpError::Cycle);
+        }
+        if copied != Copies::default() {
+            // Copying the new source's parts would close a loop: its part comes from the
+            // instance's.
+            set_copies(doc, instance, copied).map_err(|error| match error {
+                OpError::Customized(_) => OpError::Cycle,
+                error => error,
+            })?;
+        }
+        Ok(())
+    })
 }
 
 /// Makes instance `instance` an object of its own (Make Single): the path object it showed,

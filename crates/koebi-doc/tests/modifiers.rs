@@ -186,6 +186,7 @@ fn an_object_cannot_be_its_own_operand() {
         unreachable!()
     };
     let modifier = ops::add_modifier(&mut doc, host, boolean::KIND).expect("a boolean");
+    assert_eq!(ops::operands(&doc, modifier), [other], "the others only");
     let before = doc.content().0.clone();
     assert_eq!(
         ops::set_operand(&mut doc, modifier, Some(host)),
@@ -195,6 +196,7 @@ fn an_object_cannot_be_its_own_operand() {
     // Nor one made from the boolean's own result.
     ops::set_operand(&mut doc, modifier, Some(other)).expect("an operand");
     let theirs = ops::add_modifier(&mut doc, other, boolean::KIND).expect("a boolean");
+    assert_eq!(ops::operands(&doc, theirs), []);
     assert_eq!(
         ops::set_operand(&mut doc, theirs, Some(host)),
         Err(OpError::Cycle)
@@ -209,6 +211,22 @@ fn an_object_cannot_be_its_own_operand() {
         ops::set_operand(&mut doc, modifier, Some(moved)),
         Err(OpError::WrongKind(moved))
     );
+}
+
+#[test]
+fn a_child_placed_by_the_object_may_be_its_operand() {
+    let (mut doc, objects) = document(&[(0.0, 100.0), (50.0, 100.0)]);
+    let [host, child] = objects[..] else {
+        unreachable!()
+    };
+    // The child lies where its parent's world puts it, which no geometry of the host moves.
+    ops::parent(&mut doc, child, host).expect("parented");
+    let modifier = ops::add_modifier(&mut doc, host, boolean::KIND).expect("a boolean");
+    assert_eq!(ops::operands(&doc, modifier), [child]);
+    ops::set_operand(&mut doc, modifier, Some(child)).expect("an operand");
+    // The parent's geometry is not the child's: the child may not take the host's.
+    let theirs = ops::add_modifier(&mut doc, child, boolean::KIND).expect("a boolean");
+    assert_eq!(ops::operands(&doc, theirs), []);
 }
 
 #[test]

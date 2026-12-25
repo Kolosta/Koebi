@@ -287,10 +287,10 @@ pub(super) fn drag_grip(harness: &mut Harness, grip: Vec2, y: f32) {
 }
 
 #[test]
-fn a_boolean_takes_its_operand_from_the_selection_selects_it_and_clears_it() {
+fn a_boolean_takes_its_operand_from_the_selection_or_its_list_and_clears_it() {
     let (mut harness, square, circle, added) = modified(&[boolean::KIND], 480.0);
     let cut = added[0];
-    // Nothing else selected: nothing to take, nothing to clear or select.
+    // Nothing else selected: nothing to take, nothing to clear.
     let steps = harness.steps();
     harness.click(picked(cut, 1));
     harness.click(picked(cut, 2));
@@ -312,11 +312,23 @@ fn a_boolean_takes_its_operand_from_the_selection_selects_it_and_clears_it() {
     harness.click(picked(cut, 2));
     assert_eq!(ops::operand_of(harness.document(), cut), None);
     assert_eq!(harness.steps(), steps + 2);
-    // Its name selects it alone.
-    harness.click(picked(cut, 1));
+    // Its list offers the path objects whose geometry does not come from it: the circle, not
+    // the square.
     harness.click(picked(cut, 0));
-    assert_eq!(harness.session.selection().objects(), [circle]);
-    assert_eq!(harness.session.selection().active(), Some(circle));
+    let found = harness.view.modifiers.found(cut);
+    assert!(
+        found.contains(&circle) && !found.contains(&square),
+        "{found:?}"
+    );
+    harness.input.trigger(&MENU_CLOSE);
+    harness.frame();
+    harness.pick(picked(cut, 0), "CIR");
+    assert_eq!(ops::operand_of(harness.document(), cut), Some(circle));
+    assert_eq!(harness.steps(), steps + 3);
+    // Searching nothing found, Enter chooses nothing.
+    harness.click(picked(cut, 2));
+    harness.pick(picked(cut, 0), "hexagon");
+    assert_eq!(ops::operand_of(harness.document(), cut), None);
 }
 
 #[test]

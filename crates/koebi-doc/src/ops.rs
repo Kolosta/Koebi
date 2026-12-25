@@ -12,6 +12,7 @@ mod copies;
 mod instances;
 mod masks;
 mod modifiers;
+mod pickable;
 mod setup;
 mod stacks;
 
@@ -43,7 +44,7 @@ pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
 pub use instances::{
-    Copies, can_make_single, copies, instances_of, make_single, set_copies, source_of,
+    Copies, can_make_single, copies, instances_of, make_single, set_copies, set_source, source_of,
 };
 pub use masks::{
     Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
@@ -53,6 +54,7 @@ pub use modifiers::{
     KINDS as MODIFIERS, add_modifier, copied_by, is_modifier, is_shared_modifier, modifiers_into,
     move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
+pub use pickable::{contents, may_feed, operands, sources};
 pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,

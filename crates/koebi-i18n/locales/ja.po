@@ -782,6 +782,7 @@ msgid "Collections"
 msgstr "コレクション"
 
 #: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "検索"
@@ -1368,14 +1369,6 @@ msgid "Copy Scale"
 msgstr "スケールをコピー"
 
 #: apps/koebi/src/editors/properties/instance.rs
-msgid "Source"
-msgstr "ソース"
-
-#: apps/koebi/src/editors/properties/instance.rs
-msgid "Selects the object the instance shows"
-msgstr "インスタンスが表示するオブジェクトを選択します"
-
-#: apps/koebi/src/editors/properties/instance.rs
 msgid ""
 "Makes the instance an object of its own, drawing its own copy "
 "of its source"
@@ -1557,51 +1550,6 @@ msgstr "配列"
 msgid "Along Path"
 msgstr "パスに沿って"
 
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Operand"
-msgstr "オペランド"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Set Operand"
-msgstr "オペランドを設定"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Selects the object the geometry is combined with"
-msgstr "ジオメトリと組み合わせるオブジェクトを選択します"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Combines the geometry with the other path object selected"
-msgstr "選択中のもう一つのパスオブジェクトとジオメトリを組み合わせます"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Combines the geometry with nothing: it passes unchanged"
-msgstr "何とも組み合わせず、ジオメトリをそのまま通します"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Content"
-msgstr "内容"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Set Content"
-msgstr "内容を設定"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Selects the object copied along the path"
-msgstr "パスに沿ってコピーされるオブジェクトを選択します"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Copies the other path object selected along the path"
-msgstr "選択中のもう一つのパスオブジェクトをパスに沿ってコピーします"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Copies nothing: what the object draws passes unchanged"
-msgstr "何もコピーしません：オブジェクトが描くものはそのまま通ります"
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgctxt "object"
-msgid "None"
-msgstr "なし"
-
 #: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Add Modifier"
 msgstr "モディファイアーを追加"
@@ -1700,6 +1648,67 @@ msgstr "塗りを追加"
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Remove Fill"
 msgstr "塗りを削除"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Operand"
+msgstr "オペランド"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Set Operand"
+msgstr "オペランドを設定"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "The object the geometry is combined with"
+msgstr "ジオメトリと組み合わせるオブジェクト"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Combines the geometry with the other path object selected"
+msgstr "選択中のもう一つのパスオブジェクトとジオメトリを組み合わせます"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Combines the geometry with nothing: it passes unchanged"
+msgstr "何とも組み合わせず、ジオメトリをそのまま通します"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Content"
+msgstr "内容"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Set Content"
+msgstr "内容を設定"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "The object copied along the path"
+msgstr "パスに沿ってコピーされるオブジェクト"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Copies the other path object selected along the path"
+msgstr "選択中のもう一つのパスオブジェクトをパスに沿ってコピーします"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Copies nothing: what the object draws passes unchanged"
+msgstr "何もコピーしません：オブジェクトが描くものはそのまま通ります"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Source"
+msgstr "ソース"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Set Source"
+msgstr "ソースを設定"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "The object the instance shows"
+msgstr "インスタンスが表示するオブジェクト"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Shows the other path object selected"
+msgstr "選択中のもう一つのパスオブジェクトを表示します"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgctxt "object"
+msgid "None"
+msgstr "なし"
 
 #: apps/koebi/src/editors/properties/settings.rs
 msgid "Motif Rotation"
@@ -6321,6 +6330,10 @@ msgctxt "key"
 msgid "Mouse {number}"
 msgstr "マウス{number}"
 
+#: crates/koebi-ui/src/widgets/menu/mod.rs
+msgid "Nothing found"
+msgstr "見つかりません"
+
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Text editing"
 msgstr "テキスト編集"
@@ -6536,6 +6549,15 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Selects the object the instance shows"
+#~ msgstr "インスタンスが表示するオブジェクトを選択します"
+
+#~ msgid "Selects the object the geometry is combined with"
+#~ msgstr "ジオメトリと組み合わせるオブジェクトを選択します"
+
+#~ msgid "Selects the object copied along the path"
+#~ msgstr "パスに沿ってコピーされるオブジェクトを選択します"
 
 #~ msgid ""
 #~ "{count} object's array copies moved: its arrays cannot lay them "
