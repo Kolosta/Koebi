@@ -282,6 +282,68 @@ fn colors_following_one_swatch_recolor_it_and_others_are_freed() {
 }
 
 #[test]
+fn editing_a_vector_s_part_keeps_each_paint_s_other_part_in_one_step() {
+    let (mut doc, [first, second]) = document();
+    let spacing = kinds::instanced_fill::SPACING.index();
+    let dots = [first, second].map(|object| ops::add_instanced_fill(&mut doc, object).unwrap());
+    for (paint, y) in dots.into_iter().zip([10.0, 30.0]) {
+        ops::set_property(&mut doc, paint, spacing, Value::Vector(Vector::new(5.0, y))).unwrap();
+    }
+    let objects = [first, second];
+    let targets = PaintTargets {
+        lead: first,
+        objects: &objects,
+    };
+    let steps = doc.undo_labels().count();
+    let x_of = |value: &Value| match value {
+        Value::Vector(vector) => Some(Value::Vector(Vector::new(8.0, vector.y))),
+        _ => None,
+    };
+    let set = ops::edit_input_at(&mut doc, &targets, TOP_FILL, spacing, x_of).unwrap();
+    assert_eq!((set, doc.undo_labels().count()), (2, steps + 1));
+    let own = |paint: NodeId| doc.graph().node(paint).unwrap().input(spacing).cloned();
+    assert_eq!(own(dots[0]), Some(Value::Vector(Vector::new(8.0, 10.0))));
+    assert_eq!(own(dots[1]), Some(Value::Vector(Vector::new(8.0, 30.0))));
+    // Nothing made of a value: nothing set, no step.
+    let set = ops::edit_input_at(&mut doc, &targets, TOP_FILL, spacing, |_| None).unwrap();
+    assert_eq!((set, doc.undo_labels().count()), (0, steps + 1));
+}
+
+#[test]
+fn a_number_a_swatch_drives_is_driven_not_followed() {
+    // Regression test (#399): a Swatch node driving a number counted as a swatch it followed,
+    // so its field was edited, freeing it from a swatch it never followed.
+    let (mut doc, [first, second]) = document();
+    let brand = ops::add_swatch(&mut doc, "Brand", TEAL).unwrap();
+    let paints = [first, second].map(|object| top_fill(&doc, object));
+    ops::follow_swatch(&mut doc, paints[0], fill::COLOR.index(), brand).unwrap();
+    // The Swatch node the first color follows drives both opacities, by its luminance.
+    let link = doc.graph().links_into(color_in(paints[0]))[0];
+    let from = doc.graph().link_of(link).expect("the swatch's link").from;
+    let opacity = fill::OPACITY.index();
+    for paint in paints {
+        doc.link(from, SocketRef::new(paint, opacity)).unwrap();
+    }
+    assert_eq!(ops::followed_swatch(&doc, paints[0], opacity), None);
+    let objects = [first, second];
+    let targets = PaintTargets {
+        lead: first,
+        objects: &objects,
+    };
+    let shared = ops::input_of(&doc, &found(&doc, &targets, TOP_FILL), opacity).unwrap();
+    assert_eq!((shared.followed, shared.is_driven), (None, true));
+    // Setting it leaves both links: nothing set, no step.
+    let steps = doc.undo_labels().count();
+    let half = Value::Float(0.5);
+    let set = ops::set_input_at(&mut doc, &targets, TOP_FILL, opacity, &half).unwrap();
+    assert_eq!((set, doc.undo_labels().count()), (0, steps));
+    for paint in paints {
+        let into = SocketRef::new(paint, opacity);
+        assert_eq!(doc.graph().links_into(into).len(), 1);
+    }
+}
+
+#[test]
 fn adding_removing_and_muting_at_a_place_edit_every_path_object_in_one_step() {
     let (mut doc, [first, second]) = document();
     let group = ops::group(&mut doc, &[second]).unwrap();
@@ -406,7 +468,7 @@ fn moving_a_paint_keeps_the_other_family_s_places_in_one_step() {
         objects: &objects,
     };
     let steps = doc.undo_labels().count();
-    // The top fill to the third rank: the second, holding two, moves its own to their bottom.
+    // The top fill to the third row: the second, holding two, moves its own to their bottom.
     assert_eq!(ops::move_paints_at(&mut doc, &targets, TOP_FILL, 2), Ok(2));
     assert_eq!(paints(&doc, first), [f2, line, f0, f1]);
     assert_eq!(paints(&doc, second), [g1, g0]);
@@ -428,19 +490,60 @@ fn moving_a_paint_keeps_the_other_family_s_places_in_one_step() {
 }
 
 #[test]
-fn a_paint_feeding_its_object_twice_moves_from_the_place_asked() {
+fn a_paint_feeding_its_object_twice_moves_as_its_row() {
+    // Regression test (#399): a drag below a paint's lower place moved its top link alone,
+    // which landed the row above the one it was dropped under.
     let (mut doc, [square]) = document();
-    let bottom = paints(&doc, square)[0];
-    let top = ops::add_fill(&mut doc, square).unwrap();
-    let output = SocketRef::new(bottom, fill::PAINT.index());
+    let c = paints(&doc, square)[0];
+    let a = ops::add_fill(&mut doc, square).unwrap();
+    let b = ops::add_fill(&mut doc, square).unwrap();
+    let output = SocketRef::new(a, fill::PAINT.index());
     doc.link(output, SocketRef::new(square, path_object::PAINTS.index()))
         .unwrap();
-    assert_eq!(paints(&doc, square), [bottom, top, bottom]);
+    // Top first A, B, A, C: the rows A, B, C.
+    assert_eq!(paints(&doc, square), [c, a, b, a]);
     let alone = PaintTargets {
         lead: square,
         objects: &[square],
     };
-    // Its lower place to the top: the other link of it goes down one.
-    assert_eq!(ops::move_paints_at(&mut doc, &alone, fills(2), 0), Ok(1));
-    assert_eq!(paints(&doc, square), [top, bottom, bottom]);
+    // A under C: the rows B, C, A, its lower place keeping it.
+    assert_eq!(ops::move_paints_at(&mut doc, &alone, TOP_FILL, 2), Ok(1));
+    assert_eq!(paints(&doc, square), [a, a, c, b]);
+    assert!(doc.undo());
+    // C, at the bottom, to the top: the rows C, A, B.
+    assert_eq!(ops::move_paints_at(&mut doc, &alone, fills(3), 0), Ok(1));
+    assert_eq!(paints(&doc, square), [b, a, a, c]);
+    assert!(doc.undo());
+    // Asked by its lower place, A moves as its row: already first, nothing moves.
+    assert_eq!(ops::move_paints_at(&mut doc, &alone, fills(2), 0), Ok(0));
+    assert_eq!(paints(&doc, square), [c, a, b, a]);
+}
+
+#[test]
+fn unlinking_at_a_place_frees_every_driven_paint_in_one_step() {
+    let (mut doc, [first, second]) = document();
+    let number = doc.add_node(kinds::float::KIND).unwrap();
+    ops::set_property(&mut doc, number, 0, Value::Float(0.4)).unwrap();
+    let opacity = fill::OPACITY.index();
+    let fills = [first, second].map(|object| top_fill(&doc, object));
+    for paint in fills {
+        let into = SocketRef::new(paint, opacity);
+        doc.link(SocketRef::new(number, 0), into).unwrap();
+    }
+    let objects = [first, second];
+    let targets = PaintTargets {
+        lead: first,
+        objects: &objects,
+    };
+    let steps = doc.undo_labels().count();
+    let unlinked = ops::unlink_inputs_at(&mut doc, &targets, TOP_FILL, opacity).unwrap();
+    assert_eq!((unlinked, doc.undo_labels().count()), (2, steps + 1));
+    for paint in fills {
+        assert_eq!(doc.graph().links_into(SocketRef::new(paint, opacity)), []);
+        let own = doc.graph().node(paint).unwrap().input(opacity).cloned();
+        assert_eq!(own, Some(Value::Float(0.4)));
+    }
+    // Nothing driven any more: nothing unlinked, no step.
+    let unlinked = ops::unlink_inputs_at(&mut doc, &targets, TOP_FILL, opacity).unwrap();
+    assert_eq!((unlinked, doc.undo_labels().count()), (0, steps + 1));
 }

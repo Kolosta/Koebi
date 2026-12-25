@@ -6,8 +6,8 @@ use koebi_ui::{DropPlace, ListItem};
 use koebi_doc::kinds;
 
 use super::super::Tab;
-use super::super::paint::{self, ids as paint_ids};
 use super::*;
+use crate::editors::paint::rail::{self as paint, ids as paint_ids};
 
 /// The id of the top bar's button of `tab`.
 pub(super) fn tab(tab: Tab) -> WidgetId {
@@ -501,4 +501,29 @@ fn the_rails_vignettes_golden() {
         harness.frame();
     }
     assert_golden(&mut harness, "properties_vignettes");
+}
+
+#[test]
+fn a_paint_feeding_the_object_twice_dropped_under_the_last_row_lands_there() {
+    // Regression test (#399): its top link alone went to the rank of the row it was dropped
+    // under, its lower place among those ranks, which landed its row above that one.
+    let (mut harness, square, [fill, stroke, top]) = painted();
+    harness.click(rail(ids::FILLS, paint_ids::ADD));
+    let third = *harness.paints(square).last().expect("a paint");
+    let fill_kind = kinds::fill::PAINT.index();
+    harness
+        .session
+        .run("Link", |document| {
+            let paints = SocketRef::new(square, kinds::path_object::PAINTS.index());
+            document.link(SocketRef::new(top, fill_kind), paints)
+        })
+        .unwrap();
+    harness.frame();
+    harness.frame();
+    assert_eq!(harness.listed(ids::FILLS, square), [top, third, fill]);
+    let from = harness.row_of(ids::FILLS, top);
+    let under = harness.rect_of(eye(ids::FILLS, fill));
+    harness.drag(from, Vec2::new(from.x, under.max.y - 2.0));
+    assert_eq!(harness.listed(ids::FILLS, square), [third, fill, top]);
+    assert_eq!(harness.paints(square), [top, stroke, top, fill, third]);
 }

@@ -1,6 +1,8 @@
 //! The fields of a transform input ([`super`]): its location and scale in two fields each, its
 //! rotation in one, in the rows of its panel. Editing one part keeps the others, and the skew
-//! a location, rotation and scale cannot hold ([`Decomposed::to_affine`]).
+//! a location, rotation and scale cannot hold ([`Decomposed::to_affine`]). A transform is one
+//! node's (a modifier's): no paint holds one, which a Fill or Stroke editor would edit across
+//! the selection.
 
 use core::cell::Cell;
 
@@ -9,7 +11,8 @@ use koebi_geom::{Affine, Decomposed};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{PropertyGroup, Ui};
 
-use super::{Shown, number_part};
+use super::Shown;
+use super::scalar::number_part;
 use crate::editors::lengths::Lengths;
 use crate::editors::placement::Editing;
 
@@ -41,13 +44,14 @@ pub(super) fn fields(
     );
     // The parts written this frame, if a field changed one.
     let written = Cell::new(None);
+    // The transform once `change` changed its parts, written down.
     let made = |change: &dyn Fn(&mut Decomposed)| {
         let mut changed = parts;
         change(&mut changed);
         if changed != parts {
             written.set(Some(changed));
         }
-        Value::Transform(changed.to_affine())
+        Some(Value::Transform(changed.to_affine()))
     };
     let whole = parts.transform;
     for (part, (label, quantity)) in PARTS.into_iter().enumerate() {
@@ -56,7 +60,7 @@ pub(super) fn fields(
         if quantity == Quantity::Angle {
             let at = rows.row(ui, tr(label));
             let shown = Shown { key, ..shown };
-            let value = |value| made(&|d: &mut Decomposed| d.transform.rotation = value);
+            let value = |value, _: &Value| made(&|d: &mut Decomposed| d.transform.rotation = value);
             number_part(ui, measured(at), editing, shown, (whole.rotation, value));
             continue;
         }
@@ -72,7 +76,7 @@ pub(super) fn fields(
                 key: key.with(axis as u64),
                 ..shown
             };
-            let value = |value: f64| {
+            let value = |value: f64, _: &Value| {
                 made(&|d: &mut Decomposed| {
                     let target = if part == 0 {
                         &mut d.transform.location

@@ -129,9 +129,13 @@ pub fn remove_swatch(doc: &mut Document, id: SwatchId) -> Result<(), OpError> {
     })
 }
 
-/// The swatch color input `index` of `node` follows, when the document holds it.
+/// The swatch color input `index` of `node` follows, when the document holds it; `None` for
+/// an input of another type, which a Swatch node drives (a number by its luminance) without
+/// following.
 pub fn followed_swatch(doc: &Document, node: NodeId, index: usize) -> Option<SwatchId> {
-    let (_, source) = swatch_link_into(doc.graph(), SocketRef::new(node, index))?;
+    let to = SocketRef::new(node, index);
+    check_color_input(doc.graph(), to).ok()?;
+    let (_, source) = swatch_link_into(doc.graph(), to)?;
     match doc.graph().node(source)?.settings {
         Settings::Swatch {
             swatch: Some(id), ..

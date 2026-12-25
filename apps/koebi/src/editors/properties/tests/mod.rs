@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use koebi_core::{Color, Extent, Rect, Vec2};
+use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::Owner;
@@ -27,13 +27,11 @@ use super::instance::ids as instance_ids;
 use super::object::APPLY;
 use super::object::ids as compositing_ids;
 use super::{Panel, Shown, View, ids, kind_of, show, top_bar};
-use crate::canvas::{PreviewAtlas, Previews};
+use crate::canvas::Previews;
+use crate::editors::golden::Framed;
 use crate::editors::picking::Picking;
 
 const ID: WidgetId = WidgetId::new("properties");
-
-/// The format the golden image renders to.
-const FORMAT: koebi_gpu::TextureFormat = koebi_gpu::TextureFormat::Rgba8Unorm;
 
 /// The id of the Transform panel's field `index`: location x and y, rotation, scale x and y.
 fn field(index: u64) -> WidgetId {
@@ -274,58 +272,28 @@ fn document(active: usize) -> (Document, [NodeId; 2]) {
     (document, objects)
 }
 
-/// Renders `harness`'s frame 320 by 240 and compares it with the golden image `name`: the
-/// last one, or when its rails ask for vignettes, the frame after they are drawn as the
-/// window's GPU draws them.
-fn assert_golden(harness: &mut Harness, name: &str) {
-    let Some(gpu) = koebi_testkit::gpu_or_skip(name) else {
-        return;
-    };
-    let mut renderer = koebi_render::Renderer2D::new(&gpu.device, FORMAT).expect("a renderer");
-    renderer.set_fonts(Fonts::with_embedded());
-    renderer
-        .set_icons(koebi_icons::packed())
-        .expect("a valid icon set");
-    if harness.previews.any_wanted() {
-        let mut canvas = koebi_canvas::Canvas::new(&gpu.device).expect("a canvas");
-        let mut atlas = PreviewAtlas::new();
-        let mut evaluator = koebi_doc::eval::Evaluator::new();
-        // Drawn after the frame that asked for them, shown by the next.
-        for _ in 0..2 {
-            let mut previewer = evaluator.previewer(harness.session.document());
-            harness
-                .previews
-                .programs(|node| previewer.preview(node).or_else(|| previewer.vignette(node)));
-            let previews = &mut harness.previews;
-            gpu.device
-                .submit_and_wait(|encoder| {
-                    atlas.render(&gpu.device, encoder, &mut canvas, &mut renderer, previews)
-                })
-                .expect("submitted");
-            harness.frame();
-        }
+impl Framed for Harness {
+    fn frame(&mut self) {
+        Harness::frame(self);
     }
-    let mut scene = harness.scene.clone();
-    let background: Color = harness
-        .design
-        .get(koebi_tokens::component::EDITOR_BACKGROUND_COLOR_DEFAULT);
-    scene.set_clear_color(background);
-    let image = gpu
-        .render_offscreen(Extent::new(320, 240), FORMAT, |encoder, target| {
-            renderer
-                .render(encoder, target, &scene, 0, 1.0)
-                .expect("the frame rendered");
-        })
-        .expect("offscreen rendering");
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    koebi_testkit::assert_golden_at(
-        &root.join("tests").join("golden"),
-        &std::env::temp_dir().join("koebi-golden-failures"),
-        name,
-        &image,
-        koebi_testkit::Tolerance::new(3, 8),
-    );
-    gpu.assert_no_validation_errors();
+
+    fn parts(&mut self) -> (&Document, &mut Previews) {
+        (self.session.document(), &mut self.previews)
+    }
+
+    fn scene(&self) -> &Scene {
+        &self.scene
+    }
+
+    fn design(&self) -> &DesignSystem {
+        &self.design
+    }
+}
+
+/// Renders `harness`'s frame 320 by 240 and compares it with the golden image `name`
+/// ([`crate::editors::golden::assert_golden`]).
+fn assert_golden(harness: &mut Harness, name: &str) {
+    crate::editors::golden::assert_golden(harness, name);
 }
 
 mod along;

@@ -52,10 +52,10 @@ use koebi_ui::{
 };
 
 use super::picker::{self, PickerState};
-use super::{Stack, UNBOUNDED, group};
 use crate::editors::fields::Edits;
 use crate::editors::inputs;
 use crate::editors::lengths::Lengths;
+use crate::editors::panels::{Stack, UNBOUNDED, group};
 use crate::editors::picking::Picking;
 use crate::editors::placement::Editing;
 
@@ -378,7 +378,8 @@ impl Frame<'_> {
                     window,
                     lengths: Lengths::of_document(editing.session.document()),
                 };
-                inputs::show(ui, place, editing, fields, (node, kind.fields));
+                let target = inputs::Target::Node(node);
+                inputs::show(ui, place, editing, fields, (target, kind.fields));
                 rows.height()
             });
         let Some(trailing) = shown.trailing else {

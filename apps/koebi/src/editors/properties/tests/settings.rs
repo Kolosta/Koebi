@@ -8,9 +8,9 @@ use koebi_doc::{EnumKind, Value};
 use koebi_ui::MENU_CLOSE;
 
 use super::super::Tab;
-use super::super::paint::ids as paint_ids;
 use super::paint::rail;
 use super::*;
+use crate::editors::paint::rail::ids as paint_ids;
 
 /// The id of the field of input `input` in the chosen paint's panel `panel`.
 pub(super) fn setting(panel: u64, input: usize) -> WidgetId {
@@ -439,7 +439,7 @@ fn the_paint_settings_cut_no_label_in_any_language() {
                 let (harness, _) = tall(paint);
                 let code = language.code();
                 // Every row shows in the editor: a row out of it is not measured.
-                let height = harness.view.heights[Tab::Paint.index()];
+                let height = harness.view.columns[Tab::Paint.index()].height();
                 assert!(height <= 960.0 - BAR.0, "{code}: {height}");
                 cut.extend(
                     (harness.state.truncated_labels()).map(|label| format!("{code}: {label}")),

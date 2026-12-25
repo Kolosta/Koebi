@@ -652,6 +652,55 @@ msgctxt "along side"
 msgid "Right"
 msgstr "右"
 
+#: apps/koebi/src/editors/fill_stroke/mod.rs
+msgid "No path object selected"
+msgstr "パスオブジェクトが選択されていません"
+
+#: apps/koebi/src/editors/fill_stroke/mod.rs
+msgid "New Objects"
+msgstr "新規オブジェクト"
+
+#: apps/koebi/src/editors/fill_stroke/mod.rs
+msgid "Editing {count} path object"
+msgid_plural "Editing {count} path objects"
+msgstr[0] "{count} 個のパスオブジェクトを編集中"
+
+#: apps/koebi/src/editors/fill_stroke/mod.rs
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Fills"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/fill_stroke/mod.rs
+#: apps/koebi/src/editors/properties/paint.rs
+msgid "Strokes"
+msgstr "線"
+
+#: apps/koebi/src/editors/fill_stroke/new_objects.rs
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+msgid "Color"
+msgstr "色"
+
+#: apps/koebi/src/editors/fill_stroke/new_objects.rs
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+#: apps/koebi/src/editors/viewport/pages.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/gallery/typography.rs
+msgid "Width"
+msgstr "幅"
+
+#: apps/koebi/src/editors/fill_stroke/new_objects.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No fill"
+msgstr "塗りなし"
+
+#: apps/koebi/src/editors/fill_stroke/new_objects.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "No stroke"
+msgstr "線なし"
+
 #: apps/koebi/src/editors/info.rs
 msgid "Delete messages"
 msgstr "メッセージを削除"
@@ -702,9 +751,9 @@ msgid "Location"
 msgstr "位置"
 
 #: apps/koebi/src/editors/inputs/transform.rs
+#: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/placement.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Rotation"
 msgstr "回転"
@@ -765,6 +814,22 @@ msgstr "ギャラリー"
 #: apps/koebi/src/editors/mod.rs
 msgid "Properties"
 msgstr "プロパティ"
+
+#: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Fill"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/outliner/look.rs
+#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/viewport/header/paint.rs
+msgid "Stroke"
+msgstr "線"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -1175,30 +1240,16 @@ msgid "Selectable"
 msgstr "選択可能"
 
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/properties/paint.rs
-#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/settings.rs
 msgid "Pattern Fill"
 msgstr "パターン塗り"
 
 #: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/properties/paint.rs
-#: apps/koebi/src/editors/properties/settings.rs
+#: apps/koebi/src/editors/paint/rail.rs
+#: apps/koebi/src/editors/paint/settings.rs
 msgid "Instanced Fill"
 msgstr "インスタンス塗り"
-
-#: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/properties/paint.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Stroke"
-msgstr "線"
-
-#: apps/koebi/src/editors/outliner/look.rs
-#: apps/koebi/src/editors/properties/paint.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "Fill"
-msgstr "塗り"
 
 #: apps/koebi/src/editors/outliner/look.rs
 msgid "Empty Mark"
@@ -1241,9 +1292,9 @@ msgstr "シングルユーザー化"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/properties/object.rs
-#: apps/koebi/src/editors/properties/settings.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 msgid "Blend Mode"
 msgstr "描画モード"
@@ -1497,6 +1548,175 @@ msgstr "同期を取り消す"
 msgid "Stops waiting for the viewport to sync the outliner with."
 msgstr "アウトライナーを同期するビューポートの待機をやめます。"
 
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "No fills"
+msgstr "塗りなし"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "No strokes"
+msgstr "線なし"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "No paints"
+msgstr "ペイントなし"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Shows or hides the paint, keeping it"
+msgstr "ペイントを残したまま表示または非表示にします"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Show Paint"
+msgstr "ペイントを表示"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Hide Paint"
+msgstr "ペイントを隠す"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Move Paint"
+msgstr "ペイントを移動"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Add Stroke"
+msgstr "線を追加"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Remove Stroke"
+msgstr "線を削除"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Add Fill"
+msgstr "塗りを追加"
+
+#: apps/koebi/src/editors/paint/rail.rs
+msgid "Remove Fill"
+msgstr "塗りを削除"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Opacity"
+msgstr "不透明度"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Fill Rule"
+msgstr "塗りのルール"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Spacing"
+msgstr "間隔"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Phase"
+msgstr "フェーズ"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Motif Rotation"
+msgstr "モチーフの回転"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Motif Scale"
+msgstr "モチーフの拡大率"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Clip"
+msgstr "切り抜き"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Anchor"
+msgstr "基準"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Layout"
+msgstr "配置"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Triangular"
+msgstr "三角格子"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Axis Angles"
+msgstr "軸の角度"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Position Jitter"
+msgstr "位置のゆらぎ"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Scatter"
+msgstr "散布"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Count"
+msgstr "個数"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Min Distance"
+msgstr "最小距離"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Max Distance"
+msgstr "最大距離"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Avoid Collisions"
+msgstr "重なりを避ける"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Rotation Jitter"
+msgstr "回転のゆらぎ"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Seed"
+msgstr "シード"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/mod.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks.rs
+msgid "Units"
+msgstr "単位"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Align"
+msgstr "線の位置"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Offset"
+msgstr "オフセット"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Cap"
+msgstr "線端"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Cap Tilt"
+msgstr "線端の傾き"
+
+#: apps/koebi/src/editors/paint/settings.rs
+msgid "Taper Length"
+msgstr "先細りの長さ"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "stroke"
+msgid "Join"
+msgstr "角の形状"
+
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Miter Limit"
+msgstr "マイター制限"
+
 #: apps/koebi/src/editors/placement.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 #: apps/koebi/src/editors/viewport/modal.rs
@@ -1658,18 +1878,6 @@ msgid "No active object"
 msgstr "アクティブなオブジェクトがありません"
 
 #: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Units"
-msgstr "単位"
-
-#: apps/koebi/src/editors/properties/mod.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-msgid "Color"
-msgstr "色"
-
-#: apps/koebi/src/editors/properties/mod.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/viewport/modal.rs
 #: apps/koebi/src/settings/icons.rs
@@ -1690,11 +1898,6 @@ msgid "Operation"
 msgstr "演算"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Fill Rule"
-msgstr "塗りのルール"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks.rs
 #: apps/koebi/src/settings/keymaps/binding.rs
@@ -1702,43 +1905,12 @@ msgid "Distance"
 msgstr "距離"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgctxt "stroke"
-msgid "Join"
-msgstr "角の形状"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Miter Limit"
-msgstr "マイター制限"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Layout"
-msgstr "配置"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Count"
-msgstr "個数"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Step"
 msgstr "ステップ"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Spacing"
-msgstr "間隔"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Relative Offset"
 msgstr "相対オフセット"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Offset"
-msgstr "オフセット"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgctxt "array"
@@ -1776,12 +1948,6 @@ msgid "Density"
 msgstr "密度"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks.rs
-msgid "Phase"
-msgstr "フェーズ"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Align to Path"
 msgstr "パスに沿って向ける"
 
@@ -1806,15 +1972,6 @@ msgstr "始点のトリム"
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "End Trim"
 msgstr "終点のトリム"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/object.rs
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Opacity"
-msgstr "不透明度"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Boolean"
@@ -1872,60 +2029,8 @@ msgid "Visible"
 msgstr "表示"
 
 #: apps/koebi/src/editors/properties/paint.rs
-msgid "No fills"
-msgstr "塗りなし"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "No strokes"
-msgstr "線なし"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "No paints"
-msgstr "ペイントなし"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Shows or hides the paint, keeping it"
-msgstr "ペイントを残したまま表示または非表示にします"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Fills"
-msgstr "塗り"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Strokes"
-msgstr "線"
-
-#: apps/koebi/src/editors/properties/paint.rs
 msgid "Paint Order"
 msgstr "ペイント順"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Show Paint"
-msgstr "ペイントを表示"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Hide Paint"
-msgstr "ペイントを隠す"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Move Paint"
-msgstr "ペイントを移動"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Add Stroke"
-msgstr "線を追加"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Remove Stroke"
-msgstr "線を削除"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Add Fill"
-msgstr "塗りを追加"
-
-#: apps/koebi/src/editors/properties/paint.rs
-msgid "Remove Fill"
-msgstr "塗りを削除"
 
 #: apps/koebi/src/editors/properties/picker.rs
 msgid "Picks the object in a viewport or an outliner"
@@ -1979,82 +2084,6 @@ msgstr "インスタンスが表示するオブジェクト"
 msgctxt "object"
 msgid "None"
 msgstr "なし"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Motif Rotation"
-msgstr "モチーフの回転"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Motif Scale"
-msgstr "モチーフの拡大率"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Clip"
-msgstr "切り抜き"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Anchor"
-msgstr "基準"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Triangular"
-msgstr "三角格子"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Axis Angles"
-msgstr "軸の角度"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Position Jitter"
-msgstr "位置のゆらぎ"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Scatter"
-msgstr "散布"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Min Distance"
-msgstr "最小距離"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Max Distance"
-msgstr "最大距離"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Avoid Collisions"
-msgstr "重なりを避ける"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Rotation Jitter"
-msgstr "回転のゆらぎ"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Seed"
-msgstr "シード"
-
-#: apps/koebi/src/editors/properties/settings.rs
-#: apps/koebi/src/editors/viewport/header/paint.rs
-#: apps/koebi/src/editors/viewport/pages.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/gallery/typography.rs
-msgid "Width"
-msgstr "幅"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Align"
-msgstr "線の位置"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Cap"
-msgstr "線端"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Cap Tilt"
-msgstr "線端の傾き"
-
-#: apps/koebi/src/editors/properties/settings.rs
-msgid "Taper Length"
-msgstr "先細りの長さ"
 
 #: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/settings/icons.rs
@@ -2294,14 +2323,6 @@ msgstr "塗りを設定"
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Set stroke"
 msgstr "線を設定"
-
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "No fill"
-msgstr "塗りなし"
-
-#: apps/koebi/src/editors/viewport/header/paint.rs
-msgid "No stroke"
-msgstr "線なし"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Increment"

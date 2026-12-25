@@ -1,7 +1,8 @@
 //! Value inputs a link drives, as the property editors show them (ADR 0028, *the Properties,
 //! Fill, Stroke and Strokes & Fills editors*): where the value comes from ([`link_source`]), the
 //! object holding the node it comes from ([`holding_object`]), and freeing the input
-//! ([`unlink_input`]).
+//! ([`unlink_input`]), or the inputs of the paints at one place across path objects
+//! ([`unlink_inputs_at`]).
 //!
 //! - **The source** of an input is the output its valid link leaves. A link kept invalid drives
 //!   nothing (evaluation takes the input's own value): the input then has no source.
@@ -16,8 +17,9 @@
 //!   ([`super::free_color`]). Another node stays, linked or not: it may be linked again. An
 //!   object's parent is no value to unlink: *Clear Parent* keeps it where it is in the world.
 
+use super::places::{PaintPlace, PaintTargets, paints_at};
 use super::swatches::lone_swatch;
-use super::{Document, Edit, OpError, set_input, transaction};
+use super::{Document, Edit, OpError, check_path_object, followed_swatch, set_input, transaction};
 use crate::graph::{Graph, KindRef, LinkStatus, NodeId, SocketRef};
 use crate::kind::Family;
 use crate::transforms::{self, placement};
@@ -154,5 +156,41 @@ pub fn unlink_input(doc: &mut Document, node: NodeId, index: usize) -> Result<()
             doc.apply(edit)?;
         }
         Ok(())
+    })
+}
+
+/// Unlinks input `index` of the paints at `place` in `targets` that a link drives, but the
+/// swatch a color follows, as one step: each keeps the value it showed ([`unlink_input`]).
+/// Returns how many it unlinked.
+///
+/// # Errors
+///
+/// When the lead does not exist ([`OpError::NoNode`]), is no path object or holds no paint
+/// there, the input holds no value ([`OpError::WrongKind`]), or an edit fails; nothing changes
+/// then.
+pub fn unlink_inputs_at(
+    doc: &mut Document,
+    targets: &PaintTargets<'_>,
+    place: PaintPlace,
+    index: usize,
+) -> Result<usize, OpError> {
+    check_path_object(doc, targets.lead)?;
+    let found: Vec<NodeId> = paints_at(doc, targets, place)
+        .map(|(_, paint)| paint)
+        .collect();
+    if found.is_empty() {
+        return Err(OpError::WrongKind(targets.lead));
+    }
+    transaction(doc, "Unlink inputs", |doc| {
+        let mut unlinked = 0;
+        for paint in found {
+            // A paint two objects share comes twice: unlinked once.
+            let is_driven = transforms::is_driven(doc.graph(), SocketRef::new(paint, index));
+            if is_driven && followed_swatch(doc, paint, index).is_none() {
+                unlink_input(doc, paint, index)?;
+                unlinked += 1;
+            }
+        }
+        Ok(unlinked)
     })
 }

@@ -20,9 +20,9 @@ use koebi_doc::ops::{self, Copies};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{Button, Checkbox, Ui, WidgetId};
 
-use super::group;
 use super::picker::{self, PickerState};
 use crate::editors::fields::Edits;
+use crate::editors::panels::group;
 use crate::editors::picking::Picking;
 use crate::editors::placement::Editing;
 

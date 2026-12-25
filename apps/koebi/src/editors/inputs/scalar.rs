@@ -1,0 +1,103 @@
+//! The fields of numbers and choices ([`super`]): a number in a number field, read as its
+//! quantity (a length in the document's unit, an angle in degrees, a share on a bar from 0 to
+//! 1), and a choice in a dropdown of its names ([`super::choices`]). Either shows mixed when the
+//! nodes edited differ in it.
+
+use koebi_core::Rect;
+use koebi_core::expr::DEGREE;
+use koebi_doc::{EnumKind, Quantity, Value};
+use koebi_i18n::trc;
+use koebi_ui::{BarMapping, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId};
+
+use super::Shown;
+use crate::editors::choices;
+use crate::editors::lengths::Lengths;
+use crate::editors::placement::Editing;
+
+/// The number field of a number input in `rect`, holding `number` (in the input's own units),
+/// shown as its `quantity` reads.
+pub(super) fn number_field(
+    ui: &mut Ui<'_>,
+    measured: (Rect, Quantity, Lengths),
+    editing: &mut Editing<'_>,
+    shown: Shown<'_>,
+    number: f64,
+) {
+    let value = |number, _: &Value| Some(Value::Float(number));
+    number_part(ui, measured, editing, shown, (number, value));
+}
+
+/// The number field of `number` (in the input's own units) in `rect`, shown as `quantity`
+/// reads; `value` makes a node's value of the input from the number set and the value the node
+/// shows: a vector's other part kept.
+pub(super) fn number_part(
+    ui: &mut Ui<'_>,
+    (rect, quantity, lengths): (Rect, Quantity, Lengths),
+    editing: &mut Editing<'_>,
+    shown: Shown<'_>,
+    (number, value): (f64, impl Fn(f64, &Value) -> Option<Value>),
+) {
+    // How many of the input's units one of the field's is.
+    let per = match quantity {
+        Quantity::Length => lengths.per_unit,
+        Quantity::Angle => 1.0_f64.to_radians(),
+        _ => 1.0,
+    };
+    let mut shown_value = number / per;
+    let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
+    let built = NumberField::new(shown.key, &mut shown_value)
+        .enabled(enabled)
+        .mixed(shown.is_mixed);
+    let built = match quantity {
+        Quantity::Length => built.unit(lengths.unit).decimals(lengths.decimals),
+        Quantity::Angle => built.unit(&DEGREE).decimals(2),
+        Quantity::Percent => built.range(0.0, 1.0).bar(BarMapping::Linear).decimals(3),
+        Quantity::Scalar => built.decimals(3),
+    };
+    let built = match shown.field.min {
+        Some(min) => built.min(min / per),
+        None => built,
+    };
+    let response = built.show(ui, rect);
+    let set = shown_value * per;
+    let (target, input) = (shown.target, shown.field.input);
+    editing.edits.answer(
+        editing.session,
+        editing.owner,
+        shown.key,
+        shown.field.label,
+        response,
+        |document| target.edit(document, input, |current| value(set, current)),
+    );
+}
+
+/// The dropdown of an input holding the choice `variant` of `enumeration` in `rect`, its menu
+/// kept in `menu`, mixed when the nodes edited differ: the choice made, if any.
+pub(super) fn dropdown(
+    ui: &mut Ui<'_>,
+    (key, rect, window): (WidgetId, Rect, Rect),
+    editing: &Editing<'_>,
+    menu: &mut MenuState,
+    (enumeration, variant, shown): (EnumKind, u32, &Shown<'_>),
+) -> Option<u32> {
+    let (context, listed) = choices::of(enumeration);
+    let items: [MenuItem<'_>; choices::MAX] = core::array::from_fn(|at| {
+        listed
+            .get(at)
+            .map_or(MenuItem::action(""), |&(index, name)| {
+                let is_chosen = index == variant && !shown.is_mixed;
+                MenuItem::action(trc(context, name)).selected(is_chosen)
+            })
+    });
+    let label = listed
+        .iter()
+        .find(|(index, _)| *index == variant)
+        .map_or("", |(_, name)| trc(context, name));
+    let idle = editing.session.owner().is_none();
+    let choice = Dropdown::new(key, menu, &items[..listed.len().min(choices::MAX)])
+        .label(label)
+        .mixed(shown.is_mixed)
+        .enabled(idle && !shown.is_fixed)
+        .show(ui, rect, window)?;
+    listed.get(choice.index()).map(|(index, _)| *index)
+}

@@ -21,8 +21,8 @@ use koebi_geom::{MAX_ORDER, Path, Remap, Spline, SplineKind};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{Checkbox, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId};
 
-use super::group;
 use crate::editors::fields::Edits;
+use crate::editors::panels::group;
 use crate::editors::placement::Editing;
 use crate::operations::edit::paths::{self, touched};
 
