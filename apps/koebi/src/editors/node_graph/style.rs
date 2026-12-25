@@ -1,0 +1,239 @@
+//! The Node Graph's colors and metrics, from the `component.node-graph.*`, `node-box.*`,
+//! `node-port.*` and `node-cable.*` tokens.
+
+use std::time::Duration;
+
+use koebi_core::Color;
+use koebi_design::DesignSystem;
+use koebi_design::value::CubicBezier;
+use koebi_doc::{Family, SocketType};
+use koebi_render::DotGrid;
+use koebi_tokens::component as c;
+
+/// How the Node Graph looks.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Style {
+    /// Behind the nodes.
+    pub(super) canvas: Color,
+    /// The grid of dots.
+    pub(super) dots: DotGrid,
+    /// A node's header, tinted by its family: each family's color, in the order of
+    /// [`family_index`].
+    headers: [Color; 10],
+    /// A header without a family: a node group's, a kind this version does not know.
+    pub(super) header: Color,
+    pub(super) body: Color,
+    pub(super) border: Color,
+    pub(super) border_width: f32,
+    pub(super) text: Color,
+    pub(super) radius: f32,
+    /// Inside a node, on each side, and below its last row.
+    pub(super) padding: f32,
+    pub(super) padding_vertical: f32,
+    pub(super) header_height: f32,
+    pub(super) row_height: f32,
+    pub(super) min_width: f32,
+    /// Each socket type's color, in the order of [`type_index`].
+    sockets: [Color; 13],
+    pub(super) socket_size: f32,
+    pub(super) socket_border: Color,
+    pub(super) socket_border_width: f32,
+    /// Between the links' ends on a socket that takes several.
+    pub(super) multi_gap: f32,
+    pub(super) link: Color,
+    pub(super) link_invalid: Color,
+    pub(super) link_width: f32,
+    /// Between the columns and between the nodes of a column, laid out automatically.
+    pub(super) gaps: [f32; 2],
+    pub(super) zoom_step: f64,
+    pub(super) pan_step: f64,
+    pub(super) frame_duration: Duration,
+    pub(super) frame_easing: CubicBezier,
+}
+
+impl Style {
+    pub(super) fn resolve(design: &DesignSystem) -> Self {
+        let header = design.get(c::NODE_BOX_HEADER_BACKGROUND_COLOR_DEFAULT);
+        let tint = design.get(c::NODE_BOX_HEADER_TINT).clamp(0.0, 1.0);
+        let families = [
+            c::NODE_BOX_FAMILY_COLOR_DOCUMENT,
+            c::NODE_BOX_FAMILY_COLOR_PAGE,
+            c::NODE_BOX_FAMILY_COLOR_OBJECT,
+            c::NODE_BOX_FAMILY_COLOR_GEOMETRY,
+            c::NODE_BOX_FAMILY_COLOR_INSTANCING,
+            c::NODE_BOX_FAMILY_COLOR_PAINT,
+            c::NODE_BOX_FAMILY_COLOR_COMPOSITION,
+            c::NODE_BOX_FAMILY_COLOR_VALUE,
+            c::NODE_BOX_FAMILY_COLOR_INSPECTION,
+            c::NODE_BOX_FAMILY_COLOR_GROUP,
+        ];
+        let sockets = [
+            c::NODE_PORT_TYPE_COLOR_BOOL,
+            c::NODE_PORT_TYPE_COLOR_INT,
+            c::NODE_PORT_TYPE_COLOR_FLOAT,
+            c::NODE_PORT_TYPE_COLOR_VECTOR,
+            c::NODE_PORT_TYPE_COLOR_COLOR,
+            c::NODE_PORT_TYPE_COLOR_TRANSFORM,
+            c::NODE_PORT_TYPE_COLOR_GEOMETRY,
+            c::NODE_PORT_TYPE_COLOR_PAINT,
+            c::NODE_PORT_TYPE_COLOR_LAYER,
+            c::NODE_PORT_TYPE_COLOR_COVERAGE,
+            c::NODE_PORT_TYPE_COLOR_TEXT,
+            c::NODE_PORT_TYPE_COLOR_ENUM,
+            c::NODE_PORT_TYPE_COLOR_ANY,
+        ];
+        Self {
+            canvas: design.get(c::NODE_GRAPH_BACKGROUND_COLOR_DEFAULT),
+            dots: DotGrid {
+                step: 1.0,
+                // A whole number from 2 to 10, as the token's range says.
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a small whole number"
+                )]
+                subdivisions: design
+                    .get(c::NODE_GRAPH_GRID_SUBDIVISIONS)
+                    .round()
+                    .clamp(2.0, 10.0) as u32,
+                min_distance: design.get(c::NODE_GRAPH_GRID_SPACING).max(1.0),
+                size: design.get(c::NODE_GRAPH_GRID_DOT_SIZE).max(1.0),
+                color: design.get(c::NODE_GRAPH_GRID_LINE_COLOR_DEFAULT),
+            },
+            // Each family's color through the header, as much as the tint says.
+            headers: families.map(|family| header.mix_oklab(design.get(family), tint)),
+            header,
+            body: design.get(c::NODE_BOX_BODY_BACKGROUND_COLOR_DEFAULT),
+            border: design.get(c::NODE_BOX_BORDER_COLOR_DEFAULT),
+            border_width: design.get(c::NODE_BOX_BORDER_WIDTH_DEFAULT).max(0.0),
+            text: design.get(c::NODE_BOX_TEXT_COLOR_DEFAULT),
+            radius: design.get(c::NODE_BOX_CORNER_RADIUS_DEFAULT).max(0.0),
+            padding: design.get(c::NODE_BOX_PADDING_HORIZONTAL_DEFAULT).max(0.0),
+            padding_vertical: design.get(c::NODE_BOX_PADDING_VERTICAL_DEFAULT).max(0.0),
+            header_height: design.get(c::NODE_BOX_HEADER_SIZE_HEIGHT).max(1.0),
+            row_height: design.get(c::NODE_BOX_ROW_SIZE_HEIGHT).max(1.0),
+            min_width: design.get(c::NODE_BOX_SIZE_WIDTH_MIN).max(1.0),
+            sockets: sockets.map(|token| design.get(token)),
+            socket_size: design.get(c::NODE_PORT_SIZE_DEFAULT).max(1.0),
+            socket_border: design.get(c::NODE_PORT_BORDER_COLOR_DEFAULT),
+            socket_border_width: design.get(c::NODE_PORT_BORDER_WIDTH_DEFAULT).max(0.0),
+            multi_gap: design.get(c::NODE_PORT_GAP_MULTI).max(0.0),
+            link: design.get(c::NODE_CABLE_COLOR_DEFAULT),
+            link_invalid: design.get(c::NODE_CABLE_COLOR_INCOMPATIBLE),
+            link_width: design.get(c::NODE_CABLE_WIDTH_DEFAULT).max(0.5),
+            gaps: [
+                design.get(c::NODE_GRAPH_LAYOUT_GAP_HORIZONTAL).max(0.0),
+                design.get(c::NODE_GRAPH_LAYOUT_GAP_VERTICAL).max(0.0),
+            ],
+            zoom_step: f64::from(design.get(c::NODE_GRAPH_ZOOM_STEP).max(1.01)),
+            pan_step: f64::from(design.get(c::NODE_GRAPH_PAN_STEP).max(1.0)),
+            frame_duration: design.get(c::NODE_GRAPH_FRAME_DURATION),
+            frame_easing: design.get(c::NODE_GRAPH_FRAME_EASING),
+        }
+    }
+
+    /// The header of a node of `family`, or of none.
+    pub(super) const fn header(&self, family: Option<Family>) -> Color {
+        match family {
+            Some(family) => self.headers[family_index(family)],
+            None => self.header,
+        }
+    }
+
+    /// The color of a socket of type `ty`.
+    pub(super) const fn socket(&self, ty: SocketType) -> Color {
+        self.sockets[type_index(ty)]
+    }
+}
+
+/// Where `family` lies among the families' colors.
+const fn family_index(family: Family) -> usize {
+    match family {
+        Family::Document => 0,
+        Family::Page => 1,
+        Family::Object => 2,
+        Family::Geometry => 3,
+        Family::Instancing => 4,
+        Family::Paint => 5,
+        Family::Composition => 6,
+        Family::Value => 7,
+        Family::Inspection => 8,
+        Family::Group => 9,
+    }
+}
+
+/// Where `ty` lies among the socket types' colors.
+const fn type_index(ty: SocketType) -> usize {
+    match ty {
+        SocketType::Bool => 0,
+        SocketType::Int => 1,
+        SocketType::Float => 2,
+        SocketType::Vector => 3,
+        SocketType::Color => 4,
+        SocketType::Transform => 5,
+        SocketType::Geometry => 6,
+        SocketType::Paint => 7,
+        SocketType::Layer => 8,
+        SocketType::Coverage => 9,
+        SocketType::Text => 10,
+        SocketType::Enum(_) => 11,
+        SocketType::Any => 12,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every family, in the order of [`family_index`].
+    const FAMILIES: [Family; 10] = [
+        Family::Document,
+        Family::Page,
+        Family::Object,
+        Family::Geometry,
+        Family::Instancing,
+        Family::Paint,
+        Family::Composition,
+        Family::Value,
+        Family::Inspection,
+        Family::Group,
+    ];
+
+    #[test]
+    fn families_and_types_have_colors_of_their_own_and_headers_stay_readable_in_every_theme() {
+        let mut design = DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
+        let themes: Vec<_> = design
+            .themes()
+            .map(|(id, theme)| (id, theme.key().to_owned()))
+            .collect();
+        assert!(themes.len() > 1);
+        for (theme, key) in themes {
+            design.set_active_theme(theme).expect("a theme of its own");
+            let style = Style::resolve(&design);
+            // The header's text as the text on panels, the high-contrast theme stricter.
+            let needed = if key == "high-contrast" { 7.0 } else { 4.5 };
+            let headers: Vec<_> = FAMILIES
+                .iter()
+                .map(|family| style.header(Some(*family)))
+                .collect();
+            for (index, color) in headers.iter().enumerate() {
+                assert_eq!(family_index(FAMILIES[index]), index);
+                assert!(
+                    !headers[..index].contains(color),
+                    "{key}: {:?}",
+                    FAMILIES[index]
+                );
+                assert_ne!(*color, style.header, "{key}: {:?}", FAMILIES[index]);
+                let ratio = style.text.contrast_ratio(*color);
+                assert!(ratio >= needed, "{key}: {:?}: {ratio:.2}", FAMILIES[index]);
+            }
+            assert_eq!(style.header(None), style.header);
+            for (index, color) in style.sockets.iter().enumerate() {
+                assert!(
+                    !style.sockets[..index].contains(color),
+                    "{key}: type {index}"
+                );
+            }
+        }
+    }
+}

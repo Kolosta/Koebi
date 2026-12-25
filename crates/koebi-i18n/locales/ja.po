@@ -102,6 +102,12 @@ msgid "Viewport"
 msgstr "ビューポート"
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Node Graph"
+msgstr "ノードグラフ"
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
@@ -836,6 +842,111 @@ msgstr "線"
 msgid "Strokes & Fills"
 msgstr "線と塗り"
 
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"This output's choices are not those of the input: the input "
+"keeps its own value."
+msgstr "この出力の選択肢は入力の選択肢と異なります。入力は自身の値を使います。"
+
+#. TRANSLATORS: {to} is the name of a socket type ("number", "color").
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"An output of an unknown type does not connect to an input of "
+"type {to}: the input keeps its own value."
+msgstr "不明な型の出力は{to}型の入力につながりません。入力は自身の値を使います。"
+
+#. TRANSLATORS: {from} and {to} are names of socket types ("number", "color").
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"An output of type {from} does not connect to an input of type "
+"{to}: the input keeps its own value."
+msgstr "{from}型の出力は{to}型の入力につながりません。入力は自身の値を使います。"
+
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid "This link closes a cycle: the input keeps its own value."
+msgstr "このリンクは循環を作ります。入力は自身の値を使います。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/timeline.rs
+msgid "Frame all"
+msgstr "全体を表示"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Zooms and pans so that every node shows."
+msgstr "すべてのノードが見えるようにズームと移動をします。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom in"
+msgstr "ズームイン"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
+msgstr "1 段階ズームインします。ホイールやピンチではポインターを中心にします。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom out"
+msgstr "ズームアウト"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
+msgstr "1 段階ズームアウトします。ホイールやピンチではポインターを中心にします。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan"
+msgstr "パン"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Drags the canvas with the pointer while the button stays down."
+msgstr "ボタンを押している間、ポインターでキャンバスをドラッグします。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan left"
+msgstr "左へパン"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the left."
+msgstr "ビューを左へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan right"
+msgstr "右へパン"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the right."
+msgstr "ビューを右へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan up"
+msgstr "上へパン"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view up."
+msgstr "ビューを上へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan down"
+msgstr "下へパン"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view down."
+msgstr "ビューを下へ移動します。"
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
@@ -1085,6 +1196,386 @@ msgstr "幅"
 msgctxt "node"
 msgid "Value"
 msgstr "値"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pages"
+msgstr "ページ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Content"
+msgstr "内容"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clip"
+msgstr "切り抜き"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr "ペイント"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Parent"
+msgstr "親"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Visible"
+msgstr "表示"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clipped"
+msgstr "切り抜き済み"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Masks"
+msgstr "マスク"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Arranged"
+msgstr "整列"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Source"
+msgstr "ソース"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Exact"
+msgstr "厳密"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Operand"
+msgstr "オペランド"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Operation"
+msgstr "演算"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Fill rule"
+msgstr "塗りのルール"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Space"
+msgstr "空間"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Distance"
+msgstr "距離"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Join"
+msgstr "角の形状"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Miter limit"
+msgstr "マイター制限"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Mode"
+msgstr "モード"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Count"
+msgstr "個数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Step"
+msgstr "ステップ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Line"
+msgstr "直線"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Relative offset"
+msgstr "相対オフセット"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "End"
+msgstr "末尾"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Spin"
+msgstr "ひねり"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Growth"
+msgstr "成長"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Spread"
+msgstr "広がり"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Sweep"
+msgstr "開き角"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Angle"
+msgstr "角度"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Align"
+msgstr "線の位置"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Path"
+msgstr "パス"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Distribution"
+msgstr "分布"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Spacing"
+msgstr "間隔"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Gap"
+msgstr "ギャップ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Density"
+msgstr "密度"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Side"
+msgstr "側"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group count"
+msgstr "グループ数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group pitch"
+msgstr "グループの間隔"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Phase"
+msgstr "フェーズ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Start trim"
+msgstr "始点のトリム"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "End trim"
+msgstr "終点のトリム"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Blend mode"
+msgstr "描画モード"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Motif"
+msgstr "モチーフ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Motif rotation"
+msgstr "モチーフの回転"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Anchor"
+msgstr "基準"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layout"
+msgstr "配置"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Triangular"
+msgstr "三角格子"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Axis angles"
+msgstr "軸の角度"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scatter"
+msgstr "散布"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Least distance"
+msgstr "最小距離"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Most distance"
+msgstr "最大距離"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Avoid collisions"
+msgstr "重なりを避ける"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Position jitter"
+msgstr "位置のゆらぎ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotation jitter"
+msgstr "回転のゆらぎ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Seed"
+msgstr "シード"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Cap"
+msgstr "線端"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Cap tilt"
+msgstr "線端の傾き"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Taper length"
+msgstr "先細りの長さ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Units"
+msgstr "単位"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layers"
+msgstr "レイヤー"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Backdrop"
+msgstr "背景"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Isolate"
+msgstr "分離"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Invert"
+msgstr "反転"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "switch"
+msgstr "スイッチ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "whole number"
+msgstr "整数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "number"
+msgstr "数値"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "vector"
+msgstr "ベクトル"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "color"
+msgstr "カラー"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "transform"
+msgstr "変形"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "geometry"
+msgstr "ジオメトリ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "paint"
+msgstr "ペイント"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "layer"
+msgstr "レイヤー"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "coverage"
+msgstr "カバレッジ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "text"
+msgstr "テキスト"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "choice"
+msgstr "選択肢"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "unknown"
+msgstr "不明"
 
 #: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
@@ -2166,26 +2657,12 @@ msgid "Makes the last frame of the scene current."
 msgstr "シーンの最後のフレームを現在のフレームにします。"
 
 #: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom in"
-msgstr "ズームイン"
-
-#: apps/koebi/src/editors/timeline.rs
 msgid "Widens the frames, around the current one."
 msgstr "現在のフレームを中心に、フレームの幅を広げます。"
 
 #: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom out"
-msgstr "ズームアウト"
-
-#: apps/koebi/src/editors/timeline.rs
 msgid "Narrows the frames, around the current one."
 msgstr "現在のフレームを中心に、フレームの幅を狭めます。"
-
-#: apps/koebi/src/editors/timeline.rs
-msgid "Frame all"
-msgstr "全体を表示"
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
@@ -3177,60 +3654,12 @@ msgid "Shows the page at its real size, centered."
 msgstr "ページを実寸で中央に表示します。"
 
 #: apps/koebi/src/editors/viewport.rs
-msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
-msgstr "1 段階ズームインします。ホイールやピンチではポインターを中心にします。"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
-msgstr "1 段階ズームアウトします。ホイールやピンチではポインターを中心にします。"
-
-#: apps/koebi/src/editors/viewport.rs
 msgid "Actual size"
 msgstr "実寸"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Zooms to 100 %: a millimetre of the document is one on the screen."
 msgstr "100 % にズームします。ドキュメントの 1 mm が画面上でも 1 mm になります。"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan"
-msgstr "パン"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
-msgstr "ボタンを押している間、ポインターでキャンバスをドラッグします。"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan left"
-msgstr "左へパン"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the left."
-msgstr "ビューを左へ移動します。"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan right"
-msgstr "右へパン"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the right."
-msgstr "ビューを右へ移動します。"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan up"
-msgstr "上へパン"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view up."
-msgstr "ビューを上へ移動します。"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan down"
-msgstr "下へパン"
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view down."
-msgstr "ビューを下へ移動します。"
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Toggle rulers"
@@ -6867,6 +7296,11 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "A {from} output does not connect to a {to} input: the input "
+#~ "keeps its own value."
+#~ msgstr "{from}の出力は{to}の入力につながりません。入力は自身の値を使います。"
 
 #~ msgid "Path object"
 #~ msgstr "パスオブジェクト"

@@ -62,6 +62,7 @@ impl EditorKind {
             Self::Fill => "fill",
             Self::Stroke => "stroke",
             Self::StrokesAndFills => "strokes_and_fills",
+            Self::NodeGraph => "node_graph",
         }
     }
 

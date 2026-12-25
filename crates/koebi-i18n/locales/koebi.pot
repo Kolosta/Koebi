@@ -102,6 +102,12 @@ msgid "Viewport"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+#: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Node Graph"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/viewport/header.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Object Mode"
@@ -838,6 +844,111 @@ msgstr ""
 msgid "Strokes & Fills"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"This output's choices are not those of the input: the input "
+"keeps its own value."
+msgstr ""
+
+#. TRANSLATORS: {to} is the name of a socket type ("number", "color").
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"An output of an unknown type does not connect to an input of "
+"type {to}: the input keeps its own value."
+msgstr ""
+
+#. TRANSLATORS: {from} and {to} are names of socket types ("number", "color").
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"An output of type {from} does not connect to an input of type "
+"{to}: the input keeps its own value."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid "This link closes a cycle: the input keeps its own value."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/timeline.rs
+msgid "Frame all"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Zooms and pans so that every node shows."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom in"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom out"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Drags the canvas with the pointer while the button stays down."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan left"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the left."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan right"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the right."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan up"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view up."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan down"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view down."
+msgstr ""
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
@@ -1086,6 +1197,386 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Value"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pages"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Content"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clip"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Parent"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Visible"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clipped"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Masks"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Arranged"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Source"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Exact"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Operand"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Operation"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Fill rule"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Space"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Distance"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Join"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Miter limit"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Mode"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Count"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Step"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Line"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Relative offset"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "End"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Spin"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Growth"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Spread"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Sweep"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Angle"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Align"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Path"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Distribution"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Spacing"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Gap"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Density"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Side"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group count"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group pitch"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Phase"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Start trim"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "End trim"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Blend mode"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Motif"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Motif rotation"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Anchor"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layout"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Triangular"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Axis angles"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scatter"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Least distance"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Most distance"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Avoid collisions"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Position jitter"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotation jitter"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Seed"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Cap"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Cap tilt"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Taper length"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Units"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Layers"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Backdrop"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Isolate"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Invert"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "switch"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "whole number"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "number"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "vector"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "color"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "transform"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "paint"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "layer"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "coverage"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "text"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "choice"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "unknown"
 msgstr ""
 
 #: apps/koebi/src/editors/objects.rs
@@ -2168,25 +2659,11 @@ msgid "Makes the last frame of the scene current."
 msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom in"
-msgstr ""
-
-#: apps/koebi/src/editors/timeline.rs
 msgid "Widens the frames, around the current one."
 msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom out"
-msgstr ""
-
-#: apps/koebi/src/editors/timeline.rs
 msgid "Narrows the frames, around the current one."
-msgstr ""
-
-#: apps/koebi/src/editors/timeline.rs
-msgid "Frame all"
 msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
@@ -3179,59 +3656,11 @@ msgid "Shows the page at its real size, centered."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs
-msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
 msgid "Actual size"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs
 msgid "Zooms to 100 %: a millimetre of the document is one on the screen."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan left"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the left."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan right"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the right."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan up"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view up."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan down"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view down."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs

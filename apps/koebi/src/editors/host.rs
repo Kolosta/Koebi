@@ -10,8 +10,8 @@ use koebi_workspace::EditorId;
 
 use super::timeline::Playhead;
 use super::{
-    EditorKind, Editors, fill_stroke, info, outliner, picking, properties, strokes_fills, timeline,
-    viewport,
+    EditorKind, Editors, fill_stroke, info, node_graph, outliner, picking, properties,
+    strokes_fills, timeline, viewport,
 };
 use crate::canvas::CanvasViews;
 use crate::document::DocumentState;
@@ -120,6 +120,7 @@ impl EditorHost for Host<'_> {
             EditorKind::Fill => "editor.fill",
             EditorKind::Stroke => "editor.stroke",
             EditorKind::StrokesAndFills => "editor.strokes_and_fills",
+            EditorKind::NodeGraph => "editor.node_graph",
             EditorKind::Timeline => "editor.timeline",
         });
         match entry.kind {
@@ -247,6 +248,13 @@ impl EditorHost for Host<'_> {
                 let view = &mut entry.strokes_and_fills;
                 strokes_fills::show(ui, (id, rect), self.design, view, shown);
             }
+            EditorKind::NodeGraph => {
+                let shown = node_graph::Shown {
+                    session: content.document.session(),
+                    generation: content.document.generation(),
+                };
+                node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, &shown);
+            }
             EditorKind::Timeline => timeline::show(
                 ui,
                 id,
@@ -308,7 +316,8 @@ impl EditorHost for Host<'_> {
             | EditorKind::Timeline
             | EditorKind::Fill
             | EditorKind::Stroke
-            | EditorKind::StrokesAndFills => {}
+            | EditorKind::StrokesAndFills
+            | EditorKind::NodeGraph => {}
         }
     }
 

@@ -49,4 +49,44 @@ koebi_design::tokens! {
     /// Node box: header height.
     NODE_BOX_HEADER_SIZE_HEIGHT = "node-box.header.size.height": Dimension ->
         semantic::SIZE_CONTROL_HEIGHT;
+    /// Node box: how much of its family's color tints the header, from 0 (none) to 1.
+    NODE_BOX_HEADER_TINT = "node-box.header.tint": Number = 0.35, range(0.0, 1.0);
+    /// Node box: height of a row of sockets.
+    NODE_BOX_ROW_SIZE_HEIGHT = "node-box.row.size.height": Dimension ->
+        semantic::SIZE_CONTROL_HEIGHT;
+    /// Node box: the narrowest a node is, whatever its labels.
+    NODE_BOX_SIZE_WIDTH_MIN = "node-box.size.width.min": Dimension = px(140.0), range(40.0, 600.0);
+    /// Node box: border width.
+    NODE_BOX_BORDER_WIDTH_DEFAULT = "node-box.border.width.default": Dimension ->
+        semantic::BORDER_WIDTH_THIN;
+    /// Node box: the tint of the header of the document output.
+    NODE_BOX_FAMILY_COLOR_DOCUMENT = "node-box.family.color.document": Color ->
+        semantic::BACKGROUND_RED_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of pages.
+    NODE_BOX_FAMILY_COLOR_PAGE = "node-box.family.color.page": Color ->
+        semantic::BACKGROUND_CINNAMON_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of objects.
+    NODE_BOX_FAMILY_COLOR_OBJECT = "node-box.family.color.object": Color ->
+        semantic::BACKGROUND_ORANGE_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of geometry.
+    NODE_BOX_FAMILY_COLOR_GEOMETRY = "node-box.family.color.geometry": Color ->
+        semantic::BACKGROUND_TURQUOISE_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of instancing.
+    NODE_BOX_FAMILY_COLOR_INSTANCING = "node-box.family.color.instancing": Color ->
+        semantic::BACKGROUND_SEAFOAM_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of paints.
+    NODE_BOX_FAMILY_COLOR_PAINT = "node-box.family.color.paint": Color ->
+        semantic::BACKGROUND_MAGENTA_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of composition.
+    NODE_BOX_FAMILY_COLOR_COMPOSITION = "node-box.family.color.composition": Color ->
+        semantic::BACKGROUND_BLUE_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of values.
+    NODE_BOX_FAMILY_COLOR_VALUE = "node-box.family.color.value": Color ->
+        semantic::BACKGROUND_GRAY_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of inspection.
+    NODE_BOX_FAMILY_COLOR_INSPECTION = "node-box.family.color.inspection": Color ->
+        semantic::BACKGROUND_PURPLE_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of node groups.
+    NODE_BOX_FAMILY_COLOR_GROUP = "node-box.family.color.group": Color ->
+        semantic::BACKGROUND_GREEN_VISUAL_DEFAULT;
 }

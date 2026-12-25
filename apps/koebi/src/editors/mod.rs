@@ -22,6 +22,7 @@ mod inputs;
 pub(crate) mod lengths;
 mod mark_shapes;
 pub(crate) mod navigation;
+pub(crate) mod node_graph;
 mod node_names;
 pub(crate) mod objects;
 pub(crate) mod outliner;
@@ -74,6 +75,8 @@ pub(crate) enum EditorKind {
     Stroke,
     /// The paints of a path object as the one stack they paint in.
     StrokesAndFills,
+    /// The document's graph itself: its nodes and links.
+    NodeGraph,
 }
 
 impl EditorKind {
@@ -86,12 +89,13 @@ impl EditorKind {
         Self::Fill,
         Self::Stroke,
         Self::StrokesAndFills,
+        Self::NodeGraph,
         Self::Info,
         Self::Timeline,
     ];
 
     /// How many kinds there are.
-    pub(crate) const COUNT: usize = 9;
+    pub(crate) const COUNT: usize = 10;
 
     /// The titles of [`EditorKind::ALL`] in the current language, for the dropdown.
     pub(crate) fn titles() -> [&'static str; Self::COUNT] {
@@ -107,6 +111,7 @@ impl EditorKind {
         koebi_icons::editors::FILL,
         koebi_icons::editors::STROKE,
         koebi_icons::editors::STROKES_FILLS,
+        koebi_icons::editors::NODE_GRAPH,
         koebi_icons::editors::INFO,
         koebi_icons::editors::TIMELINE,
     ];
@@ -121,6 +126,7 @@ impl EditorKind {
             Self::Fill => koebi_icons::editors::FILL,
             Self::Stroke => koebi_icons::editors::STROKE,
             Self::StrokesAndFills => koebi_icons::editors::STROKES_FILLS,
+            Self::NodeGraph => koebi_icons::editors::NODE_GRAPH,
             Self::Info => koebi_icons::editors::INFO,
             Self::Timeline => koebi_icons::editors::TIMELINE,
         }
@@ -138,6 +144,7 @@ impl EditorKind {
             Self::Fill => tr("Fill"),
             Self::Stroke => tr("Stroke"),
             Self::StrokesAndFills => tr("Strokes & Fills"),
+            Self::NodeGraph => tr("Node Graph"),
         }
     }
 }
@@ -155,6 +162,7 @@ pub(crate) struct Entry {
     fill: fill_stroke::View,
     stroke: fill_stroke::View,
     strokes_and_fills: strokes_fills::View,
+    node_graph: node_graph::View,
 }
 
 impl Entry {
@@ -170,6 +178,7 @@ impl Entry {
             fill: fill_stroke::View::default(),
             stroke: fill_stroke::View::default(),
             strokes_and_fills: strokes_fills::View::default(),
+            node_graph: node_graph::View::default(),
         }
     }
 }
