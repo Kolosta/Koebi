@@ -669,6 +669,18 @@ msgstr ""
 msgid "Deletes every message."
 msgstr ""
 
+#: apps/koebi/src/editors/inputs/color.rs
+msgid "Unlink From Swatch"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/color.rs
+msgid "Swatch {number}"
+msgstr ""
+
+#: apps/koebi/src/editors/inputs/color.rs
+msgid "Unlink from the swatch, keeping its color"
+msgstr ""
+
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
 msgid "Location"
@@ -5863,6 +5875,10 @@ msgstr ""
 
 #: crates/koebi-ui/src/widgets/color/field.rs
 msgid "Over a checkerboard"
+msgstr ""
+
+#: crates/koebi-ui/src/widgets/color/palette.rs
+msgid "Add the color to the swatches"
 msgstr ""
 
 #: crates/koebi-ui/src/widgets/color/picker.rs

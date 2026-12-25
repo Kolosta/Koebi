@@ -13,13 +13,13 @@ use super::paint::rail;
 use super::*;
 
 /// The id of the field of input `input` in the chosen paint's panel `panel`.
-fn setting(panel: u64, input: usize) -> WidgetId {
+pub(super) fn setting(panel: u64, input: usize) -> WidgetId {
     ID.with(panel).with(input as u64)
 }
 
 /// An editor tall enough to show every panel of the Paint tab, showing it for the square of
 /// [`document`] once `paint` has painted it.
-fn tall(paint: impl FnOnce(&mut Document, NodeId)) -> (Harness, NodeId) {
+pub(super) fn tall(paint: impl FnOnce(&mut Document, NodeId)) -> (Harness, NodeId) {
     let (mut document, [square, _]) = document(0);
     paint(&mut document, square);
     let mut harness = Harness::with_bar(document, 960.0);

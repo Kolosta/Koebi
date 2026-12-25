@@ -30,7 +30,7 @@ use koebi_doc::{
 use koebi_geom::Vector;
 use koebi_i18n::{tr, trc};
 use koebi_ui::{
-    BarMapping, Checkbox, ColorField, ColorFieldState, Dropdown, MenuItem, MenuState, NumberField,
+    BarMapping, Checkbox, ColorFieldState, Dropdown, MenuItem, MenuState, NumberField,
     PropertyGroup, Ui, WidgetId,
 };
 
@@ -39,6 +39,7 @@ use super::fields::Edits;
 use super::lengths::Lengths;
 use super::placement::Editing;
 
+mod color;
 mod transform;
 
 /// The most fields a panel lays out.
@@ -170,13 +171,15 @@ impl Field {
 
 /// What a panel of fields keeps between frames, for the node it shows: each field's menu, by
 /// its place in the layout, each color field's picker, by its place among the layout's color
-/// fields, shown or not, and the parts a transform field showed last.
+/// fields, shown or not, and the parts a transform field showed last; and for every node, the
+/// swatches its pickers offer.
 #[derive(Clone, Debug)]
 pub(crate) struct States {
     node: Option<NodeId>,
     menus: [MenuState; MAX_FIELDS],
     colors: [ColorFieldState; MAX_COLORS],
     transform: transform::Kept,
+    palette: color::Palette,
 }
 
 impl Default for States {
@@ -186,6 +189,7 @@ impl Default for States {
             menus: core::array::from_fn(|_| MenuState::new()),
             colors: core::array::from_fn(|_| ColorFieldState::new()),
             transform: None,
+            palette: color::Palette::default(),
         }
     }
 }
@@ -194,8 +198,10 @@ impl States {
     /// The states of `node`'s fields: all closed when they were another node's.
     fn of(&mut self, node: NodeId) -> &mut Self {
         if self.node != Some(node) {
+            let palette = core::mem::take(&mut self.palette);
             *self = Self {
                 node: Some(node),
+                palette,
                 ..Self::default()
             };
         }
@@ -329,7 +335,15 @@ pub(crate) fn show(
         if field.is_group_start {
             rows.start_group();
         }
-        let (value, is_driven) = read(editing, node, field.input);
+        let (value, mut is_driven) = read(editing, node, field.input);
+        // A swatch it follows drives it, which its field edits.
+        let document = editing.session.document();
+        if is_driven
+            && color_slot.is_some()
+            && ops::followed_swatch(document, node, field.input).is_some()
+        {
+            is_driven = false;
+        }
         // A driven input's label is dimmed with its field.
         rows.set_enabled(!is_driven);
         let lengths = lengths_of(editing, node, field, document_lengths);
@@ -344,20 +358,8 @@ pub(crate) fn show(
         match (decl.ty, value, picker) {
             (SocketType::Color, Some(Value::Color(color)), Some(state)) => {
                 let at = rows.row(ui, field.text());
-                let mut picked = color.to_srgb();
-                let enabled = editing.session.may_edit(editing.owner) && !is_driven;
-                let response = ColorField::new(key, &mut picked, state)
-                    .enabled(enabled)
-                    .show(ui, at, window);
-                let answer = (response, state.is_open());
-                let value = Value::Color(picked.to_linear());
-                editing.edits.answer_picker(
-                    editing.session,
-                    editing.owner,
-                    (key, field.label),
-                    answer,
-                    |document| ops::set_property(document, node, field.input, value),
-                );
+                let kept = (color, state, &mut states.palette);
+                color::field(ui, (at, window), editing, shown, kept);
             }
             (SocketType::Float, Some(Value::Float(number)), _) => {
                 let at = rows.row(ui, field.text());

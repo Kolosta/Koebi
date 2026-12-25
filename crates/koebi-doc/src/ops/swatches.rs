@@ -20,13 +20,14 @@ use crate::kinds::swatch;
 use crate::swatch::{Swatch, SwatchId};
 use crate::value::{SocketType, Value};
 
-/// The name of a new swatch: `Swatch N`, the first free.
-pub fn new_swatch_name(doc: &Document) -> String {
+/// The name of a new swatch: the first `named` gives, for 1, 2 and on, that no swatch has
+/// (`Swatch N`, in the interface's language).
+pub fn new_swatch_name(doc: &Document, named: impl Fn(usize) -> String) -> String {
     let swatches = doc.swatches();
     let taken = |name: &str| swatches.iter().any(|swatch| swatch.name == name);
     // Of the count + 1 first numbers, one at least is free.
     (1..=swatches.len() + 1)
-        .map(|number| format!("Swatch {number}"))
+        .map(named)
         .find(|name| !taken(name))
         .unwrap_or_default()
 }

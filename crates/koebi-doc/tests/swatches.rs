@@ -83,6 +83,11 @@ fn swatch_nodes(doc: &Document) -> Vec<NodeId> {
     swatches.map(koebi_doc::Node::id).collect()
 }
 
+/// The names of new swatches, as the interface gives them.
+fn named(number: usize) -> String {
+    format!("Swatch {number}")
+}
+
 fn steps(doc: &Document) -> usize {
     doc.undo_labels().count()
 }
@@ -90,9 +95,9 @@ fn steps(doc: &Document) -> usize {
 #[test]
 fn inputs_following_a_swatch_recolor_with_it_in_one_step_and_alone() {
     let (mut doc, _, fills) = document();
-    assert_eq!(ops::new_swatch_name(&doc), "Swatch 1");
+    assert_eq!(ops::new_swatch_name(&doc, named), "Swatch 1");
     let teal = ops::add_swatch(&mut doc, "Teal", TEAL).unwrap();
-    assert_eq!(ops::new_swatch_name(&doc), "Swatch 1");
+    assert_eq!(ops::new_swatch_name(&doc, named), "Swatch 1");
     for paint in fills {
         ops::follow_swatch(&mut doc, paint, fill::COLOR.index(), teal).unwrap();
         assert_eq!(
@@ -139,7 +144,7 @@ fn inputs_following_a_swatch_recolor_with_it_in_one_step_and_alone() {
     assert_eq!(drawn(&mut evaluator, &doc), [BLACK, BLACK]);
     // Renamed, it keeps its color; a name taken leaves the next one free.
     ops::rename_swatch(&mut doc, teal, "Swatch 1").unwrap();
-    assert_eq!(ops::new_swatch_name(&doc), "Swatch 2");
+    assert_eq!(ops::new_swatch_name(&doc, named), "Swatch 2");
     assert_eq!(drawn(&mut evaluator, &doc), [BLACK, BLACK]);
 }
 

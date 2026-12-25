@@ -1,9 +1,10 @@
 //! Tests of the Properties editor (#380): a [`Harness`] showing it in a window of its own,
 //! the Object tab's header, Transform and Compositing panels ([`object`]), its Curve panel
 //! ([`curve`]) and its Instance panel ([`instance`]), the tabs and the Paint tab's rails
-//! ([`paint`]), the chosen paints' panels ([`settings`]), the Modifiers tab ([`modifiers`])
-//! and the Document tab ([`document`]), editing the document's active object, or how it is
-//! set up, in undo steps, with their images.
+//! ([`paint`]), the chosen paints' panels ([`settings`]) and their rows following swatches
+//! ([`swatches`]), the Modifiers tab ([`modifiers`]) and the Document tab ([`document`]),
+//! editing the document's active object, or how it is set up, in undo steps, with their
+//! images.
 
 use std::time::Duration;
 
@@ -315,3 +316,4 @@ mod modifiers;
 mod object;
 mod paint;
 mod settings;
+mod swatches;
