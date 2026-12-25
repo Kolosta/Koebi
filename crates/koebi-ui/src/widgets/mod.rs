@@ -48,9 +48,10 @@ pub use collapsible::{
     CollapsiblePanel, CollapsiblePanelResponse, CollapsiblePanelState, CollapsiblePanelStyle,
 };
 pub use color::{
-    ColorField, ColorFieldResponse, ColorFieldState, ColorFieldStyle, ColorMode, ColorPicker,
-    ColorPickerState, ColorPickerStyle, ColorStrip, ColorStripState, OKLCH_CHROMA, PICKER_SECTIONS,
-    PickerSection, PickerShape, RING_INNER, StripFill, StripResponse, Transparency,
+    ColorField, ColorFieldResponse, ColorFieldState, ColorFieldStyle, ColorMode, ColorPalette,
+    ColorPicker, ColorPickerState, ColorPickerStyle, ColorStrip, ColorStripState, OKLCH_CHROMA,
+    PICKER_SECTIONS, PaletteChoice, PickerResponse, PickerSection, PickerShape, RING_INNER,
+    StripFill, StripResponse, Transparency,
 };
 pub use curve_editor::{CurveEditor, CurveEditorState, CurveEditorStyle};
 pub use dialog::{

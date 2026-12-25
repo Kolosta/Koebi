@@ -203,7 +203,9 @@ pub(super) fn show(
         .popup(id.with(2), menu, size, window, |ui, inside| {
             content = Some(inside);
             let area = Rect::from_origin_size(inside.min, picker_size);
-            let mut changed = ColorPicker::new(id.with(1), picker, color).show(ui, area);
+            let mut changed = ColorPicker::new(id.with(1), picker, color)
+                .show(ui, area)
+                .changed;
             if changed {
                 // A color chosen paints.
                 *none = false;

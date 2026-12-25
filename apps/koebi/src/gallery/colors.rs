@@ -7,9 +7,9 @@ use koebi_core::{Color, Rect, Vec2};
 use koebi_i18n::tr;
 use koebi_render::HueModel;
 use koebi_ui::{
-    Align, Checkbox, ColorField, ColorFieldState, ColorPicker, ColorPickerState, ColorStrip,
-    ColorStripState, Dropdown, MenuItem, MenuState, PanelLevel, PickerSection, PickerShape,
-    StripFill, Track, Transparency, Ui, WidgetId, layout,
+    Align, Checkbox, ColorField, ColorFieldState, ColorPalette, ColorPicker, ColorPickerState,
+    ColorStrip, ColorStripState, Dropdown, MenuItem, MenuState, PanelLevel, PickerSection,
+    PickerShape, StripFill, Track, Transparency, Ui, WidgetId, layout,
 };
 
 use super::{Metrics, cut_left, cut_top};
@@ -206,7 +206,7 @@ impl Colors {
                 field = field.title(label);
             }
             if self.palette {
-                field = field.palette(&PALETTE);
+                field = field.palette(ColorPalette::new(&PALETTE));
             }
             field.show(ui, cell, window);
         }
@@ -262,7 +262,7 @@ fn configured(
         picker = picker.title(tr("Accent"));
     }
     if palette {
-        picker = picker.palette(&PALETTE);
+        picker = picker.palette(ColorPalette::new(&PALETTE));
     }
     if values_first {
         picker = picker.sections(&VALUES_FIRST);

@@ -9,8 +9,9 @@
 //!   edited is gone). A gesture of the editor ended elsewhere (the editor turned into another
 //!   kind) is forgotten.
 //! - **A color picker's changes** are a gesture too ([`Edits::answer_picker`]): its first change
-//!   begins it, each change shows at once, its closing keeps them as one undo step; a picker
-//!   whose field is not drawn ends kept, as a drag lost.
+//!   (of its color, or a choice in its palette) begins it, each change shows at once, its
+//!   closing keeps them as one undo step; a picker whose field is not drawn ends kept, as a
+//!   drag lost.
 //! - **A typed value, a step, a notch of the wheel**, or a choice of another control, is one
 //!   undo step of its own ([`Edits::once`]).
 
@@ -97,8 +98,9 @@ impl Edits {
     }
 
     /// Answers the color field `field`'s `response` as `owner`, its picker `open` or closed:
-    /// the first change begins the gesture, `apply` edits the document with each, the picker's
-    /// closing keeps them as one step named `step`. What fails is logged.
+    /// the first change (of its color, or a choice in its palette) begins the gesture, `apply`
+    /// edits the document with each, the picker's closing keeps them as one step named `step`.
+    /// What fails is logged.
     pub(crate) fn answer_picker<R>(
         &mut self,
         session: &mut Session,
@@ -107,7 +109,8 @@ impl Edits {
         (response, open): (ColorFieldResponse, bool),
         apply: impl FnOnce(&mut Document) -> Result<R, OpError>,
     ) {
-        if response.changed && self.held.is_none() && session.begin(owner, step).is_ok() {
+        let is_change = response.changed || response.palette.is_some();
+        if is_change && self.held.is_none() && session.begin(owner, step).is_ok() {
             self.held = Some(field);
         }
         // Another gesture running dims the field, which closes its picker: nothing to answer.
@@ -115,7 +118,7 @@ impl Edits {
             return;
         }
         self.seen = true;
-        if response.changed
+        if is_change
             && let Some(document) = session.gesture(owner)
             && let Err(error) = apply(document)
         {
