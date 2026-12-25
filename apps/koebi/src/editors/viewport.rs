@@ -37,10 +37,7 @@ use koebi_input::{
 };
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
-use koebi_ui::{
-    Amount, BarLayout, CursorGlyph, MenuState, PieItem, PieState, PointerButton, Ui, VirtualCursor,
-    WidgetId,
-};
+use koebi_ui::{BarLayout, CursorGlyph, MenuState, PieItem, PieState, PointerButton, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
@@ -60,6 +57,8 @@ use crate::snap::SnapView;
 use snap_pie::{Around, PIE, SNAP_PIE};
 
 use crate::transform::{self, Change};
+
+use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange, wide};
 
 mod add;
 mod context;
@@ -362,7 +361,18 @@ pub(crate) const ACTUAL: f64 = 96.0 / 25.4;
 
 /// Zoom limits, in logical pixels per document unit: far beyond any use, within what f64
 /// keeps exact for a document a kilometre wide.
-const ZOOM_RANGE: (f64, f64) = (1e-9, 1e12);
+const ZOOM_RANGE: ZoomRange = (1e-9, 1e12);
+
+/// The canvas's navigation, through the viewport's actions.
+static NAVIGATION: Actions = Actions {
+    pan: &PAN,
+    zoom_in: &ZOOM_IN,
+    zoom_out: &ZOOM_OUT,
+    pan_left: &PAN_LEFT,
+    pan_right: &PAN_RIGHT,
+    pan_up: &PAN_UP,
+    pan_down: &PAN_DOWN,
+};
 
 /// Colors, metrics and motion of the viewport, from the `component.viewport.*` tokens.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -471,57 +481,6 @@ impl Style {
     }
 }
 
-/// A camera: the document point at the middle of the canvas area, and logical pixels per
-/// document unit.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Camera {
-    center: Point,
-    zoom: f64,
-}
-
-impl Camera {
-    /// The screen point of document `point` with this camera over `area`, held to a few
-    /// million pixels around it: drawing clips it.
-    fn screen(self, area: Rect, point: Point) -> Vec2 {
-        let at = wide(area.center()) + (point - self.center) * self.zoom;
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "clamped to what f32 holds exactly enough for a clipped edge"
-        )]
-        Vec2::new(at.x.clamp(-1e7, 1e7) as f32, at.y.clamp(-1e7, 1e7) as f32)
-    }
-
-    /// The document point under screen point `point`.
-    fn document(self, area: Rect, point: Vec2) -> Point {
-        self.center + (wide(point) - wide(area.center())) * (1.0 / self.zoom)
-    }
-}
-
-/// A camera moving to another, eased.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Motion {
-    from: Camera,
-    to: Camera,
-    /// When it started, on the interface's clock.
-    start: Duration,
-}
-
-/// What holds the canvas while it is dragged: the buttons down and the key held when the drag
-/// started, and the cursor it follows, wrapped in the canvas (ADR 0032): the pan never stops
-/// at an edge.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Grip {
-    cursor: VirtualCursor,
-    buttons: [bool; 3],
-    key: Option<Key>,
-}
-
-const BUTTONS: [PointerButton; 3] = [
-    PointerButton::Primary,
-    PointerButton::Secondary,
-    PointerButton::Middle,
-];
-
 /// What a viewport shows over its canvas, each from the overlays menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(
@@ -564,10 +523,8 @@ pub(crate) struct View {
     framed: bool,
     /// The document it framed: another one is framed anew.
     generation: u64,
-    /// The drag in progress.
-    grip: Option<Grip>,
-    /// An eased move of the camera in progress.
-    motion: Option<Motion>,
+    /// The drag holding the canvas, and the framing moving it.
+    navigation: Navigation,
     /// The header's menus and pickers.
     header: header::Header,
     /// The canvas area of the last frame: the area without its rulers.
@@ -613,8 +570,7 @@ impl Default for View {
             overlays: Overlays::default(),
             framed: false,
             generation: 0,
-            grip: None,
-            motion: None,
+            navigation: Navigation::default(),
             header: header::Header::default(),
             area: Rect::ZERO,
             zone: ZoneTool::default(),
@@ -654,32 +610,21 @@ fn over_canvas<'a>(palette: Rect, pages: &'a Pages, sidebar: &sidebar::SidebarVi
     }
 }
 
-/// `point` in f64.
-fn wide(point: Vec2) -> Vector {
-    Vector::new(f64::from(point.x), f64::from(point.y))
-}
-
 impl View {
     /// The screen point (logical pixels, f64) of document point `point` in a canvas area
     /// `area`.
     fn to_screen(&self, area: Rect, point: Point) -> [f64; 2] {
-        let at = wide(area.center()) + (point - self.camera.center) * self.camera.zoom;
-        [at.x, at.y]
+        self.camera.screen_wide(area, point)
     }
 
     /// The same, in f32, held to a few million pixels around the area: drawing clips it.
     fn to_screen_f32(&self, area: Rect, point: Point) -> Vec2 {
-        let [x, y] = self.to_screen(area, point);
-        #[allow(
-            clippy::cast_possible_truncation,
-            reason = "clamped to what f32 holds exactly enough for a clipped edge"
-        )]
-        Vec2::new(x.clamp(-1e7, 1e7) as f32, y.clamp(-1e7, 1e7) as f32)
+        self.camera.screen(area, point)
     }
 
     /// The document point under screen point `point`.
     fn to_document(&self, area: Rect, point: Vec2) -> Point {
-        self.camera.center + (wide(point) - wide(area.center())) * (1.0 / self.camera.zoom)
+        self.camera.document(area, point)
     }
 
     /// The part of the document the canvas showed in its last frame; `None` before one.
@@ -693,28 +638,7 @@ impl View {
 
     /// Zooms by `factor`, keeping the document point under `anchor` (a screen point) in place.
     fn zoom_at(&mut self, area: Rect, anchor: Vec2, factor: f64) {
-        if !(factor.is_finite() && factor > 0.0) {
-            return;
-        }
-        let held = self.to_document(area, anchor);
-        self.camera.zoom = (self.camera.zoom * factor).clamp(ZOOM_RANGE.0, ZOOM_RANGE.1);
-        self.camera.center = held - (wide(anchor) - wide(area.center())) * (1.0 / self.camera.zoom);
-    }
-
-    /// Moves the view by `delta` logical pixels on screen: the canvas moves the other way.
-    fn pan(&mut self, delta: Vector) {
-        self.camera.center += delta * (1.0 / self.camera.zoom);
-    }
-
-    /// The camera fitting `bounds` (document units) in `area` with a margin.
-    fn fitted(area: Rect, bounds: koebi_geom::Rect) -> Option<Camera> {
-        let fit = (f64::from(area.width()) / bounds.width())
-            .min(f64::from(area.height()) / bounds.height())
-            * 0.9;
-        (fit.is_finite() && fit > 0.0).then(|| Camera {
-            center: bounds.center(),
-            zoom: fit.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1),
-        })
+        self.camera.zoom_at(area, anchor, factor, ZOOM_RANGE);
     }
 
     /// The camera fitting pages of `bounds` in `area` with a margin, and `room` logical pixels
@@ -724,7 +648,7 @@ impl View {
             Vec2::new(area.min.x, (area.min.y + room).min(area.max.y)),
             area.max,
         );
-        let camera = Self::fitted(below, bounds)?;
+        let camera = Camera::fitted(below, bounds, ZOOM_RANGE)?;
         // The pages lie in the middle of the area below the names.
         let shift = Vector::new(0.0, f64::from(room) * 0.5) * (1.0 / camera.zoom);
         Some(Camera {
@@ -735,32 +659,13 @@ impl View {
 
     /// Starts an eased move to `to` at `now`.
     fn move_to(&mut self, to: Camera, now: Duration) {
-        self.motion = Some(Motion {
-            from: self.camera,
-            to,
-            start: now,
-        });
+        self.navigation.move_to(self.camera, to, now);
     }
 
     /// Advances the move in progress to `now`; whether it goes on.
     fn advance(&mut self, now: Duration, duration: Duration, easing: &CubicBezier) -> bool {
-        let Some(motion) = self.motion else {
-            return false;
-        };
-        let elapsed = now.saturating_sub(motion.start);
-        if duration.is_zero() || elapsed >= duration {
-            self.camera = motion.to;
-            self.motion = None;
-            return false;
-        }
-        #[allow(clippy::cast_possible_truncation, reason = "a share from 0 to 1")]
-        let t = (elapsed.as_secs_f64() / duration.as_secs_f64()) as f32;
-        let eased = f64::from(easing.ease(t));
-        // The zoom moves evenly in its logarithm: each step looks the same.
-        let (from, to) = (motion.from.zoom.ln(), motion.to.zoom.ln());
-        self.camera.zoom = (from + (to - from) * eased).exp();
-        self.camera.center = motion.from.center + (motion.to.center - motion.from.center) * eased;
-        true
+        self.navigation
+            .advance(&mut self.camera, now, duration, easing)
     }
 
     /// The canvas area of `rect`: without the rulers shown, `ruler` thick on the top and
@@ -887,7 +792,7 @@ pub(crate) fn show(
     if view.generation != shown.generation {
         view.generation = shown.generation;
         view.framed = false;
-        view.motion = None;
+        view.navigation.stop();
     }
     if !view.framed
         && let Some(camera) = all_pages(shown.pages)
@@ -1139,8 +1044,8 @@ pub(crate) fn show(
             chosen = context::show(ui, id, view, &mut tool, &style, &mut shown);
         }
         // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
-        if let Some(grip) = view.grip {
-            ui.cursor_glyph(CursorGlyph::Move, grip.cursor, area);
+        if let Some(cursor) = view.navigation.grip() {
+            ui.cursor_glyph(CursorGlyph::Move, cursor, area);
         }
         view.zone = tool;
         chosen
@@ -1564,25 +1469,6 @@ fn use_tool(
     }
 }
 
-/// The zoom factor of one trigger of Zoom In (`inward`) or Zoom Out.
-fn zoom_factor(amount: Amount, step: f64, inward: bool) -> f64 {
-    let notches = match amount {
-        // A pinch zooms by its own scale, whichever way.
-        Amount::Scale(scale) => return f64::from(scale),
-        Amount::Once => 1.0,
-        Amount::Notches(notches) => f64::from(notches),
-    };
-    step.powf(if inward { notches } else { -notches })
-}
-
-/// The logical pixels one trigger of a pan moves.
-fn pan_length(amount: Amount, step: f64) -> f64 {
-    match amount {
-        Amount::Notches(notches) => f64::from(notches) * step,
-        Amount::Once | Amount::Scale(_) => step,
-    }
-}
-
 /// The canvas's navigation and view actions. `framed` holds the active page and the bounds of
 /// all pages, in document units: what Reset View and Fit Document show.
 fn handle_input(
@@ -1594,88 +1480,19 @@ fn handle_input(
     framed: (Option<koebi_geom::Rect>, Option<koebi_geom::Rect>),
 ) {
     let (page, all) = framed;
-    let input = ui.input();
-    let pointer = ui.pointer();
-    let now = input.time();
-    // A drag holds the canvas while a button or the key that started it stays down.
-    if let Some(grip) = view.grip {
-        let held = BUTTONS
-            .iter()
-            .zip(grip.buttons)
-            .any(|(button, down)| down && input.is_button_down(*button))
-            || grip
-                .key
-                .is_some_and(|key| input.keys_held().any(|held| held == key));
-        if held {
-            let mut cursor = grip.cursor;
-            let motion = ui.wrap_pointer(&mut cursor, area);
-            view.pan(-wide(motion));
-            view.grip = Some(Grip { cursor, ..grip });
-            ui.hold_pointer();
-        } else {
-            view.grip = None;
-        }
-    }
+    let now = ui.input().time();
     // What the sidebar covers is not the canvas's.
     let covered = view.sidebar.covered();
-    // Two fingers or more on the canvas: it follows their middle and their spread.
-    if ui.input().touch_count() >= 2
-        && let Some(middle) = ui
-            .touch_middle()
-            .filter(|middle| area.contains(*middle) && !covered.contains(*middle))
-    {
-        let moved = ui.touch_moved();
-        let spread = f64::from(ui.input().touch_spread());
-        if moved != Vec2::ZERO || (spread - 1.0).abs() > f64::EPSILON {
-            view.motion = None;
-            view.pan(-wide(moved));
-            view.zoom_at(area, middle, spread);
-        }
-    }
-    // During another action, or over the sidebar, these gestures are not the canvas's.
-    let Some(point) = pointer
-        .filter(|point| ui.pointer_is_free() && area.contains(*point) && !covered.contains(*point))
+    let steps = Steps {
+        zoom: style.zoom_step,
+        pan: style.pan_step,
+        range: ZOOM_RANGE,
+    };
+    let canvas = (area, |point| covered.contains(point));
+    let Some(point) = (view.navigation).navigate(ui, &mut view.camera, canvas, &NAVIGATION, steps)
     else {
         return;
     };
-    if view.grip.is_none() && ui.triggered(&PAN) {
-        view.motion = None;
-        let buttons = BUTTONS.map(|button| input.is_button_down(button));
-        view.grip = Some(Grip {
-            cursor: VirtualCursor::new(point),
-            buttons,
-            // A key starts the drag only when no button is down.
-            key: if buttons.contains(&true) {
-                None
-            } else {
-                input.keys_held().last()
-            },
-        });
-        ui.hold_pointer();
-    }
-    for (action, inward) in [(&ZOOM_IN, true), (&ZOOM_OUT, false)] {
-        for amount in ui.amounts(action) {
-            view.motion = None;
-            // From a key, on the middle of the view; from the wheel or a pinch, the pointer.
-            let anchor = if amount == Amount::Once {
-                area.center()
-            } else {
-                point
-            };
-            view.zoom_at(area, anchor, zoom_factor(amount, style.zoom_step, inward));
-        }
-    }
-    for (action, direction) in [
-        (&PAN_LEFT, Vector::new(-1.0, 0.0)),
-        (&PAN_RIGHT, Vector::new(1.0, 0.0)),
-        (&PAN_UP, Vector::new(0.0, -1.0)),
-        (&PAN_DOWN, Vector::new(0.0, 1.0)),
-    ] {
-        for amount in ui.amounts(action) {
-            view.motion = None;
-            view.pan(direction * pan_length(amount, style.pan_step));
-        }
-    }
     if !rect.contains(point) {
         return;
     }
@@ -1695,7 +1512,7 @@ fn handle_input(
         view.move_to(camera, now);
     }
     if ui.triggered(&ACTUAL_SIZE) {
-        view.motion = None;
+        view.navigation.stop();
         view.zoom_at(area, area.center(), ACTUAL / view.camera.zoom);
     }
     if ui.triggered(&TOGGLE_RULERS) {
