@@ -21,6 +21,7 @@ pub(crate) mod info;
 mod inputs;
 pub(crate) mod lengths;
 mod mark_shapes;
+pub(crate) mod navigation;
 mod node_names;
 pub(crate) mod objects;
 pub(crate) mod outliner;

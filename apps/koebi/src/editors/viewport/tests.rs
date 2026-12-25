@@ -86,67 +86,6 @@ fn screen_and_document_round_trip_at_every_zoom() {
 }
 
 #[test]
-fn zooming_keeps_the_point_under_the_pointer() {
-    let mut view = View::default();
-    let anchor = Vec2::new(150.0, 80.0);
-    let before = view.to_document(area(), anchor);
-    view.zoom_at(area(), anchor, 2.0);
-    assert_near(view.camera.zoom, 2.0 * ACTUAL, 1e-12);
-    assert!((view.to_document(area(), anchor) - before).length() < 1e-9);
-    // Deep in, the point stays as exactly.
-    for _ in 0..200 {
-        view.zoom_at(area(), anchor, 1.15);
-    }
-    assert!((view.to_document(area(), anchor) - before).length() < 1e-9);
-    // The zoom stays within its limits, and factors that are not one do nothing.
-    view.zoom_at(area(), anchor, 1e40);
-    assert_near(view.camera.zoom, ZOOM_RANGE.1, 1.0);
-    view.zoom_at(area(), anchor, f64::NAN);
-    view.zoom_at(area(), anchor, -1.0);
-    assert_near(view.camera.zoom, ZOOM_RANGE.1, 1.0);
-}
-
-#[test]
-fn fitting_frames_the_page_in_the_area() {
-    let fitted = View::fitted(area(), page()).expect("a camera");
-    let view = View {
-        camera: fitted,
-        ..View::default()
-    };
-    assert_eq!(fitted.center, page().center());
-    let (min, max) = (
-        view.to_screen(area(), page().min),
-        view.to_screen(area(), page().max),
-    );
-    assert_near(max[0] - min[0], 360.0, 1e-9);
-    assert!(max[1] - min[1] <= f64::from(area().height()));
-    let empty = koebi_geom::Rect::new(Point::ORIGIN, Point::ORIGIN);
-    assert_eq!(View::fitted(area(), empty), None);
-}
-
-#[test]
-fn a_framing_move_eases_to_its_camera() {
-    let mut view = View::default();
-    let to = Camera {
-        center: Point::new(100.0, 50.0),
-        zoom: 4.0,
-    };
-    let easing = CubicBezier {
-        x1: 0.4,
-        y1: 0.0,
-        x2: 0.2,
-        y2: 1.0,
-    };
-    let second = Duration::from_secs(1);
-    view.move_to(to, Duration::ZERO);
-    assert!(view.advance(Duration::from_millis(500), second, &easing));
-    assert!(view.camera.zoom > ACTUAL.min(4.0) && view.camera.zoom < ACTUAL.max(4.0));
-    assert!(!view.advance(second, second, &easing));
-    assert_eq!(view.camera, to);
-    assert_eq!(view.motion, None);
-}
-
-#[test]
 fn the_canvas_image_fills_whole_physical_pixels() {
     let view = camera(Point::new(10.0, 20.0), 2.0);
     let area = Rect::from_origin_size(Vec2::new(10.3, 20.6), Vec2::new(100.2, 50.1));
@@ -470,7 +409,7 @@ impl Harness {
     /// Draws frames until the camera's move ends.
     fn settle(&mut self) {
         for _ in 0..200 {
-            if self.view.motion.is_none() {
+            if !self.view.navigation.is_moving() {
                 return;
             }
             let next = self.input.time() + Duration::from_millis(16);
@@ -609,7 +548,7 @@ fn the_middle_button_drags_the_canvas_until_it_is_released() {
     harness.move_to(Vec2::new(200.0, 100.0));
     harness.frame();
     assert_eq!(harness.view.camera, camera);
-    assert_eq!(harness.view.grip, None);
+    assert_eq!(harness.view.navigation.grip(), None);
 }
 
 #[test]
@@ -641,7 +580,7 @@ fn a_pan_carried_past_the_edge_keeps_going_and_ends_with_one_warp() {
     harness.button(MouseButton::Middle, false);
     harness.frame();
     assert_eq!(harness.state.pointer_lock(), None);
-    assert_eq!(harness.view.grip, None);
+    assert_eq!(harness.view.navigation.grip(), None);
 }
 
 #[test]
@@ -686,7 +625,7 @@ fn framing_moves_the_camera_in_an_eased_motion() {
     harness.hold(Modifiers::LEFT_SHIFT);
     harness.press(Key::C);
     harness.frame();
-    assert!(harness.view.motion.is_some());
+    assert!(harness.view.navigation.is_moving());
     harness.settle();
     assert_eq!(harness.view.camera, fitted);
     // Ctrl (Command) and the keypad's 0: Reset View, the page centered at its real size.
