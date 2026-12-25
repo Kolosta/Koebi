@@ -406,3 +406,112 @@ fn what_takes_an_object_s_placement_takes_its_linked_copy_s_or_its_single_copy_s
     ops::set_location(&mut doc, instance, Vector::new(-7.0, 3.0)).expect("moved");
     assert_eq!(local(&doc, other).location, Vector::new(-7.0, 3.0));
 }
+
+#[test]
+fn an_instance_shows_another_source_copying_what_it_copied_in_one_step() {
+    let Scene {
+        mut doc,
+        stack,
+        square,
+        instance,
+    } = scene();
+    let circle =
+        ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(5.0, 5.0))).expect("a circle");
+    let there = Transform {
+        location: Vector::new(-20.0, 15.0),
+        ..Transform::IDENTITY
+    };
+    ops::set_transform(&mut doc, circle, there).expect("placed");
+    let location = Copies {
+        location: true,
+        ..Copies::default()
+    };
+    ops::set_copies(&mut doc, instance, location).expect("copies its location");
+    let steps = doc.undo_labels().count();
+    ops::set_source(&mut doc, instance, circle).expect("shows the circle");
+    assert_eq!(ops::source_of(&doc, instance), Some(circle));
+    // It still copies the location, now the circle's.
+    assert_eq!(ops::copies(&doc, instance), location);
+    assert_eq!(local(&doc, instance).location, there.location);
+    assert_drawn_at_its_world(&doc, instance, circle);
+    assert_eq!(doc.undo_labels().count(), steps + 1, "one step");
+    assert_eq!(doc.undo_labels().last(), Some("Set Source"));
+    // The same source again changes nothing.
+    ops::set_source(&mut doc, instance, circle).expect("nothing to do");
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    doc.undo();
+    assert_eq!(ops::source_of(&doc, instance), Some(square));
+    assert_eq!(ops::copies(&doc, instance), location);
+    assert_eq!(local(&doc, instance).location, local(&doc, square).location);
+}
+
+#[test]
+fn a_source_drawing_from_the_instance_is_refused() {
+    let Scene {
+        mut doc,
+        stack,
+        square,
+        instance,
+    } = scene();
+    let masked =
+        ops::add_shape(&mut doc, stack, Shape::Ellipse(Vector::new(5.0, 5.0))).expect("a circle");
+    // The circle draws through the instance's coverage: it draws from the instance.
+    ops::use_as_mask(&mut doc, &[instance], masked).expect("masks the circle");
+    assert_eq!(ops::sources(&doc, instance), [square]);
+    let steps = doc.undo_labels().count();
+    assert_eq!(
+        ops::set_source(&mut doc, instance, masked),
+        Err(OpError::Cycle)
+    );
+    assert_eq!(ops::source_of(&doc, instance), Some(square));
+    assert_eq!(doc.undo_labels().count(), steps, "nothing changed");
+    // Only a path object shows in an instance: neither itself nor another instance.
+    assert_eq!(
+        ops::set_source(&mut doc, instance, instance),
+        Err(OpError::WrongKind(instance))
+    );
+}
+
+#[test]
+fn a_source_whose_copied_part_comes_from_the_instance_is_refused() {
+    let Scene {
+        mut doc,
+        stack,
+        square,
+        instance,
+    } = scene();
+    let follower =
+        ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(4.0, 4.0))).expect("a square");
+    // The follower takes the instance's location: copying the follower's would loop.
+    let location = i::KIND.pass_through_of(i::LOCATION.index()).unwrap();
+    doc.link(
+        SocketRef::new(instance, location),
+        SocketRef::new(follower, o::LOCATION.index()),
+    )
+    .expect("linked");
+    // Copying nothing, the instance may show it.
+    assert_eq!(ops::sources(&doc, instance), [square, follower]);
+    let copied = Copies {
+        location: true,
+        ..Copies::default()
+    };
+    ops::set_copies(&mut doc, instance, copied).expect("copies its location");
+    assert_eq!(ops::sources(&doc, instance), [square]);
+    let steps = doc.undo_labels().count();
+    assert_eq!(
+        ops::set_source(&mut doc, instance, follower),
+        Err(OpError::Cycle)
+    );
+    assert_eq!(ops::source_of(&doc, instance), Some(square));
+    assert_eq!(ops::copies(&doc, instance), copied);
+    assert_eq!(doc.undo_labels().count(), steps, "nothing changed");
+    // Its rotation copied instead, the follower may stand.
+    let rotation = Copies {
+        rotation: true,
+        ..Copies::default()
+    };
+    ops::set_copies(&mut doc, instance, rotation).expect("copies its rotation");
+    assert_eq!(ops::sources(&doc, instance), [square, follower]);
+    ops::set_source(&mut doc, instance, follower).expect("shows the follower");
+    assert_eq!(ops::copies(&doc, instance), rotation);
+}

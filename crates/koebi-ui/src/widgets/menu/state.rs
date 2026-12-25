@@ -6,6 +6,7 @@ use core::time::Duration;
 use koebi_core::{Rect, Space, Vec2};
 
 use super::MenuItem;
+use super::search::Search;
 use crate::widgets::parts::{Placed, Placement};
 
 /// The deepest a menu nests: the root and seven levels of submenus.
@@ -98,6 +99,8 @@ pub struct MenuState {
     pub(super) armed: bool,
     /// The item of the root last chosen, kept while the menu is closed.
     pub(super) last_choice: Option<usize>,
+    /// The text of its search field, when it searches ([`Ui::search_menu`](crate::Ui::search_menu)).
+    pub(super) search: Search,
 }
 
 impl MenuState {
@@ -121,6 +124,7 @@ impl MenuState {
             placed: None,
             armed: false,
             last_choice: None,
+            search: Search::new(),
         }
     }
 
@@ -160,11 +164,15 @@ impl MenuState {
         }
     }
 
-    /// Closes the menu and its submenus. It remembers its last choice.
+    /// Closes the menu and its submenus. It remembers its last choice, and forgets what its
+    /// search field holds.
     pub fn close(&mut self) {
         let last_choice = self.last_choice;
+        let mut search = core::mem::take(&mut self.search);
+        search.clear();
         *self = Self::new();
         self.last_choice = last_choice;
+        self.search = search;
     }
 
     /// Closes the menu after `choice`, and remembers it.

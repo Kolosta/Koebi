@@ -19,7 +19,7 @@ use koebi_doc::{Document, NodeId, NodeKind, ops};
 use koebi_i18n::{n_, nc_};
 use koebi_icons::IconId;
 
-use super::picker::{self, Picked};
+use super::super::picker::{self, Picked};
 use crate::editors::inputs::{self, Field};
 
 /// Mitered joins: an offset's miter limit shows for them.

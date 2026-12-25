@@ -36,6 +36,8 @@ fn an_along_path_follows_its_object_s_path_and_copies_another_s_own_layer() {
     assert_eq!(drawn(&doc, object), alone);
     assert_eq!(ops::copied_by(&doc, copies), None);
     assert_eq!(ops::customization(&doc, object), []);
+    // The motif may be copied, not the object whose layer the copies make.
+    assert_eq!(ops::contents(&doc, copies), [content]);
     // Five copies of the motif's own layer, from one end to the other: not where it lies.
     ops::set_copied(&mut doc, copies, Some(content)).expect("copied");
     assert_eq!(doc.undo_labels().last(), Some("Set Content"));

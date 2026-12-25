@@ -1,9 +1,10 @@
 //! The Instance panel of a Properties editor's Object tab ([`super`]): the object an instance
 //! shows, its source, and the parts of its placement it copies of the source's.
 //!
-//! - **The source** shows by its kind's icon and its name. A click selects it alone, as the
-//!   Outliner's *Select Original* does. Picking another one comes with the object pickers
-//!   (#380, part 6).
+//! - **The source** shows by its kind's icon and its name in a dropdown listing the path
+//!   objects it may show instead, searched by name, or takes the other path object selected
+//!   last ([`super::picker`], [`ops::set_source`]); what the instance copied of its source's
+//!   placement, it copies of the new one's.
 //! - **Copy Location, Copy Rotation and Copy Scale** link the instance's part from the source's,
 //!   as it resolves ([`ops::set_copies`]): the Transform panel then shows the part driven, and
 //!   the viewports' transforms hold it. Unchecked, the part keeps the value it took, and the
@@ -17,15 +18,16 @@ use koebi_core::Rect;
 use koebi_doc::NodeId;
 use koebi_doc::ops::{self, Copies};
 use koebi_i18n::{n_, tr};
-use koebi_ui::{Align, Button, Checkbox, Ui, WidgetId};
+use koebi_ui::{Button, Checkbox, Ui, WidgetId};
 
-use super::{group, kind_of};
+use super::group;
+use super::picker::{self, PickerState};
 use crate::editors::fields::Edits;
 use crate::editors::placement::Editing;
 
 /// The ids of the Instance panel's parts, under its own.
 pub(super) mod ids {
-    /// The source's button.
+    /// The source's row.
     pub(in super::super) const SOURCE: u64 = 0;
     /// *Copy Location*.
     pub(in super::super) const LOCATION: u64 = 1;
@@ -54,45 +56,30 @@ fn part_of(copies: &mut Copies, part: u64) -> &mut bool {
 }
 
 /// The content of the Instance panel in `rect` for the instance `object`, editing it through
-/// `editing`: its height. Nothing shows for an instance showing no object.
+/// `editing`, its source's menu kept in `source` and shown inside `window`: its height.
+/// Nothing shows for an instance showing no object.
 pub(super) fn instance(
     ui: &mut Ui<'_>,
-    (id, rect): (WidgetId, Rect),
+    (id, rect, window): (WidgetId, Rect, Rect),
     editing: &mut Editing<'_>,
+    source: &mut PickerState,
     object: NodeId,
 ) -> f32 {
     let mut rows = group(ui, rect);
     let document = editing.session.document();
-    let Some(source) = ops::source_of(document, object) else {
+    if ops::source_of(document, object).is_none() {
         return rows.height();
-    };
+    }
     let copies = ops::copies(document, object);
     let single = ops::can_make_single(document, object);
     let idle = editing.session.owner().is_none();
     // The source.
-    let (icon, _) = kind_of(editing.session, source);
-    let named = (document.graph().node(source)).map_or("", |node| node.name.as_str());
-    let at = rows.row(ui, tr("Source"));
-    let selects = Button::new(id.with(ids::SOURCE))
-        .label(named)
-        .leading_icon(icon)
-        .align(Align::Start)
-        .enabled(idle)
-        .show(ui, at)
-        .clicked;
-    ui.tooltip(
-        id.with(ids::SOURCE),
-        tr("Selects the object the instance shows"),
-        at,
-    );
-    if selects {
-        // As the Outliner's Select Original: the active page stays.
-        let mut selection = editing.session.selection().clone();
-        selection.clear();
-        selection.select(source);
-        if let Err(error) = editing.session.select(editing.owner, selection) {
-            koebi_core::warn!("the Properties editor could not select the source: {error:?}");
-        }
+    let row = (id.with(ids::SOURCE), &mut rows, window);
+    let read = (object, object, &picker::SOURCE);
+    if let Some(picker::Pick::Object(chosen)) = picker::row(ui, row, editing, read, source) {
+        Edits::once(editing.session, picker::SOURCE.step, |document| {
+            (picker::SOURCE.set)(document, object, Some(chosen))
+        });
     }
     // What it copies, across the panel.
     rows.start_group();

@@ -36,6 +36,7 @@ mod instance;
 mod modifiers;
 mod object;
 mod paint;
+mod picker;
 mod settings;
 mod tabs;
 
@@ -229,6 +230,8 @@ pub(crate) struct View {
     blend: MenuState,
     /// The Document tab's menus: the unit system's and the print technique's.
     setup: [MenuState; 2],
+    /// The Instance panel's source.
+    source: picker::PickerState,
     edits: Edits,
     name: Name,
 }
@@ -246,6 +249,7 @@ impl Default for View {
             spline: MenuState::new(),
             blend: MenuState::new(),
             setup: [MenuState::new(), MenuState::new()],
+            source: picker::PickerState::default(),
             edits: Edits::default(),
             name: Name::default(),
         };
@@ -426,6 +430,7 @@ pub(crate) fn show(
         spline,
         blend,
         setup: [unit_menu, print_menu],
+        source,
         edits,
         name,
         ..
@@ -504,8 +509,8 @@ pub(crate) fn show(
                             ui,
                             CollapsiblePanel::new(id.with(ids::INSTANCE), instance, tr("Instance")),
                             |ui, rect| {
-                                let at = (id.with(ids::INSTANCE), rect);
-                                instance::instance(ui, at, &mut editing, active.0)
+                                let at = (id.with(ids::INSTANCE), rect, window);
+                                instance::instance(ui, at, &mut editing, source, active.0)
                             },
                         );
                     }

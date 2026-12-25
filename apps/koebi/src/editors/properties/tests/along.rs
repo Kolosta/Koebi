@@ -117,10 +117,10 @@ fn an_along_path_shows_the_fields_of_its_distribution_and_side_each_change_one_s
 }
 
 #[test]
-fn the_content_row_takes_the_selected_path_object_selects_it_and_clears_it() {
+fn the_content_row_takes_the_selected_path_object_or_one_listed_and_clears_it() {
     let (mut harness, square, circle, added) = modified(&[along_path::KIND], 600.0);
     let copies = added[0];
-    // Nothing else selected: nothing to take, nothing to clear or select.
+    // Nothing else selected: nothing to take, nothing to clear.
     let steps = harness.steps();
     harness.click(picked(copies, 1));
     harness.click(picked(copies, 2));
@@ -141,11 +141,10 @@ fn the_content_row_takes_the_selected_path_object_selects_it_and_clears_it() {
     harness.click(picked(copies, 2));
     assert_eq!(ops::copied_by(harness.document(), copies), None);
     assert_eq!(harness.steps(), steps + 2);
-    // Its name selects it alone.
-    harness.click(picked(copies, 1));
-    harness.click(picked(copies, 0));
-    assert_eq!(harness.session.selection().objects(), [circle]);
-    assert_eq!(harness.session.selection().active(), Some(circle));
+    // Its list, searched by name.
+    harness.pick(picked(copies, 0), "circle");
+    assert_eq!(ops::copied_by(harness.document(), copies), Some(circle));
+    assert_eq!(harness.last_step(), Some("Set Content"));
 }
 
 #[test]

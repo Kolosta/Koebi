@@ -58,6 +58,7 @@ for documentation and previews (Settings > Customisation, by component).
 | Capture field | `CaptureField::new(id, &mut state, shortcut)` + `.capture(Capture::Keyboard)`, then `.show(ui, rect)` records a shortcut: the modifiers held show as they come and go, the first other key, mouse button (any of them, `Input::mouse_buttons_pressed`) or wheel turn ends it with the modifiers held then; it takes the keyboard meanwhile (`CAPTURE`), and only Escape cancels (Delete and the right button are shortcuts too). It looks like a field, active while recording | `component.capture-field.*` |
 | Preview | `Ui::preview(&styles, &mut state, add)` draws real components in other styles, inert | the styles given |
 | Menu | `Ui::menu(id, &mut state, &items, bounds)` returns the chosen item (`MenuChoice`) | `component.menu.*`, `component.separator.*` |
+| Search menu | `Ui::search_menu(id, &mut state, &items, bounds, placeholder)`: a menu headed by a search field, `items` only those `MenuState::finds` | `component.menu.*`, `component.text-field.*` |
 | Popup | `Ui::popup(id, &mut state, size, bounds, add)` draws custom content | `component.menu.*` |
 | Pie menu | `Ui::pie(id, &mut state, &items, bounds)` returns the index of the item chosen | `component.pie.*`, then the menu's |
 | Dropdown | `Dropdown::new(id, &mut state, &items)` + options, then `.show(ui, rect, bounds)` | `component.dropdown.*`, then the menu's |
@@ -499,6 +500,17 @@ One component draws every list of the application (outliner, layers, color usage
   a still pointer.
 - **Long menus** stop at `menu.max-height` (or the window), scroll with the wheel
   (`menu.wheel-step`) and follow the keyboard's highlight.
+- **Searching** (`Ui::search_menu`): a text field with a search icon heads the root, the menu's
+  vertical padding above it and its items' margins beside it, typed into as soon as the menu
+  opens. The caller lists only the items whose label holds the text (`MenuState::finds`,
+  letters compared without their case, allocating nothing; `MenuState::search` gives the
+  text). Opening highlights the item marked `.selected(true)`, or the first that can be
+  chosen; each change of the text highlights the first one found, scrolls back to the top and
+  closes the submenus. Up and Down (`menu.next`, `menu.previous`) move the highlight while the
+  text edits, Enter (`text.confirm`) chooses it, Escape (`text.cancel`) closes the menu, and
+  Space types a space. While it lists fewer items the root keeps the size it opened with, so
+  that it neither shrinks nor flips; the pointer wandering away closes nothing. A search that
+  finds nothing shows a dimmed row saying so.
 - **Menu buttons**: `Button::menu(&mut state, placement)` opens the menu beside the button,
   shows the button selected while it is open and squares the corners where they meet, also
   inside a `ButtonGroup` (buttons fused around a menu button); `.dropdown_look()` draws such a

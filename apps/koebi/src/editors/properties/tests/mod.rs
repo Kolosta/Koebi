@@ -16,8 +16,8 @@ use koebi_geom::{Transform, Vector};
 use koebi_render::Scene;
 use koebi_text::Fonts;
 use koebi_ui::{
-    BarLayout, Input, ListItem, MENU_CHOOSE, MENU_NEXT, Styles, TEXT_CANCEL, TEXT_CONFIRM, Ui,
-    UiState, WidgetId,
+    BarLayout, Input, ListItem, MENU_CHOOSE, MENU_CLOSE, MENU_NEXT, Styles, TEXT_CANCEL,
+    TEXT_CONFIRM, Ui, UiState, WidgetId,
 };
 use koebi_workspace::EditorId;
 
@@ -160,6 +160,18 @@ impl Harness {
     fn type_in(&mut self, id: WidgetId, text: &str) {
         self.click(id);
         self.input.typed(text);
+        self.frame();
+        self.input.trigger(&TEXT_CONFIRM);
+        self.frame();
+        self.frame();
+    }
+
+    /// Opens the dropdown `dropdown` of an object's row, types `search` and chooses with Enter
+    /// what it finds first.
+    fn pick(&mut self, dropdown: WidgetId, search: &str) {
+        self.click(dropdown);
+        self.input.typed(search);
+        self.frame();
         self.frame();
         self.input.trigger(&TEXT_CONFIRM);
         self.frame();

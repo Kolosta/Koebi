@@ -25,7 +25,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, which a click selects, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -235,9 +235,10 @@ menus. With no active object, it says so, but in the Document tab.
   mode, on the subpaths of the selected points in Edit mode, and shows the active point's
   subpath (else the first): a toggle they disagree on shows mixed, and a click sets it on all.
   The selection follows the points as Edit mode's edits keep it.
-- **Instance**, for an instance, shows its source by its kind's icon and its name (a click
-  selects it alone, as the Outliner's *Select Original* does), then *Copy Location*, *Copy
-  Rotation* and *Copy Scale*: each links the instance's part from the source's, as it resolves
+- **Instance**, for an instance, shows its source in an object's row (see *Objects a node
+  reads* below), what it copied of the former source's placement then copied of the new one's,
+  then *Copy Location*, *Copy Rotation* and *Copy Scale*: each links the instance's part from
+  the source's, as it resolves
   (the objects' location, rotation and scale pass through), so that Transform shows it driven.
   Unchecked, the part keeps the value it took and the instance stays where it lies. *Make
   Single* makes it an object of its own, as the Outliner's menu does; what it copied keeps the
@@ -286,14 +287,13 @@ menus. With no active object, it says so, but in the Document tab.
   folds ([`ReorderState::grip_among`](../../crates/koebi-ui/src/widgets/reorder.rs)), and moves
   it where it lands. A modifier alone of its sort, and a stack holding a modifier something
   else reads too, keep their order: their grips are disabled. A Transform shows its location, rotation and scale (a skew it holds kept); a
-  Boolean its operand (its name selects it; the other path object selected last takes its
-  place; the cross clears it), its operation and fill rule; an Offset its distance (below zero
+  Boolean its operand (an object's row, below), its operation and fill rule; an Offset its distance (below zero
   it shrinks), its joins and, for mitered ones, their limit; an Array its layout and count, then by a step its
   transform, on a line its spacing (shares of the object's size, an offset or an endpoint) and
   how much more each copy turns and scales, round a circle its radius, its spread (the full
   circle, an arc and its sweep, or an angle apart) and whether the copies face out; an Along
-  Path its content (picked as a Boolean's operand: another path object, which it copies as an
-  instance shows it), how its groups spread (a count, a spacing, a gap, a density, or one on
+  Path its content (an object's row: another path object, which it copies as an instance shows
+  it), how its groups spread (a count, a spacing, a gap, a density, or one on
   each point), whether each copy turns with the path, its rotation and scale, its side and, off
   the path, its offset, its groups' copies and their spacing, the phase and the trims, then the
   copies' blend mode and opacity. Folds are kept by modifier while
@@ -311,6 +311,17 @@ menus. With no active object, it says so, but in the Document tab.
   ([`lengths.rs`](../../apps/koebi/src/editors/lengths.rs)). A value typed with another unit
   (`10mm` in a document in inches) is converted, to the nanometre; a field not edited keeps
   its length exactly.
+- **Objects a node reads** (a Boolean's operand, an Along Path's content, an instance's
+  source) show in a row ([`picker.rs`](../../apps/koebi/src/editors/properties/picker.rs)): the
+  object by its kind's icon and its name in a dropdown whose menu lists, by name whatever their
+  case, the path objects that may take its place: those whose link there would close no loop,
+  socket by socket, so that a child placed by the modified object may still be its operand
+  ([`ops::operands`, `ops::contents`, `ops::sources`](../../crates/koebi-doc/src/ops/pickable.rs);
+  an instance's source must also let it copy what it copies of its placement). The menu
+  searches as the person types ([`Ui::search_menu`](../../crates/koebi-ui/src/widgets/menu/search.rs):
+  Up and Down move, Enter chooses, Escape closes); a button takes the other path object
+  selected last when it may stand there; a cross clears it where nothing may stand for it.
+  Each choice is one undo step.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
 value is one undo step, a drag a gesture of the editor kept as one step, which every viewport

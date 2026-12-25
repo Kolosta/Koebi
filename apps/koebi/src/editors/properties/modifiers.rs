@@ -17,9 +17,9 @@
 //! - **Transform** moves, turns and scales the geometry: its location, rotation and scale (a
 //!   skew it holds kept).
 //! - **Boolean** combines it with another path object's geometry, where that one lies. Its
-//!   operand shows by its kind's icon and its name, a click selecting it; it is taken from the
-//!   selection (the other path object selected last) or cleared ([`picker`]). Then its
-//!   operation and the fill rule both regions are read with.
+//!   operand is picked from a list searched by name, taken from the selection (the other path
+//!   object selected last) or cleared ([`picker`]). Then its operation and the fill rule both
+//!   regions are read with.
 //! - **Offset** grows the region by its distance, or shrinks it below zero, its corners joined
 //!   as chosen; the miter limit shows for mitered joins.
 //! - **Array** copies what the object draws, its fills and strokes with its shaped geometry, in
@@ -37,10 +37,8 @@
 //!   workspace: a new modifier opens.
 
 mod kinds;
-mod picker;
 
 use kinds::KINDS;
-use picker::Picking;
 
 use koebi_core::input::CursorShape;
 use koebi_core::{Color, Rect, Vec2};
@@ -53,6 +51,7 @@ use koebi_ui::{
     Reorder, ReorderState, Response, Ui, WidgetId,
 };
 
+use super::picker::{self, PickerState};
 use super::{Stack, UNBOUNDED, group};
 use crate::editors::fields::Edits;
 use crate::editors::inputs;
@@ -104,12 +103,14 @@ impl Style {
     }
 }
 
-/// What a Properties editor keeps of a modifier's panel: its fold and its fields' menus.
+/// What a Properties editor keeps of a modifier's panel: its fold, its fields' menus and the
+/// menu of the object it reads.
 #[derive(Clone, Debug)]
 struct ModifierView {
     node: NodeId,
     panel: CollapsiblePanelState,
     fields: inputs::States,
+    picker: PickerState,
 }
 
 impl ModifierView {
@@ -119,6 +120,7 @@ impl ModifierView {
             node,
             panel: CollapsiblePanelState::new(true),
             fields: inputs::States::default(),
+            picker: PickerState::default(),
         }
     }
 }
@@ -152,8 +154,6 @@ enum Asked {
     Move(NodeId, usize),
     /// Sets the object a modifier reads, or clears it.
     Pick(NodeId, Option<NodeId>),
-    /// Selects this object alone.
-    Select(NodeId),
 }
 
 /// What a Properties editor keeps of its Modifiers tab between frames: Add Modifier's menu,
@@ -201,6 +201,14 @@ struct Frame {
 }
 
 impl Modifiers {
+    /// The objects the menu of `modifier`'s object row lists this frame, while open.
+    #[cfg(test)]
+    pub(super) fn found(&self, modifier: NodeId) -> Vec<NodeId> {
+        (self.views.iter())
+            .find(|view| view.node == modifier)
+            .map_or_else(Vec::new, |view| view.picker.found())
+    }
+
     /// Shows the tab down `stack` for path object `object`, under `id`, editing it through
     /// `editing`; its menus open inside `window`.
     pub(super) fn show(
@@ -339,7 +347,12 @@ impl Frame {
             Vec2::new(self.right, top + UNBOUNDED),
         );
         let (window, object, asked) = (self.window, self.object, &mut self.asked);
-        let ModifierView { panel, fields, .. } = view;
+        let ModifierView {
+            panel,
+            fields,
+            picker,
+            ..
+        } = view;
         let shown = CollapsiblePanel::new(key, panel, tr(kind.name))
             .icon(kind.icon)
             .trailing(3.0 * side + 2.0 * gap)
@@ -350,11 +363,10 @@ impl Frame {
                     let label = PropertyGroup::label_width(ui, &[tr(picked.label)]);
                     let widest = inputs::widest_label(ui, kind.node, kind.fields).max(label);
                     rows = rows.fit_label(widest);
-                    let row = (key.with(part::PICKED), &mut rows);
-                    match picker::row(ui, row, editing, (object, node, picked)) {
-                        Some(Picking::Select(picked)) => *asked = Some(Asked::Select(picked)),
-                        Some(Picking::Set(picked)) => *asked = Some(Asked::Pick(node, picked)),
-                        None => {}
+                    let row = (key.with(part::PICKED), &mut rows, window);
+                    let read = (object, node, picked);
+                    if let Some(chosen) = picker::row(ui, row, editing, read, picker) {
+                        *asked = Some(Asked::Pick(node, chosen.object()));
                     }
                 }
                 let place = inputs::Place {
@@ -484,17 +496,6 @@ fn run(editing: &mut Editing<'_>, object: NodeId, asked: Asked) {
                 Edits::once(session, how.step, |document| {
                     (how.set)(document, modifier, picked)
                 });
-            }
-        }
-        Asked::Select(picked) => {
-            // As the Instance panel's source: the active page stays.
-            let mut selection = session.selection().clone();
-            selection.clear();
-            selection.select(picked);
-            if let Err(error) = session.select(editing.owner, selection) {
-                koebi_core::warn!(
-                    "the Properties editor could not select what a modifier reads: {error:?}"
-                );
             }
         }
     }

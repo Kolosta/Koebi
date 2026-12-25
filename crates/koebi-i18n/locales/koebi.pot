@@ -783,6 +783,7 @@ msgid "Collections"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr ""
@@ -1369,14 +1370,6 @@ msgid "Copy Scale"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/instance.rs
-msgid "Source"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/instance.rs
-msgid "Selects the object the instance shows"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/instance.rs
 msgid ""
 "Makes the instance an object of its own, drawing its own copy "
 "of its source"
@@ -1558,51 +1551,6 @@ msgstr ""
 msgid "Along Path"
 msgstr ""
 
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Operand"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Set Operand"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Selects the object the geometry is combined with"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Combines the geometry with the other path object selected"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Combines the geometry with nothing: it passes unchanged"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Content"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Set Content"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Selects the object copied along the path"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Copies the other path object selected along the path"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgid "Copies nothing: what the object draws passes unchanged"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/picker.rs
-msgctxt "object"
-msgid "None"
-msgstr ""
-
 #: apps/koebi/src/editors/properties/modifiers.rs
 msgid "Add Modifier"
 msgstr ""
@@ -1700,6 +1648,67 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/paint.rs
 msgid "Remove Fill"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Operand"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Set Operand"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "The object the geometry is combined with"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Combines the geometry with the other path object selected"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Combines the geometry with nothing: it passes unchanged"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Content"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Set Content"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "The object copied along the path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Copies the other path object selected along the path"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Copies nothing: what the object draws passes unchanged"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Source"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Set Source"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "The object the instance shows"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Shows the other path object selected"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgctxt "object"
+msgid "None"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/settings.rs
@@ -6307,6 +6316,10 @@ msgstr ""
 #: crates/koebi-ui/src/widgets/key_caps.rs
 msgctxt "key"
 msgid "Mouse {number}"
+msgstr ""
+
+#: crates/koebi-ui/src/widgets/menu/mod.rs
+msgid "Nothing found"
 msgstr ""
 
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
