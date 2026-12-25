@@ -10,6 +10,7 @@
 use koebi_core::{Rect, Vec2};
 use koebi_design::Resolve;
 use koebi_design::kind;
+use koebi_i18n::trc;
 use koebi_tokens::component;
 
 use crate::id::WidgetId;
@@ -131,6 +132,10 @@ pub struct Dropdown<'a> {
     id: WidgetId,
     button: Button<'a>,
     items: &'a [MenuItem<'a>],
+    /// The current choice's label, which a mixed dropdown keeps without showing it.
+    label: Option<&'a str>,
+    /// Whether it shows "Mixed" in place of the label.
+    is_mixed: bool,
 }
 
 impl<'a> Dropdown<'a> {
@@ -145,6 +150,8 @@ impl<'a> Dropdown<'a> {
                 .trailing_at_end(true)
                 .menu(state, Placement::BELOW),
             items,
+            label: None,
+            is_mixed: false,
         }
     }
 
@@ -156,8 +163,29 @@ impl<'a> Dropdown<'a> {
 
     /// Shows `label`: the current choice.
     #[must_use]
-    pub fn label(self, label: &'a str) -> Self {
+    pub fn label(mut self, label: &'a str) -> Self {
+        self.label = Some(label);
+        if self.is_mixed {
+            return self;
+        }
         self.with(|button| button.label(label))
+    }
+
+    /// Shows "Mixed" ([`Dropdown::mixed_label`]) in place of the label, given before or after:
+    /// the things the dropdown stands for differ. Mark none of the items as the choice; the one
+    /// chosen goes to all. [`Dropdown::content`] given after replaces it.
+    #[must_use]
+    pub fn mixed(mut self, mixed: bool) -> Self {
+        if mixed == self.is_mixed {
+            return self;
+        }
+        self.is_mixed = mixed;
+        let shown = if mixed {
+            Some(Self::mixed_label())
+        } else {
+            self.label
+        };
+        self.with(|button| button.label_or_none(shown))
     }
 
     /// Shows `icon` before the label.
@@ -288,8 +316,15 @@ impl<'a> Dropdown<'a> {
         self.button.size(ui)
     }
 
+    /// What a mixed dropdown shows, in the interface's language: a layout reserving room for
+    /// the widest of its choices measures it too ([`Dropdown::measure`]).
+    pub fn mixed_label() -> &'static str {
+        trc("values that differ", "Mixed")
+    }
+
     /// The size a dropdown of the default look showing `label` asks for, without a menu: what
-    /// a layout reserves for the widest of its choices.
+    /// a layout reserves for the widest of its choices (and [`Dropdown::mixed_label`] when it may
+    /// be mixed).
     pub fn measure(ui: &mut Ui<'_>, label: &str) -> Vec2 {
         Button::new(WidgetId::new("dropdown-measure"))
             .dropdown_look()
@@ -370,6 +405,40 @@ mod tests {
             self.input.primary_button(true, at);
             self.input.primary_button(false, at);
         }
+    }
+
+    /// The glyphs of a dropdown set up by `setup`, unlabelled at first.
+    fn glyphs(harness: &mut Harness, setup: for<'a> fn(Dropdown<'a>) -> Dropdown<'a>) -> usize {
+        let mut scene = Scene::new();
+        let items = items();
+        {
+            let mut ui = Ui::new(
+                &mut scene,
+                &harness.styles,
+                &harness.input,
+                &mut harness.state,
+            );
+            setup(Dropdown::new(ID, &mut harness.menu, &items)).show(&mut ui, control(), bounds());
+        }
+        harness.input.end_frame();
+        scene.glyph_count()
+    }
+
+    #[test]
+    fn a_mixed_dropdown_shows_mixed_whenever_its_label_is_given() {
+        let mut harness = Harness::new();
+        assert_eq!(glyphs(&mut harness, |d| d.label("Viewport")), 8);
+        assert_eq!(glyphs(&mut harness, |d| d.label("Viewport").mixed(true)), 5);
+        assert_eq!(glyphs(&mut harness, |d| d.mixed(true).label("Viewport")), 5);
+        // No longer mixed: the label given, or none.
+        assert_eq!(
+            glyphs(&mut harness, |d| d
+                .label("Viewport")
+                .mixed(true)
+                .mixed(false)),
+            8
+        );
+        assert_eq!(glyphs(&mut harness, |d| d.mixed(true).mixed(false)), 0);
     }
 
     #[test]

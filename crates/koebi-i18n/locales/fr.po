@@ -6658,6 +6658,11 @@ msgstr "Choisit la réponse par défaut du dialogue."
 msgid "Closes the dialog with its cancelling answer."
 msgstr "Ferme le dialogue avec sa réponse d'annulation."
 
+#: crates/koebi-ui/src/widgets/dropdown.rs
+msgctxt "values that differ"
+msgid "Mixed"
+msgstr "Mixte"
+
 #: crates/koebi-ui/src/widgets/key_caps.rs
 msgctxt "key"
 msgid "Ctrl"

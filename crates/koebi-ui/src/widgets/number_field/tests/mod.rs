@@ -1,8 +1,9 @@
-//! Number field tests: the harness, the behaviours ([`basics`]) and one test per bug found in
-//! review ([`regressions`]).
+//! Number field tests: the harness, the behaviours ([`basics`]), mixed values ([`mixed`]) and
+//! one test per bug found in review ([`regressions`]).
 
 mod basics;
 mod math;
+mod mixed;
 mod regressions;
 
 use koebi_core::{Rect, Vec2};
