@@ -1,41 +1,29 @@
 //! The nodes as the Node Graph draws them: a header with the node's name, tinted by its
-//! family, then a row per declared output and per input. Each socket is a dot of its type's
-//! color on the node's edge: outputs on the right, inputs on the left, and on the right as well
-//! the output passing an input through. A socket that takes several links shows their ends one
-//! below the other, in their order. Far out, where labels can no longer be read, nodes keep
-//! their boxes and sockets only (ADR 0030, *Detail by scale*).
+//! family, then its rows ([`super::rows`]): outputs, inputs with their sockets on the node's
+//! edges, and the fields of the inputs no link enters. Detail follows the scale (ADR 0030,
+//! *Detail by scale*): where labels can no longer be read, nodes keep their boxes and sockets;
+//! farther out, where even a header is too small to read, each node is a block of its header's
+//! tint.
 //!
-//! [`Shapes`] measures the nodes from their labels only when what decides their sizes changes
-//! (the document, its structure, the nodes' names, the language, the fonts and the metrics), and
-//! lays them out ([`super::layout`]) and the links between them when their places change too.
-//! Every frame compares the document's revision and the context; steady frames read the shapes
-//! as they are.
+//! [`Shapes`] measures the nodes from their labels and fields only when what decides their sizes
+//! changes (the document, its structure, the nodes' names, the unused sockets shown or not, the
+//! document's unit, the language, the fonts and the metrics), and lays them out
+//! ([`super::layout`]) and the links between them when their places change too. Every frame
+//! compares the document's revision and the context; steady frames read the shapes as they are.
 
-use koebi_core::{Color, Rect, Vec2};
-use koebi_doc::{Document, Family, Graph, KindRef, LinkId, Node, NodeId, SocketRef, SocketType};
+use koebi_core::{Rect, Vec2};
+use koebi_doc::{Document, Family, Graph, LinkId, NodeId, SocketRef};
 use koebi_geom::Point;
-use koebi_render::{Corners, RectPrimitive};
-use koebi_ui::{Align, FontStyle, Ui};
+use koebi_render::RectPrimitive;
+use koebi_ui::{Align, Ui, WidgetId};
 
+use super::fields::States;
 use super::keys;
 use super::layout::{self, Feed, Item, Scratch};
 use super::links;
+use super::rows::{self, Detail, Row};
 use super::style::Style;
-use crate::editors::node_names;
-
-/// A row of a node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Row {
-    /// Declared output `index`: its label at the right, its socket on the right edge.
-    Output(usize),
-    /// Input `input`: its label at the left, its socket on the left edge, and on the right
-    /// edge the socket of the output `through` passing it through. `ends` links enter it.
-    Input {
-        input: usize,
-        through: Option<usize>,
-        ends: usize,
-    },
-}
+use crate::editors::lengths::Lengths;
 
 /// A node measured: its rows, from `rows.0` to `rows.1` in [`Shapes::rows`], its size and its
 /// family.
@@ -58,11 +46,13 @@ pub(super) struct Wire {
 }
 
 /// What the shapes were last made from, compared every frame: the document shown, its
-/// revision, and a fingerprint of the language, the fonts and the metrics.
+/// revision, the unused sockets shown or not, and a fingerprint of the language, the fonts and
+/// the metrics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seen {
     generation: u64,
     revision: u64,
+    is_showing_unused: bool,
     context: u64,
 }
 
@@ -70,8 +60,8 @@ struct Seen {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Shapes {
     seen: Option<Seen>,
-    /// What the nodes were measured from: the context, the document, its structure, the nodes'
-    /// names and the interfaces of node groups.
+    /// What the nodes were measured from: the context, the document, its structure and unit,
+    /// the nodes' names, the interfaces of node groups and the unused sockets shown or not.
     measured: Option<u64>,
     /// What they were laid out from, besides: the nodes' places.
     placed: Option<u64>,
@@ -90,17 +80,18 @@ pub(super) struct Shapes {
 
 impl Shapes {
     /// Measures and lays out the nodes of `document`, the document of `generation`, again when
-    /// what decides it changed.
+    /// what decides it changed; the unused sockets left out unless `is_showing_unused`.
     pub(super) fn update(
         &mut self,
         ui: &mut Ui<'_>,
-        document: &Document,
-        generation: u64,
+        (document, generation): (&Document, u64),
+        is_showing_unused: bool,
         style: &Style,
     ) {
         let seen = Seen {
             generation,
             revision: document.revision(),
+            is_showing_unused,
             context: keys::context(ui, style),
         };
         if self.seen == Some(seen) {
@@ -108,35 +99,54 @@ impl Shapes {
         }
         self.seen = Some(seen);
         let graph = document.graph();
-        let measured = keys::sizes(graph, seen.context, seen.generation);
-        let placed = keys::places(graph);
+        let lengths = Lengths::of_document(document);
+        let basis = keys::Basis {
+            context: seen.context,
+            generation,
+            is_showing_unused,
+            lengths,
+        };
+        let (measured, placed) = (keys::sizes(graph, basis), keys::places(graph));
         let is_measured = self.measured == Some(measured);
         if is_measured && self.placed == Some(placed) {
             return;
         }
         koebi_core::profile_scope!("node_graph.layout");
         if !is_measured {
-            self.measure(ui, graph, style);
+            self.measure(ui, graph, (is_showing_unused, lengths), style);
             self.measured = Some(measured);
         }
         self.lay_out(graph, style);
         self.placed = Some(placed);
     }
 
-    /// Each node's rows and size.
-    fn measure(&mut self, ui: &mut Ui<'_>, graph: &Graph, style: &Style) {
+    /// Each node's rows and size: wide enough for its name and every row, whole pixels.
+    fn measure(
+        &mut self,
+        ui: &mut Ui<'_>,
+        graph: &Graph,
+        (is_showing_unused, lengths): (bool, Lengths),
+        style: &Style,
+    ) {
         self.nodes.clear();
         self.rows.clear();
         for node in graph.nodes() {
             let start = self.rows.len();
-            rows_of(graph, node, &mut self.rows);
-            let rows = (start, self.rows.len());
-            let size = measure(ui, node, &self.rows[start..], style);
+            rows::rows_of(graph, node, is_showing_unused, &mut self.rows);
+            let font = &ui.styles().text.label;
+            let mut widest = ui.text_width(rows::title(node), font);
+            let mut height = style.header_height + 2.0 * style.padding_vertical;
+            for (index, row) in self.rows[start..].iter().enumerate() {
+                widest = widest.max(rows::width(ui, node, row, lengths, style));
+                let gap = if index > 0 { style.row_gap } else { 0.0 };
+                height += rows::row_height(row, style) + gap;
+            }
+            let width = (widest + 2.0 * style.padding).ceil().max(style.min_width);
             self.nodes.push(Shape {
                 node: node.id(),
-                rows,
-                size,
-                family: family_of(node.kind()),
+                rows: (start, self.rows.len()),
+                size: Vec2::new(width, height.ceil()),
+                family: rows::family_of(node.kind()),
             });
         }
         self.nodes.sort_unstable_by_key(|shape| shape.node);
@@ -157,7 +167,10 @@ impl Shapes {
         }));
         self.feeds.clear();
         for shape in &self.nodes {
-            for input in inputs(&self.rows[shape.rows.0..shape.rows.1]) {
+            for row in &self.rows[shape.rows.0..shape.rows.1] {
+                let Row::Input { input, .. } = *row else {
+                    continue;
+                };
                 let socket = SocketRef::new(shape.node, input);
                 for (order, &id) in graph.links_into(socket).iter().enumerate() {
                     if let Some(link) = graph.link_of(id) {
@@ -182,38 +195,55 @@ impl Shapes {
         let mut wires = core::mem::take(&mut self.wires);
         wires.clear();
         for (at, shape) in self.nodes.iter().enumerate() {
-            let mut top = self.places[at].y + style.header_height;
-            for row in &self.rows[shape.rows.0..shape.rows.1] {
-                let height = row_height(row, style);
-                if let Row::Input { input, ends, .. } = *row {
-                    let socket = SocketRef::new(shape.node, input);
-                    for (order, &id) in graph.links_into(socket).iter().enumerate() {
-                        let Some(link) = graph.link_of(id) else {
-                            continue;
-                        };
-                        let Some(from) = self.output(link.from.node, link.from.index, style) else {
-                            continue;
-                        };
-                        let to =
-                            Vec2::new(self.places[at].x, slot(top, height, ends, order, style));
-                        let curve = links::curve(from, to, style.gaps[0]);
-                        let bounds = Rect::from_min_max(
-                            curve.iter().copied().fold(curve[0], Vec2::min),
-                            curve.iter().copied().fold(curve[0], Vec2::max),
-                        )
-                        .inset(-style.link_width);
-                        wires.push(Wire {
-                            link: id,
-                            curve,
-                            bounds,
-                        });
-                    }
+            for (row, top, _) in self.laid_rows(at, style) {
+                let Row::Input { input, ends, .. } = row else {
+                    continue;
+                };
+                let socket = SocketRef::new(shape.node, input);
+                for (order, &id) in graph.links_into(socket).iter().enumerate() {
+                    let Some(link) = graph.link_of(id) else {
+                        continue;
+                    };
+                    let Some(from) = self.output(link.from.node, link.from.index, style) else {
+                        continue;
+                    };
+                    let y = rows::slot(top, rows::band(&row, style), ends, order, style);
+                    let to = Vec2::new(self.places[at].x, y);
+                    let curve = links::curve(from, to, style.gaps[0]);
+                    let bounds = Rect::from_min_max(
+                        curve.iter().copied().fold(curve[0], Vec2::min),
+                        curve.iter().copied().fold(curve[0], Vec2::max),
+                    )
+                    .inset(-style.link_width);
+                    wires.push(Wire {
+                        link: id,
+                        curve,
+                        bounds,
+                    });
                 }
-                top += height;
             }
         }
         wires.sort_unstable_by_key(|wire| wire.link);
         self.wires = wires;
+    }
+
+    /// The rows of the shape at `at`, each with its top and its height, in graph units: below
+    /// the header and the padding, a row gap apart.
+    fn laid_rows<'a>(
+        &'a self,
+        at: usize,
+        style: &'a Style,
+    ) -> impl Iterator<Item = (Row, f32, f32)> + 'a {
+        let shape = &self.nodes[at];
+        let mut top = self.places[at].y + style.header_height + style.padding_vertical;
+        self.rows[shape.rows.0..shape.rows.1]
+            .iter()
+            .map(move |row| {
+                let height = rows::row_height(row, style);
+                let row_top = top;
+                top += height + style.row_gap;
+                (*row, row_top, height)
+            })
     }
 
     /// What the nodes cover, in graph units; `None` without nodes.
@@ -241,6 +271,15 @@ impl Shapes {
         Some(Rect::from_origin_size(self.places[at], self.nodes[at].size))
     }
 
+    /// The rows `node` shows, in order.
+    #[cfg(test)]
+    pub(super) fn rows_shown(&self, node: NodeId) -> &[Row] {
+        self.index(node).map_or(&[], |at| {
+            let shape = &self.nodes[at];
+            &self.rows[shape.rows.0..shape.rows.1]
+        })
+    }
+
     /// The curve of `link`, in graph units.
     #[cfg(test)]
     pub(super) fn wire(&self, link: LinkId) -> Option<[Vec2; 4]> {
@@ -260,20 +299,14 @@ impl Shapes {
     /// Where the socket of output `output` of `node` lies, in graph units.
     pub(super) fn output(&self, node: NodeId, output: usize, style: &Style) -> Option<Vec2> {
         let at = self.index(node)?;
-        let shape = &self.nodes[at];
-        let mut top = self.places[at].y + style.header_height;
-        for row in &self.rows[shape.rows.0..shape.rows.1] {
-            let gives = match *row {
+        let right = self.places[at].x + self.nodes[at].size.x;
+        self.laid_rows(at, style).find_map(|(row, top, _)| {
+            let gives = match row {
                 Row::Output(index) => index == output,
                 Row::Input { through, .. } => through == Some(output),
             };
-            if gives {
-                let x = self.places[at].x + shape.size.x;
-                return Some(Vec2::new(x, top + style.row_height * 0.5));
-            }
-            top += row_height(row, style);
-        }
-        None
+            gives.then(|| Vec2::new(right, top + style.row_height * 0.5))
+        })
     }
 
     /// Where the socket of input `input` of `node` takes its link `order` (its place among the
@@ -287,31 +320,37 @@ impl Shapes {
         style: &Style,
     ) -> Option<Vec2> {
         let at = self.index(node)?;
-        let shape = &self.nodes[at];
-        let mut top = self.places[at].y + style.header_height;
-        for row in &self.rows[shape.rows.0..shape.rows.1] {
-            let height = row_height(row, style);
-            if let Row::Input {
-                input: index, ends, ..
-            } = *row
-                && index == input
-            {
-                let y = slot(top, height, ends, order, style);
-                return Some(Vec2::new(self.places[at].x, y));
-            }
-            top += height;
-        }
-        None
+        let left = self.places[at].x;
+        self.laid_rows(at, style)
+            .find_map(|(row, top, _)| match row {
+                Row::Input {
+                    input: index, ends, ..
+                } if index == input => {
+                    let y = rows::slot(top, rows::band(&row, style), ends, order, style);
+                    Some(Vec2::new(left, y))
+                }
+                _ => None,
+            })
     }
 
-    /// Draws every node over `graph`, in graph units: what lies outside the clip in force is
-    /// skipped, and labels too small to read are left out.
-    pub(super) fn draw(&self, ui: &mut Ui<'_>, graph: &Graph, style: &Style) {
+    /// Draws every node over `graph`, in graph units, under `id`: what lies outside the clip in
+    /// force is skipped, and what is too small to read is left out. Lengths read as `lengths`;
+    /// the fields keep their states in `states` and their menus and pickers inside `bounds` (the
+    /// editor, in the window).
+    pub(super) fn draw(
+        &self,
+        ui: &mut Ui<'_>,
+        (id, graph): (WidgetId, &Graph),
+        style: &Style,
+        (lengths, states, bounds): (Lengths, &mut States, Rect),
+    ) {
         let font = &ui.styles().text.label;
-        let font = ui.readable(font.size).then_some(font);
+        let is_readable = ui.readable(font.size);
+        // Farther out, a header is too small to read as well: each node is a block of its tint.
+        let is_block = !ui.readable(style.header_height);
         // Sockets stand out of their node by half their size.
         let overhang = style.socket_size * 0.5 + style.socket_border_width;
-        for (shape, place) in self.nodes.iter().zip(&self.places) {
+        for (at, (shape, place)) in self.nodes.iter().zip(&self.places).enumerate() {
             let rect = Rect::from_origin_size(*place, shape.size);
             if ui.is_hidden(rect.inset(-overhang)) {
                 continue;
@@ -319,246 +358,35 @@ impl Shapes {
             let Some(node) = graph.node(shape.node) else {
                 continue;
             };
-            draw_box(ui, rect, style, style.header(shape.family));
-            let header = Rect::from_min_max(
-                rect.min,
-                Vec2::new(rect.max.x, rect.min.y + style.header_height),
-            );
-            if let Some(font) = font {
-                let title_rect = Rect::from_min_max(
-                    Vec2::new(header.min.x + style.padding, header.min.y),
-                    Vec2::new(header.max.x - style.padding, header.max.y),
-                );
-                ui.label(title(node), title_rect, font, style.text, Align::Start);
+            let header = style.header(shape.family);
+            if is_block {
+                let block = RectPrimitive::new(rect, header).with_corner_radius(style.radius);
+                ui.scene().push_rect(&block);
+                continue;
             }
-            let mut top = header.max.y;
-            for row in &self.rows[shape.rows.0..shape.rows.1] {
-                let height = row_height(row, style);
-                let line = Rect::from_min_max(
+            rows::draw_box(ui, rect, style, header);
+            if is_readable {
+                let title = Rect::from_min_max(
+                    Vec2::new(rect.min.x + style.padding, rect.min.y),
+                    Vec2::new(rect.max.x - style.padding, rect.min.y + style.header_height),
+                );
+                ui.label(rows::title(node), title, font, style.text, Align::Start);
+            }
+            let id = id.with(shape.node.0);
+            for (row, top, height) in self.laid_rows(at, style) {
+                let row_rect = Rect::from_min_max(
                     Vec2::new(rect.min.x, top),
-                    Vec2::new(rect.max.x, top + style.row_height),
+                    Vec2::new(rect.max.x, top + height),
                 );
-                draw_row(ui, node, row, (line, height), style, font);
-                top += height;
+                let detail = is_readable.then_some(Detail {
+                    font,
+                    lengths,
+                    states: &mut *states,
+                    bounds,
+                });
+                rows::draw_row(ui, id, (node, &row), row_rect, style, detail);
             }
         }
-    }
-}
-
-/// The inputs that `rows` show.
-fn inputs(rows: &[Row]) -> impl Iterator<Item = usize> + '_ {
-    rows.iter().filter_map(|row| match *row {
-        Row::Input { input, .. } => Some(input),
-        Row::Output(_) => None,
-    })
-}
-
-/// The node's frame: its body, its header in `header`, and its border over both.
-fn draw_box(ui: &mut Ui<'_>, rect: Rect, style: &Style, header: Color) {
-    let scene = ui.scene();
-    scene.push_rect(&RectPrimitive::new(rect, style.body).with_corner_radius(style.radius));
-    let top = Rect::from_min_max(
-        rect.min,
-        Vec2::new(rect.max.x, rect.min.y + style.header_height),
-    );
-    let corners = Corners {
-        top_left: style.radius,
-        top_right: style.radius,
-        bottom_right: 0.0,
-        bottom_left: 0.0,
-    };
-    scene.push_rect(&RectPrimitive::new(top, header).with_corner_radii(corners));
-    if style.border_width > 0.0 {
-        let frame = RectPrimitive::new(rect, Color::TRANSPARENT)
-            .with_corner_radius(style.radius)
-            .with_border(style.border_width, style.border);
-        scene.push_rect(&frame);
-    }
-}
-
-/// One row: its label in `font` when it is read, and its sockets on the node's edges. `line` is
-/// the row's first line, `height` the whole row's.
-fn draw_row(
-    ui: &mut Ui<'_>,
-    node: &Node,
-    row: &Row,
-    (line, height): (Rect, f32),
-    style: &Style,
-    font: Option<&FontStyle>,
-) {
-    let label = Rect::from_min_max(
-        Vec2::new(line.min.x + style.padding, line.min.y),
-        Vec2::new(line.max.x - style.padding, line.max.y),
-    );
-    let kind = node.kind();
-    match *row {
-        Row::Output(index) => {
-            if let Some(font) = font {
-                let name = output_name(kind, index).unwrap_or_default();
-                ui.label(name, label, font, style.text, Align::End);
-            }
-            if let Some(ty) = kind.output(index) {
-                socket(ui, Vec2::new(line.max.x, line.center().y), ty, 1, style);
-            }
-        }
-        Row::Input {
-            input,
-            through,
-            ends,
-        } => {
-            if let Some(font) = font {
-                let name = input_name(kind, input).unwrap_or_default();
-                ui.label(name, label, font, style.text, Align::Start);
-            }
-            if let Some((ty, multi)) = kind.input(input) {
-                // In the middle of the row, which grows with the ends a multi socket takes.
-                let center = Vec2::new(line.min.x, line.min.y + height * 0.5);
-                socket(ui, center, ty, if multi { ends } else { 1 }, style);
-            }
-            if let Some(ty) = through.and_then(|output| kind.output(output)) {
-                socket(ui, Vec2::new(line.max.x, line.center().y), ty, 1, style);
-            }
-        }
-    }
-}
-
-/// A socket of type `ty` centred on `center`, tall enough for `ends` links' ends.
-fn socket(ui: &mut Ui<'_>, center: Vec2, ty: SocketType, ends: usize, style: &Style) {
-    let size = Vec2::new(style.socket_size, socket_height(ends, style));
-    let mut dot = RectPrimitive::new(Rect::from_center_size(center, size), style.socket(ty))
-        .with_corner_radius(style.socket_size * 0.5);
-    if style.socket_border_width > 0.0 {
-        dot = dot.with_border(style.socket_border_width, style.socket_border);
-    }
-    ui.scene().push_rect(&dot);
-}
-
-/// The height of a socket taking `ends` links' ends: a dot for one or none, a pill for more.
-fn socket_height(ends: usize, style: &Style) -> f32 {
-    #[allow(clippy::cast_precision_loss, reason = "a few links")]
-    let ends = ends.max(1) as f32;
-    ends * (style.socket_size + style.multi_gap) - style.multi_gap
-}
-
-/// Where the end `order` of a socket taking `ends` links lies, on a row from `top`, `height`
-/// high: the socket sits in the middle of the row, its ends one below the other.
-fn slot(top: f32, height: f32, ends: usize, order: usize, style: &Style) -> f32 {
-    let spare = height - socket_height(ends, style);
-    let first = top + spare * 0.5 + style.socket_size * 0.5;
-    #[allow(clippy::cast_precision_loss, reason = "a few links")]
-    let order = order.min(ends.saturating_sub(1)) as f32;
-    first + order * (style.socket_size + style.multi_gap)
-}
-
-/// The rows of `node`, in order, pushed on `rows`.
-fn rows_of(graph: &Graph, node: &Node, rows: &mut Vec<Row>) {
-    let id = node.id();
-    let ends = |input: usize| graph.links_into(SocketRef::new(id, input)).len();
-    match node.kind() {
-        KindRef::Static(kind) => {
-            rows.extend((0..kind.outputs.len()).map(Row::Output));
-            rows.extend((0..kind.inputs.len()).map(|input| Row::Input {
-                input,
-                through: kind.pass_through_of(input),
-                ends: ends(input),
-            }));
-        }
-        KindRef::Group { interface, .. } => {
-            rows.extend((0..interface.outputs.len()).map(Row::Output));
-            rows.extend((0..interface.inputs.len()).map(|input| Row::Input {
-                input,
-                through: None,
-                ends: ends(input),
-            }));
-        }
-        KindRef::GroupInput(interface) => {
-            rows.extend((0..interface.inputs.len()).map(Row::Output));
-        }
-        KindRef::GroupOutput(interface) => {
-            rows.extend((0..interface.outputs.len()).map(|input| Row::Input {
-                input,
-                through: None,
-                ends: ends(input),
-            }));
-        }
-        KindRef::Opaque(opaque) => {
-            rows.extend((0..opaque.outputs.len()).map(Row::Output));
-            rows.extend((0..opaque.inputs.len()).map(|input| Row::Input {
-                input,
-                through: None,
-                ends: ends(input),
-            }));
-        }
-    }
-}
-
-/// The height of `row`: a socket that takes several links grows with them, a gap above and
-/// below.
-fn row_height(row: &Row, style: &Style) -> f32 {
-    match *row {
-        Row::Input { ends, .. } if ends > 1 => style
-            .row_height
-            .max(socket_height(ends, style) + 2.0 * style.multi_gap),
-        _ => style.row_height,
-    }
-}
-
-/// The size of `node` with `rows`: wide enough for its name and every label, whole pixels.
-fn measure(ui: &mut Ui<'_>, node: &Node, rows: &[Row], style: &Style) -> Vec2 {
-    let font = &ui.styles().text.label;
-    let kind = node.kind();
-    let mut widest = ui.text_width(title(node), font);
-    let mut height = style.header_height + style.padding_vertical;
-    for row in rows {
-        let name = match *row {
-            Row::Output(index) => output_name(kind, index),
-            Row::Input { input, .. } => input_name(kind, input),
-        };
-        widest = widest.max(ui.text_width(name.unwrap_or_default(), font));
-        height += row_height(row, style);
-    }
-    let width = (widest + 2.0 * style.padding).ceil().max(style.min_width);
-    Vec2::new(width, height.ceil())
-}
-
-/// The name a node's header shows: the kind's, translated, unless the node has one of its own.
-fn title(node: &Node) -> &str {
-    match node.kind() {
-        KindRef::Static(kind) if node.name == kind.name => node_names::kind_name(kind),
-        _ => &node.name,
-    }
-}
-
-/// The family whose color tints a node of `kind`.
-fn family_of(kind: &KindRef) -> Option<Family> {
-    match kind {
-        KindRef::Static(kind) => Some(kind.family),
-        KindRef::Group { .. } | KindRef::GroupInput(_) | KindRef::GroupOutput(_) => {
-            Some(Family::Group)
-        }
-        KindRef::Opaque(_) => None,
-    }
-}
-
-/// The name of output `index` of a node of `kind`.
-fn output_name(kind: &KindRef, index: usize) -> Option<&str> {
-    match kind {
-        KindRef::Static(kind) => node_names::output_name(kind, index),
-        KindRef::Group { interface, .. } => interface.outputs.get(index).map(|s| &*s.name),
-        KindRef::GroupInput(interface) => interface.inputs.get(index).map(|s| &*s.name),
-        KindRef::GroupOutput(_) => None,
-        KindRef::Opaque(opaque) => opaque.outputs.get(index).map(|s| &*s.name),
-    }
-}
-
-/// The name of input `index` of a node of `kind`.
-fn input_name(kind: &KindRef, index: usize) -> Option<&str> {
-    match kind {
-        KindRef::Static(kind) => node_names::input_name(kind, index),
-        KindRef::Group { interface, .. } => interface.inputs.get(index).map(|s| &*s.name),
-        KindRef::GroupOutput(interface) => interface.outputs.get(index).map(|s| &*s.name),
-        KindRef::GroupInput(_) => None,
-        KindRef::Opaque(opaque) => opaque.inputs.get(index).map(|s| &*s.name),
     }
 }
 

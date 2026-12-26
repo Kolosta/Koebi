@@ -947,6 +947,18 @@ msgstr "下へパン"
 msgid "Moves the view down."
 msgstr "ビューを下へ移動します。"
 
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Toggle unused sockets"
+msgstr "未使用のソケットを切り替え"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Shows the sockets no link uses and no field shows, or hides them again."
+msgstr "リンクもフィールドもないソケットを表示します。もう一度で非表示にします。"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Show unused sockets"
+msgstr "未使用のソケットを表示"
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
