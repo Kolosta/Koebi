@@ -20,14 +20,16 @@
 //!   over the others, the active one on top.
 //! - **Linking** ([`linking`]): a drag from a socket draws a link, dropped on a socket of the
 //!   other side to link them; from a linked input's end, it moves that link to another input,
-//!   or removes it dropped on nothing. Each drop is one undo step.
+//!   or removes it dropped on nothing. Each drop is one undo step. Ctrl with the right button
+//!   dragged draws a line that cuts the links it crosses ([`cutting`]).
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
 //!   editor frames every node when it first shows a document.
 //!
-//! Showing the graph edits the document only as the user moves its nodes, links them or edits
-//! their fields: each editor keeps its camera and its layout.
+//! Showing the graph edits the document only as the user moves its nodes, links them, cuts
+//! their links, deletes them (X, an operation: [`crate::operations::node_graph`]) or edits their
+//! fields: each editor keeps its camera and its layout.
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
@@ -49,6 +51,7 @@ use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange};
 use node::Shapes;
 use style::Style;
 
+mod cutting;
 mod fields;
 mod keys;
 mod layout;
@@ -220,6 +223,8 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &select::DRAG,
         &select::DRAG_EXTEND,
         &moving::MOVE,
+        &cutting::CUT,
+        &crate::operations::node_graph::DELETE,
     ],
 };
 
@@ -272,6 +277,8 @@ pub(crate) struct View {
     fields: fields::States,
     /// What selecting and moving nodes keep between frames.
     selecting: select::Selecting,
+    /// What cutting links keeps between frames.
+    cutting: cutting::Cutting,
     /// Why the invalid link the pointer rests on is invalid.
     tip: Option<Tip>,
 }
@@ -299,6 +306,7 @@ impl Default for View {
             is_showing_unused: false,
             fields: fields::States::default(),
             selecting: select::Selecting::default(),
+            cutting: cutting::Cutting::default(),
             tip: None,
         }
     }
@@ -337,6 +345,7 @@ pub(crate) fn show(
         view.is_framed = false;
         view.navigation.stop();
         view.selecting.stop(session, owner);
+        view.cutting.stop();
         view.fields.stop();
         view.tip = None;
     }
@@ -375,7 +384,10 @@ pub(crate) fn show(
         if free.is_some() || view.selecting.is_dragging() {
             select::update(ui, view, (session, owner), (rect, &style));
         }
-        let is_free = free.is_some() && !view.selecting.is_dragging();
+        if free.is_some() || view.cutting.is_cutting() {
+            cutting::update(ui, view, session, rect);
+        }
+        let is_free = free.is_some() && !view.selecting.is_dragging() && !view.cutting.is_cutting();
         if is_free
             && ui.triggered(&FRAME_ALL)
             && let Some(camera) = framing(rect, &view.shapes)
@@ -462,10 +474,11 @@ fn draw(
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
         let shown = (id.with(NODES), graph, session.selection());
         view.shapes.draw(ui, shown, style, fields);
-        // The link being dragged, over the nodes.
+        // The link being dragged and the line cutting links, over the nodes.
         if let Some(wiring) = view.selecting.wiring() {
             linking::draw(ui, wiring, &view.shapes, style);
         }
+        cutting::draw(ui, &view.cutting, style);
         // The pointer resting on an invalid link, not on a node over it nor on a socket, which
         // a press links: why, in a tooltip, said again only when it rests on another link or the
         // language changed.

@@ -76,6 +76,46 @@ pub(super) fn push(
     is_near
 }
 
+/// Whether `curve` crosses the line through the points of `path`, the curve taken as drawn at
+/// `scale`, in segments; all in graph units.
+pub(super) fn crosses(curve: &[Vec2; 4], path: &[Vec2], scale: f32) -> bool {
+    let segments = segments(curve, scale);
+    let point = |k: usize| {
+        #[allow(clippy::cast_precision_loss, reason = "a few segments")]
+        let t = k as f32 / segments as f32;
+        at(curve, t)
+    };
+    // The curve lies within the bounds of its control points: a piece of the line beyond them
+    // crosses none of its segments.
+    let (low, high) = (curve.iter()).fold((curve[0], curve[0]), |(low, high), &p| {
+        (low.min(p), high.max(p))
+    });
+    let is_near = |a: Vec2, b: Vec2| {
+        let (min, max) = (a.min(b), a.max(b));
+        min.x <= high.x && low.x <= max.x && min.y <= high.y && low.y <= max.y
+    };
+    path.windows(2)
+        .filter(|pair| is_near(pair[0], pair[1]))
+        .any(|pair| {
+            (0..segments).any(|k| segments_meet((point(k), point(k + 1)), (pair[0], pair[1])))
+        })
+}
+
+/// Whether the segments from `a` to `b` and from `c` to `d` meet: crossing, one's end on the
+/// other, or overlapping along one line. A line drawn to a point of a link, or through it,
+/// reaches it.
+fn segments_meet((a, b): (Vec2, Vec2), (c, d): (Vec2, Vec2)) -> bool {
+    // Which side of the line from `p` to `q` point `r` lies on: the sign of the turn.
+    let side = |p: Vec2, q: Vec2, r: Vec2| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    let (to_c, to_d) = (side(a, b, c), side(a, b, d));
+    if to_c == 0.0 && to_d == 0.0 {
+        // On one line: whether they overlap along it.
+        let overlap = |p: f32, q: f32, r: f32, s: f32| p.min(q) <= r.max(s) && r.min(s) <= p.max(q);
+        return overlap(a.x, b.x, c.x, d.x) && overlap(a.y, b.y, c.y, d.y);
+    }
+    to_c * to_d <= 0.0 && side(c, d, a) * side(c, d, b) <= 0.0
+}
+
 /// Why `link` of `graph` is invalid, as its tooltip says; `None` for a valid one.
 pub(super) fn reason(graph: &Graph, link: LinkId) -> Option<String> {
     let Some(LinkStatus::Invalid(invalid)) = graph.status(link) else {
@@ -176,6 +216,35 @@ mod tests {
         assert_eq!(back[1].x, 300.0);
         // Halfway, a symmetric curve passes through the middle.
         assert!((at(&curve, 0.5) - Vec2::new(100.0, 50.0)).length() < 1e-4);
+    }
+
+    #[test]
+    fn a_path_crossing_a_curve_cuts_it_and_one_beside_it_does_not() {
+        let bent = curve(Vec2::ZERO, Vec2::new(200.0, 100.0), 48.0);
+        // Across its middle, from above to below.
+        let across = [Vec2::new(90.0, 0.0), Vec2::new(110.0, 100.0)];
+        assert!(crosses(&bent, &across, 1.0));
+        // A path of several points, its last piece across the curve.
+        let late = [
+            Vec2::new(-50.0, 80.0),
+            Vec2::new(-20.0, 90.0),
+            Vec2::new(60.0, -40.0),
+        ];
+        assert!(crosses(&bent, &late, 1.0));
+        // Through a point of it, or to one: the line reaches it.
+        let flat = curve(Vec2::ZERO, Vec2::new(200.0, 0.0), 48.0);
+        let through = [
+            Vec2::new(100.0, -50.0),
+            Vec2::new(100.0, 0.0),
+            Vec2::new(100.0, 50.0),
+        ];
+        assert!(crosses(&flat, &through, 1.0));
+        assert!(crosses(&flat, &through[..2], 1.0));
+        // Beside it, or a single point: nothing.
+        let beside = [Vec2::new(0.0, 60.0), Vec2::new(40.0, 100.0)];
+        assert!(!crosses(&bent, &beside, 1.0));
+        assert!(!crosses(&bent, &[Vec2::new(100.0, 50.0)], 1.0));
+        assert!(!crosses(&bent, &[], 1.0));
     }
 
     #[test]

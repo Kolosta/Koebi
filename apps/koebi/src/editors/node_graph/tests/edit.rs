@@ -40,7 +40,7 @@ impl Harness {
 
     /// Shows the row of input `input` of `node` in the middle of the graph, at the nodes' size.
     #[track_caller]
-    fn centered(&mut self, node: NodeId, input: usize) {
+    pub(super) fn centered(&mut self, node: NodeId, input: usize) {
         self.centered_at(node, input, 1.0);
     }
 
@@ -58,7 +58,7 @@ impl Harness {
     }
 
     /// Clicks widget `id` a second after the last click, so that it is no double click.
-    fn click_widget(&mut self, id: WidgetId) {
+    pub(super) fn click_widget(&mut self, id: WidgetId) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.click_on(self.rect_of(id).center());

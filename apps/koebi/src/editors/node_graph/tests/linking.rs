@@ -18,14 +18,14 @@ use super::routed::MOTION;
 use crate::editors::golden::assert_golden;
 
 /// A number's input, and its output.
-const VALUE: usize = float::VALUE.index();
+pub(super) const VALUE: usize = float::VALUE.index();
 
 /// A Merge's layers.
-const LAYERS: usize = merge::LAYERS.index();
+pub(super) const LAYERS: usize = merge::LAYERS.index();
 
 /// Three numbers, `a` left, `b` and `c` right of it one above the other, and a Merge right of
 /// them that `a` and `b` are linked into, in that order: those links.
-fn numbers() -> (Document, [NodeId; 3], NodeId, [LinkId; 2]) {
+pub(super) fn numbers() -> (Document, [NodeId; 3], NodeId, [LinkId; 2]) {
     let mut document = Document::new();
     let [a, b, c] = [(); 3].map(|()| document.add_node(float::KIND).expect("a node"));
     let merge = document.add_node(merge::KIND).expect("a node");
@@ -46,7 +46,7 @@ fn numbers() -> (Document, [NodeId; 3], NodeId, [LinkId; 2]) {
 
 impl Harness {
     /// A Node Graph of `document` showing every socket, wide enough for its nodes at their size.
-    fn wiring(document: Document) -> Self {
+    pub(super) fn wiring(document: Document) -> Self {
         let mut harness = Self::sized(document, Vec2::new(800.0, 440.0));
         harness.view.is_showing_unused = true;
         harness.frame();
@@ -55,14 +55,14 @@ impl Harness {
 
     /// Where output `output` of `node` lies, on screen.
     #[track_caller]
-    fn output_at(&self, node: NodeId, output: usize) -> Vec2 {
+    pub(super) fn output_at(&self, node: NodeId, output: usize) -> Vec2 {
         let at = self.view.shapes.output(node, output, &self.style());
         self.screen(at.expect("its output shows"))
     }
 
     /// Where input `input` of `node` takes its link `order`, on screen.
     #[track_caller]
-    fn input_at(&self, node: NodeId, input: usize, order: usize) -> Vec2 {
+    pub(super) fn input_at(&self, node: NodeId, input: usize, order: usize) -> Vec2 {
         let at = self.view.shapes.input(node, input, order, &self.style());
         self.screen(at.expect("its input shows"))
     }
@@ -75,7 +75,7 @@ impl Harness {
     }
 
     /// The nodes whose outputs input `input` of `node` takes, in order.
-    fn sources(&self, node: NodeId, input: usize) -> Vec<NodeId> {
+    pub(super) fn sources(&self, node: NodeId, input: usize) -> Vec<NodeId> {
         let graph = self.session.document().graph();
         let links = graph.links_into(SocketRef::new(node, input)).iter();
         links
@@ -85,7 +85,7 @@ impl Harness {
     }
 
     /// The last undo step's name, in English.
-    fn last_step(&self) -> Option<String> {
+    pub(super) fn last_step(&self) -> Option<String> {
         self.steps().pop()
     }
 

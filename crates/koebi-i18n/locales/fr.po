@@ -856,6 +856,18 @@ msgstr "Contour"
 msgid "Strokes & Fills"
 msgstr "Contours et remplissages"
 
+#: apps/koebi/src/editors/node_graph/cutting.rs
+msgid "Cut Links"
+msgstr "Couper les liens"
+
+#: apps/koebi/src/editors/node_graph/cutting.rs
+msgid ""
+"Draws a line where the pointer goes while the button is held; "
+"releasing it removes the links the line crosses."
+msgstr ""
+"Trace une ligne là où passe le pointeur tant que le bouton est "
+"maintenu ; le relâcher supprime les liens que la ligne traverse."
+
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
 msgstr "Définir l'entrée"
@@ -1027,6 +1039,7 @@ msgstr "Déplacer les nœuds"
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
@@ -2061,6 +2074,7 @@ msgstr "Brun"
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/operations/outliner.rs
 msgid "Delete"
@@ -4768,6 +4782,24 @@ msgstr "Annulé : {step}."
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
 msgstr "Rétabli : {step}."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deletes the selected nodes: an object with what only it uses, "
+"any other node alone with its links. The document's output, "
+"its pages and their stacks stay."
+msgstr ""
+"Supprime les nœuds sélectionnés : un objet avec ce que lui seul "
+"utilise, tout autre nœud seul avec ses liens. La sortie du document, "
+"ses pages et leurs piles restent."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"The document's output, its pages and their stacks stay: the "
+"document needs them."
+msgstr ""
+"La sortie du document, ses pages et leurs piles restent : le "
+"document en a besoin."
 
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
