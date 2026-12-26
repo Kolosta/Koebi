@@ -64,6 +64,8 @@ struct Harness {
     rect: Rect,
     /// Where its bar lies, if it shows one; the graph below it.
     bar: Option<Rect>,
+    /// Where the graph lies when it fills only part of the window, whose menus go past it.
+    graph: Option<Rect>,
     scene: Scene,
     previews: Previews,
     /// The application's keymap and the contexts under the pointer, for what goes through it
@@ -100,6 +102,7 @@ impl Harness {
             input,
             rect: Rect::from_origin_size(Vec2::ZERO, size),
             bar: None,
+            graph: None,
             scene: Scene::new(),
             previews: Previews::default(),
             keymap: Keymap::new(&actions::GROUPS).expect("the default shortcuts do not conflict"),
@@ -144,8 +147,12 @@ impl Harness {
         self.input.end_frame();
     }
 
-    /// Where the graph lies: below the bar, if it shows one.
+    /// Where the graph lies: the part of the window set apart for it, or below the bar if it
+    /// shows one.
     fn graph_rect(&self) -> Rect {
+        if let Some(graph) = self.graph {
+            return graph;
+        }
         self.bar.map_or(self.rect, |bar| {
             Rect::from_min_max(Vec2::new(self.rect.min.x, bar.max.y), self.rect.max)
         })

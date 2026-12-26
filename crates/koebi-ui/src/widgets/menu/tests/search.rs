@@ -322,9 +322,59 @@ fn enter_opens_a_submenu_of_a_search_menu_and_chooses_in_it() {
     press(&mut harness, &mut keymap, Key::Down);
     frame(&mut harness);
     assert_eq!(harness.menu.highlighted(), Some(1));
+    // Escape closes the submenu alone, typing going on; again, the menu.
+    press(&mut harness, &mut keymap, Key::Escape);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 1);
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    frame(&mut harness);
+    assert!(harness.state.is_editing_text());
+    // Typing with a submenu open closes it: the root lists what the text finds.
+    press(&mut harness, &mut keymap, Key::Enter);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 2);
+    harness.input.typed("x");
+    frame(&mut harness);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 1);
+    assert_eq!(harness.menu.search(), "x");
+    // Enter chooses in an open submenu.
+    harness.menu.close();
+    harness.menu.open_at(Vec2::new(10.0, 10.0));
+    frame(&mut harness);
+    frame(&mut harness);
+    press(&mut harness, &mut keymap, Key::Enter);
+    frame(&mut harness);
+    frame(&mut harness);
+    press(&mut harness, &mut keymap, Key::Down);
+    frame(&mut harness);
+    assert_eq!(harness.menu.highlighted(), Some(1));
     press(&mut harness, &mut keymap, Key::Enter);
     assert_eq!(frame(&mut harness), Some(vec![0, 1]));
     assert!(!harness.menu.is_open());
+    press(&mut harness, &mut keymap, Key::Escape);
+}
+
+#[test]
+fn a_choice_among_what_a_search_found_is_not_the_one_the_next_opening_lies_over() {
+    let mut harness = Harness::new();
+    harness.menu.open_at_pointer(Vec2::new(40.0, 40.0));
+    harness.search_frame();
+    harness.type_search("star");
+    // The fourth name, the first row of what "star" finds.
+    harness.input.trigger(&TEXT_CONFIRM);
+    assert_eq!(harness.search_frame().0, Some("Star"));
+    // Opened at the pointer again: over the first item, not the first row's index's.
+    harness.menu.open_at_pointer(Vec2::new(40.0, 40.0));
+    harness.search_frame();
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    assert_eq!(harness.menu.last_choice, None);
+    // A choice of the whole list is remembered.
+    harness.input.trigger(&MENU_NEXT);
+    harness.search_frame();
+    harness.input.trigger(&TEXT_CONFIRM);
+    assert_eq!(harness.search_frame().0, Some("Rectangle"));
+    assert_eq!(harness.menu.last_choice, Some(1));
 }
 
 #[test]

@@ -226,7 +226,9 @@ impl Ui<'_> {
     /// heading its root: list in `items` only what [`MenuState::finds`]. The field edits from
     /// the first frame, the item marked selected (or the first) highlighted; Up and Down move
     /// the highlight of the innermost menu open, Enter chooses it or opens the submenu it
-    /// leads to, Escape closes the menu, and the pointer moving away closes nothing.
+    /// leads to, Escape closes that submenu or the menu from its root, and the pointer moving
+    /// away closes nothing. A choice made while the text finds a list of its own is not the
+    /// one a menu opened at the pointer opens over next.
     pub fn search_menu(
         &mut self,
         id: WidgetId,
@@ -399,7 +401,13 @@ impl Ui<'_> {
             return None;
         }
         if typed.cancelled {
-            state.close();
+            // A submenu Enter opened closes alone, typing going on; the root closes the menu.
+            if state.depth > 1 {
+                state.close_below(state.depth - 2);
+                self.search_again(id);
+            } else {
+                state.close();
+            }
             return None;
         }
         if typed.entered && chosen.is_none() {

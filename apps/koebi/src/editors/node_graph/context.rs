@@ -23,7 +23,7 @@ use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ButtonTrigger, Shortcut};
 use koebi_ui::{MenuItem, MenuState, Ui, WidgetId};
 
-use super::adding::{self, ADD_ENTRY, Listed};
+use super::adding::{self, ADD_ENTRY};
 use super::linking::REMOVE_LINK;
 use super::select::to_graph;
 use super::style::Style;
@@ -203,9 +203,11 @@ pub(super) fn show(
     let is_free = session.owner().is_none();
     let link = view.context.link;
     let is_linked = link.is_some_and(|link| session.document().graph().link_of(link).is_some());
-    let listed = Listed::new();
-    let kinds = listed.items(is_free);
-    let sections = listed.sections(&kinds);
+    // The Add menu's sections, for the menu that holds them.
+    let listed = adding::listed();
+    let kinds = entries.contains(&Entry::Add).then(|| listed.items(is_free));
+    let sections = kinds.as_ref().map(|kinds| listed.sections(kinds));
+    let sections = sections.as_ref().map_or(&[][..], |sections| &sections[..]);
     let mut items = [MenuItem::Separator; MOST];
     for (item, entry) in items.iter_mut().zip(entries) {
         *item = match *entry {
@@ -219,7 +221,7 @@ pub(super) fn show(
                 MenuItem::action(tr(FRAME_ALL.label)).enabled(view.shapes.bounds().is_some())
             }
             Entry::ShowAll => MenuItem::action(tr(SHOW_ALL)).checked(view.is_showing_unused),
-            Entry::Add => MenuItem::submenu(tr(ADD_ENTRY), &sections),
+            Entry::Add => MenuItem::submenu(tr(ADD_ENTRY), sections),
         };
     }
     let menu = &mut view.context.menu;

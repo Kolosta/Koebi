@@ -175,9 +175,12 @@ impl MenuState {
         self.search = search;
     }
 
-    /// Closes the menu after `choice`, and remembers it.
+    /// Closes the menu after `choice`, and remembers it: not one among what a search found,
+    /// whose rows are not the root's.
     pub(super) fn close_with(&mut self, choice: &MenuChoice) {
-        self.last_choice = Some(choice.path()[0]);
+        if self.search.text.is_empty() {
+            self.last_choice = Some(choice.path()[0]);
+        }
         self.close();
     }
 

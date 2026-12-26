@@ -12,6 +12,8 @@
 //!   again. It is one undo step, *Add Node*, the node selected alone and active, its object
 //!   too in Object mode.
 
+use std::sync::LazyLock;
+
 use koebi_core::input::{Key, ModifierKey};
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::Owner;
@@ -47,7 +49,7 @@ pub(super) const ADD_ENTRY: &str = n_!("Add");
 
 /// A section of the Add menu: a submenu of kinds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Section {
+enum Section {
     /// Path, group and instance objects.
     Objects,
     /// Geometry from nothing: path data and shapes.
@@ -68,7 +70,7 @@ pub(super) enum Section {
 
 impl Section {
     /// Every section, in the menu's order.
-    pub(super) const ALL: [Self; 8] = [
+    const ALL: [Self; 8] = [
         Self::Objects,
         Self::Geometry,
         Self::Modifiers,
@@ -94,7 +96,7 @@ impl Section {
     }
 
     /// The section that lists `kind`; `None` for a kind the menu leaves out.
-    pub(super) fn of(kind: &NodeKind) -> Option<Self> {
+    fn of(kind: &NodeKind) -> Option<Self> {
         match kind.family {
             Family::Object => Some(Self::Objects),
             Family::Geometry if ops::MODIFIERS.iter().any(|modifier| modifier.id == kind.id) => {
@@ -111,9 +113,9 @@ impl Section {
     }
 }
 
-/// The context of the sections' titles: nodes', apart from the same words elsewhere
-/// ("Modifiers", the keys held).
-const SECTION: &str = "node";
+/// The context of the sections' titles, the nodes' names' ([`node_names::NODE`]): apart from
+/// the same words elsewhere ("Modifiers", the keys held).
+const SECTION: &str = node_names::NODE;
 
 /// How many sections the menu has.
 const SECTIONS: usize = Section::ALL.len();
@@ -149,6 +151,14 @@ impl AddMenu {
     }
 }
 
+/// The kinds the menu lists, found once: they follow from the application's kinds alone.
+static LISTED: LazyLock<Listed> = LazyLock::new(Listed::new);
+
+/// The kinds the menu lists, section after section ([`LISTED`]).
+pub(super) fn listed() -> &'static Listed {
+    &LISTED
+}
+
 /// The kinds the menu lists, section after section, each in the order the application declares
 /// them.
 pub(super) struct Listed {
@@ -159,7 +169,7 @@ pub(super) struct Listed {
 
 impl Listed {
     /// Every kind the menu lists, by section.
-    pub(super) fn new() -> Self {
+    fn new() -> Self {
         let mut listed = [kinds::ALL[0]; MOST];
         let mut starts = [0; SECTIONS + 1];
         let mut len = 0;
@@ -180,7 +190,7 @@ impl Listed {
     }
 
     /// The kinds of the section at `index`, in its submenu's order.
-    pub(super) fn of(&self, index: usize) -> &[&'static NodeKind] {
+    fn of(&self, index: usize) -> &[&'static NodeKind] {
         &self.kinds[self.starts[index]..self.starts[index + 1]]
     }
 
@@ -282,7 +292,7 @@ pub(super) fn show(
     if !view.adding.menu.is_open() {
         return;
     }
-    let listed = Listed::new();
+    let listed = listed();
     let is_free = session.owner().is_none();
     let placeholder = tr("Search");
     let menu = &mut view.adding.menu;
@@ -310,10 +320,13 @@ pub(super) fn add(
     (session, owner): (&mut Session, Owner),
     kind: &'static NodeKind,
 ) {
+    // Within the editor, short of its right and bottom edges, which the pointer's wrapping
+    // folds back to the left and the top: a menu goes past them, kept inside the window.
     let pointer = ui.pointer().unwrap_or_else(|| rect.center());
+    let inside = |value: f32, min: f32, max: f32| value.min(max - 1.0).max(min);
     let pointer = Vec2::new(
-        pointer.x.clamp(rect.min.x, rect.max.x),
-        pointer.y.clamp(rect.min.y, rect.max.y),
+        inside(pointer.x, rect.min.x, rect.max.x),
+        inside(pointer.y, rect.min.y, rect.max.y),
     );
     // The pointer on the middle of its header, as wide as the narrowest node.
     let at = to_graph(view, rect, pointer);
@@ -322,10 +335,8 @@ pub(super) fn add(
         f64::from(at.y - style.header_height * 0.5),
     );
     let follow = Follow::new(pointer);
-    if let Some(moving) = moving::add(ui, view, (session, owner), (rect, kind, corner), follow) {
+    if let Some(moving) = moving::add(ui, (view, rect), (session, owner), (kind, corner), follow) {
         view.selecting.start_move(moving);
-    } else {
-        koebi_core::debug!("a node's adding waits for another editor's gesture");
     }
     // The node, added after the graph was drawn, shows on the next frame.
     ui.request_redraw_after(core::time::Duration::ZERO);
@@ -337,7 +348,7 @@ mod tests {
 
     #[test]
     fn every_kind_but_the_documents_and_pages_is_listed_once_in_its_section() {
-        let listed = Listed::new();
+        let listed = listed();
         let mut seen = Vec::new();
         for (index, section) in Section::ALL.into_iter().enumerate() {
             let kinds = listed.of(index);
@@ -381,7 +392,7 @@ mod tests {
 
     #[test]
     fn the_sections_submenus_show_their_kinds_named_and_dimmed_while_busy() {
-        let listed = Listed::new();
+        let listed = listed();
         let items = listed.items(false);
         let sections = listed.sections(&items);
         for (index, section) in sections.iter().enumerate() {

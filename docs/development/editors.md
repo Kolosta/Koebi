@@ -600,10 +600,12 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
     section titles in the `node` context of the node names.
   - **Searching:** what is typed goes at once into the search field heading the menu, which
     then lists the kinds whose name holds it, each under its section's title. Up and Down move
-    the highlight, and Enter opens the section highlighted or adds the kind highlighted (the
-    arrows left and right move the field's caret).
+    the highlight, Enter opens the section highlighted or adds the kind highlighted, and Escape
+    closes the section opened, or the menu (the arrows left and right move the field's caret).
+    The kinds are listed once, from the application's kinds alone.
   - **Adding:** the node lands with the pointer on the middle of its header, as wide as the
-    narrowest node, then follows it as G moves nodes until a click or Enter puts it down.
+    narrowest node, then follows it as G moves nodes until a click or Enter puts it down. A
+    kind chosen in a menu past the editor's edges lands at the nearest point inside them.
     Escape or the right button removes it again. The node is selected alone and active, its
     object too in Object mode, in one undo step, *Add Node*. Another editor's gesture dims every
     kind.

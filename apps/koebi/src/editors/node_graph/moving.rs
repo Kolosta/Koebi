@@ -3,7 +3,8 @@
 //! with the pointer until a click or Enter. The pointer wraps in the canvas and goes a tenth as
 //! far under Shift ([`Follow`]); Escape or the right button puts everything back. A move places
 //! the nodes it moves (ADR 0028, *Placement*): one undo step, *Move Nodes*, which holds the
-//! selection the drag made.
+//! selection the drag made. A node added from the Add menu ([`super::adding`]) follows the
+//! pointer the same way, in a step of its own, *Add Node*, that Escape undoes whole.
 
 use koebi_core::input::Key;
 use koebi_core::{Rect, Vec2};
@@ -117,12 +118,15 @@ pub(super) fn begin(
 /// editor's gesture is in progress.
 pub(super) fn add(
     ui: &mut Ui<'_>,
-    view: &mut View,
+    (view, rect): (&mut View, Rect),
     (session, owner): (&mut Session, Owner),
-    (rect, kind, corner): (Rect, &'static NodeKind, Point),
+    (kind, corner): (&'static NodeKind, Point),
     mut follow: Follow,
 ) -> Option<Move> {
-    session.begin(owner, ADD_NODE).ok()?;
+    if session.begin(owner, ADD_NODE).is_err() {
+        koebi_core::debug!("a node's adding waits for another editor's gesture");
+        return None;
+    }
     view.navigation.stop();
     let added = session.gesture(owner).map(|document| {
         let node = document.add_node(kind)?;
