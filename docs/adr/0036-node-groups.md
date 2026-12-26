@@ -57,6 +57,10 @@ only what depends on it, inside groups as outside.**
   group still reads and evaluates: a use finds the innermost group with its id.
 - **No cycles.** A group never uses itself, directly or through another group. Edits refuse
   such a use. A use met again inside itself, as a damaged file could hold it, gives nothing.
+- **Files may hold more than edits make:** objects or swatch references inside a group, a use
+  inside its own group, groups without their ends or defining groups of their own. They read,
+  evaluate as said above, and edits on them apply and undo: only what is new to the document is
+  checked against these rules, never what an inverse puts back.
 - **Bounds:** uses nest at most 32 deep; deeper, a use gives nothing. A file whose groups use
   one another so many times over that evaluating it would reach more than about a million
   nodes is refused as damaged.
@@ -91,13 +95,23 @@ only what depends on it, inside groups as outside.**
 
 Each edit returns its inverse, as every edit does (ADR 0028):
 
-- **`AddGroup { id, group }`** adds a group, with its graph, under its own id.
-- **`RemoveGroup(id)`** removes a group no node uses, in any graph. Its inverse puts it back,
-  graph and ids included.
-- **`RenameGroup { id, name }`** renames a group.
-- **`SetInterface { id, interface, inputs, outputs }`** sets a group's interface:
-  - The mappings give each old socket's new index, or none for a socket removed. Links on a
-    removed socket must be removed first.
+- **`AddGroup { id, group }`** adds a new group, with its graph, under its own id. The graph
+  must be one edits make: one Group Input and one Group Output of the group's interface, nodes
+  a group may hold, uses of the document's groups with their interfaces and none that would be a
+  cycle, and no groups of its own.
+- **`RemoveGroup(id)`** removes a group no node uses, in any graph. Its inverse,
+  **`RestoreGroup { id, group }`**, puts it back as it was, graph and ids included, as
+  `RestoreNode` puts back a removed node: it checks only that the id is free.
+- **`RenameGroup { id, name }`** renames a group. Its uses are nodes with names of their own,
+  given the group's when they are added: renaming a group in the Node Graph also renames the
+  uses still named after it, as an operation of separate edits (#421, part 3).
+- **`SetInterface(InterfaceChange { group, interface, inputs, outputs })`** sets a group's
+  interface:
+  - The mappings give each old socket's new index, or none for a socket removed. A socket kept
+    keeps its type: changing a type is removing a socket and adding another.
+  - A socket removed holds no link, and an input removed holds no value but its type's zero,
+    on every use and inside: the edit's inverse could not give them back. Operations unlink
+    and reset them first, as steps of their own.
   - The edit renumbers the links on the interface: on the Group Input and Group Output nodes
     inside, and on every use in every graph. It also moves the uses' own input values.
   - Its inverse sets the old interface with the inverse mappings.
@@ -105,12 +119,21 @@ Each edit returns its inverse, as every edit does (ADR 0028):
   removes or restores nodes, links and unlinks, sets inputs and settings, renames, moves, mutes
   and shows unused sockets. It nests for groups inside groups. Its inverse is `InGroup` with
   the inner inverse.
-  - **Refused inside a group:** a node a group may not hold, a second Group Input or Group
-    Output, removing either of them, and a use that would make a cycle.
+  - **Refused inside a group,** for a new node: one a group may not hold, a Group Input or
+    Group Output, and a use that would make a cycle. Removing either end is refused too.
   - **Refused in the top graph:** a Group Input or a Group Output node.
-- **The top graph's clock advances** with every group edit, so that evaluators, programs and
-  the document's dirty state see it. Uses keep their revision: the evaluator finds which uses a
-  change reaches.
+  - **Refused anywhere:** a new use of a group its graph does not find, or with another
+    interface than the group's.
+- **The top graph's clock advances** with every group edit that applies, so that evaluators,
+  programs and the document's dirty state see it. An edit inside a group leaves its uses'
+  revisions: the evaluator finds which uses a change reaches. Setting an interface gives every
+  use a new revision, since their sockets change.
+- **Gestures** merge the inverses of the same target only since the last edit without one: an
+  interface set between two values of a use's input changes what that input is.
+- **The document** adds a group (`Document::add_group`), a use of one at the top
+  (`Document::use_group`), and nodes and links inside one (`Document::add_node_in`,
+  `Document::link_in`), each as edits, as it adds nodes and links at the top. A link replacing
+  another is one step, and one that fails changes nothing.
 
 ### Operations
 
