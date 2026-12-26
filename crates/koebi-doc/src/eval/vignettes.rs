@@ -55,7 +55,7 @@ impl Previewer<'_> {
     /// included, and allocates nothing: the canvas draws it again only when it changed.
     pub fn vignette(&mut self, paint: NodeId) -> Option<Arc<Program>> {
         let Self { evaluator, context } = self;
-        if !paints::is_paint(context.doc.graph(), paint) {
+        if !paints::is_paint(context.graph(), paint) {
             return None;
         }
         let Out::Paint(value) = evaluator.pull(context, paint, UNMUTED).0 else {

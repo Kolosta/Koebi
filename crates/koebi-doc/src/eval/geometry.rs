@@ -22,7 +22,7 @@ impl Evaluator {
         node: NodeId,
         id: &str,
     ) -> Option<Out> {
-        let current = context.doc.graph().node(node)?;
+        let current = context.graph().node(node)?;
         let float = |this: &mut Self, index: usize, default: f64| {
             this.value::<f64>(context, node, index).unwrap_or(default)
         };

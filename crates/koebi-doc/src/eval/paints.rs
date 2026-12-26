@@ -147,7 +147,7 @@ impl Evaluator {
                     .unwrap_or(true),
             },
         };
-        let settings = match context.doc.graph().node(node).map(|n| &n.settings) {
+        let settings = match context.graph().node(node).map(|n| &n.settings) {
             Some(Settings::Instanced(settings)) => Arc::clone(settings),
             _ => Arc::new(InstancedSettings::default()),
         };
@@ -217,7 +217,7 @@ impl Evaluator {
             StrokeAlign::Left => koebi_geom::Align::Left,
             StrokeAlign::Right => koebi_geom::Align::Right,
         };
-        let settings = match context.doc.graph().node(node).map(|n| &n.settings) {
+        let settings = match context.graph().node(node).map(|n| &n.settings) {
             Some(Settings::Stroke(settings)) => Arc::clone(settings),
             _ => Arc::default(),
         };

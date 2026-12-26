@@ -13,7 +13,7 @@ use koebi_geom::{Affine, Contour, Point, Rect, Segment, Vector};
 use super::arrays::{MOST, MOST_WEIGHT, weight};
 use super::{Context, Evaluator, LayerValue, Out, layer_bounds, transformed};
 use crate::graph::{MergeEntry, NodeId, SocketRef};
-use crate::kinds::{along_path, path_object};
+use crate::kinds::along_path;
 use crate::marks::{Distribute, StrokeRepeat, TrimMeasure, repeat_positions};
 use crate::value::{AlongDistribution, AlongSide, BlendMode};
 
@@ -354,13 +354,10 @@ impl Evaluator {
 
 /// The path object whose geometry Along Path `node` follows, which its copies are given to:
 /// picking one finds the object it lies along, as picking what an instance shows finds the
-/// instance. `None` when its path comes from elsewhere.
+/// instance. Inside a node group, the object outside whose geometry enters it. `None` when its
+/// path comes from elsewhere.
 fn follower(context: &Context<'_>, node: NodeId) -> Option<NodeId> {
-    let graph = context.doc.graph();
-    let input = SocketRef::new(node, along_path::PATH.index());
-    let link = graph.link_of(*graph.links_into(input).first()?)?;
-    let from = link.from.node;
-    (graph.node(from)?.kind().id() == path_object::KIND.id).then_some(from)
+    super::scopes::owner(context, SocketRef::new(node, along_path::PATH.index()))
 }
 
 #[cfg(test)]

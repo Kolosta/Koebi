@@ -1129,9 +1129,12 @@ impl Graph {
         self.groups.get(&id)
     }
 
-    /// The node group `id`, to edit its nodes.
+    /// The node group `id`, to edit its nodes. The clock advances: what evaluates the group's
+    /// uses sees that it may have changed (ADR 0036).
     pub fn group_mut(&mut self, id: GroupId) -> Option<&mut NodeGroup> {
-        self.groups.get_mut(&id)
+        let group = self.groups.get_mut(&id)?;
+        self.clock += 1;
+        Some(group)
     }
 
     /// Adds a node using the node group `id`.
