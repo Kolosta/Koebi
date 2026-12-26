@@ -318,19 +318,37 @@ fn what_an_object_holds_is_every_object_held_by_it_and_no_other() {
     let layer = SocketRef::new(mask, path_object::LAYER.index());
     doc.link(layer, SocketRef::new(stack, merge::LAYERS.index()))
         .expect("a second place");
-    let every: Vec<NodeId> = (doc.graph().nodes())
-        .map(koebi_doc::Node::id)
-        .filter(|&node| ops::held(&doc, node).is_some() || node == outer)
-        .collect();
-    for &object in &every {
+    // Issue #422: what every node holds, as a scan of every node finds it, nodes that are no
+    // object holding nothing.
+    let graph = doc.graph();
+    let every: Vec<NodeId> = graph.nodes().map(koebi_doc::Node::id).collect();
+    for &node in &every {
         let held_by_it: Vec<NodeId> = (every.iter().copied())
-            .filter(|&other| ops::held(&doc, other).map(Held::holder) == Some(object))
+            .filter(|&other| transforms::holder(graph, other) == Some(node))
             .collect();
-        assert_eq!(ops::holds(&doc, object), held_by_it, "{object:?}");
+        assert_eq!(ops::holds(&doc, node), held_by_it, "{node:?}");
+        let how = |other| ops::held(&doc, other).map(Held::holder);
+        assert!(held_by_it.iter().all(|&other| how(other) == Some(node)));
     }
     assert_eq!(ops::holds(&doc, host), [clipped, mask]);
     assert_eq!(ops::holds(&doc, inner), [a, b]);
     assert_eq!(ops::holds(&doc, outer), [host, inner]);
+    // Deleting the inner group takes its members, not the mask its stack shows as well.
+    let exists = |doc: &Document, node: NodeId| doc.graph().node(node).is_some();
+    let before = content(&doc);
+    ops::delete(&mut doc, inner).expect("deleted");
+    assert!(![inner, a, b].iter().any(|&node| exists(&doc, node)));
+    assert!(
+        [outer, host, clipped, mask]
+            .iter()
+            .all(|&node| exists(&doc, node))
+    );
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Deleting the outer group takes everything it holds, down to the host's clip and mask.
+    ops::delete(&mut doc, outer).expect("deleted");
+    let objects = [outer, inner, host, clipped, mask, a, b];
+    assert!(!objects.iter().any(|&node| exists(&doc, node)));
 }
 
 #[test]

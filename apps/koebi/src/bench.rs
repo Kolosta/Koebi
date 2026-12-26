@@ -79,16 +79,19 @@ const PAGES: [(Page, &str); 6] = [
 const OPERATION_RUNS: usize = 5;
 
 /// Object mode's operations over 1 000 selected objects of 10 000 paths (issue #336): each
-/// object's place and parent are looked up, and each object deleted with what only it uses.
+/// object's place and parent are looked up, and each object deleted with what only it uses or
+/// baked with what it holds. Deleting 1 000 children of one parent reads what each holds up its
+/// own links, never the parent's other children's (issue #422).
 fn operations_over_many_objects() {
+    use koebi_doc::Selection;
     use koebi_doc::ops::{self, Shape};
-    use koebi_doc::{Selection, Session};
     use koebi_geom::{Path, Point, Vector};
 
-    use crate::operations::{self, object};
+    use crate::operations::object;
 
     let (mut document, page) = ops::new_document().expect("a document");
     let mut selection = Selection::default();
+    let mut objects = Vec::with_capacity(10_000);
     for i in 0..10_000_u32 {
         let at = Point::new(f64::from(i % 100) * 3.0, f64::from(i / 100) * 3.0);
         let square = Path::rectangle(koebi_geom::Rect::from_origin_size(
@@ -100,19 +103,46 @@ fn operations_over_many_objects() {
         if i % 10 == 0 {
             selection.select(object);
         }
+        objects.push(object);
     }
+    document.select(selection.clone(), "Select");
+    document.reset_history();
+    let runs = [
+        (&object::JOIN, "Join"),
+        (&object::DELETE, "Delete"),
+        (&object::origin::APPLY_ALL, "Apply All Transforms"),
+    ];
+    for (action, name) in runs {
+        operation_runs(&document, action, "10 000 paths, 1 000 selected", name);
+    }
+    // The same paths, children of the first; the selected ones deleted.
+    let (parent, children) = objects.split_first().expect("paths");
+    for &child in children {
+        ops::parent(&mut document, child, *parent).expect("parented");
+    }
+    selection.deselect(*parent);
     document.select(selection, "Select");
     document.reset_history();
-    for (action, name) in [(&object::JOIN, "Join"), (&object::DELETE, "Delete")] {
-        let mut times = Vec::with_capacity(OPERATION_RUNS);
-        for _ in 0..OPERATION_RUNS {
-            let mut session = Session::new(document.clone());
-            let start = Instant::now();
-            operations::run(action.id, &mut session).expect("it runs");
-            times.push(start.elapsed());
-        }
-        row("10 000 paths, 1 000 selected", name, &mut times, None);
+    let shown = "10 000 children of one path, 999 selected";
+    operation_runs(&document, &object::DELETE, shown, "Delete");
+}
+
+/// Runs `action` [`OPERATION_RUNS`] times, each on a copy of `document` of its own, and adds
+/// the row of `shown` and `name`.
+fn operation_runs(
+    document: &koebi_doc::Document,
+    action: &koebi_input::ActionDef,
+    shown: &str,
+    name: &str,
+) {
+    let mut times = Vec::with_capacity(OPERATION_RUNS);
+    for _ in 0..OPERATION_RUNS {
+        let mut session = koebi_doc::Session::new(document.clone());
+        let start = Instant::now();
+        crate::operations::run(action.id, &mut session).expect("it runs");
+        times.push(start.elapsed());
     }
+    row(shown, name, &mut times, None);
 }
 
 /// Builds the scene of the gallery in a window of `size`.

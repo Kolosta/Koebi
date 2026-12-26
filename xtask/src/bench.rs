@@ -76,9 +76,10 @@ pub(crate) fn run(save: bool) -> Result<()> {
          *CPU scene* builds the scene of a screen, as each frame does (warm, 200 frames). \
          *Text layout* lays a sample paragraph out at 600 px. *Offscreen frame* records the \
          frame, waits for the GPU and reads the image back (40 frames, after the two that \
-         store glyphs and icons). See issue #30. *Join* and *Delete* run Object mode's \
-         operations over 1 000 selected paths of 10 000, each on a document of its own (5 \
-         runs); see issue #336. The *Node Graph* rows build that editor over 200 nodes in \
+         store glyphs and icons). See issue #30. *Join*, *Delete* and *Apply All Transforms* \
+         run Object mode's operations over 1 000 selected paths of 10 000, each on a document \
+         of its own (5 runs), then *Delete* over 999 children of one path; see issues #336 and \
+         #422. The *Node Graph* rows build that editor over 200 nodes in \
          1280 by 720: still, laid out anew (another document each frame), up close where \
          fields show, and every node moving with G; see issue #405.\n"
     );

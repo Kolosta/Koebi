@@ -2330,10 +2330,11 @@ fn bake(
     };
     // What it holds follows it, but those whose Parent input a link drives: a group's members,
     // what an object clips, its masks.
-    dependents.extend(graph.nodes().map(crate::Node::id).filter(|&node| {
-        transforms::parent_source(graph, node).is_none()
-            && transforms::holder(graph, node) == Some(object)
-    }));
+    dependents.extend(
+        holds(doc, object)
+            .into_iter()
+            .filter(|&node| transforms::parent_source(graph, node).is_none()),
+    );
     let mut unkept = Unkept::default();
     if is_kind(graph, object, path_object::KIND.id) {
         let modifiers = bake_geometry(doc, object, baked)?;
@@ -2657,9 +2658,10 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         for child in transforms::children(doc.graph(), object) {
             clear_parent(doc, child, ClearParent::KeepTransform)?;
         }
-        // What it holds goes with it: a group's members, what an object clips, its masks; each
-        // still held by it when its turn comes.
-        for member in holds(doc, object) {
+        // What it holds goes with it: a group's members, what an object clips, its masks, each
+        // still held by it when its turn comes. They lie two links up its inputs (issue #422);
+        // one that a member's deletion leaves held by it goes as well.
+        for member in masks::two_up(doc.graph(), object) {
             if transforms::holder(doc.graph(), member) == Some(object) {
                 delete(doc, member)?;
             }
