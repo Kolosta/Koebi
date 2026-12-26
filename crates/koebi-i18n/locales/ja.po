@@ -959,6 +959,75 @@ msgstr "リンクもフィールドもないソケットを表示します。も
 msgid "Show unused sockets"
 msgstr "未使用のソケットを表示"
 
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/paths.rs
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "選択"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Selects the node under the pointer alone, or makes a selected "
+"node active; over nothing, deselects every node."
+msgstr "ポインターの下のノードだけを選択するか、選択済みのノードをアクティブにします。何もない所では、すべてのノードの選択を解除します。"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr "選択を拡張"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Selects the node under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
+msgstr "ポインターの下のノードも選択します。選択済みならアクティブにし、アクティブなノードなら選択を解除します。"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr "移動またはボックス選択"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"From a node, moves the selected nodes with it; from the canvas, "
+"draws a box that selects the nodes it crosses."
+msgstr "ノードからは、選択したノードを一緒に移動します。キャンバスからは、交差するノードを選択するボックスを描きます。"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Extend with a Box"
+msgstr "ボックスで拡張"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid "Draws a box that adds the nodes it crosses to the selection."
+msgstr "交差するノードを選択に追加するボックスを描きます。"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "移動"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Moves the selected nodes with the pointer until a click or Enter; "
+"Escape or the right button puts them back."
+msgstr "クリックまたは Enter まで、選択したノードをポインターと一緒に移動します。Esc または右ボタンで元に戻します。"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid "Move Nodes"
+msgstr "ノードを移動"
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
@@ -1842,19 +1911,6 @@ msgstr "階層を削除"
 msgid "Delete Collection"
 msgstr "コレクションを削除"
 
-#: apps/koebi/src/editors/outliner/menu/act.rs
-#: apps/koebi/src/editors/outliner/menu.rs
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/operations/edit/paths.rs
-#: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/object/copies.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr "選択"
-
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Collection"
 msgstr "コレクション"
@@ -2236,13 +2292,6 @@ msgstr "角の形状"
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Miter Limit"
 msgstr "マイター制限"
-
-#: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr "移動"
 
 #: apps/koebi/src/editors/placement.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
@@ -6388,19 +6437,11 @@ msgstr ""
 "ポインターの下のオブジェクト（編集モードでは点、ハンドル、セグメント、または面）だけを選択します。選択済みのオブジェクトはアクティブにします。何もない所ではすべての選択を解除します。"
 
 #: apps/koebi/src/tools/select.rs
-msgid "Extend Selection"
-msgstr "選択を拡張"
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "Selects the object, or the point, handle, segment or face, under "
 "the pointer too, makes it active when it is selected, or deselects "
 "it when it is the active one."
 msgstr "ポインターの下のオブジェクト、または点、ハンドル、セグメント、面も選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
-
-#: apps/koebi/src/tools/select.rs
-msgid "Move or Box Select"
-msgstr "移動またはボックス選択"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
@@ -6409,10 +6450,6 @@ msgid ""
 "objects it crosses, or the elements inside it."
 msgstr ""
 "オブジェクト、または点、ハンドル、セグメント、面からは選択を一緒に移動し、何もない所からは交差するオブジェクト、または内側の要素を選択するボックスを描きます。"
-
-#: apps/koebi/src/tools/select.rs
-msgid "Extend with a Box"
-msgstr "ボックスで拡張"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""

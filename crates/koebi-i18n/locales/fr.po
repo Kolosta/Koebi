@@ -985,6 +985,83 @@ msgstr ""
 msgid "Show unused sockets"
 msgstr "Afficher les connecteurs inutilisés"
 
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/paths.rs
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr "Sélectionner"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Selects the node under the pointer alone, or makes a selected "
+"node active; over nothing, deselects every node."
+msgstr ""
+"Sélectionne seul le nœud sous le pointeur, ou rend actif un "
+"nœud sélectionné ; sur le vide, désélectionne tous les nœuds."
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr "Étendre la sélection"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Selects the node under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
+msgstr ""
+"Sélectionne aussi le nœud sous le pointeur, le rend actif s'il "
+"est sélectionné, ou le désélectionne s'il est le nœud actif."
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr "Déplacer ou sélectionner par cadre"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"From a node, moves the selected nodes with it; from the canvas, "
+"draws a box that selects the nodes it crosses."
+msgstr ""
+"Depuis un nœud, déplace les nœuds sélectionnés avec lui ; depuis "
+"le canevas, trace un cadre qui sélectionne les nœuds qu'il croise."
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Extend with a Box"
+msgstr "Étendre par un cadre"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid "Draws a box that adds the nodes it crosses to the selection."
+msgstr "Trace un cadre qui ajoute à la sélection les nœuds qu'il croise."
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "Déplacer"
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Moves the selected nodes with the pointer until a click or Enter; "
+"Escape or the right button puts them back."
+msgstr ""
+"Déplace les nœuds sélectionnés avec le pointeur jusqu'à un clic "
+"ou Entrée ; Échap ou le bouton droit les remet en place."
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid "Move Nodes"
+msgstr "Déplacer les nœuds"
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
@@ -1868,19 +1945,6 @@ msgstr "Supprimer la hiérarchie"
 msgid "Delete Collection"
 msgstr "Supprimer la collection"
 
-#: apps/koebi/src/editors/outliner/menu/act.rs
-#: apps/koebi/src/editors/outliner/menu.rs
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/operations/edit/paths.rs
-#: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/object/copies.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr "Sélectionner"
-
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Collection"
 msgstr "Collection"
@@ -2272,13 +2336,6 @@ msgstr "Raccord"
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Miter Limit"
 msgstr "Limite de pointe"
-
-#: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr "Déplacer"
 
 #: apps/koebi/src/editors/placement.rs
 #: apps/koebi/src/editors/viewport/header/snapping.rs
@@ -6785,10 +6842,6 @@ msgstr ""
 "sélectionné ; sur le vide, désélectionne tout."
 
 #: apps/koebi/src/tools/select.rs
-msgid "Extend Selection"
-msgstr "Étendre la sélection"
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "Selects the object, or the point, handle, segment or face, under "
 "the pointer too, makes it active when it is selected, or deselects "
@@ -6797,10 +6850,6 @@ msgstr ""
 "Sélectionne aussi l'objet, ou le point, la poignée, le segment "
 "ou la face, sous le pointeur, le rend actif s'il est sélectionné, "
 "ou le désélectionne s'il est l'actif."
-
-#: apps/koebi/src/tools/select.rs
-msgid "Move or Box Select"
-msgstr "Déplacer ou sélectionner par cadre"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""
@@ -6812,10 +6861,6 @@ msgstr ""
 "face, déplace la sélection avec lui ; depuis le vide, trace "
 "un cadre qui sélectionne les objets qu'il croise, ou les éléments "
 "qu'il contient."
-
-#: apps/koebi/src/tools/select.rs
-msgid "Extend with a Box"
-msgstr "Étendre par un cadre"
 
 #: apps/koebi/src/tools/select.rs
 msgid ""

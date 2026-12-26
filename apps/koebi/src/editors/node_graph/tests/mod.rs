@@ -3,26 +3,34 @@
 //! layout beside what each node feeds and around placed nodes, links between their sockets, what
 //! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
-//! frames, labels in every language and the editor's images.
+//! frames, labels in every language and the editor's images. Selecting ([`select`]) and moving
+//! ([`moving`]) them, through the application's keymap ([`routed`]).
 
 use std::time::Duration;
 
+use koebi_core::input::Modifiers;
 use koebi_core::{Rect, Vec2};
 use koebi_design::value::{Definition, Value};
 use koebi_design::{DesignSystem, Scope};
 use koebi_doc::kinds::{float, path_object};
 use koebi_doc::{Document, LinkId, NodeId, Session, SocketRef, ops};
 use koebi_geom::{Point, Vector};
+use koebi_input::{Context, Keymap};
 use koebi_render::Scene;
 use koebi_text::Fonts;
 use koebi_tokens::component as c;
 use koebi_ui::{Amount, BarLayout, Input, PointerButton, Styles, Ui, UiState, WidgetId};
+use koebi_workspace::EditorId;
 
 use super::{FRAME_ALL, LINKS, PAN, Shown, View, ZOOM_IN, links, show, style::Style, top_bar};
+use crate::actions;
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
 mod detail;
+mod moving;
+mod routed;
+mod select;
 
 const ID: WidgetId = WidgetId::new("node graph");
 
@@ -44,6 +52,13 @@ struct Harness {
     bar: Option<Rect>,
     scene: Scene,
     previews: Previews,
+    /// The application's keymap and the contexts under the pointer, for what goes through it
+    /// ([`select`]).
+    keymap: Keymap,
+    chain: Vec<Context>,
+    /// Where the pointer is, and the modifiers held, as the keymap was told.
+    pointer: Vec2,
+    modifiers: Modifiers,
 }
 
 impl Harness {
@@ -71,6 +86,10 @@ impl Harness {
             bar: None,
             scene: Scene::new(),
             previews: Previews::default(),
+            keymap: Keymap::new(&actions::GROUPS).expect("the default shortcuts do not conflict"),
+            chain: Vec::new(),
+            pointer: Vec2::ZERO,
+            modifiers: Modifiers::NONE,
         };
         harness.frame();
         harness
@@ -93,10 +112,11 @@ impl Harness {
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
             let shown = Shown {
-                session: &self.session,
+                editor: EditorId::from_saved(5),
+                session: &mut self.session,
                 generation: self.generation,
             };
-            show(&mut ui, ID, graph, &self.design, &mut self.view, &shown);
+            show(&mut ui, ID, graph, &self.design, &mut self.view, shown);
             // As the window draws them: the bar after the editor.
             if let Some(bar) = self.bar {
                 let mut layout = BarLayout::new(bar, BAR.1);

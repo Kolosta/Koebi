@@ -25,6 +25,10 @@ pub(super) struct Style {
     pub(super) body: Color,
     pub(super) border: Color,
     pub(super) border_width: f32,
+    /// A selected node's border, and the active node's.
+    pub(super) border_selected: Color,
+    pub(super) border_active: Color,
+    pub(super) border_width_selected: f32,
     pub(super) text: Color,
     pub(super) radius: f32,
     /// Inside a node, on each side, and above its first row and below its last.
@@ -55,6 +59,9 @@ pub(super) struct Style {
     pub(super) pan_step: f64,
     pub(super) frame_duration: Duration,
     pub(super) frame_easing: CubicBezier,
+    /// A selection box's inside and edge.
+    pub(super) box_fill: Color,
+    pub(super) box_border: Color,
 }
 
 impl Style {
@@ -112,6 +119,9 @@ impl Style {
             body: design.get(c::NODE_BOX_BODY_BACKGROUND_COLOR_DEFAULT),
             border: design.get(c::NODE_BOX_BORDER_COLOR_DEFAULT),
             border_width: design.get(c::NODE_BOX_BORDER_WIDTH_DEFAULT).max(0.0),
+            border_selected: design.get(c::NODE_BOX_BORDER_COLOR_SELECTED),
+            border_active: design.get(c::NODE_BOX_BORDER_COLOR_ACTIVE),
+            border_width_selected: design.get(c::NODE_BOX_BORDER_WIDTH_SELECTED).max(0.0),
             text: design.get(c::NODE_BOX_TEXT_COLOR_DEFAULT),
             radius: design.get(c::NODE_BOX_CORNER_RADIUS_DEFAULT).max(0.0),
             padding: design.get(c::NODE_BOX_PADDING_HORIZONTAL_DEFAULT).max(0.0),
@@ -138,6 +148,8 @@ impl Style {
             pan_step: f64::from(design.get(c::NODE_GRAPH_PAN_STEP).max(1.0)),
             frame_duration: design.get(c::NODE_GRAPH_FRAME_DURATION),
             frame_easing: design.get(c::NODE_GRAPH_FRAME_EASING),
+            box_fill: design.get(c::NODE_GRAPH_BOX_FILL),
+            box_border: design.get(c::NODE_GRAPH_BOX_BORDER),
         }
     }
 

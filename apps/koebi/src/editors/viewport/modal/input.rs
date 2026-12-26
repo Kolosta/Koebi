@@ -1,13 +1,12 @@
-//! What a modal transform reads, for the selection's and the marks' alike: the pointer it
-//! follows, wrapped in the canvas and slowed under Shift; a turn and a scale about the pivot;
-//! the values typed, read as Blender's numeric input; the session's increments.
+//! What a modal transform reads, for the selection's and the marks' alike, besides the pointer it
+//! follows ([`crate::editors::pointer::Follow`]): a turn and a scale about the pivot; the values
+//! typed, read as Blender's numeric input; the session's increments.
 
+use koebi_core::Vec2;
 use koebi_core::expr::{self, Unit};
-use koebi_core::{Rect, Vec2};
 use koebi_doc::Session;
 use koebi_doc::session::{SnapAffect, SnapTargets};
 use koebi_geom::Vector;
-use koebi_ui::{Ui, VirtualCursor};
 
 use super::Kind;
 use crate::editors::lengths::Lengths;
@@ -103,87 +102,6 @@ impl Typed {
     /// What shows the values, as [`Typed::describe`] wrote it last.
     pub(super) fn shown(&self) -> &str {
         &self.shown
-    }
-}
-
-/// The pointer a transform follows: where it began, the cursor drawn, wrapped in the canvas, and
-/// the motion that counts since, slowed under Shift.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Follow {
-    /// Where the pointer was when it began (local units).
-    start: Vec2,
-    /// The cursor drawn, wrapped in the canvas.
-    cursor: VirtualCursor,
-    /// The motion that counts since it began.
-    effective: Vec2,
-    /// Whether a frame ran it already: the motion of the frame it starts in came before it.
-    running: bool,
-    /// Whether Shift is held since it began, as the key that began it may ask (Shift+D): it
-    /// means nothing more until it is pressed again.
-    held: bool,
-    /// Whether Shift is held for precision.
-    precise: bool,
-}
-
-impl Follow {
-    /// The pointer followed from `at`.
-    pub(super) fn new(at: Vec2) -> Self {
-        Self {
-            start: at,
-            cursor: VirtualCursor::new(at),
-            effective: Vec2::ZERO,
-            running: false,
-            held: true,
-            precise: false,
-        }
-    }
-
-    /// Follows this frame's motion of the pointer, wrapped in the canvas `area`, a tenth of it
-    /// under Shift ([`Self::precise`]); holds the pointer.
-    pub(super) fn follow(&mut self, ui: &mut Ui<'_>, area: Rect) {
-        let motion = ui.wrap_pointer(&mut self.cursor, area);
-        let shift = ui.input().modifiers().shift();
-        self.held &= shift;
-        self.precise = shift && !self.held;
-        if self.running {
-            let slow = if self.precise { 0.1 } else { 1.0 };
-            self.effective += motion * slow;
-        } else {
-            // The pointer was where the transform starts: what it did before does not count.
-            self.cursor = VirtualCursor::new(self.start);
-            self.running = true;
-        }
-        ui.hold_pointer();
-    }
-
-    /// Where the pointer began.
-    pub(super) const fn start(&self) -> Vec2 {
-        self.start
-    }
-
-    /// Where the motion that counts brings it.
-    pub(super) fn now(&self) -> Vec2 {
-        self.start + self.effective
-    }
-
-    /// Whether no motion counts yet: the pointer is where it began.
-    pub(super) fn still(&self) -> bool {
-        self.effective == Vec2::ZERO
-    }
-
-    /// The cursor drawn.
-    pub(super) const fn cursor(&self) -> VirtualCursor {
-        self.cursor
-    }
-
-    /// Whether Shift asks for precision this frame.
-    pub(super) const fn precise(&self) -> bool {
-        self.precise
-    }
-
-    /// Whether a frame followed it already.
-    pub(super) const fn running(&self) -> bool {
-        self.running
     }
 }
 
