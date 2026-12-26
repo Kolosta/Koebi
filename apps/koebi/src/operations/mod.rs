@@ -8,9 +8,9 @@
 //!
 //! The registry ([`all`]) is what the window reads: an action triggered by the keymap or chosen
 //! in a menu runs its operation, which polls first. Object mode's operations are in [`object`],
-//! [`object::copies`] and [`object::hierarchy`], Edit mode's in [`edit`], its selection's in [`edit::select`] and
-//! [`edit::element_mode`], Line Mark mode's in [`line_mark`], the Outliner's in [`outliner`].
-//! Some come through menus
+//! [`object::copies`] and [`object::hierarchy`], Edit mode's in [`edit`], its selection's in
+//! [`edit::select`] and [`edit::element_mode`], Line Mark mode's in [`line_mark`], the
+//! Outliner's in [`outliner`], the Node Graph's in [`node_graph`]. Some come through menus
 //! ([`Menu`]), which keys open over the canvas too ([`MENUS`]).
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
@@ -25,6 +25,7 @@ use crate::actions::APP;
 
 pub(crate) mod edit;
 pub(crate) mod line_mark;
+pub(crate) mod node_graph;
 pub(crate) mod object;
 pub(crate) mod outliner;
 
@@ -198,6 +199,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
         .chain(&edit::element_mode::OPERATIONS)
         .chain(&line_mark::OPERATIONS)
         .chain(&outliner::OPERATIONS)
+        .chain(&node_graph::OPERATIONS)
         .copied()
 }
 

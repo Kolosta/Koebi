@@ -62,6 +62,10 @@ pub(super) struct Style {
     /// A selection box's inside and edge.
     pub(super) box_fill: Color,
     pub(super) box_border: Color,
+    /// The line cutting links: its color, its width and its dashes' length on screen.
+    pub(super) cut: Color,
+    pub(super) cut_width: f32,
+    pub(super) cut_dash: f32,
 }
 
 impl Style {
@@ -150,6 +154,9 @@ impl Style {
             frame_easing: design.get(c::NODE_GRAPH_FRAME_EASING),
             box_fill: design.get(c::NODE_GRAPH_BOX_FILL),
             box_border: design.get(c::NODE_GRAPH_BOX_BORDER),
+            cut: design.get(c::NODE_GRAPH_CUT_COLOR),
+            cut_width: design.get(c::NODE_GRAPH_CUT_WIDTH).max(0.5),
+            cut_dash: design.get(c::NODE_GRAPH_CUT_DASH).max(0.0),
         }
     }
 

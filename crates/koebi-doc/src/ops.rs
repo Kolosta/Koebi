@@ -63,7 +63,7 @@ pub use modifiers::{
     KINDS as MODIFIERS, add_modifier, copied_by, is_modifier, is_shared_modifier, modifiers_into,
     move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
-pub use nodes::place_nodes;
+pub use nodes::{Removal, place_nodes, remove_nodes};
 pub use pickable::{contents, may_feed, operands, sources};
 pub use places::{
     NewPaint, PaintFamily, PaintPlace, PaintTargets, SharedInput, add_paints, edit_input_at,

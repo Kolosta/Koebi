@@ -844,6 +844,16 @@ msgstr ""
 msgid "Strokes & Fills"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/cutting.rs
+msgid "Cut Links"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/cutting.rs
+msgid ""
+"Draws a line where the pointer goes while the button is held; "
+"releasing it removes the links the line crosses."
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
 msgstr ""
@@ -1001,6 +1011,7 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
@@ -2028,6 +2039,7 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/operations/outliner.rs
 msgid "Delete"
@@ -4586,6 +4598,19 @@ msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deletes the selected nodes: an object with what only it uses, "
+"any other node alone with its links. The document's output, "
+"its pages and their stacks stay."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"The document's output, its pages and their stacks stay: the "
+"document needs them."
 msgstr ""
 
 #: apps/koebi/src/operations/object/copies.rs

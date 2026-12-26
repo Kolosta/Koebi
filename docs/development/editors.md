@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected and moved, an object's node selecting its object; links drawn from socket to socket, moved and removed (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected, moved and deleted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -533,6 +533,22 @@ fields.
   tooltip. A click there still selects the node. Far out, where nodes are blocks, sockets take
   no press. The link being moved is drawn following the pointer, over the nodes, not where it
   lies.
+- **Cutting** ([`cutting.rs`](../../apps/koebi/src/editors/node_graph/cutting.rs)): Ctrl with
+  the right button dragged draws a line where the pointer goes, kept within the editor, thin
+  and dashed (`component.node-graph.cut.color`, `.cut.width` and `.cut.dash`, on screen whatever
+  the zoom; each dash shortened by the line's round ends, so that dashes and gaps look as long
+  as each other); releasing the button removes the links the line meets, each taken as it is
+  drawn, as one undo step (*Cut Links*, `ops::remove_links`). A line crossing no link changes
+  nothing; Escape or Delete ends it with nothing cut, and a gesture running at the drag's start
+  or at the release keeps the links.
+- **Deleting** ([`operations/node_graph.rs`](../../apps/koebi/src/operations/node_graph.rs)): X or
+  Delete over the graph deletes the selected nodes as one undo step (*Delete*,
+  `ops::remove_nodes`): an object as the Viewport deletes it, with what only it uses; any other
+  node alone, its links with it, what fed it staying. The document's output, its pages and
+  their stacks stay, which the document needs: the Info editor warns when nothing else was
+  selected, and says so beside what went otherwise. What went leaves the selection in the same
+  step, with Edit mode's points of the objects gone and Line Mark mode's marks of their strokes.
+  A field being typed into keeps its keys, and nothing runs while another editor's gesture does.
 
 ## Saved workspace and shortcuts
 

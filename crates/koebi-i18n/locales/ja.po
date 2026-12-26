@@ -842,6 +842,16 @@ msgstr "線"
 msgid "Strokes & Fills"
 msgstr "線と塗り"
 
+#: apps/koebi/src/editors/node_graph/cutting.rs
+msgid "Cut Links"
+msgstr "リンクを切断"
+
+#: apps/koebi/src/editors/node_graph/cutting.rs
+msgid ""
+"Draws a line where the pointer goes while the button is held; "
+"releasing it removes the links the line crosses."
+msgstr "ボタンを押している間、ポインターの通り道に線を描きます。離すと、線が横切るリンクを削除します。"
+
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
 msgstr "入力を設定"
@@ -999,6 +1009,7 @@ msgstr "ノードを移動"
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
@@ -2027,6 +2038,7 @@ msgstr "ブラウン"
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/gallery/menus.rs
 #: apps/koebi/src/operations/edit.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 #: apps/koebi/src/operations/outliner.rs
 msgid "Delete"
@@ -4586,6 +4598,20 @@ msgstr "取り消し：{step}。"
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
 msgstr "やり直し：{step}。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deletes the selected nodes: an object with what only it uses, "
+"any other node alone with its links. The document's output, "
+"its pages and their stacks stay."
+msgstr ""
+"選択したノードを削除します。オブジェクトはそれだけが使うものと一緒に、その他のノードはそのリンクと一緒に削除します。ドキュメントの出力、ページ、そのスタックは残ります。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"The document's output, its pages and their stacks stay: the "
+"document needs them."
+msgstr "ドキュメントの出力、ページ、そのスタックは残ります。ドキュメントに必要です。"
 
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs

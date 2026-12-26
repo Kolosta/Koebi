@@ -4,8 +4,9 @@
 //! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
-//! selecting ([`select`]), moving ([`moving`]) and linking ([`linking`]) them, through the
-//! application's keymap ([`routed`]).
+//! selecting ([`select`]), moving ([`moving`]), linking ([`linking`]) and deleting
+//! ([`deleting`]) them, and cutting their links ([`cutting`]), through the application's keymap
+//! ([`routed`]).
 
 use std::time::Duration;
 
@@ -28,6 +29,8 @@ use crate::actions;
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
+mod cutting;
+mod deleting;
 mod detail;
 mod edit;
 mod linking;

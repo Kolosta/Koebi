@@ -37,4 +37,11 @@ koebi_design::tokens! {
     NODE_GRAPH_BOX_FILL = "node-graph.box.fill": Color -> VIEWPORT_BOX_FILL;
     /// Node graph: the edge of a selection box, as a viewport's.
     NODE_GRAPH_BOX_BORDER = "node-graph.box.border": Color -> VIEWPORT_BOX_BORDER;
+    /// Node graph: the line cutting links, drawn as the pointer goes.
+    NODE_GRAPH_CUT_COLOR = "node-graph.cut.color": Color -> NODE_GRAPH_BOX_BORDER;
+    /// Node graph: the width of the line cutting links, on screen.
+    NODE_GRAPH_CUT_WIDTH = "node-graph.cut.width": Dimension = px(1.0), range(0.5, 8.0);
+    /// Node graph: how long each dash of the line cutting links, and each gap, looks on screen,
+    /// a dash's round ends included; one hardly longer than the line is wide draws it whole.
+    NODE_GRAPH_CUT_DASH = "node-graph.cut.dash": Dimension = px(3.0), range(0.0, 32.0);
 }

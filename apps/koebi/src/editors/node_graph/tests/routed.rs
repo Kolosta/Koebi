@@ -12,7 +12,7 @@ use koebi_input::{InputEvent, InputSettings};
 
 use super::Harness;
 use crate::actions;
-use crate::operations::step_name;
+use crate::operations::{self, Outcome, step_name};
 
 /// How far a drag or a move goes in these tests, on screen.
 pub(super) const MOTION: Vec2 = Vec2::new(36.0, 22.0);
@@ -74,8 +74,8 @@ impl Harness {
         self.frame();
     }
 
-    /// Presses and releases `key`, then draws a frame.
-    pub(super) fn press(&mut self, key: Key) {
+    /// Presses and releases `key` where the pointer is, through the keymap.
+    fn stroke(&mut self, key: Key) {
         let position = self.pointer;
         let modifiers = self.modifiers;
         for down in [true, false] {
@@ -88,7 +88,26 @@ impl Harness {
             };
             self.send(event, position);
         }
+    }
+
+    /// Presses and releases `key`, then draws a frame.
+    pub(super) fn press(&mut self, key: Key) {
+        self.stroke(key);
         self.frame();
+    }
+
+    /// Presses and releases `key`, runs the operations it triggered as the window does, then
+    /// draws a frame. Returns what they said.
+    pub(super) fn press_running(&mut self, key: Key) -> Vec<Outcome> {
+        self.stroke(key);
+        let mut said = Vec::new();
+        for operation in operations::all() {
+            if self.input.triggered(operation.action()) && operation.poll(&self.session) {
+                said.push(operation.run(&mut self.session));
+            }
+        }
+        self.frame();
+        said
     }
 
     /// Turns the wheel by `delta` notches where the pointer is, then draws a frame.
