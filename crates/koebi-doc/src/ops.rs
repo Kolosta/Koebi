@@ -9,6 +9,7 @@
 
 mod clusters;
 mod copies;
+mod groups;
 mod instances;
 mod links;
 mod masks;
@@ -48,6 +49,7 @@ pub use clusters::{Deviation, customization, is_customized, reset_to_automatic};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
+pub use groups::{can_group, group_nodes, ungroup_nodes};
 pub use instances::{
     Copies, can_make_single, copies, instances_of, make_single, set_copies, set_source, source_of,
 };
@@ -106,6 +108,8 @@ pub enum OpError {
     NoSwatch(crate::swatch::SwatchId),
     /// The node holds as many items of a list as can be told apart.
     Full(NodeId),
+    /// None of the nodes can go into a node group ([`can_group`]).
+    NothingToGroup,
     /// An edit failed.
     Edit(EditError),
 }

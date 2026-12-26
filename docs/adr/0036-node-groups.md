@@ -137,26 +137,31 @@ Each edit returns its inverse, as every edit does (ADR 0028):
 
 ### Operations
 
-- **`ops::group_nodes(doc, nodes)`** groups the nodes a group may hold among `nodes`, as one
-  step, *Group Nodes*. The others stay where they are.
+- **`ops::group_nodes(doc, nodes, name)`** groups the nodes among `nodes` that can go into a
+  group (`ops::can_group`), as one step, *Group Nodes*. The others stay where they are.
+  - **What can go:** a node of a kind a group may hold that no object feeds. A stack, a
+    coverage or a layer made of objects stays with them. So does a modifier its object feeds,
+    such as an Along Path following the object's own path.
   - **Interface:**
     - Each output outside that feeds a grouped node becomes an input of the group, of that
       output's type. Two grouped nodes fed by the same output share one input.
     - Each grouped output that feeds a node outside becomes an output of the group, of that
       output's type.
-    - Sockets are ordered by the place of the nodes they come from.
+    - Sockets follow the grouped nodes, in the order of their ids, then their sockets' indices.
+      An input is named after the first input it feeds, an output after the output it is.
   - **The use takes the nodes' place:** it is added where they were, linked from their sources
     and into their targets. Each link into a multi-input keeps its place in the input's list,
     with its Merge entry.
   - **Inside,** the nodes keep their links among themselves, their values, settings, mutes and
     places. The Group Input and Group Output nodes stand to their left and right.
-  - **The selection** becomes the use, alone and active.
+  - **The use** lies at the center of the nodes' places, and is selected alone, and active.
 - **`ops::ungroup_nodes(doc, uses)`** puts the nodes of each use back in its place, as one step,
   *Ungroup Nodes*.
   - The links through the interface become direct links again. A group input the use leaves
     unlinked sets its value on the inputs it fed.
   - A group no other node uses is removed with its last use.
   - A group that defines groups of its own is not ungrouped.
+  - The nodes put back lie around the use's place, and are selected.
 - **Tests compare the evaluated programs** before and after grouping, after ungrouping, and
   after undoing each.
 
