@@ -151,19 +151,23 @@ impl EditorKind {
 }
 
 /// An editor: its kind, and the state of each kind it has shown.
+///
+/// The states lie on the heap, each in a box of its own: an entry stays a few pointers wide
+/// whatever they hold (tens of kilobytes for some), so that making or copying one (an area
+/// split) never puts them all on the stack at once, which a debug build would overflow (#411).
 #[derive(Clone, Debug)]
 pub(crate) struct Entry {
     id: EditorId,
     kind: EditorKind,
-    viewport: viewport::View,
-    outliner: outliner::View,
-    info: ListState,
-    timeline: timeline::View,
-    properties: properties::View,
-    fill: fill_stroke::View,
-    stroke: fill_stroke::View,
-    strokes_and_fills: strokes_fills::View,
-    node_graph: node_graph::View,
+    viewport: Box<viewport::View>,
+    outliner: Box<outliner::View>,
+    info: Box<ListState>,
+    timeline: Box<timeline::View>,
+    properties: Box<properties::View>,
+    fill: Box<fill_stroke::View>,
+    stroke: Box<fill_stroke::View>,
+    strokes_and_fills: Box<strokes_fills::View>,
+    node_graph: Box<node_graph::View>,
 }
 
 impl Entry {
@@ -171,15 +175,15 @@ impl Entry {
         Self {
             id,
             kind,
-            viewport: viewport::View::default(),
-            outliner: outliner::View::default(),
-            info: ListState::new(),
-            timeline: timeline::View::default(),
-            properties: properties::View::default(),
-            fill: fill_stroke::View::default(),
-            stroke: fill_stroke::View::default(),
-            strokes_and_fills: strokes_fills::View::default(),
-            node_graph: node_graph::View::default(),
+            viewport: Box::default(),
+            outliner: Box::default(),
+            info: Box::new(ListState::new()),
+            timeline: Box::default(),
+            properties: Box::default(),
+            fill: Box::default(),
+            stroke: Box::default(),
+            strokes_and_fills: Box::default(),
+            node_graph: Box::default(),
         }
     }
 }

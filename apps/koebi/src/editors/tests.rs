@@ -77,6 +77,25 @@ fn copies_keep_their_kind_and_removed_editors_go() {
 }
 
 #[test]
+fn copying_an_editor_takes_little_of_the_stack() {
+    // An area split copies its editor on the main thread, deep in a frame: whatever its kinds'
+    // views hold, the copy and the new editor stay off the stack, even in a debug build.
+    const STACK: usize = 256 * 1024;
+    let mut editors = Editors::default();
+    let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
+    editors.set(a, EditorKind::Properties);
+    let copied = std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || {
+            editors.copy(a, b);
+            editors.kind(b)
+        })
+        .expect("a thread")
+        .join();
+    assert_eq!(copied.ok(), Some(EditorKind::Properties));
+}
+
+#[test]
 fn an_editor_removed_or_showing_another_kind_ends_its_gesture() {
     let mut editors = Editors::default();
     let (a, b) = (EditorId::from_saved(1), EditorId::from_saved(2));
