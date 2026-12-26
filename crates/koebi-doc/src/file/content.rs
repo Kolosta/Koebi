@@ -1,8 +1,9 @@
 //! The graph and the collections as keyed records (ADR 0031).
 //!
 //! - **Nodes** are their id, their kind's id, their name, their place in the Node Graph when
-//!   placed, their sockets (names and types, so that a reader that does not know the kind keeps
-//!   it opaque), their input values by socket name, and their settings.
+//!   placed and whether it shows their unused sockets when it does, their sockets (names and
+//!   types, so that a reader that does not know the kind keeps it opaque), their input values
+//!   by socket name, their settings, and whether they are muted when they are.
 //! - **Links** are their id, the node and output name they leave, the node and input name they
 //!   enter, and their order among the links into that input.
 //! - **Node groups** are their id, name, interface and graph, which holds the same records.
@@ -52,7 +53,10 @@ use crate::{Graph, kinds};
 /// - **7:** a node's place in the Node Graph editor is optional (`position`, written only when
 ///   someone placed it; ADR 0028, *Placement*). Every node of an older format lay at the origin,
 ///   where no one placed it: a node there reads as unplaced, laid out automatically.
-pub(super) const GRAPH_FORMAT: u64 = 7;
+/// - **8:** a node may show its unused sockets in the Node Graph editor (`unused-shown`,
+///   written only when set; ADR 0035). A node of an older format hides them, which is what it
+///   meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 8;
 
 /// The first graph format whose nodes at the origin were placed there: before it, every node
 /// lay there unplaced.
@@ -70,7 +74,7 @@ pub(super) struct Migration {
 }
 
 /// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
-/// 5 a node field, 6 an input and an output, 7 made a field optional.
+/// 5 and 8 a node field, 6 an input and an output, 7 made a field optional.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by
@@ -104,8 +108,9 @@ struct Reading<'m> {
 /// Groups nest in groups; deeper than this, a file is damaged or hostile.
 const MAX_DEPTH: usize = 32;
 
-/// The fields of a node record that every kind has: what is left is an opaque node's data.
-const NODE_FIELDS: [&str; 5] = ["id", "kind", "name", "position", "sockets"];
+/// The fields of a node record that every kind has or may have: what is left is an opaque
+/// node's data.
+const NODE_FIELDS: [&str; 6] = ["id", "kind", "name", "position", "unused-shown", "sockets"];
 
 /// The names of `kind`'s inputs, in index order.
 fn input_names(kind: &KindRef) -> Vec<String> {
@@ -270,6 +275,9 @@ pub(super) fn write_graph(graph: &Graph) -> RecordWriter {
             record.text("name", &node.name);
             if let Some(position) = node.position {
                 record.floats("position", &[position.x, position.y]);
+            }
+            if node.is_showing_unused {
+                record.bool("unused-shown", true);
             }
             record.record("sockets", write_sockets(node.kind()));
             if let KindRef::Group { group, .. } = node.kind() {
@@ -607,10 +615,12 @@ fn read_graph_into(
             .filter(|at| at.x.is_finite() && at.y.is_finite())
             // Before format 7, every node lay at the origin, no one having placed it.
             .filter(|&at| reading.format >= UNPLACED || at != Point::ORIGIN);
+        let is_showing_unused = node.bool("unused-shown")? == Some(true);
         let _sockets = node.record("sockets")?;
         if opaque {
             if let Some(made) = graph.node_mut(id) {
                 made.position = position;
+                made.is_showing_unused = is_showing_unused;
             }
             continue;
         }
@@ -637,6 +647,7 @@ fn read_graph_into(
         };
         if let Some(made) = graph.node_mut(id) {
             made.position = position;
+            made.is_showing_unused = is_showing_unused;
             if let Some(settings) = settings {
                 made.settings = settings;
             }

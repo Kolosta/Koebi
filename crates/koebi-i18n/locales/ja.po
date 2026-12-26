@@ -974,16 +974,18 @@ msgid "Moves the view down."
 msgstr "ビューを下へ移動します。"
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle unused sockets"
-msgstr "未使用のソケットを切り替え"
+msgid "Toggle every node's unused sockets"
+msgstr "すべてのノードの未使用のソケットを切り替え"
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Shows the sockets no link uses and no field shows, or hides them again."
-msgstr "リンクもフィールドもないソケットを表示します。もう一度で非表示にします。"
+msgid ""
+"Shows every node's sockets no link uses and no field shows in "
+"this editor, or hides them again, without changing the document."
+msgstr "このエディターで、すべてのノードのリンクもフィールドもないソケットを表示します。もう一度で非表示にします。ドキュメントは変更しません。"
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Show unused sockets"
-msgstr "未使用のソケットを表示"
+msgid "Show every node's unused sockets"
+msgstr "すべてのノードの未使用のソケットを表示"
 
 #: apps/koebi/src/editors/node_graph/moving.rs
 #: apps/koebi/src/editors/placement.rs
@@ -4644,6 +4646,26 @@ msgstr "ミュート解除"
 #: apps/koebi/src/operations/node_graph.rs
 msgid "The selected nodes that cannot be muted stay as they are."
 msgstr "ミュートできない選択ノードはそのまま残ります。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Toggle Hidden Sockets"
+msgstr "非表示のソケットを切り替え"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Shows the unused sockets of the selected nodes, those no link "
+"uses and no field shows, or hides them again when every one "
+"shows them. The document keeps it for each node."
+msgstr ""
+"選択したノードの未使用のソケット（リンクもフィールドもないソケット）を表示します。すべてのノードで表示されているときは、再び非表示にします。ドキュメントはノードごとにこの設定を保持します。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Show Unused Sockets"
+msgstr "未使用のソケットを表示"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Hide Unused Sockets"
+msgstr "未使用のソケットを非表示"
 
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs

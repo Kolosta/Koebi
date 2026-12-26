@@ -976,15 +976,17 @@ msgid "Moves the view down."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle unused sockets"
+msgid "Toggle every node's unused sockets"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Shows the sockets no link uses and no field shows, or hides them again."
+msgid ""
+"Shows every node's sockets no link uses and no field shows in "
+"this editor, or hides them again, without changing the document."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Show unused sockets"
+msgid "Show every node's unused sockets"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/moving.rs
@@ -4641,6 +4643,25 @@ msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid "The selected nodes that cannot be muted stay as they are."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Toggle Hidden Sockets"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Shows the unused sockets of the selected nodes, those no link "
+"uses and no field shows, or hides them again when every one "
+"shows them. The document keeps it for each node."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Show Unused Sockets"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Hide Unused Sockets"
 msgstr ""
 
 #: apps/koebi/src/operations/object/copies.rs

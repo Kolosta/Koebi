@@ -1,14 +1,15 @@
 //! The nodes as the Node Graph draws them: a header with the node's name, tinted by its
 //! family, then its rows ([`super::rows`]): outputs, inputs with their sockets on the node's
 //! edges, and the fields of the inputs no link enters. A muted node's header is untinted, its
-//! text dimmed, and what it passes through runs across it under its rows (ADR 0034). Detail follows the scale (ADR 0030,
-//! *Detail by scale*): where labels can no longer be read, nodes keep their boxes and sockets;
-//! farther out, where even a header is too small to read, each node is a block of its header's
-//! tint.
+//! text dimmed, and what it passes through runs across it under its rows (ADR 0034). Detail
+//! follows the scale (ADR 0030, *Detail by scale*): where labels can no longer be read, nodes
+//! keep their boxes and sockets; farther out, where even a header is too small to read, each
+//! node is a block of its header's tint.
 //!
 //! [`Shapes`] measures the nodes from their labels and fields only when what decides their sizes
-//! changes (the document, its structure, the nodes' names, the unused sockets shown or not, the
-//! document's unit, the language, the fonts and the metrics), and lays them out
+//! changes (the document, its structure, the nodes' names, the unused sockets shown or not by
+//! the editor's switch or by each node, the document's unit, the language, the fonts and the
+//! metrics), and lays them out
 //! ([`super::layout`]) and the links between them when their places change too. Every frame
 //! compares the document's revision and the context; steady frames read the shapes as they are.
 
@@ -53,8 +54,8 @@ pub(super) struct Wire {
 }
 
 /// What the shapes were last made from, compared every frame: the document shown, its
-/// revision, the unused sockets shown or not, and a fingerprint of the language, the fonts and
-/// the metrics.
+/// revision (which a node showing its unused sockets or not advances), whether the editor's
+/// switch shows every node's, and a fingerprint of the language, the fonts and the metrics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seen {
     generation: u64,
@@ -68,7 +69,8 @@ struct Seen {
 pub(super) struct Shapes {
     seen: Option<Seen>,
     /// What the nodes were measured from: the context, the document, its structure and unit,
-    /// the nodes' names, the interfaces of node groups and the unused sockets shown or not.
+    /// the nodes' names and the unused sockets they show, the interfaces of node groups and
+    /// whether the editor's switch shows every node's.
     measured: Option<u64>,
     /// What they were laid out from, besides: the nodes' places.
     placed: Option<u64>,
@@ -87,7 +89,8 @@ pub(super) struct Shapes {
 
 impl Shapes {
     /// Measures and lays out the nodes of `document`, the document of `generation`, again when
-    /// what decides it changed; the unused sockets left out unless `is_showing_unused`.
+    /// what decides it changed; the unused sockets left out unless the node shows them or the
+    /// editor's switch shows every node's, `is_showing_unused`.
     pub(super) fn update(
         &mut self,
         ui: &mut Ui<'_>,

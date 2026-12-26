@@ -598,3 +598,4 @@ fn a_new_document_writes_a_small_file() {
 
 mod meta;
 mod placement;
+mod unused;

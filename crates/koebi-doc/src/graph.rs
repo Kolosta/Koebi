@@ -286,6 +286,9 @@ pub struct Node {
     /// Whether it is muted: its outputs give what an input of their type takes, or nothing
     /// ([`KindRef::muted_input`]).
     muted: bool,
+    /// Whether the Node Graph editor shows its unused sockets, those no link uses and no field
+    /// shows, which it hides otherwise unless its switch shows every node's (ADR 0035).
+    pub is_showing_unused: bool,
 }
 
 /// Nodes are equal when they hold the same: their revisions only count changes.
@@ -298,6 +301,7 @@ impl PartialEq for Node {
             && self.settings == other.settings
             && self.position == other.position
             && self.muted == other.muted
+            && self.is_showing_unused == other.is_showing_unused
     }
 }
 
@@ -328,9 +332,9 @@ impl Node {
         self.muted
     }
 
-    /// The node as one of `kind`: its id, name, settings and place, and the values of its inputs
-    /// that `moved` pairs with inputs of `kind` of the same type; the others as `kind` starts
-    /// them.
+    /// The node as one of `kind`: its id, name, settings, place, unused sockets shown or not and
+    /// mute (when `kind` can be muted), and the values of its inputs that `moved` pairs with
+    /// inputs of `kind` of the same type; the others as `kind` starts them.
     pub(crate) fn as_kind(
         &self,
         kind: &'static NodeKind,
@@ -351,6 +355,7 @@ impl Node {
         node.settings = self.settings.clone();
         node.position = self.position;
         node.muted = self.muted && node.kind.can_mute();
+        node.is_showing_unused = self.is_showing_unused;
         node
     }
 }
@@ -652,6 +657,7 @@ impl Graph {
             settings,
             position: None,
             muted: false,
+            is_showing_unused: false,
         }
     }
 
@@ -999,9 +1005,9 @@ impl Graph {
         self.nodes.remove(&id).expect("just added")
     }
 
-    /// A copy of `node` with a fresh id, not yet in the graph: same kind, values and settings,
-    /// unlinked and unplaced, so that the Node Graph lays it out beside what it feeds rather
-    /// than on top of its original.
+    /// A copy of `node` with a fresh id, not yet in the graph: same kind, values, settings, mute
+    /// and unused sockets shown or not, unlinked and unplaced, so that the Node Graph lays it
+    /// out beside what it feeds rather than on top of its original.
     pub(crate) fn copy_node(&mut self, node: &Node) -> Node {
         let mut copy = node.clone();
         copy.id = NodeId(self.fresh());

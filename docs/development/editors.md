@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), mute (M), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -426,9 +426,9 @@ scroll position, its stack's chosen row and its menus; the workspace saves its k
 The Node Graph ([`editors/node_graph/`](../../apps/koebi/src/editors/node_graph/)) shows the
 document's graph itself ([ADR 0028](../adr/0028-document-as-a-typed-node-graph.md)) in a
 zoomable space ([ADR 0030](../adr/0030-interface-in-zoomable-spaces.md)). It keeps its camera
-and its layout, and whether it shows the unused sockets; the workspace saves its kind. Showing
-the graph edits the document only as the user moves its nodes, links them or edits their
-fields.
+and its layout, and whether its switch shows every node's unused sockets; the workspace saves
+its kind. Showing the graph edits the document only as the user moves its nodes, links them,
+cuts their links, deletes, mutes them or shows their unused sockets, or edits their fields.
 
 - **Navigation** is the Viewport's
   ([`editors/navigation.rs`](../../apps/koebi/src/editors/navigation.rs)) through actions of
@@ -471,8 +471,14 @@ fields.
   array's count of at least 1, widths not below 0): the inputs' declarations are to carry them,
   for both editors (#405).
 - **Unused sockets**, an output nothing reads (a pass-through output included) and an input no
-  link enters that has no field, are left out. The bar's switch (its icon `view/unused-sockets`)
-  and the action *Toggle unused sockets*, without a default shortcut, show them in that editor.
+  link enters that has no field, are left out unless the node shows them
+  ([ADR 0035](../adr/0035-unused-sockets-per-node.md)). Ctrl+H shows those of the selected
+  nodes as one undo step (*Show Unused Sockets*, `ops::show_unused`), or hides them (*Hide
+  Unused Sockets*) once every one shows them; the document and its file keep it, for every Node
+  Graph editor. The bar's switch (its icon `view/unused-sockets`) and the action *Toggle every
+  node's unused sockets*, without a default shortcut, show every node's in that editor, without
+  editing the document; a node showing its own keeps them while the switch is off, and Ctrl+H
+  changes nothing to see while it is on.
 - **Detail follows the scale** (`Ui::readable`): where labels are too small to read, nodes keep
   their boxes and sockets, without labels or fields; farther, where even a header is too small
   to read, each node is a block of its header's tint.
@@ -485,9 +491,10 @@ fields.
   the highest of them (by input, then by the link's place on it), in columns by its depth from
   what nothing reads, pushed down below the nodes it would cover, placed nodes first. Every
   frame compares the document's revision and the context (language, fonts, metrics, the fields'
-  styles) and whether the unused sockets show; on a change, the nodes are measured again only
-  when the document, its structure, the nodes' names, its unit or the context changed, and laid
-  out again, with the links' curves, when their places did.
+  styles) and whether the switch shows the unused sockets; on a change, the nodes are measured
+  again only when the document, its structure, the nodes' names or the unused sockets they
+  show, its unit or the context changed, and laid out again, with the links' curves, when their
+  places did.
 - **Selecting** ([`select.rs`](../../apps/koebi/src/editors/node_graph/select.rs)) follows the
   Viewport's Select tool: a click selects the node under the pointer alone, or makes a selected
   node active and keeps the others; Shift toggles; a click on nothing deselects every node. A

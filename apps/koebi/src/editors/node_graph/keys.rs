@@ -71,15 +71,16 @@ pub(super) struct Basis {
     pub(super) context: u64,
     /// The document shown.
     pub(super) generation: u64,
-    /// Whether the unused sockets show.
+    /// Whether the editor's switch shows every node's unused sockets.
     pub(super) is_showing_unused: bool,
     /// How its lengths read: their unit, in the fields.
     pub(super) lengths: Lengths,
 }
 
 /// What decides the sizes of the nodes of `graph`, besides `basis`: its structure (the links,
-/// which leave fields and unused sockets out), the nodes and their names, and the interfaces of
-/// node groups (their sockets' names, types and quantities).
+/// which leave fields and unused sockets out), the nodes, their names and whether they show
+/// their unused sockets, and the interfaces of node groups (their sockets' names, types and
+/// quantities).
 pub(super) fn sizes(graph: &Graph, basis: Basis) -> u64 {
     let Basis {
         context,
@@ -93,6 +94,7 @@ pub(super) fn sizes(graph: &Graph, basis: Basis) -> u64 {
     for node in graph.nodes() {
         node.id().0.hash(&mut hasher);
         node.name.hash(&mut hasher);
+        node.is_showing_unused.hash(&mut hasher);
         if let KindRef::Group { interface, .. }
         | KindRef::GroupInput(interface)
         | KindRef::GroupOutput(interface) = node.kind()
@@ -126,7 +128,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_name_changes_the_sizes_and_a_place_the_places_only() {
+    fn a_name_and_the_unused_sockets_shown_change_the_sizes_and_a_place_the_places_only() {
         let (mut document, _) = ops::new_document().expect("a document");
         let number = document.add_node(float::KIND).expect("a node");
         let shown = |context, generation, is_showing_unused| Basis {
@@ -158,5 +160,10 @@ mod tests {
             ..shown(1, 1, false)
         };
         assert_ne!(sizes(document.graph(), inches), renamed);
+        // A node showing its unused sockets: other sizes, the places as they were.
+        let moved = keys(&document).1;
+        ops::show_unused(&mut document, &[number], true).expect("shown");
+        assert_ne!(keys(&document).0, renamed);
+        assert_eq!(keys(&document).1, moved);
     }
 }
