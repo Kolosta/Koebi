@@ -21,6 +21,7 @@ use crate::swatch::{Swatch, SwatchId, Swatches};
 use crate::value::Value;
 
 mod groups;
+mod target;
 
 use groups::{can_add_group, check_inside, check_placement, in_group};
 
@@ -174,56 +175,6 @@ impl Edit {
         })
     }
 
-    /// What the edit changes, for merging the edits of a continuous gesture: two edits with the
-    /// same target set the same thing, and only the first one's inverse matters. An edit inside
-    /// a group of the top graph targets what it targets there, in that group; deeper, as only
-    /// files define groups inside groups, it has no target.
-    pub(crate) fn target(&self) -> Option<Target> {
-        let at = |what: u8, id: u64, index: usize| {
-            Some(Target {
-                group: None,
-                what,
-                id,
-                index,
-            })
-        };
-        match self {
-            Self::SetInput { node, index, .. } => at(0, node.0, *index),
-            Self::SetSettings { node, .. } => at(1, node.0, 0),
-            Self::Rename { node, .. } => at(2, node.0, 0),
-            Self::Move { node, .. } => at(3, node.0, 0),
-            Self::SetCollection(collection) => at(4, collection.id.0, 0),
-            Self::Select(_) => at(5, 0, 0),
-            Self::SetMode(_) => at(6, 0, 0),
-            Self::Mute { node, .. } => at(7, node.0, 0),
-            Self::SetSetup(_) => at(8, 0, 0),
-            Self::SetSwatch(swatch) => at(9, swatch.id.0, 0),
-            Self::ShowUnused { node, .. } => at(10, node.0, 0),
-            Self::RenameGroup { id, .. } => at(11, id.0, 0),
-            Self::InGroup { id, edit } => {
-                edit.target()
-                    .filter(|inner| inner.group.is_none())
-                    .map(|inner| Target {
-                        group: Some(*id),
-                        ..inner
-                    })
-            }
-            Self::AddNode(_)
-            | Self::RemoveNode(_)
-            | Self::RestoreNode { .. }
-            | Self::Link(_)
-            | Self::Unlink(_)
-            | Self::AddCollection(_)
-            | Self::RemoveCollection(_)
-            | Self::AddSwatch { .. }
-            | Self::RemoveSwatch(_)
-            | Self::AddGroup { .. }
-            | Self::RestoreGroup { .. }
-            | Self::RemoveGroup(_)
-            | Self::SetInterface(_) => None,
-        }
-    }
-
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
     /// [`Edit::stroke_mark_count`]), places in the Node Graph and the unused sockets it shows,
@@ -270,19 +221,6 @@ impl Edit {
             _ => None,
         }
     }
-}
-
-/// What an edit sets, for merging a gesture's edits ([`Edit::target`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Target {
-    /// The group of the top graph whose graph it is set in; `None` for the top graph.
-    group: Option<GroupId>,
-    /// What kind of thing it sets.
-    what: u8,
-    /// The node, collection or swatch it sets, or nothing.
-    id: u64,
-    /// The input it sets, or nothing.
-    index: usize,
 }
 
 /// Why an edit could not apply. The document is unchanged.

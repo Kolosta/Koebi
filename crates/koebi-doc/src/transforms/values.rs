@@ -7,6 +7,7 @@ use koebi_geom::{Affine, Transform, Vector};
 
 use super::{placement, world};
 use crate::Value;
+use crate::eval::scopes::MAX_NESTING;
 use crate::graph::{Graph, GroupId, KindRef, LinkStatus, NodeGroup, NodeId, Settings, SocketRef};
 use crate::kinds::{swatch, transform};
 
@@ -17,21 +18,40 @@ struct Scope<'a> {
     /// The graph.
     graph: &'a Graph,
     /// The scope outside, the use and its group; `None` for the document's graph.
-    outer: Option<(&'a Scope<'a>, NodeId, GroupId)>,
+    outer: Option<(&'a Scope<'a>, NodeId, &'a NodeGroup)>,
+    /// The scope of the graph defining its group, where its uses find the groups it does not
+    /// define.
+    definer: Option<&'a Scope<'a>>,
+    /// How many scopes lie around it.
+    depth: usize,
 }
 
 impl<'a> Scope<'a> {
-    /// The node group `id` as this scope finds it: defined in its graph, else in the scopes
-    /// outside.
-    fn group(&self, id: GroupId) -> Option<&'a NodeGroup> {
-        (self.graph.group(id)).or_else(|| self.outer.and_then(|(outer, _, _)| outer.group(id)))
+    /// The document's graph.
+    const fn top(graph: &'a Graph) -> Self {
+        Self {
+            graph,
+            outer: None,
+            definer: None,
+            depth: 0,
+        }
     }
 
-    /// Whether this scope reads the group `id` already: a use of it inside itself gives
-    /// nothing, as in evaluation.
-    fn is_reading(&self, id: GroupId) -> bool {
+    /// The node group `id` as a use in this scope finds it, as evaluation finds it: in the
+    /// innermost graph defining it among this one and those defining its group. With it, the
+    /// scope of the graph defining it.
+    fn find(&'a self, id: GroupId) -> Option<(&'a NodeGroup, &'a Self)> {
+        match self.graph.group(id) {
+            Some(group) => Some((group, self)),
+            None => self.definer?.find(id),
+        }
+    }
+
+    /// Whether this scope reads `group` already: a use of it inside itself gives nothing, as
+    /// in evaluation.
+    fn is_reading(&self, group: &NodeGroup) -> bool {
         self.outer
-            .is_some_and(|(outer, _, group)| group == id || outer.is_reading(id))
+            .is_some_and(|(outer, _, own)| core::ptr::eq(own, group) || outer.is_reading(group))
     }
 }
 
@@ -56,13 +76,13 @@ pub(super) fn valid_source(
 /// node group gives what its group gives. What a property editor shows of an input a link
 /// drives.
 pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
-    input_in(&Scope { graph, outer: None }, input)
+    input_in(&Scope::top(graph), input)
 }
 
 /// The space a Parent input reading `from` gives ([`super::parent_source`]): the transform it
 /// reads, or the identity when it reads none, as evaluation takes it.
 pub(super) fn space_from(graph: &Graph, from: SocketRef) -> Affine {
-    match output_in(&Scope { graph, outer: None }, from) {
+    match output_in(&Scope::top(graph), from) {
         Some(Value::Transform(space)) => space,
         _ => Affine::IDENTITY,
     }
@@ -138,16 +158,111 @@ fn output_in(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
 }
 
 /// What output `output` of a use of node group `id` gives in `scope`: what its group's first
-/// Group Output takes, read inside the group in a scope of its own.
+/// Group Output takes, read inside the group in a scope of its own. Nothing, as in evaluation,
+/// for a use inside its own group or nested too deep.
 fn used(scope: &Scope<'_>, output: SocketRef, id: GroupId) -> Option<Value> {
-    if scope.is_reading(id) {
+    if scope.depth >= MAX_NESTING {
         return None;
     }
-    let group = scope.group(id)?;
+    let (group, definer) = scope.find(id)?;
+    if scope.is_reading(group) {
+        return None;
+    }
     let end = (group.graph.nodes()).find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))?;
     let inner = Scope {
         graph: &group.graph,
-        outer: Some((scope, output.node, id)),
+        outer: Some((scope, output.node, group)),
+        definer: Some(definer),
+        depth: scope.depth + 1,
     };
     input_in(&inner, SocketRef::new(end.id(), output.index))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::input_value;
+    use crate::Value;
+    use crate::graph::{Graph, GroupId, GroupSocket, Interface, KindRef, NodeId, SocketRef};
+    use crate::kinds::float;
+    use crate::value::{Quantity, SocketType};
+
+    /// A group's graph's Group Output.
+    fn output_of(graph: &Graph) -> NodeId {
+        (graph.nodes())
+            .find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))
+            .map(crate::Node::id)
+            .unwrap()
+    }
+
+    /// A use in `graph` of `group`, from the top graph's `groups`.
+    fn use_of(graph: &mut Graph, group: GroupId, interface: &Arc<Interface>) -> NodeId {
+        let interface = Arc::clone(interface);
+        graph.add(KindRef::Group { group, interface }, "Use")
+    }
+
+    /// Links output 0 of `from` into the Group Output of the group's `graph`.
+    fn giving(graph: &mut Graph, from: NodeId) {
+        let output = output_of(graph);
+        graph
+            .link(SocketRef::new(from, 0), SocketRef::new(output, 0))
+            .unwrap();
+    }
+
+    /// A Float node of `value` in `graph`.
+    fn number(graph: &mut Graph, value: f64) -> NodeId {
+        let node = graph.add(KindRef::Static(float::KIND), "Float");
+        graph
+            .set_input(node, float::VALUE.index(), Value::Float(value))
+            .unwrap();
+        node
+    }
+
+    #[test]
+    fn a_use_reads_its_group_where_its_graph_is_defined() {
+        let interface = || Interface {
+            inputs: Vec::new(),
+            outputs: vec![GroupSocket {
+                name: "Value".into(),
+                ty: SocketType::Float,
+                quantity: Quantity::Scalar,
+            }],
+        };
+        let mut graph = Graph::new();
+        let one = graph.add_group("One", interface());
+        let shared = Arc::clone(&graph.group(one).unwrap().interface);
+        let inside = &mut graph.group_mut(one).unwrap().graph;
+        let value = number(inside, 1.0);
+        giving(inside, value);
+        // `middle`, defined in the top graph, gives the top graph's `one`.
+        let middle = graph.add_group("Middle", interface());
+        let inside = &mut graph.group_mut(middle).unwrap().graph;
+        let user = use_of(inside, one, &shared);
+        giving(inside, user);
+        // `outer` defines a group of `one`'s id of its own, giving two, and gives `middle`.
+        let mut shadow = graph.group(one).unwrap().clone();
+        shadow
+            .graph
+            .set_input(value, float::VALUE.index(), Value::Float(2.0))
+            .unwrap();
+        let outer = graph.add_group("Outer", interface());
+        let inside = &mut graph.group_mut(outer).unwrap().graph;
+        assert!(inside.restore_group(one, shadow));
+        let inner = use_of(inside, middle, &shared);
+        giving(inside, inner);
+        let user = use_of(&mut graph, outer, &shared);
+        let reader = number(&mut graph, 0.0);
+        graph
+            .link(SocketRef::new(user, 0), SocketRef::new(reader, 0))
+            .unwrap();
+        let read = SocketRef::new(reader, float::VALUE.index());
+        assert_eq!(input_value(&graph, read), Some(Value::Float(1.0)));
+        // A use in `outer`'s own graph reads `outer`'s.
+        let inside = &mut graph.group_mut(outer).unwrap().graph;
+        inside.remove(inner).unwrap();
+        let own = use_of(inside, one, &shared);
+        giving(inside, own);
+        assert_eq!(input_value(&graph, read), Some(Value::Float(2.0)));
+    }
 }

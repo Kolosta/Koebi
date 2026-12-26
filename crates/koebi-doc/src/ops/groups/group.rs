@@ -33,7 +33,8 @@ type Placed = (Link, usize, Option<MergeEntry>);
 /// # Errors
 ///
 /// When a group of the address is missing ([`EditError::Group`](crate::EditError::Group)) or
-/// it leads inside groups defined inside groups ([`OpError::NestedGroups`]), when a node of
+/// the address leads inside a group defining groups of its own ([`OpError::NestedGroups`]),
+/// when a node of
 /// `nodes` is not in the graph ([`OpError::NoNode`]), when none can go into a group
 /// ([`OpError::NothingToGroup`]), when the document would not draw the same
 /// ([`OpError::Inexact`]: a cycle runs across the nodes' edge, or would run through the use, as

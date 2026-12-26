@@ -49,7 +49,7 @@ pub use clusters::{Deviation, customization, is_customized, reset_to_automatic};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
-pub use groups::{can_group, group_nodes, ungroup_nodes};
+pub use groups::{can_group, entered, group_nodes, ungroup_nodes};
 pub use instances::{
     Copies, can_make_single, copies, instances_of, make_single, set_copies, set_source, source_of,
 };
@@ -112,7 +112,9 @@ pub enum OpError {
     NothingToGroup,
     /// None of the nodes uses a node group.
     NothingToUngroup,
-    /// The node group defines node groups of its own, which ungrouping cannot move out.
+    /// The node group defines node groups of its own: ungrouping a use of it cannot move them
+    /// out, and grouping or ungrouping inside it, or at an address deeper than one group, could
+    /// make the moved nodes find other groups.
     NestedGroups(GroupId),
     /// The document would not draw the same after the operation: a link would change its
     /// conversion or its validity, or a value would be lost.
@@ -1450,22 +1452,6 @@ pub fn set_property_in(
         let set = Edit::SetInput { node, index, value };
         Ok(doc.apply(Edit::within(at, set))?)
     })
-}
-
-/// Where entering the use `node`, a node of the graph at `at`, leads (ADR 0036): the address of
-/// its group's graph, the group found as the evaluator finds it, in the innermost graph of `at`'s
-/// that defines its id. `None` when `node` is not a use there, or its group is missing.
-pub fn entered(doc: &Document, at: &[GroupId], node: NodeId) -> Option<Vec<GroupId>> {
-    let KindRef::Group { group, .. } = doc.graph_at(at)?.node(node)?.kind() else {
-        return None;
-    };
-    let depth = (0..=at.len()).rev().find(|&depth| {
-        doc.graph_at(&at[..depth])
-            .is_some_and(|graph| graph.group(*group).is_some())
-    })?;
-    let mut path = at[..depth].to_vec();
-    path.push(*group);
-    Some(path)
 }
 
 /// Sets `object`'s location, in its space: a move. A location a link drives keeps its own

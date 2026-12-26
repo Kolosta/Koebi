@@ -1,5 +1,5 @@
 //! Grouping and ungrouping what only a file holds: groups defined inside groups, a group using
-//! itself, several Group Input nodes.
+//! itself, several Group Input nodes, and graphs inside them.
 
 use std::sync::Arc;
 
@@ -51,6 +51,43 @@ fn a_group_defining_groups_of_its_own_is_not_ungrouped() {
     (doc.graph_mut().group_mut(id).expect("the group").graph)
         .add_group("Inner", Interface::default());
     assert_not_ungrouped(&mut doc, user, &OpError::NestedGroups(id));
+}
+
+/// Inside a group defining groups of its own, or deeper, the nodes moved could find other
+/// groups: nothing is grouped nor ungrouped there.
+#[test]
+fn nothing_is_grouped_nor_ungrouped_inside_a_group_defining_groups() {
+    let (mut doc, _, id) = grouped_fill();
+    let graph = &mut doc.graph_mut().group_mut(id).expect("the group").graph;
+    let inner = graph.add_group("Inner", Interface::default());
+    let fill = (graph.nodes())
+        .find(|node| node.kind().id() == fill::KIND.id)
+        .map(crate::Node::id)
+        .expect("the fill");
+    let ends: Vec<NodeId> = (graph.group(inner).expect("inner").graph.nodes())
+        .map(crate::Node::id)
+        .collect();
+    let (before, steps) = (doc.graph().clone(), doc.undo_labels().count());
+    let refused = Err(OpError::NestedGroups(id));
+    assert_eq!(ops::group_nodes(&mut doc, &[id], &[fill], "Fill"), refused);
+    assert_eq!(
+        ops::ungroup_nodes(&mut doc, &[id], &[fill]).map(|_| fill),
+        refused
+    );
+    let deeper = [id, inner];
+    assert_eq!(ops::group_nodes(&mut doc, &deeper, &ends, "Ends"), refused);
+    assert_eq!(
+        ops::ungroup_nodes(&mut doc, &deeper, &ends).map(|_| fill),
+        refused
+    );
+    // An address through a missing group says which.
+    let missing = GroupId(999);
+    assert_eq!(
+        ops::group_nodes(&mut doc, &[id, missing], &[fill], "Fill"),
+        Err(OpError::Edit(crate::EditError::Group(missing)))
+    );
+    assert_eq!(*doc.graph(), before);
+    assert_eq!(doc.undo_labels().count(), steps);
 }
 
 /// Inside itself, a use of a group gives nothing; put back, it would evaluate.

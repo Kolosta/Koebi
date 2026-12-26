@@ -54,7 +54,8 @@ only what depends on it, inside groups as outside.**
   type and a quantity, as the sockets of the application's kinds do.
 - **Group ids.** The document's groups are defined in the top graph. A group's graph uses other
   groups by their top-level ids and defines none of its own. A file that defines groups inside a
-  group still reads and evaluates: a use finds the innermost group with its id.
+  group still reads and evaluates: a use finds its group lexically, in the innermost graph
+  defining its id among its own graph and the graphs defining it, wherever it is used from.
 - **No cycles.** A group never uses itself, directly or through another group. Edits refuse
   such a use. A use met again inside itself, as a damaged file could hold it, gives nothing.
 - **Files may hold more than edits make:** objects or swatch references inside a group, a use
@@ -74,8 +75,9 @@ only what depends on it, inside groups as outside.**
     links, or the use's own values.
   - A use inside a group has a scope inside that group's scope, and so on down.
 - **Incremental, inside as outside:**
-  - An edit inside a group advances the top graph's clock. Evaluators see the change, and each
-    use of the group evaluates again only what depends on the edited nodes.
+  - An edit inside a group that changes what evaluation reads advances the top graph's clock.
+    Evaluators see the change, and each use of the group evaluates again only what depends on
+    the edited nodes.
   - A change of what enters a use evaluates again only what reads that input inside.
   - The use's outputs stay cached as any node's while neither changes.
 - **The evaluation context** names the graph being evaluated, the arguments of its scope and the
@@ -129,9 +131,11 @@ Each edit returns its inverse, as every edit does (ADR 0028):
   - **Refused in the top graph:** a Group Input or a Group Output node.
   - **Refused anywhere:** a new use of a group its graph does not find, or with another
     interface than the group's.
-- **The top graph's clock advances** with every group edit that applies, so that evaluators,
-  programs and the document's dirty state see it. An edit inside a group leaves its uses'
-  revisions: the evaluator finds which uses a change reaches. Setting an interface gives every
+- **The top graph's clock advances** with every group edit that applies, so that evaluators
+  and programs see it, but an edit inside a group that changes nothing evaluation reads there:
+  a place, a name or the unused sockets shown, which leave the top graph's clock too. A drag
+  inside a group evaluates nothing again. An edit inside a group leaves its uses' revisions:
+  the evaluator finds which uses a change reaches. Setting an interface gives every
   use a new revision, since their sockets change.
 - **Gestures** merge the inverses of the same target only since the last edit without one: an
   interface set between two values of a use's input changes what that input is.
@@ -220,8 +224,8 @@ Each edit returns its inverse, as every edit does (ADR 0028):
 - **Grouping inside a group** defines the new group in the top graph, as every edit defines
   them, and adds its use where the nodes were. Ungrouping there puts the nodes back in that
   graph, and removes the group once no graph uses it. Both are refused at a deeper address, or
-  in a graph that defines groups of its own (`OpError::NestedGroups`): only files make those,
-  and the groups the nodes use could then be found elsewhere once they move.
+  in a group's graph that defines groups of its own (`OpError::NestedGroups`): only files make
+  those, and the groups the nodes use could then be found elsewhere once they move.
 - **The node selection names its graph.** The session's selected nodes and active node lie in
   one graph, by its address (`Selection::node_graph`). Selecting nodes in another graph replaces
   them. A Node Graph showing another graph shows none of them selected. Objects stay the top

@@ -6,6 +6,9 @@
 //! - **Changes inside:** a group edit advances the document's clock. The evaluator around then
 //!   asks each scope whether its group's graph, or the group of a use inside it, changed since
 //!   it last read them, and evaluates those uses again.
+//! - **Finding groups:** a use finds its group in the innermost graph defining its id among its
+//!   own graph and the graphs defining it, as edits and files find it: wherever a group is used
+//!   from, its graph evaluates the same.
 //! - **Cycles:** a use inside its own group gives nothing, as does a use whose group is
 //!   missing. Each keeps a scope that never read its graph, so that it is evaluated again at
 //!   each change of the document, in case its group comes.
@@ -22,21 +25,32 @@ use crate::kinds::path_object;
 mod tests;
 
 /// How deep uses of groups nest: a use deeper gives nothing, so that evaluating them never
-/// runs out of stack.
-const MAX_NESTING: usize = 32;
+/// runs out of stack, nor reading values through them ([`crate::transforms`]).
+pub(crate) const MAX_NESTING: usize = 32;
 
-/// The graphs an evaluation lies within, innermost first: where a use finds its group, and
-/// which groups it lies inside.
+/// The graphs an evaluation lies within, innermost first: which groups it lies inside, and
+/// where a use finds its group.
 #[derive(Clone, Copy)]
 pub(super) struct Within<'a> {
     /// The graph.
     pub(super) graph: &'a Graph,
     /// The group whose graph it is, inside one of its uses; `None` for the document's graph.
     pub(super) group: Option<&'a NodeGroup>,
-    /// The graph around it.
+    /// The graph around it, holding the use it is evaluated for.
     outer: Option<&'a Within<'a>>,
+    /// The graph defining its group, where its uses find the groups it does not define.
+    definer: Option<&'a Within<'a>>,
     /// How many graphs lie around it.
     depth: usize,
+}
+
+/// A group a use finds, and the graph defining it.
+#[derive(Clone, Copy)]
+pub(super) struct Found<'a> {
+    /// The group.
+    group: &'a NodeGroup,
+    /// The graph defining it, as evaluated around the use.
+    definer: &'a Within<'a>,
 }
 
 impl<'a> Within<'a> {
@@ -46,23 +60,31 @@ impl<'a> Within<'a> {
             graph,
             group: None,
             outer: None,
+            definer: None,
             depth: 0,
         }
     }
 
-    /// Group `id`, as a use in this graph finds it: the innermost graph defining it.
-    fn group(&self, id: GroupId) -> Option<&'a NodeGroup> {
-        self.graph
-            .group(id)
-            .or_else(|| self.outer.and_then(|outer| outer.group(id)))
+    /// Group `id`, as a use in this graph finds it, as edits and files find it: in the
+    /// innermost graph defining it among this one and those defining its group, wherever it
+    /// is used from.
+    fn find(&'a self, id: GroupId) -> Option<Found<'a>> {
+        match self.graph.group(id) {
+            Some(group) => Some(Found {
+                group,
+                definer: self,
+            }),
+            None => self.definer?.find(id),
+        }
     }
 
-    /// The graph of `group` inside a use in this graph.
-    pub(super) const fn inside(&'a self, group: &'a NodeGroup) -> Self {
+    /// The graph of the group `found` inside a use in this graph.
+    pub(super) const fn inside(&'a self, found: Found<'a>) -> Self {
         Self {
-            graph: &group.graph,
-            group: Some(group),
+            graph: &found.group.graph,
+            group: Some(found.group),
             outer: Some(self),
+            definer: Some(found.definer),
             depth: self.depth + 1,
         }
     }
@@ -75,14 +97,15 @@ impl<'a> Within<'a> {
 
     /// The group use `node` of this graph uses, when its graph is one to evaluate: found, not
     /// one this graph lies inside, and not nested too deep.
-    pub(super) fn used(&self, node: NodeId) -> Option<&'a NodeGroup> {
+    pub(super) fn used(&'a self, node: NodeId) -> Option<Found<'a>> {
         let KindRef::Group { group, .. } = self.graph.node(node)?.kind() else {
             return None;
         };
         if self.depth >= MAX_NESTING {
             return None;
         }
-        self.group(*group).filter(|group| !self.is_inside(group))
+        self.find(*group)
+            .filter(|found| !self.is_inside(found.group))
     }
 }
 
@@ -137,8 +160,8 @@ pub(crate) fn reach(graph: &Graph, limit: usize) -> usize {
             if total >= limit {
                 return limit;
             }
-            if let Some(group) = within.used(node.id()) {
-                total += count(&within.inside(group), limit - total);
+            if let Some(found) = within.used(node.id()) {
+                total += count(&within.inside(found), limit - total);
             }
         }
         total.min(limit)
@@ -173,7 +196,7 @@ impl Evaluator {
             .filter(|(node, scope)| {
                 within
                     .used(**node)
-                    .is_none_or(|group| scope.evaluator.has_changed(&within.inside(group)))
+                    .is_none_or(|found| scope.evaluator.has_changed(&within.inside(found)))
             })
             .map(|(node, _)| *node)
             .collect();
@@ -194,7 +217,7 @@ impl Evaluator {
             || self.scopes.iter().any(|(node, scope)| {
                 within
                     .used(*node)
-                    .is_none_or(|group| scope.evaluator.has_changed(&within.inside(group)))
+                    .is_none_or(|found| scope.evaluator.has_changed(&within.inside(found)))
             })
     }
 
@@ -202,12 +225,12 @@ impl Evaluator {
     /// the use's scope with what enters the use. Nothing when its group is missing, or when the
     /// use lies inside its own group.
     pub(super) fn group_use(&mut self, context: &Context<'_>, node: NodeId, output: usize) -> Out {
-        let Some(group) = context.within.used(node) else {
+        let Some(found) = context.within.used(node) else {
             // A scope that never read a graph: the use is evaluated again at each change.
             self.scopes.insert(node, Scope::default());
             return Out::None;
         };
-        let graph = &group.graph;
+        let graph = &found.group.graph;
         let count = context
             .graph()
             .node(node)
@@ -223,7 +246,7 @@ impl Evaluator {
         if graph.clock() < scope.evaluator.seen {
             scope = Scope::default();
         }
-        let within = context.within.inside(group);
+        let within = context.within.inside(found);
         let evaluator = &mut scope.evaluator;
         evaluator.tolerance = self.tolerance;
         let statuses = evaluator.sync_graph(&within, true);

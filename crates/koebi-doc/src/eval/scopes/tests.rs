@@ -17,6 +17,8 @@ use crate::kinds::{along_path, array, color, fill, merge, path_object, rectangle
 use crate::ops::{Shape, add_shape, new_document};
 use crate::value::{Quantity, SocketType, Value};
 
+mod lexical;
+
 const RED: LinearRgba = LinearRgba::new(1.0, 0.0, 0.0, 1.0);
 const BLUE: LinearRgba = LinearRgba::new(0.0, 0.0, 1.0, 1.0);
 const GREEN: LinearRgba = LinearRgba::new(0.0, 1.0, 0.0, 1.0);

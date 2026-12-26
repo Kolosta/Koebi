@@ -20,6 +20,17 @@ fn inside(doc: &Document, id: GroupId) -> &koebi_doc::Graph {
     doc.graph_at(&[id]).expect("the group's graph")
 }
 
+/// What the top graph's nodes are: their ids, names, places, mutes and unused sockets shown.
+fn top_nodes(doc: &Document) -> Vec<(NodeId, String, Option<Point>, bool, bool)> {
+    (doc.graph().nodes())
+        .map(|node| {
+            let name = node.name.clone();
+            let shown = node.is_showing_unused;
+            (node.id(), name, node.position, node.is_muted(), shown)
+        })
+        .collect()
+}
+
 /// Runs `step`, an operation of one step inside a group, then undoes and redoes it: the graph
 /// before, then the one it made.
 fn undone(doc: &mut Document, step: impl FnOnce(&mut Document)) {
@@ -39,6 +50,7 @@ fn nodes_inside_a_group_are_placed_muted_shown_and_renamed_in_its_graph() {
     let (group, inner) = tint(&mut doc);
     let at = [group];
     let here = Some(Point::new(40.0, 20.0));
+    let top = top_nodes(&doc);
     undone(&mut doc, |doc| {
         assert_eq!(ops::place_nodes(doc, &at, &[(inner, here)]), Ok(1));
     });
@@ -65,9 +77,10 @@ fn nodes_inside_a_group_are_placed_muted_shown_and_renamed_in_its_graph() {
         inside(&doc, group).node(inner).expect("the fill").name,
         "Shade"
     );
-    // Ids are the graph's: a node of the top graph with the same id stays where it was.
-    let top = doc.graph().node(inner).map(|node| node.position);
-    assert_ne!(top, Some(here));
+    // Ids are the graph's: the top graph's nodes, one of the same id among them, stay as they
+    // were.
+    assert!(doc.graph().node(inner).is_some());
+    assert_eq!(top_nodes(&doc), top);
 }
 
 #[test]
@@ -160,7 +173,7 @@ fn nodes_inside_a_group_are_grouped_and_ungrouped_there() {
     let at = [group];
     let mut evaluator = Evaluator::new();
     let expected = drawn(&mut evaluator, &doc);
-    let before = doc.graph().clone();
+    let (before, selected) = (doc.graph().clone(), doc.selection().clone());
     // The new group is the document's; its use lies in the graph the nodes lay in.
     let user = ops::group_nodes(&mut doc, &at, &[inner], "Shade").expect("grouped");
     let made = match inside(&doc, group).node(user).map(koebi_doc::Node::kind) {
@@ -172,7 +185,7 @@ fn nodes_inside_a_group_are_grouped_and_ungrouped_there() {
     assert_eq!(drawn(&mut evaluator, &doc), expected);
     assert_eq!(doc.selection().node_graph(), at);
     assert_eq!(doc.selection().nodes(), [user]);
-    let grouped = doc.graph().clone();
+    let (grouped, grouping) = (doc.graph().clone(), doc.selection().clone());
     // Ungrouped, its nodes come back there, and the group goes.
     let put_back = ops::ungroup_nodes(&mut doc, &at, &[user]).expect("ungrouped");
     assert_eq!(put_back.len(), 1);
@@ -181,33 +194,117 @@ fn nodes_inside_a_group_are_grouped_and_ungrouped_there() {
     assert_eq!(drawn(&mut evaluator, &doc), expected);
     assert_eq!(doc.selection().node_graph(), at);
     assert_eq!(doc.selection().nodes(), put_back);
+    let (ungrouped, ungrouping) = (doc.graph().clone(), doc.selection().clone());
+    // Undone and redone, each comes back with its selection, in its graph.
     assert!(doc.undo());
-    assert_eq!(*doc.graph(), grouped);
+    assert_eq!((doc.graph(), doc.selection()), (&grouped, &grouping));
+    assert!(doc.undo());
+    assert_eq!((doc.graph(), doc.selection()), (&before, &selected));
+    assert!(doc.redo());
+    assert_eq!((doc.graph(), doc.selection()), (&grouped, &grouping));
+    assert!(doc.redo());
+    assert_eq!((doc.graph(), doc.selection()), (&ungrouped, &ungrouping));
+}
+
+#[test]
+fn only_what_evaluation_reads_inside_a_group_advances_the_top_graph_s_clock() {
+    let (mut doc, _, _) = square();
+    let (group, inner) = tint(&mut doc);
+    let at = [group];
+    let clock = doc.graph().clock();
+    // Places, names and unused sockets shown change no output, as in the top graph.
+    let here = Some(Point::new(40.0, 20.0));
+    ops::place_nodes(&mut doc, &at, &[(inner, here)]).expect("placed");
+    ops::rename_in(&mut doc, &at, inner, "Shade").expect("renamed");
+    ops::show_unused(&mut doc, &at, &[inner], true).expect("shown");
+    assert_eq!(doc.graph().clock(), clock);
+    let opacity = Value::Float(0.5);
+    ops::set_property_in(&mut doc, &at, inner, fill::OPACITY.index(), opacity).expect("set");
+    assert!(doc.graph().clock() > clock);
+    let clock = doc.graph().clock();
+    ops::mute_nodes(&mut doc, &at, &[inner], true).expect("muted");
+    assert!(doc.graph().clock() > clock);
+}
+
+#[test]
+fn a_gesture_inside_a_group_is_one_step_undone_to_where_it_began() {
+    let (mut doc, _, _) = square();
+    let (group, inner) = tint(&mut doc);
+    let at = [group];
+    let (before, steps) = (doc.graph().clone(), doc.undo_labels().count());
+    // The top graph's node of the same id moves too: its moves are another graph's.
+    assert!(doc.graph().node(inner).is_some());
+    doc.begin("Drag");
+    for x in [10.0, 20.0, 30.0] {
+        let here = Some(Point::new(x, 0.0));
+        ops::place_nodes(&mut doc, &at, &[(inner, here)]).expect("placed inside");
+        ops::place_nodes(&mut doc, &[], &[(inner, here)]).expect("placed at the top");
+        let opacity = Value::Float(x / 100.0);
+        ops::set_property_in(&mut doc, &at, inner, fill::OPACITY.index(), opacity)
+            .expect("set inside");
+    }
+    doc.commit();
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    let node = inside(&doc, group).node(inner).expect("the fill");
+    assert_eq!(node.position, Some(Point::new(30.0, 0.0)));
+    assert_eq!(node.input(fill::OPACITY.index()), Some(&Value::Float(0.3)));
     assert!(doc.undo());
     assert_eq!(*doc.graph(), before);
 }
 
 #[test]
-fn grouping_inside_groups_defined_inside_groups_is_refused() {
+fn what_cannot_be_ungrouped_inside_a_group_changes_nothing() {
     let (mut doc, _, _) = square();
     let (group, inner) = tint(&mut doc);
-    let before = doc.graph().clone();
-    // Only files define groups inside groups: an address of two ids leads there.
-    let deeper = [group, GroupId(1)];
+    let at = [group];
+    let user = ops::group_nodes(&mut doc, &at, &[inner], "Shade").expect("grouped");
+    ops::mute_nodes(&mut doc, &at, &[user], true).expect("muted");
+    // A muted use gives what enters it: put back, its nodes would draw.
+    let (before, steps) = (doc.graph().clone(), doc.undo_labels().count());
+    let selection = doc.selection().clone();
     assert_eq!(
-        ops::group_nodes(&mut doc, &deeper, &[inner], "Deeper"),
-        Err(OpError::NestedGroups(group))
+        ops::ungroup_nodes(&mut doc, &at, &[user]),
+        Err(OpError::Inexact)
     );
-    assert_eq!(
-        ops::ungroup_nodes(&mut doc, &deeper, &[inner]),
-        Err(OpError::NestedGroups(group))
-    );
+    assert_eq!((doc.graph(), doc.selection()), (&before, &selection));
+    assert_eq!(doc.undo_labels().count(), steps);
+}
+
+#[test]
+fn a_group_still_used_elsewhere_stays_when_a_use_inside_a_group_is_ungrouped() {
+    let (mut doc, _, _) = square();
+    let (group, inner) = tint(&mut doc);
+    let at = [group];
+    let user = ops::group_nodes(&mut doc, &at, &[inner], "Shade").expect("grouped");
+    let made = match inside(&doc, group).node(user).map(koebi_doc::Node::kind) {
+        Some(KindRef::Group { group, .. }) => *group,
+        kind => panic!("a use inside: {kind:?}"),
+    };
+    let top = doc.use_group(made).expect("a use at the top");
+    ops::ungroup_nodes(&mut doc, &at, &[user]).expect("ungrouped inside");
+    assert!(doc.graph().group(made).is_some());
+    // Its last use ungrouped, it goes.
+    ops::ungroup_nodes(&mut doc, &[], &[top]).expect("ungrouped at the top");
+    assert!(doc.graph().group(made).is_none());
+}
+
+#[test]
+fn grouping_through_a_missing_group_is_refused() {
+    let (mut doc, _, _) = square();
+    let (_, inner) = tint(&mut doc);
+    let (before, steps) = (doc.graph().clone(), doc.undo_labels().count());
     let missing = GroupId(999);
+    let refused = Err(OpError::Edit(EditError::Group(missing)));
     assert_eq!(
         ops::group_nodes(&mut doc, &[missing], &[inner], "Missing"),
-        Err(OpError::Edit(EditError::Group(missing)))
+        refused
+    );
+    assert_eq!(
+        ops::ungroup_nodes(&mut doc, &[missing], &[inner]).map(|_| inner),
+        refused
     );
     assert_eq!(*doc.graph(), before);
+    assert_eq!(doc.undo_labels().count(), steps);
 }
 
 #[test]
@@ -254,6 +351,8 @@ fn entering_a_use_leads_to_its_groups_graph_found_as_the_evaluator_finds_it() {
     // Not a use, or not there.
     let (input, _) = ends(&doc, outer);
     assert_eq!(ops::entered(&doc, &[outer], input), None);
+    let top = doc.graph().node(inner_user).map(koebi_doc::Node::kind);
+    assert!(!matches!(top, Some(KindRef::Group { .. })));
     assert_eq!(ops::entered(&doc, &[], inner_user), None);
     assert_eq!(ops::entered(&doc, &[GroupId(999)], user), None);
 }

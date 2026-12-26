@@ -306,7 +306,7 @@ impl Document {
         if own {
             self.begin("Edit");
         }
-        let target = edit.target();
+        let has_target = edit.has_target();
         let result = self.put(edit);
         if let (Ok(inverse), Some(open)) = (&result, &mut self.open) {
             // A savepoint keeps every inverse, to revert its own edits exactly.
@@ -316,12 +316,12 @@ impl Document {
             // A gesture setting the same thing again: the first inverse already reverts it. Only
             // since the last edit without a target: one such (an interface set, a node removed)
             // may change what the target means, and what the inverses after it need.
-            let again = target.is_some()
+            let again = has_target
                 && open
                     .revert
                     .iter()
-                    .take_while(|e| e.target().is_some())
-                    .any(|e| e.target() == target);
+                    .take_while(|e| e.has_target())
+                    .any(|e| e.sets_same(inverse));
             if !again {
                 open.revert.insert(0, inverse.clone());
             }

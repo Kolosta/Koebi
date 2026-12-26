@@ -19,9 +19,10 @@ use super::{Document, Edit, OpError, graph_at, graph_mut_at, transaction};
 use crate::edit::{EditError, PlacedLink};
 use crate::graph::{Graph, GroupId, Link, LinkId, SocketRef};
 
-/// Links output `from` to input `to` of the graph at `at` at `position` among the links of `to`
-/// (past the last for any larger), as one step; the link of a single input is replaced. Returns the link: the one
-/// already there, and no step, when a single input is linked from `from` already.
+/// Links output `from` to input `to` of the graph at `at` at `position` among the links of
+/// `to` (past the last for any larger), as one step; the link of a single input is replaced.
+/// Returns the link: the one already there, and no step, when a single input is linked from
+/// `from` already.
 ///
 /// # Errors
 ///
@@ -64,10 +65,10 @@ pub fn link_into(
     })
 }
 
-/// Moves the input end of `link`, a link of the graph at `at`, to input `to`, at `position` among the links `to` has without
-/// it (past the last for any larger), as one step: its output, its id and its Merge entry are
-/// kept, and the link of a single input is replaced. Returns whether it moved: not, and no step,
-/// when it ends there already.
+/// Moves the input end of `link`, a link of the graph at `at`, to input `to`, at `position`
+/// among the links `to` has without it (past the last for any larger), as one step: its
+/// output, its id and its Merge entry are kept, and the link of a single input is replaced.
+/// Returns whether it moved: not, and no step, when it ends there already.
 ///
 /// # Errors
 ///

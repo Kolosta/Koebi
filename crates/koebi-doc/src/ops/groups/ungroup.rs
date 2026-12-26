@@ -40,11 +40,11 @@ const VALUE_GAP: f64 = 80.0;
 ///
 /// # Errors
 ///
-/// When a group of the address is missing ([`EditError::Group`]) or it leads inside groups
-/// defined inside groups ([`OpError::NestedGroups`]), when a node of `uses` is not in the graph
-/// ([`OpError::NoNode`]), none uses a
-/// group ([`OpError::NothingToUngroup`]), a group is missing ([`EditError::Group`]) or defines
-/// groups of its own ([`OpError::NestedGroups`]), when the document would not draw the same
+/// When a group of the address is missing ([`EditError::Group`]) or the address leads inside
+/// a group defining groups of its own ([`OpError::NestedGroups`]), when a node of `uses` is not
+/// in the graph ([`OpError::NoNode`]), when none uses a group ([`OpError::NothingToUngroup`]),
+/// when a group used is missing ([`EditError::Group`]) or defines groups of its own
+/// ([`OpError::NestedGroups`]), when the document would not draw the same
 /// ([`OpError::Inexact`]: the use is muted, a cycle runs through it, its group holds what only
 /// a file puts in one or uses itself, a socket needing a value node has no kind of its type, or
 /// an input cannot hold the value it read), or when an edit fails; nothing changes then.

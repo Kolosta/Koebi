@@ -30,7 +30,7 @@ use koebi_geom::{Point, Vector};
 
 use super::OpError;
 use crate::document::Document;
-use crate::edit::{Edit, EditError, PlacedLink};
+use crate::edit::{Edit, PlacedLink};
 use crate::graph::{
     Graph, GroupId, GroupSocket, KindRef, Link, LinkId, LinkStatus, MergeEntry, NodeId, Settings,
     SocketRef,
@@ -39,8 +39,8 @@ use crate::kinds::{group_object, merge, page};
 use crate::transforms;
 use crate::value::{Quantity, SocketType};
 
-/// Whether `node` of the document's graph can go into a node group: of a kind a group may
-/// hold, fed by no object, and no stack a page or an object holds.
+/// Whether `node` of `graph`, the top graph or a group's, can go into a node group: of a kind
+/// a group may hold, fed by no object, and no stack a page or an object holds.
 pub fn can_group(graph: &Graph, node: NodeId) -> bool {
     let Some(found) = graph.node(node) else {
         return false;
@@ -76,6 +76,22 @@ fn is_held_stack(graph: &Graph, node: NodeId) -> bool {
         })
 }
 
+/// Where entering the use `node`, a node of the graph at `at`, leads (ADR 0036): the address of
+/// its group's graph, the group found as the evaluator finds it, in the innermost graph of `at`'s
+/// that defines its id. `None` when `node` is not a use there, or its group is missing.
+pub fn entered(doc: &Document, at: &[GroupId], node: NodeId) -> Option<Vec<GroupId>> {
+    let KindRef::Group { group, .. } = doc.graph_at(at)?.node(node)?.kind() else {
+        return None;
+    };
+    let depth = (0..=at.len()).rev().find(|&depth| {
+        doc.graph_at(&at[..depth])
+            .is_some_and(|graph| graph.group(*group).is_some())
+    })?;
+    let mut path = at[..depth].to_vec();
+    path.push(*group);
+    Some(path)
+}
+
 /// The graph an operation of this module acts in (ADR 0036): the document's, or the graph of
 /// one of its node groups. Deeper graphs, of groups defined inside groups, come from files
 /// only: grouping or ungrouping there is refused, as the groups their nodes use could be found
@@ -88,14 +104,14 @@ impl Place {
     ///
     /// # Errors
     ///
-    /// When its group is missing ([`EditError::Group`]), or a graph of the address defines
-    /// groups of its own ([`OpError::NestedGroups`]).
+    /// When a group of the address is missing ([`EditError::Group`]), or the address leads
+    /// inside a group defining groups of its own ([`OpError::NestedGroups`]).
     fn of(doc: &Document, at: &[GroupId]) -> Result<Self, OpError> {
+        let graph = super::graph_at(doc, at)?;
         let Some(&id) = at.first() else {
             return Ok(Self(None));
         };
-        let group = doc.graph().group(id).ok_or(EditError::Group(id))?;
-        if at.len() > 1 || group.graph.groups().next().is_some() {
+        if at.len() > 1 || graph.groups().next().is_some() {
             return Err(OpError::NestedGroups(id));
         }
         Ok(Self(Some(id)))

@@ -159,10 +159,10 @@ pub fn mute_nodes(
     })
 }
 
-/// Shows the unused sockets of `nodes`, nodes of the graph at `at`, in the Node Graph editor, or
-/// hides them, as one step (*Show Unused Sockets* or *Hide Unused
-/// Sockets*): the editor's Ctrl+H ([ADR 0035]). Those already so are passed over, a node listed
-/// twice counting once. How many changed; nothing changes, and no step, when none does.
+/// Shows the unused sockets of `nodes`, nodes of the graph at `at`, in the Node Graph editor,
+/// or hides them, as one step (*Show Unused Sockets* or *Hide Unused Sockets*): the editor's
+/// Ctrl+H ([ADR 0035]). Those already so are passed over, a node listed twice counting once.
+/// How many changed; nothing changes, and no step, when none does.
 ///
 /// # Errors
 ///

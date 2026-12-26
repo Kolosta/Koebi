@@ -6,12 +6,12 @@
 //!   id from the graphs inside it.
 //! - **Clock:** every change of a group, and every public access to change it, advances the
 //!   graph's clock: what evaluates the group's uses sees that it may have changed. Edits reach a
-//!   group's graph without it, and advance the clock once they apply.
-//! - **Two ways to find a group.** Here, a graph finds the groups its nodes use lexically: in the
-//!   innermost graph defining their id, among itself and the graphs around it. The evaluator
-//!   finds them through the graph around each use ([`crate::eval`]'s scopes). Both agree for every
-//!   document edits make, whose groups are all defined in the top graph; they differ only for
-//!   files that define groups inside groups.
+//!   group's graph without it, and advance the clock once they apply, when they changed what
+//!   evaluation reads there.
+//! - **Finding a group.** A graph finds the groups its nodes use lexically: in the innermost
+//!   graph defining their id, among itself and the graphs defining it. Edits, files, the
+//!   evaluator ([`crate::eval`]'s scopes) and the values read through uses all find them so:
+//!   a group's graph reads the same wherever it is used from.
 
 use std::sync::Arc;
 
@@ -135,8 +135,8 @@ impl Graph {
     }
 
     /// The graph of node group `id`, without advancing the clock: for fresh ids, which change
-    /// nothing its uses read, and for edits, which advance it once they apply
-    /// ([`Self::group_changed`]).
+    /// nothing its uses read, and for edits, which advance it once they apply when they changed
+    /// what its uses read ([`Self::group_changed`]).
     pub(crate) fn group_graph_mut(&mut self, id: GroupId) -> Option<&mut Self> {
         self.groups.get_mut(&id).map(|group| &mut group.graph)
     }
