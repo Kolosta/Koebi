@@ -61,7 +61,8 @@ mod along;
 mod arrays;
 mod geometry;
 mod paints;
-mod scopes;
+pub(crate) mod scopes;
+mod sync;
 mod vignettes;
 
 use scopes::{Scope, Within};
@@ -504,7 +505,8 @@ impl Out {
         match (self, other) {
             (Self::None, Self::None) => true,
             (Self::Value(a), Self::Value(b)) => a == b,
-            (Self::Geometry(a), Self::Geometry(b)) => Arc::ptr_eq(a, b),
+            // An input's own geometry is made again each time it is read.
+            (Self::Geometry(a), Self::Geometry(b)) => Arc::ptr_eq(a, b) || a == b,
             (Self::Paint(a), Self::Paint(b)) => Arc::ptr_eq(a, b),
             (Self::Layer(a), Self::Layer(b)) => Arc::ptr_eq(a, b),
             (Self::Coverage(a), Self::Coverage(b)) => Arc::ptr_eq(a, b),
@@ -645,11 +647,15 @@ impl Default for Evaluator {
 /// and inside a use of a node group, what enters the use (ADR 0036).
 struct Context<'a> {
     doc: &'a Document,
+    /// The graph evaluated, and those around it.
     within: Within<'a>,
     statuses: Arc<std::collections::BTreeMap<LinkId, LinkStatus>>,
     /// What enters the use whose group's graph this is, by input: what its Group Input gives.
     /// Empty for the document's graph.
     arguments: &'a [Out],
+    /// The path object whose geometry each argument is, when it is one's
+    /// ([`scopes::owner`]).
+    owners: &'a [Option<NodeId>],
 }
 
 impl<'a> Context<'a> {
@@ -747,12 +753,7 @@ impl Evaluator {
         self.evaluate(&context);
         self.stamp = Some((stamp, doc.collections().clone()));
         // What no output holds any more: outlines of geometry gone, pages removed.
-        self.outlines
-            .forget(|_, (geometry, _)| Arc::strong_count(geometry) == 1);
-        self.placed.forget(graph);
-        self.generated
-            .layers
-            .forget(|_, (layer, _)| Arc::strong_count(layer) == 1);
+        self.forget_dead(graph);
         let programs = &self.programs;
         self.pages
             .retain(|page, _| programs.iter().any(|program| program.page == *page));
@@ -760,85 +761,6 @@ impl Evaluator {
             .retain(|object, _| transforms::placement(graph, *object).is_some());
         self.vignettes
             .retain(|paint, _| paints::is_paint(graph, *paint));
-    }
-
-    /// Marks what changed in `doc` since the caches were last brought up to it, to compute
-    /// again; returns the context to evaluate it in.
-    fn sync<'a>(&mut self, doc: &'a Document) -> Context<'a> {
-        let graph = doc.graph();
-        // Group edits advance the document's clock: when it stood, no group changed.
-        let is_ticked = graph.clock() > self.seen;
-        let within = Within::top(graph);
-        let statuses = self.sync_graph(&within, is_ticked);
-        // Collections change apart from the clock: compared with those the caches hold.
-        if self.collections.as_ref() != Some(doc.collections()) {
-            if self.collections.is_some() {
-                let objects: Vec<NodeId> = graph
-                    .nodes()
-                    .map(crate::Node::id)
-                    .filter(|node| transforms::placement(graph, *node).is_some())
-                    .collect();
-                for object in objects {
-                    self.invalidate_node(object);
-                }
-            }
-            self.collections = Some(doc.collections().clone());
-        }
-        Context {
-            doc,
-            within,
-            statuses,
-            arguments: &[],
-        }
-    }
-
-    /// Marks what changed in `within`'s graph since the caches were last brought up to it, to
-    /// compute again, and the uses of groups that changed when `is_ticked`; returns the graph's
-    /// links' statuses.
-    fn sync_graph(
-        &mut self,
-        within: &Within<'_>,
-        is_ticked: bool,
-    ) -> Arc<std::collections::BTreeMap<LinkId, LinkStatus>> {
-        let graph = within.graph;
-        // What changed since: nodes of a later revision; links whose status changed with the
-        // structure. Nothing to look for when the clock stood.
-        if graph.clock() > self.seen {
-            let changed: Vec<NodeId> = graph
-                .nodes()
-                .filter(|node| node.revision() > self.seen)
-                .map(crate::Node::id)
-                .collect();
-            for node in changed {
-                self.invalidate_node(node);
-            }
-        }
-        let statuses = Arc::clone(graph.shared_statuses());
-        if let Some(old) = self.statuses.take()
-            && !Arc::ptr_eq(&old, &statuses)
-        {
-            let moved: Vec<NodeId> = statuses
-                .iter()
-                .filter(|(id, status)| old.get(id) != Some(status))
-                .filter_map(|(id, _)| graph.link_of(*id).map(|link| link.to.node))
-                .collect();
-            for node in moved {
-                self.invalidate_node(node);
-            }
-            // Uses come and go with the structure: the scopes of those gone go too.
-            self.scopes.retain(|node, _| {
-                matches!(
-                    graph.node(*node).map(crate::Node::kind),
-                    Some(KindRef::Group { .. })
-                )
-            });
-        }
-        if is_ticked {
-            self.invalidate_changed_uses(within);
-        }
-        self.seen = graph.clock();
-        self.statuses = Some(Arc::clone(&statuses));
-        statuses
     }
 
     fn evaluate(&mut self, context: &Context<'_>) {
@@ -933,32 +855,6 @@ impl Evaluator {
             },
         );
         program
-    }
-
-    /// Marks every output of `node`, and what reads them, to compute again.
-    fn invalidate_node(&mut self, node: NodeId) {
-        // Its outputs: the declared ones, and as many pass-through ones as inputs at most.
-        let stack: Vec<Key> = (0..OUTPUTS)
-            .map(|output| (node, output))
-            .filter(|key| self.cache.contains_key(key))
-            .collect();
-        self.invalidate(stack);
-    }
-
-    /// Marks output `key`, and what reads it, to compute again.
-    fn invalidate_output(&mut self, key: Key) {
-        self.invalidate(vec![key]);
-    }
-
-    /// Marks the outputs of `stack`, and what reads them, to compute again.
-    fn invalidate(&mut self, mut stack: Vec<Key>) {
-        while let Some(key) = stack.pop() {
-            if self.dirty.insert(key)
-                && let Some(readers) = self.consumers.get(&key)
-            {
-                stack.extend(readers.iter().copied());
-            }
-        }
     }
 
     /// Output `output` of `node`: from the cache unless something it reads changed.

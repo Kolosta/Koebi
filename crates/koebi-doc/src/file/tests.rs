@@ -6,12 +6,13 @@ use koebi_core::LinearRgba;
 use koebi_geom::{Point, Rect, Vector};
 
 use super::*;
-use crate::graph::{GroupSocket, Interface, KindRef};
+use crate::graph::{Graph, GroupSocket, Interface, KindRef};
 use crate::instanced::{InstancedElement, InstancedSettings, InstancedShape, StampMode};
 use crate::kinds::{fill, merge, path_object, stroke};
 use crate::marks::{MarkObject, MarkShape, StrokeMark, StrokeRepeat, StrokeSettings};
 use crate::ops::{self, Shape};
 use crate::value::{BlendMode, Quantity, SocketType, Value};
+use crate::{Collections, Swatches};
 use crate::{ColorTag, Edit, Settings, SocketRef};
 
 fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
@@ -599,3 +600,50 @@ fn a_new_document_writes_a_small_file() {
 mod meta;
 mod placement;
 mod unused;
+
+/// Groups each using the next one twice ask for two to the power of their depth scopes of
+/// work: a file holding too many of them is refused, as a hostile one (ADR 0036).
+#[test]
+fn groups_using_one_another_too_many_times_over_are_refused() {
+    let file = |depth: usize| {
+        let mut graph = Graph::new();
+        let layer = |name: &str| GroupSocket {
+            name: name.into(),
+            ty: SocketType::Layer,
+            quantity: Quantity::Scalar,
+        };
+        let interface = || Interface {
+            inputs: Vec::new(),
+            outputs: vec![layer("Layer")],
+        };
+        let mut inner = graph.add_group("Leaf", interface());
+        for _ in 0..depth {
+            let outer = graph.add_group("Twice", interface());
+            let used = Arc::clone(&graph.group(inner).expect("the group").interface);
+            let inside = &mut graph.group_mut(outer).expect("the group").graph;
+            for _ in 0..2 {
+                let kind = KindRef::Group {
+                    group: inner,
+                    interface: Arc::clone(&used),
+                };
+                inside.add(kind, "Used");
+            }
+            inner = outer;
+        }
+        graph.use_group(inner).expect("a use");
+        let document = Document::restored(
+            graph,
+            Collections::default(),
+            Swatches::default(),
+            Setup::default(),
+        );
+        write(&file_of(document))
+    };
+    assert!(read(&file(8)).is_ok());
+    let hostile = read(&file(24));
+    assert!(
+        matches!(hostile, Err(FileError::Damaged(_))),
+        "{:?}",
+        hostile.map(|_| ())
+    );
+}

@@ -108,6 +108,11 @@ struct Reading<'m> {
 /// Groups nest in groups; deeper than this, a file is damaged or hostile.
 const MAX_DEPTH: usize = 32;
 
+/// How many nodes evaluating a graph may reach through the uses of its groups
+/// ([`crate::eval::scopes::reach`]); a file reaching more, its groups using one another many
+/// times over, is hostile.
+const MAX_REACH: usize = 1 << 20;
+
 /// The fields of a node record that every kind has or may have: what is left is an opaque
 /// node's data.
 const NODE_FIELDS: [&str; 6] = ["id", "kind", "name", "position", "unused-shown", "sockets"];
@@ -740,6 +745,11 @@ pub(super) fn read_graph(
     if let Some(content) = record.record("graph")? {
         let reading = Reading { format, migrations };
         read_graph_into(&mut graph, &content, &scope, reading, 0, issues)?;
+    }
+    if crate::eval::scopes::reach(&graph, MAX_REACH) >= MAX_REACH {
+        return Err(FileError::Damaged(
+            "node groups using one another too many times over".to_owned(),
+        ));
     }
     graph.reserve(record.uint("next")?.unwrap_or(0));
     skipped(record, "GRPH", issues);

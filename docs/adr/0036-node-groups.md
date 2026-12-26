@@ -57,6 +57,9 @@ only what depends on it, inside groups as outside.**
   group still reads and evaluates: a use finds the innermost group with its id.
 - **No cycles.** A group never uses itself, directly or through another group. Edits refuse
   such a use. A use met again inside itself, as a damaged file could hold it, gives nothing.
+- **Bounds:** uses nest at most 32 deep; deeper, a use gives nothing. A file whose groups use
+  one another so many times over that evaluating it would reach more than about a million
+  nodes is refused as damaged.
 
 ### Evaluation
 
@@ -74,11 +77,15 @@ only what depends on it, inside groups as outside.**
 - **The evaluation context** names the graph being evaluated, the arguments of its scope and the
   scope around it. The top graph has no arguments and no scope around it. Every read of a node
   or a link goes through it.
-- **Memory:** a scope's caches are as large as its group's graph. A scope goes with its use, or
-  when its group is removed.
-- **Equality:** a use gives what its nodes would give in its place. The links across the
-  interface carry values unchanged, and conversions happen inside, where they happened before
-  grouping.
+- **Memory:** after each evaluation, a scope forgets what no output holds any more, as the
+  document's evaluator does: its caches stay as large as its group's graph. A scope goes with
+  its use. A use whose group is missing, or that lies inside its own group, keeps an empty
+  scope, so that it is evaluated again at each change, in case its group comes.
+- **Equality:** a use gives what its nodes would give in its place.
+  - The links across the interface carry values unchanged. Conversions happen inside, where
+    they happened before grouping.
+  - An Along Path inside a group gives its copies to the object outside whose geometry enters
+    the group, as it would without the group: picking a copy finds that object.
 
 ### Edits
 
@@ -147,6 +154,11 @@ Nothing changes in the format: groups, their interfaces and their graphs are alr
 - Each use holds caches of its own. A group used a hundred times evaluates a hundred times,
   even when its uses take the same inputs. Sharing results between uses with equal inputs can
   come later, behind the same interface.
+  - Scopes nest as uses do. Groups that each use the next one twice make two to the power of
+    their depth scopes, as many as the evaluations they ask for: reading a file bounds this,
+    editing does not.
+- A use evaluates every input it takes when it evaluates, even those the output asked for does
+  not read: what enters a group is what its inputs give.
 - Every evaluator function reads its graph from the context, not from the document. This is a
   rename in a large module, without change for the top graph.
 - `Edit::InGroup` has no merge target for continuous gestures yet: dragging a value inside a
