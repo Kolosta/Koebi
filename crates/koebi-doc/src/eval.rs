@@ -12,6 +12,9 @@
 //!   recolored object keeps the very outline it had (the canvas keeps what it prepared from it).
 //!   What reads an output is recorded once per structure of the graph, and a multi-input (a
 //!   stack of thousands of layers) reads again only the sources that changed since.
+//! - **Node groups** (ADR 0036): each use evaluates its group's graph in a scope of
+//!   its own, with caches of its own, what enters the use being what the group's Group Input
+//!   gives. An edit inside a group, or of what enters a use, evaluates again what depends on it.
 //! - **World transforms** come from the chain each time: an object's space is its Parent input
 //!   (its parent's world, by link), else its group's world, else the identity.
 //! - **Layers** are a tree of draws, merges, blends and masks in world coordinates; a page's
@@ -45,7 +48,7 @@ use koebi_geom::{
 };
 
 use crate::document::Document;
-use crate::graph::{KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
+use crate::graph::{Graph, KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
 use crate::instanced::InstancedRecipe;
 use crate::kinds::{
     along_path, array, blend, coverage, document, group_object, instance_object, layer_coverage,
@@ -58,7 +61,10 @@ mod along;
 mod arrays;
 mod geometry;
 mod paints;
+mod scopes;
 mod vignettes;
+
+use scopes::{Scope, Within};
 
 /// A filled outline in world coordinates, with its solid paint.
 #[derive(Clone, Debug, PartialEq)]
@@ -491,6 +497,22 @@ enum Out {
     Coverage(Arc<CoverageValue>),
 }
 
+impl Out {
+    /// Whether `self` and `other` are the same output: equal values, or the very geometry,
+    /// paint, layer or coverage.
+    fn is_same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::None, Self::None) => true,
+            (Self::Value(a), Self::Value(b)) => a == b,
+            (Self::Geometry(a), Self::Geometry(b)) => Arc::ptr_eq(a, b),
+            (Self::Paint(a), Self::Paint(b)) => Arc::ptr_eq(a, b),
+            (Self::Layer(a), Self::Layer(b)) => Arc::ptr_eq(a, b),
+            (Self::Coverage(a), Self::Coverage(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
 /// A cached output.
 #[derive(Clone, Debug)]
 struct Entry {
@@ -577,6 +599,8 @@ pub struct Evaluator {
     previews: IdMap<NodeId, ObjectPreview>,
     /// Each paint's last vignette and the paint it was made from.
     vignettes: IdMap<NodeId, vignettes::Vignette>,
+    /// The scope of each use of a node group: its group's graph evaluated with what enters it.
+    scopes: IdMap<NodeId, Scope>,
     /// The steps the last page flattened: what the next one reserves.
     steps_hint: usize,
     /// The tolerance of stroke outlines, in document units.
@@ -609,6 +633,7 @@ impl Default for Evaluator {
             pages: IdMap::default(),
             previews: IdMap::default(),
             vignettes: IdMap::default(),
+            scopes: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
             stats: Stats::default(),
@@ -616,10 +641,22 @@ impl Default for Evaluator {
     }
 }
 
-/// The context of one evaluation: the document and its links' statuses.
+/// The context of one evaluation: the document, the graph evaluated and its links' statuses,
+/// and inside a use of a node group, what enters the use (ADR 0036).
 struct Context<'a> {
     doc: &'a Document,
+    within: Within<'a>,
     statuses: Arc<std::collections::BTreeMap<LinkId, LinkStatus>>,
+    /// What enters the use whose group's graph this is, by input: what its Group Input gives.
+    /// Empty for the document's graph.
+    arguments: &'a [Out],
+}
+
+impl<'a> Context<'a> {
+    /// The graph evaluated: the document's, or a group's inside one of its uses.
+    const fn graph(&self) -> &'a Graph {
+        self.within.graph
+    }
 }
 
 impl Evaluator {
@@ -729,8 +766,43 @@ impl Evaluator {
     /// again; returns the context to evaluate it in.
     fn sync<'a>(&mut self, doc: &'a Document) -> Context<'a> {
         let graph = doc.graph();
+        // Group edits advance the document's clock: when it stood, no group changed.
+        let is_ticked = graph.clock() > self.seen;
+        let within = Within::top(graph);
+        let statuses = self.sync_graph(&within, is_ticked);
+        // Collections change apart from the clock: compared with those the caches hold.
+        if self.collections.as_ref() != Some(doc.collections()) {
+            if self.collections.is_some() {
+                let objects: Vec<NodeId> = graph
+                    .nodes()
+                    .map(crate::Node::id)
+                    .filter(|node| transforms::placement(graph, *node).is_some())
+                    .collect();
+                for object in objects {
+                    self.invalidate_node(object);
+                }
+            }
+            self.collections = Some(doc.collections().clone());
+        }
+        Context {
+            doc,
+            within,
+            statuses,
+            arguments: &[],
+        }
+    }
+
+    /// Marks what changed in `within`'s graph since the caches were last brought up to it, to
+    /// compute again, and the uses of groups that changed when `is_ticked`; returns the graph's
+    /// links' statuses.
+    fn sync_graph(
+        &mut self,
+        within: &Within<'_>,
+        is_ticked: bool,
+    ) -> Arc<std::collections::BTreeMap<LinkId, LinkStatus>> {
+        let graph = within.graph;
         // What changed since: nodes of a later revision; links whose status changed with the
-        // structure; objects, when collections did. Nothing to look for when the clock stood.
+        // structure. Nothing to look for when the clock stood.
         if graph.clock() > self.seen {
             let changed: Vec<NodeId> = graph
                 .nodes()
@@ -753,24 +825,20 @@ impl Evaluator {
             for node in moved {
                 self.invalidate_node(node);
             }
+            // Uses come and go with the structure: the scopes of those gone go too.
+            self.scopes.retain(|node, _| {
+                matches!(
+                    graph.node(*node).map(crate::Node::kind),
+                    Some(KindRef::Group { .. })
+                )
+            });
         }
-        // Collections change apart from the clock: compared with those the caches hold.
-        if self.collections.as_ref() != Some(doc.collections()) {
-            if self.collections.is_some() {
-                let objects: Vec<NodeId> = graph
-                    .nodes()
-                    .map(crate::Node::id)
-                    .filter(|node| transforms::placement(graph, *node).is_some())
-                    .collect();
-                for object in objects {
-                    self.invalidate_node(object);
-                }
-            }
-            self.collections = Some(doc.collections().clone());
+        if is_ticked {
+            self.invalidate_changed_uses(within);
         }
         self.seen = graph.clock();
         self.statuses = Some(Arc::clone(&statuses));
-        Context { doc, statuses }
+        statuses
     }
 
     fn evaluate(&mut self, context: &Context<'_>) {
@@ -870,10 +938,20 @@ impl Evaluator {
     /// Marks every output of `node`, and what reads them, to compute again.
     fn invalidate_node(&mut self, node: NodeId) {
         // Its outputs: the declared ones, and as many pass-through ones as inputs at most.
-        let mut stack: Vec<Key> = (0..OUTPUTS)
+        let stack: Vec<Key> = (0..OUTPUTS)
             .map(|output| (node, output))
             .filter(|key| self.cache.contains_key(key))
             .collect();
+        self.invalidate(stack);
+    }
+
+    /// Marks output `key`, and what reads it, to compute again.
+    fn invalidate_output(&mut self, key: Key) {
+        self.invalidate(vec![key]);
+    }
+
+    /// Marks the outputs of `stack`, and what reads them, to compute again.
+    fn invalidate(&mut self, mut stack: Vec<Key>) {
         while let Some(key) = stack.pop() {
             if self.dirty.insert(key)
                 && let Some(readers) = self.consumers.get(&key)
@@ -886,7 +964,7 @@ impl Evaluator {
     /// Output `output` of `node`: from the cache unless something it reads changed.
     fn pull(&mut self, context: &Context<'_>, node: NodeId, output: usize) -> (Out, u64) {
         let key = (node, output);
-        let Some(current) = context.doc.graph().node(node) else {
+        let Some(current) = context.graph().node(node) else {
             return (Out::None, 0);
         };
         let revision = current.revision();
@@ -901,7 +979,7 @@ impl Evaluator {
         }
         // Who reads what: its sources, and what reaches it outside links (a group's world).
         // Links change only with the graph's structure: recorded once for each.
-        let structure = context.doc.graph().structure();
+        let structure = context.graph().structure();
         if self.registered.get(&key) != Some(&structure) {
             let reads = dependencies(context, node, output);
             for index in reads.inputs {
@@ -914,7 +992,7 @@ impl Evaluator {
                         .insert(key);
                 }
             }
-            let graph = context.doc.graph();
+            let graph = context.graph();
             if reads.world
                 && let Some(holder) = transforms::holder(graph, node)
                 && let Some(sockets) = transforms::placement(graph, holder)
@@ -958,7 +1036,7 @@ impl Evaluator {
                 (other, _) => other,
             };
         }
-        match context.doc.graph().node(node).and_then(|n| n.input(index)) {
+        match context.graph().node(node).and_then(|n| n.input(index)) {
             Some(Value::None) | None => Out::None,
             Some(Value::Geometry(path)) => Out::Geometry(Arc::new(path.0.contours())),
             Some(value) => Out::Value(value.clone()),
@@ -969,7 +1047,7 @@ impl Evaluator {
     /// sources that changed since the last read are read again: a stack of thousands of layers
     /// where one changed reads one.
     fn inputs(&mut self, context: &Context<'_>, node: NodeId, index: usize) -> Vec<(LinkId, Out)> {
-        let structure = context.doc.graph().structure();
+        let structure = context.graph().structure();
         let mut gathered = match self.gathered.remove(&(node, index)) {
             Some(gathered) if gathered.structure == structure => gathered,
             _ => Gathered {
@@ -1019,11 +1097,16 @@ impl Evaluator {
     }
 
     fn compute(&mut self, context: &Context<'_>, node: NodeId, output: usize) -> Out {
-        let Some(current) = context.doc.graph().node(node) else {
+        let Some(current) = context.graph().node(node) else {
             return Out::None;
         };
+        // Groups hold no object (ADR 0036): one a file put there gives nothing.
+        if context.within.group.is_some() && transforms::placement(context.graph(), node).is_some()
+        {
+            return Out::None;
+        }
         if let KindRef::Static(kind) = current.kind() {
-            if output == SHOWN && transforms::placement(context.doc.graph(), node).is_some() {
+            if output == SHOWN && transforms::placement(context.graph(), node).is_some() {
                 return self.object(context, node, output);
             }
             if output == UNMUTED {
@@ -1044,8 +1127,13 @@ impl Evaluator {
             let input = current.kind().muted_input(output);
             return input.map_or(Out::None, |index| self.input(context, node, index));
         }
-        let KindRef::Static(kind) = current.kind() else {
-            return Out::None;
+        let kind = match current.kind() {
+            KindRef::Static(kind) => *kind,
+            KindRef::Group { .. } => return self.group_use(context, node, output),
+            KindRef::GroupInput(_) => {
+                return context.arguments.get(output).cloned().unwrap_or(Out::None);
+            }
+            KindRef::GroupOutput(_) | KindRef::Opaque(_) => return Out::None,
         };
         let id = kind.id;
         let float = |this: &mut Self, index: usize, default: f64| {
@@ -1157,7 +1245,7 @@ impl Evaluator {
         if id == page::KIND.id {
             return self.input(context, node, page::CONTENT.index());
         }
-        if transforms::placement(context.doc.graph(), node).is_some() {
+        if transforms::placement(context.graph(), node).is_some() {
             return self.object(context, node, output);
         }
         Out::None
@@ -1165,7 +1253,7 @@ impl Evaluator {
 
     /// An object's outputs.
     fn object(&mut self, context: &Context<'_>, node: NodeId, output: usize) -> Out {
-        let graph = context.doc.graph();
+        let graph = context.graph();
         let Some(sockets) = transforms::placement(graph, node) else {
             return Out::None;
         };
@@ -1369,7 +1457,7 @@ impl Evaluator {
     /// An object's world transform: its space (its Parent input when linked, else its group's
     /// world, else the identity), its parent inverse and its own transform.
     fn world(&mut self, context: &Context<'_>, node: NodeId) -> Affine {
-        let graph = context.doc.graph();
+        let graph = context.graph();
         let Some(sockets) = transforms::placement(graph, node) else {
             return Affine::IDENTITY;
         };
@@ -1415,7 +1503,7 @@ struct Reads {
 /// placement (a group's layer would read its members, which read its world), and whose own
 /// layers and geometry read what they use.
 fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
-    let graph = context.doc.graph();
+    let graph = context.graph();
     if let Some(KindRef::Static(kind)) = graph.node(node).map(crate::Node::kind)
         && let Some(input) = kind.passed_through(output)
     {
@@ -1553,7 +1641,7 @@ fn valid_links<'a>(
     context: &'a Context<'_>,
     to: SocketRef,
 ) -> impl Iterator<Item = (LinkId, SocketRef)> + 'a {
-    let graph = context.doc.graph();
+    let graph = context.graph();
     graph
         .links_into(to)
         .iter()
@@ -1562,7 +1650,7 @@ fn valid_links<'a>(
 }
 
 fn is(context: &Context<'_>, node: NodeId, id: &str) -> bool {
-    transforms::is_kind(context.doc.graph(), node, id)
+    transforms::is_kind(context.graph(), node, id)
 }
 
 /// A cache whose dead entries are forgotten in amortized constant time: a sweep runs once the
@@ -1654,7 +1742,7 @@ impl PlacedOutlines {
     /// Forgets the placements of outlines gone, and the copies no value holds any more: at
     /// once when an Array laid out fewer copies, as the cache grows otherwise. `graph` names the
     /// Arrays still there.
-    fn forget(&mut self, graph: &crate::graph::Graph) {
+    fn forget(&mut self, graph: &Graph) {
         let dead = |&(_, slot): &(usize, Slot), (outline, _, placed): &PlacedOutline| {
             outline.strong_count() == 0 || (slot.is_some() && Arc::strong_count(placed) == 1)
         };

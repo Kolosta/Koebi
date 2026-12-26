@@ -356,7 +356,7 @@ impl Evaluator {
 /// picking one finds the object it lies along, as picking what an instance shows finds the
 /// instance. `None` when its path comes from elsewhere.
 fn follower(context: &Context<'_>, node: NodeId) -> Option<NodeId> {
-    let graph = context.doc.graph();
+    let graph = context.graph();
     let input = SocketRef::new(node, along_path::PATH.index());
     let link = graph.link_of(*graph.links_into(input).first()?)?;
     let from = link.from.node;
