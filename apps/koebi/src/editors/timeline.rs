@@ -101,7 +101,7 @@ pub(crate) static ZOOM_OUT: ActionDef = ActionDef {
 /// Shows the whole scene.
 pub(crate) static VIEW_ALL: ActionDef = ActionDef {
     id: "timeline.view-all",
-    label: n_!("Frame all"),
+    label: n_!("Frame All"),
     description: n_!("Zooms so that every frame of the scene shows."),
     context: TIMELINE,
     defaults: &[Shortcut::key(Key::Home)],

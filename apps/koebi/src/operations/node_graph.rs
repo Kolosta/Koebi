@@ -1,5 +1,11 @@
 //! The Node Graph's operations: what its keys do to the nodes it selects.
 //!
+//! - **Select All** (A), **Deselect All** (Alt+A) and **Invert Selection** (Ctrl+I): every
+//!   node of the graph, as one step of the history. In Object mode, the object of each node
+//!   that changes follows it, added as a Shift+box adds them, the active object staying; as
+//!   every selection of many objects, only those shown, unlocked and on a page
+//!   ([`ops::selectable`]). The Viewport and the Outliner show them. The active node stays
+//!   while it is selected; the ids of nodes gone leave the selection.
 //! - **Delete** (X, Delete): the selected nodes, in one step ([`ops::remove_nodes`]): an object
 //!   as the Viewport deletes it, with what only it uses; any other node alone, its links with
 //!   it. The document's output, its pages and their stacks stay, which the document needs, and
@@ -18,8 +24,141 @@ use koebi_doc::{Graph, NodeId, Selection, Session};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
 
-use super::{Operation, Outcome};
-use crate::editors::node_graph::NODE_GRAPH;
+use super::{APPLICATION, Operation, Outcome};
+use crate::editors::node_graph::{NODE_GRAPH, is_object, objects_of};
+
+/// Selects every node.
+pub(crate) static SELECT_ALL: ActionDef = ActionDef {
+    id: "node-graph.select-all",
+    label: n_!("Select All"),
+    description: n_!(
+        "Selects every node; in Object mode, the objects of those that hold one too. The active \
+        node stays."
+    ),
+    context: NODE_GRAPH,
+    defaults: &[Shortcut::key(Key::A)],
+    repeats: false,
+    when: None,
+    hint: None,
+};
+
+/// Deselects every node.
+pub(crate) static DESELECT_ALL: ActionDef = ActionDef {
+    id: "node-graph.deselect-all",
+    label: n_!("Deselect All"),
+    description: n_!(
+        "Deselects every node; in Object mode, the objects of those that hold one too."
+    ),
+    context: NODE_GRAPH,
+    defaults: &[Shortcut::key(Key::A).with(ModifierKey::Alt)],
+    repeats: false,
+    when: None,
+    hint: None,
+};
+
+/// Selects the nodes not selected, and deselects the others.
+pub(crate) static SELECT_INVERT: ActionDef = ActionDef {
+    id: "node-graph.select-invert",
+    label: n_!("Invert Selection"),
+    description: n_!(
+        "Selects the nodes that are not selected, and deselects those that are; in Object mode, \
+        the objects of those that hold one follow them."
+    ),
+    context: NODE_GRAPH,
+    defaults: &[Shortcut::key(Key::I).primary()],
+    repeats: false,
+    when: None,
+    hint: None,
+};
+
+/// What a selection of every node does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Choice {
+    /// Every node selected.
+    All,
+    /// None.
+    Nothing,
+    /// Those not selected, and not those selected.
+    Invert,
+}
+
+/// Selects every node of the graph, none, or those not selected, as one step.
+#[derive(Debug)]
+pub(crate) struct SelectNodes {
+    action: &'static ActionDef,
+    choice: Choice,
+}
+
+impl Operation for SelectNodes {
+    fn action(&self) -> &'static ActionDef {
+        self.action
+    }
+
+    /// Allocates nothing: the menus poll it every frame they show.
+    fn poll(&self, session: &Session) -> bool {
+        if session.owner().is_some() {
+            return false;
+        }
+        let graph = session.document().graph();
+        let selected = selected(session).count();
+        match self.choice {
+            Choice::All => graph.node_count() > selected,
+            Choice::Nothing => selected > 0,
+            Choice::Invert => graph.node_count() > 0,
+        }
+    }
+
+    fn run(&self, session: &mut Session) -> Outcome {
+        let document = session.document();
+        let graph = document.graph();
+        let before = session.selection();
+        let mut selection = before.clone();
+        // The ids of nodes gone, which a deletion elsewhere leaves.
+        for &gone in before
+            .nodes()
+            .iter()
+            .filter(|&&node| graph.node(node).is_none())
+        {
+            selection.deselect_node(gone);
+        }
+        // Objects follow their nodes where the Viewport selects objects.
+        let is_following = objects_of(session).is_some();
+        let mut followed = Vec::new();
+        for node in graph.nodes() {
+            let id = node.id();
+            let was = before.contains_node(id);
+            let is = match self.choice {
+                Choice::All => true,
+                Choice::Nothing => false,
+                Choice::Invert => !was,
+            };
+            if is == was {
+                continue;
+            }
+            if is {
+                selection.select_node(id);
+            } else {
+                selection.deselect_node(id);
+            }
+            if is_following && is_object(graph, id) {
+                if !is {
+                    selection.deselect(id);
+                } else if ops::selectable(document, id) {
+                    followed.push(id);
+                }
+            }
+        }
+        // The active object stays, as Select All keeps it.
+        selection.extend(followed);
+        if selection == *session.selection() {
+            return Outcome::Nothing;
+        }
+        match session.select(APPLICATION, selection) {
+            Ok(()) => Outcome::Done(None),
+            Err(_) => Outcome::Nothing,
+        }
+    }
+}
 
 /// Deletes the selected nodes.
 pub(crate) static DELETE: ActionDef = ActionDef {
@@ -231,4 +370,20 @@ fn without_gone(selection: &Selection, graph: &Graph) -> Option<Selection> {
 }
 
 /// The Node Graph's operations.
-pub(crate) static OPERATIONS: [&dyn Operation; 3] = [&Delete, &Mute, &ShowUnused];
+pub(crate) static OPERATIONS: [&dyn Operation; 6] = [
+    &SelectNodes {
+        action: &SELECT_ALL,
+        choice: Choice::All,
+    },
+    &SelectNodes {
+        action: &DESELECT_ALL,
+        choice: Choice::Nothing,
+    },
+    &SelectNodes {
+        action: &SELECT_INVERT,
+        choice: Choice::Invert,
+    },
+    &Delete,
+    &Mute,
+    &ShowUnused,
+];

@@ -245,6 +245,7 @@ fn escape_and_the_right_button_end_a_drag_with_nothing_changed() {
                 harness.button(MouseButton::Right, false);
             }
             assert!(harness.view.selecting.wiring().is_none());
+            assert!(!harness.view.context.is_open());
             harness.release();
             assert_eq!(harness.sources(c, VALUE), []);
             assert_eq!(harness.sources(merge, LAYERS).len(), 2);

@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -565,6 +565,21 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   (`component.node-box.header.background.color.muted`, `.text.color.muted`), and what it passes
   through drawn across it under its rows, from the input each output gives to that output,
   where both sockets show (`component.node-cable.color.muted`).
+- **Selecting every node:** A selects every node, Alt+A none, Ctrl+I those not selected, each
+  one undo step (operations of [`operations/node_graph.rs`](../../apps/koebi/src/operations/node_graph.rs)).
+  In Object mode the object of each node that changes follows it, added or removed as a
+  Shift+box does, the active object staying; only objects shown, unlocked and on a page are
+  selected (`ops::selectable`, a box filtering them alike). In Edit and Line Mark modes the
+  objects stay. The active node stays while it is selected.
+- **The context menu** ([`context.rs`](../../apps/koebi/src/editors/node_graph/context.rs)):
+  the right button opens, where the pointer is, the *Node* menu while nodes are selected
+  (*Select All*, *Deselect All*, *Invert Selection*, *Toggle Mute*, *Toggle Hidden Sockets*,
+  *Delete*, *Frame All*), the *Node Graph* menu while none is (*Select All*, *Frame All*, and
+  the bar's switch, *Show All Unused Sockets*, checked while on), and on a link beside the nodes
+  the *Link* menu (*Remove Link*, one undo step). What cannot run is dimmed; the operations run
+  as their keys would, with what the Info editor says. A link under a node opens the menu of the
+  nodes; the right button ending a move, a box or a link drag opens none, and Ctrl with the
+  right button cuts links instead.
 
 ## Saved workspace and shortcuts
 

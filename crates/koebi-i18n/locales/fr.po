@@ -111,6 +111,7 @@ msgstr "Vue"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/node_graph/context.rs
 #: apps/koebi/src/editors/node_graph/mod.rs
 msgid "Node Graph"
 msgstr "Graphe de nœuds"
@@ -856,6 +857,30 @@ msgstr "Contour"
 msgid "Strokes & Fills"
 msgstr "Contours et remplissages"
 
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Show All Unused Sockets"
+msgstr "Afficher tous les connecteurs inutilisés"
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Context Menu"
+msgstr "Menu contextuel"
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid ""
+"Opens the menu of what lies under the pointer: the selected "
+"nodes, a link or the canvas."
+msgstr ""
+"Ouvre le menu de ce qui se trouve sous le pointeur : les nœuds "
+"sélectionnés, un lien ou le canevas."
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Node"
+msgstr "Nœud"
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Link"
+msgstr "Lien"
+
 #: apps/koebi/src/editors/node_graph/cutting.rs
 msgid "Cut Links"
 msgstr "Couper les liens"
@@ -916,7 +941,7 @@ msgstr "Ce lien ferme une boucle : l’entrée garde sa propre valeur."
 
 #: apps/koebi/src/editors/node_graph/mod.rs
 #: apps/koebi/src/editors/timeline.rs
-msgid "Frame all"
+msgid "Frame All"
 msgstr "Tout cadrer"
 
 #: apps/koebi/src/editors/node_graph/mod.rs
@@ -1000,8 +1025,8 @@ msgid "Moves the view down."
 msgstr "Déplace la vue vers le bas."
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle every node's unused sockets"
-msgstr "Basculer les connecteurs inutilisés de tous les nœuds"
+msgid "Toggle All Unused Sockets"
+msgstr "Basculer tous les connecteurs inutilisés"
 
 #: apps/koebi/src/editors/node_graph/mod.rs
 msgid ""
@@ -1011,10 +1036,6 @@ msgstr ""
 "Affiche dans cet éditeur les connecteurs de tous les nœuds qu’aucun "
 "lien n’utilise et qu’aucun champ ne montre, ou les masque à "
 "nouveau, sans modifier le document."
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Show every node's unused sockets"
-msgstr "Afficher les connecteurs inutilisés de tous les nœuds"
 
 #: apps/koebi/src/editors/node_graph/moving.rs
 #: apps/koebi/src/editors/placement.rs
@@ -4427,6 +4448,7 @@ msgid "Edit Mode Elements"
 msgstr "Éléments du mode Édition"
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Select All"
 msgstr "Tout sélectionner"
@@ -4436,6 +4458,7 @@ msgid "Selects every point shown of the paths edited."
 msgstr "Sélectionne tous les points affichés des chemins édités."
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Deselect All"
 msgstr "Tout désélectionner"
@@ -4445,6 +4468,7 @@ msgid "Deselects every point and handle."
 msgstr "Désélectionne tous les points et toutes les poignées."
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Invert Selection"
 msgstr "Inverser la sélection"
@@ -4785,6 +4809,32 @@ msgstr "Annulé : {step}."
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
 msgstr "Rétabli : {step}."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Selects every node; in Object mode, the objects of those that "
+"hold one too. The active node stays."
+msgstr ""
+"Sélectionne tous les nœuds ; en mode Objet, les objets de ceux "
+"qui en portent un aussi. Le nœud actif le reste."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deselects every node; in Object mode, the objects of those that "
+"hold one too."
+msgstr ""
+"Désélectionne tous les nœuds ; en mode Objet, les objets de "
+"ceux qui en portent un aussi."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Selects the nodes that are not selected, and deselects those "
+"that are; in Object mode, the objects of those that hold one "
+"follow them."
+msgstr ""
+"Sélectionne les nœuds qui ne le sont pas et désélectionne les "
+"autres ; en mode Objet, les objets de ceux qui en portent un "
+"les suivent."
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""

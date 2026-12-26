@@ -254,8 +254,13 @@ impl EditorHost for Host<'_> {
                     editor,
                     session: content.document.session_mut(),
                     generation,
+                    window: self.window,
                 };
-                node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, shown);
+                if let Some(operation) =
+                    node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, shown)
+                {
+                    self.operation = Some(operation);
+                }
             }
             EditorKind::Timeline => timeline::show(
                 ui,

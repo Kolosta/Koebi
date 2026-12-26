@@ -103,6 +103,7 @@ msgstr ""
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/node_graph/context.rs
 #: apps/koebi/src/editors/node_graph/mod.rs
 msgid "Node Graph"
 msgstr ""
@@ -844,6 +845,28 @@ msgstr ""
 msgid "Strokes & Fills"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Show All Unused Sockets"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Context Menu"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid ""
+"Opens the menu of what lies under the pointer: the selected "
+"nodes, a link or the canvas."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Node"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/context.rs
+msgid "Link"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/cutting.rs
 msgid "Cut Links"
 msgstr ""
@@ -896,7 +919,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
 #: apps/koebi/src/editors/timeline.rs
-msgid "Frame all"
+msgid "Frame All"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
@@ -976,17 +999,13 @@ msgid "Moves the view down."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle every node's unused sockets"
+msgid "Toggle All Unused Sockets"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/mod.rs
 msgid ""
 "Shows every node's sockets no link uses and no field shows in "
 "this editor, or hides them again, without changing the document."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Show every node's unused sockets"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/moving.rs
@@ -4295,6 +4314,7 @@ msgid "Edit Mode Elements"
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Select All"
 msgstr ""
@@ -4304,6 +4324,7 @@ msgid "Selects every point shown of the paths edited."
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Deselect All"
 msgstr ""
@@ -4313,6 +4334,7 @@ msgid "Deselects every point and handle."
 msgstr ""
 
 #: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/node_graph.rs
 #: apps/koebi/src/operations/object.rs
 msgid "Invert Selection"
 msgstr ""
@@ -4600,6 +4622,25 @@ msgstr ""
 
 #: apps/koebi/src/operations/mod.rs
 msgid "Redone: {step}."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Selects every node; in Object mode, the objects of those that "
+"hold one too. The active node stays."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deselects every node; in Object mode, the objects of those that "
+"hold one too."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Selects the nodes that are not selected, and deselects those "
+"that are; in Object mode, the objects of those that hold one "
+"follow them."
 msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
