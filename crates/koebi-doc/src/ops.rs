@@ -2654,74 +2654,88 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         return Err(OpError::WrongKind(object));
     }
     transaction(doc, "Delete", |doc| {
-        // Children keep their place in the world.
-        for child in transforms::children(doc.graph(), object) {
-            clear_parent(doc, child, ClearParent::KeepTransform)?;
-        }
-        // What it holds goes with it: a group's members, what an object clips, its masks, each
-        // still held by it when its turn comes. They lie two links up its inputs (issue #422);
-        // one that a member's deletion leaves held by it goes as well.
-        for member in masks::two_up(doc.graph(), object) {
-            if transforms::holder(doc.graph(), member) == Some(object) {
-                delete(doc, member)?;
-            }
-        }
-        // The object, and every node whose outputs only feed what goes: its own upstream,
-        // found up the links into what goes. A node feeding two that go is met again when the
-        // second goes. Objects stay, but those kept aside in no page to feed others.
-        let graph = doc.graph();
-        let mut doomed = std::collections::BTreeSet::from([object]);
-        // Masking, its coverages go too; a clip stack it leaves empty goes after it.
-        let layer = placement(graph, object).map(|sockets| SocketRef::new(object, sockets.layer));
-        let coverages = layer.into_iter().flat_map(|layer| graph.links_from(layer));
-        doomed.extend(
-            coverages
-                .map(|link| link.to.node)
-                .filter(|&node| transforms::masked(graph, node).is_some()),
-        );
-        let left = transforms::stack_of(graph, object);
-        let mut next = vec![object];
-        while let Some(node) = next.pop() {
-            let sources = graph.links_of(node).filter(|link| link.to.node == node);
-            for source in sources.map(|link| link.from.node) {
-                let feeds_what_goes = || {
-                    let consumers = graph
-                        .links_of(source)
-                        .filter(|link| link.from.node == source);
-                    consumers
-                        .map(|link| link.to.node)
-                        .all(|to| doomed.contains(&to))
-                };
-                let kept = || transforms::page_of(graph, source).is_none();
-                if !doomed.contains(&source)
-                    && (placement(graph, source).is_none() || kept())
-                    && feeds_what_goes()
-                {
-                    doomed.insert(source);
-                    next.push(source);
-                }
-            }
-        }
-        // Their collections forget the objects that go.
-        let mut forgotten: std::collections::BTreeMap<CollectionId, Vec<NodeId>> =
-            std::collections::BTreeMap::new();
-        for &node in &doomed {
-            for collection in doc.collections().of(node) {
-                forgotten.entry(collection.id).or_default().push(node);
-            }
-        }
-        for (collection, nodes) in forgotten {
-            edit_collection(doc, collection, |c| {
-                for node in &nodes {
-                    c.members.remove(node);
-                }
-            })?;
-        }
-        for node in doomed {
-            doc.apply(Edit::RemoveNode(node))?;
-        }
-        masks::drop_emptied(doc, left)
+        delete_within(doc, object, &mut Vec::new())
     })
+}
+
+/// Deletes `object` as [`delete`] says, within its transaction. `going` holds the objects whose
+/// deletion is under way around it, which it never deletes again: objects that hold one another,
+/// as links closing a cycle may make them (an object linked into its own clip stack, ADR 0028),
+/// go once each (issue #424).
+fn delete_within(
+    doc: &mut Document,
+    object: NodeId,
+    going: &mut Vec<NodeId>,
+) -> Result<(), OpError> {
+    going.push(object);
+    // Children keep their place in the world.
+    for child in transforms::children(doc.graph(), object) {
+        clear_parent(doc, child, ClearParent::KeepTransform)?;
+    }
+    // What it holds goes with it: a group's members, what an object clips, its masks, each
+    // still held by it when its turn comes. They lie two links up its inputs (issue #422);
+    // one that a member's deletion leaves held by it goes as well.
+    for member in masks::two_up(doc.graph(), object) {
+        if !going.contains(&member) && transforms::holder(doc.graph(), member) == Some(object) {
+            delete_within(doc, member, going)?;
+        }
+    }
+    // The object, and every node whose outputs only feed what goes: its own upstream,
+    // found up the links into what goes. A node feeding two that go is met again when the
+    // second goes. Objects stay, but those kept aside in no page to feed others.
+    let graph = doc.graph();
+    let mut doomed = std::collections::BTreeSet::from([object]);
+    // Masking, its coverages go too; a clip stack it leaves empty goes after it.
+    let layer = placement(graph, object).map(|sockets| SocketRef::new(object, sockets.layer));
+    let coverages = layer.into_iter().flat_map(|layer| graph.links_from(layer));
+    doomed.extend(
+        coverages
+            .map(|link| link.to.node)
+            .filter(|&node| transforms::masked(graph, node).is_some()),
+    );
+    let left = transforms::stack_of(graph, object);
+    let mut next = vec![object];
+    while let Some(node) = next.pop() {
+        let sources = graph.links_of(node).filter(|link| link.to.node == node);
+        for source in sources.map(|link| link.from.node) {
+            let feeds_what_goes = || {
+                let consumers = graph
+                    .links_of(source)
+                    .filter(|link| link.from.node == source);
+                consumers
+                    .map(|link| link.to.node)
+                    .all(|to| doomed.contains(&to))
+            };
+            let kept = || transforms::page_of(graph, source).is_none();
+            if !doomed.contains(&source)
+                && (placement(graph, source).is_none() || kept())
+                && feeds_what_goes()
+            {
+                doomed.insert(source);
+                next.push(source);
+            }
+        }
+    }
+    // Their collections forget the objects that go.
+    let mut forgotten: std::collections::BTreeMap<CollectionId, Vec<NodeId>> =
+        std::collections::BTreeMap::new();
+    for &node in &doomed {
+        for collection in doc.collections().of(node) {
+            forgotten.entry(collection.id).or_default().push(node);
+        }
+    }
+    for (collection, nodes) in forgotten {
+        edit_collection(doc, collection, |c| {
+            for node in &nodes {
+                c.members.remove(node);
+            }
+        })?;
+    }
+    for node in doomed {
+        doc.apply(Edit::RemoveNode(node))?;
+    }
+    going.pop();
+    masks::drop_emptied(doc, left)
 }
 
 /// Applies `change` to a copy of collection `id`, as one edit.
