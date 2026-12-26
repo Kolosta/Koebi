@@ -351,6 +351,54 @@ fn what_an_object_holds_is_every_object_held_by_it_and_no_other() {
     assert!(!objects.iter().any(|&node| exists(&doc, node)));
 }
 
+/// Links the layer of `object` into the clip stack of `holder`, as a Node Graph does: a link
+/// that closes a cycle is kept (ADR 0028).
+fn into_clip_stack(doc: &mut Document, object: NodeId, holder: NodeId) {
+    let stack = ops::clip_stack(doc, holder).expect("a clip stack");
+    let layer = SocketRef::new(object, path_object::LAYER.index());
+    doc.link(layer, SocketRef::new(stack, merge::LAYERS.index()))
+        .expect("linked");
+}
+
+#[test]
+fn deleting_objects_that_hold_one_another_ends() {
+    // Issue #424. One object holding itself: linked into its own clip stack.
+    let sides = [(0.0, 0.0, 10.0), (0.0, 0.0, 4.0), (8.0, 0.0, 2.0)];
+    let (mut doc, _, objects) = document(&sides);
+    let [a, b, c] = objects[..] else {
+        unreachable!()
+    };
+    ops::clip_inside(&mut doc, &[b], a).expect("clipped");
+    into_clip_stack(&mut doc, a, a);
+    assert_eq!(transforms::holder(doc.graph(), a), Some(a));
+    let before = content(&doc);
+    ops::delete(&mut doc, a).expect("deleted");
+    assert!(doc.graph().node(a).is_none() && doc.graph().node(b).is_none());
+    assert!(doc.graph().node(c).is_some());
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Two objects holding each other: a clips b, and a lies in b's clip stack too.
+    let (mut doc, _, objects) = document(&sides);
+    let [a, b, c] = objects[..] else {
+        unreachable!()
+    };
+    ops::clip_inside(&mut doc, &[b], a).expect("clipped");
+    ops::clip_inside(&mut doc, &[c], b).expect("clipped");
+    into_clip_stack(&mut doc, a, b);
+    let graph = doc.graph();
+    assert_eq!(transforms::holder(graph, b), Some(a));
+    assert_eq!(transforms::holder(graph, a), Some(b));
+    let before = content(&doc);
+    ops::delete(&mut doc, a).expect("deleted");
+    assert!(
+        [a, b, c]
+            .iter()
+            .all(|&object| doc.graph().node(object).is_none())
+    );
+    assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+}
+
 #[test]
 fn an_object_never_clips_or_masks_what_holds_it() {
     let (mut doc, _, objects) = document(&[(0.0, 0.0, 10.0), (0.0, 0.0, 4.0)]);
