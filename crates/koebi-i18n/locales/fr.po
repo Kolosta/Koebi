@@ -857,6 +857,71 @@ msgstr "Contour"
 msgid "Strokes & Fills"
 msgstr "Contours et remplissages"
 
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Add"
+msgstr "Ajouter"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgid ""
+"Opens the Add menu where the pointer is: every kind of node, "
+"by section, or found by its name."
+msgstr ""
+"Ouvre le menu Ajouter sous le pointeur : chaque type de nœud, "
+"par section, ou trouvé par son nom."
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Objects"
+msgstr "Objets"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr "Géométrie"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Modifiers"
+msgstr "Modificateurs"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Instancing"
+msgstr "Instanciation"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr "Peintures"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Composition"
+msgstr "Composition"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Values"
+msgstr "Valeurs"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Inspection"
+msgstr "Inspection"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/properties/picker.rs
+#: apps/koebi/src/gallery/fields.rs
+msgid "Search"
+msgstr "Rechercher"
+
 #: apps/koebi/src/editors/node_graph/context.rs
 msgid "Show All Unused Sockets"
 msgstr "Afficher tous les connecteurs inutilisés"
@@ -1056,6 +1121,10 @@ msgstr ""
 #: apps/koebi/src/editors/node_graph/moving.rs
 msgid "Move Nodes"
 msgstr "Déplacer les nœuds"
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid "Add Node"
+msgstr "Ajouter un nœud"
 
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/editors/outliner/menu/act.rs
@@ -1323,11 +1392,6 @@ msgstr "Échelle"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
-msgid "Geometry"
-msgstr "Géométrie"
-
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
 msgid "Corner radius"
 msgstr "Rayon des coins"
 
@@ -1380,11 +1444,6 @@ msgstr "Contenu"
 msgctxt "node"
 msgid "Clip"
 msgstr "Découpe"
-
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Paints"
-msgstr "Peintures"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -1788,12 +1847,6 @@ msgstr "Pages"
 #: apps/koebi/src/editors/outliner/mode.rs
 msgid "Collections"
 msgstr "Collections"
-
-#: apps/koebi/src/editors/outliner/bar.rs
-#: apps/koebi/src/editors/properties/picker.rs
-#: apps/koebi/src/gallery/fields.rs
-msgid "Search"
-msgstr "Rechercher"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 msgid "Display Mode"
@@ -2837,13 +2890,6 @@ msgstr "Rétrécit les images, autour de l'image courante."
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
 msgstr "Zoome pour afficher toutes les images de la scène."
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Add"
-msgstr "Ajouter"
 
 #: apps/koebi/src/editors/viewport/add.rs
 msgid ""
@@ -8019,9 +8065,6 @@ msgstr "Division horizontale"
 
 #~ msgid "Drawing"
 #~ msgstr "Dessin"
-
-#~ msgid "Geometry"
-#~ msgstr "Géométrie"
 
 #~ msgid "Corner radius"
 #~ msgstr "Rayon des coins"

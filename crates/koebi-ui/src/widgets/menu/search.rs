@@ -5,8 +5,10 @@
 //! - **Typing** filters the items the caller gives, from the next frame on: the first item that
 //!   can be chosen takes the highlight, the list scrolls back to its top, and submenus close.
 //!   The root keeps the size it opened with, so that it does not jump while it shrinks.
-//! - **Keys**: Up and Down move the highlight while the text edits, Enter chooses the
-//!   highlighted item, Escape closes the menu. Space types a space: it chooses nothing.
+//! - **Keys**: Up and Down move the highlight of the innermost menu open while the text edits;
+//!   Enter chooses the highlighted item, or opens the submenu it leads to; Escape closes that
+//!   submenu, or the menu from its root. Left and Right move the caret, and Space types a
+//!   space: they choose nothing.
 //! - **Closing**: as other menus, but the pointer wandering away while the text edits closes
 //!   nothing; a press outside the menu or Escape does.
 //! - **Nothing found**: the root shows a dimmed row saying so.
@@ -133,9 +135,9 @@ impl MenuState {
 /// What the search field did in a frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Typed {
-    /// Enter: the highlighted item is chosen.
+    /// Enter: the highlighted item is chosen, or the submenu it leads to opens.
     pub(super) entered: bool,
-    /// Escape: the menu closes.
+    /// Escape: the innermost submenu closes, or the menu from its root.
     pub(super) cancelled: bool,
 }
 

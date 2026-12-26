@@ -21,7 +21,8 @@
 //!   closes the innermost menu). The pointer takes the highlight back only when it moves.
 //! - **Long menus** scroll with the wheel and follow the keyboard's highlight.
 //! - **Searching** ([`Ui::search_menu`], [`search`]): a text field heads the root menu, typed
-//!   into at once, and the caller lists the items its text finds ([`MenuState::finds`]).
+//!   into at once, and the caller lists the items its text finds ([`MenuState::finds`]). The
+//!   arrows left and right move the field's caret: Enter opens a submenu.
 //! - **Custom content**: [`Ui::popup`] opens and closes like a menu and draws what the caller
 //!   gives it ([`popup`]).
 
@@ -224,8 +225,10 @@ impl Ui<'_> {
     /// Shows the menu of `state` as [`Ui::menu`] does, a search field showing `placeholder`
     /// heading its root: list in `items` only what [`MenuState::finds`]. The field edits from
     /// the first frame, the item marked selected (or the first) highlighted; Up and Down move
-    /// the highlight, Enter chooses it, Escape closes the menu, and the pointer moving away
-    /// closes nothing.
+    /// the highlight of the innermost menu open, Enter chooses it or opens the submenu it
+    /// leads to, Escape closes that submenu or the menu from its root, and the pointer moving
+    /// away closes nothing. A choice made while the text finds a list of its own is not the
+    /// one a menu opened at the pointer opens over next.
     pub fn search_menu(
         &mut self,
         id: WidgetId,
@@ -398,14 +401,31 @@ impl Ui<'_> {
             return None;
         }
         if typed.cancelled {
-            state.close();
+            // A submenu Enter opened closes alone, typing going on; the root closes the menu.
+            if state.depth > 1 {
+                state.close_below(state.depth - 2);
+                self.search_again(id);
+            } else {
+                state.close();
+            }
             return None;
         }
         if typed.entered && chosen.is_none() {
-            let highlighted = state.levels[0].highlighted;
-            match highlighted.and_then(|index| Some((index, items.get(index)?))) {
-                Some((index, MenuItem::Action(action))) if action.enabled && state.depth == 1 => {
-                    chosen = Some(state.choice(0, index));
+            // The innermost menu's highlight: a choice, or a submenu Enter opens, its first
+            // item highlighted, typing going on.
+            let deepest = state.depth - 1;
+            let level_items = state.items_at(items, deepest).unwrap_or_default();
+            let highlighted = state.levels[deepest].highlighted;
+            match highlighted.and_then(|index| Some((index, level_items.get(index)?))) {
+                Some((index, MenuItem::Action(action))) if action.enabled => {
+                    chosen = Some(state.choice(deepest, index));
+                }
+                Some((index, item)) if item.opens(deepest).is_some() => {
+                    let submenu = item.opens(deepest).unwrap_or_default();
+                    if state.open_submenu(deepest, index) {
+                        state.step(submenu, deepest + 1, true);
+                    }
+                    self.search_again(id);
                 }
                 _ => self.search_again(id),
             }

@@ -25,8 +25,12 @@
 //!   other side to link them; from a linked input's end, it moves that link to another input,
 //!   or removes it dropped on nothing. Each drop is one undo step. Ctrl with the right button
 //!   dragged draws a line that cuts the links it crosses ([`cutting`]).
+//! - **Adding** ([`adding`]): Shift+A opens the Add menu where the pointer is, every kind of
+//!   node by section or found by its name; the node chosen follows the pointer until a click
+//!   puts it down, one undo step.
 //! - **The context menu** ([`context`]): the right button opens the Node menu while nodes are
-//!   selected, the Node Graph menu while none is, and the Link menu on a link.
+//!   selected, the Node Graph menu while none is (the Add menu's sections among its items),
+//!   and the Link menu on a link.
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
@@ -58,6 +62,7 @@ use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange};
 use node::Shapes;
 use style::Style;
 
+mod adding;
 mod context;
 mod cutting;
 mod fields;
@@ -237,6 +242,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &select::DRAG,
         &select::DRAG_EXTEND,
         &moving::MOVE,
+        &adding::ADD,
         &cutting::CUT,
         &crate::operations::node_graph::DELETE,
         &crate::operations::node_graph::MUTE,
@@ -267,6 +273,8 @@ const LINKS: u64 = 2;
 const UNUSED_BUTTON: u64 = 3;
 /// Under an editor's id: its context menu.
 const CONTEXT: u64 = 4;
+/// Under an editor's id: its Add menu.
+const ADDING: u64 = 5;
 
 /// The owner of the gestures and selections a Node Graph makes: they wait while another
 /// editor's gesture is in progress.
@@ -304,6 +312,8 @@ pub(crate) struct View {
     cutting: cutting::Cutting,
     /// Its context menu.
     context: context::ContextMenu,
+    /// Its Add menu.
+    adding: adding::AddMenu,
     /// Why the invalid link the pointer rests on is invalid.
     tip: Option<Tip>,
 }
@@ -333,6 +343,7 @@ impl Default for View {
             selecting: select::Selecting::default(),
             cutting: cutting::Cutting::default(),
             context: context::ContextMenu::default(),
+            adding: adding::AddMenu::default(),
             tip: None,
         }
     }
@@ -378,6 +389,7 @@ pub(crate) fn show(
         view.cutting.stop();
         view.fields.stop();
         view.context.stop();
+        view.adding.stop();
         view.tip = None;
     }
     view.shapes.update(
@@ -444,7 +456,19 @@ pub(crate) fn show(
         ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, session));
         view.fields.apply(session, fields);
         context::open(ui, view, rect, &style);
-        chosen = context::show(ui, id.with(CONTEXT), (view, rect), (session, window));
+        chosen = context::show(
+            ui,
+            id.with(CONTEXT),
+            (view, rect, &style),
+            (session, owner, window),
+        );
+        adding::open(ui, view, rect);
+        adding::show(
+            ui,
+            id.with(ADDING),
+            (view, rect, &style),
+            (session, owner, window),
+        );
         // The pointer, locked during a pan or wrapped during a move, is the glyph where their
         // cursor is drawn.
         if let Some(cursor) = view.navigation.grip().or(view.selecting.move_cursor()) {

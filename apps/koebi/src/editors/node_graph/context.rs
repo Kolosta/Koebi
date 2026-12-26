@@ -5,8 +5,9 @@
 //!   Link*.
 //! - **Some node selected:** the *Node* menu: *Select All*, *Deselect All*, *Invert Selection*,
 //!   *Toggle Mute*, *Toggle Hidden Sockets*, *Delete*, *Frame All*.
-//! - **No node selected:** the *Node Graph* menu: *Select All*, *Frame All*, and the bar's
-//!   switch, *Show All Unused Sockets*, checked while it shows them.
+//! - **No node selected:** the *Node Graph* menu: *Add* ▸, the Add menu's sections
+//!   ([`super::adding`]), *Select All*, *Frame All*, and the bar's switch, *Show All Unused
+//!   Sockets*, checked while it shows them.
 //!
 //! The menu opens through its action ([`CONTEXT_MENU`]), so that the keymap tells it from Cut
 //! Links, Ctrl and the right button dragged ([`super::cutting`]), whatever they are bound to.
@@ -16,12 +17,13 @@
 
 use koebi_core::input::MouseButton;
 use koebi_core::{Rect, Vec2};
-use koebi_doc::session::RunError;
+use koebi_doc::session::{Owner, RunError};
 use koebi_doc::{LinkId, Session, ops};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ButtonTrigger, Shortcut};
 use koebi_ui::{MenuItem, MenuState, Ui, WidgetId};
 
+use super::adding::{self, ADD_ENTRY};
 use super::linking::REMOVE_LINK;
 use super::select::to_graph;
 use super::style::Style;
@@ -63,6 +65,8 @@ enum Entry {
     FrameAll,
     /// The bar's switch showing every node's unused sockets.
     ShowAll,
+    /// The Add menu's sections.
+    Add,
 }
 
 /// The Node menu: some node selected.
@@ -81,8 +85,10 @@ static NODE: [Entry; 11] = [
 ];
 
 /// The Node Graph menu: no node selected.
-static GRAPH: [Entry; 5] = [
+static GRAPH: [Entry; 7] = [
     Entry::Title(n_!("Node Graph")),
+    Entry::Add,
+    Entry::Separator,
     Entry::Operation(&SELECT_ALL),
     Entry::Separator,
     Entry::FrameAll,
@@ -182,12 +188,13 @@ fn link_at(view: &View, rect: Rect, point: Vec2, style: &Style) -> Option<LinkId
 }
 
 /// Shows the menu of `view` while it is open, kept inside `window`, and carries out its choice
-/// for the graph in `rect`. Returns the operation chosen, which runs as its key's would.
+/// for the graph in `rect`, a node added as `owner`'s gesture. Returns the operation chosen,
+/// which runs as its key's would.
 pub(super) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
-    (view, rect): (&mut View, Rect),
-    (session, window): (&mut Session, Rect),
+    (view, rect, style): (&mut View, Rect, &Style),
+    (session, owner, window): (&mut Session, Owner, Rect),
 ) -> Option<&'static str> {
     if !view.context.menu.is_open() {
         return None;
@@ -196,6 +203,11 @@ pub(super) fn show(
     let is_free = session.owner().is_none();
     let link = view.context.link;
     let is_linked = link.is_some_and(|link| session.document().graph().link_of(link).is_some());
+    // The Add menu's sections, for the menu that holds them.
+    let listed = adding::listed();
+    let kinds = entries.contains(&Entry::Add).then(|| listed.items(is_free));
+    let sections = kinds.as_ref().map(|kinds| listed.sections(kinds));
+    let sections = sections.as_ref().map_or(&[][..], |sections| &sections[..]);
     let mut items = [MenuItem::Separator; MOST];
     for (item, entry) in items.iter_mut().zip(entries) {
         *item = match *entry {
@@ -209,11 +221,13 @@ pub(super) fn show(
                 MenuItem::action(tr(FRAME_ALL.label)).enabled(view.shapes.bounds().is_some())
             }
             Entry::ShowAll => MenuItem::action(tr(SHOW_ALL)).checked(view.is_showing_unused),
+            Entry::Add => MenuItem::submenu(tr(ADD_ENTRY), sections),
         };
     }
     let menu = &mut view.context.menu;
     let choice = ui.menu(id, menu, &items[..entries.len()], window)?;
-    match entries.get(choice.index()).copied()? {
+    let (&entry, path) = choice.path().split_first()?;
+    match entries.get(entry).copied()? {
         Entry::Operation(action) => return Some(action.id),
         Entry::RemoveLink => {
             let removed = link.map(|link| {
@@ -234,6 +248,11 @@ pub(super) fn show(
             }
         }
         Entry::ShowAll => view.is_showing_unused = !view.is_showing_unused,
+        Entry::Add => {
+            if let Some(kind) = listed.at(path) {
+                adding::add(ui, (view, rect, style), (session, owner), kind);
+            }
+        }
         Entry::Title(_) | Entry::Separator => {}
     }
     // The graph, drawn before the menu, shows the change on the next frame.

@@ -845,6 +845,69 @@ msgstr ""
 msgid "Strokes & Fills"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Add"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgid ""
+"Opens the Add menu where the pointer is: every kind of node, "
+"by section, or found by its name."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Objects"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Modifiers"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Instancing"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Composition"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Values"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Inspection"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/properties/picker.rs
+#: apps/koebi/src/gallery/fields.rs
+msgid "Search"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/context.rs
 msgid "Show All Unused Sockets"
 msgstr ""
@@ -1024,6 +1087,10 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/moving.rs
 msgid "Move Nodes"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid "Add Node"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/select.rs
@@ -1285,11 +1352,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
-msgid "Geometry"
-msgstr ""
-
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
 msgid "Corner radius"
 msgstr ""
 
@@ -1341,11 +1403,6 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Clip"
-msgstr ""
-
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Paints"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -1749,12 +1806,6 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/bar.rs
 #: apps/koebi/src/editors/outliner/mode.rs
 msgid "Collections"
-msgstr ""
-
-#: apps/koebi/src/editors/outliner/bar.rs
-#: apps/koebi/src/editors/properties/picker.rs
-#: apps/koebi/src/gallery/fields.rs
-msgid "Search"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
@@ -2778,13 +2829,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Add"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/add.rs

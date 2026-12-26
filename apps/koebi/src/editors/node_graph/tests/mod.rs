@@ -6,8 +6,8 @@
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
 //! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
 //! deleting ([`deleting`]), muting ([`muting`]) them and showing their unused sockets
-//! ([`sockets`]), cutting their links ([`cutting`]) and the context menu ([`menus`]), through
-//! the application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of
+//! ([`sockets`]), cutting their links ([`cutting`]), the context menu ([`menus`]) and adding
+//! nodes ([`adding`]), through the application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of
 //! the performance baseline ([`large`]).
 
 use std::time::Duration;
@@ -31,6 +31,7 @@ use crate::actions;
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
+mod adding;
 mod cutting;
 mod deleting;
 mod detail;
@@ -63,6 +64,8 @@ struct Harness {
     rect: Rect,
     /// Where its bar lies, if it shows one; the graph below it.
     bar: Option<Rect>,
+    /// Where the graph lies when it fills only part of the window, whose menus go past it.
+    graph: Option<Rect>,
     scene: Scene,
     previews: Previews,
     /// The application's keymap and the contexts under the pointer, for what goes through it
@@ -99,6 +102,7 @@ impl Harness {
             input,
             rect: Rect::from_origin_size(Vec2::ZERO, size),
             bar: None,
+            graph: None,
             scene: Scene::new(),
             previews: Previews::default(),
             keymap: Keymap::new(&actions::GROUPS).expect("the default shortcuts do not conflict"),
@@ -143,8 +147,12 @@ impl Harness {
         self.input.end_frame();
     }
 
-    /// Where the graph lies: below the bar, if it shows one.
+    /// Where the graph lies: the part of the window set apart for it, or below the bar if it
+    /// shows one.
     fn graph_rect(&self) -> Rect {
+        if let Some(graph) = self.graph {
+            return graph;
+        }
         self.bar.map_or(self.rect, |bar| {
             Rect::from_min_max(Vec2::new(self.rect.min.x, bar.max.y), self.rect.max)
         })

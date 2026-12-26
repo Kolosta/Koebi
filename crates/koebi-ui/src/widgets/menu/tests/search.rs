@@ -281,6 +281,103 @@ fn the_keymap_gives_the_arrows_to_the_menu_and_the_other_keys_to_the_field() {
 }
 
 #[test]
+fn enter_opens_a_submenu_of_a_search_menu_and_chooses_in_it() {
+    let mut harness = Harness::new();
+    let mut keymap = Keymap::new(&[&MENU_ACTIONS, &TEXT_ACTIONS]).unwrap();
+    let shapes = [MenuItem::action("Circle"), MenuItem::action("Rectangle")];
+    let items = [
+        MenuItem::submenu("Shapes", &shapes),
+        MenuItem::action("Star"),
+    ];
+    let frame = |harness: &mut Harness| {
+        let mut scene = Scene::new();
+        let chosen = {
+            let mut ui = Ui::new(
+                &mut scene,
+                &harness.styles,
+                &harness.input,
+                &mut harness.state,
+            );
+            ui.search_menu(MENU_ID, &mut harness.menu, &items, bounds(), "Search")
+        };
+        harness.input.end_frame();
+        chosen.map(|choice| choice.path().to_vec())
+    };
+    harness.menu.open_at(Vec2::new(10.0, 10.0));
+    frame(&mut harness);
+    frame(&mut harness);
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    // Right moves the field's caret: the submenu stays shut.
+    press(&mut harness, &mut keymap, Key::Right);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 1);
+    // Enter opens it, its first item highlighted, the field still editing.
+    press(&mut harness, &mut keymap, Key::Enter);
+    assert_eq!(frame(&mut harness), None);
+    assert_eq!(harness.menu.depth(), 2);
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    frame(&mut harness);
+    assert!(harness.state.is_editing_text());
+    // Down moves its highlight; Enter chooses there.
+    press(&mut harness, &mut keymap, Key::Down);
+    frame(&mut harness);
+    assert_eq!(harness.menu.highlighted(), Some(1));
+    // Escape closes the submenu alone, typing going on; again, the menu.
+    press(&mut harness, &mut keymap, Key::Escape);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 1);
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    frame(&mut harness);
+    assert!(harness.state.is_editing_text());
+    // Typing with a submenu open closes it: the root lists what the text finds.
+    press(&mut harness, &mut keymap, Key::Enter);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 2);
+    harness.input.typed("x");
+    frame(&mut harness);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 1);
+    assert_eq!(harness.menu.search(), "x");
+    // Enter chooses in an open submenu.
+    harness.menu.close();
+    harness.menu.open_at(Vec2::new(10.0, 10.0));
+    frame(&mut harness);
+    frame(&mut harness);
+    press(&mut harness, &mut keymap, Key::Enter);
+    frame(&mut harness);
+    frame(&mut harness);
+    press(&mut harness, &mut keymap, Key::Down);
+    frame(&mut harness);
+    assert_eq!(harness.menu.highlighted(), Some(1));
+    press(&mut harness, &mut keymap, Key::Enter);
+    assert_eq!(frame(&mut harness), Some(vec![0, 1]));
+    assert!(!harness.menu.is_open());
+    press(&mut harness, &mut keymap, Key::Escape);
+}
+
+#[test]
+fn a_choice_among_what_a_search_found_is_not_the_one_the_next_opening_lies_over() {
+    let mut harness = Harness::new();
+    harness.menu.open_at_pointer(Vec2::new(40.0, 40.0));
+    harness.search_frame();
+    harness.type_search("star");
+    // The fourth name, the first row of what "star" finds.
+    harness.input.trigger(&TEXT_CONFIRM);
+    assert_eq!(harness.search_frame().0, Some("Star"));
+    // Opened at the pointer again: over the first item, not the first row's index's.
+    harness.menu.open_at_pointer(Vec2::new(40.0, 40.0));
+    harness.search_frame();
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    assert_eq!(harness.menu.last_choice, None);
+    // A choice of the whole list is remembered.
+    harness.input.trigger(&MENU_NEXT);
+    harness.search_frame();
+    harness.input.trigger(&TEXT_CONFIRM);
+    assert_eq!(harness.search_frame().0, Some("Rectangle"));
+    assert_eq!(harness.menu.last_choice, Some(1));
+}
+
+#[test]
 fn a_searching_menu_showing_allocates_nothing() {
     let mut harness = Harness::new();
     harness.open_search();

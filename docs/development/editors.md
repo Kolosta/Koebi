@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -584,12 +584,31 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
 - **The context menu** ([`context.rs`](../../apps/koebi/src/editors/node_graph/context.rs)):
   the right button opens, where the pointer is, the *Node* menu while nodes are selected
   (*Select All*, *Deselect All*, *Invert Selection*, *Toggle Mute*, *Toggle Hidden Sockets*,
-  *Delete*, *Frame All*), the *Node Graph* menu while none is (*Select All*, *Frame All*, and
-  the bar's switch, *Show All Unused Sockets*, checked while on), and on a link beside the nodes
+  *Delete*, *Frame All*), the *Node Graph* menu while none is (*Add* ▸, the Add menu's sections,
+  *Select All*, *Frame All*, and the bar's switch, *Show All Unused Sockets*, checked while on),
+  and on a link beside the nodes
   the *Link* menu (*Remove Link*, one undo step). What cannot run is dimmed; the operations run
   as their keys would, with what the Info editor says. A link under a node opens the menu of the
   nodes; the right button ending a move, a box or a link drag opens none, and Ctrl with the
   right button cuts links instead.
+- **Adding nodes** ([`adding.rs`](../../apps/koebi/src/editors/node_graph/adding.rs), #421):
+  Shift+A opens the Add menu where the pointer is.
+  - **Sections:** every kind the application knows, each section a submenu: *Objects*,
+    *Geometry*, *Modifiers* (those of `ops::MODIFIERS` that change a geometry), *Instancing*,
+    *Paints*, *Composition*, *Values*, *Inspection*. The document's output and pages are left
+    out: a document has one output, and pages come from the page tools. Names are translated,
+    section titles in the `node` context of the node names.
+  - **Searching:** what is typed goes at once into the search field heading the menu, which
+    then lists the kinds whose name holds it, each under its section's title. Up and Down move
+    the highlight, Enter opens the section highlighted or adds the kind highlighted, and Escape
+    closes the section opened, or the menu (the arrows left and right move the field's caret).
+    The kinds are listed once, from the application's kinds alone.
+  - **Adding:** the node lands with the pointer on the middle of its header, as wide as the
+    narrowest node, then follows it as G moves nodes until a click or Enter puts it down. A
+    kind chosen in a menu past the editor's edges lands at the nearest point inside them.
+    Escape or the right button removes it again. The node is selected alone and active, its
+    object too in Object mode, in one undo step, *Add Node*. Another editor's gesture dims every
+    kind.
 
 ## Saved workspace and shortcuts
 

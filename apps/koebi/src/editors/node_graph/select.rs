@@ -173,6 +173,12 @@ impl Selecting {
         }
     }
 
+    /// Makes `moving`, a node being added ([`super::adding`]), the drag in progress.
+    pub(super) fn start_move(&mut self, moving: Move) {
+        self.press = None;
+        self.drag = Some(Drag::Move(moving));
+    }
+
     /// Ends what is in progress, everything back: another document shows.
     pub(super) fn stop(&mut self, session: &mut Session, owner: Owner) {
         self.press = None;

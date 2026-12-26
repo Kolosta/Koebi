@@ -138,7 +138,7 @@ const NAMES: &[&str] = &[
 
 /// The context of the names: a node's, apart from the same words elsewhere ("Merge", an
 /// action; "Scale", a verb).
-const NODE: &str = "node";
+pub(crate) const NODE: &str = "node";
 
 /// `name`, a node's or a socket's, translated; as it is when the table misses it.
 fn translated(name: &'static str) -> &'static str {
