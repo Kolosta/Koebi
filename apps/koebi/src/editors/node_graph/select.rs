@@ -314,13 +314,13 @@ fn dragged(
             view.shapes.crossing(crossed, &mut selecting.boxed);
             selecting.boxed_objects.clear();
             if let Some(graph) = objects_of(session) {
-                selecting.boxed_objects.extend(
-                    selecting
-                        .boxed
-                        .iter()
-                        .copied()
-                        .filter(|&node| is_object(graph, node)),
-                );
+                // As every selection of many objects: those shown, unlocked, on a page.
+                let document = session.document();
+                selecting
+                    .boxed_objects
+                    .extend((selecting.boxed.iter().copied()).filter(|&node| {
+                        is_object(graph, node) && koebi_doc::ops::selectable(document, node)
+                    }));
             }
             let mut selection = session.selection().clone();
             boxed_nodes(&mut selection, &selecting.boxed, is_extending);
@@ -394,12 +394,12 @@ fn boxed_nodes(selection: &mut Selection, crossed: &[NodeId], is_extending: bool
 /// The graph whose objects follow their nodes in `session`: in Object mode only, where the
 /// Viewport selects objects. In Edit and Line Mark modes, the objects edited, their points and
 /// their marks stay as they are.
-pub(super) fn objects_of(session: &Session) -> Option<&Graph> {
+pub(crate) fn objects_of(session: &Session) -> Option<&Graph> {
     (session.mode() == Mode::Object).then(|| session.document().graph())
 }
 
 /// Whether `node` of `graph` is an object's: a path, a group or an instance.
-fn is_object(graph: &Graph, node: NodeId) -> bool {
+pub(crate) fn is_object(graph: &Graph, node: NodeId) -> bool {
     graph.node(node).is_some_and(
         |node| matches!(node.kind(), KindRef::Static(kind) if kind.family == Family::Object),
     )

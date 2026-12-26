@@ -76,6 +76,18 @@ pub(super) fn push(
     is_near
 }
 
+/// Whether `point` lies within `reach` of `curve`, the curve taken as drawn at `scale`, in
+/// segments; all in graph units.
+pub(super) fn is_near(curve: &[Vec2; 4], point: Vec2, reach: f32, scale: f32) -> bool {
+    let segments = segments(curve, scale);
+    let at_k = |k: usize| {
+        #[allow(clippy::cast_precision_loss, reason = "a few segments")]
+        let t = k as f32 / segments as f32;
+        at(curve, t)
+    };
+    (0..segments).any(|k| distance(point, at_k(k), at_k(k + 1)) <= reach)
+}
+
 /// Whether `curve` crosses the line through the points of `path`, the curve taken as drawn at
 /// `scale`, in segments; all in graph units.
 pub(super) fn crosses(curve: &[Vec2; 4], path: &[Vec2], scale: f32) -> bool {
@@ -202,6 +214,28 @@ fn distance(point: Vec2, a: Vec2, b: Vec2) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_point_is_near_a_curve_within_its_reach_at_any_zoom() {
+        let curve = curve(Vec2::ZERO, Vec2::new(200.0, 0.0), 48.0);
+        for scale in [0.25, 1.0, 2.0] {
+            let reach = 6.0 / scale;
+            let (inside, outside) = (reach * 0.9, reach * 1.1);
+            assert!(
+                is_near(&curve, Vec2::new(100.0, inside), reach, scale),
+                "{scale}"
+            );
+            assert!(
+                !is_near(&curve, Vec2::new(100.0, outside), reach, scale),
+                "{scale}"
+            );
+            // Past its ends too: a link ends at its sockets.
+            assert!(
+                !is_near(&curve, Vec2::new(-outside, 0.0), reach, scale),
+                "{scale}"
+            );
+        }
+    }
 
     #[test]
     fn a_curve_leaves_right_enters_left_and_bends_more_when_short() {

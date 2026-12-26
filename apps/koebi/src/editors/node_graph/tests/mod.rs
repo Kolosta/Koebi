@@ -4,9 +4,10 @@
 //! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
-//! selecting ([`select`]), moving ([`moving`]), linking ([`linking`]), deleting ([`deleting`])
-//! and muting ([`muting`]) them, and cutting their links ([`cutting`]), through the
-//! application's keymap ([`routed`]).
+//! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
+//! deleting ([`deleting`]), muting ([`muting`]) them and showing their unused sockets
+//! ([`sockets`]), cutting their links ([`cutting`]) and the context menu ([`menus`]), through
+//! the application's keymap ([`routed`]).
 
 use std::time::Duration;
 
@@ -34,10 +35,12 @@ mod deleting;
 mod detail;
 mod edit;
 mod linking;
+mod menus;
 mod moving;
 mod muting;
 mod routed;
 mod select;
+mod select_all;
 mod sockets;
 
 const ID: WidgetId = WidgetId::new("node graph");
@@ -67,6 +70,8 @@ struct Harness {
     /// Where the pointer is, and the modifiers held, as the keymap was told.
     pointer: Vec2,
     modifiers: Modifiers,
+    /// The operation the context menu chose on the last frame.
+    chosen: Option<&'static str>,
 }
 
 impl Harness {
@@ -98,6 +103,7 @@ impl Harness {
             chain: Vec::new(),
             pointer: Vec2::ZERO,
             modifiers: Modifiers::NONE,
+            chosen: None,
         };
         harness.frame();
         harness
@@ -123,8 +129,9 @@ impl Harness {
                 editor: EditorId::from_saved(5),
                 session: &mut self.session,
                 generation: self.generation,
+                window: self.rect,
             };
-            show(&mut ui, ID, graph, &self.design, &mut self.view, shown);
+            self.chosen = show(&mut ui, ID, graph, &self.design, &mut self.view, shown);
             // As the window draws them: the bar after the editor.
             if let Some(bar) = self.bar {
                 let mut layout = BarLayout::new(bar, BAR.1);

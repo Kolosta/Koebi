@@ -89,6 +89,8 @@ fn g_moves_the_selection_until_a_click_escape_or_the_right_button_puts_it_back()
             harness.button(MouseButton::Right, false);
         }
         assert!(!harness.view.selecting.is_dragging());
+        // The right button ends the move, and opens no menu.
+        assert!(!harness.view.context.is_open());
         assert_eq!(harness.placed(number), None);
         assert_eq!(harness.steps().len(), steps);
         assert_eq!(harness.session.owner(), None);

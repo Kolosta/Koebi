@@ -17,13 +17,16 @@
 //!   node), the language, the fonts or the style change, and laid out again when their places
 //!   change too.
 //! - **Selecting and moving** ([`select`], [`moving`]): clicks, Shift+clicks and boxes select
-//!   nodes, an object's node its object too; a drag from a node or G moves the selected nodes,
-//!   one undo step. The selection is the session's: every Node Graph shows it, selected nodes
-//!   over the others, the active one on top.
+//!   nodes, an object's node its object too, and A, Alt+A and Ctrl+I every node, none or the
+//!   others (operations); a drag from a node or G moves the selected nodes, one undo step.
+//!   The selection is the session's: every Node Graph shows it, selected nodes over the
+//!   others, the active one on top.
 //! - **Linking** ([`linking`]): a drag from a socket draws a link, dropped on a socket of the
 //!   other side to link them; from a linked input's end, it moves that link to another input,
 //!   or removes it dropped on nothing. Each drop is one undo step. Ctrl with the right button
 //!   dragged draws a line that cuts the links it crosses ([`cutting`]).
+//! - **The context menu** ([`context`]): the right button opens the Node menu while nodes are
+//!   selected, the Node Graph menu while none is, and the Link menu on a link.
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
@@ -55,6 +58,7 @@ use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange};
 use node::Shapes;
 use style::Style;
 
+mod context;
 mod cutting;
 mod fields;
 mod keys;
@@ -69,6 +73,8 @@ mod style;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use select::{is_object, objects_of};
+
 /// The Node Graph: its keys apply where the pointer is over one.
 pub(crate) const NODE_GRAPH: Context = Context::new("node-graph");
 
@@ -80,7 +86,7 @@ const fn wheel(direction: WheelDirection) -> Shortcut {
 /// Frames every node.
 pub(crate) static FRAME_ALL: ActionDef = ActionDef {
     id: "node-graph.frame-all",
-    label: n_!("Frame all"),
+    label: n_!("Frame All"),
     description: n_!("Zooms and pans so that every node shows."),
     context: NODE_GRAPH,
     defaults: &[Shortcut::key(Key::Home)],
@@ -201,7 +207,7 @@ pub(crate) static PAN_DOWN: ActionDef = ActionDef {
 /// document.
 pub(crate) static TOGGLE_UNUSED: ActionDef = ActionDef {
     id: "node-graph.toggle-unused-sockets",
-    label: n_!("Toggle every node's unused sockets"),
+    label: n_!("Toggle All Unused Sockets"),
     description: n_!(
         "Shows every node's sockets no link uses and no field shows in this editor, or hides them \
         again, without changing the document."
@@ -235,6 +241,10 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &crate::operations::node_graph::DELETE,
         &crate::operations::node_graph::MUTE,
         &crate::operations::node_graph::SHOW_UNUSED,
+        &crate::operations::node_graph::SELECT_ALL,
+        &crate::operations::node_graph::DESELECT_ALL,
+        &crate::operations::node_graph::SELECT_INVERT,
+        &context::CONTEXT_MENU,
     ],
 };
 
@@ -255,6 +265,8 @@ const NODES: u64 = 1;
 const LINKS: u64 = 2;
 /// Under an editor's id: its bar's switch showing the unused sockets.
 const UNUSED_BUTTON: u64 = 3;
+/// Under an editor's id: its context menu.
+const CONTEXT: u64 = 4;
 
 /// The owner of the gestures and selections a Node Graph makes: they wait while another
 /// editor's gesture is in progress.
@@ -289,6 +301,8 @@ pub(crate) struct View {
     selecting: select::Selecting,
     /// What cutting links keeps between frames.
     cutting: cutting::Cutting,
+    /// Its context menu.
+    context: context::ContextMenu,
     /// Why the invalid link the pointer rests on is invalid.
     tip: Option<Tip>,
 }
@@ -317,6 +331,7 @@ impl Default for View {
             fields: fields::States::default(),
             selecting: select::Selecting::default(),
             cutting: cutting::Cutting::default(),
+            context: context::ContextMenu::default(),
             tip: None,
         }
     }
@@ -330,9 +345,12 @@ pub(crate) struct Shown<'a> {
     pub(crate) session: &'a mut Session,
     /// The open document's generation: another document is framed anew.
     pub(crate) generation: u64,
+    /// The window, which keeps the context menu inside it.
+    pub(crate) window: Rect,
 }
 
-/// Shows the Node Graph of `shown` in `rect`.
+/// Shows the Node Graph of `shown` in `rect`. Returns the operation its context menu chose,
+/// which runs as its key's would.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -340,11 +358,12 @@ pub(crate) fn show(
     design: &DesignSystem,
     view: &mut View,
     shown: Shown<'_>,
-) {
+) -> Option<&'static str> {
     let Shown {
         editor,
         session,
         generation,
+        window,
     } = shown;
     let owner = owner(editor);
     let style = Style::resolve(design);
@@ -357,6 +376,7 @@ pub(crate) fn show(
         view.selecting.stop(session, owner);
         view.cutting.stop();
         view.fields.stop();
+        view.context.stop();
         view.tip = None;
     }
     view.shapes.update(
@@ -380,6 +400,7 @@ pub(crate) fn show(
     ) {
         ui.request_redraw_at(now);
     }
+    let mut chosen = None;
     ui.zone(rect, NODE_GRAPH, |ui| {
         let steps = Steps {
             zoom: style.zoom_step,
@@ -421,12 +442,15 @@ pub(crate) fn show(
         view.fields.begin(session, (fields, owner));
         ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, session));
         view.fields.apply(session, fields);
+        context::open(ui, view, rect, &style);
+        chosen = context::show(ui, id.with(CONTEXT), (view, rect), (session, window));
         // The pointer, locked during a pan or wrapped during a move, is the glyph where their
         // cursor is drawn.
         if let Some(cursor) = view.navigation.grip().or(view.selecting.move_cursor()) {
             ui.cursor_glyph(CursorGlyph::Move, cursor, rect);
         }
     });
+    chosen
 }
 
 /// The Node Graph's bar: at its right, the switch showing the unused sockets.
@@ -438,7 +462,7 @@ pub(crate) fn top_bar(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, bar: &mut 
         .icon(koebi_icons::view::UNUSED_SOCKETS)
         .toggle(&mut view.is_showing_unused)
         .show(ui, rect);
-    ui.tooltip(id, tr("Show every node's unused sockets"), rect);
+    ui.tooltip(id, tr(context::SHOW_ALL), rect);
     // The graph, drawn before the bar, shows the change on the next frame.
     if view.is_showing_unused != was_showing {
         ui.request_redraw_after(core::time::Duration::ZERO);

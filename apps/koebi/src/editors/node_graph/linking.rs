@@ -37,7 +37,7 @@ const ADD_LINK: &str = n_!("Add Link");
 const MOVE_LINK: &str = n_!("Move Link");
 
 /// The name of the undo step of a link dropped on nothing.
-const REMOVE_LINK: &str = n_!("Remove Link");
+pub(super) const REMOVE_LINK: &str = n_!("Remove Link");
 
 /// The socket a dragged link holds, its other end following the pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
