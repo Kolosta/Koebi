@@ -494,7 +494,17 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   styles) and whether the switch shows the unused sockets; on a change, the nodes are measured
   again only when the document, its structure, the nodes' names or the unused sockets they
   show, its unit or the context changed, and laid out again, with the links' curves, when their
-  places did.
+  places did. A pass measures each row with a field once per kind and input (`rows::Widths`):
+  the nodes of a kind share its labels and fields, and measuring a field formats a sample value.
+- **Drawing** skips what lies outside the editor: the links always (they hold no component),
+  and the nodes whatever else holds the input (a menu, an operation, another editor's) unless
+  a field of theirs may own it: its menu or picker open, its gesture held, a widget pressed or
+  text being edited (`Ui::is_widget_holding_input`); a drag of the editor's own (a move, a box,
+  a link, a cut) skips them in any case, since no field can own the input then. A graph of 200
+  nodes ([`tests/large.rs`](../../apps/koebi/src/editors/node_graph/tests/large.rs)) lays out
+  with no node over another, draws only what is in sight whatever holds the input, and its
+  steady frames allocate nothing far out, up close and during a move. `cargo xtask bench`
+  measures it still, laid out anew, up close and moving.
 - **Selecting** ([`select.rs`](../../apps/koebi/src/editors/node_graph/select.rs)) follows the
   Viewport's Select tool: a click selects the node under the pointer alone, or makes a selected
   node active and keeps the others; Shift toggles; a click on nothing deselects every node. A

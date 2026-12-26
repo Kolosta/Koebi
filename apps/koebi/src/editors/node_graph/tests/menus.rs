@@ -33,7 +33,7 @@ const LINK_REMOVE: usize = 1;
 
 impl Harness {
     /// Clicks at `at` with the right button, through the keymap.
-    fn right_click(&mut self, at: Vec2) {
+    pub(super) fn right_click(&mut self, at: Vec2) {
         self.move_to(at);
         self.button(MouseButton::Right, true);
         self.button(MouseButton::Right, false);

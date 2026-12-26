@@ -60,7 +60,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     util::run(&mut build)?;
 
     util::step("Koebi.app");
-    let out = root.join("target").join(triple).join(profile);
+    let out = util::target_dir().join(triple).join(profile);
     let app = out.join("Koebi.app");
     if app.exists() {
         fs::remove_dir_all(&app)?;

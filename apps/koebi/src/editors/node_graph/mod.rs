@@ -71,7 +71,7 @@ mod rows;
 mod select;
 mod style;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub(crate) use select::{is_object, objects_of};
 
@@ -280,8 +280,9 @@ pub(crate) fn fields_owner(editor: EditorId) -> Owner {
     Owner((7 << 32) | u64::from(editor.get()))
 }
 
-/// From a twentieth, where a node is a few pixels wide, to four times the nodes' size.
-const ZOOM_RANGE: ZoomRange = (0.05, 4.0);
+/// From a hundredth, where a node is a block a pixel or two high and a graph of hundreds of nodes
+/// in tall columns is framed whole, to four times the nodes' size.
+const ZOOM_RANGE: ZoomRange = (0.01, 4.0);
 
 /// What a Node Graph shows: its camera, what moves it, and the nodes laid out.
 #[derive(Clone, Debug)]
@@ -501,12 +502,24 @@ fn draw(
     let space = Space::new(camera.zoom as f32, camera.screen(rect, Point::ORIGIN));
     let document = session.document();
     let graph = document.graph();
+    // The graph the editor shows. The nodes outside it are skipped as well, whatever holds the
+    // input, when no field of theirs can own it: a drag of the editor's own holds it, or no
+    // field's menu or picker is open, none holds a gesture and no widget is pressed or edits
+    // text (a menu, another editor's operation).
+    let corners = (
+        select::to_graph(view, rect, rect.min),
+        select::to_graph(view, rect, rect.max),
+    );
+    let seen = Rect::from_min_max(corners.0.min(corners.1), corners.0.max(corners.1));
+    let is_own_drag = view.selecting.is_dragging() || view.cutting.is_cutting();
+    let is_culling = is_own_drag || !(view.fields.is_holding() || ui.is_widget_holding_input());
     ui.space(space, |ui| {
         let wiring = view.selecting.wiring();
         let detached = wiring.and_then(linking::Wiring::detached);
-        let hovered = links::draw(ui, graph, &view.shapes, style, detached);
+        let hovered = links::draw(ui, (graph, &view.shapes), style, (detached, seen));
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
-        let shown = (id.with(NODES), graph, session.selection());
+        let in_sight = is_culling.then_some(seen);
+        let shown = (id.with(NODES), graph, session.selection(), in_sight);
         view.shapes.draw(ui, shown, style, fields);
         // The link being dragged and the line cutting links, over the nodes.
         if let Some(wiring) = view.selecting.wiring() {

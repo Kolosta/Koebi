@@ -2,7 +2,7 @@
 //! right and entering its input from the left. An invalid link (ADR 0028), kept in the
 //! document, is drawn in the error color, and the pointer resting on it says why.
 
-use koebi_core::{Color, Vec2};
+use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::{Graph, Invalid, LinkId, LinkStatus, SocketType};
 use koebi_i18n::{fill, tr};
 use koebi_render::LinePrimitive;
@@ -19,13 +19,14 @@ const MOST_SEGMENTS: usize = 48;
 const SEGMENT_LENGTH: f32 = 8.0;
 
 /// Draws every link of `graph` laid out in `shapes`, in graph units, but `skip`, the link being
-/// moved. Returns the invalid link the pointer lies on, if any.
+/// moved, and those outside `seen`, the graph the editor shows: a link holds no component, so
+/// whatever holds the input, it is skipped there. Returns the invalid link the pointer lies on,
+/// if any.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
-    graph: &Graph,
-    shapes: &Shapes,
+    (graph, shapes): (&Graph, &Shapes),
     style: &Style,
-    skip: Option<LinkId>,
+    (skip, seen): (Option<LinkId>, Rect),
 ) -> Option<LinkId> {
     let scale = ui.scale();
     // How near the pointer finds a link: a socket's size on screen.
@@ -33,9 +34,14 @@ pub(super) fn draw(
     let near = ui.pointer().map(|pointer| (pointer, reach));
     let mut hovered = None;
     for wire in shapes.wires() {
-        if Some(wire.link) == skip || ui.is_hidden(wire.bounds) {
+        if Some(wire.link) == skip
+            || wire.bounds.intersection(&seen).is_none()
+            || ui.is_hidden(wire.bounds)
+        {
             continue;
         }
+        #[cfg(test)]
+        shapes.count_drawn(false);
         let is_invalid = matches!(graph.status(wire.link), Some(LinkStatus::Invalid(_)));
         let color = if is_invalid {
             style.link_invalid

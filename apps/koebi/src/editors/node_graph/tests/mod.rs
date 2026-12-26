@@ -7,7 +7,8 @@
 //! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
 //! deleting ([`deleting`]), muting ([`muting`]) them and showing their unused sockets
 //! ([`sockets`]), cutting their links ([`cutting`]) and the context menu ([`menus`]), through
-//! the application's keymap ([`routed`]).
+//! the application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of
+//! the performance baseline ([`large`]).
 
 use std::time::Duration;
 
@@ -34,6 +35,7 @@ mod cutting;
 mod deleting;
 mod detail;
 mod edit;
+pub(crate) mod large;
 mod linking;
 mod menus;
 mod moving;

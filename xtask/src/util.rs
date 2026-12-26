@@ -15,6 +15,16 @@ pub(crate) fn workspace_root() -> PathBuf {
     manifest_dir.parent().unwrap_or(manifest_dir).to_path_buf()
 }
 
+/// Where Cargo writes its builds: `CARGO_TARGET_DIR` when it is set (relative to the
+/// workspace's root), else the workspace's `target`.
+pub(crate) fn target_dir() -> PathBuf {
+    let root = workspace_root();
+    match env::var_os("CARGO_TARGET_DIR") {
+        Some(dir) if !dir.is_empty() => root.join(dir),
+        _ => root.join("target"),
+    }
+}
+
 /// `cargo`, as invoked by `cargo xtask` (respects rustup's toolchain selection).
 pub(crate) fn cargo() -> Command {
     let mut command = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));

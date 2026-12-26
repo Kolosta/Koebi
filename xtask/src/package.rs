@@ -119,11 +119,7 @@ fn build(target: &str) -> Result<PathBuf> {
     } else {
         "koebi"
     };
-    Ok(util::workspace_root()
-        .join("target")
-        .join(target)
-        .join("release")
-        .join(file))
+    Ok(util::target_dir().join(target).join("release").join(file))
 }
 
 /// Builds Explorer's thumbnail provider for the Windows `target` and returns the DLL's path.
@@ -139,8 +135,7 @@ fn build_thumbnails(target: &str) -> Result<PathBuf> {
         "--target",
         target,
     ]))?;
-    Ok(util::workspace_root()
-        .join("target")
+    Ok(util::target_dir()
         .join(target)
         .join("release")
         .join("koebi_thumbnails.dll"))

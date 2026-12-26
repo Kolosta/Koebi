@@ -158,10 +158,17 @@ fn a_press_without_a_drag_types_an_expression_with_units() {
     show(&mut harness, &mut value);
     harness.input.primary_button(false, field().center());
     show(&mut harness, &mut value);
-    // The edit starts with the value selected.
+    // The edit starts with the value selected, and holds the input.
     let editing = show(&mut harness, &mut value);
     assert!(editing.editing);
     assert!(harness.state.is_editing_text());
+    let (is_holding, _) = harness.frame(|ui| {
+        NumberField::new(ID, &mut value)
+            .unit(&MILLIMETER)
+            .show(ui, field());
+        ui.is_widget_holding_input()
+    });
+    assert!(is_holding);
     harness.input.typed("1cm + 2*3");
     show(&mut harness, &mut value);
     harness.input.trigger(&TEXT_CONFIRM);

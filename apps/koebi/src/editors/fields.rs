@@ -34,6 +34,11 @@ pub(crate) struct Edits {
 
 impl Edits {
     /// Starts a frame of the editor as `owner`: a gesture ended elsewhere is forgotten.
+    /// Whether a field holds the gesture: a number field being dragged, a picker's changes.
+    pub(crate) const fn is_holding(&self) -> bool {
+        self.held.is_some()
+    }
+
     pub(crate) fn begin_frame(&mut self, session: &Session, owner: Owner) {
         if self.held.is_some() && session.owner() != Some(owner) {
             self.held = None;

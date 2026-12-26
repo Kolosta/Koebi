@@ -746,6 +746,15 @@ impl<'a> Ui<'a> {
             && self.state.grabs.is_empty()
     }
 
+    /// `true` while a widget holds the input: one pressed and not released yet, or a text field
+    /// editing text. A caller that knows none of its own menus or pickers is open may skip what
+    /// lies outside the clip in force when this is `false`, whatever else holds the input (an
+    /// operation under way, a menu of another part of the interface), where [`Ui::is_hidden`]
+    /// skips nothing.
+    pub fn is_widget_holding_input(&self) -> bool {
+        self.state.active.is_some() || self.state.is_editing_text()
+    }
+
     /// Draws with `add` clipped to `clip`, and hit tests its components only inside it (a
     /// scrolling list: rows scrolled out of view are neither drawn nor clicked).
     pub fn clipped<R>(&mut self, clip: Rect, add: impl FnOnce(&mut Self) -> R) -> R {
@@ -1372,6 +1381,23 @@ mod tests {
         let (a, _) = frame(&mut state, &mut input);
         assert!(a.clicked && a.released && !a.held);
         assert_eq!(state.active(), None);
+    }
+
+    #[test]
+    fn a_widget_pressed_holds_the_input_until_it_is_released() {
+        let (mut state, mut input) = laid_out();
+        let styles = crate::test_styles();
+        let mut scene = Scene::new();
+        let mut is_holding = |state: &mut UiState, input: &Input| {
+            Ui::new(&mut scene, &styles, input, state).is_widget_holding_input()
+        };
+        // A frame of its own would leave the next press nothing to reach: no check before it.
+        input.primary_button(true, Vec2::new(5.0, 5.0));
+        frame(&mut state, &mut input);
+        assert!(is_holding(&mut state, &input));
+        input.primary_button(false, Vec2::new(5.0, 5.0));
+        frame(&mut state, &mut input);
+        assert!(!is_holding(&mut state, &input));
     }
 
     #[test]

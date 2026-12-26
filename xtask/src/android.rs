@@ -82,7 +82,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
         }
         util::run(&mut build)?;
 
-        let out = root.join("target").join(triple).join(profile);
+        let out = util::target_dir().join(triple).join(profile);
         let jni = project
             .join("app")
             .join("src")

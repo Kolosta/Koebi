@@ -23,7 +23,7 @@ use super::fields::{States, Width};
 use super::keys;
 use super::layout::{self, Feed, Item, Scratch};
 use super::links;
-use super::rows::{self, Detail, Row};
+use super::rows::{self, Detail, Row, Widths};
 use super::style::Style;
 use crate::editors::lengths::Lengths;
 
@@ -85,6 +85,11 @@ pub(super) struct Shapes {
     items: Vec<Item>,
     feeds: Vec<Feed>,
     scratch: Scratch,
+    /// The rows' widths, measured once per kind in a pass.
+    widths: Widths,
+    /// How many nodes and links were drawn since [`Shapes::take_drawn`] last forgot them.
+    #[cfg(test)]
+    drawn: core::cell::Cell<(usize, usize)>,
 }
 
 impl Shapes {
@@ -140,6 +145,7 @@ impl Shapes {
     ) {
         self.nodes.clear();
         self.rows.clear();
+        self.widths.clear();
         for node in graph.nodes() {
             let start = self.rows.len();
             rows::rows_of(graph, node, is_showing_unused, &mut self.rows);
@@ -150,7 +156,7 @@ impl Shapes {
             // as wide as the widest of them.
             let (mut column, mut beside) = (0.0_f32, None::<f32>);
             for (index, row) in self.rows[start..].iter().enumerate() {
-                match rows::width(ui, node, row, lengths, style) {
+                match self.widths.of(ui, (node, row), lengths, style) {
                     Width::Row(width) => widest = widest.max(width),
                     Width::Beside { label, field } => {
                         column = column.max(label);
@@ -318,6 +324,30 @@ impl Shapes {
             .ok()
     }
 
+    /// What the node at `at` covers when it is drawn, its sockets standing out of it by half
+    /// their size, in graph units.
+    fn reach(&self, at: usize, style: &Style) -> Rect {
+        let rect = Rect::from_origin_size(self.places[at], self.nodes[at].size);
+        rect.inset(-(style.socket_size * 0.5 + style.socket_border_width))
+    }
+
+    /// Counts a node drawn this frame, or a link.
+    #[cfg(test)]
+    pub(super) fn count_drawn(&self, is_node: bool) {
+        let (nodes, links) = self.drawn.get();
+        self.drawn.set(if is_node {
+            (nodes + 1, links)
+        } else {
+            (nodes, links + 1)
+        });
+    }
+
+    /// How many nodes and links the last frame drew, and forgets them.
+    #[cfg(test)]
+    pub(super) fn take_drawn(&self) -> (usize, usize) {
+        self.drawn.take()
+    }
+
     /// Where the socket of output `output` of `node` lies, in graph units.
     pub(super) fn output(&self, node: NodeId, output: usize, style: &Style) -> Option<Vec2> {
         let at = self.index(node)?;
@@ -356,13 +386,14 @@ impl Shapes {
 
     /// Draws every node over `graph`, in graph units, under `id`, the selected nodes of
     /// `selection` over the others and its active node on top: what lies outside the clip in
-    /// force is skipped, and what is too small to read is left out. Lengths read as `lengths`;
-    /// the fields keep their states in `states` and their menus and pickers inside `bounds` (the
-    /// editor, in the window).
+    /// force is skipped, and outside `in_sight` (the graph the editor shows) as well when it is
+    /// given, which holding the input does not keep; what is too small to read is left out.
+    /// Lengths read as `lengths`; the fields keep their states in `states` and their menus and
+    /// pickers inside `bounds` (the editor, in the window).
     pub(super) fn draw(
         &self,
         ui: &mut Ui<'_>,
-        (id, graph, selection): (WidgetId, &Graph, &Selection),
+        (id, graph, selection, in_sight): (WidgetId, &Graph, &Selection, Option<Rect>),
         style: &Style,
         (lengths, states, bounds): (Lengths, &mut States, Rect),
     ) {
@@ -372,7 +403,10 @@ impl Shapes {
         let is_block = !ui.readable(style.header_height);
         for layer in [Layer::Other, Layer::Selected, Layer::Active] {
             for at in 0..self.nodes.len() {
-                if Layer::of(selection, self.nodes[at].node) != layer {
+                if Layer::of(selection, self.nodes[at].node) != layer
+                    || in_sight
+                        .is_some_and(|seen| self.reach(at, style).intersection(&seen).is_none())
+                {
                     continue;
                 }
                 let detail = is_readable.then_some(Detail {
@@ -399,11 +433,11 @@ impl Shapes {
     ) {
         let (shape, place) = (&self.nodes[at], self.places[at]);
         let rect = Rect::from_origin_size(place, shape.size);
-        // Sockets stand out of their node by half their size.
-        let overhang = style.socket_size * 0.5 + style.socket_border_width;
-        if ui.is_hidden(rect.inset(-overhang)) {
+        if ui.is_hidden(self.reach(at, style)) {
             return;
         }
+        #[cfg(test)]
+        self.count_drawn(true);
         let Some(node) = graph.node(shape.node) else {
             return;
         };

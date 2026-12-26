@@ -21,8 +21,9 @@ use crate::settings::Page;
 use crate::settings::tests::Harness;
 
 /// Frames measured per screen, after the warm-up.
-const FRAMES: usize = 200;
-const WARM_UP: usize = 10;
+pub(crate) const FRAMES: usize = 200;
+/// Frames drawn before those measured.
+pub(crate) const WARM_UP: usize = 10;
 /// Offscreen frames measured per screen: each waits for the GPU and reads the frame back.
 const GPU_FRAMES: usize = 40;
 
@@ -42,7 +43,9 @@ fn summary(times: &mut [Duration]) -> (f64, f64, f64) {
     (at(0.5), at(0.95), micros(times[times.len() - 1]))
 }
 
-fn row(name: &str, what: &str, times: &mut [Duration], scene: Option<&Scene>) {
+/// Prints the row of the table for the screen `name`: what was measured, its times and the
+/// counts of its `scene`.
+pub(crate) fn row(name: &str, what: &str, times: &mut [Duration], scene: Option<&Scene>) {
     let (median, p95, max) = summary(times);
     let counts = scene.map_or_else(String::new, |scene| {
         format!(
@@ -235,6 +238,10 @@ fn baseline() {
     );
 
     operations_over_many_objects();
+
+    // The Node Graph over 200 nodes: still, laid out anew, up close and moving them.
+    let (scene, extent) = crate::editors::node_graph::tests::large::bench();
+    scenes.push(("Node Graph, 200 nodes", scene, extent));
 
     // Text laid out in paragraphs, Latin and Japanese.
     let fonts = Fonts::with_embedded();
