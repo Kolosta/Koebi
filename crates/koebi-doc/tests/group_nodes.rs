@@ -188,6 +188,7 @@ fn grouped_nodes_keep_their_places_and_the_use_lies_at_their_center() {
     let (mut doc, _, _, fill, stroke, _) = square();
     ops::place_nodes(
         &mut doc,
+        &[],
         &[
             (fill, Some(Point::new(0.0, 0.0))),
             (stroke, Some(Point::new(100.0, 40.0))),

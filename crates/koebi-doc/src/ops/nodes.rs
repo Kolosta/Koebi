@@ -2,13 +2,16 @@
 //! operation: their places ([`crate::Node::position`]), set where a user puts them or left to
 //! the editor's automatic layout ([`place_nodes`]), removing them ([`remove_nodes`]), muting
 //! them ([`mute_nodes`]) and showing their unused sockets or hiding them ([`show_unused`]).
+//!
+//! Each acts in the graph at an address (ADR 0036): the document's top graph for an empty one,
+//! a node group's graph otherwise, its edits wrapped in the [`Edit::InGroup`] edits reaching it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::Point;
 
-use super::{Document, Edit, NodeId, OpError, delete, page_stack, transaction};
-use crate::graph::{Graph, KindRef};
+use super::{Document, Edit, NodeId, OpError, delete, graph_at, page_stack, transaction};
+use crate::graph::{Graph, GroupId, KindRef};
 use crate::kind::Family;
 use crate::transforms::placement;
 
@@ -21,17 +24,18 @@ pub struct Removal {
     pub kept: usize,
 }
 
-/// Puts each node of `places`, nodes of the top level of the document's graph, where it says,
+/// Puts each node of `places`, nodes of the graph at `at`, where it says,
 /// `None` leaving it to the editor's automatic layout, as one step: moving nodes in the editor.
 /// A node listed twice goes where its last entry says; a place is finite. Returns how many
 /// moved: none when each is there already, and no step then.
 ///
 /// # Errors
 ///
-/// When a node of `places` is not in the document's graph ([`OpError::NoNode`]); nothing moves
-/// then.
+/// When a node of `places` is not in the graph at `at` ([`OpError::NoNode`]), or a group of
+/// the address is missing; nothing moves then.
 pub fn place_nodes(
     doc: &mut Document,
+    at: &[GroupId],
     places: &[(NodeId, Option<Point>)],
 ) -> Result<usize, OpError> {
     debug_assert!(
@@ -41,13 +45,14 @@ pub fn place_nodes(
         "places are finite"
     );
     // Each node once, where its last entry puts it, and only those it moves.
+    let graph = graph_at(doc, at)?;
     let mut moves = BTreeMap::new();
     for &(node, position) in places {
-        doc.graph().node(node).ok_or(OpError::NoNode(node))?;
+        graph.node(node).ok_or(OpError::NoNode(node))?;
         moves.insert(node, position);
     }
     moves.retain(|&node, position| {
-        doc.graph()
+        graph
             .node(node)
             .is_some_and(|held| held.position != *position)
     });
@@ -56,29 +61,37 @@ pub fn place_nodes(
     }
     transaction(doc, "Move Nodes", |doc| {
         for (&node, &position) in &moves {
-            doc.apply(Edit::Move { node, position })?;
+            doc.apply(Edit::within(at, Edit::Move { node, position }))?;
         }
         Ok(moves.len())
     })
 }
 
-/// Removes `nodes`, nodes of the top level of the document's graph, as one step: the Node
-/// Graph's X. An object goes as the Viewport deletes it ([`delete`]), with what only it uses;
-/// any other node goes alone, its links with it, what fed it staying. The document's output,
-/// its pages and their stacks, which the document needs, stay: pages have commands of their own,
-/// and a page without its stack would hold no object. A node listed twice, or gone with an
-/// object before it, counts once. Nothing changes, and no step, when none goes.
+/// Removes `nodes`, nodes of the graph at `at`, as one step: the Node Graph's X. An object goes
+/// as the Viewport deletes it ([`delete`]), with what only it uses; any other node goes alone,
+/// its links with it, what fed it staying. The document's output, its pages and their stacks,
+/// which the document needs, stay: pages have commands of their own, and a page without its
+/// stack would hold no object. Inside a node group, its Group Input and Group Output stay, as
+/// long as the group. A node listed twice, or gone with an object before it, counts once.
+/// Nothing changes, and no step, when none goes.
 ///
 /// # Errors
 ///
-/// When a node of `nodes` is not in the document's graph ([`OpError::NoNode`]), or an edit
-/// fails; nothing changes then.
-pub fn remove_nodes(doc: &mut Document, nodes: &[NodeId]) -> Result<Removal, OpError> {
-    let graph = doc.graph();
+/// When a node of `nodes` is not in the graph at `at` ([`OpError::NoNode`]), a group of the
+/// address is missing, or an edit fails; nothing changes then.
+pub fn remove_nodes(
+    doc: &mut Document,
+    at: &[GroupId],
+    nodes: &[NodeId],
+) -> Result<Removal, OpError> {
+    let graph = graph_at(doc, at)?;
     let mut asked = BTreeSet::new();
     for &node in nodes {
         graph.node(node).ok_or(OpError::NoNode(node))?;
         asked.insert(node);
+    }
+    if !at.is_empty() {
+        return remove_inside(doc, at, &asked);
     }
     let stacks: BTreeSet<NodeId> = (graph.nodes())
         .filter_map(|page| page_stack(doc, page.id()))
@@ -109,19 +122,24 @@ pub fn remove_nodes(doc: &mut Document, nodes: &[NodeId]) -> Result<Removal, OpE
     })
 }
 
-/// Mutes `nodes`, nodes of the top level of the document's graph, or unmutes them, as one step
+/// Mutes `nodes`, nodes of the graph at `at`, or unmutes them, as one step
 /// (*Mute* or *Unmute*): the Node Graph's M ([ADR 0034]). Those whose kind cannot be muted
 /// ([`crate::KindRef::can_mute`]) and those already so are passed over, a node listed twice
 /// counting once. How many changed; nothing changes, and no step, when none does.
 ///
 /// # Errors
 ///
-/// When a node of `nodes` is not in the document's graph ([`OpError::NoNode`]), or an edit
-/// fails; nothing changes then.
+/// When a node of `nodes` is not in the graph at `at` ([`OpError::NoNode`]), a group of the
+/// address is missing, or an edit fails; nothing changes then.
 ///
 /// [ADR 0034]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0034-muted-nodes.md
-pub fn mute_nodes(doc: &mut Document, nodes: &[NodeId], muted: bool) -> Result<usize, OpError> {
-    let graph = doc.graph();
+pub fn mute_nodes(
+    doc: &mut Document,
+    at: &[GroupId],
+    nodes: &[NodeId],
+    muted: bool,
+) -> Result<usize, OpError> {
+    let graph = graph_at(doc, at)?;
     let mut changing = BTreeSet::new();
     for &node in nodes {
         let found = graph.node(node).ok_or(OpError::NoNode(node))?;
@@ -135,25 +153,30 @@ pub fn mute_nodes(doc: &mut Document, nodes: &[NodeId], muted: bool) -> Result<u
     let label = if muted { "Mute" } else { "Unmute" };
     transaction(doc, label, |doc| {
         for &node in &changing {
-            doc.apply(Edit::Mute { node, muted })?;
+            doc.apply(Edit::within(at, Edit::Mute { node, muted }))?;
         }
         Ok(changing.len())
     })
 }
 
-/// Shows the unused sockets of `nodes`, nodes of the top level of the document's graph, in the
-/// Node Graph editor, or hides them, as one step (*Show Unused Sockets* or *Hide Unused
+/// Shows the unused sockets of `nodes`, nodes of the graph at `at`, in the Node Graph editor, or
+/// hides them, as one step (*Show Unused Sockets* or *Hide Unused
 /// Sockets*): the editor's Ctrl+H ([ADR 0035]). Those already so are passed over, a node listed
 /// twice counting once. How many changed; nothing changes, and no step, when none does.
 ///
 /// # Errors
 ///
-/// When a node of `nodes` is not in the document's graph ([`OpError::NoNode`]), or an edit
-/// fails; nothing changes then.
+/// When a node of `nodes` is not in the graph at `at` ([`OpError::NoNode`]), a group of the
+/// address is missing, or an edit fails; nothing changes then.
 ///
 /// [ADR 0035]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0035-unused-sockets-per-node.md
-pub fn show_unused(doc: &mut Document, nodes: &[NodeId], is_shown: bool) -> Result<usize, OpError> {
-    let graph = doc.graph();
+pub fn show_unused(
+    doc: &mut Document,
+    at: &[GroupId],
+    nodes: &[NodeId],
+    is_shown: bool,
+) -> Result<usize, OpError> {
+    let graph = graph_at(doc, at)?;
     let mut changing = BTreeSet::new();
     for &node in nodes {
         let found = graph.node(node).ok_or(OpError::NoNode(node))?;
@@ -171,9 +194,44 @@ pub fn show_unused(doc: &mut Document, nodes: &[NodeId], is_shown: bool) -> Resu
     };
     transaction(doc, label, |doc| {
         for &node in &changing {
-            doc.apply(Edit::ShowUnused { node, is_shown })?;
+            doc.apply(Edit::within(at, Edit::ShowUnused { node, is_shown }))?;
         }
         Ok(changing.len())
+    })
+}
+
+/// Removes `asked`, nodes of the graph of a node group at `at`, but its Group Input and Group
+/// Output, as one step ([`remove_nodes`]).
+fn remove_inside(
+    doc: &mut Document,
+    at: &[GroupId],
+    asked: &BTreeSet<NodeId>,
+) -> Result<Removal, OpError> {
+    let graph = graph_at(doc, at)?;
+    let going: Vec<NodeId> = asked
+        .iter()
+        .copied()
+        .filter(|&node| {
+            graph.node(node).is_some_and(|node| {
+                !matches!(
+                    node.kind(),
+                    KindRef::GroupInput(_) | KindRef::GroupOutput(_)
+                )
+            })
+        })
+        .collect();
+    let removal = Removal {
+        removed: going.len(),
+        kept: asked.len() - going.len(),
+    };
+    if going.is_empty() {
+        return Ok(removal);
+    }
+    transaction(doc, "Remove nodes", |doc| {
+        for node in going {
+            doc.apply(Edit::within(at, Edit::RemoveNode(node)))?;
+        }
+        Ok(removal)
     })
 }
 
@@ -203,15 +261,15 @@ mod tests {
         let [a, b] = [(); 2].map(|()| doc.add_node(float::KIND).unwrap());
         let steps = doc.undo_labels().count();
         let here = Some(Point::new(40.0, -12.0));
-        assert_eq!(place_nodes(&mut doc, &[(a, here), (b, None)]), Ok(1));
+        assert_eq!(place_nodes(&mut doc, &[], &[(a, here), (b, None)]), Ok(1));
         assert_eq!(doc.graph().node(a).unwrap().position, here);
         assert_eq!(doc.graph().node(b).unwrap().position, None);
         assert_eq!(doc.undo_labels().count(), steps + 1);
         // Where they are already: no step.
-        assert_eq!(place_nodes(&mut doc, &[(a, here)]), Ok(0));
+        assert_eq!(place_nodes(&mut doc, &[], &[(a, here)]), Ok(0));
         assert_eq!(doc.undo_labels().count(), steps + 1);
         // Back to the automatic layout, undone as one.
-        assert_eq!(place_nodes(&mut doc, &[(a, None)]), Ok(1));
+        assert_eq!(place_nodes(&mut doc, &[], &[(a, None)]), Ok(1));
         assert!(doc.undo());
         assert_eq!(doc.graph().node(a).unwrap().position, here);
     }
@@ -224,7 +282,7 @@ mod tests {
         let gone = NodeId(9_999);
         let here = Some(Point::new(1.0, 2.0));
         assert_eq!(
-            place_nodes(&mut doc, &[(a, here), (gone, None)]),
+            place_nodes(&mut doc, &[], &[(a, here), (gone, None)]),
             Err(OpError::NoNode(gone))
         );
         assert_eq!(doc.graph().node(a).unwrap().position, None);
@@ -237,11 +295,11 @@ mod tests {
         let a = doc.add_node(float::KIND).unwrap();
         let steps = doc.undo_labels().count();
         let here = Some(Point::new(3.0, 4.0));
-        assert_eq!(place_nodes(&mut doc, &[(a, here), (a, here)]), Ok(1));
+        assert_eq!(place_nodes(&mut doc, &[], &[(a, here), (a, here)]), Ok(1));
         assert_eq!(doc.undo_labels().count(), steps + 1);
         // Moved away, then back where it is: nothing moves, no step.
         let there = Some(Point::new(9.0, 9.0));
-        assert_eq!(place_nodes(&mut doc, &[(a, there), (a, here)]), Ok(0));
+        assert_eq!(place_nodes(&mut doc, &[], &[(a, there), (a, here)]), Ok(0));
         assert_eq!(doc.undo_labels().count(), steps + 1);
         assert_eq!(doc.graph().node(a).unwrap().position, here);
     }
@@ -257,7 +315,7 @@ mod tests {
         .unwrap();
         let here = Some(Point::new(5.0, 5.0));
         let placed: Vec<_> = doc.graph().nodes().map(|node| (node.id(), here)).collect();
-        place_nodes(&mut doc, &placed).unwrap();
+        place_nodes(&mut doc, &[], &placed).unwrap();
         let copies = duplicate(&mut doc, &[square], Vector::new(10.0, 0.0)).unwrap();
         assert_eq!(copies.len(), 1);
         // The copy's object, geometry and paints go beside what they feed, not over the
@@ -306,7 +364,7 @@ mod tests {
         // The paint, gone with its square before its turn, counts once.
         let asked = [fed, square, output, page.page, page.stack, fed, paint];
         assert_eq!(
-            remove_nodes(&mut doc, &asked),
+            remove_nodes(&mut doc, &[], &asked),
             Ok(Removal {
                 removed: 3,
                 kept: 3
@@ -327,7 +385,7 @@ mod tests {
         // What the document needs alone: nothing goes, no step.
         let steps = doc.undo_labels().count();
         assert_eq!(
-            remove_nodes(&mut doc, &[output, page.page, page.stack]),
+            remove_nodes(&mut doc, &[], &[output, page.page, page.stack]),
             Ok(Removal {
                 removed: 0,
                 kept: 3
@@ -337,7 +395,7 @@ mod tests {
         // A node that is not: nothing goes.
         let gone = NodeId(9_999);
         assert_eq!(
-            remove_nodes(&mut doc, &[number, gone]),
+            remove_nodes(&mut doc, &[], &[number, gone]),
             Err(OpError::NoNode(gone))
         );
         assert!(doc.graph().node(number).is_some());
@@ -360,22 +418,22 @@ mod tests {
         let steps = doc.undo_labels().count();
         // The object and the number cannot be muted; the second modifier already is.
         let asked = [first, second, square, number, first];
-        assert_eq!(mute_nodes(&mut doc, &asked, true), Ok(1));
+        assert_eq!(mute_nodes(&mut doc, &[], &asked, true), Ok(1));
         assert_eq!(doc.undo_labels().count(), steps + 1);
         let is_muted = |doc: &Document, node| doc.graph().node(node).unwrap().is_muted();
         assert!(is_muted(&doc, first) && is_muted(&doc, second));
         assert!(!is_muted(&doc, square) && !is_muted(&doc, number));
         // Nothing to change: no step.
-        assert_eq!(mute_nodes(&mut doc, &asked, true), Ok(0));
+        assert_eq!(mute_nodes(&mut doc, &[], &asked, true), Ok(0));
         assert_eq!(doc.undo_labels().count(), steps + 1);
-        assert_eq!(mute_nodes(&mut doc, &[first, second], false), Ok(2));
+        assert_eq!(mute_nodes(&mut doc, &[], &[first, second], false), Ok(2));
         assert!(!is_muted(&doc, first) && !is_muted(&doc, second));
         assert!(doc.undo());
         assert!(is_muted(&doc, first) && is_muted(&doc, second));
         // A node that is not: nothing changes.
         let gone = NodeId(9_999);
         assert_eq!(
-            mute_nodes(&mut doc, &[first, gone], false),
+            mute_nodes(&mut doc, &[], &[first, gone], false),
             Err(OpError::NoNode(gone))
         );
         assert!(is_muted(&doc, first));
@@ -398,7 +456,7 @@ mod tests {
         let group = graph.add_group("Scale", interface);
         let user = graph.use_group(group).unwrap();
         let mut doc = Document::restored(graph, collections.clone(), swatches.clone(), setup);
-        assert_eq!(mute_nodes(&mut doc, &[user], true), Ok(1));
+        assert_eq!(mute_nodes(&mut doc, &[], &[user], true), Ok(1));
         let node = doc.graph().node(user).unwrap();
         assert!(node.is_muted());
         assert_eq!(node.kind().muted_input(0), Some(0));
@@ -408,14 +466,14 @@ mod tests {
     fn showing_unused_sockets_passes_over_the_nodes_already_showing_them_and_undoes() {
         let (mut doc, page) = new_document().unwrap();
         let number = doc.add_node(float::KIND).unwrap();
-        show_unused(&mut doc, &[page.page], true).unwrap();
+        show_unused(&mut doc, &[], &[page.page], true).unwrap();
         let steps = doc.undo_labels().count();
         let revision = doc.graph().node(number).unwrap().revision();
         let outline = doc.outline_revision();
         doc.mark_saved();
         // The page already shows them: one changes, in one step, and evaluates as it did.
         let asked = [number, page.page, number];
-        assert_eq!(show_unused(&mut doc, &asked, true), Ok(1));
+        assert_eq!(show_unused(&mut doc, &[], &asked, true), Ok(1));
         assert_eq!(doc.undo_labels().count(), steps + 1);
         assert_eq!(doc.undo_labels().last(), Some("Show Unused Sockets"));
         let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_unused;
@@ -425,9 +483,9 @@ mod tests {
         assert!(doc.is_changed());
         assert_eq!(doc.outline_revision(), outline);
         // Nothing to change: no step.
-        assert_eq!(show_unused(&mut doc, &asked, true), Ok(0));
+        assert_eq!(show_unused(&mut doc, &[], &asked, true), Ok(0));
         assert_eq!(doc.undo_labels().count(), steps + 1);
-        assert_eq!(show_unused(&mut doc, &asked, false), Ok(2));
+        assert_eq!(show_unused(&mut doc, &[], &asked, false), Ok(2));
         assert_eq!(doc.undo_labels().last(), Some("Hide Unused Sockets"));
         assert!(!is_shown(&doc, number) && !is_shown(&doc, page.page));
         assert!(doc.undo());
@@ -439,7 +497,7 @@ mod tests {
         // A node that is not: nothing changes.
         let gone = NodeId(9_999);
         assert_eq!(
-            show_unused(&mut doc, &[number, gone], false),
+            show_unused(&mut doc, &[], &[number, gone], false),
             Err(OpError::NoNode(gone))
         );
         assert!(is_shown(&doc, number));
@@ -451,7 +509,7 @@ mod tests {
         let shape = Shape::Rectangle(Vector::new(4.0, 2.0));
         let square = add_shape(&mut doc, page.stack, shape).unwrap();
         let paint = crate::ops::paints(&doc, square).next().unwrap();
-        assert_eq!(show_unused(&mut doc, &[square, paint], true), Ok(2));
+        assert_eq!(show_unused(&mut doc, &[], &[square, paint], true), Ok(2));
         let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_unused;
         // A copy, and an instance, made from the path object as another kind.
         let shift = Vector::new(10.0, 0.0);

@@ -130,7 +130,7 @@ pub(super) fn add(
     view.navigation.stop();
     let added = session.gesture(owner).map(|document| {
         let node = document.add_node(kind)?;
-        ops::place_nodes(document, &[(node, Some(corner))])?;
+        ops::place_nodes(document, &[], &[(node, Some(corner))])?;
         Ok::<_, ops::OpError>(node)
     });
     let node = match added {
@@ -231,7 +231,7 @@ fn place(view: &mut View, (session, owner): (&mut Session, Owner), moved: Vec2) 
             .map(|&(node, began)| (node, Some(began + motion))),
     );
     if let Some(document) = session.gesture(owner)
-        && let Err(error) = ops::place_nodes(document, &held.places)
+        && let Err(error) = ops::place_nodes(document, &[], &held.places)
     {
         koebi_core::warn!("nodes could not be moved: {error:?}");
     }

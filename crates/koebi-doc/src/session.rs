@@ -24,7 +24,7 @@ use koebi_geom::Point;
 use crate::clipboard::Clipboard;
 use crate::collection::CollectionId;
 use crate::document::Document;
-use crate::graph::NodeId;
+use crate::graph::{GroupId, NodeId};
 use crate::instanced::StampMode;
 use crate::marks::{MarkObject, MarkPhase, MarkShape, StrokeMark};
 use crate::ops::{self, ObjectCopy, OpError};
@@ -88,9 +88,12 @@ pub struct Selection {
     marks: Vec<MarkRef>,
     /// Selected collections, sorted, each once: rows of the Outliners, in any mode.
     collections: Vec<CollectionId>,
-    /// Selected nodes of the document's graph (its top level: a node group's nodes have ids of
-    /// their own graph), sorted, each once: the Node Graph editors'.
+    /// Selected nodes of the graph at [`Self::node_graph`], sorted, each once: the Node Graph
+    /// editors'.
     nodes: Vec<NodeId>,
+    /// The address of the graph the selected nodes lie in (ADR 0036): empty for the document's
+    /// top graph, a node group's graph's otherwise, whose nodes have ids of their own.
+    node_graph: Vec<GroupId>,
     /// The active node, among the selected ones: the last one clicked.
     active_node: Option<NodeId>,
     /// The active page, where new objects go; `None` for the document's first.
@@ -369,10 +372,25 @@ impl Selection {
         self.collections.binary_search(&collection).is_ok()
     }
 
-    /// The selected nodes of the top level of the document's graph, sorted: the Node Graph's
+    /// The selected nodes of the graph at [`Self::node_graph`], sorted: the Node Graph's
     /// selection, which [`Self::clear`] keeps.
     pub fn nodes(&self) -> &[NodeId] {
         &self.nodes
+    }
+
+    /// The address of the graph the selected nodes and the active node lie in (ADR 0036): empty
+    /// for the document's top graph. The Node Graph's operations act in it.
+    pub fn node_graph(&self) -> &[GroupId] {
+        &self.node_graph
+    }
+
+    /// Makes the node selection one of the graph at `path`: when it is another graph than its
+    /// nodes', none of them stays selected, and none is active.
+    pub fn set_node_graph(&mut self, path: &[GroupId]) {
+        if self.node_graph != path {
+            self.node_graph = path.to_vec();
+            self.clear_nodes();
+        }
     }
 
     /// The active node, if one is selected and active.

@@ -394,7 +394,8 @@ fn the_layout_changes_with_the_graph_and_keeps_placed_nodes() {
     assert_eq!(harness.view.shapes.rect(number), Some(before));
     // Placed: it lies where it was put.
     harness.edit(|document| {
-        ops::place_nodes(document, &[(number, Some(Point::new(-900.0, 400.0)))]).expect("placed");
+        ops::place_nodes(document, &[], &[(number, Some(Point::new(-900.0, 400.0)))])
+            .expect("placed");
     });
     harness.frame();
     let rect = harness.view.shapes.rect(number).expect("laid out");

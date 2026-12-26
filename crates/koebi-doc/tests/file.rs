@@ -411,7 +411,7 @@ fn version_11() -> DocumentFile {
         (fills[0], Some(Point::new(120.0, -40.0))),
         (output, Some(Point::ORIGIN)),
     ];
-    assert_eq!(ops::place_nodes(doc, &places), Ok(2));
+    assert_eq!(ops::place_nodes(doc, &[], &places), Ok(2));
     doc.reset_history();
     sample.meta.name = "Version 11".into();
     sample
@@ -432,7 +432,7 @@ fn version_12() -> DocumentFile {
         .find(|node| node.kind().id() == document::KIND.id)
         .expect("the document output")
         .id();
-    assert_eq!(ops::show_unused(doc, &[fills[0], output], true), Ok(2));
+    assert_eq!(ops::show_unused(doc, &[], &[fills[0], output], true), Ok(2));
     doc.reset_history();
     sample.meta.name = "Version 12".into();
     sample

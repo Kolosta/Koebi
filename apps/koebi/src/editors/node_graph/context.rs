@@ -231,7 +231,9 @@ pub(super) fn show(
         Entry::Operation(action) => return Some(action.id),
         Entry::RemoveLink => {
             let removed = link.map(|link| {
-                session.run(REMOVE_LINK, |document| ops::remove_links(document, &[link]))
+                session.run(REMOVE_LINK, |document| {
+                    ops::remove_links(document, &[], &[link])
+                })
             });
             match removed {
                 Some(Err(RunError::Busy(_))) => {

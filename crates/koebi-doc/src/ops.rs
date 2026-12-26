@@ -138,6 +138,32 @@ fn transaction<R>(
     doc.transaction(label, f)
 }
 
+/// The graph at `at` (ADR 0036): the document's top graph for an empty address.
+///
+/// # Errors
+///
+/// When a group of the address is missing ([`EditError::Group`]).
+fn graph_at<'a>(doc: &'a Document, at: &[GroupId]) -> Result<&'a Graph, OpError> {
+    let mut graph = doc.graph();
+    for &id in at {
+        graph = &graph.group(id).ok_or(EditError::Group(id))?.graph;
+    }
+    Ok(graph)
+}
+
+/// The graph at `at`, for its fresh ids ([`graph_at`]).
+///
+/// # Errors
+///
+/// When a group of the address is missing ([`EditError::Group`]).
+fn graph_mut_at<'a>(doc: &'a mut Document, at: &[GroupId]) -> Result<&'a mut Graph, OpError> {
+    let mut graph = doc.graph_mut();
+    for &id in at {
+        graph = graph.group_graph_mut(id).ok_or(EditError::Group(id))?;
+    }
+    Ok(graph)
+}
+
 /// Adds a node of `kind`; returns its id.
 fn add(doc: &mut Document, kind: &'static NodeKind) -> Result<NodeId, OpError> {
     let node = doc.graph_mut().new_node(KindRef::Static(kind), kind.name);
@@ -387,15 +413,30 @@ fn own_page_input(doc: &Document, page: NodeId, input: usize) -> Result<(), OpEr
 ///
 /// When there is no such node, or the edit fails.
 pub fn rename(doc: &mut Document, node: NodeId, name: &str) -> Result<(), OpError> {
-    let current = doc.graph().node(node).ok_or(OpError::NoNode(node))?;
+    rename_in(doc, &[], node, name)
+}
+
+/// Renames `node`, a node of the graph at `at` (ADR 0036), as [`rename`] does at the top.
+///
+/// # Errors
+///
+/// When a group of the address is missing, `node` does not exist there, or the edit fails.
+pub fn rename_in(
+    doc: &mut Document,
+    at: &[GroupId],
+    node: NodeId,
+    name: &str,
+) -> Result<(), OpError> {
+    let current = graph_at(doc, at)?.node(node).ok_or(OpError::NoNode(node))?;
     if current.name == name {
         return Ok(());
     }
     transaction(doc, "Rename", |doc| {
-        doc.apply(Edit::Rename {
+        let renamed = Edit::Rename {
             node,
             name: name.to_owned(),
-        })?;
+        };
+        doc.apply(Edit::within(at, renamed))?;
         Ok(())
     })
 }
@@ -1386,9 +1427,45 @@ pub fn set_property(
     index: usize,
     value: Value,
 ) -> Result<(), OpError> {
+    set_property_in(doc, &[], node, index, value)
+}
+
+/// Sets input `index` of `node`, a node of the graph at `at` (ADR 0036), to `value`: a field of
+/// the Node Graph, inside a node group as at the top ([`set_property`]). Within a gesture's
+/// transaction, setting it again keeps one step.
+///
+/// # Errors
+///
+/// When a group of the address is missing, the input does not exist or the value is not of its
+/// type.
+pub fn set_property_in(
+    doc: &mut Document,
+    at: &[GroupId],
+    node: NodeId,
+    index: usize,
+    value: Value,
+) -> Result<(), OpError> {
+    graph_at(doc, at)?;
     transaction(doc, "Set property", |doc| {
-        set_input(doc, node, index, value)
+        let set = Edit::SetInput { node, index, value };
+        Ok(doc.apply(Edit::within(at, set))?)
     })
+}
+
+/// Where entering the use `node`, a node of the graph at `at`, leads (ADR 0036): the address of
+/// its group's graph, the group found as the evaluator finds it, in the innermost graph of `at`'s
+/// that defines its id. `None` when `node` is not a use there, or its group is missing.
+pub fn entered(doc: &Document, at: &[GroupId], node: NodeId) -> Option<Vec<GroupId>> {
+    let KindRef::Group { group, .. } = doc.graph_at(at)?.node(node)?.kind() else {
+        return None;
+    };
+    let depth = (0..=at.len()).rev().find(|&depth| {
+        doc.graph_at(&at[..depth])
+            .is_some_and(|graph| graph.group(*group).is_some())
+    })?;
+    let mut path = at[..depth].to_vec();
+    path.push(*group);
+    Some(path)
 }
 
 /// Sets `object`'s location, in its space: a move. A location a link drives keeps its own

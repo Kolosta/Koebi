@@ -36,10 +36,17 @@ pub(super) fn numbers() -> (Document, [NodeId; 3], NodeId, [LinkId; 2]) {
         (merge, Point::new(480.0, 0.0)),
     ];
     let places = places.map(|(node, at)| (node, Some(at)));
-    ops::place_nodes(&mut document, &places).expect("placed");
+    ops::place_nodes(&mut document, &[], &places).expect("placed");
     let links = [a, b].map(|node| {
         let layers = SocketRef::new(merge, LAYERS);
-        ops::link_into(&mut document, SocketRef::new(node, 0), layers, usize::MAX).expect("a link")
+        ops::link_into(
+            &mut document,
+            &[],
+            SocketRef::new(node, 0),
+            layers,
+            usize::MAX,
+        )
+        .expect("a link")
     });
     (document, [a, b, c], merge, links)
 }
@@ -336,7 +343,7 @@ fn a_node_over_another_hides_its_sockets_and_takes_the_drop() {
     // `c` over `b`, level with it and a little left: `b`'s input lies under `c`.
     let (mut document, [a, b, c], ..) = numbers();
     let over = Some(Point::new(200.0, -90.0));
-    ops::place_nodes(&mut document, &[(c, over)]).expect("placed");
+    ops::place_nodes(&mut document, &[], &[(c, over)]).expect("placed");
     let mut harness = Harness::wiring(document);
     let hidden = harness.input_at(b, VALUE, 0);
     assert!(harness.on_screen(c).contains(hidden));
@@ -408,7 +415,12 @@ fn the_node_graph_linking_golden() {
         (c, Point::new(180.0, 75.0)),
         (merge, Point::new(360.0, 0.0)),
     ];
-    ops::place_nodes(&mut document, &places.map(|(node, at)| (node, Some(at)))).expect("placed");
+    ops::place_nodes(
+        &mut document,
+        &[],
+        &places.map(|(node, at)| (node, Some(at))),
+    )
+    .expect("placed");
     let mut harness = Harness::new(document);
     harness.view.is_showing_unused = true;
     harness.view.is_framed = false;

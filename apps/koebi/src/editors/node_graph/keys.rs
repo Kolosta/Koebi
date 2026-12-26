@@ -148,7 +148,12 @@ mod tests {
         let (renamed, still) = keys(&document);
         assert_ne!(renamed, first);
         assert_eq!(still, placed);
-        ops::place_nodes(&mut document, &[(number, Some(Point::new(10.0, 20.0)))]).expect("placed");
+        ops::place_nodes(
+            &mut document,
+            &[],
+            &[(number, Some(Point::new(10.0, 20.0)))],
+        )
+        .expect("placed");
         assert_eq!(keys(&document).0, renamed);
         assert_ne!(keys(&document).1, placed);
         // Another document, another context, the unused sockets shown, another unit: other sizes.
@@ -162,7 +167,7 @@ mod tests {
         assert_ne!(sizes(document.graph(), inches), renamed);
         // A node showing its unused sockets: other sizes, the places as they were.
         let moved = keys(&document).1;
-        ops::show_unused(&mut document, &[number], true).expect("shown");
+        ops::show_unused(&mut document, &[], &[number], true).expect("shown");
         assert_ne!(keys(&document).0, renamed);
         assert_eq!(keys(&document).1, moved);
     }

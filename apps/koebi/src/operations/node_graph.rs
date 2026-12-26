@@ -191,7 +191,7 @@ impl Operation for Delete {
     fn run(&self, session: &mut Session) -> Outcome {
         let nodes: Vec<_> = selected(session).collect();
         let removed = session.run(n_!("Delete"), |document| {
-            let removal = ops::remove_nodes(document, &nodes)?;
+            let removal = ops::remove_nodes(document, &[], &nodes)?;
             if let Some(selection) = without_gone(document.selection(), document.graph()) {
                 document.select(selection, n_!("Select"));
             }
@@ -260,7 +260,9 @@ impl Operation for Mute {
         let muted =
             (nodes.iter()).any(|&node| graph.node(node).is_some_and(|node| !node.is_muted()));
         let label = if muted { n_!("Mute") } else { n_!("Unmute") };
-        match session.run(label, |document| ops::mute_nodes(document, &nodes, muted)) {
+        match session.run(label, |document| {
+            ops::mute_nodes(document, &[], &nodes, muted)
+        }) {
             Ok(0) => Outcome::Nothing,
             Ok(_) if kept.is_empty() => Outcome::Done(None),
             Ok(_) => Outcome::Done(Some(
@@ -314,7 +316,7 @@ impl Operation for ShowUnused {
             n_!("Hide Unused Sockets")
         };
         match session.run(label, |document| {
-            ops::show_unused(document, &nodes, is_shown)
+            ops::show_unused(document, &[], &nodes, is_shown)
         }) {
             Ok(0) => Outcome::Nothing,
             Ok(_) => Outcome::Done(None),

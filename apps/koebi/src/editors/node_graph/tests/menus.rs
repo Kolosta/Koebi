@@ -206,7 +206,7 @@ fn a_link_under_a_node_opens_the_node_graph_menu() {
         (other, Some(Point::new(middle.x - 10.0, middle.y - 10.0))),
     ];
     harness.edit(|document| {
-        ops::place_nodes(document, &places).expect("nodes");
+        ops::place_nodes(document, &[], &places).expect("nodes");
     });
     harness.frame();
     let middle = harness.on_link(link);
@@ -223,7 +223,7 @@ fn a_link_gone_while_its_menu_is_open_removes_nothing() {
     let mut harness = Harness::wiring(document);
     harness.right_click(harness.on_link(link));
     harness.edit(|document| {
-        ops::remove_links(document, &[link]).expect("a link");
+        ops::remove_links(document, &[], &[link]).expect("a link");
     });
     harness.frame();
     assert!(harness.view.context.is_open());

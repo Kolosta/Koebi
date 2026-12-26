@@ -126,7 +126,12 @@ fn passing() -> Document {
         (shape, Point::new(0.0, 0.0)),
         (muted, Point::new(300.0, 0.0)),
     ];
-    ops::place_nodes(&mut document, &places.map(|(node, at)| (node, Some(at)))).expect("placed");
+    ops::place_nodes(
+        &mut document,
+        &[],
+        &places.map(|(node, at)| (node, Some(at))),
+    )
+    .expect("placed");
     ops::set_muted(&mut document, muted, true).expect("muted");
     document
 }

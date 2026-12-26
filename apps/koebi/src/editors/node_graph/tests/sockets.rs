@@ -68,7 +68,7 @@ fn ctrl_h_shows_the_unused_sockets_of_the_selected_nodes_and_hides_them_once_eve
     assert_eq!(harness.last_step().as_deref(), Some("Hide Unused Sockets"));
     // One shows them, the other not: both show them, and undo gives the first back.
     harness.edit(|document| {
-        ops::show_unused(document, &[number], true).expect("shown");
+        ops::show_unused(document, &[], &[number], true).expect("shown");
     });
     harness.shift_click_on(harness.header(number));
     assert_eq!(harness.ctrl_h(), [Outcome::Done(None)]);
@@ -104,7 +104,7 @@ fn a_node_showing_its_unused_sockets_keeps_them_apart_from_the_switch_which_edit
     let hidden = harness.rows(second);
     assert!(hidden < ALL, "{hidden} rows of {ALL}");
     harness.edit(|document| {
-        ops::show_unused(document, &[first], true).expect("shown");
+        ops::show_unused(document, &[], &[first], true).expect("shown");
     });
     harness.frame();
     assert_eq!((harness.rows(first), harness.rows(second)), (ALL, hidden));
@@ -154,7 +154,7 @@ fn steady_frames_with_a_node_showing_its_unused_sockets_allocate_nothing() {
     let mut harness = Harness::wiring(document);
     harness.view.is_showing_unused = false;
     harness.edit(|document| {
-        ops::show_unused(document, &[rectangle], true).expect("shown");
+        ops::show_unused(document, &[], &[rectangle], true).expect("shown");
     });
     for _ in 0..3 {
         harness.frame();

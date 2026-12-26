@@ -167,9 +167,9 @@ fn an_interface_set_moves_the_links_out_of_its_uses_and_into_its_output() {
         .next()
         .expect("the square's layer");
     let position = doc.graph().position_of(held.id).expect("its place");
-    ops::link_into(&mut doc, layer, SocketRef::new(user, 0), 0).expect("a link");
+    ops::link_into(&mut doc, &[], layer, SocketRef::new(user, 0), 0).expect("a link");
     let through =
-        ops::link_into(&mut doc, SocketRef::new(user, 0), held.to, position).expect("a link");
+        ops::link_into(&mut doc, &[], SocketRef::new(user, 0), held.to, position).expect("a link");
     doc.apply(Edit::Unlink(held.id)).expect("unlinked");
     // Its entry in the stack, half opaque.
     let stack = held.to.node;

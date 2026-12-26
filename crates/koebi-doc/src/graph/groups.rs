@@ -119,6 +119,13 @@ impl Graph {
         self.groups.get(&id)
     }
 
+    /// The graph at `path` (ADR 0036): this one for an empty path, else the graph of its group
+    /// `path[0]`, of that graph's group `path[1]`, and so on. `None` when a group is missing.
+    pub fn graph_at(&self, path: &[GroupId]) -> Option<&Self> {
+        path.iter()
+            .try_fold(self, |graph, id| graph.group(*id).map(|group| &group.graph))
+    }
+
     /// The node group `id`, to edit its nodes. The clock advances: what evaluates the group's
     /// uses sees that it may have changed (ADR 0036).
     pub fn group_mut(&mut self, id: GroupId) -> Option<&mut NodeGroup> {

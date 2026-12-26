@@ -209,16 +209,16 @@ fn aim(
 fn dropped(session: &mut Session, wiring: &Wiring) {
     let done = match (wiring.held, wiring.detached, wiring.target) {
         (Held::Output(from), None, Some(target)) => session.run(ADD_LINK, |document| {
-            ops::link_into(document, from, target.socket, target.position).map(|_| ())
+            ops::link_into(document, &[], from, target.socket, target.position).map(|_| ())
         }),
         (Held::Input(to), None, Some(target)) => session.run(ADD_LINK, |document| {
-            ops::link_into(document, target.socket, to, usize::MAX).map(|_| ())
+            ops::link_into(document, &[], target.socket, to, usize::MAX).map(|_| ())
         }),
         (Held::Output(_), Some(link), Some(target)) => session.run(MOVE_LINK, |document| {
-            ops::move_link(document, link, target.socket, target.position).map(|_| ())
+            ops::move_link(document, &[], link, target.socket, target.position).map(|_| ())
         }),
         (Held::Output(_), Some(link), None) => session.run(REMOVE_LINK, |document| {
-            ops::remove_links(document, &[link]).map(|_| ())
+            ops::remove_links(document, &[], &[link]).map(|_| ())
         }),
         // Nothing to link: dropped on nothing from a socket, or no link to move from an input.
         (_, None, None) | (Held::Input(_), Some(_), _) => return,

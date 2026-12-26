@@ -62,7 +62,7 @@ fn selected_nodes_lie_over_the_others_for_the_pointer_too() {
         let other = other.expect("a node");
         let over = Point::new(at.x + 4.0, at.y);
         let places = [(number, Some(at)), (other, Some(over))];
-        ops::place_nodes(document, &places).expect("placed");
+        ops::place_nodes(document, &[], &places).expect("placed");
     });
     harness.frame();
     let other = harness.session.document().graph().nodes().last();

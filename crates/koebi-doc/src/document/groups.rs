@@ -5,9 +5,16 @@ use std::sync::Arc;
 
 use super::Document;
 use crate::edit::{Edit, EditError};
-use crate::graph::{GroupId, Interface, KindRef, LinkId, NodeId, SocketRef};
+use crate::graph::{Graph, GroupId, Interface, KindRef, LinkId, NodeId, SocketRef};
 
 impl Document {
+    /// The graph at `path` (ADR 0036): the top graph for an empty path, else the graph of its
+    /// group `path[0]`, of that graph's group `path[1]`, and so on ([`Graph::graph_at`]). `None`
+    /// when a group is missing.
+    pub fn graph_at(&self, path: &[GroupId]) -> Option<&Graph> {
+        self.graph.graph_at(path)
+    }
+
     /// Adds a node group named `name` with `interface`, as an edit: a graph holding its Group
     /// Input and Group Output nodes (ADR 0036). Returns its id.
     ///

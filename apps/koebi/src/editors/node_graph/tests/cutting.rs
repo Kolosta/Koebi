@@ -225,7 +225,12 @@ fn the_node_graph_cutting_golden() {
         (c, Point::new(140.0, 90.0)),
         (merge, Point::new(380.0, 0.0)),
     ];
-    ops::place_nodes(&mut document, &places.map(|(node, at)| (node, Some(at)))).expect("placed");
+    ops::place_nodes(
+        &mut document,
+        &[],
+        &places.map(|(node, at)| (node, Some(at))),
+    )
+    .expect("placed");
     let mut harness = Harness::new(document);
     harness.view.is_showing_unused = true;
     harness.view.is_framed = false;
