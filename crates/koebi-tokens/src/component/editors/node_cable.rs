@@ -22,6 +22,8 @@ koebi_design::tokens! {
     /// Node cable: color type layer output.
     NODE_CABLE_COLOR_TYPE_LAYER_OUTPUT = "node-cable.color.type-layer-output": Color ->
         semantic::ACCENT_COLOR_VISUAL_BRAND;
+    /// Node cable: color of what a muted node passes through, from its input to its output.
+    NODE_CABLE_COLOR_MUTED = "node-cable.color.muted": Color -> NODE_CABLE_COLOR_DEFAULT;
     /// Node cable: width.
     NODE_CABLE_WIDTH_DEFAULT = "node-cable.width.default": Dimension = px(2.0), range(0.5, 12.0);
 }

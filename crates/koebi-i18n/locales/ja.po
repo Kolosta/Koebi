@@ -4613,6 +4613,38 @@ msgid ""
 "document needs them."
 msgstr "ドキュメントの出力、ページ、そのスタックは残ります。ドキュメントに必要です。"
 
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Toggle Mute"
+msgstr "ミュートを切り替え"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Mutes the selected nodes, or unmutes them when every one is: "
+"a muted node passes its first input of each output's type through, "
+"or gives nothing."
+msgstr ""
+"選択したノードをミュートします。すべてミュート済みならミュートを解除します。ミュートされたノードは各出力と同じ型の最初の入力をそのまま渡すか、何も出力しません。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"None of the selected nodes can be muted: muting them would change "
+"nothing, they have a visibility of their own, or this version "
+"does not know them."
+msgstr ""
+"選択したノードはどれもミュートできません。ミュートしても何も変わらないか、独自の表示設定を持っているか、このバージョンでは認識できないノードです。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Mute"
+msgstr "ミュート"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Unmute"
+msgstr "ミュート解除"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The selected nodes that cannot be muted stay as they are."
+msgstr "ミュートできない選択ノードはそのまま残ります。"
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"

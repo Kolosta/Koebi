@@ -28,8 +28,9 @@
 //!   editor frames every node when it first shows a document.
 //!
 //! Showing the graph edits the document only as the user moves its nodes, links them, cuts
-//! their links, deletes them (X, an operation: [`crate::operations::node_graph`]) or edits their
-//! fields: each editor keeps its camera and its layout.
+//! their links, deletes or mutes them (X and M, operations: [`crate::operations::node_graph`]) or
+//! edits their fields: each editor keeps its camera and its layout. A muted node shows its
+//! header untinted, its text dimmed and what it passes through drawn across it.
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
@@ -225,6 +226,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &moving::MOVE,
         &cutting::CUT,
         &crate::operations::node_graph::DELETE,
+        &crate::operations::node_graph::MUTE,
     ],
 };
 

@@ -41,6 +41,12 @@ koebi_design::tokens! {
     /// Node box: text color.
     NODE_BOX_TEXT_COLOR_DEFAULT = "node-box.text.color.default": Color ->
         semantic::TEXT_COLOR_PRIMARY_DEFAULT;
+    /// Node box: header background color of a muted node, in place of its family's tint.
+    NODE_BOX_HEADER_BACKGROUND_COLOR_MUTED = "node-box.header.background.color.muted": Color ->
+        semantic::BACKGROUND_APP_DISABLED;
+    /// Node box: text color of a muted node, its title and its labels.
+    NODE_BOX_TEXT_COLOR_MUTED = "node-box.text.color.muted": Color ->
+        semantic::TEXT_COLOR_DISABLED_DEFAULT;
     /// Node box: corner radius.
     NODE_BOX_CORNER_RADIUS_DEFAULT = "node-box.corner-radius.default": Dimension ->
         semantic::RADIUS_CONTROL;

@@ -237,11 +237,13 @@ pub(super) fn draw_row(
         )
     };
     let kind = node.kind();
+    // A muted node's labels dimmed, as its title.
+    let text = style.text_of(node);
     match *row {
         Row::Output(index) => {
             if let Some(detail) = detail {
                 let name = output_name(kind, index).unwrap_or_default();
-                ui.label(name, inner(line), detail.font, style.text, Align::End);
+                ui.label(name, inner(line), detail.font, text, Align::End);
             }
             if let Some(ty) = kind.output(index) {
                 socket(ui, Vec2::new(line.max.x, line.center().y), ty, 1, style);
@@ -270,7 +272,7 @@ pub(super) fn draw_row(
                         fields::draw(ui, id, shown, label, at, style, (lengths, states));
                     }
                     None => {
-                        ui.label(name, inner(line), detail.font, style.text, Align::Start);
+                        ui.label(name, inner(line), detail.font, text, Align::Start);
                     }
                 }
             }

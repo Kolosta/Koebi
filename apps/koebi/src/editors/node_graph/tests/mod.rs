@@ -4,9 +4,9 @@
 //! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
-//! selecting ([`select`]), moving ([`moving`]), linking ([`linking`]) and deleting
-//! ([`deleting`]) them, and cutting their links ([`cutting`]), through the application's keymap
-//! ([`routed`]).
+//! selecting ([`select`]), moving ([`moving`]), linking ([`linking`]), deleting ([`deleting`])
+//! and muting ([`muting`]) them, and cutting their links ([`cutting`]), through the
+//! application's keymap ([`routed`]).
 
 use std::time::Duration;
 
@@ -35,6 +35,7 @@ mod detail;
 mod edit;
 mod linking;
 mod moving;
+mod muting;
 mod routed;
 mod select;
 

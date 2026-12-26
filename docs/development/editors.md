@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected, moved and deleted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), cut links (Ctrl+right drag), delete (X, Delete), mute (M), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -549,6 +549,15 @@ fields.
   selected, and says so beside what went otherwise. What went leaves the selection in the same
   step, with Edit mode's points of the objects gone and Line Mark mode's marks of their strokes.
   A field being typed into keeps its keys, and nothing runs while another editor's gesture does.
+- **Muting** ([ADR 0034](../adr/0034-muted-nodes.md)): M mutes the selected nodes that can be
+  muted as one undo step (*Mute*, `ops::mute_nodes`), or unmutes them (*Unmute*) once every one
+  is. What cannot be muted (the document's output, pages, objects, Merges, Color, Float and
+  Vector values, Previews) is passed over, and the Info editor says so; selected alone, it is
+  refused with the reason. A muted node shows its header untinted and its title and labels
+  dimmed, but those that number fields and switches draw themselves
+  (`component.node-box.header.background.color.muted`, `.text.color.muted`), and what it passes
+  through drawn across it under its rows, from the input each output gives to that output,
+  where both sockets show (`component.node-cable.color.muted`).
 
 ## Saved workspace and shortcuts
 

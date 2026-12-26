@@ -6,7 +6,7 @@ use std::time::Duration;
 use koebi_core::Color;
 use koebi_design::DesignSystem;
 use koebi_design::value::CubicBezier;
-use koebi_doc::{Family, SocketType};
+use koebi_doc::{Family, Node, SocketType};
 use koebi_render::DotGrid;
 use koebi_tokens::component as c;
 
@@ -30,6 +30,10 @@ pub(super) struct Style {
     pub(super) border_active: Color,
     pub(super) border_width_selected: f32,
     pub(super) text: Color,
+    /// A muted node's header, in place of its family's tint.
+    pub(super) header_muted: Color,
+    /// A muted node's title and labels.
+    pub(super) text_muted: Color,
     pub(super) radius: f32,
     /// Inside a node, on each side, and above its first row and below its last.
     pub(super) padding: f32,
@@ -52,6 +56,8 @@ pub(super) struct Style {
     pub(super) multi_gap: f32,
     pub(super) link: Color,
     pub(super) link_invalid: Color,
+    /// What a muted node passes through, drawn across it from its input to its output.
+    pub(super) link_muted: Color,
     pub(super) link_width: f32,
     /// Between the columns and between the nodes of a column, laid out automatically.
     pub(super) gaps: [f32; 2],
@@ -127,6 +133,8 @@ impl Style {
             border_active: design.get(c::NODE_BOX_BORDER_COLOR_ACTIVE),
             border_width_selected: design.get(c::NODE_BOX_BORDER_WIDTH_SELECTED).max(0.0),
             text: design.get(c::NODE_BOX_TEXT_COLOR_DEFAULT),
+            header_muted: design.get(c::NODE_BOX_HEADER_BACKGROUND_COLOR_MUTED),
+            text_muted: design.get(c::NODE_BOX_TEXT_COLOR_MUTED),
             radius: design.get(c::NODE_BOX_CORNER_RADIUS_DEFAULT).max(0.0),
             padding: design.get(c::NODE_BOX_PADDING_HORIZONTAL_DEFAULT).max(0.0),
             padding_vertical: design.get(c::NODE_BOX_PADDING_VERTICAL_DEFAULT).max(0.0),
@@ -143,6 +151,7 @@ impl Style {
             multi_gap: design.get(c::NODE_PORT_GAP_MULTI).max(0.0),
             link: design.get(c::NODE_CABLE_COLOR_DEFAULT),
             link_invalid: design.get(c::NODE_CABLE_COLOR_INCOMPATIBLE),
+            link_muted: design.get(c::NODE_CABLE_COLOR_MUTED),
             link_width: design.get(c::NODE_CABLE_WIDTH_DEFAULT).max(0.5),
             gaps: [
                 design.get(c::NODE_GRAPH_LAYOUT_GAP_HORIZONTAL).max(0.0),
@@ -165,6 +174,15 @@ impl Style {
         match family {
             Some(family) => self.headers[family_index(family)],
             None => self.header,
+        }
+    }
+
+    /// The color of the title and labels of `node`: dimmed when it is muted.
+    pub(super) const fn text_of(&self, node: &Node) -> Color {
+        if node.is_muted() {
+            self.text_muted
+        } else {
+            self.text
         }
     }
 
@@ -256,6 +274,13 @@ mod tests {
                 assert!(ratio >= needed, "{key}: {:?}: {ratio:.2}", FAMILIES[index]);
             }
             assert_eq!(style.header(None), style.header);
+            // A muted node apart from every family, from the body and from a node not muted.
+            assert!(
+                !headers.contains(&style.header_muted),
+                "{key}: muted header"
+            );
+            assert_ne!(style.header_muted, style.body, "{key}: muted header");
+            assert_ne!(style.text_muted, style.text, "{key}: muted text");
             for (index, color) in style.sockets.iter().enumerate() {
                 assert!(
                     !style.sockets[..index].contains(color),
