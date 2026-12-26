@@ -178,7 +178,7 @@ fn give(doc: &mut Document, to: SocketRef, value: &Value) -> Result<(), OpError>
         value: value.clone(),
     };
     match doc.apply(edit) {
-        Ok(_) => Ok(()),
+        Ok(()) => Ok(()),
         Err(EditError::BadInput(..)) => Err(OpError::Inexact),
         Err(error) => Err(error.into()),
     }
