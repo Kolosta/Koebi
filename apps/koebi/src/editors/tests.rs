@@ -119,6 +119,24 @@ fn an_editor_removed_or_showing_another_kind_ends_its_gesture() {
     host.removed(&[b]);
     let session = host.content.document.session_mut();
     assert!(session.may_edit(crate::tools::owner(a)));
+    // A Node Graph's move and its fields' drag, each a gesture of its own: they end with what
+    // it showed, and with it.
+    let graph = EditorKind::ALL
+        .iter()
+        .position(|kind| *kind == EditorKind::NodeGraph)
+        .expect("a kind");
+    for owner in [node_graph::owner, node_graph::fields_owner] {
+        host.set_kind(a, graph);
+        let session = host.content.document.session_mut();
+        session.begin(owner(a), "Move").unwrap();
+        host.set_kind(a, 0);
+        let session = host.content.document.session_mut();
+        assert!(session.may_edit(crate::tools::owner(b)));
+        session.begin(owner(b), "Move").unwrap();
+        host.removed(&[b]);
+        let session = host.content.document.session_mut();
+        assert!(session.may_edit(crate::tools::owner(a)));
+    }
 }
 
 #[test]

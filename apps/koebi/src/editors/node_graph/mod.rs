@@ -4,8 +4,8 @@
 //!
 //! - **Nodes** ([`node`]): a header with the node's name tinted by its family, and a row per
 //!   socket ([`rows`]), each socket in its type's color; an input no link enters shows its value
-//!   in a field ([`fields`]), read-only for now. Far out, labels and fields too small to read are
-//!   left out; farther, each node is a block of its header's tint.
+//!   in a field ([`fields`]) that edits it, as the Properties editor's do. Far out, labels and
+//!   fields too small to read are left out; farther, each node is a block of its header's tint.
 //! - **Unused sockets**, those no link uses and no field shows, are left out until the bar's
 //!   switch, or its action, shows them; each editor keeps its own choice.
 //! - **Links** ([`links`]): curves under the nodes; an invalid link, kept in the document, in
@@ -23,8 +23,8 @@
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
 //!   editor frames every node when it first shows a document.
 //!
-//! Showing the graph edits the document only as the user moves its nodes: each editor keeps its
-//! camera and its layout.
+//! Showing the graph edits the document only as the user moves its nodes or edits their fields:
+//! each editor keeps its camera and its layout.
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
@@ -242,6 +242,12 @@ pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((6 << 32) | u64::from(editor.get()))
 }
 
+/// The owner of the gestures a Node Graph's fields make (a number field dragged, a picker's
+/// changes), apart from its moves': each waits for the other.
+pub(crate) fn fields_owner(editor: EditorId) -> Owner {
+    Owner((7 << 32) | u64::from(editor.get()))
+}
+
 /// From a twentieth, where a node is a few pixels wide, to four times the nodes' size.
 const ZOOM_RANGE: ZoomRange = (0.05, 4.0);
 
@@ -320,12 +326,13 @@ pub(crate) fn show(
     let owner = owner(editor);
     let style = Style::resolve(design);
     // Another document: framed anew, what was said of the last one's links forgotten, and what
-    // was selecting or moving its nodes ended.
+    // was selecting or moving its nodes or open in their fields ended.
     if view.generation != generation {
         view.generation = generation;
         view.is_framed = false;
         view.navigation.stop();
         view.selecting.stop(session, owner);
+        view.fields.stop();
         view.tip = None;
     }
     view.shapes.update(
@@ -381,7 +388,12 @@ pub(crate) fn show(
             view.is_showing_unused,
             &style,
         );
+        // The fields answer while the nodes are drawn, which only reads the document; what they
+        // answered is applied once they are.
+        let fields = fields_owner(editor);
+        view.fields.begin(session, (fields, owner));
         ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, session));
+        view.fields.apply(session, fields);
         // The pointer, locked during a pan or wrapped during a move, is the glyph where their
         // cursor is drawn.
         if let Some(cursor) = view.navigation.grip().or(view.selecting.move_cursor()) {

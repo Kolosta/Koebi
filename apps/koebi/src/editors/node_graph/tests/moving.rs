@@ -1,15 +1,18 @@
 //! Moving the Node Graph's nodes (#405), through the application's keymap: a drag from a node
 //! and G, each one undo step that Escape or the right button puts back; a move ended by another
-//! document or elsewhere.
+//! document or elsewhere; the click that keeps a move reaching nothing else.
 
+use koebi_core::Vec2;
 use koebi_core::input::{Key, Modifiers, MouseButton};
+use koebi_doc::NodeId;
+use koebi_doc::kinds::array;
 use koebi_geom::Point;
 use koebi_workspace::EditorId;
 
-use super::super::owner;
+use super::super::{NODES, owner};
 use super::detail::fill_of;
 use super::routed::{MOTION, assert_near};
-use super::{Harness, document};
+use super::{Harness, ID, document};
 
 #[test]
 fn dragging_a_node_moves_the_selection_as_one_undo_step() {
@@ -173,4 +176,42 @@ fn a_move_ends_with_another_document_or_its_gesture_ended_elsewhere() {
     assert!(harness.view.selecting.move_cursor().is_none());
     harness.frame();
     assert!(!harness.state.is_action_in_progress());
+}
+
+#[test]
+fn the_click_that_keeps_a_move_reaches_no_field() {
+    let (document, ..) = document();
+    let mut harness = Harness::new(document);
+    let mut copies = NodeId(0);
+    harness.edit(|document| copies = document.add_node(array::KIND).expect("a node"));
+    harness.frame();
+    // Up close, the array selected, G pressed over its switch: the switch follows the pointer.
+    harness.up_close(copies, Vec2::new(60.0, 40.0));
+    harness.click_on(harness.header(copies));
+    let align = array::ALIGN.index();
+    let field = ID.with(NODES).with(copies.0).with(align as u64);
+    let over = harness.state.widget_rect(field).expect("a switch").center();
+    let value = |harness: &Harness| {
+        let graph = harness.session.document().graph();
+        graph
+            .node(copies)
+            .and_then(|node| node.input(align))
+            .cloned()
+    };
+    let before = value(&harness);
+    harness.move_to(over);
+    harness.press(Key::G);
+    assert!(harness.view.selecting.is_dragging());
+    harness.move_to(over + MOTION);
+    let steps = harness.steps().len();
+    // The move holds the pointer into the frame of the click that keeps it: the switch, drawn
+    // under the pointer again once the move ended, never gets the press.
+    harness.button(MouseButton::Left, true);
+    harness.button(MouseButton::Left, false);
+    harness.frame();
+    assert!(!harness.view.selecting.is_dragging());
+    assert_eq!(harness.state.active(), None);
+    assert_eq!(value(&harness), before);
+    let labels = harness.steps();
+    assert_eq!(&labels[steps..], ["Move Nodes"]);
 }

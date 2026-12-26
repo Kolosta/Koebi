@@ -844,6 +844,10 @@ msgstr ""
 msgid "Strokes & Fills"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/fields.rs
+msgid "Set Input"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid ""
 "This output's choices are not those of the input: the input "

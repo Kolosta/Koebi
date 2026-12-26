@@ -663,8 +663,10 @@ impl<'a> Ui<'a> {
         self.state.wheel_claiming = true;
     }
 
-    /// `true` when a component under the pointer took the wheel in the last frame.
-    pub(crate) fn is_wheel_claimed(&self) -> bool {
+    /// `true` when a component under the pointer took the wheel in the last frame (a number
+    /// field with Ctrl held over it): what scrolls, pans or zooms around it leaves the wheel's
+    /// notches alone.
+    pub fn is_wheel_claimed(&self) -> bool {
         self.state.wheel_claimed
     }
 

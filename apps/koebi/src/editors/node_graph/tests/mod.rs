@@ -3,8 +3,9 @@
 //! layout beside what each node feeds and around placed nodes, links between their sockets, what
 //! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
-//! frames, labels in every language and the editor's images. Selecting ([`select`]) and moving
-//! ([`moving`]) them, through the application's keymap ([`routed`]).
+//! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
+//! selecting ([`select`]) and moving ([`moving`]) them, through the application's keymap
+//! ([`routed`]).
 
 use std::time::Duration;
 
@@ -28,6 +29,7 @@ use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
 mod detail;
+mod edit;
 mod moving;
 mod routed;
 mod select;

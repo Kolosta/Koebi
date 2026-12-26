@@ -842,6 +842,10 @@ msgstr "線"
 msgid "Strokes & Fills"
 msgstr "線と塗り"
 
+#: apps/koebi/src/editors/node_graph/fields.rs
+msgid "Set Input"
+msgstr "入力を設定"
+
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid ""
 "This output's choices are not those of the input: the input "

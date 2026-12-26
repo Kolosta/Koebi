@@ -18,7 +18,7 @@
 use koebi_core::input::{Key, ModifierKey};
 use koebi_doc::Session;
 use koebi_doc::session::Owner;
-use koebi_i18n::{fill, n_, tr};
+use koebi_i18n::{fill, n_, tr, trc};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use crate::actions::APP;
@@ -31,6 +31,25 @@ pub(crate) mod outliner;
 /// The owner of the selections operations change, which no editor starts: they apply only while
 /// no gesture is in progress.
 pub(crate) const APPLICATION: Owner = Owner(0);
+
+/// What ends the context a step's name is translated in, before the name, as gettext keys its
+/// messages: a step named `"node\u{4}Blend mode"` is named as the node input, and says so in the
+/// interface's language ([`step_name`]).
+pub(crate) const STEP_CONTEXT: char = '\u{4}';
+
+/// The name of `step` in the interface's language: a message of its own, or one of the context
+/// written before [`STEP_CONTEXT`].
+pub(crate) fn step_name(step: &str) -> &str {
+    match step.split_once(STEP_CONTEXT) {
+        Some((context, name)) => trc(context, name),
+        None => tr(step),
+    }
+}
+
+/// The name of `step` in English, for the logs: without its context.
+pub(crate) fn step_id(step: &str) -> &str {
+    step.split_once(STEP_CONTEXT).map_or(step, |(_, name)| name)
+}
 
 /// Undoes the last step.
 pub(crate) static UNDO: ActionDef = ActionDef {
@@ -128,7 +147,8 @@ impl Operation for Undo {
         let step = session.document().undo_labels().last().map(str::to_owned);
         match (session.undo(), step) {
             (Ok(true), Some(step)) => {
-                Outcome::Done(Some(fill(tr("Undone: {step}."), &[("step", &tr(&step))])))
+                let name = step_name(&step);
+                Outcome::Done(Some(fill(tr("Undone: {step}."), &[("step", &name)])))
             }
             (Ok(true), None) => Outcome::Done(None),
             (Ok(false) | Err(_), _) => Outcome::Nothing,
@@ -153,7 +173,8 @@ impl Operation for Redo {
         let step = session.document().redo_labels().next().map(str::to_owned);
         match (session.redo(), step) {
             (Ok(true), Some(step)) => {
-                Outcome::Done(Some(fill(tr("Redone: {step}."), &[("step", &tr(&step))])))
+                let name = step_name(&step);
+                Outcome::Done(Some(fill(tr("Redone: {step}."), &[("step", &name)])))
             }
             (Ok(true), None) => Outcome::Done(None),
             (Ok(false) | Err(_), _) => Outcome::Nothing,
@@ -217,6 +238,18 @@ mod tests {
             })
             .unwrap();
         session
+    }
+
+    #[test]
+    fn a_step_s_name_is_translated_in_its_context() {
+        let french = koebi_i18n::find("fr").expect("French");
+        koebi_i18n::with_language(french, || {
+            let step = format!("node{STEP_CONTEXT}Merge");
+            assert_eq!(step_name(&step), trc("node", "Merge"));
+            assert_ne!(step_name(&step), tr("Merge"));
+            assert_eq!(step_name("Rename"), tr("Rename"));
+            assert_eq!(step_id(&step), "Merge");
+        });
     }
 
     #[test]

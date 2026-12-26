@@ -1,9 +1,11 @@
 //! The choices of the enumerations a node's inputs hold, as the editors name them, in the order
 //! they list them ([`super::inputs`]): each variant's index ([`koebi_doc::SocketEnum::index`])
-//! and its name, a message to translate in its enumeration's context.
+//! and its name, a message to translate in its enumeration's context; and what a dropdown of
+//! one shows ([`Menu`]), the Properties editor's and the Node Graph's alike.
 
 use koebi_doc::EnumKind;
-use koebi_i18n::nc_;
+use koebi_i18n::{nc_, trc};
+use koebi_ui::MenuItem;
 
 use super::blend_modes::{BLEND, BLENDS};
 
@@ -152,6 +154,50 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
                 (2, nc_!("along side", "Right")),
             ],
         ),
+    }
+}
+
+/// What a dropdown of a choice shows: the choices translated, the chosen one marked, and the
+/// chosen one's name. Built on the stack each frame it shows.
+pub(crate) struct Menu {
+    items: [MenuItem<'static>; MAX],
+    listed: &'static [(u32, &'static str)],
+    /// The name of the variant chosen, translated: empty for one the enumeration does not list.
+    pub(crate) label: &'static str,
+}
+
+impl Menu {
+    /// The dropdown of a choice of `kind`, `variant` chosen, marked as such unless the choice is
+    /// mixed (`is_mixed`: the objects shown differ).
+    pub(crate) fn of(kind: EnumKind, variant: u32, is_mixed: bool) -> Self {
+        let (context, listed) = of(kind);
+        let items = core::array::from_fn(|at| {
+            listed
+                .get(at)
+                .map_or(MenuItem::action(""), |&(index, name)| {
+                    let is_chosen = index == variant && !is_mixed;
+                    MenuItem::action(trc(context, name)).selected(is_chosen)
+                })
+        });
+        let label = listed
+            .iter()
+            .find(|(index, _)| *index == variant)
+            .map_or("", |(_, name)| trc(context, name));
+        Self {
+            items,
+            listed,
+            label,
+        }
+    }
+
+    /// Its items, in the order of the choices.
+    pub(crate) fn items(&self) -> &[MenuItem<'static>] {
+        &self.items[..self.listed.len().min(MAX)]
+    }
+
+    /// The variant item `index` chooses, if any.
+    pub(crate) fn variant(&self, index: usize) -> Option<u32> {
+        self.listed.get(index).map(|&(variant, _)| variant)
     }
 }
 

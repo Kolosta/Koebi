@@ -6,8 +6,7 @@
 use koebi_core::Rect;
 use koebi_core::expr::DEGREE;
 use koebi_doc::{EnumKind, Quantity, Value};
-use koebi_i18n::trc;
-use koebi_ui::{BarMapping, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId};
+use koebi_ui::{BarMapping, Dropdown, MenuState, NumberField, Ui, WidgetId};
 
 use super::Shown;
 use crate::editors::choices;
@@ -94,24 +93,12 @@ pub(super) fn dropdown(
     menu: &mut MenuState,
     (enumeration, variant, shown): (EnumKind, u32, &Shown<'_>),
 ) -> Option<u32> {
-    let (context, listed) = choices::of(enumeration);
-    let items: [MenuItem<'_>; choices::MAX] = core::array::from_fn(|at| {
-        listed
-            .get(at)
-            .map_or(MenuItem::action(""), |&(index, name)| {
-                let is_chosen = index == variant && !shown.is_mixed;
-                MenuItem::action(trc(context, name)).selected(is_chosen)
-            })
-    });
-    let label = listed
-        .iter()
-        .find(|(index, _)| *index == variant)
-        .map_or("", |(_, name)| trc(context, name));
+    let choices = choices::Menu::of(enumeration, variant, shown.is_mixed);
     let idle = editing.session.owner().is_none();
-    let choice = Dropdown::new(key, menu, &items[..listed.len().min(choices::MAX)])
-        .label(label)
+    let choice = Dropdown::new(key, menu, choices.items())
+        .label(choices.label)
         .mixed(shown.is_mixed)
         .enabled(idle && !shown.is_fixed)
         .show(ui, rect, window)?;
-    listed.get(choice.index()).map(|(index, _)| *index)
+    choices.variant(choice.index())
 }
