@@ -8,8 +8,11 @@
 //!   muted unless every one already is, then unmuted. A muted node passes its first input of
 //!   each output's type through, or gives nothing. The Info editor says why when none of them
 //!   can be, and that the others stay as they are beside those muted.
+//! - **Toggle Hidden Sockets** (Ctrl+H): the unused sockets of the selected nodes, in one step
+//!   ([`ops::show_unused`], ADR 0035): shown unless every one already shows them, then hidden.
+//!   Each node keeps it in the document, apart from the bar's switch showing every node's.
 
-use koebi_core::input::Key;
+use koebi_core::input::{Key, ModifierKey};
 use koebi_doc::ops::{self, OpError, Removal};
 use koebi_doc::{Graph, NodeId, Selection, Session};
 use koebi_i18n::{n_, tr};
@@ -132,6 +135,60 @@ impl Operation for Mute {
     }
 }
 
+/// Shows the unused sockets of the selected nodes, or hides them.
+pub(crate) static SHOW_UNUSED: ActionDef = ActionDef {
+    id: "node-graph.toggle-hidden-sockets",
+    label: n_!("Toggle Hidden Sockets"),
+    description: n_!(
+        "Shows the unused sockets of the selected nodes, those no link uses and no field shows, \
+        or hides them again when every one shows them. The document keeps it for each node."
+    ),
+    context: NODE_GRAPH,
+    defaults: &[Shortcut::key(Key::H).with(ModifierKey::Ctrl)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 5)),
+};
+
+/// Shows the unused sockets of the selected nodes, or hides them, in one step.
+#[derive(Debug)]
+pub(crate) struct ShowUnused;
+
+impl Operation for ShowUnused {
+    fn action(&self) -> &'static ActionDef {
+        &SHOW_UNUSED
+    }
+
+    fn poll(&self, session: &Session) -> bool {
+        is_editing(session)
+    }
+
+    fn run(&self, session: &mut Session) -> Outcome {
+        let graph = session.document().graph();
+        let nodes: Vec<_> = selected(session).collect();
+        // Shown, unless every one already shows them.
+        let is_shown = (nodes.iter())
+            .any(|&node| graph.node(node).is_some_and(|node| !node.is_showing_unused));
+        let label = if is_shown {
+            n_!("Show Unused Sockets")
+        } else {
+            n_!("Hide Unused Sockets")
+        };
+        match session.run(label, |document| {
+            ops::show_unused(document, &nodes, is_shown)
+        }) {
+            Ok(0) => Outcome::Nothing,
+            Ok(_) => Outcome::Done(None),
+            Err(error) => {
+                koebi_core::warn!(
+                    "the node graph's selection could not show or hide its sockets: {error:?}"
+                );
+                Outcome::Nothing
+            }
+        }
+    }
+}
+
 /// Whether the selected nodes may be edited: some are in the document, and no gesture runs.
 fn is_editing(session: &Session) -> bool {
     session.owner().is_none() && selected(session).next().is_some()
@@ -174,4 +231,4 @@ fn without_gone(selection: &Selection, graph: &Graph) -> Option<Selection> {
 }
 
 /// The Node Graph's operations.
-pub(crate) static OPERATIONS: [&dyn Operation; 2] = [&Delete, &Mute];
+pub(crate) static OPERATIONS: [&dyn Operation; 3] = [&Delete, &Mute, &ShowUnused];

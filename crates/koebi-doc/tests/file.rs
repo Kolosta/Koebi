@@ -417,8 +417,29 @@ fn version_11() -> DocumentFile {
     sample
 }
 
+/// The document of the version 12 sample, of graph format 8, some nodes showing their unused
+/// sockets in the Node Graph editor: version 11's, its document output and its first fill
+/// showing them. In older samples every node hides them.
+fn version_12() -> DocumentFile {
+    let mut sample = version_11();
+    let doc = &mut sample.document;
+    let mut fills: Vec<NodeId> = (doc.graph().nodes())
+        .filter(|node| node.kind().id() == fill::KIND.id)
+        .map(koebi_doc::Node::id)
+        .collect();
+    fills.sort_unstable();
+    let output = (doc.graph().nodes())
+        .find(|node| node.kind().id() == document::KIND.id)
+        .expect("the document output")
+        .id();
+    assert_eq!(ops::show_unused(doc, &[fills[0], output], true), Ok(2));
+    doc.reset_history();
+    sample.meta.name = "Version 12".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 11] {
+fn kept() -> [(&'static str, DocumentFile, bool); 12] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
@@ -430,7 +451,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 11] {
         ("version-8.koebi", version_8(), false),
         ("version-9.koebi", version_9(), false),
         ("version-10.koebi", version_10(), false),
-        ("version-11.koebi", version_11(), true),
+        ("version-11.koebi", version_11(), false),
+        ("version-12.koebi", version_12(), true),
     ]
 }
 

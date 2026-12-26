@@ -394,7 +394,8 @@ pub(super) fn width(
 /// node's padding, its lines [`Style::row_height`] high and a row gap apart), its menu or picker
 /// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`. A field right
 /// of its label starts `column` plus the label gap past the row's left, `column` being the
-/// node's widest label of such fields. What it answers goes to `states`, applied once the nodes are drawn.
+/// node's widest label of such fields. What it answers goes to `states`, applied once the nodes
+/// are drawn.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,

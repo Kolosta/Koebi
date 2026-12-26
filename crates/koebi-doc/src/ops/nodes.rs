@@ -1,7 +1,7 @@
 //! What the Node Graph editor does to nodes themselves, each as one step like any other
 //! operation: their places ([`crate::Node::position`]), set where a user puts them or left to
-//! the editor's automatic layout ([`place_nodes`]), removing them ([`remove_nodes`]) and muting
-//! them ([`mute_nodes`]).
+//! the editor's automatic layout ([`place_nodes`]), removing them ([`remove_nodes`]), muting
+//! them ([`mute_nodes`]) and showing their unused sockets or hiding them ([`show_unused`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -141,6 +141,42 @@ pub fn mute_nodes(doc: &mut Document, nodes: &[NodeId], muted: bool) -> Result<u
     })
 }
 
+/// Shows the unused sockets of `nodes`, nodes of the top level of the document's graph, in the
+/// Node Graph editor, or hides them, as one step (*Show Unused Sockets* or *Hide Unused
+/// Sockets*): the editor's Ctrl+H ([ADR 0035]). Those already so are passed over, a node listed
+/// twice counting once. How many changed; nothing changes, and no step, when none does.
+///
+/// # Errors
+///
+/// When a node of `nodes` is not in the document's graph ([`OpError::NoNode`]), or an edit
+/// fails; nothing changes then.
+///
+/// [ADR 0035]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0035-unused-sockets-per-node.md
+pub fn show_unused(doc: &mut Document, nodes: &[NodeId], is_shown: bool) -> Result<usize, OpError> {
+    let graph = doc.graph();
+    let mut changing = BTreeSet::new();
+    for &node in nodes {
+        let found = graph.node(node).ok_or(OpError::NoNode(node))?;
+        if found.is_showing_unused != is_shown {
+            changing.insert(node);
+        }
+    }
+    if changing.is_empty() {
+        return Ok(0);
+    }
+    let label = if is_shown {
+        "Show Unused Sockets"
+    } else {
+        "Hide Unused Sockets"
+    };
+    transaction(doc, label, |doc| {
+        for &node in &changing {
+            doc.apply(Edit::ShowUnused { node, is_shown })?;
+        }
+        Ok(changing.len())
+    })
+}
+
 /// Whether the document needs `node` of `graph`: its output or one of its pages.
 fn is_needed(graph: &Graph, node: NodeId) -> bool {
     graph.node(node).is_some_and(|node| {
@@ -158,7 +194,7 @@ mod tests {
     use super::*;
     use crate::graph::{GroupSocket, Interface, SocketRef};
     use crate::kinds::{document, float, path_object, transform_geometry};
-    use crate::ops::{Shape, add_shape, duplicate, new_document};
+    use crate::ops::{Shape, add_shape, duplicate, duplicate_linked, new_document};
     use crate::value::{Quantity, SocketType};
 
     #[test]
@@ -366,5 +402,65 @@ mod tests {
         let node = doc.graph().node(user).unwrap();
         assert!(node.is_muted());
         assert_eq!(node.kind().muted_input(0), Some(0));
+    }
+
+    #[test]
+    fn showing_unused_sockets_passes_over_the_nodes_already_showing_them_and_undoes() {
+        let (mut doc, page) = new_document().unwrap();
+        let number = doc.add_node(float::KIND).unwrap();
+        show_unused(&mut doc, &[page.page], true).unwrap();
+        let steps = doc.undo_labels().count();
+        let revision = doc.graph().node(number).unwrap().revision();
+        let outline = doc.outline_revision();
+        doc.mark_saved();
+        // The page already shows them: one changes, in one step, and evaluates as it did.
+        let asked = [number, page.page, number];
+        assert_eq!(show_unused(&mut doc, &asked, true), Ok(1));
+        assert_eq!(doc.undo_labels().count(), steps + 1);
+        assert_eq!(doc.undo_labels().last(), Some("Show Unused Sockets"));
+        let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_unused;
+        assert!(is_shown(&doc, number) && is_shown(&doc, page.page));
+        assert_eq!(doc.graph().node(number).unwrap().revision(), revision);
+        // Kept by the document, which is unsaved then, and no row of the Outliner.
+        assert!(doc.is_changed());
+        assert_eq!(doc.outline_revision(), outline);
+        // Nothing to change: no step.
+        assert_eq!(show_unused(&mut doc, &asked, true), Ok(0));
+        assert_eq!(doc.undo_labels().count(), steps + 1);
+        assert_eq!(show_unused(&mut doc, &asked, false), Ok(2));
+        assert_eq!(doc.undo_labels().last(), Some("Hide Unused Sockets"));
+        assert!(!is_shown(&doc, number) && !is_shown(&doc, page.page));
+        assert!(doc.undo());
+        assert!(is_shown(&doc, number) && is_shown(&doc, page.page));
+        assert!(doc.redo());
+        assert!(!is_shown(&doc, number) && !is_shown(&doc, page.page));
+        assert!(doc.undo());
+        assert_eq!(doc.outline_revision(), outline);
+        // A node that is not: nothing changes.
+        let gone = NodeId(9_999);
+        assert_eq!(
+            show_unused(&mut doc, &[number, gone], false),
+            Err(OpError::NoNode(gone))
+        );
+        assert!(is_shown(&doc, number));
+    }
+
+    #[test]
+    fn copies_show_the_unused_sockets_their_originals_show() {
+        let (mut doc, page) = new_document().unwrap();
+        let shape = Shape::Rectangle(Vector::new(4.0, 2.0));
+        let square = add_shape(&mut doc, page.stack, shape).unwrap();
+        let paint = crate::ops::paints(&doc, square).next().unwrap();
+        assert_eq!(show_unused(&mut doc, &[square, paint], true), Ok(2));
+        let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_unused;
+        // A copy, and an instance, made from the path object as another kind.
+        let shift = Vector::new(10.0, 0.0);
+        let copy = duplicate(&mut doc, &[square], shift).unwrap()[0].copy;
+        let copied = crate::ops::paints(&doc, copy).next().unwrap();
+        assert_ne!(copied, paint);
+        assert!(is_shown(&doc, copy) && is_shown(&doc, copied));
+        let instance = duplicate_linked(&mut doc, &[square], shift).unwrap()[0].copy;
+        assert_ne!(instance, square);
+        assert!(is_shown(&doc, instance));
     }
 }

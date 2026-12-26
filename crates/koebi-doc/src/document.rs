@@ -153,9 +153,9 @@ impl Document {
 
     /// The revision of the document's outline: it changes when nodes or links come or go, when
     /// a node is renamed, when a stroke's marks come or go and when collections change, undone
-    /// and redone included. Values, other settings, places in the Node Graph, mutes, the
-    /// selection and the mode leave it: what lists the document (the Outliner) builds its rows
-    /// again only when it changes.
+    /// and redone included. Values, other settings, places in the Node Graph and the unused
+    /// sockets it shows, mutes, the selection and the mode leave it: what lists the document
+    /// (the Outliner) builds its rows again only when it changes.
     pub const fn outline_revision(&self) -> u64 {
         self.outline
     }

@@ -1000,18 +1000,21 @@ msgid "Moves the view down."
 msgstr "Déplace la vue vers le bas."
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle unused sockets"
-msgstr "Basculer les connecteurs inutilisés"
+msgid "Toggle every node's unused sockets"
+msgstr "Basculer les connecteurs inutilisés de tous les nœuds"
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Shows the sockets no link uses and no field shows, or hides them again."
+msgid ""
+"Shows every node's sockets no link uses and no field shows in "
+"this editor, or hides them again, without changing the document."
 msgstr ""
-"Affiche les connecteurs qu’aucun lien n’utilise et qu’aucun "
-"champ ne montre, ou les masque à nouveau."
+"Affiche dans cet éditeur les connecteurs de tous les nœuds qu’aucun "
+"lien n’utilise et qu’aucun champ ne montre, ou les masque à "
+"nouveau, sans modifier le document."
 
 #: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Show unused sockets"
-msgstr "Afficher les connecteurs inutilisés"
+msgid "Show every node's unused sockets"
+msgstr "Afficher les connecteurs inutilisés de tous les nœuds"
 
 #: apps/koebi/src/editors/node_graph/moving.rs
 #: apps/koebi/src/editors/placement.rs
@@ -4838,6 +4841,29 @@ msgid "The selected nodes that cannot be muted stay as they are."
 msgstr ""
 "Les nœuds sélectionnés qui ne peuvent pas être rendus muets "
 "restent tels quels."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Toggle Hidden Sockets"
+msgstr "Basculer les connecteurs masqués"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Shows the unused sockets of the selected nodes, those no link "
+"uses and no field shows, or hides them again when every one "
+"shows them. The document keeps it for each node."
+msgstr ""
+"Affiche les connecteurs inutilisés des nœuds sélectionnés, ceux "
+"qu’aucun lien n’utilise et qu’aucun champ ne montre, ou les "
+"masque à nouveau quand chacun les affiche. Le document le garde "
+"pour chaque nœud."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Show Unused Sockets"
+msgstr "Afficher les connecteurs inutilisés"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Hide Unused Sockets"
+msgstr "Masquer les connecteurs inutilisés"
 
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs

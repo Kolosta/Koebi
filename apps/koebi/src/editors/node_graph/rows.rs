@@ -46,9 +46,11 @@ pub(super) struct Detail<'a> {
     pub(super) bounds: Rect,
 }
 
-/// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out unless
-/// `is_showing_unused`.
-pub(super) fn rows_of(graph: &Graph, node: &Node, is_showing_unused: bool, rows: &mut Vec<Row>) {
+/// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out unless the node
+/// shows them ([`Node::is_showing_unused`], ADR 0035) or the editor's switch shows every node's,
+/// `is_showing_all`.
+pub(super) fn rows_of(graph: &Graph, node: &Node, is_showing_all: bool, rows: &mut Vec<Row>) {
+    let is_showing_unused = is_showing_all || node.is_showing_unused;
     let id = node.id();
     let kind = node.kind();
     let is_read = |output: usize| {

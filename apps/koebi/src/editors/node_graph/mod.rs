@@ -6,14 +6,16 @@
 //!   socket ([`rows`]), each socket in its type's color; an input no link enters shows its value
 //!   in a field ([`fields`]) that edits it, as the Properties editor's do. Far out, labels and
 //!   fields too small to read are left out; farther, each node is a block of its header's tint.
-//! - **Unused sockets**, those no link uses and no field shows, are left out until the bar's
-//!   switch, or its action, shows them; each editor keeps its own choice.
+//! - **Unused sockets**, those no link uses and no field shows, are left out unless the node
+//!   shows them, as Ctrl+H sets for the selected nodes in the document (ADR 0035), or the bar's
+//!   switch, or its action, shows every node's: each editor keeps its own switch.
 //! - **Links** ([`links`]): curves under the nodes; an invalid link, kept in the document, in
 //!   the error color, with a tooltip saying why when the pointer rests on it beside the nodes.
 //! - **Layout** ([`layout`]): a node no one placed lies left of what it feeds, in columns by
 //!   its depth from what nothing reads. The nodes are measured again only when the document,
-//!   its structure, the nodes' names, its unit, the unused sockets shown, the language, the
-//!   fonts or the style change, and laid out again when their places change too.
+//!   its structure, the nodes' names, its unit, the unused sockets shown (by the switch or a
+//!   node), the language, the fonts or the style change, and laid out again when their places
+//!   change too.
 //! - **Selecting and moving** ([`select`], [`moving`]): clicks, Shift+clicks and boxes select
 //!   nodes, an object's node its object too; a drag from a node or G moves the selected nodes,
 //!   one undo step. The selection is the session's: every Node Graph shows it, selected nodes
@@ -28,9 +30,10 @@
 //!   editor frames every node when it first shows a document.
 //!
 //! Showing the graph edits the document only as the user moves its nodes, links them, cuts
-//! their links, deletes or mutes them (X and M, operations: [`crate::operations::node_graph`]) or
-//! edits their fields: each editor keeps its camera and its layout. A muted node shows its
-//! header untinted, its text dimmed and what it passes through drawn across it.
+//! their links, deletes or mutes them or shows their unused sockets (X, M and Ctrl+H,
+//! operations: [`crate::operations::node_graph`]) or edits their fields: each editor keeps its
+//! camera and its layout. A muted node shows its header untinted, its text dimmed and what it
+//! passes through drawn across it.
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
@@ -194,11 +197,15 @@ pub(crate) static PAN_DOWN: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::View, 3)),
 };
 
-/// Shows the sockets no link uses and no field shows, or hides them again.
+/// Shows every node's unused sockets in the editor, or hides them again, without editing the
+/// document.
 pub(crate) static TOGGLE_UNUSED: ActionDef = ActionDef {
     id: "node-graph.toggle-unused-sockets",
-    label: n_!("Toggle unused sockets"),
-    description: n_!("Shows the sockets no link uses and no field shows, or hides them again."),
+    label: n_!("Toggle every node's unused sockets"),
+    description: n_!(
+        "Shows every node's sockets no link uses and no field shows in this editor, or hides them \
+        again, without changing the document."
+    ),
     context: NODE_GRAPH,
     defaults: &[],
     repeats: false,
@@ -227,6 +234,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &cutting::CUT,
         &crate::operations::node_graph::DELETE,
         &crate::operations::node_graph::MUTE,
+        &crate::operations::node_graph::SHOW_UNUSED,
     ],
 };
 
@@ -430,7 +438,7 @@ pub(crate) fn top_bar(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, bar: &mut 
         .icon(koebi_icons::view::UNUSED_SOCKETS)
         .toggle(&mut view.is_showing_unused)
         .show(ui, rect);
-    ui.tooltip(id, tr("Show unused sockets"), rect);
+    ui.tooltip(id, tr("Show every node's unused sockets"), rect);
     // The graph, drawn before the bar, shows the change on the next frame.
     if view.is_showing_unused != was_showing {
         ui.request_redraw_after(core::time::Duration::ZERO);

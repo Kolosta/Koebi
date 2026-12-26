@@ -38,6 +38,7 @@ mod moving;
 mod muting;
 mod routed;
 mod select;
+mod sockets;
 
 const ID: WidgetId = WidgetId::new("node graph");
 

@@ -79,6 +79,14 @@ pub enum Edit {
         /// Whether it is muted.
         muted: bool,
     },
+    /// Shows a node's unused sockets in the Node Graph editor or hides them
+    /// ([`crate::Node::is_showing_unused`]).
+    ShowUnused {
+        /// The node.
+        node: NodeId,
+        /// Whether they show.
+        is_shown: bool,
+    },
     /// Adds a collection, as given.
     AddCollection(Box<Collection>),
     /// Removes a collection, which holds no other collection.
@@ -119,14 +127,15 @@ impl Edit {
             Self::Mute { node, .. } => Some((7, node.0, 0)),
             Self::SetSetup(_) => Some((8, 0, 0)),
             Self::SetSwatch(swatch) => Some((9, swatch.id.0, 0)),
+            Self::ShowUnused { node, .. } => Some((10, node.0, 0)),
             _ => None,
         }
     }
 
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
-    /// [`Edit::stroke_mark_count`]), places in the Node Graph, mutes, the setup, the swatches,
-    /// the selection and the mode leave it.
+    /// [`Edit::stroke_mark_count`]), places in the Node Graph and the unused sockets it shows,
+    /// mutes, the setup, the swatches, the selection and the mode leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)
@@ -142,6 +151,7 @@ impl Edit {
             | Self::SetSettings { .. }
             | Self::Move { .. }
             | Self::Mute { .. }
+            | Self::ShowUnused { .. }
             | Self::SetSetup(_)
             | Self::AddSwatch { .. }
             | Self::RemoveSwatch(_)
@@ -349,6 +359,14 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
                 .set_muted(node, muted)
                 .ok_or(EditError::NotMutable(node))?;
             Ok(Edit::Mute { node, muted: was })
+        }
+        Edit::ShowUnused { node, is_shown } => {
+            let target = graph.node_mut(node).ok_or(EditError::NoNode(node))?;
+            let was = core::mem::replace(&mut target.is_showing_unused, is_shown);
+            Ok(Edit::ShowUnused {
+                node,
+                is_shown: was,
+            })
         }
         Edit::AddCollection(collection) => {
             let id = collection.id;
