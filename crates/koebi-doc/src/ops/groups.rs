@@ -30,7 +30,7 @@ use koebi_geom::{Point, Vector};
 
 use super::OpError;
 use crate::document::Document;
-use crate::edit::{Edit, PlacedLink};
+use crate::edit::{Edit, EditError, PlacedLink};
 use crate::graph::{
     Graph, GroupId, GroupSocket, KindRef, Link, LinkId, LinkStatus, MergeEntry, NodeId, Settings,
     SocketRef,
@@ -76,32 +76,86 @@ fn is_held_stack(graph: &Graph, node: NodeId) -> bool {
         })
 }
 
-/// The links an operation keeps or makes, by the graph holding them (`None` for the top graph,
-/// or a group's) and their ids, with the status each must have for the document to draw the
-/// same.
+/// The graph an operation of this module acts in (ADR 0036): the document's, or the graph of
+/// one of its node groups. Deeper graphs, of groups defined inside groups, come from files
+/// only: grouping or ungrouping there is refused, as the groups their nodes use could be found
+/// elsewhere once they move.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Place(Option<GroupId>);
+
+impl Place {
+    /// The graph at address `at`.
+    ///
+    /// # Errors
+    ///
+    /// When its group is missing ([`EditError::Group`]), or a graph of the address defines
+    /// groups of its own ([`OpError::NestedGroups`]).
+    fn of(doc: &Document, at: &[GroupId]) -> Result<Self, OpError> {
+        let Some(&id) = at.first() else {
+            return Ok(Self(None));
+        };
+        let group = doc.graph().group(id).ok_or(EditError::Group(id))?;
+        if at.len() > 1 || group.graph.groups().next().is_some() {
+            return Err(OpError::NestedGroups(id));
+        }
+        Ok(Self(Some(id)))
+    }
+
+    /// Its address.
+    fn path(&self) -> &[GroupId] {
+        self.0.as_slice()
+    }
+
+    /// Its graph.
+    ///
+    /// # Errors
+    ///
+    /// When its group is missing ([`EditError::Group`]).
+    fn graph<'a>(&self, doc: &'a Document) -> Result<&'a Graph, OpError> {
+        super::graph_at(doc, self.path())
+    }
+
+    /// Its graph, for fresh ids.
+    ///
+    /// # Errors
+    ///
+    /// When its group is missing ([`EditError::Group`]).
+    fn graph_mut<'a>(&self, doc: &'a mut Document) -> Result<&'a mut Graph, OpError> {
+        super::graph_mut_at(doc, self.path())
+    }
+
+    /// Applies `edit` in its graph.
+    ///
+    /// # Errors
+    ///
+    /// When the edit fails.
+    fn apply(&self, doc: &mut Document, edit: Edit) -> Result<(), OpError> {
+        doc.apply(Edit::within(self.path(), edit))?;
+        Ok(())
+    }
+}
+
+/// The links an operation keeps or makes, by the graph holding them (the top graph, or a
+/// group's: a [`Place`]) and their ids, with the status each must have for the document to draw
+/// the same.
 #[derive(Debug, Default)]
 struct Expected(BTreeMap<(Option<GroupId>, LinkId), Option<LinkStatus>>);
 
 impl Expected {
-    /// The statuses the links of the top graph have, but those touching `leaving` nodes, which
-    /// the operation accounts for: they must stay.
-    fn kept(graph: &Graph, leaving: impl Fn(NodeId) -> bool) -> Self {
+    /// The statuses the links of `graph`, at `place`, have, but those touching `leaving` nodes,
+    /// which the operation accounts for: they must stay.
+    fn kept(graph: &Graph, place: Place, leaving: impl Fn(NodeId) -> bool) -> Self {
         Self(
             (graph.links())
                 .filter(|link| !leaving(link.from.node) && !leaving(link.to.node))
-                .map(|link| ((None, link.id), graph.status(link.id)))
+                .map(|link| ((place.0, link.id), graph.status(link.id)))
                 .collect(),
         )
     }
 
-    /// Link `link` of the top graph must have `status`.
-    fn top(&mut self, link: LinkId, status: Option<LinkStatus>) {
-        self.0.insert((None, link), status);
-    }
-
-    /// Link `link` of group `group`'s graph must have `status`.
-    fn inside(&mut self, group: GroupId, link: LinkId, status: Option<LinkStatus>) {
-        self.0.insert((Some(group), link), status);
+    /// Link `link` of the graph at `place` must have `status`.
+    fn add(&mut self, place: Place, link: LinkId, status: Option<LinkStatus>) {
+        self.0.insert((place.0, link), status);
     }
 
     /// Checks that each link has its status.
@@ -110,13 +164,10 @@ impl Expected {
     ///
     /// [`OpError::Inexact`] when one has another, or is missing.
     fn check(&self, doc: &Document) -> Result<(), OpError> {
-        let top = doc.graph();
         let is_kept = self.0.iter().all(|(&(group, link), &status)| {
-            let graph = match group {
-                None => Some(top),
-                Some(id) => top.group(id).map(|group| &group.graph),
-            };
-            graph.is_some_and(|graph| graph.link_of(link).is_some() && graph.status(link) == status)
+            Place(group)
+                .graph(doc)
+                .is_ok_and(|graph| graph.link_of(link).is_some() && graph.status(link) == status)
         });
         if is_kept {
             Ok(())
@@ -125,16 +176,17 @@ impl Expected {
         }
     }
 
-    /// Checks the links of the top graph touching `node`, about to go with it, and forgets
-    /// them: those standing for them carry their statuses on.
+    /// Checks the links of the graph at `place` touching `node`, about to go with it, and
+    /// forgets them: those standing for them carry their statuses on.
     ///
     /// # Errors
     ///
-    /// [`OpError::Inexact`] when one has not the status it must have.
-    fn settle(&mut self, doc: &Document, node: NodeId) -> Result<(), OpError> {
-        let graph = doc.graph();
+    /// [`OpError::Inexact`] when one has not the status it must have, [`EditError::Group`] when
+    /// the place's group is missing.
+    fn settle(&mut self, doc: &Document, place: Place, node: NodeId) -> Result<(), OpError> {
+        let graph = place.graph(doc)?;
         for link in graph.links_of(node) {
-            let wanted = self.0.remove(&(None, link.id));
+            let wanted = self.0.remove(&(place.0, link.id));
             if wanted.is_some_and(|status| status != graph.status(link.id)) {
                 return Err(OpError::Inexact);
             }
@@ -143,20 +195,20 @@ impl Expected {
     }
 }
 
-/// Links `from` to `to` of the top graph under the fresh id `id`, at `position` among its
-/// input's links, with a Merge entry.
+/// Links `from` to `to` of the graph at `place` under the fresh id `id`, at `position` among
+/// its input's links, with a Merge entry.
 fn add_link(
     doc: &mut Document,
-    id: LinkId,
+    (place, id): (Place, LinkId),
     (from, to): (SocketRef, SocketRef),
     (position, entry): (usize, Option<MergeEntry>),
 ) -> Result<(), OpError> {
-    doc.apply(Edit::Link(PlacedLink {
+    let link = Edit::Link(PlacedLink {
         link: Link { id, from, to },
         position,
         entry,
-    }))?;
-    Ok(())
+    });
+    place.apply(doc, link)
 }
 
 /// Sets the Merge entry of link `id` into `node`, when it enters a Merge.

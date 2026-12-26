@@ -18,7 +18,7 @@ fn grouping_and_ungrouping_paints_keeps_what_the_document_draws() {
     let (mut doc, _, object, fill, stroke, source) = square();
     let before = doc.graph().clone();
     let drawn = programs(&doc);
-    let user = ops::group_nodes(&mut doc, &[fill, stroke], "Paints").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[fill, stroke], "Paints").expect("grouped");
     assert_eq!(doc.undo_labels().last(), Some("Group Nodes"));
     // The use takes their place in the stack, and the Color node feeds it.
     assert_eq!(paints(&doc, object), [user, user]);
@@ -34,7 +34,7 @@ fn grouping_and_ungrouping_paints_keeps_what_the_document_draws() {
     assert_eq!(doc.selection().active_node(), Some(user));
     assert_eq!(programs(&doc), drawn);
     let grouped = doc.graph().clone();
-    let put_back = ops::ungroup_nodes(&mut doc, &[user]).expect("ungrouped");
+    let put_back = ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     assert_eq!(doc.undo_labels().last(), Some("Ungroup Nodes"));
     assert_eq!(put_back.len(), 2);
     assert_eq!(paints(&doc, object), put_back);
@@ -58,9 +58,9 @@ fn grouping_a_modifier_keeps_its_geometry_and_conversions() {
     })
     .expect("set");
     let drawn = programs(&doc);
-    let user = ops::group_nodes(&mut doc, &[modifier], "Moved").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[modifier], "Moved").expect("grouped");
     assert_eq!(programs(&doc), drawn);
-    ops::ungroup_nodes(&mut doc, &[user]).expect("ungrouped");
+    ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     assert_eq!(programs(&doc), drawn);
 }
 
@@ -75,7 +75,7 @@ fn an_along_path_its_object_feeds_stays_out_of_groups() {
     ops::set_copied(&mut doc, copies, Some(motif)).expect("copied");
     assert!(!ops::can_group(doc.graph(), copies));
     assert_eq!(
-        ops::group_nodes(&mut doc, &[copies], "Copies"),
+        ops::group_nodes(&mut doc, &[], &[copies], "Copies"),
         Err(OpError::NothingToGroup)
     );
 }
@@ -92,14 +92,14 @@ fn what_holds_objects_stays_out_of_groups() {
     let before = doc.graph().clone();
     // The object, the stack it lies in and the page: nothing to group.
     assert_eq!(
-        ops::group_nodes(&mut doc, &[object, stack, page], "None"),
+        ops::group_nodes(&mut doc, &[], &[object, stack, page], "None"),
         Err(OpError::NothingToGroup)
     );
     assert_eq!(*doc.graph(), before);
     assert_eq!(doc.undo_labels().count(), 0);
     // With a fill among them, the fill goes alone.
     let drawn = programs(&doc);
-    let user = ops::group_nodes(&mut doc, &[object, fill], "Fill").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[object, fill], "Fill").expect("grouped");
     assert!(doc.graph().node(object).is_some());
     let group = match doc.graph().node(user).expect("the use").kind() {
         KindRef::Group { group, .. } => *group,
@@ -116,7 +116,7 @@ fn what_holds_objects_stays_out_of_groups() {
     );
     assert_eq!(programs(&doc), drawn);
     assert_eq!(
-        ops::group_nodes(&mut doc, &[NodeId(u64::MAX)], "None"),
+        ops::group_nodes(&mut doc, &[], &[NodeId(u64::MAX)], "None"),
         Err(OpError::NoNode(NodeId(u64::MAX)))
     );
 }
@@ -124,7 +124,7 @@ fn what_holds_objects_stays_out_of_groups() {
 #[test]
 fn an_input_the_use_leaves_unlinked_gives_its_value_back_when_ungrouped() {
     let (mut doc, _, _, fill, _, source) = square();
-    let user = ops::group_nodes(&mut doc, &[fill], "Fill").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[fill], "Fill").expect("grouped");
     // The color enters by a link; unlinked, the use's own value goes in.
     let link = doc.graph().links_into(SocketRef::new(user, 0))[0];
     doc.apply(Edit::Unlink(link)).expect("unlinked");
@@ -135,7 +135,7 @@ fn an_input_the_use_leaves_unlinked_gives_its_value_back_when_ungrouped() {
     })
     .expect("set");
     let drawn = programs(&doc);
-    let put_back = ops::ungroup_nodes(&mut doc, &[user]).expect("ungrouped");
+    let put_back = ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     let copy = put_back[0];
     assert_eq!(
         doc.graph()
@@ -154,7 +154,7 @@ fn a_group_used_twice_stays_until_its_last_use_is_ungrouped() {
     let other =
         ops::add_shape(&mut doc, stack, Shape::Rectangle(Vector::new(3.0, 3.0))).expect("a square");
     let other_fill = paints(&doc, other)[0];
-    let user = ops::group_nodes(&mut doc, &[fill], "Fill").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[fill], "Fill").expect("grouped");
     let group = match doc.graph().node(user).expect("the use").kind() {
         KindRef::Group { group, .. } => *group,
         _ => unreachable!("a use"),
@@ -174,10 +174,10 @@ fn a_group_used_twice_stays_until_its_last_use_is_ungrouped() {
     )
     .expect("a link");
     let drawn = programs(&doc);
-    ops::ungroup_nodes(&mut doc, &[user]).expect("ungrouped");
+    ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     assert!(doc.graph().group(group).is_some());
     assert_eq!(uses(&doc), [second]);
-    ops::ungroup_nodes(&mut doc, &[second]).expect("ungrouped");
+    ops::ungroup_nodes(&mut doc, &[], &[second]).expect("ungrouped");
     assert!(doc.graph().group(group).is_none());
     assert_eq!(programs(&doc), drawn);
     assert_eq!(paints(&doc, object).len(), 2);
@@ -195,7 +195,7 @@ fn grouped_nodes_keep_their_places_and_the_use_lies_at_their_center() {
         ],
     )
     .expect("placed");
-    let user = ops::group_nodes(&mut doc, &[fill, stroke], "Paints").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[fill, stroke], "Paints").expect("grouped");
     let graph = doc.graph();
     assert_eq!(
         graph.node(user).expect("the use").position,
@@ -221,7 +221,7 @@ fn grouped_nodes_keep_their_places_and_the_use_lies_at_their_center() {
         ]
     );
     // Put back around the use's place.
-    let put_back = ops::ungroup_nodes(&mut doc, &[user]).expect("ungrouped");
+    let put_back = ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     let places: Vec<Option<Point>> = (put_back.iter())
         .map(|&node| doc.graph().node(node).expect("a node").position)
         .collect();

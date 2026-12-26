@@ -29,7 +29,7 @@ fn grouped_fill() -> (Document, NodeId, GroupId) {
     let level = doc.add_node(float::KIND).expect("a float");
     let opacity = SocketRef::new(fill, fill::OPACITY.index());
     doc.link(SocketRef::new(level, 0), opacity).expect("a link");
-    let user = ops::group_nodes(&mut doc, &[fill], "Fill").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[fill], "Fill").expect("grouped");
     let KindRef::Group { group: id, .. } = *doc.graph().node(user).expect("the use").kind() else {
         unreachable!("a use");
     };
@@ -40,7 +40,7 @@ fn grouped_fill() -> (Document, NodeId, GroupId) {
 fn assert_not_ungrouped(doc: &mut Document, user: NodeId, error: &OpError) {
     let before = doc.graph().clone();
     let steps = doc.undo_labels().count();
-    assert_eq!(ops::ungroup_nodes(doc, &[user]).as_ref(), Err(error));
+    assert_eq!(ops::ungroup_nodes(doc, &[], &[user]).as_ref(), Err(error));
     assert_eq!(*doc.graph(), before);
     assert_eq!(doc.undo_labels().count(), steps);
 }
@@ -93,7 +93,7 @@ fn every_group_input_gives_the_uses_inputs() {
     let index = inner.unlink(link).expect("unlinked").from.index;
     (inner.link(SocketRef::new(second, index), opacity)).expect("a link");
     let drawn = Evaluator::new().programs(&doc).to_vec();
-    let put_back = ops::ungroup_nodes(&mut doc, &[user]).expect("ungrouped");
+    let put_back = ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     assert_eq!(Evaluator::new().programs(&doc).to_vec(), drawn);
     let graph = doc.graph();
     let into = graph.links_into(SocketRef::new(put_back[0], fill::OPACITY.index()));

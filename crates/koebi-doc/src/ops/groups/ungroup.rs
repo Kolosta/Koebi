@@ -16,12 +16,12 @@ use std::sync::Arc;
 
 use koebi_geom::{Point, Vector};
 
-use super::{Expected, add_link, center};
+use super::{Expected, Place, add_link, center};
 use crate::document::Document;
 use crate::edit::{Edit, EditError};
 use crate::graph::{
-    GroupSocket, Interface, KindRef, LinkId, LinkStatus, MergeEntry, Node, NodeGroup, NodeId,
-    SocketRef,
+    GroupId, GroupSocket, Interface, KindRef, LinkId, LinkStatus, MergeEntry, Node, NodeGroup,
+    NodeId, SocketRef,
 };
 use crate::kind::NodeKind;
 use crate::kinds::{color, float, vector};
@@ -32,22 +32,31 @@ use outputs::Leaving;
 /// How far apart the value nodes an interface leaves stand, in the Node Graph's units.
 const VALUE_GAP: f64 = 80.0;
 
-/// Puts the nodes of each group use among `uses` back in its place, as one step (*Ungroup
-/// Nodes*): the links through its interface become direct links again, and a group input the
-/// use left unlinked sets its value on the inputs it fed. Nodes that use no group are passed
-/// over. A group no node uses any more goes with its last use. The nodes put back are selected.
-/// Returns them.
+/// Puts the nodes of each group use among `uses`, nodes of the graph at `at`, back in its
+/// place, as one step (*Ungroup Nodes*): the links through its interface become direct links
+/// again, and a group input the use left unlinked sets its value on the inputs it fed. Nodes
+/// that use no group are passed over. A group no node uses any more goes with its last use. The
+/// nodes put back are selected, in the graph at `at`. Returns them.
 ///
 /// # Errors
 ///
-/// When a node of `uses` is not in the document's graph ([`OpError::NoNode`]), none uses a
+/// When a group of the address is missing ([`EditError::Group`]) or it leads inside groups
+/// defined inside groups ([`OpError::NestedGroups`]), when a node of `uses` is not in the graph
+/// ([`OpError::NoNode`]), none uses a
 /// group ([`OpError::NothingToUngroup`]), a group is missing ([`EditError::Group`]) or defines
 /// groups of its own ([`OpError::NestedGroups`]), when the document would not draw the same
 /// ([`OpError::Inexact`]: the use is muted, a cycle runs through it, its group holds what only
 /// a file puts in one or uses itself, a socket needing a value node has no kind of its type, or
 /// an input cannot hold the value it read), or when an edit fails; nothing changes then.
-pub fn ungroup_nodes(doc: &mut Document, uses: &[NodeId]) -> Result<Vec<NodeId>, OpError> {
-    let graph = doc.graph();
+pub fn ungroup_nodes(
+    doc: &mut Document,
+    at: &[GroupId],
+    uses: &[NodeId],
+) -> Result<Vec<NodeId>, OpError> {
+    let place = Place::of(doc, at)?;
+    let graph = place.graph(doc)?;
+    // The groups are the document's: no graph of the place defines any.
+    let top = doc.graph();
     let mut users = BTreeSet::new();
     let mut groups = BTreeSet::new();
     for &user in uses {
@@ -55,7 +64,7 @@ pub fn ungroup_nodes(doc: &mut Document, uses: &[NodeId]) -> Result<Vec<NodeId>,
         let KindRef::Group { group, .. } = node.kind() else {
             continue;
         };
-        let found = graph.group(*group).ok_or(EditError::Group(*group))?;
+        let found = top.group(*group).ok_or(EditError::Group(*group))?;
         if found.graph.groups().next().is_some() {
             return Err(OpError::NestedGroups(*group));
         }
@@ -67,12 +76,12 @@ pub fn ungroup_nodes(doc: &mut Document, uses: &[NodeId]) -> Result<Vec<NodeId>,
     }
     // Every link keeps its status, those of the uses too until each goes: ungrouping one may
     // change the links between the others.
-    let mut expected = Expected::kept(graph, |_| false);
+    let mut expected = Expected::kept(graph, place, |_| false);
     transaction(doc, "Ungroup Nodes", |doc| {
         let mut put_back = Vec::new();
         for &user in &users {
-            expected.settle(doc, user)?;
-            put_back.extend(ungroup(doc, user, &mut expected)?);
+            expected.settle(doc, place, user)?;
+            put_back.extend(ungroup(doc, place, user, &mut expected)?);
         }
         for group in groups {
             if !doc.graph().is_used(group) {
@@ -81,6 +90,7 @@ pub fn ungroup_nodes(doc: &mut Document, uses: &[NodeId]) -> Result<Vec<NodeId>,
         }
         expected.check(doc)?;
         let mut selection = doc.selection().clone();
+        selection.set_node_graph(at);
         selection.clear_nodes();
         for &node in &put_back {
             selection.select_node(node);
@@ -152,15 +162,15 @@ fn through(status: Option<LinkStatus>, value: &Value) -> Option<Value> {
     }
 }
 
-/// Makes input `to` read `value` while no valid link enters it, as it read it through the use:
-/// as its own value, or for a multi-input, as nothing.
+/// Makes input `to` of the graph at `place` read `value` while no valid link enters it, as it
+/// read it through the use: as its own value, or for a multi-input, as nothing.
 ///
 /// # Errors
 ///
 /// [`OpError::Inexact`] when it cannot: a multi-input would read a value, or the input cannot
 /// hold one of its type.
-fn give(doc: &mut Document, to: SocketRef, value: &Value) -> Result<(), OpError> {
-    let node = doc.graph().node(to.node).ok_or(OpError::NoNode(to.node))?;
+fn give(doc: &mut Document, place: Place, to: SocketRef, value: &Value) -> Result<(), OpError> {
+    let node = (place.graph(doc)?.node(to.node)).ok_or(OpError::NoNode(to.node))?;
     let (_, is_multi) = node.kind().input(to.index).ok_or(OpError::Inexact)?;
     if is_multi {
         return if matches!(value, Value::None) {
@@ -177,10 +187,9 @@ fn give(doc: &mut Document, to: SocketRef, value: &Value) -> Result<(), OpError>
         index: to.index,
         value: value.clone(),
     };
-    match doc.apply(edit) {
-        Ok(()) => Ok(()),
-        Err(EditError::BadInput(..)) => Err(OpError::Inexact),
-        Err(error) => Err(error.into()),
+    match place.apply(doc, edit) {
+        Err(OpError::Edit(EditError::BadInput(..))) => Err(OpError::Inexact),
+        done => done,
     }
 }
 
@@ -194,28 +203,36 @@ fn value_kind(ty: SocketType) -> Option<&'static NodeKind> {
     }
 }
 
-/// Makes `making`'s links: ids in the order of the links they stand for, so that a cycle keeps
-/// its invalid link, each at its place.
+/// Makes `making`'s links in the graph at `place`: ids in the order of the links they stand
+/// for, so that a cycle keeps its invalid link, each at its place.
 fn make(
     doc: &mut Document,
+    place: Place,
     mut making: Vec<Making>,
     expected: &mut Expected,
 ) -> Result<(), OpError> {
     making.sort_by_key(|link| link.order);
     let mut made: Vec<(LinkId, Making)> = making
         .into_iter()
-        .map(|link| (doc.graph_mut().new_link_id(), link))
-        .collect();
+        .map(|link| Ok((place.graph_mut(doc)?.new_link_id(), link)))
+        .collect::<Result<_, OpError>>()?;
     made.sort_by_key(|(_, link)| (link.to, link.rank));
     for (id, link) in made {
-        add_link(doc, id, (link.from, link.to), (link.at, link.entry))?;
-        expected.top(id, link.status);
+        add_link(
+            doc,
+            (place, id),
+            (link.from, link.to),
+            (link.at, link.entry),
+        )?;
+        expected.add(place, id, link.status);
     }
     Ok(())
 }
 
 /// A use being ungrouped.
 struct Ungrouping {
+    /// The graph it lies in.
+    place: Place,
     /// Its interface.
     interface: Arc<Interface>,
     /// Its group.
@@ -271,14 +288,15 @@ impl Ungrouping {
         } else {
             socket.name.as_str()
         };
-        let mut node = doc.graph_mut().new_node(KindRef::Static(kind), name);
+        let mut node = (self.place.graph_mut(doc)?).new_node(KindRef::Static(kind), name);
         node.position = place;
         let id = node.id();
-        doc.apply(Edit::AddNode(Box::new(node)))?;
-        give(doc, SocketRef::new(id, 0), own)?;
-        let link = doc.graph_mut().new_link_id();
-        add_link(doc, link, (from, SocketRef::new(id, 0)), (usize::MAX, None))?;
-        expected.top(link, status);
+        self.place.apply(doc, Edit::AddNode(Box::new(node)))?;
+        give(doc, self.place, SocketRef::new(id, 0), own)?;
+        let link = self.place.graph_mut(doc)?.new_link_id();
+        let into = SocketRef::new(id, 0);
+        add_link(doc, (self.place, link), (from, into), (usize::MAX, None))?;
+        expected.add(self.place, link, status);
         self.put_back.push(id);
         Ok(SocketRef::new(id, output))
     }
@@ -356,13 +374,13 @@ impl Ungrouping {
                             Some(Stand::Out(from)) => Some((*from, status)),
                             Some(Stand::Direct { from, status, own }) => {
                                 if !is_valid(*status) {
-                                    give(doc, target, own)?;
+                                    give(doc, self.place, target, own)?;
                                 }
                                 Some((*from, *status))
                             }
                             Some(Stand::Value(value)) => {
                                 if let Some(value) = through(status, value) {
-                                    give(doc, target, &value)?;
+                                    give(doc, self.place, target, &value)?;
                                 }
                                 None
                             }
@@ -385,7 +403,7 @@ impl Ungrouping {
                 }
             }
         }
-        make(doc, making, expected)
+        make(doc, self.place, making, expected)
     }
 }
 
@@ -393,10 +411,12 @@ impl Ungrouping {
 /// interface leaves among them. What the links made must keep goes to `expected`.
 fn ungroup(
     doc: &mut Document,
+    place: Place,
     user: NodeId,
     expected: &mut Expected,
 ) -> Result<Vec<NodeId>, OpError> {
-    let graph = doc.graph();
+    let top = doc.graph();
+    let graph = place.graph(doc)?;
     let node = graph.node(user).ok_or(OpError::NoNode(user))?;
     let KindRef::Group {
         group: id,
@@ -405,7 +425,7 @@ fn ungroup(
     else {
         return Err(OpError::WrongKind(user));
     };
-    let group = graph.group(*id).ok_or(EditError::Group(*id))?.clone();
+    let group = top.group(*id).ok_or(EditError::Group(*id))?.clone();
     let inside: Vec<&Node> = (group.graph.nodes())
         .filter(|node| {
             !matches!(
@@ -419,7 +439,7 @@ fn ungroup(
     // A link from the use into itself closes a cycle.
     let is_inexact = node.is_muted()
         || inside.iter().any(|node| match node.kind() {
-            KindRef::Group { group: used, .. } => graph.group_reaches(*used, *id),
+            KindRef::Group { group: used, .. } => top.group_reaches(*used, *id),
             kind => !kind.can_lie_in_group(),
         })
         || (graph.links_of(user)).any(|link| link.from.node == user && link.to.node == user);
@@ -451,12 +471,13 @@ fn ungroup(
     let output = (group.graph.nodes())
         .find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))
         .map(Node::id);
-    let place = |end: Option<&Node>| end.and_then(|end| end.position).map(|at| at + offset);
+    let put = |end: Option<&Node>| end.and_then(|end| end.position).map(|at| at + offset);
     let ends = (
-        place((group.graph.nodes()).find(|node| matches!(node.kind(), KindRef::GroupInput(_)))),
-        place(output.and_then(|output| group.graph.node(output))),
+        put((group.graph.nodes()).find(|node| matches!(node.kind(), KindRef::GroupInput(_)))),
+        put(output.and_then(|output| group.graph.node(output))),
     );
     let mut ungrouping = Ungrouping {
+        place,
         interface: Arc::clone(interface),
         group,
         output,
@@ -465,16 +486,16 @@ fn ungroup(
         put_back: Vec::new(),
     };
     for original in &originals {
-        let mut copy = doc.graph_mut().copy_node(original);
+        let mut copy = place.graph_mut(doc)?.copy_node(original);
         copy.position = original.position.map(|place| place + offset);
         ungrouping.copies.insert(original.id(), copy.id());
         ungrouping.put_back.push(copy.id());
-        doc.apply(Edit::AddNode(Box::new(copy)))?;
+        place.apply(doc, Edit::AddNode(Box::new(copy)))?;
     }
     let stands = ungrouping.stands(doc, entering, expected)?;
     ungrouping.link_inside(doc, &stands, expected)?;
     let gives = ungrouping.gives(&stands, outputs)?;
-    doc.apply(Edit::RemoveNode(user))?;
+    place.apply(doc, Edit::RemoveNode(user))?;
     ungrouping.link_leaving(doc, leaving, &gives, expected)?;
     Ok(ungrouping.put_back)
 }

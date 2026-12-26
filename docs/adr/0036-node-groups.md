@@ -152,7 +152,7 @@ Each edit returns its inverse, as every edit does (ADR 0028):
   - A use reads all of its inputs for each of its outputs. A cycle that would run through it,
     as when a node outside lies between two grouped ones, would change which links are valid:
     the operation is refused.
-- **`ops::group_nodes(doc, nodes, name)`** groups the nodes among `nodes` that can go into a
+- **`ops::group_nodes(doc, at, nodes, name)`** groups the nodes among `nodes` that can go into a
   group (`ops::can_group`), as one step, *Group Nodes*. The others stay where they are.
   - **What can go:** a node of a kind a group may hold that no object feeds. A stack, a
     coverage or a layer made of objects stays with them. So does a modifier its object feeds,
@@ -173,7 +173,7 @@ Each edit returns its inverse, as every edit does (ADR 0028):
   - **Inside,** the nodes keep their links among themselves, their values, settings, mutes and
     places. The Group Input and Group Output nodes stand to their left and right.
   - **The use** lies at the center of the nodes' places, and is selected alone, and active.
-- **`ops::ungroup_nodes(doc, uses)`** puts the nodes of each use among `uses` back in its place,
+- **`ops::ungroup_nodes(doc, at, uses)`** puts the nodes of each use among `uses` back in its place,
   as one step, *Ungroup Nodes*. Nodes that use no group are passed over; when none does,
   nothing happens (`OpError::NothingToUngroup`). Uses linked to one another ungroup together.
   - **Direct links:** a value crossing the interface may be converted by the link into the use
@@ -201,6 +201,32 @@ Each edit returns its inverse, as every edit does (ADR 0028):
     Output they stand for, and are selected.
 - **Tests compare the evaluated programs and the links' statuses** before and after grouping,
   after ungrouping, and after undoing each.
+
+### Editing inside groups
+
+- **A graph's address** is the path of group ids from the top graph to it, each defined in the
+  graph before it: empty for the top graph, `[g]` for the graph of the top graph's group `g`.
+  Edits made by Koebi define every group in the top graph, so a group's address has one id,
+  however deep its uses nest. `Document::graph_at(path)` reads a graph by its address, and
+  `Edit::within(path, edit)` wraps an edit in the `InGroup` edits that reach it.
+- **Entering a use** leads to the address of its group, found as the evaluator finds it: in the
+  innermost graph of the current address that defines its id (`ops::entered`).
+- **The Node Graph's operations take an address:** placing, linking, moving and removing links,
+  removing, muting and showing nodes' unused sockets, renaming them and setting their inputs,
+  grouping and ungrouping. A node is added inside a group by `Document::add_node_in`. At the
+  top, the address is empty and nothing changes. Inside a group:
+  - removing nodes removes those asked for, but the group's input and output, which stay;
+  - there are no objects, so what removing an object removes with it does not apply.
+- **Grouping inside a group** defines the new group in the top graph, as every edit defines
+  them, and adds its use where the nodes were. Ungrouping there puts the nodes back in that
+  graph, and removes the group once no graph uses it. Both are refused at a deeper address, or
+  in a graph that defines groups of its own (`OpError::NestedGroups`): only files make those,
+  and the groups the nodes use could then be found elsewhere once they move.
+- **The node selection names its graph.** The session's selected nodes and active node lie in
+  one graph, by its address (`Selection::node_graph`). Selecting nodes in another graph replaces
+  them. A Node Graph showing another graph shows none of them selected. Objects stay the top
+  graph's, and selecting nodes inside a group leaves them. Grouping and ungrouping select what
+  they made in the graph they acted in.
 
 ### Files
 

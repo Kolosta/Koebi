@@ -7,7 +7,8 @@ use std::sync::Arc;
 use koebi_geom::Point;
 
 use super::{
-    Expected, add_link, can_group, center, input_socket, output_socket, output_type, set_entry,
+    Expected, Place, add_link, can_group, center, input_socket, output_socket, output_type,
+    set_entry,
 };
 use crate::document::Document;
 use crate::edit::Edit;
@@ -24,19 +25,28 @@ const END_GAP: f64 = 240.0;
 /// A link with its place in its input's list and its Merge entry, as it was.
 type Placed = (Link, usize, Option<MergeEntry>);
 
-/// Turns the nodes of `nodes` that can go into a group ([`can_group`]) into a node group named
-/// `name`, used in their place, as one step (*Group Nodes*). The others stay where they are.
-/// The use is selected alone, and active. Returns it.
+/// Turns the nodes of `nodes`, nodes of the graph at `at`, that can go into a group
+/// ([`can_group`]) into a node group named `name`, used in their place, as one step (*Group
+/// Nodes*). The others stay where they are. The group is one of the document's, which every
+/// graph inside finds. The use is selected alone, and active, in the graph at `at`. Returns it.
 ///
 /// # Errors
 ///
-/// When a node of `nodes` is not in the document's graph ([`OpError::NoNode`]), when none can
-/// go into a group ([`OpError::NothingToGroup`]), when the document would not draw the same
+/// When a group of the address is missing ([`EditError::Group`](crate::EditError::Group)) or
+/// it leads inside groups defined inside groups ([`OpError::NestedGroups`]), when a node of
+/// `nodes` is not in the graph ([`OpError::NoNode`]), when none can go into a group
+/// ([`OpError::NothingToGroup`]), when the document would not draw the same
 /// ([`OpError::Inexact`]: a cycle runs across the nodes' edge, or would run through the use, as
 /// a use reads all of its inputs for each of its outputs), or when an edit fails; nothing
 /// changes then.
-pub fn group_nodes(doc: &mut Document, nodes: &[NodeId], name: &str) -> Result<NodeId, OpError> {
-    let graph = doc.graph();
+pub fn group_nodes(
+    doc: &mut Document,
+    at: &[GroupId],
+    nodes: &[NodeId],
+    name: &str,
+) -> Result<NodeId, OpError> {
+    let place = Place::of(doc, at)?;
+    let graph = place.graph(doc)?;
     for &node in nodes {
         graph.node(node).ok_or(OpError::NoNode(node))?;
     }
@@ -56,18 +66,19 @@ pub fn group_nodes(doc: &mut Document, nodes: &[NodeId], name: &str) -> Result<N
             .iter()
             .filter_map(|&node| graph.node(node)?.position),
     );
-    let mut expected = Expected::kept(graph, |node| grouped.contains(&node));
+    let mut expected = Expected::kept(graph, place, |node| grouped.contains(&node));
     transaction(doc, "Group Nodes", |doc| {
-        let (id, group) = made_group(doc, &grouped, &crossing, (name, interface), &mut expected)?;
+        let made = (name, interface);
+        let (id, group) = made_group(doc, place, (&grouped, &crossing), made, &mut expected)?;
         let interface = Arc::clone(&group.interface);
         doc.apply(Edit::AddGroup {
             id,
             group: Box::new(group),
         })?;
         for &node in &grouped {
-            doc.apply(Edit::RemoveNode(node))?;
+            place.apply(doc, Edit::RemoveNode(node))?;
         }
-        let mut user = (doc.graph_mut()).new_node(
+        let mut user = (place.graph_mut(doc)?).new_node(
             KindRef::Group {
                 group: id,
                 interface,
@@ -76,24 +87,25 @@ pub fn group_nodes(doc: &mut Document, nodes: &[NodeId], name: &str) -> Result<N
         );
         user.position = center;
         let user_id = user.id();
-        doc.apply(Edit::AddNode(Box::new(user)))?;
+        place.apply(doc, Edit::AddNode(Box::new(user)))?;
         for (index, source) in crossing.sources.iter().enumerate() {
-            let made = doc.graph_mut().new_link_id();
+            let made = place.graph_mut(doc)?.new_link_id();
             let to = SocketRef::new(user_id, index);
-            add_link(doc, made, (source.from, to), (usize::MAX, None))?;
+            add_link(doc, (place, made), (source.from, to), (usize::MAX, None))?;
             // The source's value enters the use as it is.
             let same = Some(LinkStatus::Valid(Conversion::Same));
-            expected.top(made, same);
+            expected.add(place, made, same);
         }
         for &(link, position, entry) in &crossing.out_by_place() {
-            let made = doc.graph_mut().new_link_id();
+            let made = place.graph_mut(doc)?.new_link_id();
             let from = SocketRef::new(user_id, crossing.output_of(link.from)?);
-            add_link(doc, made, (from, link.to), (position, entry))?;
+            add_link(doc, (place, made), (from, link.to), (position, entry))?;
             let status = crossing.statuses.get(&link.id).copied().flatten();
-            expected.top(made, status);
+            expected.add(place, made, status);
         }
         expected.check(doc)?;
         let mut selection = doc.selection().clone();
+        selection.set_node_graph(at);
         selection.clear_nodes();
         selection.select_node(user_id);
         selection.set_active_node(Some(user_id));
@@ -253,18 +265,19 @@ struct Inner {
     status: Option<LinkStatus>,
 }
 
-/// The node group the grouped nodes make: copies of them with their links among themselves,
-/// linked from its Group Input and into its Group Output as `crossing` says. What the links
-/// made inside must keep goes to `expected`.
+/// The node group the `grouped` nodes of the graph at `place` make, a group of the document:
+/// copies of them with their links among themselves, linked from its Group Input and into its
+/// Group Output as `crossing` says. What the links made inside must keep goes to `expected`.
 fn made_group(
     doc: &mut Document,
-    grouped: &BTreeSet<NodeId>,
-    crossing: &Crossing,
+    place: Place,
+    (grouped, crossing): (&BTreeSet<NodeId>, &Crossing),
     (name, interface): (&str, Interface),
     expected: &mut Expected,
 ) -> Result<(GroupId, NodeGroup), OpError> {
+    let graph = place.graph(doc)?;
     let originals: Vec<Node> = (grouped.iter())
-        .filter_map(|&node| doc.graph().node(node).cloned())
+        .filter_map(|&node| graph.node(node).cloned())
         .collect();
     let (id, mut group) = doc.graph_mut().new_group(name, interface);
     let inner = &mut group.graph;
@@ -296,7 +309,7 @@ fn made_group(
     };
     // The links into each grouped input, as they were: from a grouped node, or from the Group
     // Input in a source's place.
-    let graph = doc.graph();
+    let graph = place.graph(doc)?;
     let mut links = Vec::new();
     for node in &originals {
         for index in 0..node.kind().input_count() {
@@ -341,14 +354,15 @@ fn made_group(
             return Err(OpError::Inexact);
         }
         set_entry(inner, link.to.node, made, link.entry);
-        expected.inside(id, made, link.status);
+        expected.add(Place(Some(id)), made, link.status);
     }
     for (index, &from) in crossing.ends.iter().enumerate() {
         if let Some(from) = inside(from) {
             let made = inner
                 .link(from, SocketRef::new(output, index))
                 .map_err(|_| OpError::Inexact)?;
-            expected.inside(id, made.id, Some(LinkStatus::Valid(Conversion::Same)));
+            let same = Some(LinkStatus::Valid(Conversion::Same));
+            expected.add(Place(Some(id)), made.id, same);
         }
     }
     // The input and output beside the nodes, when they have places.

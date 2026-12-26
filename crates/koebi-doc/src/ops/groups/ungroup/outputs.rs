@@ -117,7 +117,7 @@ impl Ungrouping {
                 None => None,
                 Some(Gives::Value(value)) => {
                     if let Some(value) = through(link.status, value) {
-                        give(doc, link.to, &value)?;
+                        give(doc, self.place, link.to, &value)?;
                     }
                     None
                 }
@@ -128,7 +128,7 @@ impl Ungrouping {
                     if is_all_same.get(link.output) == Some(&true) =>
                 {
                     if !is_valid(*status) {
-                        give(doc, link.to, own)?;
+                        give(doc, self.place, link.to, own)?;
                     }
                     Some((*from, *status))
                 }
@@ -161,6 +161,6 @@ impl Ungrouping {
                 None => *gone.entry(link.to).or_default() += 1,
             }
         }
-        make(doc, making, expected)
+        make(doc, self.place, making, expected)
     }
 }

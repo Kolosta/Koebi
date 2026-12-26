@@ -1,17 +1,17 @@
 //! The Node Graph's operations inside node groups (ADR 0036): each acts in the graph at an
 //! address, its edits reaching it inside the group, as one step undone exactly, and the group's
-//! uses evaluate what they made; where entering a use leads; the node selection's graph.
+//! uses evaluate what they made; grouping and ungrouping there; where entering a use leads;
+//! the node selection's graph.
 
 mod tint;
 
 use std::sync::Arc;
 
+use koebi_core::LinearRgba;
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{fill, float};
 use koebi_doc::ops::{self, OpError, Removal};
-use koebi_doc::{
-    Document, EditError, GroupId, Interface, KindRef, NodeId, Selection, SocketRef, Value,
-};
+use koebi_doc::{Document, EditError, GroupId, KindRef, NodeId, Selection, SocketRef, Value};
 use koebi_geom::Point;
 use tint::{RED, drawn, ends, painted, square, tint};
 
@@ -65,11 +65,9 @@ fn nodes_inside_a_group_are_placed_muted_shown_and_renamed_in_its_graph() {
         inside(&doc, group).node(inner).expect("the fill").name,
         "Shade"
     );
-    // The top graph has no such node.
-    assert_eq!(
-        ops::place_nodes(&mut doc, &[], &[(inner, here)]),
-        Err(OpError::NoNode(inner))
-    );
+    // Ids are the graph's: a node of the top graph with the same id stays where it was.
+    let top = doc.graph().node(inner).map(|node| node.position);
+    assert_ne!(top, Some(here));
 }
 
 #[test]
@@ -78,48 +76,46 @@ fn links_inside_a_group_are_made_moved_and_removed_in_its_graph_and_its_uses_fol
     let (group, inner) = tint(&mut doc);
     painted(&mut doc, (object, paint), group);
     let at = [group];
+    let (color, opacity) = (
+        SocketRef::new(inner, fill::COLOR.index()),
+        SocketRef::new(inner, fill::OPACITY.index()),
+    );
     let mut evaluator = Evaluator::new();
     assert_eq!(drawn(&mut evaluator, &doc), [(RED, 0.5)]);
-    // A number of a quarter replaces the opacity entering the group.
+    // A number of a quarter, made inside, replaces the opacity entering the group.
     let quarter = doc
         .add_node_in(group, KindRef::Static(float::KIND))
         .expect("a number");
-    ops::set_property_in(
-        &mut doc,
-        &at,
-        quarter,
-        float::VALUE.index(),
-        Value::Float(0.25),
-    )
-    .expect("set");
-    let opacity = SocketRef::new(inner, fill::OPACITY.index());
-    let mut link = None;
+    let value = Value::Float(0.25);
+    ops::set_property_in(&mut doc, &at, quarter, float::VALUE.index(), value).expect("set");
+    let mut made = None;
     undone(&mut doc, |doc| {
-        link =
-            Some(ops::link_into(doc, &at, SocketRef::new(quarter, 0), opacity, 0).expect("a link"));
+        let from = SocketRef::new(quarter, 0);
+        made = Some(ops::link_into(doc, &at, from, opacity, 0).expect("a link"));
     });
-    let link = link.expect("a link");
-    assert_eq!(inside(&doc, group).links_into(opacity), [link]);
+    let made = made.expect("a link");
+    assert_eq!(inside(&doc, group).links_into(opacity), [made]);
     assert_eq!(drawn(&mut evaluator, &doc), [(RED, 0.25)]);
-    // Moved to the fill's... own color would not fit: moved back to the Group Input's socket.
-    let (input, _) = ends(&doc, group);
-    let color = SocketRef::new(inner, fill::COLOR.index());
+    // Moved to the fill's color, as a gray, in place of the color entering the group: the
+    // fill takes its own opacity.
     undone(&mut doc, |doc| {
-        assert_eq!(ops::remove_links(doc, &at, &[link]), Ok(1));
+        assert_eq!(ops::move_link(doc, &at, made, color, 0), Ok(true));
     });
-    assert_eq!(inside(&doc, group).links_into(opacity), []);
-    assert_eq!(drawn(&mut evaluator, &doc), [(RED, 1.0)]);
-    let from_input =
-        ops::link_into(&mut doc, &at, SocketRef::new(input, 1), opacity, 0).expect("a link");
-    assert_eq!(drawn(&mut evaluator, &doc), [(RED, 0.5)]);
-    let held = inside(&doc, group).links_into(color)[0];
+    assert_eq!(inside(&doc, group).links_into(color), [made]);
+    let gray = LinearRgba::new(0.25, 0.25, 0.25, 1.0);
+    assert_eq!(drawn(&mut evaluator, &doc), [(gray, 1.0)]);
+    // Removed: the fill takes its own color too.
     undone(&mut doc, |doc| {
-        assert_eq!(ops::move_link(doc, &at, from_input, opacity, 0), Ok(false));
-        assert_eq!(ops::move_link(doc, &at, held, color, 0), Ok(false));
-        ops::set_property_in(doc, &at, inner, fill::OPACITY.index(), Value::Float(0.75))
-            .expect("set");
+        assert_eq!(ops::remove_links(doc, &at, &[made]), Ok(1));
     });
-    assert_eq!(drawn(&mut evaluator, &doc), [(RED, 0.5)]);
+    assert_eq!(inside(&doc, group).links_into(color), []);
+    let own = inside(&doc, group)
+        .node(inner)
+        .and_then(|node| node.input(color.index));
+    let Some(&Value::Color(own)) = own else {
+        panic!("the fill's own color: {own:?}");
+    };
+    assert_eq!(drawn(&mut evaluator, &doc), [(own, 1.0)]);
 }
 
 #[test]
@@ -154,6 +150,64 @@ fn removing_nodes_inside_a_group_keeps_its_input_and_output() {
         })
     );
     assert_eq!(doc.undo_labels().count(), steps);
+}
+
+#[test]
+fn nodes_inside_a_group_are_grouped_and_ungrouped_there() {
+    let (mut doc, object, paint) = square();
+    let (group, inner) = tint(&mut doc);
+    painted(&mut doc, (object, paint), group);
+    let at = [group];
+    let mut evaluator = Evaluator::new();
+    let expected = drawn(&mut evaluator, &doc);
+    let before = doc.graph().clone();
+    // The new group is the document's; its use lies in the graph the nodes lay in.
+    let user = ops::group_nodes(&mut doc, &at, &[inner], "Shade").expect("grouped");
+    let made = match inside(&doc, group).node(user).map(koebi_doc::Node::kind) {
+        Some(KindRef::Group { group, .. }) => *group,
+        kind => panic!("a use inside: {kind:?}"),
+    };
+    assert!(doc.graph().group(made).is_some());
+    assert!(inside(&doc, group).node(inner).is_none());
+    assert_eq!(drawn(&mut evaluator, &doc), expected);
+    assert_eq!(doc.selection().node_graph(), at);
+    assert_eq!(doc.selection().nodes(), [user]);
+    let grouped = doc.graph().clone();
+    // Ungrouped, its nodes come back there, and the group goes.
+    let put_back = ops::ungroup_nodes(&mut doc, &at, &[user]).expect("ungrouped");
+    assert_eq!(put_back.len(), 1);
+    assert!(inside(&doc, group).node(put_back[0]).is_some());
+    assert!(doc.graph().group(made).is_none());
+    assert_eq!(drawn(&mut evaluator, &doc), expected);
+    assert_eq!(doc.selection().node_graph(), at);
+    assert_eq!(doc.selection().nodes(), put_back);
+    assert!(doc.undo());
+    assert_eq!(*doc.graph(), grouped);
+    assert!(doc.undo());
+    assert_eq!(*doc.graph(), before);
+}
+
+#[test]
+fn grouping_inside_groups_defined_inside_groups_is_refused() {
+    let (mut doc, _, _) = square();
+    let (group, inner) = tint(&mut doc);
+    let before = doc.graph().clone();
+    // Only files define groups inside groups: an address of two ids leads there.
+    let deeper = [group, GroupId(1)];
+    assert_eq!(
+        ops::group_nodes(&mut doc, &deeper, &[inner], "Deeper"),
+        Err(OpError::NestedGroups(group))
+    );
+    assert_eq!(
+        ops::ungroup_nodes(&mut doc, &deeper, &[inner]),
+        Err(OpError::NestedGroups(group))
+    );
+    let missing = GroupId(999);
+    assert_eq!(
+        ops::group_nodes(&mut doc, &[missing], &[inner], "Missing"),
+        Err(OpError::Edit(EditError::Group(missing)))
+    );
+    assert_eq!(*doc.graph(), before);
 }
 
 #[test]
@@ -202,7 +256,6 @@ fn entering_a_use_leads_to_its_groups_graph_found_as_the_evaluator_finds_it() {
     assert_eq!(ops::entered(&doc, &[outer], input), None);
     assert_eq!(ops::entered(&doc, &[], inner_user), None);
     assert_eq!(ops::entered(&doc, &[GroupId(999)], user), None);
-    let _ = Interface::default();
 }
 
 #[test]
