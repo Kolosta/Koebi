@@ -16,7 +16,7 @@ use koebi_doc::{Family, Graph, KindRef, Node, Quantity, SocketRef, SocketType};
 use koebi_render::{Corners, RectPrimitive};
 use koebi_ui::{Align, FontStyle, Ui, WidgetId};
 
-use super::fields::{self, Field, States};
+use super::fields::{self, Field, States, Width};
 use super::style::Style;
 use crate::editors::lengths::Lengths;
 use crate::editors::node_names;
@@ -38,12 +38,14 @@ pub(super) enum Row {
 }
 
 /// What a row draws besides its sockets, when it is read: the labels' font, how lengths read,
-/// the fields' states, and where their menus and pickers stay (the editor, in the window).
+/// the fields' states, where their menus and pickers stay (the editor, in the window), and the
+/// column the fields right of their labels start at in the node ([`Width::Beside`]).
 pub(super) struct Detail<'a> {
     pub(super) font: &'a FontStyle,
     pub(super) lengths: Lengths,
     pub(super) states: &'a mut States,
     pub(super) bounds: Rect,
+    pub(super) column: f32,
 }
 
 /// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out unless
@@ -161,23 +163,25 @@ fn socket_height(ends: usize, style: &Style) -> f32 {
     ends * (style.socket_size + style.multi_gap) - style.multi_gap
 }
 
-/// The width `row` of `node` asks for inside the node's padding: its label's, or its field's.
+/// The room `row` of `node` asks for inside the node's padding: its label's, or its field's.
 pub(super) fn width(
     ui: &mut Ui<'_>,
     node: &Node,
     row: &Row,
     lengths: Lengths,
     style: &Style,
-) -> f32 {
+) -> Width {
     let font = &ui.styles().text.label;
     let kind = node.kind();
     match *row {
-        Row::Output(index) => ui.text_width(output_name(kind, index).unwrap_or_default(), font),
+        Row::Output(index) => {
+            Width::Whole(ui.text_width(output_name(kind, index).unwrap_or_default(), font))
+        }
         Row::Input { input, field, .. } => {
             let name = input_name(kind, input).unwrap_or_default();
             match field {
                 Some(field) => fields::width(ui, field, name, lengths, style),
-                None => ui.text_width(name, font),
+                None => Width::Whole(ui.text_width(name, font)),
             }
         }
     }
@@ -259,11 +263,13 @@ pub(super) fn draw_row(
                             lengths,
                             states,
                             bounds,
+                            column,
                             ..
                         } = detail;
                         let id = id.with(input as u64);
                         let at = (inner(rect), bounds);
-                        fields::draw(ui, id, shown, name, at, style, (lengths, states));
+                        let label = (name, column);
+                        fields::draw(ui, id, shown, label, at, style, (lengths, states));
                     }
                     None => {
                         ui.label(name, inner(line), detail.font, style.text, Align::Start);

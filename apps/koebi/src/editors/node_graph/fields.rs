@@ -10,7 +10,8 @@
 //!   node: their sockets take links.
 //! - **Widths** do not follow the values, so that a node keeps its width as they change: a number
 //!   field takes room for the widest value its quantity expects ([`widest`]), a dropdown for its
-//!   widest choice.
+//!   widest choice. The fields right of their labels line up in one column in their node, past
+//!   the widest of those labels ([`Width::Beside`]).
 //! - **Editing** ([`super::super::fields::Edits`]): a drag of a number field is one gesture of
 //!   the fields' own owner ([`super::fields_owner`]), kept as one undo step that Escape or a
 //!   right click puts back; a color picker's changes are one too, kept as it closes, given up by
@@ -313,17 +314,32 @@ const PARTS: [&str; 2] = ["X", "Y"];
 /// The whole number a whole number field expects at widest.
 const WHOLE_SAMPLE: f64 = -1000.0;
 
-/// The width the row of `field` asks for, its label `label`, inside a node's padding.
+/// The room a row asks for inside a node's padding.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Width {
+    /// The whole row's width.
+    Whole(f32),
+    /// A label, then the label gap, then a field right of it: the node lines such fields up in
+    /// one column, past the widest of their labels.
+    Beside {
+        /// The label's width.
+        label: f32,
+        /// The field's width.
+        field: f32,
+    },
+}
+
+/// The room the row of `field` asks for, its label `label`, inside a node's padding.
 pub(super) fn width(
     ui: &mut Ui<'_>,
     field: Field,
     label: &str,
     lengths: Lengths,
     style: &Style,
-) -> f32 {
+) -> Width {
     let font = &ui.styles().text.label;
     let id = WidgetId::new("node-field-measure");
-    match field {
+    let whole = match field {
         Field::Number(quantity) => {
             let mut shown = 0.0;
             as_quantity(
@@ -343,14 +359,22 @@ pub(super) fn width(
             let mut checked = false;
             Checkbox::new(id, &mut checked).label(label).size(ui).x
         }
-        Field::Color => ui.text_width(label, font) + style.label_gap + style.field_min_width,
+        Field::Color => {
+            return Width::Beside {
+                label: ui.text_width(label, font),
+                field: style.field_min_width,
+            };
+        }
         Field::Choice(kind) => {
             let (context, listed) = choices::of(kind);
             let widest = listed
                 .iter()
                 .map(|&(_, name)| Dropdown::measure(ui, trc(context, name)).x)
                 .fold(style.field_min_width, f32::max);
-            ui.text_width(label, font) + style.label_gap + widest
+            return Width::Beside {
+                label: ui.text_width(label, font),
+                field: widest,
+            };
         }
         Field::Vector(quantity) => {
             let mut widest_part = ui.text_width(label, font);
@@ -362,18 +386,20 @@ pub(super) fn width(
             }
             widest_part
         }
-    }
+    };
+    Width::Whole(whole)
 }
 
 /// Draws the field of input `input` of `node`, `label` its label, in `rect` (its row inside the
 /// node's padding, its lines [`Style::row_height`] high and a row gap apart), its menu or picker
-/// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`. What it
-/// answers goes to `states`, applied once the nodes are drawn.
+/// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`. A field right
+/// of its label starts `column` past the row's left, after the label gap: the node's widest
+/// label of such fields. What it answers goes to `states`, applied once the nodes are drawn.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (node, input, field): (&Node, usize, Field),
-    label: &str,
+    (label, column): (&str, f32),
     (rect, bounds): (Rect, Rect),
     style: &Style,
     (lengths, states): (Lengths, &mut States),
@@ -418,12 +444,12 @@ pub(super) fn draw(
             }
         }
         (Field::Color, Some(&Value::Color(linear))) => {
-            let (text, place) = beside(ui, line(0), label, style);
+            let (text, place) = beside(line(0), column, style);
             ui.label(label, text, font, style.text, Align::Start);
             color(ui, id, (at, linear.to_srgb()), (place, bounds), states);
         }
         (Field::Choice(kind), Some(&Value::Enum(_, variant))) => {
-            let (text, place) = beside(ui, line(0), label, style);
+            let (text, place) = beside(line(0), column, style);
             ui.label(label, text, font, style.text, Align::Start);
             if let Some(chosen) = choice(ui, id, (kind, variant), (place, bounds), states) {
                 states.answer(id, at, Answered::Once(Value::Enum(kind, chosen)));
@@ -533,11 +559,11 @@ fn choice(
         .filter(|&chosen| chosen != variant)
 }
 
-/// Where a label and the field right of it lie in `line`: the label as wide as it is, the field
-/// in the rest, at least as wide as fields beside labels are.
-fn beside(ui: &mut Ui<'_>, line: Rect, label: &str, style: &Style) -> (Rect, Rect) {
-    let font = &ui.styles().text.label;
-    let start = (line.min.x + ui.text_width(label, font) + style.label_gap)
+/// Where a label and the field right of it lie in `line`: the label `column` wide, the node's
+/// widest of them, the field in the rest after the label gap, at least as wide as fields beside
+/// labels are.
+fn beside(line: Rect, column: f32, style: &Style) -> (Rect, Rect) {
+    let start = (line.min.x + column + style.label_gap)
         .min(line.max.x - style.field_min_width)
         .max(line.min.x);
     (

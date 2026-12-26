@@ -449,7 +449,8 @@ the graph edits the document only as the user moves its nodes or edits their fie
   field, its label inside, read as its quantity (a length in the document's unit, an angle in
   degrees, a share on a bar); a whole number; a switch in a checkbox; a color and a choice in a
   color field and a dropdown right of their label (`component.node-box.label.gap`, at least
-  `component.node-box.field.size.width.min` wide); a vector in two number fields, X and Y, on the
+  `component.node-box.field.size.width.min` wide), lined up in one column past the node's
+  widest of those labels; a vector in two number fields, X and Y, on the
   lines below its label. Geometry, paints, layers, coverage, transforms and text have no field:
   their sockets take links. A node is as wide as its widest label or field, and its width does not
   follow its values: a number field takes room for the widest value its quantity expects

@@ -17,7 +17,7 @@ use koebi_geom::Point;
 use koebi_render::RectPrimitive;
 use koebi_ui::{Align, Ui, WidgetId};
 
-use super::fields::States;
+use super::fields::{States, Width};
 use super::keys;
 use super::layout::{self, Feed, Item, Scratch};
 use super::links;
@@ -33,6 +33,8 @@ struct Shape {
     rows: (usize, usize),
     size: Vec2,
     family: Option<Family>,
+    /// The widest label of a field right of it: where those fields start, past the label gap.
+    column: f32,
 }
 
 /// A link laid out: the curve from its output to its input, in graph units.
@@ -136,10 +138,22 @@ impl Shapes {
             let font = &ui.styles().text.label;
             let mut widest = ui.text_width(rows::title(node), font);
             let mut height = style.header_height + 2.0 * style.padding_vertical;
+            // The fields right of their labels in one column: past the widest of those labels,
+            // as wide as the widest of them.
+            let (mut column, mut beside) = (0.0_f32, None::<f32>);
             for (index, row) in self.rows[start..].iter().enumerate() {
-                widest = widest.max(rows::width(ui, node, row, lengths, style));
+                match rows::width(ui, node, row, lengths, style) {
+                    Width::Whole(width) => widest = widest.max(width),
+                    Width::Beside { label, field } => {
+                        column = column.max(label);
+                        beside = Some(beside.map_or(field, |widest| widest.max(field)));
+                    }
+                }
                 let gap = if index > 0 { style.row_gap } else { 0.0 };
                 height += rows::row_height(row, style) + gap;
+            }
+            if let Some(field) = beside {
+                widest = widest.max(column + style.label_gap + field);
             }
             let width = (widest + 2.0 * style.padding).ceil().max(style.min_width);
             self.nodes.push(Shape {
@@ -147,6 +161,7 @@ impl Shapes {
                 rows: (start, self.rows.len()),
                 size: Vec2::new(width, height.ceil()),
                 family: rows::family_of(node.kind()),
+                column,
             });
         }
         self.nodes.sort_unstable_by_key(|shape| shape.node);
@@ -358,6 +373,8 @@ impl Shapes {
                     lengths,
                     states: &mut *states,
                     bounds,
+                    // Each node's own, as it is drawn.
+                    column: 0.0,
                 });
                 self.draw_node(ui, (id, graph, at), style, (layer, is_block), detail);
             }
@@ -409,7 +426,10 @@ impl Shapes {
             );
             ui.label(rows::title(node), title, font, style.text, Align::Start);
         }
-        let mut detail = detail;
+        let mut detail = detail.map(|detail| Detail {
+            column: shape.column,
+            ..detail
+        });
         for (row, top, height) in self.laid_rows(at, style) {
             let row_rect = Rect::from_min_max(
                 Vec2::new(rect.min.x, top),
@@ -420,6 +440,7 @@ impl Shapes {
                 lengths: detail.lengths,
                 states: &mut *detail.states,
                 bounds: detail.bounds,
+                column: detail.column,
             });
             rows::draw_row(ui, id, (node, &row), row_rect, style, row_detail);
         }
