@@ -91,8 +91,10 @@ impl Evaluator {
     }
 
     /// Forgets what no output holds any more: outlines of geometry gone, placements of outlines
-    /// gone, layers generated for layers gone. `graph` names the Arrays still there.
+    /// gone, layers generated for layers gone, pictures of values gone. `graph` names the Arrays
+    /// and the nodes still there.
     pub(super) fn forget_dead(&mut self, graph: &Graph) {
+        self.forget_pictures(graph);
         self.outlines
             .forget(|_, (geometry, _)| Arc::strong_count(geometry) == 1);
         self.placed.forget(graph);

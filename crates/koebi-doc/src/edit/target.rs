@@ -34,6 +34,7 @@ impl Edit {
             Self::SetSwatch(swatch) => at(9, swatch.id.0, 0),
             Self::ShowUnused { node, .. } => at(10, node.0, 0),
             Self::RenameGroup { id, .. } => at(11, id.0, 0),
+            Self::ShowPreview { node, .. } => at(12, node.0, 0),
             Self::InGroup { .. }
             | Self::AddNode(_)
             | Self::RemoveNode(_)

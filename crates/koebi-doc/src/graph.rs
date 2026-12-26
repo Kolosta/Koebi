@@ -147,6 +147,24 @@ impl KindRef {
         }
     }
 
+    /// The output a live preview of its nodes shows (ADR 0037): the first of a layer, a
+    /// geometry, a paint or a coverage. `None` for a kind without one, and for a kind this
+    /// version does not know, which it does not evaluate.
+    pub fn preview_output(&self) -> Option<usize> {
+        if matches!(self, Self::Opaque(_)) {
+            return None;
+        }
+        (0..self.output_count()).find(|&index| {
+            let pictured = [
+                SocketType::Layer,
+                SocketType::Geometry,
+                SocketType::Paint,
+                SocketType::Coverage,
+            ];
+            self.output(index).is_some_and(|ty| pictured.contains(&ty))
+        })
+    }
+
     /// Whether its nodes can be muted: an application's kind that gives something of its own
     /// from what goes through it ([`NodeKind::can_mute`]), or a use of a node group. Not a
     /// group's inputs and outputs, which are its interface, nor a kind this version does not
@@ -293,6 +311,10 @@ pub struct Node {
     /// Whether the Node Graph editor shows its unused sockets, those no link uses and no field
     /// shows, which it hides otherwise unless its switch shows every node's (ADR 0035).
     pub is_showing_unused: bool,
+    /// Whether the Node Graph editor shows a live preview of what it gives, above its rows
+    /// (ADR 0037): its first output of a layer, a geometry, a paint or a coverage
+    /// ([`KindRef::preview_output`]). Evaluation never reads it.
+    pub is_showing_preview: bool,
 }
 
 /// Nodes are equal when they hold the same: their revisions only count changes.
@@ -306,6 +328,7 @@ impl PartialEq for Node {
             && self.position == other.position
             && self.muted == other.muted
             && self.is_showing_unused == other.is_showing_unused
+            && self.is_showing_preview == other.is_showing_preview
     }
 }
 
@@ -360,6 +383,7 @@ impl Node {
         node.position = self.position;
         node.muted = self.muted && node.kind.can_mute();
         node.is_showing_unused = self.is_showing_unused;
+        node.is_showing_preview = self.is_showing_preview;
         node
     }
 }
@@ -647,6 +671,7 @@ impl Graph {
             position: None,
             muted: false,
             is_showing_unused: false,
+            is_showing_preview: false,
         }
     }
 
@@ -1346,6 +1371,50 @@ mod tests {
                 .is_err()
         );
         let _ = document::KIND;
+    }
+
+    #[test]
+    fn a_live_preview_shows_the_first_picture_a_node_outputs() {
+        let shows = |kind: &'static NodeKind| KindRef::Static(kind).preview_output();
+        assert_eq!(shows(path_object::KIND), Some(path_object::LAYER.index()));
+        assert_eq!(shows(page::KIND), Some(page::PAGE.index()));
+        assert_eq!(shows(fill::KIND), Some(fill::PAINT.index()));
+        assert_eq!(shows(transform_geometry::KIND), Some(0));
+        assert_eq!(shows(crate::kinds::coverage::KIND), Some(0));
+        // Nothing to picture: a number, a color, the document, and a Preview, with no output.
+        for kind in [float::KIND, color::KIND, document::KIND, preview::KIND] {
+            assert_eq!(shows(kind), None, "{}", kind.id);
+        }
+        // A use of a node group: the first of its outputs that is a picture.
+        let mut graph = Graph::new();
+        let output = |name: &str, ty| GroupSocket {
+            name: name.into(),
+            ty,
+            quantity: Quantity::Scalar,
+        };
+        let interface = Interface {
+            inputs: Vec::new(),
+            outputs: vec![
+                output("Size", SocketType::Float),
+                output("Shape", SocketType::Geometry),
+            ],
+        };
+        let group = graph.add_group("Sized", interface);
+        let used = graph.use_group(group).unwrap();
+        assert_eq!(graph.node(used).unwrap().kind().preview_output(), Some(1));
+        // A kind this version does not know is not evaluated: nothing, though it outputs a layer.
+        let layer = OpaqueSocket {
+            name: "Layer".into(),
+            ty: SocketType::Layer,
+            type_id: "layer".into(),
+        };
+        let opaque = Opaque {
+            id: "koebi.future.sparkle".into(),
+            inputs: Vec::new(),
+            outputs: vec![layer],
+            data: Vec::new(),
+        };
+        assert_eq!(KindRef::Opaque(Arc::new(opaque)).preview_output(), None);
     }
 
     #[test]

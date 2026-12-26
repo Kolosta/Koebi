@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use super::{Context, Evaluator, Out};
+use super::{Context, Evaluator, Out, Stats};
 use crate::graph::{Graph, GroupId, KindRef, NodeGroup, NodeId, SocketRef};
 use crate::kinds::path_object;
 
@@ -123,6 +123,14 @@ pub(super) struct Scope {
     ends: Option<(u64, Ends)>,
 }
 
+impl Scope {
+    /// How many pictures its evaluator keeps ([`super::Previewer::inspect`]).
+    #[cfg(test)]
+    pub(super) fn picture_count(&self) -> usize {
+        self.evaluator.pictures.len()
+    }
+}
+
 /// A group graph's Group Input nodes (one, unless a file holds more) and its first Group
 /// Output node.
 #[derive(Clone, Debug, Default)]
@@ -221,6 +229,47 @@ impl Evaluator {
             })
     }
 
+    /// What `read` gives in the scope of the group use `node` of `context`'s graph, with what
+    /// enters the use as it stands: the use is evaluated first, from the caches when nothing
+    /// it reads changed. `None` when `node` is no use, when its group is missing, when it lies
+    /// inside its own group or too deep, and when it is muted: a muted use evaluates no scope.
+    /// What `read` evaluates counts in [`Evaluator::stats`].
+    pub(super) fn in_scope<R>(
+        &mut self,
+        context: &Context<'_>,
+        node: NodeId,
+        read: impl FnOnce(&mut Self, &Context<'_>) -> R,
+    ) -> Option<R> {
+        let found = context.within.used(node)?;
+        if context.graph().node(node)?.is_muted() {
+            return None;
+        }
+        // Any of its outputs evaluates its scope again when what it reads changed, all of them
+        // marked together: one already cached evaluates nothing else.
+        let outputs = context.graph().node(node)?.kind().output_count();
+        let output = (0..outputs)
+            .find(|&output| self.cache.contains_key(&(node, output)))
+            .unwrap_or(0);
+        self.pull(context, node, output);
+        let Scope {
+            evaluator,
+            arguments,
+            owners,
+            ..
+        } = self.scopes.get_mut(&node)?;
+        let statuses = Arc::clone(evaluator.statuses.as_ref()?);
+        let inner = Context {
+            doc: context.doc,
+            within: context.within.inside(found),
+            statuses,
+            arguments,
+            owners,
+        };
+        let read = read(evaluator, &inner);
+        absorb(&mut self.stats, &mut evaluator.stats);
+        Some(read)
+    }
+
     /// Output `output` of the group use `node`: its group's Group Output's input, evaluated in
     /// the use's scope with what enters the use. Nothing when its group is missing, or when the
     /// use lies inside its own group.
@@ -282,12 +331,18 @@ impl Evaluator {
             .output
             .map_or(Out::None, |end| evaluator.input(&inner, end, output));
         evaluator.forget_dead(graph);
-        for (kind, count) in evaluator.stats.evaluated.drain() {
-            *self.stats.evaluated.entry(kind).or_default() += count;
-        }
-        self.stats.outlines += core::mem::take(&mut evaluator.stats.outlines);
+        absorb(&mut self.stats, &mut evaluator.stats);
         scope.ends = Some((structure, ends));
         self.scopes.insert(node, scope);
         out
     }
+}
+
+/// Adds what a scope's evaluator counted, `inner`, to the counts around it, and forgets it
+/// there. Nothing counted allocates nothing.
+fn absorb(stats: &mut Stats, inner: &mut Stats) {
+    for (kind, count) in inner.evaluated.drain() {
+        *stats.evaluated.entry(kind).or_default() += count;
+    }
+    stats.outlines += core::mem::take(&mut inner.outlines);
 }

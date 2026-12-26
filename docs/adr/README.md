@@ -46,3 +46,4 @@ one and link both.
 | [0034](0034-muted-nodes.md) | Muted nodes pass their input of the same type through, or give nothing | Accepted |
 | [0035](0035-unused-sockets-per-node.md) | Each node keeps whether the Node Graph shows its unused sockets | Accepted |
 | [0036](0036-node-groups.md) | Node groups are functions of their inputs, evaluated in a scope of their own for each use | Accepted |
+| [0037](0037-inspecting-values-in-the-node-graph.md) | The Node Graph shows values: the Preview node shows what enters it, and nodes keep a live preview | Accepted |

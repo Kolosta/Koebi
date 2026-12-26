@@ -299,3 +299,100 @@ fn programs_and_previews_with_group_uses_asked_for_again_allocate_nothing() {
     assert!(same);
     assert_eq!(count, 0, "asking again allocated {count} times");
 }
+
+/// What the Node Graph shows of sockets (ADR 0037), at the top and inside a use of a node
+/// group: asked for again with nothing changed, the same values and programs, without
+/// allocating.
+#[test]
+fn inspections_asked_for_again_allocate_nothing() {
+    use koebi_core::LinearRgba;
+    use koebi_doc::eval::{Inspected, Inspection};
+    use koebi_doc::kinds::{float, preview};
+
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let size = Vector::new(4.0, 2.0);
+    let object = ops::add_shape(&mut doc, page.stack, Shape::Rectangle(size)).expect("a shape");
+    let source = |doc: &Document, index: usize| {
+        let link = doc.graph().links_into(SocketRef::new(object, index))[0];
+        doc.graph().link_of(link).expect("a link").from.node
+    };
+    let geometry = source(&doc, path_object::GEOMETRY.index());
+    let paint = source(&doc, path_object::PAINTS.index());
+    // A group whose number and layer inputs each enter a Preview, drawing nothing, used once.
+    let socket = |name: &str, ty| GroupSocket {
+        name: name.into(),
+        ty,
+        quantity: Quantity::Scalar,
+    };
+    let interface = Interface {
+        inputs: vec![
+            socket("Size", SocketType::Float),
+            socket("Layer", SocketType::Layer),
+        ],
+        outputs: Vec::new(),
+    };
+    let group = doc.add_group("Sized", interface).expect("a group");
+    let input = (doc.graph().group(group).expect("the group").graph.nodes())
+        .find(|node| matches!(node.kind(), KindRef::GroupInput(_)))
+        .map(koebi_doc::Node::id)
+        .expect("its input");
+    let [shown, shown_layer] = [0, 1].map(|index| {
+        let shown = doc
+            .add_node_in(&[group], KindRef::Static(preview::KIND))
+            .expect("a preview");
+        doc.link_in(
+            &[group],
+            SocketRef::new(input, index),
+            SocketRef::new(shown, 0),
+        )
+        .expect("a link");
+        shown
+    });
+    let value = doc.add_node(float::KIND).expect("a number");
+    let user = doc.use_group(group).expect("a use");
+    doc.link(SocketRef::new(value, 0), SocketRef::new(user, 0))
+        .expect("a link");
+    let layer = SocketRef::new(object, path_object::LAYER.index());
+    doc.link(layer, SocketRef::new(user, 1)).expect("a link");
+    let asked: [(&[_], _, _); 6] = [
+        (&[], object, Inspected::Output(path_object::LAYER.index())),
+        (&[], geometry, Inspected::Output(0)),
+        (&[], paint, Inspected::Output(0)),
+        (&[], value, Inspected::Output(0)),
+        (&[user], shown, Inspected::Input(0)),
+        (&[user], shown_layer, Inspected::Input(0)),
+    ];
+    let gray = LinearRgba::new(0.5, 0.5, 0.5, 1.0);
+    let mut evaluator = Evaluator::new();
+    evaluator.programs(&doc);
+    let mut previewer = evaluator.previewer(&doc);
+    let first: Vec<_> = (asked.iter())
+        .map(|&(uses, node, socket)| previewer.inspect(uses, node, socket, gray))
+        .collect();
+    assert!(
+        first[..3]
+            .iter()
+            .all(|shown| matches!(shown, Inspection::Picture(_)))
+    );
+    assert_eq!(first[4], Inspection::Value(Value::Float(0.0)));
+    assert!(matches!(first[5], Inspection::Picture(_)));
+    // Nodes in sight ask for theirs every frame.
+    let (count, same) = koebi_testkit::allocations(|| {
+        (0..100).all(|_| {
+            evaluator.programs(&doc);
+            let mut previewer = evaluator.previewer(&doc);
+            (asked.iter().zip(&first)).all(|(&(uses, node, socket), first)| {
+                let again = previewer.inspect(uses, node, socket, gray);
+                match (&again, first) {
+                    (Inspection::Picture(again), Inspection::Picture(first)) => {
+                        std::sync::Arc::ptr_eq(again, first)
+                    }
+                    _ => again == *first,
+                }
+            })
+        })
+    });
+    assert!(same);
+    assert_eq!(count, 0, "asking again allocated {count} times");
+}

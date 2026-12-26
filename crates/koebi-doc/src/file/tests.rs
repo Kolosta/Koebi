@@ -599,7 +599,7 @@ fn a_new_document_writes_a_small_file() {
 
 mod meta;
 mod placement;
-mod unused;
+mod shown;
 
 /// Groups each using the next one twice ask for two to the power of their depth scopes of
 /// work: a file holding too many of them is refused, as a hostile one (ADR 0036).

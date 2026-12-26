@@ -438,8 +438,28 @@ fn version_12() -> DocumentFile {
     sample
 }
 
+/// The document of the version 13 sample, of graph format 9, some nodes showing a live preview
+/// in the Node Graph editor: version 12's, its first fill and its first path object showing
+/// one. In older samples no node shows one.
+fn version_13() -> DocumentFile {
+    let mut sample = version_12();
+    let doc = &mut sample.document;
+    let first = |doc: &Document, id: &str| {
+        (doc.graph().nodes())
+            .filter(|node| node.kind().id() == id)
+            .map(koebi_doc::Node::id)
+            .min()
+            .expect("a node of the kind")
+    };
+    let shown = [first(doc, fill::KIND.id), first(doc, path_object::KIND.id)];
+    assert_eq!(ops::show_previews(doc, &[], &shown, true), Ok(2));
+    doc.reset_history();
+    sample.meta.name = "Version 13".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 12] {
+fn kept() -> [(&'static str, DocumentFile, bool); 13] {
     [
         ("version-1.koebi", version_1(), false),
         ("version-2.koebi", version_2(), false),
@@ -452,7 +472,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 12] {
         ("version-9.koebi", version_9(), false),
         ("version-10.koebi", version_10(), false),
         ("version-11.koebi", version_11(), false),
-        ("version-12.koebi", version_12(), true),
+        ("version-12.koebi", version_12(), false),
+        ("version-13.koebi", version_13(), true),
     ]
 }
 

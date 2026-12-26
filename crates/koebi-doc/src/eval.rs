@@ -31,6 +31,9 @@
 //!   a transparent page that fits it, kept as pages' are. One hidden shows what it would draw.
 //! - **Vignettes** ([`Previewer::vignette`]): what one paint paints on a swatch of its own, as
 //!   a program kept as previews are. One muted shows what it would paint.
+//! - **Inspections** ([`Previewer::inspect`], ADR 0037): what any socket gives, as the Node
+//!   Graph shows it: the value itself, or a picture of what it draws kept as previews are, read
+//!   in the scope of the uses of node groups an editor entered.
 //! - **Strokes in pixels** ([`StrokeUnits::Viewport`]) are not outlined here: their step,
 //!   [`ViewStroke`], carries the geometry placed in the world and the style in pixels, and the
 //!   canvas outlines it for each view's zoom.
@@ -60,11 +63,13 @@ use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUni
 mod along;
 mod arrays;
 mod geometry;
+mod inspect;
 mod paints;
 pub(crate) mod scopes;
 mod sync;
 mod vignettes;
 
+pub use inspect::{Inspected, Inspection};
 use scopes::{Scope, Within};
 
 /// A filled outline in world coordinates, with its solid paint.
@@ -601,6 +606,8 @@ pub struct Evaluator {
     previews: IdMap<NodeId, ObjectPreview>,
     /// Each paint's last vignette and the paint it was made from.
     vignettes: IdMap<NodeId, vignettes::Vignette>,
+    /// Each socket's last picture, and what it was made from ([`Previewer::inspect`]).
+    pictures: IdMap<inspect::PictureKey, inspect::Pictured>,
     /// The scope of each use of a node group: its group's graph evaluated with what enters it.
     scopes: IdMap<NodeId, Scope>,
     /// The steps the last page flattened: what the next one reserves.
@@ -635,6 +642,7 @@ impl Default for Evaluator {
             pages: IdMap::default(),
             previews: IdMap::default(),
             vignettes: IdMap::default(),
+            pictures: IdMap::default(),
             scopes: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
@@ -717,9 +725,10 @@ impl Evaluator {
         self.previewer(doc).preview(object)
     }
 
-    /// What gives the previews of several objects of `doc` ([`Previewer::preview`]) and the
-    /// vignettes of its paints ([`Previewer::vignette`]), the document's changes taken in once
-    /// for them all: what rows in sight ask for each frame.
+    /// What gives the previews of several objects of `doc` ([`Previewer::preview`]), the
+    /// vignettes of its paints ([`Previewer::vignette`]) and what its sockets give
+    /// ([`Previewer::inspect`]), the document's changes taken in once for them all: what rows
+    /// and nodes in sight ask for each frame.
     pub fn previewer<'a>(&'a mut self, doc: &'a Document) -> Previewer<'a> {
         let context = self.sync(doc);
         Previewer {
@@ -1687,8 +1696,8 @@ impl Generated {
     }
 }
 
-/// The previews of objects and the vignettes of paints of one document as it stands
-/// ([`Evaluator::previewer`]).
+/// The previews of objects, the vignettes of paints and the inspections of sockets of one
+/// document as it stands ([`Evaluator::previewer`]).
 pub struct Previewer<'a> {
     evaluator: &'a mut Evaluator,
     context: Context<'a>,

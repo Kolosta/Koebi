@@ -19,7 +19,9 @@ use std::sync::Arc;
 
 use koebi_geom::{Anchor, Path, Point, Rect, Spacing, Spline, Subpath, Vector};
 
-use super::{LayerValue, Out, PaintValue, Previewer, Program, UNMUTED, kept, layer_bounds, paints};
+use super::{
+    Evaluator, LayerValue, Out, PaintValue, Previewer, Program, UNMUTED, kept, layer_bounds, paints,
+};
 use crate::graph::{MergeEntry, NodeId};
 use crate::instanced::{InstancedRecipe, Layout, radius};
 use crate::value::{BlendMode, StrokeUnits};
@@ -66,20 +68,7 @@ impl Previewer<'_> {
         {
             return last.program.clone();
         }
-        let (area, shown) = swatch(&value);
-        let area = Arc::new(area.contours());
-        let shown = shown.as_ref().unwrap_or(&value);
-        let program =
-            evaluator
-                .paint_layer(paint, &area, shown, None)
-                .and_then(|(layer, entry)| {
-                    let entry = MergeEntry {
-                        blend: BlendMode::Normal,
-                        ..entry
-                    };
-                    let layer = Arc::new(LayerValue::Merge(vec![(layer, entry)]));
-                    evaluator.fitted(paint, &layer)
-                });
+        let program = evaluator.swatched(paint, &value);
         // The same drawing again, as after a mute turned off and on: the same revision.
         let last = evaluator.vignettes.get(&paint).map(|last| &last.program);
         let program = kept(last, program);
@@ -91,6 +80,23 @@ impl Previewer<'_> {
             },
         );
         program
+    }
+}
+
+impl Evaluator {
+    /// What `paint` paints on its swatch, as a program of its own ([`Program::page`] is `page`):
+    /// a vignette's ([`Previewer::vignette`]). `None` when it paints nothing.
+    pub(super) fn swatched(&mut self, page: NodeId, paint: &PaintValue) -> Option<Arc<Program>> {
+        let (area, shown) = swatch(paint);
+        let area = Arc::new(area.contours());
+        let shown = shown.as_ref().unwrap_or(paint);
+        let (layer, entry) = self.paint_layer(page, &area, shown, None)?;
+        let entry = MergeEntry {
+            blend: BlendMode::Normal,
+            ..entry
+        };
+        let layer = Arc::new(LayerValue::Merge(vec![(layer, entry)]));
+        self.fitted(page, &layer)
     }
 }
 
@@ -400,7 +406,7 @@ mod tests {
         let shape = crate::ops::Shape::Rectangle(Vector::new(4.0, 4.0));
         let square = crate::ops::add_shape(&mut doc, page.stack, shape).unwrap();
         let stroke = crate::ops::add_stroke(&mut doc, square).unwrap();
-        let mut evaluator = super::super::Evaluator::new();
+        let mut evaluator = Evaluator::new();
         evaluator.programs(&doc);
         assert!(evaluator.previewer(&doc).vignette(stroke).is_some());
         assert!(evaluator.vignettes.contains_key(&stroke));

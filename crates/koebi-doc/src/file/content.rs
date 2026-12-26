@@ -56,7 +56,10 @@ use crate::{Graph, kinds};
 /// - **8:** a node may show its unused sockets in the Node Graph editor (`unused-shown`,
 ///   written only when set; ADR 0035). A node of an older format hides them, which is what it
 ///   meant: no migration.
-pub(super) const GRAPH_FORMAT: u64 = 8;
+/// - **9:** a node may show a live preview in the Node Graph editor (`preview-shown`, written
+///   only when set; ADR 0037). A node of an older format shows none, which is what it meant: no
+///   migration.
+pub(super) const GRAPH_FORMAT: u64 = 9;
 
 /// The first graph format whose nodes at the origin were placed there: before it, every node
 /// lay there unplaced.
@@ -74,7 +77,7 @@ pub(super) struct Migration {
 }
 
 /// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
-/// 5 and 8 a node field, 6 an input and an output, 7 made a field optional.
+/// 5, 8 and 9 a node field, 6 an input and an output, 7 made a field optional.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by
@@ -115,7 +118,15 @@ const MAX_REACH: usize = 1 << 20;
 
 /// The fields of a node record that every kind has or may have: what is left is an opaque
 /// node's data.
-const NODE_FIELDS: [&str; 6] = ["id", "kind", "name", "position", "unused-shown", "sockets"];
+const NODE_FIELDS: [&str; 7] = [
+    "id",
+    "kind",
+    "name",
+    "position",
+    "unused-shown",
+    "preview-shown",
+    "sockets",
+];
 
 /// The names of `kind`'s inputs, in index order.
 fn input_names(kind: &KindRef) -> Vec<String> {
@@ -283,6 +294,9 @@ pub(super) fn write_graph(graph: &Graph) -> RecordWriter {
             }
             if node.is_showing_unused {
                 record.bool("unused-shown", true);
+            }
+            if node.is_showing_preview {
+                record.bool("preview-shown", true);
             }
             record.record("sockets", write_sockets(node.kind()));
             if let KindRef::Group { group, .. } = node.kind() {
@@ -621,11 +635,13 @@ fn read_graph_into(
             // Before format 7, every node lay at the origin, no one having placed it.
             .filter(|&at| reading.format >= UNPLACED || at != Point::ORIGIN);
         let is_showing_unused = node.bool("unused-shown")? == Some(true);
+        let is_showing_preview = node.bool("preview-shown")? == Some(true);
         let _sockets = node.record("sockets")?;
         if opaque {
             if let Some(made) = graph.node_mut(id) {
                 made.position = position;
                 made.is_showing_unused = is_showing_unused;
+                made.is_showing_preview = is_showing_preview;
             }
             continue;
         }
@@ -653,6 +669,7 @@ fn read_graph_into(
         if let Some(made) = graph.node_mut(id) {
             made.position = position;
             made.is_showing_unused = is_showing_unused;
+            made.is_showing_preview = is_showing_preview;
             if let Some(settings) = settings {
                 made.settings = settings;
             }

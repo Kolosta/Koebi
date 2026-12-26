@@ -1,7 +1,8 @@
 //! What the Node Graph editor does to nodes themselves, each as one step like any other
 //! operation: their places ([`crate::Node::position`]), set where a user puts them or left to
 //! the editor's automatic layout ([`place_nodes`]), removing them ([`remove_nodes`]), muting
-//! them ([`mute_nodes`]) and showing their unused sockets or hiding them ([`show_unused`]).
+//! them ([`mute_nodes`]), showing their unused sockets or hiding them ([`show_unused`]) and
+//! showing their live previews or hiding them ([`show_previews`]).
 //!
 //! Each acts in the graph at an address (ADR 0036): the document's top graph for an empty one,
 //! a node group's graph otherwise, its edits wrapped in the [`Edit::InGroup`] edits reaching it.
@@ -195,6 +196,48 @@ pub fn show_unused(
     transaction(doc, label, |doc| {
         for &node in &changing {
             doc.apply(Edit::within(at, Edit::ShowUnused { node, is_shown }))?;
+        }
+        Ok(changing.len())
+    })
+}
+
+/// Shows the live previews of `nodes`, nodes of the graph at `at`, in the Node Graph editor, or
+/// hides them, as one step (*Show Previews* or *Hide Previews*): the editor's Shift+H ([ADR
+/// 0037]). Nodes without an output a preview shows ([`crate::KindRef::preview_output`]) and
+/// those already so are passed over, a node listed twice counting once. How many changed;
+/// nothing changes, and no step, when none does.
+///
+/// # Errors
+///
+/// When a node of `nodes` is not in the graph at `at` ([`OpError::NoNode`]), a group of the
+/// address is missing, or an edit fails; nothing changes then.
+///
+/// [ADR 0037]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0037-inspecting-values-in-the-node-graph.md
+pub fn show_previews(
+    doc: &mut Document,
+    at: &[GroupId],
+    nodes: &[NodeId],
+    is_shown: bool,
+) -> Result<usize, OpError> {
+    let graph = graph_at(doc, at)?;
+    let mut changing = BTreeSet::new();
+    for &node in nodes {
+        let found = graph.node(node).ok_or(OpError::NoNode(node))?;
+        if found.kind().preview_output().is_some() && found.is_showing_preview != is_shown {
+            changing.insert(node);
+        }
+    }
+    if changing.is_empty() {
+        return Ok(0);
+    }
+    let label = if is_shown {
+        "Show Previews"
+    } else {
+        "Hide Previews"
+    };
+    transaction(doc, label, |doc| {
+        for &node in &changing {
+            doc.apply(Edit::within(at, Edit::ShowPreview { node, is_shown }))?;
         }
         Ok(changing.len())
     })
@@ -501,6 +544,74 @@ mod tests {
             Err(OpError::NoNode(gone))
         );
         assert!(is_shown(&doc, number));
+    }
+
+    #[test]
+    fn showing_previews_passes_over_the_nodes_with_nothing_to_picture_and_undoes() {
+        let (mut doc, page) = new_document().unwrap();
+        let shape = Shape::Rectangle(Vector::new(4.0, 2.0));
+        let square = add_shape(&mut doc, page.stack, shape).unwrap();
+        let number = doc.add_node(float::KIND).unwrap();
+        let shown = doc.add_node(crate::kinds::preview::KIND).unwrap();
+        let steps = doc.undo_labels().count();
+        let revision = doc.graph().node(square).unwrap().revision();
+        let outline = doc.outline_revision();
+        doc.mark_saved();
+        let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_preview;
+        // A number and a Preview node have no picture to show: the square alone changes, in
+        // one step.
+        let asked = [number, shown, square, square];
+        assert_eq!(show_previews(&mut doc, &[], &asked, true), Ok(1));
+        assert_eq!(doc.undo_labels().count(), steps + 1);
+        assert_eq!(doc.undo_labels().last(), Some("Show Previews"));
+        assert!(is_shown(&doc, square));
+        assert!(!is_shown(&doc, number) && !is_shown(&doc, shown));
+        // It evaluates as it did, kept by the document, and no row of the Outliner.
+        assert_eq!(doc.graph().node(square).unwrap().revision(), revision);
+        assert!(doc.is_changed());
+        assert_eq!(doc.outline_revision(), outline);
+        // Nothing to change: no step.
+        assert_eq!(show_previews(&mut doc, &[], &asked, true), Ok(0));
+        assert_eq!(doc.undo_labels().count(), steps + 1);
+        assert_eq!(show_previews(&mut doc, &[], &asked, false), Ok(1));
+        assert_eq!(doc.undo_labels().last(), Some("Hide Previews"));
+        assert!(!is_shown(&doc, square));
+        assert!(doc.undo());
+        assert!(is_shown(&doc, square));
+        assert!(doc.redo());
+        assert!(!is_shown(&doc, square));
+        // A copy shows the preview its original shows.
+        assert!(doc.undo());
+        let copy = duplicate(&mut doc, &[square], Vector::new(10.0, 0.0)).unwrap()[0].copy;
+        assert!(is_shown(&doc, copy));
+        // A node that is not: nothing changes.
+        let gone = NodeId(9_999);
+        assert_eq!(
+            show_previews(&mut doc, &[], &[square, gone], false),
+            Err(OpError::NoNode(gone))
+        );
+        assert!(is_shown(&doc, square));
+    }
+
+    #[test]
+    fn inside_a_node_group_previews_are_shown_in_its_graph() {
+        let (mut doc, _) = new_document().unwrap();
+        let group = doc.add_group("Mine", Interface::default()).unwrap();
+        let at = [group];
+        let inner = doc
+            .add_node_in(&at, KindRef::Static(transform_geometry::KIND))
+            .unwrap();
+        assert_eq!(show_previews(&mut doc, &at, &[inner], true), Ok(1));
+        let graph = &doc.graph().group(group).unwrap().graph;
+        assert!(graph.node(inner).unwrap().is_showing_preview);
+        assert!(doc.undo());
+        let graph = &doc.graph().group(group).unwrap().graph;
+        assert!(!graph.node(inner).unwrap().is_showing_preview);
+        // Not a node of its graph.
+        assert_eq!(
+            show_previews(&mut doc, &at, &[NodeId(9_999)], true),
+            Err(OpError::NoNode(NodeId(9_999)))
+        );
     }
 
     #[test]
