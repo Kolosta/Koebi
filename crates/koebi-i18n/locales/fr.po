@@ -4801,6 +4801,44 @@ msgstr ""
 "La sortie du document, ses pages et leurs piles restent : le "
 "document en a besoin."
 
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Toggle Mute"
+msgstr "Basculer muet"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Mutes the selected nodes, or unmutes them when every one is: "
+"a muted node passes its first input of each output's type through, "
+"or gives nothing."
+msgstr ""
+"Rend muets les nœuds sélectionnés, ou les réactive quand tous "
+"le sont : un nœud muet transmet sa première entrée du type de "
+"chaque sortie, ou ne donne rien."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"None of the selected nodes can be muted: muting them would change "
+"nothing, they have a visibility of their own, or this version "
+"does not know them."
+msgstr ""
+"Aucun des nœuds sélectionnés ne peut être rendu muet : cela "
+"ne changerait rien, ils ont leur propre visibilité, ou cette "
+"version ne les connaît pas."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Mute"
+msgstr "Rendre muet"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Unmute"
+msgstr "Réactiver"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The selected nodes that cannot be muted stay as they are."
+msgstr ""
+"Les nœuds sélectionnés qui ne peuvent pas être rendus muets "
+"restent tels quels."
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"

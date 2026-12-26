@@ -445,18 +445,18 @@ pub(super) fn draw(
         }
         (Field::Color, Some(&Value::Color(linear))) => {
             let (text, place) = beside(line(0), column, style);
-            ui.label(label, text, font, style.text, Align::Start);
+            ui.label(label, text, font, style.text_of(node), Align::Start);
             color(ui, id, (at, linear.to_srgb()), (place, bounds), states);
         }
         (Field::Choice(kind), Some(&Value::Enum(_, variant))) => {
             let (text, place) = beside(line(0), column, style);
-            ui.label(label, text, font, style.text, Align::Start);
+            ui.label(label, text, font, style.text_of(node), Align::Start);
             if let Some(chosen) = choice(ui, id, (kind, variant), (place, bounds), states) {
                 states.answer(id, at, Answered::Once(Value::Enum(kind, chosen)));
             }
         }
         (Field::Vector(quantity), Some(&Value::Vector(vector))) => {
-            ui.label(label, line(0), font, style.text, Align::Start);
+            ui.label(label, line(0), font, style.text_of(node), Align::Start);
             let per = per_shown(quantity, lengths);
             for (part, (name, stored)) in PARTS.into_iter().zip([vector.x, vector.y]).enumerate() {
                 let id = id.with(part as u64);

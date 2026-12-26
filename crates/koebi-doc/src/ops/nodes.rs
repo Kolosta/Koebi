@@ -1,6 +1,7 @@
 //! What the Node Graph editor does to nodes themselves, each as one step like any other
 //! operation: their places ([`crate::Node::position`]), set where a user puts them or left to
-//! the editor's automatic layout ([`place_nodes`]), and removing them ([`remove_nodes`]).
+//! the editor's automatic layout ([`place_nodes`]), removing them ([`remove_nodes`]) and muting
+//! them ([`mute_nodes`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -108,6 +109,38 @@ pub fn remove_nodes(doc: &mut Document, nodes: &[NodeId]) -> Result<Removal, OpE
     })
 }
 
+/// Mutes `nodes`, nodes of the top level of the document's graph, or unmutes them, as one step
+/// (*Mute* or *Unmute*): the Node Graph's M ([ADR 0034]). Those whose kind cannot be muted
+/// ([`crate::KindRef::can_mute`]) and those already so are passed over, a node listed twice
+/// counting once. How many changed; nothing changes, and no step, when none does.
+///
+/// # Errors
+///
+/// When a node of `nodes` is not in the document's graph ([`OpError::NoNode`]), or an edit
+/// fails; nothing changes then.
+///
+/// [ADR 0034]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0034-muted-nodes.md
+pub fn mute_nodes(doc: &mut Document, nodes: &[NodeId], muted: bool) -> Result<usize, OpError> {
+    let graph = doc.graph();
+    let mut changing = BTreeSet::new();
+    for &node in nodes {
+        let found = graph.node(node).ok_or(OpError::NoNode(node))?;
+        if found.kind().can_mute() && found.is_muted() != muted {
+            changing.insert(node);
+        }
+    }
+    if changing.is_empty() {
+        return Ok(0);
+    }
+    let label = if muted { "Mute" } else { "Unmute" };
+    transaction(doc, label, |doc| {
+        for &node in &changing {
+            doc.apply(Edit::Mute { node, muted })?;
+        }
+        Ok(changing.len())
+    })
+}
+
 /// Whether the document needs `node` of `graph`: its output or one of its pages.
 fn is_needed(graph: &Graph, node: NodeId) -> bool {
     graph.node(node).is_some_and(|node| {
@@ -123,9 +156,10 @@ mod tests {
     use koebi_geom::Vector;
 
     use super::*;
-    use crate::graph::SocketRef;
-    use crate::kinds::{document, float, path_object};
+    use crate::graph::{GroupSocket, Interface, SocketRef};
+    use crate::kinds::{document, float, path_object, transform_geometry};
     use crate::ops::{Shape, add_shape, duplicate, new_document};
+    use crate::value::{Quantity, SocketType};
 
     #[test]
     fn placing_moves_each_node_in_one_step_and_nothing_twice() {
@@ -271,5 +305,66 @@ mod tests {
             Err(OpError::NoNode(gone))
         );
         assert!(doc.graph().node(number).is_some());
+    }
+
+    #[test]
+    fn muting_passes_over_what_cannot_be_muted_and_what_already_is() {
+        let (mut doc, page) = new_document().unwrap();
+        let square = add_shape(
+            &mut doc,
+            page.stack,
+            Shape::Rectangle(Vector::new(4.0, 2.0)),
+        )
+        .unwrap();
+        let [first, second] = [(); 2].map(|()| {
+            crate::ops::add_modifier(&mut doc, square, transform_geometry::KIND).unwrap()
+        });
+        let number = doc.add_node(float::KIND).unwrap();
+        crate::ops::set_muted(&mut doc, second, true).unwrap();
+        let steps = doc.undo_labels().count();
+        // The object and the number cannot be muted; the second modifier already is.
+        let asked = [first, second, square, number, first];
+        assert_eq!(mute_nodes(&mut doc, &asked, true), Ok(1));
+        assert_eq!(doc.undo_labels().count(), steps + 1);
+        let is_muted = |doc: &Document, node| doc.graph().node(node).unwrap().is_muted();
+        assert!(is_muted(&doc, first) && is_muted(&doc, second));
+        assert!(!is_muted(&doc, square) && !is_muted(&doc, number));
+        // Nothing to change: no step.
+        assert_eq!(mute_nodes(&mut doc, &asked, true), Ok(0));
+        assert_eq!(doc.undo_labels().count(), steps + 1);
+        assert_eq!(mute_nodes(&mut doc, &[first, second], false), Ok(2));
+        assert!(!is_muted(&doc, first) && !is_muted(&doc, second));
+        assert!(doc.undo());
+        assert!(is_muted(&doc, first) && is_muted(&doc, second));
+        // A node that is not: nothing changes.
+        let gone = NodeId(9_999);
+        assert_eq!(
+            mute_nodes(&mut doc, &[first, gone], false),
+            Err(OpError::NoNode(gone))
+        );
+        assert!(is_muted(&doc, first));
+    }
+
+    #[test]
+    fn a_use_of_a_node_group_mutes_and_passes_its_input_of_each_output_s_type() {
+        let (doc, _) = new_document().unwrap();
+        let (graph, collections, swatches, setup) = doc.content();
+        let mut graph = graph.clone();
+        let socket = |name: &str| GroupSocket {
+            name: name.into(),
+            ty: SocketType::Float,
+            quantity: Quantity::Scalar,
+        };
+        let interface = Interface {
+            inputs: vec![socket("Amount")],
+            outputs: vec![socket("Result")],
+        };
+        let group = graph.add_group("Scale", interface);
+        let user = graph.use_group(group).unwrap();
+        let mut doc = Document::restored(graph, collections.clone(), swatches.clone(), setup);
+        assert_eq!(mute_nodes(&mut doc, &[user], true), Ok(1));
+        let node = doc.graph().node(user).unwrap();
+        assert!(node.is_muted());
+        assert_eq!(node.kind().muted_input(0), Some(0));
     }
 }

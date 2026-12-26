@@ -4,6 +4,10 @@
 //!   as the Viewport deletes it, with what only it uses; any other node alone, its links with
 //!   it. The document's output, its pages and their stacks stay, which the document needs, and
 //!   the Info editor says so. What went leaves the selection, with its points and its marks.
+//! - **Mute** (M): the selected nodes that can be, in one step ([`ops::mute_nodes`], ADR 0034):
+//!   muted unless every one already is, then unmuted. A muted node passes its first input of
+//!   each output's type through, or gives nothing. The Info editor says why when none of them
+//!   can be, and that the others stay as they are beside those muted.
 
 use koebi_core::input::Key;
 use koebi_doc::ops::{self, OpError, Removal};
@@ -39,17 +43,11 @@ impl Operation for Delete {
     }
 
     fn poll(&self, session: &Session) -> bool {
-        let document = session.document();
-        session.owner().is_none()
-            && (document.selection().nodes().iter())
-                .any(|&node| document.graph().node(node).is_some())
+        is_editing(session)
     }
 
     fn run(&self, session: &mut Session) -> Outcome {
-        let document = session.document();
-        let nodes: Vec<_> = (document.selection().nodes().iter().copied())
-            .filter(|&node| document.graph().node(node).is_some())
-            .collect();
+        let nodes: Vec<_> = selected(session).collect();
         let removed = session.run(n_!("Delete"), |document| {
             let removal = ops::remove_nodes(document, &nodes)?;
             if let Some(selection) = without_gone(document.selection(), document.graph()) {
@@ -73,6 +71,77 @@ impl Operation for Delete {
             }
         }
     }
+}
+
+/// Mutes the selected nodes, or unmutes them.
+pub(crate) static MUTE: ActionDef = ActionDef {
+    id: "node-graph.mute",
+    label: n_!("Toggle Mute"),
+    description: n_!(
+        "Mutes the selected nodes, or unmutes them when every one is: a muted node passes its \
+        first input of each output's type through, or gives nothing."
+    ),
+    context: NODE_GRAPH,
+    defaults: &[Shortcut::key(Key::M)],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::Edit, 6)),
+};
+
+/// Mutes the selected nodes that can be, or unmutes them, in one step.
+#[derive(Debug)]
+pub(crate) struct Mute;
+
+impl Operation for Mute {
+    fn action(&self) -> &'static ActionDef {
+        &MUTE
+    }
+
+    fn poll(&self, session: &Session) -> bool {
+        is_editing(session)
+    }
+
+    fn run(&self, session: &mut Session) -> Outcome {
+        let graph = session.document().graph();
+        let (nodes, kept): (Vec<_>, Vec<_>) = selected(session)
+            .partition(|&node| graph.node(node).is_some_and(|node| node.kind().can_mute()));
+        if nodes.is_empty() {
+            return Outcome::Refused(
+                tr(
+                    "None of the selected nodes can be muted: muting them would change nothing, \
+                    they have a visibility of their own, or this version does not know them.",
+                )
+                .to_owned(),
+            );
+        }
+        // Muted, unless every one already is.
+        let muted =
+            (nodes.iter()).any(|&node| graph.node(node).is_some_and(|node| !node.is_muted()));
+        let label = if muted { n_!("Mute") } else { n_!("Unmute") };
+        match session.run(label, |document| ops::mute_nodes(document, &nodes, muted)) {
+            Ok(0) => Outcome::Nothing,
+            Ok(_) if kept.is_empty() => Outcome::Done(None),
+            Ok(_) => Outcome::Done(Some(
+                tr("The selected nodes that cannot be muted stay as they are.").to_owned(),
+            )),
+            Err(error) => {
+                koebi_core::warn!("the node graph's selection could not be muted: {error:?}");
+                Outcome::Nothing
+            }
+        }
+    }
+}
+
+/// Whether the selected nodes may be edited: some are in the document, and no gesture runs.
+fn is_editing(session: &Session) -> bool {
+    session.owner().is_none() && selected(session).next().is_some()
+}
+
+/// The selected nodes that the document's graph holds.
+fn selected(session: &Session) -> impl Iterator<Item = NodeId> + '_ {
+    let document = session.document();
+    (document.selection().nodes().iter().copied())
+        .filter(|&node| document.graph().node(node).is_some())
 }
 
 /// `selection` without what names a node `graph` no longer holds, when it names one: nodes,
@@ -105,4 +174,4 @@ fn without_gone(selection: &Selection, graph: &Graph) -> Option<Selection> {
 }
 
 /// The Node Graph's operations.
-pub(crate) static OPERATIONS: [&dyn Operation; 1] = [&Delete];
+pub(crate) static OPERATIONS: [&dyn Operation; 2] = [&Delete, &Mute];

@@ -1,6 +1,7 @@
 //! The nodes as the Node Graph draws them: a header with the node's name, tinted by its
 //! family, then its rows ([`super::rows`]): outputs, inputs with their sockets on the node's
-//! edges, and the fields of the inputs no link enters. Detail follows the scale (ADR 0030,
+//! edges, and the fields of the inputs no link enters. A muted node's header is untinted, its
+//! text dimmed, and what it passes through runs across it under its rows (ADR 0034). Detail follows the scale (ADR 0030,
 //! *Detail by scale*): where labels can no longer be read, nodes keep their boxes and sockets;
 //! farther out, where even a header is too small to read, each node is a block of its header's
 //! tint.
@@ -12,7 +13,7 @@
 //! compares the document's revision and the context; steady frames read the shapes as they are.
 
 use koebi_core::{Rect, Vec2};
-use koebi_doc::{Document, Family, Graph, LinkId, NodeId, Selection, SocketRef};
+use koebi_doc::{Document, Family, Graph, LinkId, Node, NodeId, Selection, SocketRef};
 use koebi_geom::Point;
 use koebi_render::RectPrimitive;
 use koebi_ui::{Align, Ui, WidgetId};
@@ -403,7 +404,12 @@ impl Shapes {
         let Some(node) = graph.node(shape.node) else {
             return;
         };
-        let header = style.header(shape.family);
+        // A muted node loses its family's tint and dims its text.
+        let header = if node.is_muted() {
+            style.header_muted
+        } else {
+            style.header(shape.family)
+        };
         let border = match layer {
             Layer::Other => (style.border, style.border_width),
             Layer::Selected => (style.border_selected, style.border_width_selected),
@@ -418,6 +424,10 @@ impl Shapes {
             return;
         }
         rows::draw_box(ui, rect, style, (header, border));
+        // What a muted node passes through, under its rows: its sockets and labels over it.
+        if node.is_muted() {
+            self.draw_passed(ui, node, style);
+        }
         let id = id.with(shape.node.0);
         let font = detail.as_ref().map(|detail| detail.font);
         if let Some(font) = font {
@@ -425,7 +435,13 @@ impl Shapes {
                 Vec2::new(rect.min.x + style.padding, rect.min.y),
                 Vec2::new(rect.max.x - style.padding, rect.min.y + style.header_height),
             );
-            ui.label(rows::title(node), title, font, style.text, Align::Start);
+            ui.label(
+                rows::title(node),
+                title,
+                font,
+                style.text_of(node),
+                Align::Start,
+            );
         }
         let mut detail = detail;
         for (row, top, height) in self.laid_rows(at, style) {
@@ -441,6 +457,25 @@ impl Shapes {
             });
             let at = (row_rect, shape.column);
             rows::draw_row(ui, id, (node, &row), at, style, row_detail);
+        }
+    }
+
+    /// Draws across muted `node` what it passes through ([ADR 0034]): from the input each of
+    /// its outputs gives, to that output, where both sockets show.
+    ///
+    /// [ADR 0034]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0034-muted-nodes.md
+    fn draw_passed(&self, ui: &mut Ui<'_>, node: &Node, style: &Style) {
+        let kind = node.kind();
+        for output in 0..kind.output_count() {
+            let Some(input) = kind.muted_input(output) else {
+                continue;
+            };
+            let ends =
+                (self.input(node.id(), input, 0, style)).zip(self.output(node.id(), output, style));
+            if let Some((from, to)) = ends {
+                let curve = links::curve(from, to, 0.0);
+                links::push(ui, &curve, style.link_muted, style, None);
+            }
         }
     }
 

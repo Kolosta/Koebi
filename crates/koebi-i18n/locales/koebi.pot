@@ -4613,6 +4613,36 @@ msgid ""
 "document needs them."
 msgstr ""
 
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Toggle Mute"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Mutes the selected nodes, or unmutes them when every one is: "
+"a muted node passes its first input of each output's type through, "
+"or gives nothing."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"None of the selected nodes can be muted: muting them would change "
+"nothing, they have a visibility of their own, or this version "
+"does not know them."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Mute"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Unmute"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The selected nodes that cannot be muted stay as they are."
+msgstr ""
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"
