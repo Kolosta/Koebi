@@ -90,6 +90,11 @@ only what depends on it, inside groups as outside.**
     they happened before grouping.
   - An Along Path inside a group gives its copies to the object outside whose geometry enters
     the group, as it would without the group: picking a copy finds that object.
+- **Values the graph alone decides** (`transforms::input_value`, which places objects in the
+  editors) are read through uses as evaluation reads them: a use gives what its group's first
+  Group Output takes, read inside in a scope whose Group Input gives what enters the use. A use
+  inside its own group gives nothing there too. So grouping what drives an object's location,
+  rotation, scale or parent moves nothing in the editors.
 
 ### Edits
 
@@ -177,14 +182,20 @@ Each edit returns its inverse, as every edit does (ADR 0028):
     value takes the one it had through the use.
   - **Value nodes:** otherwise the interface's socket stays, as a Float, Vector or Color node of
     its type between the two links, named after the socket and holding its value. A socket of
-    another type that would need one is not ungrouped.
+    another type that would need one is not ungrouped. A value node holds no quantity: the
+    number of a length or an angle shows plain there, the drawing unchanged.
   - **Values:** a group input the use leaves unlinked sets its value on the inputs it fed, and
     an unlinked Group Output input sets its value on the inputs the use fed, each converted as
-    its link converted it.
+    its link converted it. Each input then reads as its own value what it read through the use,
+    nothing included; one that cannot hold it (a multi-input given a value, a Preview, which
+    holds none) is not ungrouped.
   - **Refused:** a muted use, which gives what its inputs take; a use a cycle runs through; a
     group holding what only a file puts in one, which gives nothing there and would draw once
-    out; a group that defines groups of its own (`OpError::NestedGroups`), which ungrouping
-    cannot move out.
+    out (an object, a use of the group inside itself); a group that defines groups of its own
+    (`OpError::NestedGroups`), which ungrouping cannot move out.
+  - **Several uses at once:** ungrouping one may change the links between the others, as when
+    it breaks a cycle through them. Each use's links are checked against the statuses they had
+    before the operation, just before it goes.
   - A group no other node uses is removed with its last use.
   - The nodes put back lie around the use's place, value nodes below the Group Input or Group
     Output they stand for, and are selected.

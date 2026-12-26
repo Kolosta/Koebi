@@ -1,10 +1,13 @@
-//! What the Along Path tests share: documents of open paths and motifs, Along Paths copying
-//! them, and what their pages draw.
+//! What the integration tests share: documents of open paths and motifs, Along Paths copying
+//! them, and what their pages draw; and the documents of the tests of grouping nodes
+//! ([`grouping`]).
 
 #![allow(
     dead_code,
     reason = "each test binary uses its own part of these helpers"
 )]
+
+pub(crate) mod grouping;
 
 use std::sync::Arc;
 

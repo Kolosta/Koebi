@@ -21,10 +21,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use koebi_geom::{Affine, Transform, Vector};
 
 use crate::Value;
-use crate::graph::{Graph, KindRef, LinkStatus, NodeId, Settings, SocketRef};
-use crate::kinds::{
-    group_object, instance_object, layer_coverage, merge, page, path_object, transform,
-};
+use crate::graph::{Graph, KindRef, NodeId, Settings, SocketRef};
+use crate::kinds::{group_object, instance_object, layer_coverage, merge, page, path_object};
+
+mod values;
+
+pub use values::input_value;
+use values::{space_from, valid_source};
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
 #[derive(Clone, Copy, Debug)]
@@ -227,88 +230,6 @@ pub fn is_driven(graph: &Graph, input: SocketRef) -> bool {
 /// comes from. `None` when no valid link enters it.
 pub fn source(graph: &Graph, input: SocketRef) -> Option<SocketRef> {
     valid_source(graph, input).map(|(from, _)| from)
-}
-
-/// The source of the valid link into `input`, and how its value goes through.
-fn valid_source(graph: &Graph, input: SocketRef) -> Option<(SocketRef, crate::Conversion)> {
-    let statuses = graph.statuses();
-    graph
-        .links_into(input)
-        .iter()
-        .find_map(|id| match statuses.get(id) {
-            Some(LinkStatus::Valid(conversion)) => Some((graph.link_of(*id)?.from, *conversion)),
-            _ => None,
-        })
-}
-
-/// The value `input` takes, as evaluation reads it where the graph alone decides it: through
-/// the valid link into it, else its own value. `None` when it is empty, or its link comes from
-/// what only evaluation gives (a geometry, a layer, a node group's output). What a property
-/// editor shows of an input a link drives.
-pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
-    if let Some((from, conversion)) = valid_source(graph, input) {
-        return conversion.apply(&output_value(graph, from)?);
-    }
-    match graph.node(input.node)?.input(input.index)? {
-        Value::None => None,
-        value => Some(value.clone()),
-    }
-}
-
-/// The value output `output` gives, as evaluation computes it, for the outputs the graph alone
-/// decides: a pass-through output's input, a muted node's input of the output's type, a
-/// Transform node's transform, a Swatch node's color, an object's world transform. `None` for
-/// any other.
-fn output_value(graph: &Graph, output: SocketRef) -> Option<Value> {
-    let node = graph.node(output.node)?;
-    if let KindRef::Static(kind) = node.kind()
-        && output.index >= kind.outputs.len()
-    {
-        let input = kind.passed_through(output.index)?;
-        return input_value(graph, SocketRef::new(output.node, input));
-    }
-    // A muted node gives what its input of the output's type takes, or nothing.
-    if node.is_muted() {
-        let input = node.kind().muted_input(output.index)?;
-        return input_value(graph, SocketRef::new(output.node, input));
-    }
-    let KindRef::Static(kind) = node.kind() else {
-        return None;
-    };
-    if kind.id == transform::KIND.id {
-        let read = |index: usize| input_value(graph, SocketRef::new(output.node, index));
-        let vector = |index: usize, default: Vector| match read(index) {
-            Some(Value::Vector(v)) => v,
-            _ => default,
-        };
-        let rotation = match read(transform::ROTATION.index()) {
-            Some(Value::Float(angle)) => angle,
-            _ => 0.0,
-        };
-        let local = Transform {
-            location: vector(transform::LOCATION.index(), Vector::ZERO),
-            rotation,
-            scale: vector(transform::SCALE.index(), Vector::new(1.0, 1.0)),
-        };
-        return Some(Value::Transform(local.to_affine()));
-    }
-    if let Settings::Swatch { color, .. } = node.settings
-        && kind.id == crate::kinds::swatch::KIND.id
-    {
-        return Some(Value::Color(color));
-    }
-    placement(graph, output.node)
-        .filter(|sockets| sockets.world == output.index)
-        .map(|_| Value::Transform(world(graph, output.node)))
-}
-
-/// The space a Parent input reading `from` gives ([`parent_source`]): the transform it reads,
-/// or the identity when it reads none, as evaluation takes it.
-fn space_from(graph: &Graph, from: SocketRef) -> Affine {
-    match output_value(graph, from) {
-        Some(Value::Transform(space)) => space,
-        _ => Affine::IDENTITY,
-    }
 }
 
 /// The object holding `object`, which it lies under when no link drives its Parent input
@@ -548,12 +469,12 @@ pub fn close(a: Affine, b: Affine, tolerance: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kinds::ALL;
+    use crate::kinds::{ALL, transform};
     use crate::value::SocketType;
 
     /// Every declared output a placement input can take (a number, a vector, a transform, or
     /// what converts to one) is one the static reader computes as evaluation does: a kind
-    /// declaring another must teach `output_value` its value, or `local` and `world` would place
+    /// declaring another must teach `values::output_in` its value, or `local` and `world` would place
     /// objects away from where they are drawn.
     #[test]
     fn the_static_reader_reads_every_output_a_placement_can_take() {

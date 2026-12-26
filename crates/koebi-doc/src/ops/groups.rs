@@ -24,6 +24,8 @@ mod ungroup;
 pub use group::group_nodes;
 pub use ungroup::ungroup_nodes;
 
+use std::collections::BTreeMap;
+
 use koebi_geom::{Point, Vector};
 
 use super::OpError;
@@ -35,7 +37,7 @@ use crate::graph::{
 };
 use crate::kinds::{group_object, merge, page};
 use crate::transforms;
-use crate::value::{Quantity, SocketType, Value};
+use crate::value::{Quantity, SocketType};
 
 /// Whether `node` of the document's graph can go into a node group: of a kind a group may
 /// hold, fed by no object, and no stack a page or an object holds.
@@ -74,58 +76,70 @@ fn is_held_stack(graph: &Graph, node: NodeId) -> bool {
         })
 }
 
-/// A link the operation keeps or makes, and the status it must have for the document to draw
-/// the same: in the top graph, or in group `group`'s graph.
-#[derive(Clone, Copy, Debug)]
-struct Expected {
-    /// The group whose graph holds it; `None` for the top graph.
-    group: Option<GroupId>,
-    /// The link.
-    link: LinkId,
-    /// Its status.
-    status: Option<LinkStatus>,
-}
+/// The links an operation keeps or makes, by the graph holding them (`None` for the top graph,
+/// or a group's) and their ids, with the status each must have for the document to draw the
+/// same.
+#[derive(Debug, Default)]
+struct Expected(BTreeMap<(Option<GroupId>, LinkId), Option<LinkStatus>>);
 
 impl Expected {
-    /// `link` of the top graph, with `status`.
-    const fn top(link: LinkId, status: Option<LinkStatus>) -> Self {
-        Self {
-            group: None,
-            link,
-            status,
+    /// The statuses the links of the top graph have, but those touching `leaving` nodes, which
+    /// the operation accounts for: they must stay.
+    fn kept(graph: &Graph, leaving: impl Fn(NodeId) -> bool) -> Self {
+        Self(
+            (graph.links())
+                .filter(|link| !leaving(link.from.node) && !leaving(link.to.node))
+                .map(|link| ((None, link.id), graph.status(link.id)))
+                .collect(),
+        )
+    }
+
+    /// Link `link` of the top graph must have `status`.
+    fn top(&mut self, link: LinkId, status: Option<LinkStatus>) {
+        self.0.insert((None, link), status);
+    }
+
+    /// Link `link` of group `group`'s graph must have `status`.
+    fn inside(&mut self, group: GroupId, link: LinkId, status: Option<LinkStatus>) {
+        self.0.insert((Some(group), link), status);
+    }
+
+    /// Checks that each link has its status.
+    ///
+    /// # Errors
+    ///
+    /// [`OpError::Inexact`] when one has another, or is missing.
+    fn check(&self, doc: &Document) -> Result<(), OpError> {
+        let top = doc.graph();
+        let is_kept = self.0.iter().all(|(&(group, link), &status)| {
+            let graph = match group {
+                None => Some(top),
+                Some(id) => top.group(id).map(|group| &group.graph),
+            };
+            graph.is_some_and(|graph| graph.link_of(link).is_some() && graph.status(link) == status)
+        });
+        if is_kept {
+            Ok(())
+        } else {
+            Err(OpError::Inexact)
         }
     }
-}
 
-/// The statuses every link of the top graph has, but those of `leaving` nodes: they must stay.
-fn kept(graph: &Graph, leaving: &impl Fn(NodeId) -> bool) -> Vec<Expected> {
-    graph
-        .links()
-        .filter(|link| !leaving(link.from.node) && !leaving(link.to.node))
-        .map(|link| Expected::top(link.id, graph.status(link.id)))
-        .collect()
-}
-
-/// Checks that each link of `expected` has its status.
-///
-/// # Errors
-///
-/// [`OpError::Inexact`] when one has another, or is missing.
-fn check(doc: &Document, expected: &[Expected]) -> Result<(), OpError> {
-    let top = doc.graph();
-    let is_kept = expected.iter().all(|wanted| {
-        let graph = match wanted.group {
-            None => Some(top),
-            Some(id) => top.group(id).map(|group| &group.graph),
-        };
-        graph.is_some_and(|graph| {
-            graph.link_of(wanted.link).is_some() && graph.status(wanted.link) == wanted.status
-        })
-    });
-    if is_kept {
+    /// Checks the links of the top graph touching `node`, about to go with it, and forgets
+    /// them: those standing for them carry their statuses on.
+    ///
+    /// # Errors
+    ///
+    /// [`OpError::Inexact`] when one has not the status it must have.
+    fn settle(&mut self, doc: &Document, node: NodeId) -> Result<(), OpError> {
+        let graph = doc.graph();
+        for link in graph.links_of(node) {
+            let wanted = self.0.remove(&(None, link.id));
+            if wanted.is_some_and(|status| status != graph.status(link.id)) {
+                return Err(OpError::Inexact);
+            }
+        }
         Ok(())
-    } else {
-        Err(OpError::Inexact)
     }
 }
 
@@ -142,25 +156,6 @@ fn add_link(
         position,
         entry,
     }))?;
-    Ok(())
-}
-
-/// Sets input `to` to `value` when it is a single input of the value's type; leaves it
-/// otherwise.
-fn set_value(doc: &mut Document, to: SocketRef, value: Option<Value>) -> Result<(), OpError> {
-    let Some(value) = value else {
-        return Ok(());
-    };
-    let is_fitting = (doc.graph().node(to.node))
-        .and_then(|node| node.kind().input(to.index))
-        .is_some_and(|(ty, is_multi)| !is_multi && value.socket_type() == Some(ty));
-    if is_fitting {
-        doc.apply(Edit::SetInput {
-            node: to.node,
-            index: to.index,
-            value,
-        })?;
-    }
     Ok(())
 }
 

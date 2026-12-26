@@ -2,9 +2,9 @@
 //! the document draws the same after each as before, each is one step whose undo gives the
 //! document back, and what holds objects stays out of groups.
 
-mod grouping;
+mod common;
 
-use grouping::{paints, programs, square, uses};
+use common::grouping::{paints, programs, square, uses};
 use koebi_core::LinearRgba;
 use koebi_doc::kinds::{along_path, fill, path_object, transform_geometry};
 use koebi_doc::ops::{self, OpError, Shape};

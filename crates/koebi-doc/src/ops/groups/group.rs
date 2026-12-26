@@ -7,8 +7,7 @@ use std::sync::Arc;
 use koebi_geom::Point;
 
 use super::{
-    Expected, add_link, can_group, center, check, input_socket, kept, output_socket, output_type,
-    set_entry,
+    Expected, add_link, can_group, center, input_socket, output_socket, output_type, set_entry,
 };
 use crate::document::Document;
 use crate::edit::Edit;
@@ -57,7 +56,7 @@ pub fn group_nodes(doc: &mut Document, nodes: &[NodeId], name: &str) -> Result<N
             .iter()
             .filter_map(|&node| graph.node(node)?.position),
     );
-    let mut expected = kept(graph, &|node| grouped.contains(&node));
+    let mut expected = Expected::kept(graph, |node| grouped.contains(&node));
     transaction(doc, "Group Nodes", |doc| {
         let (id, group) = made_group(doc, &grouped, &crossing, (name, interface), &mut expected)?;
         let interface = Arc::clone(&group.interface);
@@ -84,16 +83,16 @@ pub fn group_nodes(doc: &mut Document, nodes: &[NodeId], name: &str) -> Result<N
             add_link(doc, made, (source.from, to), (usize::MAX, None))?;
             // The source's value enters the use as it is.
             let same = Some(LinkStatus::Valid(Conversion::Same));
-            expected.push(Expected::top(made, same));
+            expected.top(made, same);
         }
         for &(link, position, entry) in &crossing.out_by_place() {
             let made = doc.graph_mut().new_link_id();
             let from = SocketRef::new(user_id, crossing.output_of(link.from)?);
             add_link(doc, made, (from, link.to), (position, entry))?;
             let status = crossing.statuses.get(&link.id).copied().flatten();
-            expected.push(Expected::top(made, status));
+            expected.top(made, status);
         }
-        check(doc, &expected)?;
+        expected.check(doc)?;
         let mut selection = doc.selection().clone();
         selection.clear_nodes();
         selection.select_node(user_id);
@@ -131,6 +130,8 @@ struct Crossing {
 }
 
 impl Crossing {
+    /// What crosses the edge of the `grouped` nodes of `graph`: their sources outside, in the
+    /// order of the grouped nodes' ids and inputs, and their outputs feeding nodes outside.
     fn of(graph: &Graph, grouped: &BTreeSet<NodeId>) -> Self {
         let mut crossing = Self {
             sources: Vec::new(),
@@ -260,7 +261,7 @@ fn made_group(
     grouped: &BTreeSet<NodeId>,
     crossing: &Crossing,
     (name, interface): (&str, Interface),
-    expected: &mut Vec<Expected>,
+    expected: &mut Expected,
 ) -> Result<(GroupId, NodeGroup), OpError> {
     let originals: Vec<Node> = (grouped.iter())
         .filter_map(|&node| doc.graph().node(node).cloned())
@@ -284,7 +285,9 @@ fn made_group(
         let mut copy = inner.copy_node(node);
         copy.position = node.position;
         copies.insert(node.id(), copy.id());
-        inner.insert_node(copy);
+        if !inner.insert_node(copy) {
+            return Err(OpError::Inexact);
+        }
     }
     let inside = |socket: SocketRef| {
         copies
@@ -338,22 +341,14 @@ fn made_group(
             return Err(OpError::Inexact);
         }
         set_entry(inner, link.to.node, made, link.entry);
-        expected.push(Expected {
-            group: Some(id),
-            link: made,
-            status: link.status,
-        });
+        expected.inside(id, made, link.status);
     }
     for (index, &from) in crossing.ends.iter().enumerate() {
         if let Some(from) = inside(from) {
             let made = inner
                 .link(from, SocketRef::new(output, index))
                 .map_err(|_| OpError::Inexact)?;
-            expected.push(Expected {
-                group: Some(id),
-                link: made.id,
-                status: Some(LinkStatus::Valid(Conversion::Same)),
-            });
+            expected.inside(id, made.id, Some(LinkStatus::Valid(Conversion::Same)));
         }
     }
     // The input and output beside the nodes, when they have places.
