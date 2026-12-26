@@ -1,12 +1,13 @@
 //! Masks and clips (ADR 0028, *Masks and clips*): objects clipped inside another, used as masks
 //! of another, released, a group clipping to its first child. What shows is checked through
 //! evaluation, before and after each operation and after undoing it; what an object holds moves
-//! with it, goes when it goes and comes along when it is copied.
+//! with it, goes when it goes and comes along when it is copied, and is found from it.
 
 use koebi_doc::eval::{Evaluator, Program, Step, StepCoverage, StepId};
+use koebi_doc::kinds::{merge, path_object};
 use koebi_doc::ops::{self, Held, OpError, Shape};
 use koebi_doc::transforms::{self, close};
-use koebi_doc::{Collections, Document, Graph, MergeEntry, NodeId};
+use koebi_doc::{Collections, Document, Graph, MergeEntry, NodeId, SocketRef};
 use koebi_geom::{Affine, Vector};
 
 /// A document of one page holding the rectangles of `sizes`, each centered on its place, bottom
@@ -293,6 +294,43 @@ fn an_instance_of_an_object_shows_what_it_clips_and_its_masks() {
         "[mask([host, mask(clipped | outline)] | mask), \
          mask([linked, mask(linked | outline)] | linked)]"
     );
+}
+
+#[test]
+fn what_an_object_holds_is_every_object_held_by_it_and_no_other() {
+    let sides = [
+        (0.0, 0.0, 10.0),
+        (0.0, 0.0, 4.0),
+        (3.0, 0.0, 4.0),
+        (6.0, 0.0, 2.0),
+    ];
+    let (mut doc, _, objects) = document(&[sides[0], sides[1], sides[2], sides[3], sides[3]]);
+    let [host, clipped, mask, a, b] = objects[..] else {
+        unreachable!()
+    };
+    // A host clipping one object and masked by another, groups nested, and the mask's layer
+    // entering the inner group's stack as well, after the coverage that masks the host.
+    ops::clip_inside(&mut doc, &[clipped], host).expect("clipped");
+    ops::use_as_mask(&mut doc, &[mask], host).expect("masked");
+    let inner = ops::group(&mut doc, &[a, b]).expect("grouped");
+    let outer = ops::group(&mut doc, &[inner, host]).expect("grouped");
+    let stack = ops::stack_in(&doc, inner).expect("the group's stack");
+    let layer = SocketRef::new(mask, path_object::LAYER.index());
+    doc.link(layer, SocketRef::new(stack, merge::LAYERS.index()))
+        .expect("a second place");
+    let every: Vec<NodeId> = (doc.graph().nodes())
+        .map(koebi_doc::Node::id)
+        .filter(|&node| ops::held(&doc, node).is_some() || node == outer)
+        .collect();
+    for &object in &every {
+        let held_by_it: Vec<NodeId> = (every.iter().copied())
+            .filter(|&other| ops::held(&doc, other).map(Held::holder) == Some(object))
+            .collect();
+        assert_eq!(ops::holds(&doc, object), held_by_it, "{object:?}");
+    }
+    assert_eq!(ops::holds(&doc, host), [clipped, mask]);
+    assert_eq!(ops::holds(&doc, inner), [a, b]);
+    assert_eq!(ops::holds(&doc, outer), [host, inner]);
 }
 
 #[test]

@@ -56,7 +56,7 @@ pub use links::{
     unlink_inputs_at,
 };
 pub use masks::{
-    Held, clip_inside, clip_stack, clips_to_first, held, mask_object, masks, release,
+    Held, clip_inside, clip_stack, clips_to_first, held, holds, mask_object, masks, release,
     set_clip_to_first, use_as_mask,
 };
 pub use modifiers::{
@@ -2653,19 +2653,13 @@ pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
         return Err(OpError::WrongKind(object));
     }
     transaction(doc, "Delete", |doc| {
-        let objects = |graph: &Graph| -> Vec<NodeId> {
-            graph
-                .nodes()
-                .map(crate::Node::id)
-                .filter(|&id| placement(graph, id).is_some())
-                .collect()
-        };
         // Children keep their place in the world.
         for child in transforms::children(doc.graph(), object) {
             clear_parent(doc, child, ClearParent::KeepTransform)?;
         }
-        // What it holds goes with it: a group's members, what an object clips, its masks.
-        for member in objects(doc.graph()) {
+        // What it holds goes with it: a group's members, what an object clips, its masks; each
+        // still held by it when its turn comes.
+        for member in holds(doc, object) {
             if transforms::holder(doc.graph(), member) == Some(object) {
                 delete(doc, member)?;
             }

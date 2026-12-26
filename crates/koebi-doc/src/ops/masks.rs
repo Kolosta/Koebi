@@ -66,6 +66,24 @@ pub fn held(doc: &Document, object: NodeId) -> Option<Held> {
         })
 }
 
+/// The objects `object` holds, each [`held`] by it: a group's members, the objects it clips, its
+/// masks. Found two links up its own inputs (through the stack or the coverage that brings
+/// them), not among every object, in id order.
+#[must_use]
+pub fn holds(doc: &Document, object: NodeId) -> Vec<NodeId> {
+    let graph = doc.graph();
+    let into = |node: NodeId| {
+        (graph.links_of(node))
+            .filter(move |link| link.to.node == node)
+            .map(|link| link.from.node)
+    };
+    let held: BTreeSet<NodeId> = into(object)
+        .flat_map(into)
+        .filter(|&candidate| transforms::holder(graph, candidate) == Some(object))
+        .collect();
+    held.into_iter().collect()
+}
+
 /// What `object` clips: its clip stack. `None` for an object that clips nothing, or a group
 /// (whose stack is its content).
 #[must_use]
