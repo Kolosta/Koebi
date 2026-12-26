@@ -2,68 +2,16 @@
 //! the document draws the same after each as before, each is one step whose undo gives the
 //! document back, and what holds objects stays out of groups.
 
-use std::sync::Arc;
+mod grouping;
 
+use grouping::{paints, programs, square, uses};
 use koebi_core::LinearRgba;
-use koebi_doc::eval::{Evaluator, Program};
-use koebi_doc::kinds::{along_path, color, fill, path_object, transform_geometry};
+use koebi_doc::kinds::{along_path, fill, path_object, transform_geometry};
 use koebi_doc::ops::{self, OpError, Shape};
-use koebi_doc::{Document, Edit, KindRef, NodeId, SocketRef, Value};
+use koebi_doc::{Edit, KindRef, NodeId, SocketRef, Value};
 use koebi_geom::{Affine, Point, Vector};
 
 const GREEN: LinearRgba = LinearRgba::new(0.0, 1.0, 0.0, 1.0);
-
-/// A page with a 10 by 10 square, filled and stroked, its fill's color from a Color node: the
-/// document, the page's stack, the square, its fill, its stroke and the Color node.
-fn square() -> (Document, NodeId, NodeId, NodeId, NodeId, NodeId) {
-    let (mut doc, page) = ops::new_document().expect("a document");
-    let object = ops::add_shape(
-        &mut doc,
-        page.stack,
-        Shape::Rectangle(Vector::new(10.0, 10.0)),
-    )
-    .expect("a square");
-    let fill = paints(&doc, object)[0];
-    let stroke = ops::add_stroke(&mut doc, object).expect("a stroke");
-    let source = doc.add_node(color::KIND).expect("a color");
-    doc.apply(Edit::SetInput {
-        node: source,
-        index: color::COLOR.index(),
-        value: Value::Color(LinearRgba::new(0.2, 0.4, 0.6, 1.0)),
-    })
-    .expect("set");
-    doc.link(
-        SocketRef::new(source, 0),
-        SocketRef::new(fill, fill::COLOR.index()),
-    )
-    .expect("a link");
-    doc.reset_history();
-    (doc, page.stack, object, fill, stroke, source)
-}
-
-/// The nodes linked into `object`'s paints, in order.
-fn paints(doc: &Document, object: NodeId) -> Vec<NodeId> {
-    let graph = doc.graph();
-    graph
-        .links_into(SocketRef::new(object, path_object::PAINTS.index()))
-        .iter()
-        .filter_map(|id| graph.link_of(*id))
-        .map(|link| link.from.node)
-        .collect()
-}
-
-fn programs(doc: &Document) -> Vec<Arc<Program>> {
-    Evaluator::new().programs(doc).to_vec()
-}
-
-/// The uses of node groups in `doc`'s graph.
-fn uses(doc: &Document) -> Vec<NodeId> {
-    doc.graph()
-        .nodes()
-        .filter(|node| matches!(node.kind(), KindRef::Group { .. }))
-        .map(koebi_doc::Node::id)
-        .collect()
-}
 
 #[test]
 fn grouping_and_ungrouping_paints_keeps_what_the_document_draws() {

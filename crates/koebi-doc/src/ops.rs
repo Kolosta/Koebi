@@ -32,7 +32,7 @@ use crate::document::Document;
 use crate::edit::{Edit, EditError, PlacedLink};
 use crate::eval::Evaluator;
 use crate::graph::{
-    Graph, KindRef, Link, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef,
+    Graph, GroupId, KindRef, Link, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef,
 };
 use crate::kind::NodeKind;
 use crate::kinds::{
@@ -110,6 +110,13 @@ pub enum OpError {
     Full(NodeId),
     /// None of the nodes can go into a node group ([`can_group`]).
     NothingToGroup,
+    /// None of the nodes uses a node group.
+    NothingToUngroup,
+    /// The node group defines node groups of its own, which ungrouping cannot move out.
+    NestedGroups(GroupId),
+    /// The document would not draw the same after the operation: a link would change its
+    /// conversion or its validity, or a value would be lost.
+    Inexact,
     /// An edit failed.
     Edit(EditError),
 }

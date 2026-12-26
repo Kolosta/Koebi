@@ -137,33 +137,59 @@ Each edit returns its inverse, as every edit does (ADR 0028):
 
 ### Operations
 
+- **Both operations are exact:** the document draws the same after each, or nothing changes
+  and the operation says why (`OpError::Inexact`).
+  - Every link keeps its status, and every link made has the status of the one it stands for:
+    the same conversion, or the same reason to be invalid. The operation checks them all before
+    it commits.
+  - Links are made in the order of the ids of those they stand for, so that a cycle keeps the
+    same invalid link, the newest.
+  - A use reads all of its inputs for each of its outputs. A cycle that would run through it,
+    as when a node outside lies between two grouped ones, would change which links are valid:
+    the operation is refused.
 - **`ops::group_nodes(doc, nodes, name)`** groups the nodes among `nodes` that can go into a
   group (`ops::can_group`), as one step, *Group Nodes*. The others stay where they are.
   - **What can go:** a node of a kind a group may hold that no object feeds. A stack, a
     coverage or a layer made of objects stays with them. So does a modifier its object feeds,
-    such as an Along Path following the object's own path.
+    such as an Along Path following the object's own path. So does a stack a page, an object or
+    a group object holds, even empty: grouped, it would leave them nothing to add objects to.
   - **Interface:**
     - Each output outside that feeds a grouped node becomes an input of the group, of that
-      output's type. Two grouped nodes fed by the same output share one input.
+      output's type: its value enters the use as it is, and conversions stay inside, where they
+      were. Two grouped nodes fed by the same output share one input.
     - Each grouped output that feeds a node outside becomes an output of the group, of that
-      output's type.
+      output's type. A pass-through output has its input's quantity.
     - Sockets follow the grouped nodes, in the order of their ids, then their sockets' indices.
-      An input is named after the first input it feeds, an output after the output it is.
+      An input is named after the first grouped input it feeds, an output after the output it
+      is.
   - **The use takes the nodes' place:** it is added where they were, linked from their sources
     and into their targets. Each link into a multi-input keeps its place in the input's list,
     with its Merge entry.
   - **Inside,** the nodes keep their links among themselves, their values, settings, mutes and
     places. The Group Input and Group Output nodes stand to their left and right.
   - **The use** lies at the center of the nodes' places, and is selected alone, and active.
-- **`ops::ungroup_nodes(doc, uses)`** puts the nodes of each use back in its place, as one step,
-  *Ungroup Nodes*.
-  - The links through the interface become direct links again. A group input the use leaves
-    unlinked sets its value on the inputs it fed.
+- **`ops::ungroup_nodes(doc, uses)`** puts the nodes of each use among `uses` back in its place,
+  as one step, *Ungroup Nodes*. Nodes that use no group are passed over; when none does,
+  nothing happens (`OpError::NothingToUngroup`). Uses linked to one another ungroup together.
+  - **Direct links:** a value crossing the interface may be converted by the link into the use
+    and again by the link inside, or a link on either side may be invalid. Where one of the two
+    converts nothing, a direct link has the other's status, and an input it leaves on its own
+    value takes the one it had through the use.
+  - **Value nodes:** otherwise the interface's socket stays, as a Float, Vector or Color node of
+    its type between the two links, named after the socket and holding its value. A socket of
+    another type that would need one is not ungrouped.
+  - **Values:** a group input the use leaves unlinked sets its value on the inputs it fed, and
+    an unlinked Group Output input sets its value on the inputs the use fed, each converted as
+    its link converted it.
+  - **Refused:** a muted use, which gives what its inputs take; a use a cycle runs through; a
+    group holding what only a file puts in one, which gives nothing there and would draw once
+    out; a group that defines groups of its own (`OpError::NestedGroups`), which ungrouping
+    cannot move out.
   - A group no other node uses is removed with its last use.
-  - A group that defines groups of its own is not ungrouped.
-  - The nodes put back lie around the use's place, and are selected.
-- **Tests compare the evaluated programs** before and after grouping, after ungrouping, and
-  after undoing each.
+  - The nodes put back lie around the use's place, value nodes below the Group Input or Group
+    Output they stand for, and are selected.
+- **Tests compare the evaluated programs and the links' statuses** before and after grouping,
+  after ungrouping, and after undoing each.
 
 ### Files
 
