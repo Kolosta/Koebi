@@ -38,14 +38,12 @@ pub(super) enum Row {
 }
 
 /// What a row draws besides its sockets, when it is read: the labels' font, how lengths read,
-/// the fields' states, where their menus and pickers stay (the editor, in the window), and the
-/// column the fields right of their labels start at in the node ([`Width::Beside`]).
+/// the fields' states, and where their menus and pickers stay (the editor, in the window).
 pub(super) struct Detail<'a> {
     pub(super) font: &'a FontStyle,
     pub(super) lengths: Lengths,
     pub(super) states: &'a mut States,
     pub(super) bounds: Rect,
-    pub(super) column: f32,
 }
 
 /// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out unless
@@ -175,13 +173,13 @@ pub(super) fn width(
     let kind = node.kind();
     match *row {
         Row::Output(index) => {
-            Width::Whole(ui.text_width(output_name(kind, index).unwrap_or_default(), font))
+            Width::Row(ui.text_width(output_name(kind, index).unwrap_or_default(), font))
         }
         Row::Input { input, field, .. } => {
             let name = input_name(kind, input).unwrap_or_default();
             match field {
                 Some(field) => fields::width(ui, field, name, lengths, style),
-                None => Width::Whole(ui.text_width(name, font)),
+                None => Width::Row(ui.text_width(name, font)),
             }
         }
     }
@@ -218,12 +216,13 @@ pub(super) fn draw_box(
 }
 
 /// Draws `row` of `node` in `rect` (the whole row, from the node's left edge to its right): its
-/// sockets on the edges, and its label or field when it is read (`detail`), under `id`.
+/// sockets on the edges, and its label or field when it is read (`detail`), under `id`; a field
+/// right of its label in the node's `column` ([`Width::Beside`]).
 pub(super) fn draw_row(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (node, row): (&Node, &Row),
-    rect: Rect,
+    (rect, column): (Rect, f32),
     style: &Style,
     detail: Option<Detail<'_>>,
 ) {
@@ -263,7 +262,6 @@ pub(super) fn draw_row(
                             lengths,
                             states,
                             bounds,
-                            column,
                             ..
                         } = detail;
                         let id = id.with(input as u64);

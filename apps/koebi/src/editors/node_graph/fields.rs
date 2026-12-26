@@ -318,7 +318,7 @@ const WHOLE_SAMPLE: f64 = -1000.0;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Width {
     /// The whole row's width.
-    Whole(f32),
+    Row(f32),
     /// A label, then the label gap, then a field right of it: the node lines such fields up in
     /// one column, past the widest of their labels.
     Beside {
@@ -387,14 +387,14 @@ pub(super) fn width(
             widest_part
         }
     };
-    Width::Whole(whole)
+    Width::Row(whole)
 }
 
 /// Draws the field of input `input` of `node`, `label` its label, in `rect` (its row inside the
 /// node's padding, its lines [`Style::row_height`] high and a row gap apart), its menu or picker
 /// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`. A field right
-/// of its label starts `column` past the row's left, after the label gap: the node's widest
-/// label of such fields. What it answers goes to `states`, applied once the nodes are drawn.
+/// of its label starts `column` plus the label gap past the row's left, `column` being the
+/// node's widest label of such fields. What it answers goes to `states`, applied once the nodes are drawn.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,

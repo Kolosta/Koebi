@@ -143,7 +143,7 @@ impl Shapes {
             let (mut column, mut beside) = (0.0_f32, None::<f32>);
             for (index, row) in self.rows[start..].iter().enumerate() {
                 match rows::width(ui, node, row, lengths, style) {
-                    Width::Whole(width) => widest = widest.max(width),
+                    Width::Row(width) => widest = widest.max(width),
                     Width::Beside { label, field } => {
                         column = column.max(label);
                         beside = Some(beside.map_or(field, |widest| widest.max(field)));
@@ -373,8 +373,6 @@ impl Shapes {
                     lengths,
                     states: &mut *states,
                     bounds,
-                    // Each node's own, as it is drawn.
-                    column: 0.0,
                 });
                 self.draw_node(ui, (id, graph, at), style, (layer, is_block), detail);
             }
@@ -426,10 +424,7 @@ impl Shapes {
             );
             ui.label(rows::title(node), title, font, style.text, Align::Start);
         }
-        let mut detail = detail.map(|detail| Detail {
-            column: shape.column,
-            ..detail
-        });
+        let mut detail = detail;
         for (row, top, height) in self.laid_rows(at, style) {
             let row_rect = Rect::from_min_max(
                 Vec2::new(rect.min.x, top),
@@ -440,9 +435,9 @@ impl Shapes {
                 lengths: detail.lengths,
                 states: &mut *detail.states,
                 bounds: detail.bounds,
-                column: detail.column,
             });
-            rows::draw_row(ui, id, (node, &row), row_rect, style, row_detail);
+            let at = (row_rect, shape.column);
+            rows::draw_row(ui, id, (node, &row), at, style, row_detail);
         }
     }
 
