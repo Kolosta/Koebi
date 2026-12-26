@@ -20,7 +20,7 @@
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::RunError;
-use koebi_doc::{LinkId, Session, SocketRef, ops};
+use koebi_doc::{GroupId, LinkId, Session, SocketRef, ops};
 use koebi_i18n::n_;
 use koebi_ui::{OperationEnd, PointerButton, Ui};
 
@@ -99,15 +99,19 @@ pub(super) fn socket_at(
     if style.header_height * zoom < ui.styles().zoom.readable_size {
         return None;
     }
-    let shown = (session.document().graph(), session.selection());
+    let shown = (view.graph(session.document()), view.selection(session));
     let reach = reach(style, view.camera.zoom);
     view.shapes.socket_at(point, shown, reach, style)
 }
 
-/// Begins dragging a link from `socket` of `session`'s graph, its loose end at `end`, in graph
-/// units. `None` when the link it would take is gone.
-pub(super) fn begin(socket: Socket, session: &Session, end: Vec2) -> Option<Wiring> {
-    let graph = session.document().graph();
+/// Begins dragging a link from `socket` of the graph `view` shows, its loose end at `end`, in
+/// graph units. `None` when the link it would take is gone.
+pub(super) fn begin(
+    socket: Socket,
+    (view, session): (&View, &Session),
+    end: Vec2,
+) -> Option<Wiring> {
+    let graph = view.graph(session.document());
     let (held, detached) = match socket {
         Socket::Output(output) => (Held::Output(output), None),
         Socket::Input {
@@ -136,7 +140,7 @@ pub(super) fn wired(
     // The release ends the drag without asking for the operation's keys: they would hold the
     // keyboard in the next frame.
     let end = if is_held { ui.operation() } else { None };
-    if end == Some(OperationEnd::Cancelled) || !holds(&wiring, session) {
+    if end == Some(OperationEnd::Cancelled) || !holds(&wiring, view, session) {
         return None;
     }
     if let Some(pointer) = ui.pointer() {
@@ -146,7 +150,7 @@ pub(super) fn wired(
         ui.hold_pointer();
         return Some(wiring);
     }
-    dropped(session, &wiring);
+    dropped(session, &view.path, &wiring);
     None
 }
 
@@ -169,10 +173,10 @@ pub(super) fn draw(ui: &mut Ui<'_>, wiring: &Wiring, shapes: &Shapes, style: &St
     }
 }
 
-/// Whether what `wiring` holds is still in `session`'s graph: an undo or another editor may
-/// have taken it away.
-fn holds(wiring: &Wiring, session: &Session) -> bool {
-    let graph = session.document().graph();
+/// Whether what `wiring` holds is still in the graph `view` shows: an undo or another editor
+/// may have taken it away.
+fn holds(wiring: &Wiring, view: &View, session: &Session) -> bool {
+    let graph = view.graph(session.document());
     let (Held::Output(socket) | Held::Input(socket)) = wiring.held;
     graph.node(socket.node).is_some()
         && wiring
@@ -199,26 +203,27 @@ fn aim(
         held,
         detached: wiring.detached,
     };
-    let shown = (session.document().graph(), session.selection());
+    let shown = (view.graph(session.document()), view.selection(session));
     let reach = reach(style, view.camera.zoom);
     wiring.target = view.shapes.target_at(point, shown, aim, reach, style);
     wiring.end = wiring.target.map_or(point, |target| target.at);
 }
 
-/// Links what `wiring` says, dropped where it aims, as one step of `session`.
-fn dropped(session: &mut Session, wiring: &Wiring) {
+/// Links what `wiring` says, dropped where it aims, in the graph at `path`, as one step of
+/// `session`.
+fn dropped(session: &mut Session, path: &[GroupId], wiring: &Wiring) {
     let done = match (wiring.held, wiring.detached, wiring.target) {
         (Held::Output(from), None, Some(target)) => session.run(ADD_LINK, |document| {
-            ops::link_into(document, &[], from, target.socket, target.position).map(|_| ())
+            ops::link_into(document, path, from, target.socket, target.position).map(|_| ())
         }),
         (Held::Input(to), None, Some(target)) => session.run(ADD_LINK, |document| {
-            ops::link_into(document, &[], target.socket, to, usize::MAX).map(|_| ())
+            ops::link_into(document, path, target.socket, to, usize::MAX).map(|_| ())
         }),
         (Held::Output(_), Some(link), Some(target)) => session.run(MOVE_LINK, |document| {
-            ops::move_link(document, &[], link, target.socket, target.position).map(|_| ())
+            ops::move_link(document, path, link, target.socket, target.position).map(|_| ())
         }),
         (Held::Output(_), Some(link), None) => session.run(REMOVE_LINK, |document| {
-            ops::remove_links(document, &[], &[link]).map(|_| ())
+            ops::remove_links(document, path, &[link]).map(|_| ())
         }),
         // Nothing to link: dropped on nothing from a socket, or no link to move from an input.
         (_, None, None) | (Held::Input(_), Some(_), _) => return,

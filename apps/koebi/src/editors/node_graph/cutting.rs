@@ -150,7 +150,7 @@ fn cut(ui: &mut Ui<'_>, view: &mut View, session: &mut Session, rect: Rect) {
     if !cutting.crossed.is_empty() {
         let crossed = &cutting.crossed;
         let done = session.run(CUT_LINKS, |document| {
-            ops::remove_links(document, &[], crossed).map(|_| ())
+            ops::remove_links(document, &view.path, crossed).map(|_| ())
         });
         match done {
             Ok(()) => {}

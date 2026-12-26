@@ -134,7 +134,15 @@ const NAMES: &[&str] = &[
     nc_!("node", "Backdrop"),
     nc_!("node", "Isolate"),
     nc_!("node", "Invert"),
+    // The names a node group gives: its own ([`GROUP`]), its Group Input's and Group Output's.
+    nc_!("node", "Group"),
+    nc_!("node", "Group input"),
+    nc_!("node", "Group output"),
 ];
+
+/// The name of a node group *Make Group* makes, in English as the kinds' names are: the
+/// document keeps it, the interface translates it while it is kept.
+pub(crate) const GROUP: &str = "Group";
 
 /// The context of the names: a node's, apart from the same words elsewhere ("Merge", an
 /// action; "Scale", a verb).
@@ -142,6 +150,12 @@ pub(crate) const NODE: &str = "node";
 
 /// `name`, a node's or a socket's, translated; as it is when the table misses it.
 fn translated(name: &'static str) -> &'static str {
+    trc(NODE, name)
+}
+
+/// `name`, one the application gave a node group, its uses or the sockets of its interface,
+/// translated: as it is when the user gave it, unless the table has it.
+pub(crate) fn given_name(name: &str) -> &str {
     trc(NODE, name)
 }
 

@@ -345,6 +345,8 @@ fn one_shot_changes_commit_or_revert() {
 fn a_new_document_ends_the_gesture_and_keeps_the_context_and_the_clipboard() {
     let (mut session, a, _) = session();
     session.context_mut().pivot = Pivot::Cursor;
+    // An address in the document that leaves, whose ids another document may give again.
+    session.context_mut().node_graph = vec![GroupId(7)];
     let copied = crate::clipboard::CopiedMark {
         mark: StrokeMark::default(),
         after: 0.0,
@@ -357,6 +359,7 @@ fn a_new_document_ends_the_gesture_and_keeps_the_context_and_the_clipboard() {
     assert_eq!(session.owner(), None);
     assert_eq!(session.document(), &fresh);
     assert_eq!(session.context().pivot, Pivot::Cursor);
+    assert_eq!(session.context().node_graph, []);
     assert_eq!(session.clipboard().marks(), [copied]);
     // The gesture was reverted in the document that left.
     assert!(!old.is_open());

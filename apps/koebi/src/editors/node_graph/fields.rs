@@ -29,7 +29,8 @@
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::session::Owner;
 use koebi_doc::{
-    Document, EnumKind, Graph, KindRef, Node, NodeId, Quantity, Session, SocketType, Value, ops,
+    Document, EnumKind, Graph, GroupId, KindRef, Node, NodeId, Quantity, Session, SocketType,
+    Value, ops,
 };
 use koebi_geom::Vector;
 use koebi_i18n::{n_, trc};
@@ -213,10 +214,10 @@ impl States {
         self.edits.begin_frame(session, owner);
     }
 
-    /// Applies to `session`, as `owner`, what the fields answered while the nodes were drawn;
-    /// a gesture whose field did not answer ends kept, and a menu or a picker whose field was
-    /// not drawn closes.
-    pub(super) fn apply(&mut self, session: &mut Session, owner: Owner) {
+    /// Applies to `session`, as `owner`, what the fields answered while the nodes of the graph
+    /// at `graph` were drawn; a gesture whose field did not answer ends kept, and a menu or a
+    /// picker whose field was not drawn closes.
+    pub(super) fn apply(&mut self, session: &mut Session, owner: Owner, graph: &[GroupId]) {
         for answer in self.answers.drain(..) {
             let Answer {
                 field,
@@ -224,10 +225,15 @@ impl States {
                 input,
                 answered,
             } = answer;
-            step_of(session.document().graph(), (node, input), &mut self.step);
+            match session.document().graph_at(graph) {
+                Some(shown) => step_of(shown, (node, input), &mut self.step),
+                None => self.step.clear(),
+            }
             let step = self.step.as_str();
             let set = |value| {
-                move |document: &mut Document| ops::set_property(document, node, input, value)
+                move |document: &mut Document| {
+                    ops::set_property_in(document, graph, node, input, value)
+                }
             };
             match answered {
                 Answered::Number(value, response) => {

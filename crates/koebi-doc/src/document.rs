@@ -217,21 +217,17 @@ impl Document {
     ///
     /// When a node or socket does not exist; the document is unchanged.
     pub fn link(&mut self, from: SocketRef, to: SocketRef) -> Result<LinkId, EditError> {
-        self.link_within(None, from, to)
+        self.link_within(&[], from, to)
     }
 
-    /// Links output `from` to input `to` of the top graph, or of node group `group`'s graph, as
-    /// [`Self::link`] says.
+    /// Links output `from` to input `to` of the graph at `path`, as [`Self::link`] says.
     fn link_within(
         &mut self,
-        group: Option<GroupId>,
+        path: &[GroupId],
         from: SocketRef,
         to: SocketRef,
     ) -> Result<LinkId, EditError> {
-        let graph = match group {
-            None => &mut self.graph,
-            Some(id) => self.graph.group_graph_mut(id).ok_or(EditError::Group(id))?,
-        };
+        let graph = self.graph_mut_at(path)?;
         let is_single = graph
             .node(to.node)
             .ok_or(EditError::NoNode(to.node))?
@@ -247,13 +243,7 @@ impl Document {
             Vec::new()
         };
         let id = graph.new_link_id();
-        let within = move |edit: Edit| match group {
-            None => edit,
-            Some(id) => Edit::InGroup {
-                id,
-                edit: Box::new(edit),
-            },
-        };
+        let within = |edit: Edit| Edit::within(path, edit);
         self.transaction("Link", |doc| {
             for old in replaced {
                 doc.apply(within(Edit::Unlink(old)))?;

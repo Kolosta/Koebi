@@ -59,7 +59,7 @@ fn a_link_converting_into_group_output_links_directly_when_nothing_converts_outs
     let user = ops::group_nodes(&mut doc, &[], &[source], "Source").expect("grouped");
     // Inside, a number gives the group's color, as a gray.
     let id = group_of(&doc, user);
-    let level = (doc.add_node_in(id, KindRef::Static(float::KIND))).expect("a float");
+    let level = (doc.add_node_in(&[id], KindRef::Static(float::KIND))).expect("a float");
     let value = Value::Float(0.3);
     let edit = Edit::SetInput {
         node: level,
@@ -68,7 +68,7 @@ fn a_link_converting_into_group_output_links_directly_when_nothing_converts_outs
     };
     doc.apply(in_group(id, edit)).expect("set");
     let output = SocketRef::new(end(&doc, id, false), 0);
-    (doc.link_in(id, SocketRef::new(level, 0), output)).expect("linked inside");
+    (doc.link_in(&[id], SocketRef::new(level, 0), output)).expect("linked inside");
     let drawn = programs(&doc);
     let put_back = ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     assert_eq!(programs(&doc), drawn);
@@ -89,10 +89,10 @@ fn an_invalid_link_into_group_output_leaves_its_value_on_the_inputs_the_use_fed(
     let user = ops::group_nodes(&mut doc, &[], &[source], "Source").expect("grouped");
     // Inside, a paint cannot be the group's color: Group Output takes its own.
     let id = group_of(&doc, user);
-    let painting = (doc.add_node_in(id, KindRef::Static(fill::KIND))).expect("a fill");
+    let painting = (doc.add_node_in(&[id], KindRef::Static(fill::KIND))).expect("a fill");
     let output = end(&doc, id, false);
     let into = SocketRef::new(output, 0);
-    (doc.link_in(id, SocketRef::new(painting, 0), into)).expect("linked inside");
+    (doc.link_in(&[id], SocketRef::new(painting, 0), into)).expect("linked inside");
     let edit = Edit::SetInput {
         node: output,
         index: 0,
@@ -168,9 +168,9 @@ fn a_value_an_input_cannot_hold_is_not_ungrouped() {
     link(&mut doc, (level, 0), (fill, fill::OPACITY.index()));
     let user = ops::group_nodes(&mut doc, &[], &[fill], "Fill").expect("grouped");
     let id = group_of(&doc, user);
-    let shown = (doc.add_node_in(id, KindRef::Static(preview::KIND))).expect("a preview");
+    let shown = (doc.add_node_in(&[id], KindRef::Static(preview::KIND))).expect("a preview");
     let input = SocketRef::new(end(&doc, id, true), 1);
-    (doc.link_in(id, input, SocketRef::new(shown, 0))).expect("linked inside");
+    (doc.link_in(&[id], input, SocketRef::new(shown, 0))).expect("linked inside");
     let entering = doc.graph().links_into(SocketRef::new(user, 1))[0];
     doc.apply(Edit::Unlink(entering)).expect("unlinked");
     let before = state(&doc);
@@ -192,12 +192,12 @@ fn a_socket_needing_a_value_node_of_a_type_without_one_is_not_ungrouped() {
         outputs: vec![socket("Paint", SocketType::Paint)],
     };
     let id = doc.add_group("Count", interface).expect("a group");
-    let inner = (doc.add_node_in(id, KindRef::Static(fill::KIND))).expect("a fill");
+    let inner = (doc.add_node_in(&[id], KindRef::Static(fill::KIND))).expect("a fill");
     let (input, output) = (end(&doc, id, true), end(&doc, id, false));
     let opacity = SocketRef::new(inner, fill::OPACITY.index());
-    (doc.link_in(id, SocketRef::new(input, 0), opacity)).expect("linked inside");
+    (doc.link_in(&[id], SocketRef::new(input, 0), opacity)).expect("linked inside");
     let painted = SocketRef::new(output, 0);
-    (doc.link_in(id, SocketRef::new(inner, 0), painted)).expect("linked inside");
+    (doc.link_in(&[id], SocketRef::new(inner, 0), painted)).expect("linked inside");
     let user = doc.use_group(id).expect("a use");
     link(&mut doc, (user, 0), (object, path_object::PAINTS.index()));
     // A number enters it, rounded: converted on both sides of an Int socket.

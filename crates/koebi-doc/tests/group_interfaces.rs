@@ -157,8 +157,12 @@ fn an_interface_set_moves_the_links_out_of_its_uses_and_into_its_output() {
     };
     let group = doc.add_group("Pass", pass.clone()).expect("a group");
     let (input, output) = ends(&doc, group);
-    doc.link_in(group, SocketRef::new(input, 0), SocketRef::new(output, 0))
-        .expect("a link");
+    doc.link_in(
+        &[group],
+        SocketRef::new(input, 0),
+        SocketRef::new(output, 0),
+    )
+    .expect("a link");
     let user = doc.use_group(group).expect("a use");
     let layer = SocketRef::new(object, path_object::LAYER.index());
     let held = *doc
@@ -241,7 +245,7 @@ fn an_interface_set_renumbers_the_uses_inside_other_groups() {
     let (input, output) = ends(&doc, outer);
     let inner = doc
         .add_node_in(
-            outer,
+            &[outer],
             KindRef::Group {
                 group: tinted,
                 interface: Arc::clone(&interface),
@@ -253,7 +257,7 @@ fn an_interface_set_renumbers_the_uses_inside_other_groups() {
         (SocketRef::new(input, 1), SocketRef::new(inner, 1)),
         (SocketRef::new(inner, 0), SocketRef::new(output, 0)),
     ] {
-        doc.link_in(outer, from, to).expect("a link");
+        doc.link_in(&[outer], from, to).expect("a link");
     }
     painted(&mut doc, (object, paint), outer);
     let mut evaluator = Evaluator::new();

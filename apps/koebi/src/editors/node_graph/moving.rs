@@ -9,7 +9,7 @@
 use koebi_core::input::Key;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::Owner;
-use koebi_doc::{NodeId, NodeKind, Session, ops};
+use koebi_doc::{KindRef, NodeId, NodeKind, Session, ops};
 use koebi_geom::{Point, Vector};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
@@ -80,15 +80,21 @@ pub(super) fn begin(
     session.begin(owner, MOVE_NODES).ok()?;
     // The camera stays as it is: the nodes follow the pointer at one scale.
     view.navigation.stop();
-    if let Some(node) = node.filter(|&node| !session.selection().contains_node(node)) {
-        let mut selection = session.selection().clone();
-        clicked_node(&mut selection, objects_of(session), Some(node), false);
+    if let Some(node) = node.filter(|&node| !view.selection(session).contains_node(node)) {
+        let mut selection = view.own_selection(session);
+        clicked_node(
+            &mut selection,
+            objects_of(session, &view.path),
+            Some(node),
+            false,
+        );
         change(session, owner, selection);
     }
+    let graph = view.graph(session.document());
+    let selected = view.selection(session).nodes();
     let held = &mut view.selecting.held.nodes;
     held.clear();
-    let graph = session.document().graph();
-    for &node in session.selection().nodes() {
+    for &node in selected {
         // Where it lies: its own place, or where the layout put it.
         let laid = view
             .shapes
@@ -129,8 +135,8 @@ pub(super) fn add(
     }
     view.navigation.stop();
     let added = session.gesture(owner).map(|document| {
-        let node = document.add_node(kind)?;
-        ops::place_nodes(document, &[], &[(node, Some(corner))])?;
+        let node = document.add_node_in(&view.path, KindRef::Static(kind))?;
+        ops::place_nodes(document, &view.path, &[(node, Some(corner))])?;
         Ok::<_, ops::OpError>(node)
     });
     let node = match added {
@@ -145,8 +151,13 @@ pub(super) fn add(
             return None;
         }
     };
-    let mut selection = session.selection().clone();
-    clicked_node(&mut selection, objects_of(session), Some(node), false);
+    let mut selection = view.own_selection(session);
+    clicked_node(
+        &mut selection,
+        objects_of(session, &view.path),
+        Some(node),
+        false,
+    );
     change(session, owner, selection);
     let held = &mut view.selecting.held.nodes;
     held.clear();
@@ -231,7 +242,7 @@ fn place(view: &mut View, (session, owner): (&mut Session, Owner), moved: Vec2) 
             .map(|&(node, began)| (node, Some(began + motion))),
     );
     if let Some(document) = session.gesture(owner)
-        && let Err(error) = ops::place_nodes(document, &[], &held.places)
+        && let Err(error) = ops::place_nodes(document, &view.path, &held.places)
     {
         koebi_core::warn!("nodes could not be moved: {error:?}");
     }

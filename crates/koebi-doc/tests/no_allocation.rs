@@ -253,16 +253,16 @@ fn programs_and_previews_with_group_uses_asked_for_again_allocate_nothing() {
     };
     let (input, output) = (end(true), end(false));
     let inner = doc
-        .add_node_in(group, KindRef::Static(fill::KIND))
+        .add_node_in(&[group], KindRef::Static(fill::KIND))
         .expect("a fill");
     doc.link_in(
-        group,
+        &[group],
         SocketRef::new(input, 0),
         SocketRef::new(inner, fill::COLOR.index()),
     )
     .expect("a link");
     doc.link_in(
-        group,
+        &[group],
         SocketRef::new(inner, fill::PAINT.index()),
         SocketRef::new(output, 0),
     )

@@ -29,7 +29,7 @@ const GRAPH_FRAME_ALL: usize = 5;
 /// Its switch showing every node's unused sockets.
 const GRAPH_SHOW_ALL: usize = 6;
 /// The Link menu's *Remove Link*.
-const LINK_REMOVE: usize = 1;
+pub(super) const LINK_REMOVE: usize = 1;
 
 impl Harness {
     /// Clicks at `at` with the right button, through the keymap.
@@ -42,7 +42,7 @@ impl Harness {
     /// Chooses item `item` of the open context menu with the keys, then runs the operation it
     /// chose as the window does and draws a frame. Returns what it said.
     #[track_caller]
-    fn choose(&mut self, item: usize) -> Vec<Outcome> {
+    pub(super) fn choose(&mut self, item: usize) -> Vec<Outcome> {
         for _ in 0..16 {
             if self.view.context.highlighted() == Some(item) {
                 break;
@@ -69,7 +69,7 @@ impl Harness {
 
     /// The middle of the curve of `link`, on screen.
     #[track_caller]
-    fn on_link(&self, link: LinkId) -> Vec2 {
+    pub(super) fn on_link(&self, link: LinkId) -> Vec2 {
         let wires = self.view.shapes.wires();
         let wire = wires
             .iter()

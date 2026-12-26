@@ -49,7 +49,7 @@ pub use clusters::{Deviation, customization, is_customized, reset_to_automatic};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
-pub use groups::{can_group, entered, group_nodes, ungroup_nodes};
+pub use groups::{can_group, entered, entered_group, group_nodes, ungroup_nodes};
 pub use instances::{
     Copies, can_make_single, copies, instances_of, make_single, set_copies, set_source, source_of,
 };

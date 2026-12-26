@@ -10,14 +10,8 @@ use koebi_doc::{Mode, NodeId, Selection, Value, ops};
 
 use super::edit::field;
 use super::linking::{VALUE, numbers};
-use super::{Harness, document};
+use super::{Harness, PRIMARY, document};
 use crate::operations::{APPLICATION, Outcome};
-
-/// The primary modifier Ctrl+I holds: Command on Apple's systems.
-#[cfg(target_vendor = "apple")]
-const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
-#[cfg(not(target_vendor = "apple"))]
-const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
 
 impl Harness {
     /// Presses `key` with `modifiers` held, runs what it triggered, and draws a frame.

@@ -18,7 +18,7 @@
 use koebi_core::input::MouseButton;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::{Owner, RunError};
-use koebi_doc::{LinkId, Session, ops};
+use koebi_doc::{Graph, LinkId, Selection, Session, ops};
 use koebi_i18n::{n_, tr};
 use koebi_input::{ActionDef, ButtonTrigger, Shortcut};
 use koebi_ui::{MenuItem, MenuState, Ui, WidgetId};
@@ -29,7 +29,7 @@ use super::select::to_graph;
 use super::style::Style;
 use super::{FRAME_ALL, NODE_GRAPH, View, framing, links};
 use crate::operations::node_graph::{
-    DELETE, DESELECT_ALL, MUTE, SELECT_ALL, SELECT_INVERT, SHOW_UNUSED,
+    DELETE, DESELECT_ALL, GROUP, MUTE, SELECT_ALL, SELECT_INVERT, SHOW_UNUSED, UNGROUP,
 };
 use crate::operations::polls;
 
@@ -70,7 +70,7 @@ enum Entry {
 }
 
 /// The Node menu: some node selected.
-static NODE: [Entry; 11] = [
+static NODE: [Entry; 14] = [
     Entry::Title(n_!("Node")),
     Entry::Operation(&SELECT_ALL),
     Entry::Operation(&DESELECT_ALL),
@@ -78,6 +78,9 @@ static NODE: [Entry; 11] = [
     Entry::Separator,
     Entry::Operation(&MUTE),
     Entry::Operation(&SHOW_UNUSED),
+    Entry::Separator,
+    Entry::Operation(&GROUP),
+    Entry::Operation(&UNGROUP),
     Entry::Separator,
     Entry::Operation(&DELETE),
     Entry::Separator,
@@ -140,11 +143,10 @@ impl ContextMenu {
     }
 }
 
-/// The entries of the menu `context` opened, following `session`'s selection: the nodes
-/// selected that the graph holds, the ids of those gone aside.
-fn entries(context: &ContextMenu, session: &Session) -> &'static [Entry] {
-    let graph = session.document().graph();
-    let selected = session.selection().nodes().iter();
+/// The entries of the menu `context` opened, following the selection of `graph`, the graph the
+/// editor shows: the nodes selected that it holds, the ids of those gone aside.
+fn entries(context: &ContextMenu, (graph, selection): (&Graph, &Selection)) -> &'static [Entry] {
+    let selected = selection.nodes().iter();
     if context.link.is_some() {
         &LINK
     } else if selected.copied().any(|node| graph.node(node).is_some()) {
@@ -199,13 +201,20 @@ pub(super) fn show(
     if !view.context.menu.is_open() {
         return None;
     }
-    let entries = entries(&view.context, session);
+    // The menu is this editor's: its operations act in the graph it shows, whatever another
+    // editor under the pointer named meanwhile.
+    if session.context().node_graph != view.path {
+        session.context_mut().node_graph.clone_from(&view.path);
+    }
+    let shown = (view.graph(session.document()), view.selection(session));
+    let entries = entries(&view.context, shown);
     let is_free = session.owner().is_none();
     let link = view.context.link;
-    let is_linked = link.is_some_and(|link| session.document().graph().link_of(link).is_some());
+    let is_linked = link.is_some_and(|link| shown.0.link_of(link).is_some());
     // The Add menu's sections, for the menu that holds them.
     let listed = adding::listed();
-    let kinds = entries.contains(&Entry::Add).then(|| listed.items(is_free));
+    let adds = adding::Adds::of(view, session);
+    let kinds = entries.contains(&Entry::Add).then(|| listed.items(adds));
     let sections = kinds.as_ref().map(|kinds| listed.sections(kinds));
     let sections = sections.as_ref().map_or(&[][..], |sections| &sections[..]);
     let mut items = [MenuItem::Separator; MOST];
@@ -232,7 +241,7 @@ pub(super) fn show(
         Entry::RemoveLink => {
             let removed = link.map(|link| {
                 session.run(REMOVE_LINK, |document| {
-                    ops::remove_links(document, &[], &[link])
+                    ops::remove_links(document, &view.path, &[link])
                 })
             });
             match removed {
@@ -251,7 +260,7 @@ pub(super) fn show(
         }
         Entry::ShowAll => view.is_showing_unused = !view.is_showing_unused,
         Entry::Add => {
-            if let Some(kind) = listed.at(path) {
+            if let Some(kind) = listed.at(path).filter(|&kind| adds.adds(kind)) {
                 adding::add(ui, (view, rect, style), (session, owner), kind);
             }
         }
@@ -268,13 +277,18 @@ mod tests {
 
     use super::*;
 
+    /// What the menu shows of `session`: its top graph and its selection.
+    fn shown(session: &Session) -> (&Graph, &Selection) {
+        (session.document().graph(), session.selection())
+    }
+
     #[test]
     fn the_menu_follows_the_link_under_the_pointer_and_the_selection() {
         let (document, _) = ops::new_document().unwrap();
         let mut session = Session::new(document);
         let mut context = ContextMenu::default();
         assert_eq!(
-            entries(&context, &session)[0],
+            entries(&context, shown(&session))[0],
             Entry::Title(n_!("Node Graph"))
         );
         let output = session.document().graph().nodes().next().unwrap().id();
@@ -283,9 +297,15 @@ mod tests {
         session
             .select(crate::operations::APPLICATION, selection)
             .unwrap();
-        assert_eq!(entries(&context, &session)[0], Entry::Title(n_!("Node")));
+        assert_eq!(
+            entries(&context, shown(&session))[0],
+            Entry::Title(n_!("Node"))
+        );
         context.link = Some(LinkId(1));
-        assert_eq!(entries(&context, &session)[0], Entry::Title(n_!("Link")));
+        assert_eq!(
+            entries(&context, shown(&session))[0],
+            Entry::Title(n_!("Link"))
+        );
         // No menu has two lines in a row, nor ends with one.
         for menu in [&NODE[..], &GRAPH[..], &LINK[..]] {
             assert!(menu.windows(2).all(|pair| pair != [Entry::Separator; 2]));

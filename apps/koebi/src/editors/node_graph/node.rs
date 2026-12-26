@@ -93,13 +93,15 @@ pub(super) struct Shapes {
 }
 
 impl Shapes {
-    /// Measures and lays out the nodes of `document`, the document of `generation`, again when
-    /// what decides it changed; the unused sockets left out unless the node shows them or the
-    /// editor's switch shows every node's, `is_showing_unused`.
+    /// Measures and lays out the nodes of `graph`, a graph of `document`, the document of
+    /// `generation`, again when what decides it changed; the unused sockets left out unless the
+    /// node shows them or the editor's switch shows every node's, `is_showing_unused`. They do
+    /// not know which graph they were made from: showing another graph of the document starts
+    /// from new shapes (`View::reset_level`).
     pub(super) fn update(
         &mut self,
         ui: &mut Ui<'_>,
-        (document, generation): (&Document, u64),
+        (document, graph, generation): (&Document, &Graph, u64),
         is_showing_unused: bool,
         style: &Style,
     ) {
@@ -113,7 +115,6 @@ impl Shapes {
             return;
         }
         self.seen = Some(seen);
-        let graph = document.graph();
         let lengths = Lengths::of_document(document);
         let basis = keys::Basis {
             context: seen.context,

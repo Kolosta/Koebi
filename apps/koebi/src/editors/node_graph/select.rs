@@ -17,12 +17,14 @@
 //!   and so do Edit and Line Mark modes, whose objects are being edited.
 //!
 //! The selection is the session's, kept apart from the objects' ([`Selection::nodes`]): every
-//! Node Graph editor shows it. Clicks and drags on a node's fields stay theirs.
+//! Node Graph editor showing the graph its nodes lie in shows it ([`Selection::node_graph`]).
+//! Selecting in another graph's editor replaces them; objects follow only in the document's
+//! top graph, which alone holds them. Clicks and drags on a node's fields stay theirs.
 
 use koebi_core::input::{ModifierKey, MouseButton};
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::Owner;
-use koebi_doc::{Family, Graph, KindRef, Mode, NodeId, Selection, Session};
+use koebi_doc::{Family, Graph, GroupId, KindRef, Mode, NodeId, Selection, Session};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionKind, ButtonTrigger, Drag as DragTrigger, Hint, Shortcut};
 use koebi_ui::{OperationEnd, PointerButton, Ui, VirtualCursor};
@@ -211,7 +213,7 @@ pub(super) fn update(
         // A socket's node, even where the socket stands out of it.
         let node = socket
             .map(|socket| socket.node())
-            .or_else(|| view.shapes.node_at(point, session.selection()));
+            .or_else(|| view.shapes.node_at(point, view.selection(session)));
         view.selecting.press = Some(Press { at, node, socket });
     }
     // The press dragged: a link from the socket it found, the selection moving with its node,
@@ -231,7 +233,7 @@ pub(super) fn update(
             }),
             (Some(socket), _) => {
                 let end = to_graph(view, rect, press.at);
-                (linking::begin(socket, session, end).filter(|_| !is_busy))
+                (linking::begin(socket, (view, session), end).filter(|_| !is_busy))
                     .and_then(|wiring| linking::wired(ui, view, session, (rect, style), wiring))
                     .map(Drag::Link)
             }
@@ -276,11 +278,16 @@ pub(super) fn update(
         Some(press) => press.node,
         None => ui.pointer().filter(|at| rect.contains(*at)).and_then(|at| {
             view.shapes
-                .node_at(to_graph(view, rect, at), session.selection())
+                .node_at(to_graph(view, rect, at), view.selection(session))
         }),
     };
-    let mut selection = session.selection().clone();
-    clicked_node(&mut selection, objects_of(session), node, is_extending);
+    let mut selection = view.own_selection(session);
+    clicked_node(
+        &mut selection,
+        objects_of(session, &view.path),
+        node,
+        is_extending,
+    );
     change(session, owner, selection);
 }
 
@@ -319,7 +326,7 @@ fn dragged(
             let selecting = &mut view.selecting;
             view.shapes.crossing(crossed, &mut selecting.boxed);
             selecting.boxed_objects.clear();
-            if let Some(graph) = objects_of(session) {
+            if let Some(graph) = objects_of(session, &view.path) {
                 // As every selection of many objects: those shown, unlocked, on a page.
                 let document = session.document();
                 selecting
@@ -329,6 +336,7 @@ fn dragged(
                     }));
             }
             let mut selection = session.selection().clone();
+            selection.set_node_graph(&view.path);
             boxed_nodes(&mut selection, &selecting.boxed, is_extending);
             if !selecting.boxed_objects.is_empty() {
                 boxed(&mut selection, &selecting.boxed_objects, is_extending);
@@ -397,11 +405,12 @@ fn boxed_nodes(selection: &mut Selection, crossed: &[NodeId], is_extending: bool
     selection.set_active_node(active);
 }
 
-/// The graph whose objects follow their nodes in `session`: in Object mode only, where the
-/// Viewport selects objects. In Edit and Line Mark modes, the objects edited, their points and
-/// their marks stay as they are.
-pub(crate) fn objects_of(session: &Session) -> Option<&Graph> {
-    (session.mode() == Mode::Object).then(|| session.document().graph())
+/// The graph whose objects follow their nodes in `session` when nodes of the graph at `path`
+/// are selected: the document's, in Object mode only, where the Viewport selects objects, and
+/// for nodes of the top graph only, which alone holds objects (ADR 0036). In Edit and Line Mark
+/// modes, the objects edited, their points and their marks stay as they are.
+pub(crate) fn objects_of<'a>(session: &'a Session, path: &[GroupId]) -> Option<&'a Graph> {
+    (session.mode() == Mode::Object && path.is_empty()).then(|| session.document().graph())
 }
 
 /// Whether `node` of `graph` is an object's: a path, a group or an instance.

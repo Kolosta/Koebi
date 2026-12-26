@@ -192,7 +192,7 @@ fn conversions_on_both_sides_of_an_output_keep_a_value_node() {
     // Inside, a number turned into a gray gives the group's color.
     let id = group_of(&doc, user);
     let level = doc
-        .add_node_in(id, KindRef::Static(float::KIND))
+        .add_node_in(&[id], KindRef::Static(float::KIND))
         .expect("a float");
     doc.apply(Edit::InGroup {
         id,
@@ -208,7 +208,8 @@ fn conversions_on_both_sides_of_an_output_keep_a_value_node() {
         .find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))
         .map(koebi_doc::Node::id)
         .expect("a Group Output");
-    (doc.link_in(id, SocketRef::new(level, 0), SocketRef::new(output, 0))).expect("linked inside");
+    (doc.link_in(&[id], SocketRef::new(level, 0), SocketRef::new(output, 0)))
+        .expect("linked inside");
     let drawn = programs(&doc);
     let put_back = ops::ungroup_nodes(&mut doc, &[], &[user]).expect("ungrouped");
     assert_eq!(programs(&doc), drawn);

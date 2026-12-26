@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::collection::Collections;
-use crate::graph::{Graph, GroupId, GroupSocket, Interface, KindRef, NodeGroup};
+use crate::graph::{Graph, GroupId, GroupSocket, Interface, KindRef, NodeGroup, SocketRef};
 use crate::kinds::{float, path_object, swatch};
 use crate::setup::Setup;
 use crate::swatch::Swatches;
@@ -229,4 +229,57 @@ fn new_groups_that_edits_could_not_make_are_refused() {
             group: Box::new(group),
         },
     );
+}
+
+#[test]
+fn nodes_and_links_are_added_at_an_address_the_top_graph_s_empty() {
+    let mut doc = Document::new();
+    // The empty address is the top graph's, as `add_node` and `link` add there.
+    let a = doc.add_node_in(&[], KindRef::Static(float::KIND)).unwrap();
+    let b = doc.add_node_in(&[], KindRef::Static(float::KIND)).unwrap();
+    let value = float::VALUE.index();
+    let link = doc
+        .link_in(&[], SocketRef::new(a, value), SocketRef::new(b, value))
+        .unwrap();
+    assert_eq!(doc.graph().node(a).map(|node| &*node.name), Some("Float"));
+    assert_eq!(
+        doc.graph()
+            .link_of(link)
+            .map(|link| (link.from.node, link.to.node)),
+        Some((a, b))
+    );
+    // Deeper, through a group a file defines inside a group: there, and not elsewhere.
+    let mut graph = doc.graph().clone();
+    let outer = graph.add_group("Outer", Interface::default());
+    let inner = (graph.group_mut(outer).unwrap().graph).add_group("Inner", one_number());
+    let mut doc = opened(graph);
+    let path = [outer, inner];
+    let c = doc
+        .add_node_in(&path, KindRef::Static(float::KIND))
+        .unwrap();
+    let d = doc
+        .add_node_in(&path, KindRef::Static(float::KIND))
+        .unwrap();
+    let inside = doc
+        .link_in(&path, SocketRef::new(c, value), SocketRef::new(d, value))
+        .unwrap();
+    let graph = doc.graph_at(&path).unwrap();
+    assert!(graph.node(c).is_some() && graph.link_of(inside).is_some());
+    assert!(doc.graph_at(&[outer]).unwrap().node(c).is_none());
+    // A group missing deep in the address changes nothing.
+    let before = doc.graph().clone();
+    let missing = GroupId(u64::MAX);
+    assert_eq!(
+        doc.add_node_in(&[outer, missing], KindRef::Static(float::KIND)),
+        Err(EditError::Group(missing))
+    );
+    assert_eq!(
+        doc.link_in(
+            &[outer, missing],
+            SocketRef::new(c, value),
+            SocketRef::new(d, value)
+        ),
+        Err(EditError::Group(missing))
+    );
+    assert_eq!(*doc.graph(), before);
 }

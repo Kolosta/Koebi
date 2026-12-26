@@ -97,7 +97,7 @@ fn links_inside_a_group_are_made_moved_and_removed_in_its_graph_and_its_uses_fol
     assert_eq!(drawn(&mut evaluator, &doc), [(RED, 0.5)]);
     // A number of a quarter, made inside, replaces the opacity entering the group.
     let quarter = doc
-        .add_node_in(group, KindRef::Static(float::KIND))
+        .add_node_in(&[group], KindRef::Static(float::KIND))
         .expect("a number");
     let value = Value::Float(0.25);
     ops::set_property_in(&mut doc, &at, quarter, float::VALUE.index(), value).expect("set");
@@ -338,7 +338,7 @@ fn entering_a_use_leads_to_its_groups_graph_found_as_the_evaluator_finds_it() {
     let interface = Arc::clone(&doc.graph().group(inner).expect("a group").interface);
     let inner_user = doc
         .add_node_in(
-            outer,
+            &[outer],
             KindRef::Group {
                 group: inner,
                 interface,

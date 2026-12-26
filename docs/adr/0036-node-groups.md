@@ -140,9 +140,9 @@ Each edit returns its inverse, as every edit does (ADR 0028):
 - **Gestures** merge the inverses of the same target only since the last edit without one: an
   interface set between two values of a use's input changes what that input is.
 - **The document** adds a group (`Document::add_group`), a use of one at the top
-  (`Document::use_group`), and nodes and links inside one (`Document::add_node_in`,
-  `Document::link_in`), each as edits, as it adds nodes and links at the top. A link replacing
-  another is one step, and one that fails changes nothing.
+  (`Document::use_group`), and nodes and links in the graph at an address (`Document::add_node_in`,
+  `Document::link_in`, see *Editing inside groups*), each as edits, as it adds nodes and links at
+  the top. A link replacing another is one step, and one that fails changes nothing.
 
 ### Operations
 
@@ -217,8 +217,9 @@ Each edit returns its inverse, as every edit does (ADR 0028):
   innermost graph of the current address that defines its id (`ops::entered`).
 - **The Node Graph's operations take an address:** placing, linking, moving and removing links,
   removing, muting and showing nodes' unused sockets, renaming them and setting their inputs,
-  grouping and ungrouping. A node is added inside a group by `Document::add_node_in`. At the
-  top, the address is empty and nothing changes. Inside a group:
+  grouping and ungrouping. A node is added and linked in the graph at an address by
+  `Document::add_node_in` and `Document::link_in`. At the top, the address is empty and nothing
+  changes. Inside a group:
   - removing nodes removes those asked for, but the group's input and output, which stay;
   - there are no objects, so what removing an object removes with it does not apply.
 - **Grouping inside a group** defines the new group in the top graph, as every edit defines
@@ -231,6 +232,24 @@ Each edit returns its inverse, as every edit does (ADR 0028):
   them. A Node Graph showing another graph shows none of them selected. Objects stay the top
   graph's, and selecting nodes inside a group leaves them. Grouping and ungrouping select what
   they made in the graph they acted in.
+- **The Node Graph editor shows the graph at an address** of its own, empty at first.
+  - **Entering and leaving:** Tab enters the group the active node uses, nothing selected
+    inside; on any other node it leaves. Ctrl+Tab leaves. Leaving one level selects the use it
+    left, alone and active.
+  - **Breadcrumb:** inside a group, the editor's top bar names each level, *Document* then each
+    use entered. Choosing one goes back to it.
+  - **Cameras:** each level keeps the view it had. Entering a group again frames it as it was
+    left, or frames all its nodes the first time.
+  - **Levels follow the document:** after each change, the editor checks each use it entered
+    still leads to the same group. When one does not (removed, undone, ungrouped), the editor
+    goes back to the level above it.
+  - **Which graph the operations act in:** the editor under the pointer writes its address into
+    the session's context (`EditContext::node_graph`), outside the history, and so does an
+    editor whose context menu is open; the operations act in that graph. The selected nodes
+    count only when the selection names that graph, so an operation run over an editor showing
+    another graph finds none selected. Another document empties the address
+    (`Session::replace`): its ids may name other groups there.
+  - **Adding nodes:** the Add menu of a group's graph dims the kinds a group cannot hold.
 
 ### Files
 

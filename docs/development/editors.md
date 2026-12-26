@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; nodes added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; node groups made, ungrouped, entered and left; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), make a group (Ctrl+G), ungroup (Ctrl+Alt+G), enter or leave a group (Tab), leave it (Ctrl+Tab), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -562,8 +562,9 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   Delete over the graph deletes the selected nodes as one undo step (*Delete*,
   `ops::remove_nodes`): an object as the Viewport deletes it, with what only it uses; any other
   node alone, its links with it, what fed it staying. The document's output, its pages and
-  their stacks stay, which the document needs: the Info editor warns when nothing else was
-  selected, and says so beside what went otherwise. What went leaves the selection in the same
+  their stacks stay, which the document needs, and inside a group its Group Input and Group
+  Output: the Info editor warns when nothing else was selected, and says so beside what went
+  otherwise. What went leaves the selection in the same
   step, with Edit mode's points of the objects gone and Line Mark mode's marks of their strokes.
   A field being typed into keeps its keys, and nothing runs while another editor's gesture does.
 - **Muting** ([ADR 0034](../adr/0034-muted-nodes.md)): M mutes the selected nodes that can be
@@ -584,7 +585,7 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
 - **The context menu** ([`context.rs`](../../apps/koebi/src/editors/node_graph/context.rs)):
   the right button opens, where the pointer is, the *Node* menu while nodes are selected
   (*Select All*, *Deselect All*, *Invert Selection*, *Toggle Mute*, *Toggle Hidden Sockets*,
-  *Delete*, *Frame All*), the *Node Graph* menu while none is (*Add* ▸, the Add menu's sections,
+  *Make Group*, *Ungroup*, *Delete*, *Frame All*), the *Node Graph* menu while none is (*Add* ▸, the Add menu's sections,
   *Select All*, *Frame All*, and the bar's switch, *Show All Unused Sockets*, checked while on),
   and on a link beside the nodes
   the *Link* menu (*Remove Link*, one undo step). What cannot run is dimmed; the operations run
@@ -608,7 +609,32 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
     kind chosen in a menu past the editor's edges lands at the nearest point inside them.
     Escape or the right button removes it again. The node is selected alone and active, its
     object too in Object mode, in one undo step, *Add Node*. Another editor's gesture dims every
-    kind.
+    kind, and inside a node group the kinds its graph cannot hold are dimmed: objects and
+    swatch references.
+- **Node groups** ([ADR 0036](../adr/0036-node-groups.md), #421): Ctrl+G turns the selected
+  nodes that can go into a group into one, used in their place (*Make Group*,
+  `ops::group_nodes`); Ctrl+Alt+G puts the nodes of the selected uses back (*Ungroup*,
+  `ops::ungroup_nodes`). Each is one undo step, refused with the reason when the document
+  would draw otherwise.
+  - **Entering:** each editor shows the graph at an address of its own
+    ([`levels.rs`](../../apps/koebi/src/editors/node_graph/levels.rs)). Tab over the editor
+    enters the group the active node uses, nothing selected inside, and on another node leaves
+    the group shown; Ctrl+Tab leaves it. Leaving selects the use it left, alone and active.
+  - **The breadcrumb:** inside a group, the bar starts with *Document* and the name of each use
+    entered, chevrons between them, the current one selected; choosing one goes back to it.
+  - **A camera per level:** each level keeps the view it had, and a group entered for the first
+    time frames all its nodes.
+  - **The document leads:** when an edit, an undo or another editor removes a group or the use
+    entered, the editor goes back to the deepest level still there.
+  - **Which graph the operations take:** the editor under the pointer names its graph to the
+    session (`EditContext::node_graph`), and so does its context menu while it is open; the
+    operations act there: selecting, deleting, muting, showing unused sockets, grouping and
+    ungrouping. Nodes selected in another graph count as none, and an editor showing another
+    graph than the selection's shows none selected. Another document names its top graph.
+  - **Names:** the names a group gives, *Group* for one *Make Group* made, *Group input* and
+    *Group output* for its ends, and its sockets' (those of the sockets they were made from),
+    stay in English in the document and show translated while they are kept, as the kinds'
+    names do.
 
 ## Saved workspace and shortcuts
 

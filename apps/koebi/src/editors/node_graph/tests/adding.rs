@@ -27,7 +27,7 @@ const MODIFIERS_BOOLEAN: usize = 1;
 
 impl Harness {
     /// Opens the Add menu at `at` with Shift+A, through the keymap.
-    fn shift_a(&mut self, at: Vec2) {
+    pub(super) fn shift_a(&mut self, at: Vec2) {
         self.move_to(at);
         self.hold(Modifiers::LEFT_SHIFT);
         self.press(Key::A);
@@ -36,7 +36,7 @@ impl Harness {
 
     /// Types `text` into the open Add menu's search field, then draws the frame that lists what
     /// it finds.
-    fn search(&mut self, text: &str) {
+    pub(super) fn search(&mut self, text: &str) {
         self.input.typed(text);
         self.frame();
         self.frame();
@@ -58,14 +58,14 @@ impl Harness {
         }
     }
 
-    /// Every node of the document, in id order.
-    fn nodes(&self) -> Vec<NodeId> {
-        let graph = self.session.document().graph();
+    /// Every node of the graph shown, in id order.
+    pub(super) fn nodes(&self) -> Vec<NodeId> {
+        let graph = self.shown_graph();
         graph.nodes().map(Node::id).collect()
     }
 
-    /// The nodes of the document that `before` did not hold.
-    fn added(&self, before: &[NodeId]) -> Vec<NodeId> {
+    /// The nodes of the graph shown that `before` did not hold.
+    pub(super) fn added(&self, before: &[NodeId]) -> Vec<NodeId> {
         let nodes = self.nodes().into_iter();
         nodes.filter(|node| !before.contains(node)).collect()
     }

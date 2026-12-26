@@ -80,6 +80,16 @@ fn is_held_stack(graph: &Graph, node: NodeId) -> bool {
 /// its group's graph, the group found as the evaluator finds it, in the innermost graph of `at`'s
 /// that defines its id. `None` when `node` is not a use there, or its group is missing.
 pub fn entered(doc: &Document, at: &[GroupId], node: NodeId) -> Option<Vec<GroupId>> {
+    let (depth, group) = entered_group(doc, at, node)?;
+    let mut path = at[..depth].to_vec();
+    path.push(group);
+    Some(path)
+}
+
+/// Where entering the use `node` of the graph at `at` leads, as [`entered`] finds it, without
+/// making the address: how many of `at`'s groups it keeps, then its group. The address is
+/// `at[..depth]` followed by that group.
+pub fn entered_group(doc: &Document, at: &[GroupId], node: NodeId) -> Option<(usize, GroupId)> {
     let KindRef::Group { group, .. } = doc.graph_at(at)?.node(node)?.kind() else {
         return None;
     };
@@ -87,9 +97,7 @@ pub fn entered(doc: &Document, at: &[GroupId], node: NodeId) -> Option<Vec<Group
         doc.graph_at(&at[..depth])
             .is_some_and(|graph| graph.group(*group).is_some())
     })?;
-    let mut path = at[..depth].to_vec();
-    path.push(*group);
-    Some(path)
+    Some((depth, *group))
 }
 
 /// The graph an operation of this module acts in (ADR 0036): the document's, or the graph of

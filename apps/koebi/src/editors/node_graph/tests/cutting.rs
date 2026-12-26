@@ -22,7 +22,7 @@ impl Harness {
     }
 
     /// Between the right edge of `left` and the left edge of `right`, on screen.
-    fn between(&self, left: NodeId, right: NodeId) -> f32 {
+    pub(super) fn between(&self, left: NodeId, right: NodeId) -> f32 {
         f32::midpoint(self.on_screen(left).max.x, self.on_screen(right).min.x)
     }
 
@@ -47,7 +47,7 @@ impl Harness {
     }
 
     /// Draws a line through `points`, Ctrl and the right button held, then releases them.
-    fn cut_through(&mut self, points: &[Vec2]) {
+    pub(super) fn cut_through(&mut self, points: &[Vec2]) {
         self.start_cut(points);
         self.end_cut();
     }

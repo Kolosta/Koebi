@@ -12,7 +12,9 @@
 //!   and passes nothing read through.
 
 use koebi_core::{Color, Rect, Vec2};
-use koebi_doc::{Family, Graph, KindRef, Node, NodeKind, Quantity, SocketRef, SocketType};
+use koebi_doc::{
+    Family, Graph, GroupSocket, KindRef, Node, NodeGroup, NodeKind, Quantity, SocketRef, SocketType,
+};
 use koebi_render::{Corners, RectPrimitive};
 use koebi_ui::{Align, FontStyle, Ui, WidgetId};
 
@@ -345,11 +347,21 @@ fn socket(ui: &mut Ui<'_>, center: Vec2, ty: SocketType, ends: usize, style: &St
     ui.scene().push_rect(&dot);
 }
 
-/// The name a node's header shows: the kind's, translated, unless the node has one of its own.
+/// The name a node's header shows: the kind's, translated, unless the node has one of its own;
+/// the names a node group gives its uses (*Make Group*'s), its Group Input and its Group
+/// Output, translated while they are kept.
 pub(super) fn title(node: &Node) -> &str {
-    match node.kind() {
-        KindRef::Static(kind) if node.name == kind.name => node_names::kind_name(kind),
-        _ => &node.name,
+    let given = match node.kind() {
+        KindRef::Static(kind) if node.name == kind.name => return node_names::kind_name(kind),
+        KindRef::Group { .. } => node_names::GROUP,
+        KindRef::GroupInput(_) => NodeGroup::INPUT_NAME,
+        KindRef::GroupOutput(_) => NodeGroup::OUTPUT_NAME,
+        KindRef::Static(_) | KindRef::Opaque(_) => return &node.name,
+    };
+    if node.name == given {
+        node_names::given_name(given)
+    } else {
+        &node.name
     }
 }
 
@@ -368,19 +380,25 @@ pub(super) fn family_of(kind: &KindRef) -> Option<Family> {
 fn output_name(kind: &KindRef, index: usize) -> Option<&str> {
     match kind {
         KindRef::Static(kind) => node_names::output_name(kind, index),
-        KindRef::Group { interface, .. } => interface.outputs.get(index).map(|s| &*s.name),
-        KindRef::GroupInput(interface) => interface.inputs.get(index).map(|s| &*s.name),
+        KindRef::Group { interface, .. } => interface.outputs.get(index).map(socket_name),
+        KindRef::GroupInput(interface) => interface.inputs.get(index).map(socket_name),
         KindRef::GroupOutput(_) => None,
         KindRef::Opaque(opaque) => opaque.outputs.get(index).map(|s| &*s.name),
     }
+}
+
+/// The name of a socket of a node group's interface: the name of the socket it was made from,
+/// translated, or the user's.
+fn socket_name(socket: &GroupSocket) -> &str {
+    node_names::given_name(&socket.name)
 }
 
 /// The name of input `index` of a node of `kind`.
 fn input_name(kind: &KindRef, index: usize) -> Option<&str> {
     match kind {
         KindRef::Static(kind) => node_names::input_name(kind, index),
-        KindRef::Group { interface, .. } => interface.inputs.get(index).map(|s| &*s.name),
-        KindRef::GroupOutput(interface) => interface.outputs.get(index).map(|s| &*s.name),
+        KindRef::Group { interface, .. } => interface.inputs.get(index).map(socket_name),
+        KindRef::GroupOutput(interface) => interface.outputs.get(index).map(socket_name),
         KindRef::GroupInput(_) => None,
         KindRef::Opaque(opaque) => opaque.inputs.get(index).map(|s| &*s.name),
     }

@@ -103,8 +103,8 @@ msgstr "ビューポート"
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/node_graph/context.rs
-#: apps/koebi/src/editors/node_graph/mod.rs
 msgid "Node Graph"
 msgstr "ノードグラフ"
 
@@ -843,6 +843,97 @@ msgstr "線"
 msgid "Strokes & Fills"
 msgstr "線と塗り"
 
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/timeline.rs
+msgid "Frame All"
+msgstr "全体を表示"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+msgid "Zooms and pans so that every node shows."
+msgstr "すべてのノードが見えるようにズームと移動をします。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom in"
+msgstr "ズームイン"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
+msgstr "1 段階ズームインします。ホイールやピンチではポインターを中心にします。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom out"
+msgstr "ズームアウト"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
+msgstr "1 段階ズームアウトします。ホイールやピンチではポインターを中心にします。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan"
+msgstr "パン"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Drags the canvas with the pointer while the button stays down."
+msgstr "ボタンを押している間、ポインターでキャンバスをドラッグします。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan left"
+msgstr "左へパン"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the left."
+msgstr "ビューを左へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan right"
+msgstr "右へパン"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the right."
+msgstr "ビューを右へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan up"
+msgstr "上へパン"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view up."
+msgstr "ビューを上へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan down"
+msgstr "下へパン"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view down."
+msgstr "ビューを下へ移動します。"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+msgid "Toggle All Unused Sockets"
+msgstr "すべての未使用のソケットを切り替え"
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+msgid ""
+"Shows every node's sockets no link uses and no field shows in "
+"this editor, or hides them again, without changing the document."
+msgstr "このエディターで、すべてのノードのリンクもフィールドもないソケットを表示します。もう一度で非表示にします。ドキュメントは変更しません。"
+
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/context.rs
@@ -942,6 +1033,32 @@ msgstr "ボタンを押している間、ポインターの通り道に線を描
 msgid "Set Input"
 msgstr "入力を設定"
 
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid "Edit Group"
+msgstr "グループを編集"
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid ""
+"Enters the node group the active node uses, nothing selected "
+"inside; on another node, leaves the group shown for the graph "
+"around it."
+msgstr "アクティブなノードが使うノードグループに入ります。中では何も選択しません。別のノードの上では、表示中のグループを出て周りのグラフに戻ります。"
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid "Exit Group"
+msgstr "グループを出る"
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid ""
+"Leaves the node group shown for the graph around it, the use "
+"it left selected alone and active."
+msgstr "表示中のノードグループを出て周りのグラフに戻り、そのグループを使うノードだけを選択してアクティブにします。"
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "Document"
+msgstr "ドキュメント"
+
 #: apps/koebi/src/editors/node_graph/linking.rs
 msgid "Add Link"
 msgstr "リンクを追加"
@@ -977,97 +1094,6 @@ msgstr "{from}型の出力は{to}型の入力につながりません。入力�
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid "This link closes a cycle: the input keeps its own value."
 msgstr "このリンクは循環を作ります。入力は自身の値を使います。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/timeline.rs
-msgid "Frame All"
-msgstr "全体を表示"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Zooms and pans so that every node shows."
-msgstr "すべてのノードが見えるようにズームと移動をします。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom in"
-msgstr "ズームイン"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
-msgstr "1 段階ズームインします。ホイールやピンチではポインターを中心にします。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom out"
-msgstr "ズームアウト"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
-msgstr "1 段階ズームアウトします。ホイールやピンチではポインターを中心にします。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan"
-msgstr "パン"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
-msgstr "ボタンを押している間、ポインターでキャンバスをドラッグします。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan left"
-msgstr "左へパン"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the left."
-msgstr "ビューを左へ移動します。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan right"
-msgstr "右へパン"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the right."
-msgstr "ビューを右へ移動します。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan up"
-msgstr "上へパン"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view up."
-msgstr "ビューを上へ移動します。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan down"
-msgstr "下へパン"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view down."
-msgstr "ビューを下へ移動します。"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle All Unused Sockets"
-msgstr "すべての未使用のソケットを切り替え"
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid ""
-"Shows every node's sockets no link uses and no field shows in "
-"this editor, or hides them again, without changing the document."
-msgstr "このエディターで、すべてのノードのリンクもフィールドもないソケットを表示します。もう一度で非表示にします。ドキュメントは変更しません。"
 
 #: apps/koebi/src/editors/node_graph/moving.rs
 #: apps/koebi/src/editors/placement.rs
@@ -1698,6 +1724,21 @@ msgstr "分離"
 msgctxt "node"
 msgid "Invert"
 msgstr "反転"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group"
+msgstr "グループ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group input"
+msgstr "グループ入力"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group output"
+msgstr "グループ出力"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "socket type"
@@ -2765,10 +2806,6 @@ msgstr "モディファイアー"
 #: apps/koebi/src/editors/properties/tabs.rs
 msgid "Paint"
 msgstr "ペイント"
-
-#: apps/koebi/src/editors/properties/tabs.rs
-msgid "Document"
-msgstr "ドキュメント"
 
 #: apps/koebi/src/editors/properties/tabs.rs
 msgid "The active object's placement, curve, instance and compositing"
@@ -4691,15 +4728,19 @@ msgstr ""
 msgid ""
 "Deletes the selected nodes: an object with what only it uses, "
 "any other node alone with its links. The document's output, "
-"its pages and their stacks stay."
+"its pages and their stacks stay, and a group's input and output."
 msgstr ""
-"選択したノードを削除します。オブジェクトはそれだけが使うものと一緒に、その他のノードはそのリンクと一緒に削除します。ドキュメントの出力、ページ、そのスタックは残ります。"
+"選択したノードを削除します。オブジェクトはそれだけが使うものと一緒に、その他のノードはそのリンクと一緒に削除されます。ドキュメントの出力、ページ、そのスタック、グループの入力と出力は残ります。"
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
 "The document's output, its pages and their stacks stay: the "
 "document needs them."
 msgstr "ドキュメントの出力、ページ、そのスタックは残ります。ドキュメントに必要です。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The group's input and output stay: the group needs them."
+msgstr "グループの入力と出力は残ります。グループに必要です。"
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid "Toggle Mute"
@@ -4753,6 +4794,63 @@ msgstr "未使用のソケットを表示"
 msgid "Hide Unused Sockets"
 msgstr "未使用のソケットを非表示"
 
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Make Group"
+msgstr "グループを作成"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Turns the selected nodes into a node group used in their place: "
+"the links crossing their edge cross the group's sockets, and "
+"the document draws the same."
+msgstr "選択したノードを、その場所で使われるノードグループにします。境界をまたぐリンクはグループのソケットを通り、ドキュメントの描画は変わりません。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"None of the selected nodes can go into a group: objects, what "
+"they feed and the stacks pages and objects hold stay where they "
+"are."
+msgstr "選択したノードはどれもグループに入れられません。オブジェクト、それらが供給するもの、ページやオブジェクトが持つスタックはそのまま残ります。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The selected nodes that cannot go into a group stay where they are."
+msgstr "グループに入れられない選択ノードはそのまま残ります。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"These nodes cannot be grouped: a node outside them lies between "
+"two of them, and the group would close a cycle."
+msgstr "これらのノードはグループ化できません。外側のノードがそのうちの2つの間にあり、グループが循環を作ってしまいます。"
+
+#: apps/koebi/src/operations/node_graph.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Ungroup"
+msgstr "グループ解除"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Puts the nodes of the selected group nodes back in their place, "
+"linked as they were inside; the document draws the same."
+msgstr "選択したグループノードの中のノードを元の場所に戻し、中と同じようにつなぎます。ドキュメントの描画は変わりません。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "None of the selected nodes uses a node group."
+msgstr "選択したノードはどれもノードグループを使っていません。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Ungrouping would change what the document draws: the group node "
+"is muted, a cycle runs through it, or its group holds what only "
+"a file puts in one."
+msgstr ""
+"グループ解除するとドキュメントの描画が変わります。グループノードがミュートされている、循環がそれを通っている、またはそのグループにファイルだけが入れられるものが含まれています。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Groups defined inside groups, which only files hold, can be "
+"neither grouped nor ungrouped."
+msgstr "グループの中で定義されたグループ（ファイルだけが持てるもの）は、グループ化もグループ解除もできません。"
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"
@@ -4793,10 +4891,6 @@ msgstr "選択したオブジェクトを少しずらしてコピーし、それ
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
 msgstr "選択したオブジェクトを、最も上にあったものの位置で新しいグループにまとめます。"
-
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Ungroup"
-msgstr "グループ解除"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
@@ -7532,6 +7626,13 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "Deletes the selected nodes: an object with what only it uses, "
+#~ "any other node alone with its links. The document's output, "
+#~ "its pages and their stacks stay."
+#~ msgstr ""
+#~ "選択したノードを削除します。オブジェクトはそれだけが使うものと一緒に、その他のノードはそのリンクと一緒に削除します。ドキュメントの出力、ページ、そのスタックは残ります。"
 
 #~ msgid ""
 #~ "From a node, moves the selected nodes with it; from the canvas, "

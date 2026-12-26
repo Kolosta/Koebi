@@ -35,6 +35,14 @@ pub struct InterfaceChange {
     pub outputs: Vec<Option<usize>>,
 }
 
+impl NodeGroup {
+    /// The name of a group's Group Input node, as the group gets it: the interface translates
+    /// it while it is kept.
+    pub const INPUT_NAME: &'static str = "Group input";
+    /// The name of a group's Group Output node, as the group gets it.
+    pub const OUTPUT_NAME: &'static str = "Group output";
+}
+
 impl KindRef {
     /// Whether a node of this kind can lie in a node group's graph (ADR 0036): any kind but
     /// objects, pages, the document and swatch references, which hold or follow the document,
@@ -60,8 +68,14 @@ impl Graph {
         let id = GroupId(self.fresh());
         let interface = Arc::new(interface);
         let mut graph = Self::new();
-        graph.add(KindRef::GroupInput(interface.clone()), "Group input");
-        graph.add(KindRef::GroupOutput(interface.clone()), "Group output");
+        graph.add(
+            KindRef::GroupInput(interface.clone()),
+            NodeGroup::INPUT_NAME,
+        );
+        graph.add(
+            KindRef::GroupOutput(interface.clone()),
+            NodeGroup::OUTPUT_NAME,
+        );
         self.groups.insert(
             id,
             NodeGroup {

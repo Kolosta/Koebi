@@ -75,7 +75,7 @@ pub(crate) fn tint(doc: &mut Document) -> (GroupId, NodeId) {
     let id = doc.add_group("Tint", interface).expect("a group");
     let (input, output) = ends(doc, id);
     let inner = doc
-        .add_node_in(id, KindRef::Static(fill::KIND))
+        .add_node_in(&[id], KindRef::Static(fill::KIND))
         .expect("a fill");
     let links = [
         (
@@ -92,7 +92,7 @@ pub(crate) fn tint(doc: &mut Document) -> (GroupId, NodeId) {
         ),
     ];
     for (from, to) in links {
-        doc.link_in(id, from, to).expect("a link");
+        doc.link_in(&[id], from, to).expect("a link");
     }
     (id, inner)
 }

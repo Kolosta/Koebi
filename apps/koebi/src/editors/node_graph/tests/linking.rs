@@ -76,14 +76,14 @@ impl Harness {
 
     /// The middle of the row of input `input` of `node`, its first line, on screen.
     #[track_caller]
-    fn row_of(&self, node: NodeId, input: usize) -> Vec2 {
+    pub(super) fn row_of(&self, node: NodeId, input: usize) -> Vec2 {
         let at = self.input_at(node, input, 0);
         Vec2::new(self.on_screen(node).center().x, at.y)
     }
 
-    /// The nodes whose outputs input `input` of `node` takes, in order.
+    /// The nodes whose outputs input `input` of `node` takes, in order, in the graph shown.
     pub(super) fn sources(&self, node: NodeId, input: usize) -> Vec<NodeId> {
-        let graph = self.session.document().graph();
+        let graph = self.shown_graph();
         let links = graph.links_into(SocketRef::new(node, input)).iter();
         links
             .filter_map(|&id| graph.link_of(id))
@@ -97,7 +97,7 @@ impl Harness {
     }
 
     /// Releases the left button.
-    fn release(&mut self) {
+    pub(super) fn release(&mut self) {
         self.button(MouseButton::Left, false);
     }
 }

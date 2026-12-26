@@ -23,7 +23,7 @@ pub(crate) mod lengths;
 mod mark_shapes;
 pub(crate) mod navigation;
 pub(crate) mod node_graph;
-mod node_names;
+pub(crate) mod node_names;
 pub(crate) mod objects;
 pub(crate) mod outliner;
 mod paint;

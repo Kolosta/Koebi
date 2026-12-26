@@ -31,6 +31,9 @@
 //! - **The context menu** ([`context`]): the right button opens the Node menu while nodes are
 //!   selected, the Node Graph menu while none is (the Add menu's sections among its items),
 //!   and the Link menu on a link.
+//! - **Node groups** ([`levels`]): Tab enters the group the active node uses and leaves it, the
+//!   bar's breadcrumb names the uses entered, and each level keeps its camera. The editor shows
+//!   and edits the graph at its address; the selection shows there when its nodes lie in it.
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
@@ -42,32 +45,30 @@
 //! camera and its layout. A muted node shows its header untinted, its text dimmed and what it
 //! passes through drawn across it.
 
-use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::session::Owner;
-use koebi_doc::{LinkId, Session};
+use koebi_doc::{GroupId, LinkId, Session};
 use koebi_geom::Point;
-use koebi_i18n::{n_, tr};
-use koebi_input::{
-    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, PinchDirection, Shortcut,
-    Trigger, WheelDirection,
-};
+use koebi_i18n::tr;
+use koebi_input::Context;
 use koebi_render::RectPrimitive;
 use koebi_ui::{BarLayout, Button, CursorGlyph, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use super::lengths::Lengths;
-use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange};
+use super::navigation::{Camera, Navigation, Steps, ZoomRange};
 use node::Shapes;
 use style::Style;
 
+mod actions;
 mod adding;
 mod context;
 mod cutting;
 mod fields;
 mod keys;
 mod layout;
+mod levels;
 mod linking;
 mod links;
 mod moving;
@@ -78,192 +79,12 @@ mod style;
 #[cfg(test)]
 pub(crate) mod tests;
 
+use actions::NAVIGATION;
+pub(crate) use actions::{ACTIONS, FRAME_ALL, TOGGLE_UNUSED};
 pub(crate) use select::{is_object, objects_of};
 
 /// The Node Graph: its keys apply where the pointer is over one.
 pub(crate) const NODE_GRAPH: Context = Context::new("node-graph");
-
-/// The wheel turned `direction`, without a modifier.
-const fn wheel(direction: WheelDirection) -> Shortcut {
-    Shortcut::new(Trigger::Wheel(direction))
-}
-
-/// Frames every node.
-pub(crate) static FRAME_ALL: ActionDef = ActionDef {
-    id: "node-graph.frame-all",
-    label: n_!("Frame All"),
-    description: n_!("Zooms and pans so that every node shows."),
-    context: NODE_GRAPH,
-    defaults: &[Shortcut::key(Key::Home)],
-    repeats: false,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 7)),
-};
-
-/// Zooms in: on the middle of the view from a key, around the pointer from the wheel or a
-/// pinch.
-pub(crate) static ZOOM_IN: ActionDef = ActionDef {
-    id: "node-graph.zoom-in",
-    label: n_!("Zoom in"),
-    description: n_!("Zooms in by one step, around the pointer from the wheel or a pinch."),
-    context: NODE_GRAPH,
-    defaults: &[
-        Shortcut::key(Key::KeypadPlus),
-        wheel(WheelDirection::Up),
-        Shortcut::new(Trigger::Pinch(PinchDirection::In)),
-    ],
-    repeats: true,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 6)),
-};
-
-/// Zooms out: from the middle of the view from a key, around the pointer from the wheel or a
-/// pinch.
-pub(crate) static ZOOM_OUT: ActionDef = ActionDef {
-    id: "node-graph.zoom-out",
-    label: n_!("Zoom out"),
-    description: n_!("Zooms out by one step, around the pointer from the wheel or a pinch."),
-    context: NODE_GRAPH,
-    defaults: &[
-        Shortcut::key(Key::KeypadMinus),
-        wheel(WheelDirection::Down),
-        Shortcut::new(Trigger::Pinch(PinchDirection::Out)),
-    ],
-    repeats: true,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 6)),
-};
-
-/// Drags the canvas while the button or key that started it stays down.
-pub(crate) static PAN: ActionDef = ActionDef {
-    id: "node-graph.pan",
-    label: n_!("Pan"),
-    description: n_!("Drags the canvas with the pointer while the button stays down."),
-    context: NODE_GRAPH,
-    defaults: &[Shortcut::button(MouseButton::Middle, ButtonTrigger::Press)],
-    repeats: false,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 7)),
-};
-
-/// Moves the view left.
-pub(crate) static PAN_LEFT: ActionDef = ActionDef {
-    id: "node-graph.pan-left",
-    label: n_!("Pan left"),
-    description: n_!("Moves the view to the left."),
-    context: NODE_GRAPH,
-    defaults: &[
-        wheel(WheelDirection::Left),
-        wheel(WheelDirection::Up).with(ModifierKey::Ctrl),
-        Shortcut::key(Key::Keypad4).with(ModifierKey::Ctrl),
-    ],
-    repeats: true,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 3)),
-};
-
-/// Moves the view right.
-pub(crate) static PAN_RIGHT: ActionDef = ActionDef {
-    id: "node-graph.pan-right",
-    label: n_!("Pan right"),
-    description: n_!("Moves the view to the right."),
-    context: NODE_GRAPH,
-    defaults: &[
-        wheel(WheelDirection::Right),
-        wheel(WheelDirection::Down).with(ModifierKey::Ctrl),
-        Shortcut::key(Key::Keypad6).with(ModifierKey::Ctrl),
-    ],
-    repeats: true,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 3)),
-};
-
-/// Moves the view up.
-pub(crate) static PAN_UP: ActionDef = ActionDef {
-    id: "node-graph.pan-up",
-    label: n_!("Pan up"),
-    description: n_!("Moves the view up."),
-    context: NODE_GRAPH,
-    defaults: &[
-        wheel(WheelDirection::Up).with(ModifierKey::Shift),
-        Shortcut::key(Key::Keypad8).with(ModifierKey::Ctrl),
-    ],
-    repeats: true,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 3)),
-};
-
-/// Moves the view down.
-pub(crate) static PAN_DOWN: ActionDef = ActionDef {
-    id: "node-graph.pan-down",
-    label: n_!("Pan down"),
-    description: n_!("Moves the view down."),
-    context: NODE_GRAPH,
-    defaults: &[
-        wheel(WheelDirection::Down).with(ModifierKey::Shift),
-        Shortcut::key(Key::Keypad2).with(ModifierKey::Ctrl),
-    ],
-    repeats: true,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 3)),
-};
-
-/// Shows every node's unused sockets in the editor, or hides them again, without editing the
-/// document.
-pub(crate) static TOGGLE_UNUSED: ActionDef = ActionDef {
-    id: "node-graph.toggle-unused-sockets",
-    label: n_!("Toggle All Unused Sockets"),
-    description: n_!(
-        "Shows every node's sockets no link uses and no field shows in this editor, or hides them \
-        again, without changing the document."
-    ),
-    context: NODE_GRAPH,
-    defaults: &[],
-    repeats: false,
-    when: None,
-    hint: Some(Hint::new(ActionKind::View, 4)),
-};
-
-/// The Node Graph's actions, for the keymap.
-pub(crate) static ACTIONS: ActionGroup = ActionGroup {
-    name: n_!("Node Graph"),
-    actions: &[
-        &FRAME_ALL,
-        &ZOOM_IN,
-        &ZOOM_OUT,
-        &PAN,
-        &PAN_LEFT,
-        &PAN_RIGHT,
-        &PAN_UP,
-        &PAN_DOWN,
-        &TOGGLE_UNUSED,
-        &select::CLICK,
-        &select::EXTEND,
-        &select::DRAG,
-        &select::DRAG_EXTEND,
-        &moving::MOVE,
-        &adding::ADD,
-        &cutting::CUT,
-        &crate::operations::node_graph::DELETE,
-        &crate::operations::node_graph::MUTE,
-        &crate::operations::node_graph::SHOW_UNUSED,
-        &crate::operations::node_graph::SELECT_ALL,
-        &crate::operations::node_graph::DESELECT_ALL,
-        &crate::operations::node_graph::SELECT_INVERT,
-        &context::CONTEXT_MENU,
-    ],
-};
-
-/// The canvas's navigation, through the Node Graph's actions.
-static NAVIGATION: Actions = Actions {
-    pan: &PAN,
-    zoom_in: &ZOOM_IN,
-    zoom_out: &ZOOM_OUT,
-    pan_left: &PAN_LEFT,
-    pan_right: &PAN_RIGHT,
-    pan_up: &PAN_UP,
-    pan_down: &PAN_DOWN,
-};
 
 /// Under an editor's id: its nodes', and their fields' under them.
 const NODES: u64 = 1;
@@ -275,6 +96,8 @@ const UNUSED_BUTTON: u64 = 3;
 const CONTEXT: u64 = 4;
 /// Under an editor's id: its Add menu.
 const ADDING: u64 = 5;
+/// Under an editor's id: its breadcrumb's uses, by depth.
+const CRUMBS: u64 = 6;
 
 /// The owner of the gestures and selections a Node Graph makes: they wait while another
 /// editor's gesture is in progress.
@@ -297,7 +120,8 @@ const ZOOM_RANGE: ZoomRange = (0.01, 4.0);
 pub(crate) struct View {
     camera: Camera,
     navigation: Navigation,
-    /// Whether it framed every node of the document it shows: done on its first frame.
+    /// Whether it framed every node of the graph it shows: done on the first frame it shows a
+    /// document, and the first time it enters a group.
     is_framed: bool,
     /// The document it shows: another one is framed anew.
     generation: u64,
@@ -316,6 +140,14 @@ pub(crate) struct View {
     adding: adding::AddMenu,
     /// Why the invalid link the pointer rests on is invalid.
     tip: Option<Tip>,
+    /// The uses of node groups it entered from the document's graph, innermost last.
+    trail: Vec<levels::Level>,
+    /// The address of the graph it shows: the innermost use's, empty for the top graph.
+    path: Vec<GroupId>,
+    /// The document's revision when its levels were last checked.
+    checked: Option<u64>,
+    /// The cameras of the graphs it left, by address, for when it enters them again.
+    cameras: Vec<(Vec<GroupId>, Camera)>,
 }
 
 /// Why an invalid link is invalid, as its tooltip says.
@@ -345,6 +177,10 @@ impl Default for View {
             context: context::ContextMenu::default(),
             adding: adding::AddMenu::default(),
             tip: None,
+            trail: Vec::new(),
+            path: Vec::new(),
+            checked: None,
+            cameras: Vec::new(),
         }
     }
 }
@@ -379,31 +215,26 @@ pub(crate) fn show(
     } = shown;
     let owner = owner(editor);
     let style = Style::resolve(design);
-    // Another document: framed anew, what was said of the last one's links forgotten, and what
-    // was selecting or moving its nodes or open in their fields ended.
+    // Another document: its top graph framed anew, what was said of the last one's links
+    // forgotten, and what was selecting or moving its nodes or open in their fields ended.
     if view.generation != generation {
         view.generation = generation;
         view.is_framed = false;
-        view.navigation.stop();
-        view.selecting.stop(session, owner);
-        view.cutting.stop();
-        view.fields.stop();
-        view.context.stop();
-        view.adding.stop();
-        view.tip = None;
+        view.trail.clear();
+        view.path.clear();
+        view.cameras.clear();
+        view.checked = None;
+        view.reset_level(session, owner);
     }
+    levels::check(view, session, owner);
+    let document = session.document();
     view.shapes.update(
         ui,
-        (session.document(), generation),
+        (document, view.graph(document), generation),
         view.is_showing_unused,
         &style,
     );
-    if !view.is_framed
-        && let Some(camera) = framing(rect, &view.shapes)
-    {
-        view.camera = camera;
-        view.is_framed = true;
-    }
+    frame_once(view, rect);
     let now = ui.input().time();
     if view.navigation.advance(
         &mut view.camera,
@@ -432,6 +263,9 @@ pub(crate) fn show(
             cutting::update(ui, view, session, rect);
         }
         let is_free = free.is_some() && !view.selecting.is_dragging() && !view.cutting.is_cutting();
+        if is_free {
+            levels::update(ui, view, (session, owner), rect);
+        }
         if is_free
             && ui.triggered(&FRAME_ALL)
             && let Some(camera) = framing(rect, &view.shapes)
@@ -443,18 +277,21 @@ pub(crate) fn show(
         if is_free && ui.triggered(&TOGGLE_UNUSED) {
             view.is_showing_unused = !view.is_showing_unused;
         }
+        let document = session.document();
         view.shapes.update(
             ui,
-            (session.document(), generation),
+            (document, view.graph(document), generation),
             view.is_showing_unused,
             &style,
         );
+        // A group entered this frame shows framed in it.
+        frame_once(view, rect);
         // The fields answer while the nodes are drawn, which only reads the document; what they
         // answered is applied once they are.
         let fields = fields_owner(editor);
         view.fields.begin(session, (fields, owner));
         ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, session));
-        view.fields.apply(session, fields);
+        view.fields.apply(session, fields, &view.path);
         context::open(ui, view, rect, &style);
         chosen = context::show(
             ui,
@@ -478,10 +315,19 @@ pub(crate) fn show(
     chosen
 }
 
-/// The Node Graph's bar: at its right, the switch showing the unused sockets.
-pub(crate) fn top_bar(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, bar: &mut BarLayout) {
-    let id = id.with(UNUSED_BUTTON);
+/// The Node Graph's bar: at its left inside a node group, the breadcrumb of the uses entered;
+/// at its right, the switch showing the unused sockets.
+pub(crate) fn top_bar(
+    ui: &mut Ui<'_>,
+    id: WidgetId,
+    view: &mut View,
+    bar: &mut BarLayout,
+    (session, editor): (&mut Session, EditorId),
+) {
+    // The switch first: the breadcrumb takes what room is left.
     let rect = bar.right(bar.rect().height());
+    levels::breadcrumb(ui, id, view, bar, (session, owner(editor)));
+    let id = id.with(UNUSED_BUTTON);
     let was_showing = view.is_showing_unused;
     Button::new(id)
         .icon(koebi_icons::view::UNUSED_SOCKETS)
@@ -491,6 +337,16 @@ pub(crate) fn top_bar(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, bar: &mut 
     // The graph, drawn before the bar, shows the change on the next frame.
     if view.is_showing_unused != was_showing {
         ui.request_redraw_after(core::time::Duration::ZERO);
+    }
+}
+
+/// Frames every node of `view` in `rect` when it is to be framed and has nodes.
+fn frame_once(view: &mut View, rect: Rect) {
+    if !view.is_framed
+        && let Some(camera) = framing(rect, &view.shapes)
+    {
+        view.camera = camera;
+        view.is_framed = true;
     }
 }
 
@@ -525,7 +381,8 @@ fn draw(
     #[allow(clippy::cast_possible_truncation, reason = "a zoom within its range")]
     let space = Space::new(camera.zoom as f32, camera.screen(rect, Point::ORIGIN));
     let document = session.document();
-    let graph = document.graph();
+    let graph = view.graph(document);
+    let selection = view.selection(session);
     // The graph the editor shows. The nodes outside it are skipped as well, whatever holds the
     // input, when no field of theirs can own it: a drag of the editor's own holds it, or no
     // field's menu or picker is open, none holds a gesture and no widget is pressed or edits
@@ -543,7 +400,7 @@ fn draw(
         let hovered = links::draw(ui, (graph, &view.shapes), style, (detached, seen));
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
         let in_sight = is_culling.then_some(seen);
-        let shown = (id.with(NODES), graph, session.selection(), in_sight);
+        let shown = (id.with(NODES), graph, selection, in_sight);
         view.shapes.draw(ui, shown, style, fields);
         // The link being dragged and the line cutting links, over the nodes.
         if let Some(wiring) = view.selecting.wiring() {

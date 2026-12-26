@@ -193,9 +193,14 @@ impl Harness {
         self.session.selection()
     }
 
-    /// Where `node` was placed, if it was.
+    /// The graph the editor shows.
+    pub(super) fn shown_graph(&self) -> &koebi_doc::Graph {
+        self.view.graph(self.session.document())
+    }
+
+    /// Where `node`, a node of the graph shown, was placed, if it was.
     pub(super) fn placed(&self, node: NodeId) -> Option<Point> {
-        let graph = self.session.document().graph();
+        let graph = self.shown_graph();
         graph.node(node).and_then(|node| node.position)
     }
 
@@ -219,9 +224,9 @@ impl Harness {
         named.map(str::to_owned).collect()
     }
 
-    /// The nodes the screen's `rect` crosses, in the graph's order.
+    /// The nodes of the graph shown the screen's `rect` crosses, in the graph's order.
     pub(super) fn crossed_by(&self, rect: Rect) -> Vec<NodeId> {
-        let graph = self.session.document().graph();
+        let graph = self.shown_graph();
         graph
             .nodes()
             .map(koebi_doc::Node::id)

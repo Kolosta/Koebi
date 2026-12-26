@@ -65,7 +65,7 @@ impl Harness {
     }
 
     /// Types `text` into number field `id` and confirms it.
-    fn type_into(&mut self, id: WidgetId, text: &str) {
+    pub(super) fn type_into(&mut self, id: WidgetId, text: &str) {
         self.click_widget(id);
         self.input.typed(text);
         self.frame();
@@ -74,10 +74,10 @@ impl Harness {
         self.frame();
     }
 
-    /// Value `input` of `node` holds.
+    /// Value `input` of `node`, a node of the graph shown, holds.
     #[track_caller]
     pub(super) fn value(&self, node: NodeId, input: usize) -> Value {
-        let graph = self.session.document().graph();
+        let graph = self.shown_graph();
         let node = graph.node(node).expect("a node");
         node.input(input).cloned().expect("an input")
     }

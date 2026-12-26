@@ -4,7 +4,8 @@
 //! - **What it lists:** every kind of node the application knows, by section ([`Section`]):
 //!   objects, geometry, modifiers, instancing, paints, composition, values and inspection, each
 //!   a submenu, under their translated names. The document's output and pages are left out: a
-//!   document has one output, and pages come from the page tools.
+//!   document has one output, and pages come from the page tools. Inside a node group, the kinds
+//!   its graph cannot hold are dimmed: objects and swatch references (ADR 0036).
 //! - **Searching:** what is typed goes at once into the search field heading the menu, which
 //!   then lists the kinds whose name holds it, each under its section's title.
 //! - **Adding:** the node lands under the pointer and follows it until a click puts it down, as
@@ -17,7 +18,7 @@ use std::sync::LazyLock;
 use koebi_core::input::{Key, ModifierKey};
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::Owner;
-use koebi_doc::{Family, NodeKind, Session, kinds, ops};
+use koebi_doc::{Family, KindRef, NodeKind, Session, kinds, ops};
 use koebi_geom::Point;
 use koebi_i18n::{n_, nc_, tr, trc};
 use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
@@ -202,13 +203,13 @@ impl Listed {
         }
     }
 
-    /// The items of every kind, section after section, enabled while `is_free`: what the
-    /// sections' submenus ([`Self::sections`]) show.
-    pub(super) fn items(&self, is_free: bool) -> [MenuItem<'static>; MOST] {
+    /// The items of every kind, section after section, enabled when `adds` adds it ([`Adds`]):
+    /// what the sections' submenus ([`Self::sections`]) show.
+    pub(super) fn items(&self, adds: Adds) -> [MenuItem<'static>; MOST] {
         let mut items = [MenuItem::Separator; MOST];
         let len = self.starts[SECTIONS];
         for (item, &kind) in items.iter_mut().zip(&self.kinds[..len]) {
-            *item = MenuItem::action(node_names::kind_name(kind)).enabled(is_free);
+            *item = MenuItem::action(node_names::kind_name(kind)).enabled(adds.adds(kind));
         }
         items
     }
@@ -224,8 +225,8 @@ impl Listed {
     }
 
     /// What a search of `menu` finds: the kinds whose name holds its text, each section's under
-    /// its title.
-    fn found(&self, menu: &MenuState, is_free: bool) -> Found {
+    /// its title, enabled when `adds` adds them.
+    fn found(&self, menu: &MenuState, adds: Adds) -> Found {
         let mut found = Found {
             items: [MenuItem::Separator; FOUND],
             kinds: [None; FOUND],
@@ -242,10 +243,35 @@ impl Listed {
                     found.push(MenuItem::Title(trc(SECTION, section.title())), None);
                     is_titled = true;
                 }
-                found.push(MenuItem::action(name).enabled(is_free), Some(kind));
+                found.push(MenuItem::action(name).enabled(adds.adds(kind)), Some(kind));
             }
         }
         found
+    }
+}
+
+/// Which kinds the menu adds to the graph an editor shows.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Adds {
+    /// Whether no gesture holds the document.
+    pub(super) is_free: bool,
+    /// Whether the graph is a node group's, which holds only some kinds (ADR 0036).
+    pub(super) is_in_group: bool,
+}
+
+impl Adds {
+    /// What the menu of `view` adds while `session` holds the document.
+    pub(super) fn of(view: &View, session: &Session) -> Self {
+        Self {
+            is_free: session.owner().is_none(),
+            is_in_group: !view.path.is_empty(),
+        }
+    }
+
+    /// Whether the menu adds `kind`: while no gesture holds the document, and inside a node
+    /// group only a kind its graph can hold.
+    pub(super) fn adds(self, kind: &'static NodeKind) -> bool {
+        self.is_free && (!self.is_in_group || KindRef::Static(kind).can_lie_in_group())
     }
 }
 
@@ -293,20 +319,20 @@ pub(super) fn show(
         return;
     }
     let listed = listed();
-    let is_free = session.owner().is_none();
+    let adds = Adds::of(view, session);
     let placeholder = tr("Search");
     let menu = &mut view.adding.menu;
     let chosen = if menu.search().is_empty() {
-        let items = listed.items(is_free);
+        let items = listed.items(adds);
         let sections = listed.sections(&items);
         let choice = ui.search_menu(id, menu, &sections, window, placeholder);
         choice.and_then(|choice| listed.at(choice.path()))
     } else {
-        let found = listed.found(menu, is_free);
+        let found = listed.found(menu, adds);
         let choice = ui.search_menu(id, menu, &found.items[..found.len], window, placeholder);
         choice.and_then(|choice| found.kinds.get(choice.index()).copied().flatten())
     };
-    if let Some(kind) = chosen {
+    if let Some(kind) = chosen.filter(|&kind| adds.adds(kind)) {
         add(ui, (view, rect, style), (session, owner), kind);
     }
 }
@@ -393,7 +419,11 @@ mod tests {
     #[test]
     fn the_sections_submenus_show_their_kinds_named_and_dimmed_while_busy() {
         let listed = listed();
-        let items = listed.items(false);
+        let busy = Adds {
+            is_free: false,
+            is_in_group: false,
+        };
+        let items = listed.items(busy);
         let sections = listed.sections(&items);
         for (index, section) in sections.iter().enumerate() {
             let MenuItem::Submenu(submenu) = section else {
@@ -409,5 +439,52 @@ mod tests {
                 assert!(!action.enabled);
             }
         }
+    }
+
+    #[test]
+    fn inside_a_node_group_the_kinds_its_graph_cannot_hold_are_dimmed() {
+        let listed = listed();
+        let inside = Adds {
+            is_free: true,
+            is_in_group: true,
+        };
+        let items = listed.items(inside);
+        let len = listed.starts[SECTIONS];
+        for (item, &kind) in items[..len].iter().zip(&listed.kinds[..len]) {
+            let MenuItem::Action(action) = item else {
+                panic!("{}: a choice", kind.id);
+            };
+            let can_lie = KindRef::Static(kind).can_lie_in_group();
+            assert_eq!(action.enabled, can_lie, "{}", kind.id);
+        }
+        // Objects and swatch references are dimmed, the rest is not.
+        assert!(!inside.adds(kinds::path_object::KIND));
+        assert!(!inside.adds(kinds::swatch::KIND));
+        assert!(inside.adds(kinds::boolean::KIND));
+        let top = Adds {
+            is_in_group: false,
+            ..inside
+        };
+        assert!(top.adds(kinds::path_object::KIND));
+        assert!(top.adds(kinds::swatch::KIND));
+        // A search, which finds every kind while its text is empty, dims them as well.
+        let found = listed.found(&MenuState::default(), inside);
+        let rows = found.items[..found.len]
+            .iter()
+            .zip(&found.kinds[..found.len]);
+        let mut dimmed = 0;
+        for (item, kind) in rows.filter_map(|(item, kind)| Some((item, (*kind)?))) {
+            let MenuItem::Action(action) = item else {
+                panic!("{}: a choice", kind.id);
+            };
+            assert_eq!(
+                action.enabled,
+                KindRef::Static(kind).can_lie_in_group(),
+                "{}",
+                kind.id
+            );
+            dimmed += usize::from(!action.enabled);
+        }
+        assert!(dimmed > 0);
     }
 }

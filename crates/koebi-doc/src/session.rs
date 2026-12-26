@@ -101,6 +101,22 @@ pub struct Selection {
 }
 
 impl Selection {
+    /// Nothing selected, in the top graph: what an editor showing another graph than the
+    /// selected nodes' shows of them.
+    pub const NONE: Self = Self {
+        objects: Vec::new(),
+        active: None,
+        last_active: None,
+        elements: Vec::new(),
+        active_element: None,
+        marks: Vec::new(),
+        collections: Vec::new(),
+        nodes: Vec::new(),
+        node_graph: Vec::new(),
+        active_node: None,
+        page: None,
+    };
+
     /// The selected objects, in the order they were selected.
     pub fn objects(&self) -> &[NodeId] {
         &self.objects
@@ -762,6 +778,10 @@ pub struct EditContext {
     pub element_mode: ElementMode,
     /// What Line Mark mode places.
     pub mark: NewMark,
+    /// The address of the graph the Node Graph's operations act in (ADR 0036): the one the Node
+    /// Graph the pointer is over shows, or the last one it was over. Its selected nodes are
+    /// those of the selection when they lie in it, none otherwise.
+    pub node_graph: Vec<GroupId>,
 }
 
 /// What a click on a line places in Line Mark mode: a mark with an object of the header's
@@ -861,10 +881,12 @@ impl Session {
     }
 
     /// Takes `document`'s place: a new or opened document. A gesture in progress ends,
-    /// reverted; the context and the clipboard stay.
+    /// reverted; the context and the clipboard stay, but the graph the Node Graph's operations
+    /// act in, an address in the document that left, which goes back to the top graph.
     pub fn replace(&mut self, document: Document) -> Document {
         self.document.cancel();
         self.owner = None;
+        self.context.node_graph.clear();
         if let Some(mut objects) = self.clipboard.take_objects() {
             objects.leave();
             self.clipboard.copy_objects(objects);

@@ -6,8 +6,10 @@
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
 //! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
 //! deleting ([`deleting`]), muting ([`muting`]) them and showing their unused sockets
-//! ([`sockets`]), cutting their links ([`cutting`]), the context menu ([`menus`]) and adding
-//! nodes ([`adding`]), through the application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of
+//! ([`sockets`]), cutting their links ([`cutting`]), the context menu ([`menus`]), adding
+//! nodes ([`adding`]), node groups ([`groups`]) and editing inside one ([`inside`]), through
+//! the application's keymap
+//! ([`routed`]). A large graph of 200 nodes and the editor's rows of
 //! the performance baseline ([`large`]).
 
 use std::time::Duration;
@@ -26,7 +28,8 @@ use koebi_tokens::component as c;
 use koebi_ui::{Amount, BarLayout, Input, PointerButton, Styles, Ui, UiState, WidgetId};
 use koebi_workspace::EditorId;
 
-use super::{FRAME_ALL, LINKS, PAN, Shown, View, ZOOM_IN, links, show, style::Style, top_bar};
+use super::actions::{PAN, ZOOM_IN};
+use super::{FRAME_ALL, LINKS, Shown, View, links, show, style::Style, top_bar};
 use crate::actions;
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
@@ -36,6 +39,8 @@ mod cutting;
 mod deleting;
 mod detail;
 mod edit;
+mod groups;
+mod inside;
 pub(crate) mod large;
 mod linking;
 mod menus;
@@ -47,6 +52,12 @@ mod select_all;
 mod sockets;
 
 const ID: WidgetId = WidgetId::new("node graph");
+
+/// The primary modifier Ctrl+I and Ctrl+G hold: Command on Apple's systems.
+#[cfg(target_vendor = "apple")]
+const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
+#[cfg(not(target_vendor = "apple"))]
+const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
 
 /// The height of the bar and the gap between its items.
 const BAR: (f32, f32) = (28.0, 4.0);
@@ -141,7 +152,8 @@ impl Harness {
             // As the window draws them: the bar after the editor.
             if let Some(bar) = self.bar {
                 let mut layout = BarLayout::new(bar, BAR.1);
-                top_bar(&mut ui, ID, &mut self.view, &mut layout);
+                let shown = (&mut self.session, EditorId::from_saved(5));
+                top_bar(&mut ui, ID, &mut self.view, &mut layout, shown);
             }
         }
         self.input.end_frame();

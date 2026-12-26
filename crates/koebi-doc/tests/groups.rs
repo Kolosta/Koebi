@@ -107,7 +107,7 @@ fn a_group_never_holds_what_holds_or_follows_the_document() {
     let (group, _) = tint(&mut doc);
     let before = doc.graph().clone();
     for kind in [path_object::KIND, page::KIND, document::KIND, swatch::KIND] {
-        let added = doc.add_node_in(group, KindRef::Static(kind));
+        let added = doc.add_node_in(&[group], KindRef::Static(kind));
         assert!(matches!(added, Err(EditError::Misplaced(_))), "{}", kind.id);
     }
     // Its input and output stay, and none comes again, inside or out.
@@ -120,7 +120,7 @@ fn a_group_never_holds_what_holds_or_follows_the_document() {
         assert_eq!(removed, Err(EditError::GroupEnd(end)));
     }
     let interface = Arc::clone(&doc.graph().group(group).expect("the group").interface);
-    let added = doc.add_node_in(group, KindRef::GroupInput(Arc::clone(&interface)));
+    let added = doc.add_node_in(&[group], KindRef::GroupInput(Arc::clone(&interface)));
     assert!(matches!(added, Err(EditError::Misplaced(_))));
     let mut top = doc.graph().clone();
     let stray = top.new_node(KindRef::GroupOutput(interface), "Group output");
@@ -149,11 +149,11 @@ fn a_group_never_uses_itself_directly_or_through_another() {
         group,
         interface: Arc::clone(&doc.graph().group(group).expect("a group").interface),
     };
-    doc.add_node_in(outer, use_of(&doc, inner))
+    doc.add_node_in(&[outer], use_of(&doc, inner))
         .expect("a use inside another group");
     let before = doc.graph().clone();
     for (inside, used) in [(outer, outer), (inner, outer)] {
-        let added = doc.add_node_in(inside, use_of(&doc, used));
+        let added = doc.add_node_in(&[inside], use_of(&doc, used));
         assert!(matches!(added, Err(EditError::Misplaced(_))), "{added:?}");
     }
     assert_eq!(*doc.graph(), before);
@@ -170,10 +170,10 @@ fn files_keep_what_group_edits_made() {
     })
     .expect("renamed");
     let value = doc
-        .add_node_in(group, KindRef::Static(float::KIND))
+        .add_node_in(&[group], KindRef::Static(float::KIND))
         .expect("a value");
     doc.link_in(
-        group,
+        &[group],
         SocketRef::new(value, 0),
         SocketRef::new(inner, fill::OPACITY.index()),
     )
@@ -208,7 +208,7 @@ fn a_group_used_only_inside_another_group_stays() {
     let interface = Arc::clone(&doc.graph().group(inner).expect("a group").interface);
     let user = doc
         .add_node_in(
-            outer,
+            &[outer],
             KindRef::Group {
                 group: inner,
                 interface,
@@ -253,12 +253,12 @@ fn a_link_replacing_another_inside_a_group_is_one_step_and_one_that_fails_change
     let (mut doc, _, _) = square();
     let (group, inner) = tint(&mut doc);
     let value = doc
-        .add_node_in(group, KindRef::Static(float::KIND))
+        .add_node_in(&[group], KindRef::Static(float::KIND))
         .expect("a value");
     let opacity = SocketRef::new(inner, fill::OPACITY.index());
     let (steps, before) = (doc.undo_labels().count(), doc.graph().clone());
     let link = doc
-        .link_in(group, SocketRef::new(value, 0), opacity)
+        .link_in(&[group], SocketRef::new(value, 0), opacity)
         .expect("a link");
     assert_eq!(doc.undo_labels().count(), steps + 1);
     let inside = &doc.graph().group(group).expect("the group").graph;
@@ -268,10 +268,10 @@ fn a_link_replacing_another_inside_a_group_is_one_step_and_one_that_fails_change
     // A missing node, then a missing output: the link the input holds stays.
     let missing = NodeId(999);
     assert_eq!(
-        doc.link_in(group, SocketRef::new(missing, 0), opacity),
+        doc.link_in(&[group], SocketRef::new(missing, 0), opacity),
         Err(EditError::NoNode(missing))
     );
-    let failed = doc.link_in(group, SocketRef::new(value, 7), opacity);
+    let failed = doc.link_in(&[group], SocketRef::new(value, 7), opacity);
     assert!(
         matches!(failed, Err(EditError::LinkDoesNotFit(_))),
         "{failed:?}"
@@ -293,7 +293,7 @@ fn a_use_of_a_missing_group_or_with_another_interface_is_refused() {
             interface: Arc::new(Interface::default()),
         };
         assert_eq!(
-            doc.add_node_in(other, kind.clone()),
+            doc.add_node_in(&[other], kind.clone()),
             Err(EditError::Group(used))
         );
         let node = doc.graph().clone().new_node(kind, "Use");

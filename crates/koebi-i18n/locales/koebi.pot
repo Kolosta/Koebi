@@ -103,8 +103,8 @@ msgstr ""
 
 #: apps/koebi/src/actions.rs
 #: apps/koebi/src/editors/mod.rs
+#: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/node_graph/context.rs
-#: apps/koebi/src/editors/node_graph/mod.rs
 msgid "Node Graph"
 msgstr ""
 
@@ -845,6 +845,97 @@ msgstr ""
 msgid "Strokes & Fills"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/timeline.rs
+msgid "Frame All"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+msgid "Zooms and pans so that every node shows."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom in"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/timeline.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zoom out"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Drags the canvas with the pointer while the button stays down."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan left"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the left."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan right"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view to the right."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan up"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view up."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Pan down"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Moves the view down."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+msgid "Toggle All Unused Sockets"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/actions.rs
+msgid ""
+"Shows every node's sockets no link uses and no field shows in "
+"this editor, or hides them again, without changing the document."
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/context.rs
@@ -944,6 +1035,32 @@ msgstr ""
 msgid "Set Input"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid "Edit Group"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid ""
+"Enters the node group the active node uses, nothing selected "
+"inside; on another node, leaves the group shown for the graph "
+"around it."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid "Exit Group"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+msgid ""
+"Leaves the node group shown for the graph around it, the use "
+"it left selected alone and active."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/levels.rs
+#: apps/koebi/src/editors/properties/tabs.rs
+msgid "Document"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/linking.rs
 msgid "Add Link"
 msgstr ""
@@ -978,97 +1095,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid "This link closes a cycle: the input keeps its own value."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/timeline.rs
-msgid "Frame All"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Zooms and pans so that every node shows."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom in"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zooms in by one step, around the pointer from the wheel or a pinch."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/timeline.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zoom out"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Zooms out by one step, around the pointer from the wheel or a pinch."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan left"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the left."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan right"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view to the right."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan up"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view up."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Pan down"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Moves the view down."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid "Toggle All Unused Sockets"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/mod.rs
-msgid ""
-"Shows every node's sockets no link uses and no field shows in "
-"this editor, or hides them again, without changing the document."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/moving.rs
@@ -1698,6 +1724,21 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Invert"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group input"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Group output"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -2765,10 +2806,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs
 msgid "Paint"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/tabs.rs
-msgid "Document"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs
@@ -4691,13 +4728,17 @@ msgstr ""
 msgid ""
 "Deletes the selected nodes: an object with what only it uses, "
 "any other node alone with its links. The document's output, "
-"its pages and their stacks stay."
+"its pages and their stacks stay, and a group's input and output."
 msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
 "The document's output, its pages and their stacks stay: the "
 "document needs them."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The group's input and output stay: the group needs them."
 msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
@@ -4749,6 +4790,62 @@ msgstr ""
 msgid "Hide Unused Sockets"
 msgstr ""
 
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Make Group"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Turns the selected nodes into a node group used in their place: "
+"the links crossing their edge cross the group's sockets, and "
+"the document draws the same."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"None of the selected nodes can go into a group: objects, what "
+"they feed and the stacks pages and objects hold stay where they "
+"are."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "The selected nodes that cannot go into a group stay where they are."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"These nodes cannot be grouped: a node outside them lies between "
+"two of them, and the group would close a cycle."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Ungroup"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Puts the nodes of the selected group nodes back in their place, "
+"linked as they were inside; the document draws the same."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "None of the selected nodes uses a node group."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Ungrouping would change what the document draws: the group node "
+"is muted, a cycle runs through it, or its group holds what only "
+"a file puts in one."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Groups defined inside groups, which only files hold, can be "
+"neither grouped nor ungrouped."
+msgstr ""
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"
@@ -4788,10 +4885,6 @@ msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Puts the selected objects in a new group, where the topmost of them lay."
-msgstr ""
-
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Ungroup"
 msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs

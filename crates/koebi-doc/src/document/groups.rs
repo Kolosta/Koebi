@@ -47,50 +47,56 @@ impl Document {
         Ok(id)
     }
 
-    /// Adds a node of `kind` inside node group `group`, as an edit; returns its id, one of the
-    /// group's graph. A use of a group is named after that group.
+    /// Adds a node of `kind` to the graph at `path` (ADR 0036), as an edit: the top graph for
+    /// an empty path. Returns its id, one of that graph. A use of a group is named after that
+    /// group, found as edits find it: in the innermost graph of the path defining it.
     ///
     /// # Errors
     ///
-    /// When there is no such group, or the node cannot lie in it ([`EditError::Misplaced`],
-    /// [`EditError::Group`] for a use of a group it does not find).
-    pub fn add_node_in(&mut self, group: GroupId, kind: KindRef) -> Result<NodeId, EditError> {
-        let top = &self.graph;
-        let inside = top.group(group).ok_or(EditError::Group(group))?;
+    /// When a group of the path is missing, or the node cannot lie there
+    /// ([`EditError::Misplaced`], [`EditError::Group`] for a use of a group it does not find).
+    pub fn add_node_in(&mut self, path: &[GroupId], kind: KindRef) -> Result<NodeId, EditError> {
         let name = match &kind {
             KindRef::Static(kind) => kind.name.to_owned(),
-            KindRef::Group { group: used, .. } => (inside.graph.group(*used))
-                .or_else(|| top.group(*used))
+            KindRef::Group { group: used, .. } => (0..=path.len())
+                .rev()
+                .find_map(|depth| self.graph.graph_at(&path[..depth])?.group(*used))
                 .map_or_else(String::new, |used| used.name.clone()),
             _ => String::new(),
         };
-        let inner = self
-            .graph
-            .group_graph_mut(group)
-            .ok_or(EditError::Group(group))?;
-        let node = inner.new_node(kind, name);
+        let node = self.graph_mut_at(path)?.new_node(kind, name);
         let id = node.id();
-        self.apply(Edit::InGroup {
-            id: group,
-            edit: Box::new(Edit::AddNode(Box::new(node))),
-        })?;
+        self.apply(Edit::within(path, Edit::AddNode(Box::new(node))))?;
         Ok(id)
     }
 
-    /// Links output `from` to input `to` inside node group `group`, as [`Self::link`] does at
-    /// the top. Returns the new link, one of the group's graph.
+    /// Links output `from` to input `to` of the graph at `path`, as [`Self::link`] does at the
+    /// top. Returns the new link, one of that graph.
     ///
     /// # Errors
     ///
-    /// When there is no such group, or a node or socket does not exist; the document is
-    /// unchanged.
+    /// When a group of the path is missing, or a node or socket does not exist; the document
+    /// is unchanged.
     pub fn link_in(
         &mut self,
-        group: GroupId,
+        path: &[GroupId],
         from: SocketRef,
         to: SocketRef,
     ) -> Result<LinkId, EditError> {
-        self.link_within(Some(group), from, to)
+        self.link_within(path, from, to)
+    }
+
+    /// The graph at `path`, for its fresh ids.
+    ///
+    /// # Errors
+    ///
+    /// When a group of the path is missing ([`EditError::Group`]).
+    pub(super) fn graph_mut_at(&mut self, path: &[GroupId]) -> Result<&mut Graph, EditError> {
+        let mut graph = &mut self.graph;
+        for &id in path {
+            graph = graph.group_graph_mut(id).ok_or(EditError::Group(id))?;
+        }
+        Ok(graph)
     }
 }
 
