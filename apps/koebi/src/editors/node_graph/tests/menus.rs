@@ -25,9 +25,9 @@ const NODE_DESELECT_ALL: usize = 2;
 /// Its *Toggle Hidden Sockets*.
 const NODE_HIDDEN_SOCKETS: usize = 6;
 /// The Node Graph menu's *Frame All*.
-const GRAPH_FRAME_ALL: usize = 3;
+const GRAPH_FRAME_ALL: usize = 5;
 /// Its switch showing every node's unused sockets.
-const GRAPH_SHOW_ALL: usize = 4;
+const GRAPH_SHOW_ALL: usize = 6;
 /// The Link menu's *Remove Link*.
 const LINK_REMOVE: usize = 1;
 

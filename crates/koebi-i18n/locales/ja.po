@@ -843,6 +843,69 @@ msgstr "線"
 msgid "Strokes & Fills"
 msgstr "線と塗り"
 
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/editors/viewport/context.rs
+#: apps/koebi/src/gallery/buttons.rs
+#: apps/koebi/src/gallery/menus.rs
+msgid "Add"
+msgstr "追加"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgid ""
+"Opens the Add menu where the pointer is: every kind of node, "
+"by section, or found by its name."
+msgstr "ポインターの位置に追加メニューを開きます：すべての種類のノードをセクションごとに、または名前で検索して追加します。"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Objects"
+msgstr "オブジェクト"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr "ジオメトリ"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Modifiers"
+msgstr "モディファイアー"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Instancing"
+msgstr "インスタンス化"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr "ペイント"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Composition"
+msgstr "合成"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Values"
+msgstr "値"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+msgctxt "node"
+msgid "Inspection"
+msgstr "検査"
+
+#: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/properties/picker.rs
+#: apps/koebi/src/gallery/fields.rs
+msgid "Search"
+msgstr "検索"
+
 #: apps/koebi/src/editors/node_graph/context.rs
 msgid "Show All Unused Sockets"
 msgstr "すべての未使用のソケットを表示"
@@ -1023,6 +1086,10 @@ msgstr "クリックまたは Enter まで、選択したノードをポイン�
 #: apps/koebi/src/editors/node_graph/moving.rs
 msgid "Move Nodes"
 msgstr "ノードを移動"
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid "Add Node"
+msgstr "ノードを追加"
 
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/editors/outliner/menu/act.rs
@@ -1284,11 +1351,6 @@ msgstr "スケール"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
-msgid "Geometry"
-msgstr "ジオメトリ"
-
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
 msgid "Corner radius"
 msgstr "角の半径"
 
@@ -1341,11 +1403,6 @@ msgstr "内容"
 msgctxt "node"
 msgid "Clip"
 msgstr "切り抜き"
-
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Paints"
-msgstr "ペイント"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -1749,12 +1806,6 @@ msgstr "ページ"
 #: apps/koebi/src/editors/outliner/mode.rs
 msgid "Collections"
 msgstr "コレクション"
-
-#: apps/koebi/src/editors/outliner/bar.rs
-#: apps/koebi/src/editors/properties/picker.rs
-#: apps/koebi/src/gallery/fields.rs
-msgid "Search"
-msgstr "検索"
 
 #: apps/koebi/src/editors/outliner/bar.rs
 msgid "Display Mode"
@@ -2778,13 +2829,6 @@ msgstr "現在のフレームを中心に、フレームの幅を狭めます。
 #: apps/koebi/src/editors/timeline.rs
 msgid "Zooms so that every frame of the scene shows."
 msgstr "シーンのすべてのフレームが見えるようにズームします。"
-
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/editors/viewport/context.rs
-#: apps/koebi/src/gallery/buttons.rs
-#: apps/koebi/src/gallery/menus.rs
-msgid "Add"
-msgstr "追加"
 
 #: apps/koebi/src/editors/viewport/add.rs
 msgid ""
@@ -7555,9 +7599,6 @@ msgstr "水平に分割"
 
 #~ msgid "Drawing"
 #~ msgstr "描画"
-
-#~ msgid "Geometry"
-#~ msgstr "ジオメトリ"
 
 #~ msgid "Corner radius"
 #~ msgstr "角の半径"

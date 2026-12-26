@@ -8,11 +8,11 @@
 use koebi_core::input::Key;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::Owner;
-use koebi_doc::{NodeId, Session, ops};
+use koebi_doc::{NodeId, NodeKind, Session, ops};
 use koebi_geom::{Point, Vector};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
-use koebi_ui::{OperationEnd, PointerButton, Ui, VirtualCursor};
+use koebi_ui::{OPERATION, OperationEnd, PointerButton, Ui, VirtualCursor};
 
 use super::select::{change, clicked_node, objects_of};
 use super::{NODE_GRAPH, View};
@@ -35,6 +35,9 @@ pub(crate) static MOVE: ActionDef = ActionDef {
 
 /// The name of a move's undo step.
 const MOVE_NODES: &str = n_!("Move Nodes");
+
+/// The name of the undo step that adds a node ([`super::adding`]).
+const ADD_NODE: &str = n_!("Add Node");
 
 /// What a move keeps from frame to frame besides its state: the nodes it holds and where it puts
 /// them, reused from move to move.
@@ -103,6 +106,54 @@ pub(super) fn begin(
     Some(Move {
         follow,
         is_modal,
+        moved: Vec2::ZERO,
+    })
+}
+
+/// Begins adding a node of `kind` with its top-left corner at `corner`, in graph units, as
+/// `owner`'s gesture in the editor's `rect`: selected alone and active, its object too in Object
+/// mode, then following the pointer from `follow` until a click or Enter, as G moves nodes.
+/// Escape or the right button removes it again; one undo step, *Add Node*. `None` when another
+/// editor's gesture is in progress.
+pub(super) fn add(
+    ui: &mut Ui<'_>,
+    view: &mut View,
+    (session, owner): (&mut Session, Owner),
+    (rect, kind, corner): (Rect, &'static NodeKind, Point),
+    mut follow: Follow,
+) -> Option<Move> {
+    session.begin(owner, ADD_NODE).ok()?;
+    view.navigation.stop();
+    let added = session.gesture(owner).map(|document| {
+        let node = document.add_node(kind)?;
+        ops::place_nodes(document, &[(node, Some(corner))])?;
+        Ok::<_, ops::OpError>(node)
+    });
+    let node = match added {
+        Some(Ok(node)) => node,
+        Some(Err(error)) => {
+            koebi_core::warn!("a node of {} could not be added: {error:?}", kind.id);
+            session.cancel(owner);
+            return None;
+        }
+        None => {
+            session.cancel(owner);
+            return None;
+        }
+    };
+    let mut selection = session.selection().clone();
+    clicked_node(&mut selection, objects_of(session), Some(node), false);
+    change(session, owner, selection);
+    let held = &mut view.selecting.held.nodes;
+    held.clear();
+    held.push((node, corner));
+    // Followed from this frame on, as G is, its keys first from the next one: what ended the
+    // menu's choice does not end the adding.
+    follow.follow(ui, rect);
+    ui.grab(OPERATION);
+    Some(Move {
+        follow,
+        is_modal: true,
         moved: Vec2::ZERO,
     })
 }

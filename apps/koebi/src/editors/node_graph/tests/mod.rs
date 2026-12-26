@@ -6,8 +6,8 @@
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
 //! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
 //! deleting ([`deleting`]), muting ([`muting`]) them and showing their unused sockets
-//! ([`sockets`]), cutting their links ([`cutting`]) and the context menu ([`menus`]), through
-//! the application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of
+//! ([`sockets`]), cutting their links ([`cutting`]), the context menu ([`menus`]) and adding
+//! nodes ([`adding`]), through the application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of
 //! the performance baseline ([`large`]).
 
 use std::time::Duration;
@@ -31,6 +31,7 @@ use crate::actions;
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
+mod adding;
 mod cutting;
 mod deleting;
 mod detail;

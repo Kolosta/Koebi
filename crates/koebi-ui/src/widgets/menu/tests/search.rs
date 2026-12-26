@@ -281,6 +281,53 @@ fn the_keymap_gives_the_arrows_to_the_menu_and_the_other_keys_to_the_field() {
 }
 
 #[test]
+fn enter_opens_a_submenu_of_a_search_menu_and_chooses_in_it() {
+    let mut harness = Harness::new();
+    let mut keymap = Keymap::new(&[&MENU_ACTIONS, &TEXT_ACTIONS]).unwrap();
+    let shapes = [MenuItem::action("Circle"), MenuItem::action("Rectangle")];
+    let items = [
+        MenuItem::submenu("Shapes", &shapes),
+        MenuItem::action("Star"),
+    ];
+    let frame = |harness: &mut Harness| {
+        let mut scene = Scene::new();
+        let chosen = {
+            let mut ui = Ui::new(
+                &mut scene,
+                &harness.styles,
+                &harness.input,
+                &mut harness.state,
+            );
+            ui.search_menu(MENU_ID, &mut harness.menu, &items, bounds(), "Search")
+        };
+        harness.input.end_frame();
+        chosen.map(|choice| choice.path().to_vec())
+    };
+    harness.menu.open_at(Vec2::new(10.0, 10.0));
+    frame(&mut harness);
+    frame(&mut harness);
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    // Right moves the field's caret: the submenu stays shut.
+    press(&mut harness, &mut keymap, Key::Right);
+    frame(&mut harness);
+    assert_eq!(harness.menu.depth(), 1);
+    // Enter opens it, its first item highlighted, the field still editing.
+    press(&mut harness, &mut keymap, Key::Enter);
+    assert_eq!(frame(&mut harness), None);
+    assert_eq!(harness.menu.depth(), 2);
+    assert_eq!(harness.menu.highlighted(), Some(0));
+    frame(&mut harness);
+    assert!(harness.state.is_editing_text());
+    // Down moves its highlight; Enter chooses there.
+    press(&mut harness, &mut keymap, Key::Down);
+    frame(&mut harness);
+    assert_eq!(harness.menu.highlighted(), Some(1));
+    press(&mut harness, &mut keymap, Key::Enter);
+    assert_eq!(frame(&mut harness), Some(vec![0, 1]));
+    assert!(!harness.menu.is_open());
+}
+
+#[test]
 fn a_searching_menu_showing_allocates_nothing() {
     let mut harness = Harness::new();
     harness.open_search();
