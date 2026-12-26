@@ -580,3 +580,40 @@ fn shift_on_a_bar_is_blenders_twentieth_or_what_the_call_asks() {
     assert!(close(drag(None), 2.0));
     assert!(close(drag(Some(0.5)), 20.0));
 }
+
+#[test]
+fn a_field_as_wide_as_it_asks_for_shows_its_label_and_value_whole() {
+    let mut harness = Harness::new();
+    let mut value = -1234.5;
+    let width = harness
+        .frame(|ui| {
+            NumberField::new(ID, &mut value)
+                .label("Corner radius")
+                .unit(&MILLIMETER)
+                .decimals(2)
+                .width_for(ui, -1234.5)
+        })
+        .0;
+    let shown = |harness: &mut Harness, width: f32, value: &mut f64| {
+        let rect = Rect::from_origin_size(Vec2::new(10.0, 10.0), Vec2::new(width, 22.0));
+        harness.frame(|ui| {
+            NumberField::new(ID, value)
+                .label("Corner radius")
+                .unit(&MILLIMETER)
+                .decimals(2)
+                .show(ui, rect)
+        });
+        harness.state.truncated_labels().count()
+    };
+    assert_eq!(shown(&mut harness, width, &mut value), 0);
+    assert!(shown(&mut harness, width - 8.0, &mut value) > 0);
+    // Never narrower than its smallest width.
+    let least = harness
+        .frame(|ui| {
+            NumberField::new(ID, &mut value)
+                .min_width(200.0)
+                .width_for(ui, 0.0)
+        })
+        .0;
+    assert_eq!(least, 200.0);
+}

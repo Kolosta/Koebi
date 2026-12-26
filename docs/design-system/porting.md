@@ -676,7 +676,7 @@ one color paint their zones, and `component.icon.size.margin` (1 px). `component
 removed: icons take the interface unit less the margin on each side (18 px), and their strokes
 are drawn in their SVG files ([icons](../development/icons.md)).
 
-The Node Graph (#405) (38):
+The Node Graph (#405) (41):
 
 - each family's tint of a node's header, `component.node-box.family.color.<family>` for
   `document`, `page`, `object`, `geometry`, `instancing`, `paint`, `composition`, `value`,
@@ -692,6 +692,10 @@ The Node Graph (#405) (38):
   `component.node-box.size.width.min` (140 px), `component.node-box.border.width.default` and
   `component.node-port.border.width.default` (→ `semantic.border.width.thin`) and
   `component.node-port.gap.multi` (4 px);
+- a node's rows and fields: `component.node-box.row.gap` and `component.node-box.label.gap`
+  (→ `component.property-group.row.gap.default` and `.column.gap.default`, spaced as panels
+  are) and `component.node-box.field.size.width.min` (→
+  `component.number-field.min-width.default`);
 - the canvas: `component.node-graph.grid.spacing` and `.grid.dot-size` (→ the viewport's),
   `component.node-graph.grid.subdivisions` (5), `component.node-graph.layout.gap.horizontal`
   (48 px) and `.layout.gap.vertical` (20 px), and `component.node-graph.zoom-step`, `.pan-step`,

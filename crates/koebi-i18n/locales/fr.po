@@ -971,6 +971,20 @@ msgstr "Déplacer la vue vers le bas"
 msgid "Moves the view down."
 msgstr "Déplace la vue vers le bas."
 
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Toggle unused sockets"
+msgstr "Basculer les connecteurs inutilisés"
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Shows the sockets no link uses and no field shows, or hides them again."
+msgstr ""
+"Affiche les connecteurs qu’aucun lien n’utilise et qu’aucun "
+"champ ne montre, ou les masque à nouveau."
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Show unused sockets"
+msgstr "Afficher les connecteurs inutilisés"
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"

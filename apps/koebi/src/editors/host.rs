@@ -311,13 +311,13 @@ impl EditorHost for Host<'_> {
                 let session = self.content.document.session();
                 properties::top_bar(ui, id, &mut entry.properties, &mut bar, session);
             }
+            EditorKind::NodeGraph => node_graph::top_bar(ui, id, &mut entry.node_graph, &mut bar),
             EditorKind::Gallery
             | EditorKind::Info
             | EditorKind::Timeline
             | EditorKind::Fill
             | EditorKind::Stroke
-            | EditorKind::StrokesAndFills
-            | EditorKind::NodeGraph => {}
+            | EditorKind::StrokesAndFills => {}
         }
     }
 

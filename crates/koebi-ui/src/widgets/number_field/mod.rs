@@ -46,6 +46,7 @@ use koebi_core::expr::Unit;
 use koebi_core::{Rect, Vec2};
 use koebi_design::kind::{self, Kind};
 
+use self::format::ValueText;
 use self::math::Scale;
 use crate::id::WidgetId;
 use crate::style::{CornerRadii, Prop};
@@ -428,6 +429,28 @@ impl<'a, N: Numeric> NumberField<'a, N> {
         } else {
             Vec2::new(width.ceil(), height.ceil())
         }
+    }
+
+    /// The width a horizontal field built like this asks for to show its label and `value`
+    /// whole, its unit included, clear of its step buttons: what a layout reserves for the
+    /// widest value it expects. At least its smallest width.
+    pub fn width_for(&self, ui: &mut Ui<'_>, value: f64) -> f32 {
+        let style = &ui.styles().number_field;
+        let (padding, steps) = (style.padding, style.step_width);
+        let font = &ui.styles().text.body;
+        let number = ValueText::shown(value, self.decimals_shown(), None);
+        let unit = ValueText::unit(self.unit);
+        let mut width = ui.text_width(number.as_str(), font) + ui.text_width(unit.as_str(), font);
+        // The label, then a padding apart from the value.
+        if let Some(label) = self.label {
+            width += ui.text_width(label, font) + padding;
+        }
+        width += 2.0 * padding;
+        if self.has_step_buttons() {
+            width += 2.0 * steps;
+        }
+        let least = Self::prop(ui, self.min_width.as_ref(), style.min_width);
+        width.max(least).ceil()
     }
 
     /// The step: the call's, or the default [`NumberField::step`] tells; whole and at least 1

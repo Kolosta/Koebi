@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed (see [Node Graph](#node-graph)) | Node Graph: frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in read-only fields, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them (see [Node Graph](#node-graph)) | Node Graph: frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -426,7 +426,8 @@ scroll position, its stack's chosen row and its menus; the workspace saves its k
 The Node Graph ([`editors/node_graph/`](../../apps/koebi/src/editors/node_graph/)) shows the
 document's graph itself ([ADR 0028](../adr/0028-document-as-a-typed-node-graph.md)) in a
 zoomable space ([ADR 0030](../adr/0030-interface-in-zoomable-spaces.md)). It keeps its camera
-and its layout; the workspace saves its kind. Showing the graph never edits the document.
+and its layout, and whether it shows the unused sockets; the workspace saves its kind. Showing
+the graph never edits the document.
 
 - **Navigation** is the Viewport's
   ([`editors/navigation.rs`](../../apps/koebi/src/editors/navigation.rs)) through actions of
@@ -436,12 +437,30 @@ and its layout; the workspace saves its kind. Showing the graph never edits the 
   shows a document.
 - **A node** is a header with its name (the kind's, translated, unless the node has one of its
   own), tinted by its family (`component.node-box.family.color.*` through
-  `component.node-box.header.tint`), then a row per declared output and per input. Sockets are
-  dots in their type's color (`component.node-port.type.color.*`): outputs on the right edge,
-  inputs on the left, and on the right too the output passing an input through. A socket that
-  takes several links (a Merge's layers, an object's paints) grows to show their ends one below
-  the other, in their order. A node is as wide as its widest label: none is cut. Far out, where
-  labels are too small to read (`Ui::readable`), nodes keep their boxes and sockets only.
+  `component.node-box.header.tint`), then a row per declared output and per input
+  ([`rows.rs`](../../apps/koebi/src/editors/node_graph/rows.rs)), `component.node-box.row.gap`
+  apart as a panel's rows, `component.node-box.padding.vertical.default` above the first and
+  below the last. Sockets are dots in their type's color (`component.node-port.type.color.*`):
+  outputs on the right edge, inputs on the left, and on the right too the output passing an
+  input through. A socket that takes several links (a Merge's layers, an object's paints) grows
+  to show their ends one below the other, in their order.
+- **Fields** ([`fields.rs`](../../apps/koebi/src/editors/node_graph/fields.rs)): an input no
+  link enters shows its value as the Properties editor does, read-only until editing in the
+  graph comes (#405, part 3): a number in a number field, its label inside, read as its quantity
+  (a length in the document's unit, an angle in degrees, a share on a bar); a whole number; a
+  switch in a checkbox; a color and a choice in a color field and a dropdown right of their
+  label (`component.node-box.label.gap`, at least `component.node-box.field.size.width.min`
+  wide); a vector in two number fields, X and Y, on the lines below its label. Geometry, paints,
+  layers, coverage, transforms and text have no field: their sockets take links. A node is as
+  wide as its widest label or field, and its width does not follow its values: a number field
+  takes room for the widest value its quantity expects (`NumberField::width_for`), a dropdown for
+  its widest choice. None is cut, in any language.
+- **Unused sockets**, an output nothing reads (a pass-through output included) and an input no
+  link enters that has no field, are left out. The bar's switch (its icon `view/unused-sockets`)
+  and the action *Toggle unused sockets*, without a default shortcut, show them in that editor.
+- **Detail follows the scale** (`Ui::readable`): where labels are too small to read, nodes keep
+  their boxes and sockets, without labels or fields; farther, where even a header is too small
+  to read, each node is a block of its header's tint.
 - **Links** are curves under the nodes, leaving their output to the right and entering their
   input from the left. An invalid link, kept in the document, is drawn in
   `component.node-cable.color.incompatible`; the pointer resting on it, beside the nodes, shows
@@ -450,9 +469,10 @@ and its layout; the workspace saves its kind. Showing the graph never edits the 
 - **The layout** places the nodes no one placed: each left of everything it feeds, level with
   the highest of them (by input, then by the link's place on it), in columns by its depth from
   what nothing reads, pushed down below the nodes it would cover, placed nodes first. Every
-  frame compares the document's revision and the context (language, fonts, metrics); on a
-  change, the nodes are measured again only when the document, its structure, the nodes' names
-  or the context changed, and laid out again, with the links' curves, when their places did.
+  frame compares the document's revision and the context (language, fonts, metrics, the fields'
+  styles) and whether the unused sockets show; on a change, the nodes are measured again only
+  when the document, its structure, the nodes' names, its unit or the context changed, and laid
+  out again, with the links' curves, when their places did.
 
 ## Saved workspace and shortcuts
 

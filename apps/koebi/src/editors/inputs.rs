@@ -44,6 +44,7 @@ mod scalar;
 mod target;
 mod transform;
 
+pub(crate) use scalar::{as_quantity, per_shown};
 pub(crate) use target::{Across, Target};
 
 /// The most fields a panel lays out.

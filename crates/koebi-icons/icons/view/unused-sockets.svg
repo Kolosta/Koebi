@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="#e3e3e3">
+  <path class="ds-primary" d="M320-840H640Q720-840 720-760V-200Q720-120 640-120H320Q240-120 240-200V-760Q240-840 320-840ZM320-760V-200H640V-760Z"/>
+  <circle class="ds-primary" cx="240" cy="-640" r="80"/>
+  <circle class="ds-primary" cx="720" cy="-480" r="80"/>
+  <circle class="ds-secondary" fill="#9c9c9c" cx="240" cy="-320" r="80"/>
+</svg>

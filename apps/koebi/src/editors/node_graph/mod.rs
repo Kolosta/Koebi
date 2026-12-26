@@ -3,13 +3,17 @@
 //! a zoomable space (ADR 0030).
 //!
 //! - **Nodes** ([`node`]): a header with the node's name tinted by its family, and a row per
-//!   socket, each socket in its type's color; far out, labels too small to read are left out.
+//!   socket ([`rows`]), each socket in its type's color; an input no link enters shows its value
+//!   in a field ([`fields`]), read-only for now. Far out, labels and fields too small to read are
+//!   left out; farther, each node is a block of its header's tint.
+//! - **Unused sockets**, those no link uses and no field shows, are left out until the bar's
+//!   switch, or its action, shows them; each editor keeps its own choice.
 //! - **Links** ([`links`]): curves under the nodes; an invalid link, kept in the document, in
 //!   the error color, with a tooltip saying why when the pointer rests on it beside the nodes.
 //! - **Layout** ([`layout`]): a node no one placed lies left of what it feeds, in columns by
 //!   its depth from what nothing reads. The nodes are measured again only when the document,
-//!   its structure, the nodes' names, the language, the fonts or the style change, and laid out
-//!   again when their places change too.
+//!   its structure, the nodes' names, its unit, the unused sockets shown, the language, the
+//!   fonts or the style change, and laid out again when their places change too.
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
@@ -22,22 +26,25 @@ use koebi_core::{Rect, Space, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::{LinkId, Session};
 use koebi_geom::Point;
-use koebi_i18n::n_;
+use koebi_i18n::{n_, tr};
 use koebi_input::{
     ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, PinchDirection, Shortcut,
     Trigger, WheelDirection,
 };
 use koebi_render::RectPrimitive;
-use koebi_ui::{CursorGlyph, Ui, WidgetId};
+use koebi_ui::{BarLayout, Button, CursorGlyph, Ui, WidgetId};
 
+use super::lengths::Lengths;
 use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange};
 use node::Shapes;
 use style::Style;
 
+mod fields;
 mod keys;
 mod layout;
 mod links;
 mod node;
+mod rows;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -170,11 +177,31 @@ pub(crate) static PAN_DOWN: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::View, 3)),
 };
 
+/// Shows the sockets no link uses and no field shows, or hides them again.
+pub(crate) static TOGGLE_UNUSED: ActionDef = ActionDef {
+    id: "node-graph.toggle-unused-sockets",
+    label: n_!("Toggle unused sockets"),
+    description: n_!("Shows the sockets no link uses and no field shows, or hides them again."),
+    context: NODE_GRAPH,
+    defaults: &[],
+    repeats: false,
+    when: None,
+    hint: Some(Hint::new(ActionKind::View, 4)),
+};
+
 /// The Node Graph's actions, for the keymap.
 pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     name: n_!("Node Graph"),
     actions: &[
-        &FRAME_ALL, &ZOOM_IN, &ZOOM_OUT, &PAN, &PAN_LEFT, &PAN_RIGHT, &PAN_UP, &PAN_DOWN,
+        &FRAME_ALL,
+        &ZOOM_IN,
+        &ZOOM_OUT,
+        &PAN,
+        &PAN_LEFT,
+        &PAN_RIGHT,
+        &PAN_UP,
+        &PAN_DOWN,
+        &TOGGLE_UNUSED,
     ],
 };
 
@@ -189,6 +216,13 @@ static NAVIGATION: Actions = Actions {
     pan_down: &PAN_DOWN,
 };
 
+/// Under an editor's id: its nodes', and their fields' under them.
+const NODES: u64 = 1;
+/// Under an editor's id: its links', for their tooltips.
+const LINKS: u64 = 2;
+/// Under an editor's id: its bar's switch showing the unused sockets.
+const UNUSED_BUTTON: u64 = 3;
+
 /// From a twentieth, where a node is a few pixels wide, to four times the nodes' size.
 const ZOOM_RANGE: ZoomRange = (0.05, 4.0);
 
@@ -202,6 +236,10 @@ pub(crate) struct View {
     /// The document it shows: another one is framed anew.
     generation: u64,
     shapes: Shapes,
+    /// Whether it shows the sockets no link uses and no field shows.
+    is_showing_unused: bool,
+    /// What its nodes' fields keep between frames.
+    fields: fields::States,
     /// Why the invalid link the pointer rests on is invalid.
     tip: Option<Tip>,
 }
@@ -226,6 +264,8 @@ impl Default for View {
             is_framed: false,
             generation: 0,
             shapes: Shapes::default(),
+            is_showing_unused: false,
+            fields: fields::States::default(),
             tip: None,
         }
     }
@@ -257,7 +297,9 @@ pub(crate) fn show(
         view.tip = None;
     }
     let document = shown.session.document();
-    view.shapes.update(ui, document, shown.generation, &style);
+    let shown_document = (document, shown.generation);
+    view.shapes
+        .update(ui, shown_document, view.is_showing_unused, &style);
     if !view.is_framed
         && let Some(camera) = framing(rect, &view.shapes)
     {
@@ -289,12 +331,34 @@ pub(crate) fn show(
         {
             view.navigation.move_to(view.camera, camera, now);
         }
+        // Shown or hidden this frame: the nodes measured again before they are drawn.
+        if free.is_some() && ui.triggered(&TOGGLE_UNUSED) {
+            view.is_showing_unused = !view.is_showing_unused;
+            view.shapes
+                .update(ui, shown_document, view.is_showing_unused, &style);
+        }
         ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, shown));
         // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
         if let Some(cursor) = view.navigation.grip() {
             ui.cursor_glyph(CursorGlyph::Move, cursor, rect);
         }
     });
+}
+
+/// The Node Graph's bar: at its right, the switch showing the unused sockets.
+pub(crate) fn top_bar(ui: &mut Ui<'_>, id: WidgetId, view: &mut View, bar: &mut BarLayout) {
+    let id = id.with(UNUSED_BUTTON);
+    let rect = bar.right(bar.rect().height());
+    let was_showing = view.is_showing_unused;
+    Button::new(id)
+        .icon(koebi_icons::view::UNUSED_SOCKETS)
+        .toggle(&mut view.is_showing_unused)
+        .show(ui, rect);
+    ui.tooltip(id, tr("Show unused sockets"), rect);
+    // The graph, drawn before the bar, shows the change on the next frame.
+    if view.is_showing_unused != was_showing {
+        ui.request_redraw_after(core::time::Duration::ZERO);
+    }
 }
 
 /// The camera showing every node in `rect`; `None` without nodes.
@@ -326,10 +390,12 @@ fn draw(
     }
     #[allow(clippy::cast_possible_truncation, reason = "a zoom within its range")]
     let space = Space::new(camera.zoom as f32, camera.screen(rect, Point::ORIGIN));
-    let graph = shown.session.document().graph();
+    let document = shown.session.document();
+    let graph = document.graph();
     ui.space(space, |ui| {
         let hovered = links::draw(ui, graph, &view.shapes, style);
-        view.shapes.draw(ui, graph, style);
+        let fields = (Lengths::of_document(document), &mut view.fields, rect);
+        view.shapes.draw(ui, (id.with(NODES), graph), style, fields);
         // The pointer resting on an invalid link, not on a node over it: why, in a tooltip, said
         // again only when it rests on another link or the language changed.
         let Some(pointer) = ui.pointer() else {
@@ -351,7 +417,7 @@ fn draw(
             });
         }
         if let Some(tip) = &view.tip {
-            let link_id = id.with(link.0);
+            let link_id = id.with(LINKS).with(link.0);
             let around =
                 Rect::from_center_size(pointer, Vec2::splat(style.socket_size / ui.scale()));
             ui.interact(link_id, around);

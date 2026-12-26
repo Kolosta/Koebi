@@ -27,12 +27,18 @@ pub(super) struct Style {
     pub(super) border_width: f32,
     pub(super) text: Color,
     pub(super) radius: f32,
-    /// Inside a node, on each side, and below its last row.
+    /// Inside a node, on each side, and above its first row and below its last.
     pub(super) padding: f32,
     pub(super) padding_vertical: f32,
     pub(super) header_height: f32,
     pub(super) row_height: f32,
+    /// Between a node's rows.
+    pub(super) row_gap: f32,
     pub(super) min_width: f32,
+    /// Between a label and the field right of it.
+    pub(super) label_gap: f32,
+    /// The narrowest a field right of its label is.
+    pub(super) field_min_width: f32,
     /// Each socket type's color, in the order of [`type_index`].
     sockets: [Color; 13],
     pub(super) socket_size: f32,
@@ -112,7 +118,10 @@ impl Style {
             padding_vertical: design.get(c::NODE_BOX_PADDING_VERTICAL_DEFAULT).max(0.0),
             header_height: design.get(c::NODE_BOX_HEADER_SIZE_HEIGHT).max(1.0),
             row_height: design.get(c::NODE_BOX_ROW_SIZE_HEIGHT).max(1.0),
+            row_gap: design.get(c::NODE_BOX_ROW_GAP).max(0.0),
             min_width: design.get(c::NODE_BOX_SIZE_WIDTH_MIN).max(1.0),
+            label_gap: design.get(c::NODE_BOX_LABEL_GAP).max(0.0),
+            field_min_width: design.get(c::NODE_BOX_FIELD_SIZE_WIDTH_MIN).max(1.0),
             sockets: sockets.map(|token| design.get(token)),
             socket_size: design.get(c::NODE_PORT_SIZE_DEFAULT).max(1.0),
             socket_border: design.get(c::NODE_PORT_BORDER_COLOR_DEFAULT),

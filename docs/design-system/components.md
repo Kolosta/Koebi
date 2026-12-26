@@ -190,6 +190,10 @@ colors per state as tokens or values.
   centred, or after its label at the start. A bounded field with `.bar(BarMapping::Linear)`,
   `Logarithmic` or `Custom { to_fraction, from_fraction }` fills a bar to where its value
   lies. A vertical field fills from the bottom and leaves out a value too wide for it.
+- **Measuring**: `field.width_for(ui, value)` gives the width a horizontal field built like
+  this asks for to show its label and `value` whole, its unit included, clear of its step
+  buttons, and at least its smallest width: what a layout reserves for the widest value it
+  expects (the Node Graph's fields).
 - **Step buttons** appear on hover at both ends, by default on a field without a bar only. Their
   hover zone lies inside the border, follows the rounded end of the field and is translucent
   (`number-field.step-button.background.opacity`), so that a bar shows through. A click adds a

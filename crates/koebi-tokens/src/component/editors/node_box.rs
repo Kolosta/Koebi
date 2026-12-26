@@ -54,6 +54,15 @@ koebi_design::tokens! {
     /// Node box: height of a row of sockets.
     NODE_BOX_ROW_SIZE_HEIGHT = "node-box.row.size.height": Dimension ->
         semantic::SIZE_CONTROL_HEIGHT;
+    /// Node box: space between its rows, as between a panel's.
+    NODE_BOX_ROW_GAP = "node-box.row.gap": Dimension ->
+        crate::component::PROPERTY_GROUP_ROW_GAP_DEFAULT;
+    /// Node box: space between a label and the field beside it, as in a panel.
+    NODE_BOX_LABEL_GAP = "node-box.label.gap": Dimension ->
+        crate::component::PROPERTY_GROUP_COLUMN_GAP_DEFAULT;
+    /// Node box: the narrowest a field beside its label is (a color, a choice).
+    NODE_BOX_FIELD_SIZE_WIDTH_MIN = "node-box.field.size.width.min": Dimension ->
+        crate::component::NUMBER_FIELD_MIN_WIDTH_DEFAULT;
     /// Node box: the narrowest a node is, whatever its labels.
     NODE_BOX_SIZE_WIDTH_MIN = "node-box.size.width.min": Dimension = px(140.0), range(40.0, 600.0);
     /// Node box: border width.

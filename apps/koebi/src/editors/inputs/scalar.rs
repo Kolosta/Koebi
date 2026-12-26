@@ -14,6 +14,30 @@ use crate::editors::choices;
 use crate::editors::lengths::Lengths;
 use crate::editors::placement::Editing;
 
+/// How many of an input's own units one of a field of `quantity` counts: a length in the
+/// document's unit, an angle in degrees.
+pub(crate) fn per_shown(quantity: Quantity, lengths: Lengths) -> f64 {
+    match quantity {
+        Quantity::Length => lengths.per_unit,
+        Quantity::Angle => 1.0_f64.to_radians(),
+        Quantity::Percent | Quantity::Scalar => 1.0,
+    }
+}
+
+/// `field` set up to show a number of `quantity`: its unit, its decimals, a bar for a share.
+pub(crate) fn as_quantity(
+    field: NumberField<'_, f64>,
+    quantity: Quantity,
+    lengths: Lengths,
+) -> NumberField<'_, f64> {
+    match quantity {
+        Quantity::Length => lengths.field(field),
+        Quantity::Angle => field.unit(&DEGREE).decimals(2),
+        Quantity::Percent => field.range(0.0, 1.0).bar(BarMapping::Linear).decimals(3),
+        Quantity::Scalar => field.decimals(3),
+    }
+}
+
 /// The number field of a number input in `rect`, holding `number` (in the input's own units),
 /// shown as its `quantity` reads.
 pub(super) fn number_field(
@@ -37,23 +61,13 @@ pub(super) fn number_part(
     shown: Shown<'_>,
     (number, value): (f64, impl Fn(f64, &Value) -> Option<Value>),
 ) {
-    // How many of the input's units one of the field's is.
-    let per = match quantity {
-        Quantity::Length => lengths.per_unit,
-        Quantity::Angle => 1.0_f64.to_radians(),
-        _ => 1.0,
-    };
+    let per = per_shown(quantity, lengths);
     let mut shown_value = number / per;
     let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
     let built = NumberField::new(shown.key, &mut shown_value)
         .enabled(enabled)
         .mixed(shown.is_mixed);
-    let built = match quantity {
-        Quantity::Length => built.unit(lengths.unit).decimals(lengths.decimals),
-        Quantity::Angle => built.unit(&DEGREE).decimals(2),
-        Quantity::Percent => built.range(0.0, 1.0).bar(BarMapping::Linear).decimals(3),
-        Quantity::Scalar => built.decimals(3),
-    };
+    let built = as_quantity(built, quantity, lengths);
     let built = match shown.field.min {
         Some(min) => built.min(min / per),
         None => built,

@@ -1,8 +1,9 @@
-//! Tests of the Node Graph editor (#405): a [`Harness`] showing one in a window of its own; the
-//! first framing and Frame All, the wheel and the middle button, the layout beside what each
-//! node feeds and around placed nodes, links between their sockets, what lays the nodes out
-//! again (another document, names, fonts, metrics), an invalid link's tooltip, labels far out,
-//! steady frames, labels in every language and its images.
+//! Tests of the Node Graph editor (#405): a [`Harness`] showing one in a window of its own,
+//! under its bar or not; the first framing and Frame All, the wheel and the middle button, the
+//! layout beside what each node feeds and around placed nodes, links between their sockets, what
+//! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
+//! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
+//! frames, labels in every language and the editor's images.
 
 use std::time::Duration;
 
@@ -15,13 +16,18 @@ use koebi_geom::{Point, Vector};
 use koebi_render::Scene;
 use koebi_text::Fonts;
 use koebi_tokens::component as c;
-use koebi_ui::{Amount, Input, PointerButton, Styles, Ui, UiState, WidgetId};
+use koebi_ui::{Amount, BarLayout, Input, PointerButton, Styles, Ui, UiState, WidgetId};
 
-use super::{FRAME_ALL, PAN, Shown, View, ZOOM_IN, ZOOM_RANGE, links, show, style::Style};
+use super::{FRAME_ALL, LINKS, PAN, Shown, View, ZOOM_IN, links, show, style::Style, top_bar};
 use crate::canvas::Previews;
-use crate::editors::golden::{Framed, assert_golden};
+use crate::editors::golden::Framed;
+
+mod detail;
 
 const ID: WidgetId = WidgetId::new("node graph");
+
+/// The height of the bar and the gap between its items.
+const BAR: (f32, f32) = (28.0, 4.0);
 
 /// A Node Graph in a window of its own, frame by frame.
 struct Harness {
@@ -34,6 +40,8 @@ struct Harness {
     state: UiState,
     input: Input,
     rect: Rect,
+    /// Where its bar lies, if it shows one; the graph below it.
+    bar: Option<Rect>,
     scene: Scene,
     previews: Previews,
 }
@@ -60,6 +68,7 @@ impl Harness {
             state,
             input,
             rect: Rect::from_origin_size(Vec2::ZERO, size),
+            bar: None,
             scene: Scene::new(),
             previews: Previews::default(),
         };
@@ -67,18 +76,62 @@ impl Harness {
         harness
     }
 
+    /// A Node Graph of `document`, 320 by 240, under its bar.
+    fn with_bar(document: Document) -> Self {
+        let mut harness = Self::new(document);
+        harness.bar = Some(Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, BAR.0)));
+        // Framed anew for the graph below the bar.
+        harness.view.is_framed = false;
+        harness.frame();
+        harness
+    }
+
     fn frame(&mut self) {
         self.scene.clear();
         self.state.set_window(self.rect);
+        let graph = self.graph_rect();
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
             let shown = Shown {
                 session: &self.session,
                 generation: self.generation,
             };
-            show(&mut ui, ID, self.rect, &self.design, &mut self.view, &shown);
+            show(&mut ui, ID, graph, &self.design, &mut self.view, &shown);
+            // As the window draws them: the bar after the editor.
+            if let Some(bar) = self.bar {
+                let mut layout = BarLayout::new(bar, BAR.1);
+                top_bar(&mut ui, ID, &mut self.view, &mut layout);
+            }
         }
         self.input.end_frame();
+    }
+
+    /// Where the graph lies: below the bar, if it shows one.
+    fn graph_rect(&self) -> Rect {
+        self.bar.map_or(self.rect, |bar| {
+            Rect::from_min_max(Vec2::new(self.rect.min.x, bar.max.y), self.rect.max)
+        })
+    }
+
+    /// Clicks at `at` with the left button, a frame for the press and one for the release.
+    fn click(&mut self, at: Vec2) {
+        self.input.pointer_moved(at);
+        self.frame();
+        self.input.button(PointerButton::Primary, true, at);
+        self.frame();
+        self.input.button(PointerButton::Primary, false, at);
+        self.frame();
+    }
+
+    /// Shows `node` at its size, the middle of the view on its top-left corner moved by
+    /// `offset`.
+    #[track_caller]
+    fn up_close(&mut self, node: NodeId, offset: Vec2) {
+        let rect = self.view.shapes.rect(node).expect("laid out");
+        let at = rect.min + offset;
+        self.view.camera.zoom = 1.0;
+        self.view.camera.center = Point::new(f64::from(at.x), f64::from(at.y));
+        self.frame();
     }
 
     /// Moves the clock by `delay` and draws a frame.
@@ -94,12 +147,12 @@ impl Harness {
     /// Where graph point `point` lies on screen.
     fn screen(&self, point: Vec2) -> Vec2 {
         let point = Point::new(f64::from(point.x), f64::from(point.y));
-        self.view.camera.screen(self.rect, point)
+        self.view.camera.screen(self.graph_rect(), point)
     }
 
     /// The graph point under screen point `point`.
     fn graph(&self, point: Vec2) -> Point {
-        self.view.camera.document(self.rect, point)
+        self.view.camera.document(self.graph_rect(), point)
     }
 
     /// Where `node` lies on screen.
@@ -331,13 +384,14 @@ fn the_pointer_resting_on_an_invalid_link_says_why() {
     let why = "An output of type number does not connect to an input of type paint: the input \
                keeps its own value.";
     assert_eq!(reason, Some((invalid, why)));
-    assert_eq!(harness.state.tooltip_shown(), Some(ID.with(invalid.0)));
+    let link = ID.with(LINKS).with(invalid.0);
+    assert_eq!(harness.state.tooltip_shown(), Some(link));
     // Away from it: no link.
     harness.input.pointer_moved(Vec2::new(2.0, 2.0));
     harness.frame();
     harness.frame();
     assert_eq!(harness.state.tooltip_shown(), None);
-    assert_ne!(harness.state.hovered(), Some(ID.with(invalid.0)));
+    assert_ne!(harness.state.hovered(), Some(link));
 }
 
 #[test]
@@ -444,83 +498,4 @@ fn names_fonts_and_metrics_measure_the_nodes_again() {
     harness.frame();
     assert_eq!(harness.width(number), renamed + 20.0);
     assert_eq!(harness.state.truncated_labels().count(), 0);
-}
-
-#[test]
-fn far_out_nodes_keep_their_boxes_and_sockets_but_no_labels() {
-    let (document, ..) = document();
-    let mut harness = Harness::new(document);
-    // At the nodes' size, their labels; far out, too small to read, none.
-    harness.view.camera.zoom = 1.0;
-    harness.frame();
-    assert!(harness.scene.glyph_count() > 0);
-    let rects = harness.scene.rect_count();
-    harness.view.camera.zoom = ZOOM_RANGE.0;
-    harness.frame();
-    assert_eq!(harness.scene.glyph_count(), 0);
-    assert!(harness.scene.rect_count() > rects / 2, "{rects}");
-}
-
-#[test]
-fn steady_frames_allocate_nothing() {
-    let (document, rectangle, _, invalid) = document();
-    let mut harness = Harness::new(document);
-    for screen in ["the graph", "an invalid link's tooltip"] {
-        if screen == "an invalid link's tooltip" {
-            let at = harness.end_of(rectangle, invalid);
-            harness.input.pointer_moved(at);
-            harness.frame();
-            harness.later(harness.styles.input.tooltip_delay);
-        }
-        for _ in 0..3 {
-            harness.frame();
-        }
-        let (count, ()) = koebi_testkit::allocations(|| harness.frame());
-        assert_eq!(count, 0, "a steady frame of {screen} allocates");
-    }
-}
-
-#[test]
-fn nodes_cut_no_label_in_any_language() {
-    // One editor large enough for every node at its size, through every language in turn.
-    let (document, ..) = document();
-    let mut harness = Harness::sized(document, Vec2::new(2400.0, 1600.0));
-    for language in koebi_i18n::languages() {
-        koebi_i18n::with_language(language, || {
-            harness.frame();
-            let all = harness.view.shapes.bounds().expect("nodes");
-            let center = all.center();
-            harness.view.camera.zoom = 1.0;
-            harness.view.camera.center = Point::new(f64::from(center.x), f64::from(center.y));
-            harness.frame();
-            let shown = Rect::from_min_max(harness.screen(all.min), harness.screen(all.max));
-            let code = language.code();
-            assert!(
-                harness.rect.contains(shown.min) && harness.rect.contains(shown.max),
-                "{code}"
-            );
-            let cut: Vec<_> = harness.state.truncated_labels().collect();
-            assert_eq!(cut, Vec::<&str>::new(), "{code}");
-        });
-    }
-}
-
-#[test]
-fn the_node_graph_editor_golden() {
-    let (document, ..) = document();
-    let mut harness = Harness::new(document);
-    assert_golden(&mut harness, "node_graph_editor");
-}
-
-#[test]
-fn the_node_graph_up_close_golden() {
-    let (document, rectangle, ..) = document();
-    let mut harness = Harness::new(document);
-    // The rectangle's object node at its size, its top-left corner in view.
-    let rect = harness.view.shapes.rect(rectangle).expect("laid out");
-    harness.view.camera.zoom = 1.0;
-    harness.view.camera.center =
-        Point::new(f64::from(rect.min.x) + 100.0, f64::from(rect.min.y) + 80.0);
-    harness.frame();
-    assert_golden(&mut harness, "node_graph_up_close");
 }

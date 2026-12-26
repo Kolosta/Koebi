@@ -949,6 +949,18 @@ msgstr ""
 msgid "Moves the view down."
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Toggle unused sockets"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Shows the sockets no link uses and no field shows, or hides them again."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/mod.rs
+msgid "Show unused sockets"
+msgstr ""
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
