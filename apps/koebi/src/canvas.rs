@@ -14,7 +14,7 @@
 //! The rows that show previews of objects ask for them as viewports ask for views, through the
 //! same frame ([`CanvasViews::previews`], [`previews`]).
 
-mod previews;
+pub(crate) mod previews;
 
 use std::sync::Arc;
 

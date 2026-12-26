@@ -145,7 +145,8 @@ pub use widgets::{
     TEXT_SELECT_LEFT, TEXT_SELECT_RIGHT, TEXT_SELECT_START, TEXT_SELECT_WORD_LEFT,
     TEXT_SELECT_WORD_RIGHT, TEXT_START, TEXT_UNDO, TEXT_WORD_LEFT, TEXT_WORD_RIGHT, TextField,
     TextFieldResponse, TextFieldStyle, ThemeCardStyle, ThemePreview, Tone, ToneColors,
-    TooltipStyle, Track, Transparency, TreeGuide, Variant, WindowCommand, WindowGlyph, key_cap,
+    TooltipStyle, Track, Transparency, TreeGuide, ValueText, Variant, WindowCommand, WindowGlyph,
+    checkerboard, key_cap,
 };
 pub use workspace::{EditorHost, WORKSPACE, WorkspaceStyle, WorkspaceView};
 pub use wrap::{CursorGlyph, CursorStyle, VirtualCursor, fold};

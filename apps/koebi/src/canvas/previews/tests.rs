@@ -10,6 +10,9 @@ use koebi_geom::Vector;
 use koebi_gpu::{BufferDesc, BufferUsage, MemoryLocation, TextureFormat};
 
 use super::*;
+use koebi_canvas::{Canvas, ViewTarget};
+use koebi_gpu::TextureState;
+use koebi_render::Renderer2D;
 
 const CELL: Extent = Extent::new(32, 32);
 
@@ -43,6 +46,10 @@ fn an_atlas_holds_a_power_of_two_of_cells_in_a_square_within_its_largest_side() 
 
 #[test]
 fn rows_get_their_preview_once_drawn_and_give_back_their_place_when_out_of_sight() {
+    let (document, objects) = document_of(&[(0.0, Vector::new(4.0, 4.0))]);
+    let program = Evaluator::new().preview(&document, objects[0]);
+    let program = program.expect("a preview");
+    let give = |previews: &mut Previews| previews.programs(rows(|_| Some(Arc::clone(&program))));
     let mut previews = Previews::default();
     previews.begin_frame();
     assert_eq!(previews.show(object(1), CELL), None);
@@ -51,6 +58,10 @@ fn rows_get_their_preview_once_drawn_and_give_back_their_place_when_out_of_sight
     assert_eq!(previews.show(object(1), CELL), None);
     assert_eq!(previews.cells.len(), 2);
     assert!(previews.any_wanted());
+    // A place in the atlas once given a picture, first asked first.
+    give(&mut previews);
+    let slots: Vec<_> = previews.cells.iter().map(|cell| cell.slot).collect();
+    assert_eq!(slots, [Some(0), Some(1)]);
     // As the GPU leaves them once drawn.
     let image = ImageId::from_raw(3);
     previews.atlas = Some(Layout {
@@ -69,21 +80,25 @@ fn rows_get_their_preview_once_drawn_and_give_back_their_place_when_out_of_sight
     assert_eq!(shown.image, image);
     assert_eq!(shown.uv.min, Vec2::new(0.25, 0.0));
     // Object 1 was not asked for: its place goes to the next one.
-    previews.programs(|_| None);
+    give(&mut previews);
     assert_eq!(previews.cells.len(), 1);
     previews.begin_frame();
     previews.show(object(2), CELL);
     assert_eq!(previews.show(object(4), CELL), None);
-    assert_eq!(previews.cells[1].slot, 0);
+    give(&mut previews);
+    assert_eq!(previews.cells[1].slot, Some(0));
     // Rows of other sizes in the same frame: cells of their own, drawn before they show,
     // beside those of the first size; the atlas's cells as wide and as tall as the largest.
+    // One of the same shape shows the first size's picture meanwhile, one of another nothing.
     previews.begin_frame();
-    assert!(previews.show(object(2), CELL).is_some());
+    let first = previews.show(object(2), CELL);
+    assert!(first.is_some());
+    assert_eq!(previews.show(object(2), Extent::new(64, 64)), first);
     assert_eq!(previews.show(object(2), Extent::new(40, 20)), None);
     assert_eq!(previews.show(object(4), Extent::new(16, 41)), None);
-    previews.programs(|_| None);
-    assert_eq!(previews.cells.len(), 3);
-    assert_eq!(previews.extent, Extent::new(40, 41));
+    give(&mut previews);
+    assert_eq!(previews.cells.len(), 4);
+    assert_eq!(previews.extent, Extent::new(64, 64));
     // A smaller one shows the top left corner of its cell.
     let layout = Layout {
         image,
@@ -99,6 +114,61 @@ fn rows_get_their_preview_once_drawn_and_give_back_their_place_when_out_of_sight
     // No preview for nothing, or past the largest cell.
     assert_eq!(previews.show(object(5), Extent::new(0, 40)), None);
     assert_eq!(previews.show(object(5), Extent::new(600, 40)), None);
+    // A row whose node gives no picture gives its place back, and takes none from the size of
+    // the atlas's cells.
+    previews.begin_frame();
+    previews.show(object(2), CELL);
+    previews.show(object(4), Extent::new(64, 64));
+    previews.programs(rows(|object| {
+        (object == objects[0]).then(|| Arc::clone(&program))
+    }));
+    let slots: Vec<_> = previews.cells.iter().map(|cell| cell.slot).collect();
+    assert_eq!(slots, [None, None]);
+    assert_eq!(previews.extent, Extent::new(0, 0));
+}
+
+#[test]
+fn values_take_no_place_and_draw_the_window_again_only_when_they_change() {
+    let mut previews = Previews::default();
+    let socket = (&[][..], object(1), Inspected::Input(0));
+    let ask = |previews: &mut Previews| {
+        previews.begin_frame();
+        previews.inspect(
+            socket,
+            Extent::new(1, 1),
+            LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+        )
+    };
+    // Not known the first frame, then the value, which draws the window again.
+    assert_eq!(ask(&mut previews), Showing::Pending);
+    previews.programs(|_| Inspection::Value(Value::Float(f64::NAN)));
+    assert!(previews.take_changed());
+    assert_eq!(previews.cells[0].slot, None);
+    assert_eq!(previews.extent, Extent::new(0, 0));
+    assert!(matches!(ask(&mut previews), Showing::Value(Value::Float(value)) if value.is_nan()));
+    // The same value, a number that is not one included: nothing to draw again.
+    previews.programs(|_| Inspection::Value(Value::Float(f64::NAN)));
+    assert!(!previews.take_changed());
+    ask(&mut previews);
+    previews.programs(|_| Inspection::Value(Value::Float(2.0)));
+    assert!(previews.take_changed());
+    // Nothing, then a picture of nothing: each shows otherwise.
+    ask(&mut previews);
+    previews.programs(|_| Inspection::Nothing);
+    assert!(previews.take_changed());
+    assert_eq!(ask(&mut previews), Showing::Nothing);
+    previews.programs(|_| Inspection::Empty);
+    assert!(previews.take_changed());
+    assert_eq!(ask(&mut previews), Showing::Blank);
+}
+
+#[test]
+fn rows_seen_for_the_first_time_draw_the_window_again_only_through_the_atlas() {
+    let mut previews = Previews::default();
+    previews.begin_frame();
+    previews.show(object(1), CELL);
+    previews.programs(|_| Inspection::Empty);
+    assert!(!previews.take_changed());
 }
 
 /// A page with red rectangles of `sizes`, each centered on `(x, 0)`.
@@ -172,7 +242,7 @@ impl<'a> Drawing<'a> {
             .collect();
         let evaluator = &mut self.evaluator;
         self.previews
-            .programs(|object| evaluator.preview(document, object));
+            .programs(rows(|object| evaluator.preview(document, object)));
         let Self {
             gpu,
             canvas,
@@ -208,7 +278,7 @@ impl<'a> Drawing<'a> {
             for &(object, extent) in asked {
                 previews.show(object, extent);
             }
-            previews.programs(|object| evaluator.preview(document, object));
+            previews.programs(rows(|object| evaluator.preview(document, object)));
         });
         let Self {
             gpu,
@@ -393,7 +463,7 @@ fn a_preview_that_goes_asks_for_a_frame_and_one_with_nothing_to_fit_is_done_with
     assert_eq!(shown, [true, false]);
     // Nothing to fit: done with for its revision, and never drawn again.
     let empty = &drawing.previews.cells[1];
-    assert_eq!(empty.drawn, empty.program.as_ref().map(|p| p.revision()));
+    assert_eq!(empty.drawn, empty.program().map(|p| p.revision()));
     assert!(!empty.pictured);
     drawing.canvas.reset_stats();
     assert_eq!(
@@ -401,11 +471,14 @@ fn a_preview_that_goes_asks_for_a_frame_and_one_with_nothing_to_fit_is_done_with
         (vec![true, false], false)
     );
     assert_eq!(drawing.canvas.stats().rendered, 0);
-    // The rectangle's fill removed: it draws nothing now, and its row must show its icon.
+    assert!(!drawing.previews.take_changed());
+    // The rectangle's fill removed: it draws nothing now, its place given back, and its row
+    // must show its icon: the window draws again.
     let paint = ops::paints(&document, objects[0]).next().expect("its fill");
     ops::remove_paint(&mut document, objects[0], paint).expect("removed");
-    let (shown, changed) = drawing.frame(&document, &objects);
-    assert_eq!((shown, changed), (vec![true, false], true));
+    let (shown, _) = drawing.frame(&document, &objects);
+    assert_eq!(shown, [true, false]);
+    assert!(drawing.previews.take_changed());
     assert_eq!(
         drawing.frame(&document, &objects),
         (vec![false, false], false)
@@ -423,10 +496,14 @@ fn rows_of_another_size_get_a_new_atlas_and_target() {
     let mut drawing = Drawing::new(&gpu);
     drawing.frame(&document, &objects);
     let first = drawing.previews.atlas.expect("an atlas");
-    // Smaller rows: drawn again, in an atlas and a target of their size.
+    // Smaller rows: drawn again in the atlas there is, the larger picture showing meanwhile.
     drawing.extent = Extent::new(16, 16);
     let (shown, appeared) = drawing.frame(&document, &objects);
-    assert_eq!((shown, appeared), (vec![false], true));
+    assert_eq!((shown, appeared), (vec![true], true));
+    assert_eq!(drawing.previews.cells.len(), 2);
+    assert_eq!(drawing.previews.atlas.expect("an atlas").image, first.image);
+    // Then the larger cell goes: drawn again in an atlas and a target of their size.
+    assert_eq!(drawing.frame(&document, &objects).0, vec![true]);
     let second = drawing.previews.atlas.expect("an atlas");
     assert_ne!(second.image, first.image);
     assert_eq!(second.cell, Extent::new(16, 16));
@@ -442,7 +519,7 @@ fn rows_of_another_size_get_a_new_atlas_and_target() {
     assert_eq!(pixels.0, Extent::new(4 * 16, 4 * 16));
     // Asked for while the larger cell still held the first place, then moved to it as the
     // new atlas was made: no hole before it.
-    assert_eq!(drawing.previews.cells[0].slot, 0);
+    assert_eq!(drawing.previews.cells[0].slot, Some(0));
     assert_eq!(pixel(&pixels, 8, 8), [255, 0, 0, 255]);
     assert_eq!(pixel(&pixels, 16 + 8, 8), [0, 0, 0, 0]);
     gpu.assert_no_validation_errors();

@@ -253,7 +253,9 @@ impl<'a> Offscreen<'a> {
         let evaluator = &mut self.evaluator;
         harness
             .previews
-            .programs(|object| evaluator.preview(document, object));
+            .programs(crate::canvas::previews::rows(|object| {
+                evaluator.preview(document, object)
+            }));
         let Self {
             gpu,
             renderer,

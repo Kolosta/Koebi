@@ -5,12 +5,12 @@
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
 //! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
-//! deleting ([`deleting`]), muting ([`muting`]) them and showing their unused sockets
-//! ([`sockets`]), cutting their links ([`cutting`]), the context menu ([`menus`]), adding
-//! nodes ([`adding`]), node groups ([`groups`]) and editing inside one ([`inside`]), through
-//! the application's keymap
-//! ([`routed`]). A large graph of 200 nodes and the editor's rows of
-//! the performance baseline ([`large`]).
+//! deleting ([`deleting`]), muting ([`muting`]) them, showing their unused sockets
+//! ([`sockets`]) and what their sockets give ([`previews`]), cutting their links
+//! ([`cutting`]), the context menu ([`menus`]), adding nodes ([`adding`]), node groups
+//! ([`groups`]) and editing inside one ([`inside`]), through the application's keymap
+//! ([`routed`]). A large graph of 200 nodes and the editor's rows of the performance baseline
+//! ([`large`]).
 
 use std::time::Duration;
 
@@ -18,6 +18,7 @@ use koebi_core::input::Modifiers;
 use koebi_core::{Rect, Vec2};
 use koebi_design::value::{Definition, Value};
 use koebi_design::{DesignSystem, Scope};
+use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{float, path_object};
 use koebi_doc::{Document, LinkId, NodeId, Session, SocketRef, ops};
 use koebi_geom::{Point, Vector};
@@ -46,6 +47,7 @@ mod linking;
 mod menus;
 mod moving;
 mod muting;
+mod previews;
 mod routed;
 mod select;
 mod select_all;
@@ -79,6 +81,8 @@ struct Harness {
     graph: Option<Rect>,
     scene: Scene,
     previews: Previews,
+    /// What gives the previews what the document gives, as the window's does.
+    evaluator: Evaluator,
     /// The application's keymap and the contexts under the pointer, for what goes through it
     /// ([`select`]).
     keymap: Keymap,
@@ -116,6 +120,7 @@ impl Harness {
             graph: None,
             scene: Scene::new(),
             previews: Previews::default(),
+            evaluator: Evaluator::new(),
             keymap: Keymap::new(&actions::GROUPS).expect("the default shortcuts do not conflict"),
             chain: Vec::new(),
             pointer: Vec2::ZERO,
@@ -139,6 +144,7 @@ impl Harness {
     fn frame(&mut self) {
         self.scene.clear();
         self.state.set_window(self.rect);
+        self.previews.begin_frame();
         let graph = self.graph_rect();
         {
             let mut ui = Ui::new(&mut self.scene, &self.styles, &self.input, &mut self.state);
@@ -147,6 +153,7 @@ impl Harness {
                 session: &mut self.session,
                 generation: self.generation,
                 window: self.rect,
+                previews: &mut self.previews,
             };
             self.chosen = show(&mut ui, ID, graph, &self.design, &mut self.view, shown);
             // As the window draws them: the bar after the editor.

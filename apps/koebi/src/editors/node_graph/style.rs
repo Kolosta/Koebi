@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use koebi_core::Color;
+use koebi_core::{Color, LinearRgba};
 use koebi_design::DesignSystem;
 use koebi_design::value::CubicBezier;
 use koebi_doc::{Family, Node, SocketType};
@@ -47,6 +47,8 @@ pub(super) struct Style {
     pub(super) label_gap: f32,
     /// The narrowest a field right of its label is.
     pub(super) field_min_width: f32,
+    /// What a node shows of a socket (ADR 0037).
+    pub(super) preview: Preview,
     /// Each socket type's color, in the order of [`type_index`].
     sockets: [Color; 13],
     pub(super) socket_size: f32,
@@ -72,6 +74,47 @@ pub(super) struct Style {
     pub(super) cut: Color,
     pub(super) cut_width: f32,
     pub(super) cut_dash: f32,
+}
+
+/// How a node shows what a socket gives (ADR 0037): a picture in a square, over a checkerboard
+/// where it is transparent, or a value on the sunken background.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Preview {
+    /// The square's side.
+    pub(super) size: f32,
+    pub(super) radius: f32,
+    /// Between the sides of a value and its text.
+    pub(super) padding: f32,
+    /// Behind a value, and behind a picture its socket gives nothing of.
+    pub(super) background: Color,
+    /// The checkerboard's light squares and dark ones.
+    pub(super) checker: [Color; 2],
+    pub(super) checker_size: f32,
+    /// What a geometry and an outline a mask covers are filled with.
+    pub(super) fill: LinearRgba,
+}
+
+impl Preview {
+    fn resolve(design: &DesignSystem) -> Self {
+        Self {
+            size: design.get(c::NODE_BOX_PREVIEW_SIZE).max(1.0),
+            radius: design
+                .get(c::NODE_BOX_PREVIEW_CORNER_RADIUS_DEFAULT)
+                .max(0.0),
+            padding: design
+                .get(c::NODE_BOX_PREVIEW_PADDING_HORIZONTAL_DEFAULT)
+                .max(0.0),
+            background: design.get(c::NODE_BOX_PREVIEW_BACKGROUND_COLOR_DEFAULT),
+            checker: [
+                design.get(c::NODE_BOX_PREVIEW_CHECKER_COLOR_LIGHT),
+                design.get(c::NODE_BOX_PREVIEW_CHECKER_COLOR_DARK),
+            ],
+            checker_size: design
+                .get(c::NODE_BOX_PREVIEW_CHECKER_SIZE_DEFAULT)
+                .max(1.0),
+            fill: Color::to_linear(design.get(c::NODE_BOX_PREVIEW_FILL_COLOR_DEFAULT)),
+        }
+    }
 }
 
 impl Style {
@@ -144,6 +187,7 @@ impl Style {
             min_width: design.get(c::NODE_BOX_SIZE_WIDTH_MIN).max(1.0),
             label_gap: design.get(c::NODE_BOX_LABEL_GAP).max(0.0),
             field_min_width: design.get(c::NODE_BOX_FIELD_SIZE_WIDTH_MIN).max(1.0),
+            preview: Preview::resolve(design),
             sockets: sockets.map(|token| design.get(token)),
             socket_size: design.get(c::NODE_PORT_SIZE_DEFAULT).max(1.0),
             socket_border: design.get(c::NODE_PORT_BORDER_COLOR_DEFAULT),

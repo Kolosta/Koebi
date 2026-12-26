@@ -178,6 +178,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &crate::operations::node_graph::DELETE,
         &crate::operations::node_graph::MUTE,
         &crate::operations::node_graph::SHOW_UNUSED,
+        &crate::operations::node_graph::SHOW_PREVIEWS,
         &crate::operations::node_graph::GROUP,
         &crate::operations::node_graph::UNGROUP,
         &crate::operations::node_graph::SELECT_ALL,

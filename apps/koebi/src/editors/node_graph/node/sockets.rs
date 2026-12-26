@@ -219,7 +219,7 @@ impl Shapes {
                     at: Vec2::new(rect.max.x, top + style.row_height * 0.5),
                     position: 0,
                 }),
-                (Side::Input, Row::Output(_)) => None,
+                (Side::Input, Row::Output(_) | Row::Preview { .. }) => None,
             })
     }
 }
@@ -229,5 +229,6 @@ const fn output_of(row: Row) -> Option<usize> {
     match row {
         Row::Output(output) => Some(output),
         Row::Input { through, .. } => through,
+        Row::Preview { .. } => None,
     }
 }

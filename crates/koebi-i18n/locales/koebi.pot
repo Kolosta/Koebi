@@ -1119,6 +1119,16 @@ msgstr ""
 msgid "Add Node"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/preview.rs
+msgctxt "boolean"
+msgid "True"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/preview.rs
+msgctxt "boolean"
+msgid "False"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
@@ -4705,6 +4715,44 @@ msgstr ""
 msgid "Redone: {step}."
 msgstr ""
 
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Toggle Hidden Sockets"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid ""
+"Shows the unused sockets of the selected nodes, those no link "
+"uses and no field shows, or hides them again when every one "
+"shows them. The document keeps it for each node."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Show Unused Sockets"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Hide Unused Sockets"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Toggle Node Previews"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid ""
+"Shows above the inputs of the selected nodes what their first "
+"output of a picture gives, or hides it again when every one "
+"of them shows it. The document keeps it for each node."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Show Previews"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Hide Previews"
+msgstr ""
+
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
 "Selects every node; in Object mode, the objects of those that "
@@ -4769,25 +4817,6 @@ msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid "The selected nodes that cannot be muted stay as they are."
-msgstr ""
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid "Toggle Hidden Sockets"
-msgstr ""
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid ""
-"Shows the unused sockets of the selected nodes, those no link "
-"uses and no field shows, or hides them again when every one "
-"shows them. The document keeps it for each node."
-msgstr ""
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid "Show Unused Sockets"
-msgstr ""
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid "Hide Unused Sockets"
 msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs

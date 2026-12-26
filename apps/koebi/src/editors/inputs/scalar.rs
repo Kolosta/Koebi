@@ -4,7 +4,7 @@
 //! nodes edited differ in it.
 
 use koebi_core::Rect;
-use koebi_core::expr::DEGREE;
+use koebi_core::expr::{DEGREE, Unit};
 use koebi_doc::{EnumKind, Quantity, Value};
 use koebi_ui::{BarMapping, Dropdown, MenuState, NumberField, Ui, WidgetId};
 
@@ -23,17 +23,36 @@ pub(crate) fn per_shown(quantity: Quantity, lengths: Lengths) -> f64 {
     }
 }
 
-/// `field` set up to show a number of `quantity`: its unit, its decimals, a bar for a share.
+/// The decimals and the unit a number of `quantity` shows with, counted as [`per_shown`] says:
+/// a length's in the document's unit, an angle's in degrees.
+pub(crate) const fn notation(
+    quantity: Quantity,
+    lengths: Lengths,
+) -> (usize, Option<&'static Unit>) {
+    match quantity {
+        Quantity::Length => (lengths.decimals, Some(lengths.unit)),
+        Quantity::Angle => (2, Some(&DEGREE)),
+        Quantity::Percent | Quantity::Scalar => (3, None),
+    }
+}
+
+/// `field` set up to show a number of `quantity`: its unit, its decimals ([`notation`]), a bar
+/// for a share.
 pub(crate) fn as_quantity(
     field: NumberField<'_, f64>,
     quantity: Quantity,
     lengths: Lengths,
 ) -> NumberField<'_, f64> {
-    match quantity {
-        Quantity::Length => lengths.field(field),
-        Quantity::Angle => field.unit(&DEGREE).decimals(2),
-        Quantity::Percent => field.range(0.0, 1.0).bar(BarMapping::Linear).decimals(3),
-        Quantity::Scalar => field.decimals(3),
+    let (decimals, unit) = notation(quantity, lengths);
+    let field = field.decimals(decimals);
+    let field = match unit {
+        Some(unit) => field.unit(unit),
+        None => field,
+    };
+    if quantity == Quantity::Percent {
+        field.range(0.0, 1.0).bar(BarMapping::Linear)
+    } else {
+        field
     }
 }
 

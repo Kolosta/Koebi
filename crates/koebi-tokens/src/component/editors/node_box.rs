@@ -80,6 +80,33 @@ koebi_design::tokens! {
     /// Node box: border width of a selected node.
     NODE_BOX_BORDER_WIDTH_SELECTED = "node-box.border.width.selected": Dimension ->
         semantic::BORDER_WIDTH_MEDIUM;
+    /// Node box: side of the square a node shows what a socket gives in, a picture or a
+    /// value: a Preview node's, and a live preview's (ADR 0037).
+    NODE_BOX_PREVIEW_SIZE = "node-box.preview.size": Dimension = px(120.0), range(32.0, 400.0);
+    /// Node box: corner radius of that square, as a list row's preview.
+    NODE_BOX_PREVIEW_CORNER_RADIUS_DEFAULT = "node-box.preview.corner-radius.default":
+        Dimension -> LIST_ROW_PREVIEW_CORNER_RADIUS_DEFAULT;
+    /// Node box: between the sides of a value that square shows and its text, as in a number
+    /// field.
+    NODE_BOX_PREVIEW_PADDING_HORIZONTAL_DEFAULT = "node-box.preview.padding.horizontal.default":
+        Dimension -> crate::component::NUMBER_FIELD_PADDING_HORIZONTAL_DEFAULT;
+    /// Node box: behind a value that square shows.
+    NODE_BOX_PREVIEW_BACKGROUND_COLOR_DEFAULT = "node-box.preview.background.color.default":
+        Color -> semantic::BACKGROUND_SUNKEN_DEFAULT;
+    /// Node box: light squares of the checkerboard behind a picture, where it is transparent,
+    /// as behind a list row's preview.
+    NODE_BOX_PREVIEW_CHECKER_COLOR_LIGHT = "node-box.preview.checker.color.light": Color ->
+        LIST_ROW_PREVIEW_CHECKER_COLOR_LIGHT;
+    /// Node box: dark squares of that checkerboard.
+    NODE_BOX_PREVIEW_CHECKER_COLOR_DARK = "node-box.preview.checker.color.dark": Color ->
+        LIST_ROW_PREVIEW_CHECKER_COLOR_DARK;
+    /// Node box: size of that checkerboard's squares.
+    NODE_BOX_PREVIEW_CHECKER_SIZE_DEFAULT = "node-box.preview.checker.size.default":
+        Dimension -> LIST_ROW_PREVIEW_CHECKER_SIZE_DEFAULT;
+    /// Node box: what a picture fills a geometry with, and an outline a mask covers: they
+    /// have no paint of their own.
+    NODE_BOX_PREVIEW_FILL_COLOR_DEFAULT = "node-box.preview.fill.color.default": Color ->
+        semantic::BACKGROUND_ACCENT_DEFAULT;
     /// Node box: the tint of the header of the document output.
     NODE_BOX_FAMILY_COLOR_DOCUMENT = "node-box.family.color.document": Color ->
         semantic::BACKGROUND_RED_VISUAL_DEFAULT;

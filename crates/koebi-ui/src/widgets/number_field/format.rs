@@ -5,9 +5,10 @@ use core::fmt::{self, Write as _};
 
 use koebi_core::expr::Unit;
 
-/// A short text written in place: a value and its unit. Text past its capacity is dropped.
+/// A short text written in place, which allocates nothing: a value and its unit, or what is
+/// written into it ([`core::fmt::Write`]). Text past its capacity is dropped.
 #[derive(Clone, Copy)]
-pub(crate) struct ValueText {
+pub struct ValueText {
     bytes: [u8; Self::CAPACITY],
     len: usize,
 }
@@ -16,7 +17,7 @@ impl ValueText {
     const CAPACITY: usize = 64;
 
     /// An empty text.
-    pub(crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             bytes: [0; Self::CAPACITY],
             len: 0,
@@ -24,14 +25,14 @@ impl ValueText {
     }
 
     /// The text.
-    pub(crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         // Whole characters copied from `&str`s.
         core::str::from_utf8(&self.bytes[..self.len]).unwrap_or_default()
     }
 
     /// `value` with `decimals` decimals (none for integers), then the unit's symbol: `1.50 m`,
     /// `90°`. Huge values show in scientific notation (`1.50e20`).
-    pub(crate) fn shown(value: f64, decimals: usize, unit: Option<&Unit>) -> Self {
+    pub fn shown(value: f64, decimals: usize, unit: Option<&Unit>) -> Self {
         let mut text = Self::new();
         // A rounded zero shows without its sign.
         let rounded = if format_is_zero(value, decimals) {
@@ -103,6 +104,12 @@ fn is_huge(value: f64) -> bool {
 fn format_is_zero(value: f64, decimals: usize) -> bool {
     let scale = 10f64.powi(i32::try_from(decimals).unwrap_or(i32::MAX));
     (value * scale).round() == 0.0
+}
+
+impl Default for ValueText {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl fmt::Write for ValueText {

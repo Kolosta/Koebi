@@ -65,7 +65,7 @@ impl SwatchStyle {
 /// fill it, its dark ones (`colors[1]`) of side `size` lie over them, inside the rounded
 /// corners: the board is inset by the distance between a corner and its arc. What a swatch or
 /// a preview leaves transparent shows it.
-pub(crate) fn checkerboard(
+pub fn checkerboard(
     scene: &mut Scene,
     rect: Rect,
     radius: f32,

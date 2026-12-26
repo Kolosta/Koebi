@@ -44,8 +44,9 @@ mod scalar;
 mod target;
 mod transform;
 
-pub(crate) use scalar::{as_quantity, per_shown};
+pub(crate) use scalar::{as_quantity, notation, per_shown};
 pub(crate) use target::{Across, Target};
+pub(crate) use transform::PARTS as TRANSFORM_PARTS;
 
 /// The most fields a panel lays out.
 pub(crate) const MAX_FIELDS: usize = 24;

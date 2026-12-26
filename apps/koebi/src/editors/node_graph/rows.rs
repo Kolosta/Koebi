@@ -1,6 +1,6 @@
-//! A node's rows in the Node Graph: a row per declared output, then a row per input, from the
-//! node's kind and the links of the graph; how tall each is, where its sockets lie, how wide it
-//! asks to be, and how it draws.
+//! A node's rows in the Node Graph: a row per declared output, then what it shows of a socket,
+//! then a row per input, from the node's kind and the links of the graph; how tall each is,
+//! where its sockets lie, how wide it asks to be, and how it draws.
 //!
 //! - **Sockets** are dots of their type's color on the node's edges: outputs on the right,
 //!   inputs on the left, and on the right as well the output passing an input through. A socket
@@ -10,8 +10,14 @@
 //! - **Unused sockets** are left out until the editor shows them (ADR 0028): an output nothing
 //!   reads, a pass-through output nothing reads, and an input nothing enters that has no field
 //!   and passes nothing read through.
+//! - **Previews** (ADR 0037, [`super::preview`]): a Preview node shows what enters it, in a
+//!   square for a picture (a layer, a geometry, a paint, a coverage), on lines for a value; a
+//!   node showing its live preview ([`Node::is_showing_preview`]) shows what its first output
+//!   of a picture gives, in a square. Between the outputs and the inputs.
 
 use koebi_core::{Color, Rect, Vec2};
+use koebi_doc::eval::Inspected;
+use koebi_doc::kinds::preview;
 use koebi_doc::{
     Family, Graph, GroupSocket, KindRef, Node, NodeGroup, NodeKind, Quantity, SocketRef, SocketType,
 };
@@ -37,6 +43,41 @@ pub(super) enum Row {
         ends: usize,
         field: Option<Field>,
     },
+    /// What `socket` of the node gives, as `look` says ([`super::preview`]): no socket of its
+    /// own.
+    Preview { socket: Inspected, look: Look },
+}
+
+/// How a node shows what a socket gives: as its type does, which the link entering it says
+/// for a Preview node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Look {
+    /// In a square: a layer, a geometry, a paint, a coverage.
+    Picture,
+    /// On `lines`, its numbers read as `quantity`.
+    Value { quantity: Quantity, lines: Lines },
+}
+
+/// The lines a value shows on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Lines {
+    /// One: a boolean, a whole number, a number, a color, a text, a choice, or nothing.
+    One,
+    /// Two: a vector's parts.
+    Vector,
+    /// Three: a transform's location, rotation and scale.
+    Transform,
+}
+
+impl Lines {
+    /// How many.
+    pub(super) const fn count(self) -> usize {
+        match self {
+            Self::One => 1,
+            Self::Vector => 2,
+            Self::Transform => 3,
+        }
+    }
 }
 
 /// What a row draws besides its sockets, when it is read: the labels' font, how lengths read,
@@ -68,6 +109,7 @@ pub(super) fn rows_of(graph: &Graph, node: &Node, is_showing_all: bool, rows: &m
             .filter(|&output| is_read(output))
             .map(Row::Output),
     );
+    rows.extend(preview_row(graph, node));
     for input in 0..inputs {
         let ends = graph.links_into(SocketRef::new(id, input)).len();
         let field = kind
@@ -90,6 +132,67 @@ pub(super) fn rows_of(graph: &Graph, node: &Node, is_showing_all: bool, rows: &m
             field,
         });
     }
+}
+
+/// What `node` of `graph` shows of a socket (ADR 0037), if anything: a Preview node what enters
+/// it, a node showing its live preview what its first output of a picture gives.
+fn preview_row(graph: &Graph, node: &Node) -> Option<Row> {
+    let kind = node.kind();
+    if let KindRef::Static(of) = kind
+        && of.id == preview::KIND.id
+    {
+        let input = preview::VALUE.index();
+        let from = (graph.links_into(SocketRef::new(node.id(), input)).first())
+            .and_then(|&id| graph.link_of(id))
+            .map(|link| link.from);
+        let look = from
+            .and_then(|from| Some(look_of(graph.node(from.node)?.kind(), from.index)))
+            .unwrap_or(Look::Value {
+                quantity: Quantity::Scalar,
+                lines: Lines::One,
+            });
+        return Some(Row::Preview {
+            socket: Inspected::Input(input),
+            look,
+        });
+    }
+    let output = kind.preview_output().filter(|_| node.is_showing_preview)?;
+    Some(Row::Preview {
+        socket: Inspected::Output(output),
+        look: Look::Picture,
+    })
+}
+
+/// How what output `output` of a node of `kind` gives shows.
+fn look_of(kind: &KindRef, output: usize) -> Look {
+    let lines = match kind.output(output) {
+        Some(
+            SocketType::Layer | SocketType::Geometry | SocketType::Paint | SocketType::Coverage,
+        ) => {
+            return Look::Picture;
+        }
+        Some(SocketType::Vector) => Lines::Vector,
+        Some(SocketType::Transform) => Lines::Transform,
+        _ => Lines::One,
+    };
+    Look::Value {
+        quantity: output_quantity(kind, output),
+        lines,
+    }
+}
+
+/// How output `output` of a node of `kind` reads: as the input it passes through, or its node
+/// group's interface; a plain number otherwise (outputs declare no quantity).
+fn output_quantity(kind: &KindRef, output: usize) -> Quantity {
+    let quantity = match kind {
+        KindRef::Static(of) => (of.passed_through(output))
+            .and_then(|input| of.inputs.get(input))
+            .map(|decl| decl.quantity),
+        KindRef::Group { interface, .. } => interface.outputs.get(output).map(|s| s.quantity),
+        KindRef::GroupInput(interface) => interface.inputs.get(output).map(|s| s.quantity),
+        KindRef::GroupOutput(_) | KindRef::Opaque(_) => None,
+    };
+    quantity.unwrap_or(Quantity::Scalar)
 }
 
 /// Whether an input `ends` links enter, showing `field` and passing through the output `through`
@@ -122,7 +225,7 @@ fn quantity_of(kind: &KindRef, input: usize) -> Quantity {
 }
 
 /// The height of `row`: its lines, a row gap apart; a socket that takes several links grows
-/// with them, a gap above and below.
+/// with them, a gap above and below; a picture is a square.
 pub(super) fn row_height(row: &Row, style: &Style) -> f32 {
     match *row {
         Row::Input { ends, .. } if ends > 1 => style
@@ -133,6 +236,18 @@ pub(super) fn row_height(row: &Row, style: &Style) -> f32 {
         } => {
             #[allow(clippy::cast_precision_loss, reason = "three lines at most")]
             let lines = field.lines() as f32;
+            lines * style.row_height + (lines - 1.0) * style.row_gap
+        }
+        Row::Preview {
+            look: Look::Picture,
+            ..
+        } => style.preview.size,
+        Row::Preview {
+            look: Look::Value { lines, .. },
+            ..
+        } => {
+            #[allow(clippy::cast_precision_loss, reason = "three lines at most")]
+            let lines = lines.count() as f32;
             lines * style.row_height + (lines - 1.0) * style.row_gap
         }
         _ => style.row_height,
@@ -180,6 +295,7 @@ fn width(ui: &mut Ui<'_>, node: &Node, row: &Row, lengths: Lengths, style: &Styl
                 None => Width::Row(ui.text_width(name, font)),
             }
         }
+        Row::Preview { look, .. } => Width::Row(super::preview::width(ui, look, lengths, style)),
     }
 }
 
@@ -333,6 +449,8 @@ pub(super) fn draw_row(
                 socket(ui, Vec2::new(line.max.x, line.center().y), ty, 1, style);
             }
         }
+        // Drawn with what the socket gives ([`super::preview`]).
+        Row::Preview { .. } => {}
     }
 }
 

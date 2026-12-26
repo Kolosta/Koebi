@@ -30,8 +30,8 @@ Two things are new:
 ## Decision
 
 **The evaluator tells what any socket of the graph gives, as an `Inspection`, in the scope of the
-uses an editor entered; the Node Graph shows it: below a Preview node's header, or above the
-rows of a node that keeps a live preview.**
+uses an editor entered; the Node Graph shows it between a node's outputs and its inputs: a
+Preview node's, or a node's that keeps a live preview.**
 
 ### What an inspection is
 
@@ -91,24 +91,28 @@ color)`, the socket an `eval::Inspected` (an input or an output, by index):
 
 ### The editor
 
-- **The Preview node** shows its inspection below its header, in a square of
-  `component.node-box.preview.size`:
-  - a picture, fitted;
-  - a color, as a swatch;
-  - any other value as text: a number read with the quantity of the output linked into it, as
-    its fields read numbers;
+- **The Preview node** shows its inspection below its header (it has no outputs), as wide as a
+  square of `component.node-box.preview.size`. The type of the output linked into it decides
+  how, so the node is measured again only when its link changes:
+  - a picture, fitted in that square;
+  - a color, as a swatch on one line;
+  - any other value as text, on the lines its type takes (a vector's parts on two, a
+    transform's location, rotation and scale on three, others on one): a number read with the
+    quantity of the output linked into it, as its fields read numbers;
   - a dash when nothing enters it.
 - **Live previews:** Shift+H, and *Toggle Node Previews* in the Node menu, shows the selected
   nodes' live previews unless every one of them that can show one already does, and then
-  hides them. A node showing
-  one draws its picture in the same square, above its rows.
+  hides them. A node showing one draws its picture in the same square, between its outputs and
+  its inputs.
 - **In sight only:** each frame, the nodes in sight ask the window's `Previews` for their
   pictures. Its cells are keyed by what they show: a row's object or paint, or a node's socket
   in a scope. A node inside a group never takes a top-level node's cell when their ids are the
   same.
-- **Far out,** where a node is a block (`Ui::readable`), no picture is asked for.
+- **Far out,** where a node is a block (`Ui::readable`), no picture is asked for; where labels
+  cannot be read, no value is.
 - **Sizes:** a picture is drawn at the next power of two of the size it shows, and scaled down
-  where it shows. Zooming then draws a picture again only when it crosses a power of two.
+  where it shows. Zooming then draws a picture again only when it crosses a power of two, and
+  the picture at the last size shows until the new one is drawn.
 - **Steady frames** draw nothing and allocate nothing.
 
 ## Consequences

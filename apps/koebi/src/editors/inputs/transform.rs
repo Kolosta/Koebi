@@ -17,7 +17,7 @@ use crate::editors::lengths::Lengths;
 use crate::editors::placement::Editing;
 
 /// The rows of a transform's parts, to translate, each with how its numbers read.
-pub(super) const PARTS: [(&str, Quantity); 3] = [
+pub(crate) const PARTS: [(&str, Quantity); 3] = [
     (n_!("Location"), Quantity::Length),
     (n_!("Rotation"), Quantity::Angle),
     (n_!("Scale"), Quantity::Scalar),

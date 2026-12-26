@@ -44,7 +44,7 @@ pub(crate) fn assert_golden(harness: &mut impl Framed, name: &str) {
         for _ in 0..2 {
             let (document, previews) = harness.parts();
             let mut previewer = evaluator.previewer(document);
-            previews.programs(|node| previewer.preview(node).or_else(|| previewer.vignette(node)));
+            previews.programs(|asked| crate::canvas::previews::give(&mut previewer, asked));
             gpu.device
                 .submit_and_wait(|encoder| {
                     atlas.render(&gpu.device, encoder, &mut canvas, &mut renderer, previews)

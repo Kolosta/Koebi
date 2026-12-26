@@ -46,7 +46,7 @@ use koebi_core::expr::Unit;
 use koebi_core::{Rect, Vec2};
 use koebi_design::kind::{self, Kind};
 
-use self::format::ValueText;
+pub use self::format::ValueText;
 use self::math::Scale;
 use crate::id::WidgetId;
 use crate::style::{CornerRadii, Prop};

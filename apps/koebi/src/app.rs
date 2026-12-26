@@ -807,6 +807,9 @@ impl KoebiApp {
         let style = SelectionStyle::resolve(&interface.design);
         let document = &mut interface.content.document;
         document.previews(&mut shown.views.previews);
+        // What a node or a row shows of a preview changed since the frame built (a value, a
+        // picture gone): the next one shows it.
+        let is_value_changed = shown.views.previews.take_changed();
         let pages = document.shown_pages(style);
         // The preview a save waits for, drawn in its window's frame.
         let preview = saving
@@ -836,8 +839,9 @@ impl KoebiApp {
                     *frames_presented += 1;
                     koebi_core::profile::end_frame();
                 }
-                // A view of the document that got its image shows it in the next frame.
-                shown.needs_redraw = redraw;
+                // A view of the document that got its image shows it in the next frame, as a
+                // preview that shows otherwise.
+                shown.needs_redraw = redraw || is_value_changed;
             }
             // Minimized or swapchain recreated: keep `needs_redraw` and try again.
             Ok(Rendered {

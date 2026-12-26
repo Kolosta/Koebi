@@ -74,7 +74,7 @@ pub use menu::{
 pub use menu_bar::{MenuBarEntry, MenuBarState};
 pub(crate) use number_field::NumberState;
 pub use number_field::{
-    BarMapping, FineMode, NumberField, NumberFieldResponse, NumberFieldStyle, Numeric,
+    BarMapping, FineMode, NumberField, NumberFieldResponse, NumberFieldStyle, Numeric, ValueText,
 };
 pub use panel::{PanelLevel, PanelStyle};
 pub use parts::{
@@ -92,7 +92,7 @@ pub use scrollbar::{ScrollAxis, Scrollbar, ScrollbarResponse, ScrollbarState};
 pub use separator::SeparatorStyle;
 pub use sidebar::{Sidebar, SidebarResponse, SidebarStage, SidebarState, SidebarStyle, SidebarTab};
 pub use status_bar::{StatusBarStyle, StatusEntry};
-pub use swatch::SwatchStyle;
+pub use swatch::{SwatchStyle, checkerboard};
 pub(crate) use text_field::TextState;
 pub use text_field::{
     EditEnd, OutsidePress, SelectOnFocus, TEXT, TEXT_ACTIONS, TEXT_CANCEL, TEXT_CONFIRM, TEXT_COPY,

@@ -157,6 +157,14 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
     }
 }
 
+/// The name of `variant` of `kind`, translated: empty for one the enumeration does not list.
+pub(crate) fn name(kind: EnumKind, variant: u32) -> &'static str {
+    let (context, listed) = of(kind);
+    (listed.iter())
+        .find(|(index, _)| *index == variant)
+        .map_or("", |(_, name)| trc(context, name))
+}
+
 /// What a dropdown of a choice shows: the choices translated, the chosen one marked, and the
 /// chosen one's name. Built on the stack each frame it shows.
 pub(crate) struct Menu {
@@ -179,14 +187,10 @@ impl Menu {
                     MenuItem::action(trc(context, name)).selected(is_chosen)
                 })
         });
-        let label = listed
-            .iter()
-            .find(|(index, _)| *index == variant)
-            .map_or("", |(_, name)| trc(context, name));
         Self {
             items,
             listed,
-            label,
+            label: name(kind, variant),
         }
     }
 

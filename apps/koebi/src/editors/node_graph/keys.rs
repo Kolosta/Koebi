@@ -34,6 +34,8 @@ pub(super) fn context(ui: &Ui<'_>, style: &Style) -> u64 {
         style.label_gap,
         style.min_width,
         style.field_min_width,
+        style.preview.size,
+        style.preview.padding,
         style.socket_size,
         style.multi_gap,
         style.link_width,
@@ -78,9 +80,9 @@ pub(super) struct Basis {
 }
 
 /// What decides the sizes of the nodes of `graph`, besides `basis`: its structure (the links,
-/// which leave fields and unused sockets out), the nodes, their names and whether they show
-/// their unused sockets, and the interfaces of node groups (their sockets' names, types and
-/// quantities).
+/// which leave fields and unused sockets out and say how a Preview node shows what enters it),
+/// the nodes, their names and whether they show their unused sockets and their live previews,
+/// and the interfaces of node groups (their sockets' names, types and quantities).
 pub(super) fn sizes(graph: &Graph, basis: Basis) -> u64 {
     let Basis {
         context,
@@ -94,7 +96,7 @@ pub(super) fn sizes(graph: &Graph, basis: Basis) -> u64 {
     for node in graph.nodes() {
         node.id().0.hash(&mut hasher);
         node.name.hash(&mut hasher);
-        node.is_showing_unused.hash(&mut hasher);
+        (node.is_showing_unused, node.is_showing_preview).hash(&mut hasher);
         if let KindRef::Group { interface, .. }
         | KindRef::GroupInput(interface)
         | KindRef::GroupOutput(interface) = node.kind()
@@ -128,7 +130,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_name_and_the_unused_sockets_shown_change_the_sizes_and_a_place_the_places_only() {
+    fn a_name_the_unused_sockets_and_a_preview_shown_change_the_sizes_a_place_the_places_only() {
         let (mut document, _) = ops::new_document().expect("a document");
         let number = document.add_node(float::KIND).expect("a node");
         let shown = |context, generation, is_showing_unused| Basis {
@@ -168,7 +170,17 @@ mod tests {
         // A node showing its unused sockets: other sizes, the places as they were.
         let moved = keys(&document).1;
         ops::show_unused(&mut document, &[], &[number], true).expect("shown");
-        assert_ne!(keys(&document).0, renamed);
+        let unused = keys(&document).0;
+        assert_ne!(unused, renamed);
+        assert_eq!(keys(&document).1, moved);
+        // A node showing its live preview: other sizes again.
+        let page = document
+            .graph()
+            .nodes()
+            .find(|node| node.kind().preview_output().is_some());
+        let page = page.expect("a page has a layer").id();
+        ops::show_previews(&mut document, &[], &[page], true).expect("shown");
+        assert_ne!(keys(&document).0, unused);
         assert_eq!(keys(&document).1, moved);
     }
 }

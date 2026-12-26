@@ -9,6 +9,10 @@
 //! - **Unused sockets**, those no link uses and no field shows, are left out unless the node
 //!   shows them, as Ctrl+H sets for the selected nodes in the document (ADR 0035), or the bar's
 //!   switch, or its action, shows every node's: each editor keeps its own switch.
+//! - **Previews** ([`preview`], ADR 0037): a Preview node shows what enters it, a picture or a
+//!   value; a node showing its live preview, as Shift+H sets for the selected nodes in the
+//!   document, shows what its first output of a picture gives. Both read it in the scope of the
+//!   uses of node groups the editor entered.
 //! - **Links** ([`links`]): curves under the nodes; an invalid link, kept in the document, in
 //!   the error color, with a tooltip saying why when the pointer rests on it beside the nodes.
 //! - **Layout** ([`layout`]): a node no one placed lies left of what it feeds, in columns by
@@ -40,15 +44,15 @@
 //!   editor frames every node when it first shows a document.
 //!
 //! Showing the graph edits the document only as the user moves its nodes, links them, cuts
-//! their links, deletes or mutes them or shows their unused sockets (X, M and Ctrl+H,
-//! operations: [`crate::operations::node_graph`]) or edits their fields: each editor keeps its
-//! camera and its layout. A muted node shows its header untinted, its text dimmed and what it
-//! passes through drawn across it.
+//! their links, deletes or mutes them or shows their unused sockets or their previews (X, M,
+//! Ctrl+H and Shift+H, operations: [`crate::operations::node_graph`]) or edits their fields:
+//! each editor keeps its camera and its layout. A muted node shows its header untinted, its
+//! text dimmed and what it passes through drawn across it.
 
 use koebi_core::{Rect, Space, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::session::Owner;
-use koebi_doc::{GroupId, LinkId, Session};
+use koebi_doc::{GroupId, LinkId, NodeId, Session};
 use koebi_geom::Point;
 use koebi_i18n::tr;
 use koebi_input::Context;
@@ -58,6 +62,7 @@ use koebi_workspace::EditorId;
 
 use super::lengths::Lengths;
 use super::navigation::{Camera, Navigation, Steps, ZoomRange};
+use crate::canvas::Previews;
 use node::Shapes;
 use style::Style;
 
@@ -73,6 +78,7 @@ mod linking;
 mod links;
 mod moving;
 mod node;
+mod preview;
 mod rows;
 mod select;
 mod style;
@@ -142,6 +148,8 @@ pub(crate) struct View {
     tip: Option<Tip>,
     /// The uses of node groups it entered from the document's graph, innermost last.
     trail: Vec<levels::Level>,
+    /// Their nodes, in order: the scope its nodes' previews are read in.
+    uses: Vec<NodeId>,
     /// The address of the graph it shows: the innermost use's, empty for the top graph.
     path: Vec<GroupId>,
     /// The document's revision when its levels were last checked.
@@ -178,6 +186,7 @@ impl Default for View {
             adding: adding::AddMenu::default(),
             tip: None,
             trail: Vec::new(),
+            uses: Vec::new(),
             path: Vec::new(),
             checked: None,
             cameras: Vec::new(),
@@ -195,6 +204,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) generation: u64,
     /// The window, which keeps the context menu inside it.
     pub(crate) window: Rect,
+    /// The window's previews, which show what the nodes' sockets give.
+    pub(crate) previews: &'a mut Previews,
 }
 
 /// Shows the Node Graph of `shown` in `rect`. Returns the operation its context menu chose,
@@ -212,6 +223,7 @@ pub(crate) fn show(
         session,
         generation,
         window,
+        previews,
     } = shown;
     let owner = owner(editor);
     let style = Style::resolve(design);
@@ -290,7 +302,9 @@ pub(crate) fn show(
         // answered is applied once they are.
         let fields = fields_owner(editor);
         view.fields.begin(session, (fields, owner));
-        ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, session));
+        ui.clipped(rect, |ui| {
+            draw(ui, id, rect, view, &style, (session, previews));
+        });
         view.fields.apply(session, fields, &view.path);
         context::open(ui, view, rect, &style);
         chosen = context::show(
@@ -360,14 +374,15 @@ fn framing(rect: Rect, shapes: &Shapes) -> Option<Camera> {
 }
 
 /// The canvas, its dots, over them the links and the nodes of `session`'s document in the
-/// graph's space, and the selection box being drawn.
+/// graph's space, what they show of their sockets asked from `previews`, and the selection box
+/// being drawn.
 fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
     rect: Rect,
     view: &mut View,
     style: &Style,
-    session: &Session,
+    (session, previews): (&Session, &mut Previews),
 ) {
     let camera = view.camera;
     let scene = ui.scene();
@@ -401,7 +416,14 @@ fn draw(
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
         let in_sight = is_culling.then_some(seen);
         let shown = (id.with(NODES), graph, selection, in_sight);
-        view.shapes.draw(ui, shown, style, fields);
+        // The scope of the graph shown: the uses entered, outermost first.
+        view.uses.clear();
+        view.uses.extend(view.trail.iter().map(|level| level.user));
+        let inspecting = preview::Inspecting {
+            previews,
+            uses: &view.uses,
+        };
+        view.shapes.draw(ui, shown, style, fields, inspecting);
         // The link being dragged and the line cutting links, over the nodes.
         if let Some(wiring) = view.selecting.wiring() {
             linking::draw(ui, wiring, &view.shapes, style);

@@ -255,6 +255,7 @@ impl EditorHost for Host<'_> {
                     session: content.document.session_mut(),
                     generation,
                     window: self.window,
+                    previews: &mut self.views.previews,
                 };
                 if let Some(operation) =
                     node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, shown)

@@ -1157,6 +1157,16 @@ msgstr "Déplacer les nœuds"
 msgid "Add Node"
 msgstr "Ajouter un nœud"
 
+#: apps/koebi/src/editors/node_graph/preview.rs
+msgctxt "boolean"
+msgid "True"
+msgstr "Vrai"
+
+#: apps/koebi/src/editors/node_graph/preview.rs
+msgctxt "boolean"
+msgid "False"
+msgstr "Faux"
+
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
@@ -4898,6 +4908,51 @@ msgstr "Annulé : {step}."
 msgid "Redone: {step}."
 msgstr "Rétabli : {step}."
 
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Toggle Hidden Sockets"
+msgstr "Basculer les connecteurs masqués"
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid ""
+"Shows the unused sockets of the selected nodes, those no link "
+"uses and no field shows, or hides them again when every one "
+"shows them. The document keeps it for each node."
+msgstr ""
+"Affiche les connecteurs inutilisés des nœuds sélectionnés, ceux "
+"qu’aucun lien n’utilise et qu’aucun champ ne montre, ou les "
+"masque à nouveau quand chacun les affiche. Le document le garde "
+"pour chaque nœud."
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Show Unused Sockets"
+msgstr "Afficher les connecteurs inutilisés"
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Hide Unused Sockets"
+msgstr "Masquer les connecteurs inutilisés"
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Toggle Node Previews"
+msgstr "Basculer les aperçus des nœuds"
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid ""
+"Shows above the inputs of the selected nodes what their first "
+"output of a picture gives, or hides it again when every one "
+"of them shows it. The document keeps it for each node."
+msgstr ""
+"Affiche au-dessus des entrées des nœuds sélectionnés ce que "
+"donne leur première sortie d’image, ou le masque à nouveau quand "
+"chacun d’eux l’affiche. Le document le garde pour chaque nœud."
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Show Previews"
+msgstr "Afficher les aperçus"
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Hide Previews"
+msgstr "Masquer les aperçus"
+
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
 "Selects every node; in Object mode, the objects of those that "
@@ -4984,29 +5039,6 @@ msgid "The selected nodes that cannot be muted stay as they are."
 msgstr ""
 "Les nœuds sélectionnés qui ne peuvent pas être rendus muets "
 "restent tels quels."
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid "Toggle Hidden Sockets"
-msgstr "Basculer les connecteurs masqués"
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid ""
-"Shows the unused sockets of the selected nodes, those no link "
-"uses and no field shows, or hides them again when every one "
-"shows them. The document keeps it for each node."
-msgstr ""
-"Affiche les connecteurs inutilisés des nœuds sélectionnés, ceux "
-"qu’aucun lien n’utilise et qu’aucun champ ne montre, ou les "
-"masque à nouveau quand chacun les affiche. Le document le garde "
-"pour chaque nœud."
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid "Show Unused Sockets"
-msgstr "Afficher les connecteurs inutilisés"
-
-#: apps/koebi/src/operations/node_graph.rs
-msgid "Hide Unused Sockets"
-msgstr "Masquer les connecteurs inutilisés"
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid "Make Group"

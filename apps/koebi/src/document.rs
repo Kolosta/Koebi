@@ -14,13 +14,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use koebi_doc::eval::{Evaluator, Program};
+use koebi_doc::eval::{Evaluator, Inspection, Program};
 use koebi_doc::file::{self, DocumentFile, FileError, Issue, Meta, PreviewZone, Section};
 use koebi_doc::ops;
 use koebi_doc::{Document, NodeId, Session};
 use koebi_geom::Rect;
 
-use crate::canvas::Previews;
+use crate::canvas::{Previews, previews};
 use crate::saved::{with_suffix, write_atomically};
 use crate::selection::{Mark, SelectionMarks, SelectionOverlay, SelectionStyle};
 
@@ -279,11 +279,11 @@ impl DocumentState {
     /// document's changes are taken in once.
     pub(crate) fn previews(&mut self, previews: &mut Previews) {
         if !previews.any_wanted() {
-            previews.programs(|_| None);
+            previews.programs(|_| Inspection::Nothing);
             return;
         }
         let mut previewer = self.evaluator.previewer(self.session.document());
-        previews.programs(|node| previewer.preview(node).or_else(|| previewer.vignette(node)));
+        previews.programs(|asked| previews::give(&mut previewer, asked));
     }
 
     /// The session, for operations to edit the document.

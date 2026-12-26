@@ -311,7 +311,7 @@ fn step_of(graph: &Graph, (node, input): (NodeId, usize), step: &mut String) {
 
 /// The widest value a number field of `quantity` expects, as it shows it (in the document's
 /// unit, in degrees): what its room is measured with.
-const fn widest(quantity: Quantity) -> f64 {
+pub(super) const fn widest(quantity: Quantity) -> f64 {
     match quantity {
         Quantity::Length => -1000.0,
         Quantity::Angle => -360.0,
