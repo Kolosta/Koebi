@@ -1,7 +1,8 @@
 //! What the Node Graph's nodes show (#405): the fields of the inputs no link enters, as wide
 //! whatever their values; the unused sockets, hidden until the action or the bar's
 //! switch shows them; detail by scale, from labels and fields to boxes and sockets, then
-//! blocks; steady frames of each; labels in every language; and the editor's images.
+//! blocks; the fields right of their labels in one column; steady frames of each; labels in
+//! every language; and the editor's images.
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::kinds::{fill, float, path_object};
@@ -11,8 +12,8 @@ use koebi_ui::BarLayout;
 
 use super::super::fields::Field;
 use super::super::rows::Row;
-use super::super::{TOGGLE_UNUSED, ZOOM_RANGE};
-use super::{BAR, Harness, document};
+use super::super::{NODES, TOGGLE_UNUSED, ZOOM_RANGE};
+use super::{BAR, Harness, ID, document};
 use crate::editors::golden::assert_golden;
 
 /// The inputs `rows` show, in order.
@@ -250,6 +251,33 @@ fn nodes_cut_no_label_in_any_language() {
                 harness.rect.contains(shown.min) && harness.rect.contains(shown.max),
                 "{code}"
             );
+            let cut: Vec<_> = harness.state.truncated_labels().collect();
+            assert_eq!(cut, Vec::<&str>::new(), "{code}");
+        });
+    }
+}
+
+#[test]
+fn fields_beside_their_labels_line_up_in_one_column() {
+    // A fill's color, fill rule and blend mode, right of labels of their own widths, in every
+    // language: each field starts where the others do, and nothing is cut.
+    let (document, rectangle, ..) = document();
+    let fill = fill_of(&document, rectangle);
+    let mut harness = Harness::new(document);
+    let beside = [fill::COLOR.index(), fill::RULE.index(), fill::BLEND.index()];
+    for language in koebi_i18n::languages() {
+        koebi_i18n::with_language(language, || {
+            harness.frame();
+            harness.up_close(fill, Vec2::new(8.0, 40.0));
+            let code = language.code();
+            let starts = beside.map(|input| {
+                let field = ID.with(NODES).with(fill.0).with(input as u64);
+                let rect = harness.state.widget_rect(field).expect("a field shown");
+                rect.min.x
+            });
+            for start in starts {
+                assert!((start - starts[0]).abs() < 0.01, "{code}: {starts:?}");
+            }
             let cut: Vec<_> = harness.state.truncated_labels().collect();
             assert_eq!(cut, Vec::<&str>::new(), "{code}");
         });
