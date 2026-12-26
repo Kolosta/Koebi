@@ -19,6 +19,7 @@ mod places;
 mod setup;
 mod stacks;
 mod swatches;
+mod wiring;
 
 use std::sync::Arc;
 
@@ -77,6 +78,7 @@ pub use swatches::{
     add_swatch, follow_swatch, followed_swatch, free_color, new_swatch_name, remove_swatch,
     rename_swatch, set_color, set_swatch_color,
 };
+pub use wiring::{link_into, move_link, remove_links};
 
 /// Why an operation did not apply. The document is unchanged.
 #[derive(Clone, Debug, PartialEq, Eq)]

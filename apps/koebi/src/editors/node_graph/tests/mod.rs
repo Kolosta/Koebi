@@ -4,8 +4,8 @@
 //! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
 //! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
 //! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
-//! selecting ([`select`]) and moving ([`moving`]) them, through the application's keymap
-//! ([`routed`]).
+//! selecting ([`select`]), moving ([`moving`]) and linking ([`linking`]) them, through the
+//! application's keymap ([`routed`]).
 
 use std::time::Duration;
 
@@ -30,6 +30,7 @@ use crate::editors::golden::Framed;
 
 mod detail;
 mod edit;
+mod linking;
 mod moving;
 mod routed;
 mod select;
@@ -185,7 +186,7 @@ impl Harness {
     }
 
     /// Where the invalid link `link` into the paints of `object` ends, on screen, just left of
-    /// its input.
+    /// its input, past the reach of its socket, which a press would link.
     fn end_of(&self, object: NodeId, link: LinkId) -> Vec2 {
         let order = self
             .session
@@ -198,7 +199,8 @@ impl Harness {
             .shapes
             .input(object, path_object::PAINTS.index(), order, &self.style())
             .expect("an input");
-        self.screen(end - Vec2::new(2.0, 0.0))
+        let reach = super::linking::reach(&self.style(), self.view.camera.zoom);
+        self.screen(end - Vec2::new(reach + 2.0, 0.0))
     }
 
     /// Edits the document with `edit`, as another editor would.

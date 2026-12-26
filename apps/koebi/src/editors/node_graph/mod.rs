@@ -14,17 +14,20 @@
 //!   its depth from what nothing reads. The nodes are measured again only when the document,
 //!   its structure, the nodes' names, its unit, the unused sockets shown, the language, the
 //!   fonts or the style change, and laid out again when their places change too.
-//! - **Selecting and moving** ([`select`]): clicks, Shift+clicks and boxes select nodes, an
-//!   object's node its object too; a drag from a node or G moves the selected nodes, one undo
-//!   step. The selection is the session's: every Node Graph shows it, selected nodes over the
-//!   others, the active one on top.
+//! - **Selecting and moving** ([`select`], [`moving`]): clicks, Shift+clicks and boxes select
+//!   nodes, an object's node its object too; a drag from a node or G moves the selected nodes,
+//!   one undo step. The selection is the session's: every Node Graph shows it, selected nodes
+//!   over the others, the active one on top.
+//! - **Linking** ([`linking`]): a drag from a socket draws a link, dropped on a socket of the
+//!   other side to link them; from a linked input's end, it moves that link to another input,
+//!   or removes it dropped on nothing. Each drop is one undo step.
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
 //!   editor frames every node when it first shows a document.
 //!
-//! Showing the graph edits the document only as the user moves its nodes or edits their fields:
-//! each editor keeps its camera and its layout.
+//! Showing the graph edits the document only as the user moves its nodes, links them or edits
+//! their fields: each editor keeps its camera and its layout.
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
@@ -49,7 +52,9 @@ use style::Style;
 mod fields;
 mod keys;
 mod layout;
+mod linking;
 mod links;
+mod moving;
 mod node;
 mod rows;
 mod select;
@@ -214,7 +219,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &select::EXTEND,
         &select::DRAG,
         &select::DRAG_EXTEND,
-        &select::MOVE,
+        &moving::MOVE,
     ],
 };
 
@@ -368,7 +373,7 @@ pub(crate) fn show(
             .navigate(ui, &mut view.camera, canvas, &NAVIGATION, steps);
         // A drag of its own holds the pointer: it goes on all the same.
         if free.is_some() || view.selecting.is_dragging() {
-            select::update(ui, view, (session, owner), rect);
+            select::update(ui, view, (session, owner), (rect, &style));
         }
         let is_free = free.is_some() && !view.selecting.is_dragging();
         if is_free
@@ -451,16 +456,26 @@ fn draw(
     let document = session.document();
     let graph = document.graph();
     ui.space(space, |ui| {
-        let hovered = links::draw(ui, graph, &view.shapes, style);
+        let wiring = view.selecting.wiring();
+        let detached = wiring.and_then(linking::Wiring::detached);
+        let hovered = links::draw(ui, graph, &view.shapes, style, detached);
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
         let shown = (id.with(NODES), graph, session.selection());
         view.shapes.draw(ui, shown, style, fields);
-        // The pointer resting on an invalid link, not on a node over it: why, in a tooltip, said
-        // again only when it rests on another link or the language changed.
+        // The link being dragged, over the nodes.
+        if let Some(wiring) = view.selecting.wiring() {
+            linking::draw(ui, wiring, &view.shapes, style);
+        }
+        // The pointer resting on an invalid link, not on a node over it nor on a socket, which
+        // a press links: why, in a tooltip, said again only when it rests on another link or the
+        // language changed.
         let Some(pointer) = ui.pointer() else {
             return;
         };
-        let Some(link) = hovered.filter(|_| !view.shapes.covers(pointer)) else {
+        let Some(link) = hovered.filter(|_| {
+            !view.shapes.covers(pointer)
+                && linking::socket_at(ui, view, session, pointer, style).is_none()
+        }) else {
             return;
         };
         let language = koebi_i18n::language().code();

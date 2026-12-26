@@ -25,6 +25,10 @@ use super::rows::{self, Detail, Row};
 use super::style::Style;
 use crate::editors::lengths::Lengths;
 
+mod sockets;
+
+pub(super) use sockets::{Aim, Side, Socket, Target};
+
 /// A node measured: its rows, from `rows.0` to `rows.1` in [`Shapes::rows`], its size and its
 /// family.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -325,7 +329,6 @@ impl Shapes {
 
     /// Where the socket of input `input` of `node` takes its link `order` (its place among the
     /// links of a socket that takes several), in graph units.
-    #[cfg(test)]
     pub(super) fn input(
         &self,
         node: NodeId,
@@ -444,18 +447,22 @@ impl Shapes {
     /// The node on top at `point`, in graph units: the active node of `selection` first, then
     /// the selected ones, then the others, the last drawn first.
     pub(super) fn node_at(&self, point: Vec2, selection: &Selection) -> Option<NodeId> {
+        self.stacked(selection)
+            .find(|&at| {
+                Rect::from_origin_size(self.places[at], self.nodes[at].size).contains(point)
+            })
+            .map(|at| self.nodes[at].node)
+    }
+
+    /// The shapes as the pointer finds them, by index: the active node of `selection` first,
+    /// then the selected ones, then the others, the last drawn first.
+    fn stacked<'a>(&'a self, selection: &'a Selection) -> impl Iterator<Item = usize> + 'a {
         [Layer::Active, Layer::Selected, Layer::Other]
             .into_iter()
-            .find_map(|layer| {
-                self.nodes
-                    .iter()
-                    .zip(&self.places)
+            .flat_map(move |layer| {
+                (0..self.nodes.len())
                     .rev()
-                    .filter(|(shape, _)| Layer::of(selection, shape.node) == layer)
-                    .find(|(shape, place)| {
-                        Rect::from_origin_size(**place, shape.size).contains(point)
-                    })
-                    .map(|(shape, _)| shape.node)
+                    .filter(move |&at| Layer::of(selection, self.nodes[at].node) == layer)
             })
     }
 

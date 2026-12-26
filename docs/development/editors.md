@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected and moved, an object's node selecting its object (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), move or box select (a drag), extend with a box (Shift+drag), move (G), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the bar's switch shows them; nodes selected and moved, an object's node selecting its object; links drawn from socket to socket, moved and removed (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), link, move or box select (a drag), extend with a box (Shift+drag), move (G), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle unused sockets (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -427,7 +427,8 @@ The Node Graph ([`editors/node_graph/`](../../apps/koebi/src/editors/node_graph/
 document's graph itself ([ADR 0028](../adr/0028-document-as-a-typed-node-graph.md)) in a
 zoomable space ([ADR 0030](../adr/0030-interface-in-zoomable-spaces.md)). It keeps its camera
 and its layout, and whether it shows the unused sockets; the workspace saves its kind. Showing
-the graph edits the document only as the user moves its nodes or edits their fields.
+the graph edits the document only as the user moves its nodes, links them or edits their
+fields.
 
 - **Navigation** is the Viewport's
   ([`editors/navigation.rs`](../../apps/koebi/src/editors/navigation.rs)) through actions of
@@ -502,13 +503,36 @@ the graph edits the document only as the user moves its nodes or edits their fie
   does, Shift selecting or deselecting it as its node; a box selects the objects among the
   nodes it crosses. The Viewport and the Outliner show them. In Edit and Line Mark modes, the
   objects edited, their points and their marks stay as they are.
-- **Moving**: a drag from a node moves the selected nodes with it, the node selected alone first
+- **Moving** ([`moving.rs`](../../apps/koebi/src/editors/node_graph/moving.rs)): a drag from a
+  node moves the selected nodes with it, the node selected alone first
   when it is not, what the press grabbed staying under the pointer; G moves them with the
   pointer until a click or Enter. The pointer wraps in the canvas and goes a tenth as far under
   Shift (`editors::pointer::Follow`, the Viewport's modal transforms'); Escape or the right
   button puts everything back. A move places the nodes it moves (`ops::place_nodes`) as one
   undo step, *Move Nodes*, which holds the selection its drag made. Closing the editor, or
   showing another kind in it, puts a move in progress back, as another document does.
+- **Linking** ([`linking.rs`](../../apps/koebi/src/editors/node_graph/linking.rs)): a drag from
+  an output draws a link to the pointer; dropped on an input, it links them (*Add Link*), the
+  link a single input had replaced, a socket taking several links taking it between the ends
+  around the pointer. A drag from an input no link enters draws one from it, dropped on an
+  output. A drag from a linked input's end takes that link: dropped on an input, the same link
+  moves there (*Move Link*, `ops::move_link`), its id and its Merge entry kept; dropped where
+  no socket takes it (on nothing, a header, the node it leaves), it goes (*Remove Link*), the
+  input keeping its own value, unlike the property editors' unlinking (`ops::unlink_input`),
+  which keeps the value the link gave it. The loose end snaps to the socket a drop
+  would link: the socket of the row under the pointer, across the node and a reach beyond its
+  edges, but those of the node the link leaves; a node whose box lies under the pointer hides
+  those below it. Types and cycles refuse nothing (ADR 0028): a
+  link whose types do not connect, or that closes a cycle, shows in the error color once made.
+  Escape or the right button ends the drag with nothing changed; each drop is one undo step
+  (`ops::link_into`, `ops::move_link`, `ops::remove_links`), and none while another editor's
+  gesture runs. A press finds a socket
+  ([`node/sockets.rs`](../../apps/koebi/src/editors/node_graph/node/sockets.rs)) within half its
+  size around it plus half its size on screen, inside its node no farther than the padding, short
+  of the labels and fields; sockets come before their node and before an invalid link's
+  tooltip. A click there still selects the node. Far out, where nodes are blocks, sockets take
+  no press. The link being moved is drawn following the pointer, over the nodes, not where it
+  lies.
 
 ## Saved workspace and shortcuts
 

@@ -2,7 +2,7 @@
 //! right and entering its input from the left. An invalid link (ADR 0028), kept in the
 //! document, is drawn in the error color, and the pointer resting on it says why.
 
-use koebi_core::Vec2;
+use koebi_core::{Color, Vec2};
 use koebi_doc::{Graph, Invalid, LinkId, LinkStatus, SocketType};
 use koebi_i18n::{fill, tr};
 use koebi_render::LinePrimitive;
@@ -18,21 +18,22 @@ const MOST_SEGMENTS: usize = 48;
 /// How many logical pixels on screen one segment of a curve spans at most.
 const SEGMENT_LENGTH: f32 = 8.0;
 
-/// Draws every link of `graph` laid out in `shapes`, in graph units. Returns the invalid link
-/// the pointer lies on, if any.
+/// Draws every link of `graph` laid out in `shapes`, in graph units, but `skip`, the link being
+/// moved. Returns the invalid link the pointer lies on, if any.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     graph: &Graph,
     shapes: &Shapes,
     style: &Style,
+    skip: Option<LinkId>,
 ) -> Option<LinkId> {
     let scale = ui.scale();
     // How near the pointer finds a link: a socket's size on screen.
     let reach = style.link_width * 0.5 + style.socket_size / scale.max(f32::EPSILON);
-    let pointer = ui.pointer();
+    let near = ui.pointer().map(|pointer| (pointer, reach));
     let mut hovered = None;
     for wire in shapes.wires() {
-        if ui.is_hidden(wire.bounds) {
+        if Some(wire.link) == skip || ui.is_hidden(wire.bounds) {
             continue;
         }
         let is_invalid = matches!(graph.status(wire.link), Some(LinkStatus::Invalid(_)));
@@ -41,27 +42,38 @@ pub(super) fn draw(
         } else {
             style.link
         };
-        let curve = &wire.curve;
-        let segments = segments(curve, scale);
-        let point = |k: usize| {
-            #[allow(clippy::cast_precision_loss, reason = "a few segments")]
-            let t = k as f32 / segments as f32;
-            at(curve, t)
-        };
-        let mut is_near = false;
-        for k in (0..segments).step_by(2) {
-            let (a, b, c) = (point(k), point(k + 1), point(k + 2));
-            let line = LinePrimitive::new(a, b, style.link_width, color).then(c);
-            ui.scene().push_line(&line);
-            is_near |= pointer.is_some_and(|pointer| {
-                distance(pointer, a, b).min(distance(pointer, b, c)) <= reach
-            });
-        }
-        if is_near && is_invalid {
+        if push(ui, &wire.curve, color, style, near) && is_invalid {
             hovered = Some(wire.link);
         }
     }
     hovered
+}
+
+/// Draws `curve`, in graph units, in `color` at the links' width. Returns whether the point of
+/// `near` lies within its distance of the curve.
+pub(super) fn push(
+    ui: &mut Ui<'_>,
+    curve: &[Vec2; 4],
+    color: Color,
+    style: &Style,
+    near: Option<(Vec2, f32)>,
+) -> bool {
+    let segments = segments(curve, ui.scale());
+    let point = |k: usize| {
+        #[allow(clippy::cast_precision_loss, reason = "a few segments")]
+        let t = k as f32 / segments as f32;
+        at(curve, t)
+    };
+    let mut is_near = false;
+    for k in (0..segments).step_by(2) {
+        let (a, b, c) = (point(k), point(k + 1), point(k + 2));
+        let line = LinePrimitive::new(a, b, style.link_width, color).then(c);
+        ui.scene().push_line(&line);
+        is_near |= near.is_some_and(|(pointer, reach)| {
+            distance(pointer, a, b).min(distance(pointer, b, c)) <= reach
+        });
+    }
+    is_near
 }
 
 /// Why `link` of `graph` is invalid, as its tooltip says; `None` for a valid one.
