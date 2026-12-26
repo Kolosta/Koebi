@@ -7,6 +7,8 @@
 use koebi_doc::{NodeKind, SocketType};
 use koebi_i18n::{nc_, trc};
 
+use crate::operations::STEP_CONTEXT;
+
 /// Every name of a node kind or of one of its inputs and outputs, in English, in the context
 /// [`NODE`]: the marks the catalogs take them from.
 #[cfg_attr(
@@ -152,6 +154,17 @@ pub(crate) fn kind_name(kind: &NodeKind) -> &'static str {
 /// input a pass-through output gives.
 pub(crate) fn output_name(kind: &NodeKind, index: usize) -> Option<&'static str> {
     kind.output(index).map(|(name, _)| translated(name))
+}
+
+/// Writes into `step` the name of a step setting an input named `name` (in English): the
+/// input's name, which the undo and redo messages translate as the nodes' ([`step_name`]).
+///
+/// [`step_name`]: crate::operations::step_name
+pub(crate) fn input_step(name: &str, step: &mut String) {
+    step.clear();
+    step.push_str(NODE);
+    step.push(STEP_CONTEXT);
+    step.push_str(name);
 }
 
 /// The name of input `index` of `kind`, translated.

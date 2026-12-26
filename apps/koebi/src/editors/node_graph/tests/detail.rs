@@ -1,5 +1,5 @@
-//! What the Node Graph's nodes show (#405): the fields of the inputs no link enters, read-only
-//! and as wide whatever their values; the unused sockets, hidden until the action or the bar's
+//! What the Node Graph's nodes show (#405): the fields of the inputs no link enters, as wide
+//! whatever their values; the unused sockets, hidden until the action or the bar's
 //! switch shows them; detail by scale, from labels and fields to boxes and sockets, then
 //! blocks; steady frames of each; labels in every language; and the editor's images.
 
@@ -7,12 +7,12 @@ use koebi_core::{Rect, Vec2};
 use koebi_doc::kinds::{fill, float, path_object};
 use koebi_doc::{Document, Edit, KindRef, NodeId, Quantity, SocketRef, Value};
 use koebi_geom::Point;
-use koebi_ui::{BarLayout, PointerButton};
+use koebi_ui::BarLayout;
 
 use super::super::fields::Field;
 use super::super::rows::Row;
-use super::super::{NODES, TOGGLE_UNUSED, ZOOM_RANGE};
-use super::{BAR, Harness, ID, document};
+use super::super::{TOGGLE_UNUSED, ZOOM_RANGE};
+use super::{BAR, Harness, document};
 use crate::editors::golden::assert_golden;
 
 /// The inputs `rows` show, in order.
@@ -107,7 +107,7 @@ fn unused_sockets_show_from_the_action_and_the_bar_switch() {
 }
 
 #[test]
-fn inputs_no_link_enters_show_their_values_read_only() {
+fn inputs_no_link_enters_show_their_values_in_fields() {
     let (document, _, number, _) = document();
     let mut harness = Harness::new(document);
     harness.edit(|document| set(document, number, 0, Value::Float(2.5)));
@@ -125,34 +125,6 @@ fn inputs_no_link_enters_show_their_values_read_only() {
         )
     };
     assert!(rows.iter().any(is_field), "{rows:?}");
-    // Read-only: the pointer over its field, a press and a drag on it draw what a frame at rest
-    // draws (no hover, no step buttons, no drag). The field holds the press, as a disabled
-    // control does: the canvas under it does not take it.
-    harness.up_close(number, Vec2::new(80.0, 40.0));
-    let drawn = |harness: &Harness| (harness.scene.rect_count(), harness.scene.glyph_count());
-    let at_rest = drawn(&harness);
-    let style = harness.style();
-    let socket = harness
-        .view
-        .shapes
-        .input(number, 0, 0, &style)
-        .expect("its input");
-    let at = harness.screen(socket + Vec2::new(style.padding + 24.0, 0.0));
-    assert!(harness.on_screen(number).contains(at), "{at:?}");
-    harness.input.pointer_moved(at);
-    harness.frame();
-    assert_eq!(drawn(&harness), at_rest, "hovered");
-    harness.input.button(PointerButton::Primary, true, at);
-    harness.frame();
-    let to = at + Vec2::new(40.0, 0.0);
-    harness.input.pointer_moved(to);
-    harness.frame();
-    assert_eq!(drawn(&harness), at_rest, "dragged");
-    let field = ID.with(NODES).with(number.0).with(0);
-    assert_eq!(harness.state.active(), Some(field));
-    harness.input.button(PointerButton::Primary, false, to);
-    harness.frame();
-    assert_eq!(drawn(&harness), at_rest, "released");
     // Linked, the input shows no field: its socket takes the link.
     harness.edit(|document| {
         let other = document.add_node(float::KIND).expect("a node");

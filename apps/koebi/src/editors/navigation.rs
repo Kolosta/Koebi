@@ -7,7 +7,8 @@
 //!   keeps its shortcuts: the middle button drags the canvas, the pointer wrapped in the area
 //!   (ADR 0032) so that the pan never stops at an edge; the wheel and a pinch zoom around the
 //!   pointer, keys around the middle; steps pan; two fingers on a touch screen drag and spread
-//!   the canvas.
+//!   the canvas. Notches of the wheel a component under the pointer takes (a number field with
+//!   Ctrl) leave the canvas alone.
 //! - **Framings** move the camera in an eased motion ([`Navigation::move_to`]), the zoom
 //!   evenly in its logarithm.
 
@@ -265,8 +266,12 @@ impl Navigation {
             });
             ui.hold_pointer();
         }
+        // Notches a component under the pointer takes (a number field with Ctrl) are its own.
+        let is_wheel_taken = ui.is_wheel_claimed();
+        let is_for_canvas =
+            |amount: &Amount| !is_wheel_taken || !matches!(amount, Amount::Notches(_));
         for (action, inward) in [(actions.zoom_in, true), (actions.zoom_out, false)] {
-            for amount in ui.amounts(action) {
+            for amount in ui.amounts(action).filter(is_for_canvas) {
                 self.motion = None;
                 // From a key, on the middle of the view; from the wheel or a pinch, the pointer.
                 let anchor = if amount == Amount::Once {
@@ -284,7 +289,7 @@ impl Navigation {
             (actions.pan_up, Vector::new(0.0, -1.0)),
             (actions.pan_down, Vector::new(0.0, 1.0)),
         ] {
-            for amount in ui.amounts(action) {
+            for amount in ui.amounts(action).filter(is_for_canvas) {
                 self.motion = None;
                 camera.pan(direction * pan_length(amount, steps.pan));
             }

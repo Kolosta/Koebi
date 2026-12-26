@@ -344,5 +344,6 @@ fn gesture_owners(editor: EditorId) -> impl Iterator<Item = koebi_doc::session::
         properties::owner(editor),
         fill_stroke::owner(editor),
         node_graph::owner(editor),
+        node_graph::fields_owner(editor),
     ])
 }

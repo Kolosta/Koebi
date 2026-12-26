@@ -12,6 +12,7 @@ use koebi_input::{InputEvent, InputSettings};
 
 use super::Harness;
 use crate::actions;
+use crate::operations::step_name;
 
 /// How far a drag or a move goes in these tests, on screen.
 pub(super) const MOTION: Vec2 = Vec2::new(36.0, 22.0);
@@ -87,6 +88,20 @@ impl Harness {
             };
             self.send(event, position);
         }
+        self.frame();
+    }
+
+    /// Turns the wheel by `delta` notches where the pointer is, then draws a frame.
+    pub(super) fn wheel(&mut self, delta: Vec2) {
+        let position = self.pointer;
+        self.input.scrolled(delta);
+        let modifiers = self.modifiers;
+        let event = InputEvent::Wheel {
+            delta,
+            position,
+            modifiers,
+        };
+        self.send(event, position);
         self.frame();
     }
 
@@ -178,10 +193,11 @@ impl Harness {
         Point::new(f64::from(motion.x) / zoom, f64::from(motion.y) / zoom)
     }
 
-    /// The undo steps' labels, the last last.
+    /// The undo steps' names, in English, the last last.
     pub(super) fn steps(&self) -> Vec<String> {
         let document = self.session.document();
-        document.undo_labels().map(str::to_owned).collect()
+        let named = document.undo_labels().map(step_name);
+        named.map(str::to_owned).collect()
     }
 
     /// The nodes the screen's `rect` crosses, in the graph's order.

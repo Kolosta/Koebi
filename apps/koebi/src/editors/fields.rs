@@ -1,5 +1,5 @@
-//! How the fields of a Viewport's sidebar and of a Properties editor edit the document, the
-//! same in every tab.
+//! How the fields of a Viewport's sidebar, of a Properties editor and of the Node Graph's nodes
+//! edit the document, the same in every tab.
 //!
 //! - **A drag** of a number field is a gesture of the editor ([`Session::begin`], its own
 //!   owner): each frame applies the drag, which every viewport shows at once; the release
@@ -19,6 +19,8 @@ use koebi_doc::ops::OpError;
 use koebi_doc::session::Owner;
 use koebi_doc::{Document, Session};
 use koebi_ui::{ColorFieldResponse, NumberFieldResponse, WidgetId};
+
+use crate::operations::step_id;
 
 /// The field that holds the editor's gesture open, if any: a number field dragged, a color
 /// field whose picker changes its color.
@@ -89,7 +91,7 @@ impl Edits {
             && let Some(document) = session.gesture(owner)
             && let Err(error) = apply(document)
         {
-            koebi_core::warn!("{step} failed: {error:?}");
+            koebi_core::warn!("{} failed: {error:?}", step_id(step));
         }
         if response.ended.is_some() {
             session.commit(owner);
@@ -130,7 +132,7 @@ impl Edits {
             && let Some(document) = session.gesture(owner)
             && let Err(error) = apply(document)
         {
-            koebi_core::warn!("{step} failed: {error:?}");
+            koebi_core::warn!("{} failed: {error:?}", step_id(step));
         }
         if !open {
             self.settle(session, owner);
@@ -146,7 +148,7 @@ impl Edits {
     ) -> Option<R> {
         session
             .run(step, apply)
-            .inspect_err(|error| koebi_core::warn!("{step} failed: {error:?}"))
+            .inspect_err(|error| koebi_core::warn!("{} failed: {error:?}", step_id(step)))
             .ok()
     }
 }
