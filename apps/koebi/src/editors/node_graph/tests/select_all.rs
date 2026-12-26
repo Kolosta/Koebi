@@ -13,6 +13,12 @@ use super::linking::{VALUE, numbers};
 use super::{Harness, document};
 use crate::operations::{APPLICATION, Outcome};
 
+/// The primary modifier Ctrl+I holds: Command on Apple's systems.
+#[cfg(target_vendor = "apple")]
+const PRIMARY: Modifiers = Modifiers::LEFT_GUI;
+#[cfg(not(target_vendor = "apple"))]
+const PRIMARY: Modifiers = Modifiers::LEFT_CTRL;
+
 impl Harness {
     /// Presses `key` with `modifiers` held, runs what it triggered, and draws a frame.
     fn chord_running(&mut self, modifiers: Modifiers, key: Key) -> Vec<Outcome> {
@@ -50,7 +56,7 @@ fn a_alt_a_and_ctrl_i_select_every_node_none_or_the_others_their_objects_followi
     harness.click_on(harness.header(number));
     let steps = harness.steps().len();
     assert_eq!(
-        harness.chord_running(Modifiers::LEFT_CTRL, Key::I),
+        harness.chord_running(PRIMARY, Key::I),
         [Outcome::Done(None)]
     );
     let others: Vec<_> = (harness.every_node().into_iter())
