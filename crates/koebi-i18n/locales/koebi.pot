@@ -848,6 +848,18 @@ msgstr ""
 msgid "Set Input"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/linking.rs
+msgid "Add Link"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/linking.rs
+msgid "Move Link"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/linking.rs
+msgid "Remove Link"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid ""
 "This output's choices are not those of the input: the input "
@@ -965,6 +977,24 @@ msgstr ""
 msgid "Show unused sockets"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/moving.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid ""
+"Moves the selected nodes with the pointer until a click or Enter; "
+"Escape or the right button puts them back."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid "Move Nodes"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
@@ -997,14 +1027,14 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/select.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move or Box Select"
+msgid "Link, Move or Box Select"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/select.rs
 msgid ""
-"From a node, moves the selected nodes with it; from the canvas, "
-"draws a box that selects the nodes it crosses."
+"From a socket, draws a link to another; from a node, moves the "
+"selected nodes with it; from the canvas, draws a box that selects "
+"the nodes it crosses."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/select.rs
@@ -1014,24 +1044,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/select.rs
 msgid "Draws a box that adds the nodes it crosses to the selection."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/select.rs
-#: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/select.rs
-msgid ""
-"Moves the selected nodes with the pointer until a click or Enter; "
-"Escape or the right button puts them back."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/select.rs
-msgid "Move Nodes"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -6436,6 +6448,10 @@ msgid ""
 "Selects the object, or the point, handle, segment or face, under "
 "the pointer too, makes it active when it is selected, or deselects "
 "it when it is the active one."
+msgstr ""
+
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs

@@ -846,6 +846,18 @@ msgstr "線と塗り"
 msgid "Set Input"
 msgstr "入力を設定"
 
+#: apps/koebi/src/editors/node_graph/linking.rs
+msgid "Add Link"
+msgstr "リンクを追加"
+
+#: apps/koebi/src/editors/node_graph/linking.rs
+msgid "Move Link"
+msgstr "リンクを移動"
+
+#: apps/koebi/src/editors/node_graph/linking.rs
+msgid "Remove Link"
+msgstr "リンクを削除"
+
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid ""
 "This output's choices are not those of the input: the input "
@@ -963,6 +975,24 @@ msgstr "リンクもフィールドもないソケットを表示します。も
 msgid "Show unused sockets"
 msgstr "未使用のソケットを表示"
 
+#: apps/koebi/src/editors/node_graph/moving.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr "移動"
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid ""
+"Moves the selected nodes with the pointer until a click or Enter; "
+"Escape or the right button puts them back."
+msgstr "クリックまたは Enter まで、選択したノードをポインターと一緒に移動します。Esc または右ボタンで元に戻します。"
+
+#: apps/koebi/src/editors/node_graph/moving.rs
+msgid "Move Nodes"
+msgstr "ノードを移動"
+
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/editors/outliner/menu/act.rs
 #: apps/koebi/src/editors/outliner/menu.rs
@@ -995,15 +1025,16 @@ msgid ""
 msgstr "ポインターの下のノードも選択します。選択済みならアクティブにし、アクティブなノードなら選択を解除します。"
 
 #: apps/koebi/src/editors/node_graph/select.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move or Box Select"
-msgstr "移動またはボックス選択"
+msgid "Link, Move or Box Select"
+msgstr "リンク、移動またはボックス選択"
 
 #: apps/koebi/src/editors/node_graph/select.rs
 msgid ""
-"From a node, moves the selected nodes with it; from the canvas, "
-"draws a box that selects the nodes it crosses."
-msgstr "ノードからは、選択したノードを一緒に移動します。キャンバスからは、交差するノードを選択するボックスを描きます。"
+"From a socket, draws a link to another; from a node, moves the "
+"selected nodes with it; from the canvas, draws a box that selects "
+"the nodes it crosses."
+msgstr ""
+"ソケットからは、別のソケットへのリンクを描きます。ノードからは、選択したノードを一緒に移動します。キャンバスからは、交差するノードを選択するボックスを描きます。"
 
 #: apps/koebi/src/editors/node_graph/select.rs
 #: apps/koebi/src/tools/select.rs
@@ -1013,24 +1044,6 @@ msgstr "ボックスで拡張"
 #: apps/koebi/src/editors/node_graph/select.rs
 msgid "Draws a box that adds the nodes it crosses to the selection."
 msgstr "交差するノードを選択に追加するボックスを描きます。"
-
-#: apps/koebi/src/editors/node_graph/select.rs
-#: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
-msgstr "移動"
-
-#: apps/koebi/src/editors/node_graph/select.rs
-msgid ""
-"Moves the selected nodes with the pointer until a click or Enter; "
-"Escape or the right button puts them back."
-msgstr "クリックまたは Enter まで、選択したノードをポインターと一緒に移動します。Esc または右ボタンで元に戻します。"
-
-#: apps/koebi/src/editors/node_graph/select.rs
-msgid "Move Nodes"
-msgstr "ノードを移動"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -6448,6 +6461,10 @@ msgid ""
 msgstr "ポインターの下のオブジェクト、または点、ハンドル、セグメント、面も選択します。選択済みならアクティブにし、アクティブなら選択を解除します。"
 
 #: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr "移動またはボックス選択"
+
+#: apps/koebi/src/tools/select.rs
 msgid ""
 "From an object, or a point, handle, segment or face, moves the "
 "selection with it; from nothing, draws a box that selects the "
@@ -7349,6 +7366,11 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "From a node, moves the selected nodes with it; from the canvas, "
+#~ "draws a box that selects the nodes it crosses."
+#~ msgstr "ノードからは、選択したノードを一緒に移動します。キャンバスからは、交差するノードを選択するボックスを描きます。"
 
 #~ msgid ""
 #~ "A {from} output does not connect to a {to} input: the input "

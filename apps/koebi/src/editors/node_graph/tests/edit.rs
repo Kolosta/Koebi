@@ -27,14 +27,14 @@ use crate::editors::lengths::Lengths;
 use crate::operations::{Operation, Outcome, Undo};
 
 /// The field of input `input` of `node`.
-fn field(node: NodeId, input: usize) -> WidgetId {
+pub(super) fn field(node: NodeId, input: usize) -> WidgetId {
     ID.with(NODES).with(node.0).with(input as u64)
 }
 
 impl Harness {
     /// Where widget `id` lay on the last frame, in the window.
     #[track_caller]
-    fn rect_of(&self, id: WidgetId) -> Rect {
+    pub(super) fn rect_of(&self, id: WidgetId) -> Rect {
         self.state.widget_rect(id).expect("a widget shown")
     }
 
@@ -76,7 +76,7 @@ impl Harness {
 
     /// Value `input` of `node` holds.
     #[track_caller]
-    fn value(&self, node: NodeId, input: usize) -> Value {
+    pub(super) fn value(&self, node: NodeId, input: usize) -> Value {
         let graph = self.session.document().graph();
         let node = graph.node(node).expect("a node");
         node.input(input).cloned().expect("an input")
