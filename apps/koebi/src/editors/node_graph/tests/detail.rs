@@ -32,7 +32,7 @@ fn set(document: &mut Document, node: NodeId, index: usize, value: Value) {
 }
 
 /// The fill among the paints of `rectangle`.
-fn fill_of(document: &Document, rectangle: NodeId) -> NodeId {
+pub(super) fn fill_of(document: &Document, rectangle: NodeId) -> NodeId {
     let graph = document.graph();
     let paints = SocketRef::new(rectangle, path_object::PAINTS.index());
     graph

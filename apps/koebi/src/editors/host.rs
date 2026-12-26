@@ -249,11 +249,13 @@ impl EditorHost for Host<'_> {
                 strokes_fills::show(ui, (id, rect), self.design, view, shown);
             }
             EditorKind::NodeGraph => {
+                let generation = content.document.generation();
                 let shown = node_graph::Shown {
-                    session: content.document.session(),
-                    generation: content.document.generation(),
+                    editor,
+                    session: content.document.session_mut(),
+                    generation,
                 };
-                node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, &shown);
+                node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, shown);
             }
             EditorKind::Timeline => timeline::show(
                 ui,
@@ -338,7 +340,9 @@ impl EditorHost for Host<'_> {
 /// The owners of the gestures `editor` runs, whatever kind it shows: what ends with what it
 /// showed.
 fn gesture_owners(editor: EditorId) -> impl Iterator<Item = koebi_doc::session::Owner> {
-    viewport::owners(editor)
-        .into_iter()
-        .chain([properties::owner(editor), fill_stroke::owner(editor)])
+    viewport::owners(editor).into_iter().chain([
+        properties::owner(editor),
+        fill_stroke::owner(editor),
+        node_graph::owner(editor),
+    ])
 }

@@ -35,6 +35,9 @@ koebi_design::tokens! {
     /// Node box: border color, selected.
     NODE_BOX_BORDER_COLOR_SELECTED = "node-box.border.color.selected": Color ->
         semantic::BACKGROUND_ACCENT_DEFAULT;
+    /// Node box: border color of the active node, lighter than the others selected.
+    NODE_BOX_BORDER_COLOR_ACTIVE = "node-box.border.color.active": Color ->
+        semantic::BORDER_COLOR_ACCENT_DEFAULT;
     /// Node box: text color.
     NODE_BOX_TEXT_COLOR_DEFAULT = "node-box.text.color.default": Color ->
         semantic::TEXT_COLOR_PRIMARY_DEFAULT;
@@ -68,6 +71,9 @@ koebi_design::tokens! {
     /// Node box: border width.
     NODE_BOX_BORDER_WIDTH_DEFAULT = "node-box.border.width.default": Dimension ->
         semantic::BORDER_WIDTH_THIN;
+    /// Node box: border width of a selected node.
+    NODE_BOX_BORDER_WIDTH_SELECTED = "node-box.border.width.selected": Dimension ->
+        semantic::BORDER_WIDTH_MEDIUM;
     /// Node box: the tint of the header of the document output.
     NODE_BOX_FAMILY_COLOR_DOCUMENT = "node-box.family.color.document": Color ->
         semantic::BACKGROUND_RED_VISUAL_DEFAULT;

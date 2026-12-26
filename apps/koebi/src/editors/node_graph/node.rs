@@ -12,7 +12,7 @@
 //! compares the document's revision and the context; steady frames read the shapes as they are.
 
 use koebi_core::{Rect, Vec2};
-use koebi_doc::{Document, Family, Graph, LinkId, NodeId, SocketRef};
+use koebi_doc::{Document, Family, Graph, LinkId, NodeId, Selection, SocketRef};
 use koebi_geom::Point;
 use koebi_render::RectPrimitive;
 use koebi_ui::{Align, Ui, WidgetId};
@@ -265,7 +265,6 @@ impl Shapes {
     }
 
     /// The rectangle of `node`, in graph units.
-    #[cfg(test)]
     pub(super) fn rect(&self, node: NodeId) -> Option<Rect> {
         let at = self.index(node)?;
         Some(Rect::from_origin_size(self.places[at], self.nodes[at].size))
@@ -333,14 +332,15 @@ impl Shapes {
             })
     }
 
-    /// Draws every node over `graph`, in graph units, under `id`: what lies outside the clip in
+    /// Draws every node over `graph`, in graph units, under `id`, the selected nodes of
+    /// `selection` over the others and its active node on top: what lies outside the clip in
     /// force is skipped, and what is too small to read is left out. Lengths read as `lengths`;
     /// the fields keep their states in `states` and their menus and pickers inside `bounds` (the
     /// editor, in the window).
     pub(super) fn draw(
         &self,
         ui: &mut Ui<'_>,
-        (id, graph): (WidgetId, &Graph),
+        (id, graph, selection): (WidgetId, &Graph, &Selection),
         style: &Style,
         (lengths, states, bounds): (Lengths, &mut States, Rect),
     ) {
@@ -348,44 +348,139 @@ impl Shapes {
         let is_readable = ui.readable(font.size);
         // Farther out, a header is too small to read as well: each node is a block of its tint.
         let is_block = !ui.readable(style.header_height);
-        // Sockets stand out of their node by half their size.
-        let overhang = style.socket_size * 0.5 + style.socket_border_width;
-        for (at, (shape, place)) in self.nodes.iter().zip(&self.places).enumerate() {
-            let rect = Rect::from_origin_size(*place, shape.size);
-            if ui.is_hidden(rect.inset(-overhang)) {
-                continue;
-            }
-            let Some(node) = graph.node(shape.node) else {
-                continue;
-            };
-            let header = style.header(shape.family);
-            if is_block {
-                let block = RectPrimitive::new(rect, header).with_corner_radius(style.radius);
-                ui.scene().push_rect(&block);
-                continue;
-            }
-            rows::draw_box(ui, rect, style, header);
-            if is_readable {
-                let title = Rect::from_min_max(
-                    Vec2::new(rect.min.x + style.padding, rect.min.y),
-                    Vec2::new(rect.max.x - style.padding, rect.min.y + style.header_height),
-                );
-                ui.label(rows::title(node), title, font, style.text, Align::Start);
-            }
-            let id = id.with(shape.node.0);
-            for (row, top, height) in self.laid_rows(at, style) {
-                let row_rect = Rect::from_min_max(
-                    Vec2::new(rect.min.x, top),
-                    Vec2::new(rect.max.x, top + height),
-                );
+        for layer in [Layer::Other, Layer::Selected, Layer::Active] {
+            for at in 0..self.nodes.len() {
+                if Layer::of(selection, self.nodes[at].node) != layer {
+                    continue;
+                }
                 let detail = is_readable.then_some(Detail {
                     font,
                     lengths,
                     states: &mut *states,
                     bounds,
                 });
-                rows::draw_row(ui, id, (node, &row), row_rect, style, detail);
+                self.draw_node(ui, (id, graph, at), style, (layer, is_block), detail);
             }
+        }
+    }
+
+    /// Draws the node at `at` of `graph` under `id`, in `layer`: a block of its header's tint
+    /// when `is_block`, else its box and its rows, with their labels and fields when `detail`
+    /// says how.
+    fn draw_node(
+        &self,
+        ui: &mut Ui<'_>,
+        (id, graph, at): (WidgetId, &Graph, usize),
+        style: &Style,
+        (layer, is_block): (Layer, bool),
+        detail: Option<Detail<'_>>,
+    ) {
+        let (shape, place) = (&self.nodes[at], self.places[at]);
+        let rect = Rect::from_origin_size(place, shape.size);
+        // Sockets stand out of their node by half their size.
+        let overhang = style.socket_size * 0.5 + style.socket_border_width;
+        if ui.is_hidden(rect.inset(-overhang)) {
+            return;
+        }
+        let Some(node) = graph.node(shape.node) else {
+            return;
+        };
+        let header = style.header(shape.family);
+        let border = match layer {
+            Layer::Other => (style.border, style.border_width),
+            Layer::Selected => (style.border_selected, style.border_width_selected),
+            Layer::Active => (style.border_active, style.border_width_selected),
+        };
+        if is_block {
+            let mut block = RectPrimitive::new(rect, header).with_corner_radius(style.radius);
+            if layer != Layer::Other && border.1 > 0.0 {
+                block = block.with_border(border.1, border.0);
+            }
+            ui.scene().push_rect(&block);
+            return;
+        }
+        rows::draw_box(ui, rect, style, (header, border));
+        let id = id.with(shape.node.0);
+        let font = detail.as_ref().map(|detail| detail.font);
+        if let Some(font) = font {
+            let title = Rect::from_min_max(
+                Vec2::new(rect.min.x + style.padding, rect.min.y),
+                Vec2::new(rect.max.x - style.padding, rect.min.y + style.header_height),
+            );
+            ui.label(rows::title(node), title, font, style.text, Align::Start);
+        }
+        let mut detail = detail;
+        for (row, top, height) in self.laid_rows(at, style) {
+            let row_rect = Rect::from_min_max(
+                Vec2::new(rect.min.x, top),
+                Vec2::new(rect.max.x, top + height),
+            );
+            let row_detail = detail.as_mut().map(|detail| Detail {
+                font: detail.font,
+                lengths: detail.lengths,
+                states: &mut *detail.states,
+                bounds: detail.bounds,
+            });
+            rows::draw_row(ui, id, (node, &row), row_rect, style, row_detail);
+        }
+    }
+
+    /// The node on top at `point`, in graph units: the active node of `selection` first, then
+    /// the selected ones, then the others, the last drawn first.
+    pub(super) fn node_at(&self, point: Vec2, selection: &Selection) -> Option<NodeId> {
+        [Layer::Active, Layer::Selected, Layer::Other]
+            .into_iter()
+            .find_map(|layer| {
+                self.nodes
+                    .iter()
+                    .zip(&self.places)
+                    .rev()
+                    .filter(|(shape, _)| Layer::of(selection, shape.node) == layer)
+                    .find(|(shape, place)| {
+                        Rect::from_origin_size(**place, shape.size).contains(point)
+                    })
+                    .map(|(shape, _)| shape.node)
+            })
+    }
+
+    /// Puts on `crossed` the nodes `rect`, in graph units, crosses, by id.
+    pub(super) fn crossing(&self, rect: Rect, crossed: &mut Vec<NodeId>) {
+        crossed.clear();
+        crossed.extend(
+            self.nodes
+                .iter()
+                .zip(&self.places)
+                .filter(|(shape, place)| {
+                    Rect::from_origin_size(**place, shape.size)
+                        .intersection(&rect)
+                        .is_some()
+                })
+                .map(|(shape, _)| shape.node),
+        );
+    }
+}
+
+/// Where a node is drawn among the others: the selected nodes over the others, the active node
+/// on top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Layer {
+    /// The nodes not selected, drawn first.
+    Other,
+    /// The selected nodes but the active one, over the others.
+    Selected,
+    /// The active node, over everything.
+    Active,
+}
+
+impl Layer {
+    /// The layer of `node` in `selection`.
+    fn of(selection: &Selection, node: NodeId) -> Self {
+        if selection.active_node() == Some(node) {
+            Self::Active
+        } else if selection.contains_node(node) {
+            Self::Selected
+        } else {
+            Self::Other
         }
     }
 }

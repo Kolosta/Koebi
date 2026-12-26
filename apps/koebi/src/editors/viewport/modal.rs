@@ -52,6 +52,7 @@ use koebi_ui::{CursorGlyph, OperationEnd, PointerButton, Ui};
 
 use super::{EDIT_MODE, OBJECT_MODE};
 use crate::editors::lengths::Lengths;
+use crate::editors::pointer::Follow;
 use crate::line_marks::LineMarkStyle;
 use crate::snap::{Bases, SnapStyle, SnapView, Snapper};
 use crate::transform::{Added, Change, Extrude, Gesture};
@@ -61,7 +62,7 @@ mod input;
 mod marks;
 
 use guides::{cross, dashed, draw_typed};
-use input::{Follow, Turn, Typed, scaled, snapped_increments, typed_change};
+use input::{Turn, Typed, scaled, snapped_increments, typed_change};
 pub(crate) use marks::{KINDS as MARK_KINDS, MarkModal};
 
 /// A modal transform in progress: its keys apply wherever the pointer is.
@@ -516,7 +517,7 @@ impl Modal {
         // same snapping targets serve, the new point starting where the last did. Not in the
         // frame E started it.
         if let Some(Added::Point(extrude)) = self.added
-            && self.pointer.running()
+            && self.pointer.is_running()
             && ui.triggered(&EXTRUDE_NEXT)
         {
             let owner = self.gesture.owner();
@@ -567,7 +568,7 @@ impl Modal {
         } else {
             let change = self.change(maps);
             let invert = ui.input().modifiers().ctrl();
-            self.snap(session, change, view, invert, self.pointer.precise())
+            self.snap(session, change, view, invert, self.pointer.is_precise())
         };
         self.last_change = change;
         self.gesture.update(session, change);

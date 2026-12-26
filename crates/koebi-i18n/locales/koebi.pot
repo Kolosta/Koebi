@@ -961,6 +961,75 @@ msgstr ""
 msgid "Show unused sockets"
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/viewport/add.rs
+#: apps/koebi/src/operations/edit/paths.rs
+#: apps/koebi/src/operations/edit/select.rs
+#: apps/koebi/src/operations/object/copies.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+#: apps/koebi/src/operations/object.rs
+#: apps/koebi/src/operations/outliner.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Select"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Selects the node under the pointer alone, or makes a selected "
+"node active; over nothing, deselects every node."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Extend Selection"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Selects the node under the pointer too, makes it active when "
+"it is selected, or deselects it when it is the active one."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move or Box Select"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"From a node, moves the selected nodes with it; from the canvas, "
+"draws a box that selects the nodes it crosses."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Extend with a Box"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid "Draws a box that adds the nodes it crosses to the selection."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+#: apps/koebi/src/editors/placement.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+#: apps/koebi/src/editors/viewport/modal.rs
+#: apps/koebi/src/tools/select.rs
+msgid "Move"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid ""
+"Moves the selected nodes with the pointer until a click or Enter; "
+"Escape or the right button puts them back."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/select.rs
+msgid "Move Nodes"
+msgstr ""
+
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Document"
@@ -1844,19 +1913,6 @@ msgstr ""
 msgid "Delete Collection"
 msgstr ""
 
-#: apps/koebi/src/editors/outliner/menu/act.rs
-#: apps/koebi/src/editors/outliner/menu.rs
-#: apps/koebi/src/editors/viewport/add.rs
-#: apps/koebi/src/operations/edit/paths.rs
-#: apps/koebi/src/operations/edit/select.rs
-#: apps/koebi/src/operations/object/copies.rs
-#: apps/koebi/src/operations/object/hierarchy.rs
-#: apps/koebi/src/operations/object.rs
-#: apps/koebi/src/operations/outliner.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Select"
-msgstr ""
-
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 msgid "Collection"
 msgstr ""
@@ -2237,13 +2293,6 @@ msgstr ""
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Miter Limit"
-msgstr ""
-
-#: apps/koebi/src/editors/placement.rs
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/modal.rs
-#: apps/koebi/src/tools/select.rs
-msgid "Move"
 msgstr ""
 
 #: apps/koebi/src/editors/placement.rs
@@ -6379,10 +6428,6 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
-msgid "Extend Selection"
-msgstr ""
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "Selects the object, or the point, handle, segment or face, under "
 "the pointer too, makes it active when it is selected, or deselects "
@@ -6390,18 +6435,10 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs
-msgid "Move or Box Select"
-msgstr ""
-
-#: apps/koebi/src/tools/select.rs
 msgid ""
 "From an object, or a point, handle, segment or face, moves the "
 "selection with it; from nothing, draws a box that selects the "
 "objects it crosses, or the elements inside it."
-msgstr ""
-
-#: apps/koebi/src/tools/select.rs
-msgid "Extend with a Box"
 msgstr ""
 
 #: apps/koebi/src/tools/select.rs

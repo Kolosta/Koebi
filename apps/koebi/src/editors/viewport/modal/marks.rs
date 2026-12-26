@@ -29,9 +29,10 @@ use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
 use koebi_ui::{CursorGlyph, OperationEnd, PointerButton, Ui};
 
 use super::guides::{cross, dashed, draw_typed};
-use super::input::{Follow, Turn, Typed, scaled, snapped_increments, typed_change};
+use super::input::{Turn, Typed, scaled, snapped_increments, typed_change};
 use super::{AXIS_X, AXIS_Y, End, Kind, Maps, ModalStyle, TRANSFORM};
 use crate::editors::lengths::Lengths;
+use crate::editors::pointer::Follow;
 use crate::editors::viewport::LINE_MARK_MODE;
 use crate::line_marks::{LineMarkStyle, Lines, Slide};
 use crate::transform::Change;
@@ -263,7 +264,7 @@ impl MarkModal {
                     objects.typed(*kind, typed)
                 } else {
                     let pointed = objects.pointed(*kind, pointer, (maps.to_screen)(*pivot));
-                    snapped_increments(session, pointed, invert, pointer.precise())
+                    snapped_increments(session, pointed, invert, pointer.is_precise())
                 };
                 let document = session.gesture(*owner)?;
                 objects.apply(document, change).err()
@@ -320,7 +321,7 @@ fn moved(
     (pointer, typed, lengths): (&Follow, &Typed, Lengths),
     to_document: &dyn Fn(Vec2) -> Point,
 ) -> bool {
-    if typed.is_active() || pointer.still() {
+    if typed.is_active() || pointer.is_still() {
         // Typed and not read yet, they stay.
         let distance = if typed.is_active() {
             typed.lengths(lengths)[0]

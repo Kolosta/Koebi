@@ -33,4 +33,8 @@ koebi_design::tokens! {
     NODE_GRAPH_FRAME_DURATION = "node-graph.frame.duration": Duration -> VIEWPORT_FRAME_DURATION;
     /// Node graph: how framing the nodes eases.
     NODE_GRAPH_FRAME_EASING = "node-graph.frame.easing": CubicBezier -> VIEWPORT_FRAME_EASING;
+    /// Node graph: the inside of a selection box, as a viewport's.
+    NODE_GRAPH_BOX_FILL = "node-graph.box.fill": Color -> VIEWPORT_BOX_FILL;
+    /// Node graph: the edge of a selection box, as a viewport's.
+    NODE_GRAPH_BOX_BORDER = "node-graph.box.border": Color -> VIEWPORT_BOX_BORDER;
 }

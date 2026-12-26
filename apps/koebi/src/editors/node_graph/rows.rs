@@ -183,8 +183,14 @@ pub(super) fn width(
     }
 }
 
-/// The node's frame: its body, its header in `header`, and its border over both.
-pub(super) fn draw_box(ui: &mut Ui<'_>, rect: Rect, style: &Style, header: Color) {
+/// The node's frame: its body, its header in `header`, and its border over both, `border` its
+/// color and width.
+pub(super) fn draw_box(
+    ui: &mut Ui<'_>,
+    rect: Rect,
+    style: &Style,
+    (header, border): (Color, (Color, f32)),
+) {
     let scene = ui.scene();
     scene.push_rect(&RectPrimitive::new(rect, style.body).with_corner_radius(style.radius));
     let top = Rect::from_min_max(
@@ -198,10 +204,11 @@ pub(super) fn draw_box(ui: &mut Ui<'_>, rect: Rect, style: &Style, header: Color
         bottom_left: 0.0,
     };
     scene.push_rect(&RectPrimitive::new(top, header).with_corner_radii(corners));
-    if style.border_width > 0.0 {
+    let (color, width) = border;
+    if width > 0.0 {
         let frame = RectPrimitive::new(rect, Color::TRANSPARENT)
             .with_corner_radius(style.radius)
-            .with_border(style.border_width, style.border);
+            .with_border(width, color);
         scene.push_rect(&frame);
     }
 }

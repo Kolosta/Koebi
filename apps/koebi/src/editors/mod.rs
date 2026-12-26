@@ -30,6 +30,7 @@ mod paint;
 mod panels;
 pub(crate) mod picking;
 pub(crate) mod placement;
+pub(crate) mod pointer;
 pub(crate) mod properties;
 pub(crate) mod saved;
 mod strokes_fills;

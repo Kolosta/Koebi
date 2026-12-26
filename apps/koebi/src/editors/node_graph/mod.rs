@@ -14,16 +14,22 @@
 //!   its depth from what nothing reads. The nodes are measured again only when the document,
 //!   its structure, the nodes' names, its unit, the unused sockets shown, the language, the
 //!   fonts or the style change, and laid out again when their places change too.
+//! - **Selecting and moving** ([`select`]): clicks, Shift+clicks and boxes select nodes, an
+//!   object's node its object too; a drag from a node or G moves the selected nodes, one undo
+//!   step. The selection is the session's: every Node Graph shows it, selected nodes over the
+//!   others, the active one on top.
 //! - **Navigation**, each an action of the `node-graph` context: the middle button drags the
 //!   canvas; the wheel and a pinch zoom around the pointer; Ctrl and Shift with the wheel, a
 //!   sideways wheel and Ctrl with the keypad's arrows pan; Home frames every node, eased. An
 //!   editor frames every node when it first shows a document.
 //!
-//! Showing the graph never edits the document: each editor keeps its camera and its layout.
+//! Showing the graph edits the document only as the user moves its nodes: each editor keeps its
+//! camera and its layout.
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_core::{Rect, Space, Vec2};
 use koebi_design::DesignSystem;
+use koebi_doc::session::Owner;
 use koebi_doc::{LinkId, Session};
 use koebi_geom::Point;
 use koebi_i18n::{n_, tr};
@@ -33,6 +39,7 @@ use koebi_input::{
 };
 use koebi_render::RectPrimitive;
 use koebi_ui::{BarLayout, Button, CursorGlyph, Ui, WidgetId};
+use koebi_workspace::EditorId;
 
 use super::lengths::Lengths;
 use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange};
@@ -45,6 +52,7 @@ mod layout;
 mod links;
 mod node;
 mod rows;
+mod select;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -202,6 +210,11 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &PAN_UP,
         &PAN_DOWN,
         &TOGGLE_UNUSED,
+        &select::CLICK,
+        &select::EXTEND,
+        &select::DRAG,
+        &select::DRAG_EXTEND,
+        &select::MOVE,
     ],
 };
 
@@ -223,6 +236,12 @@ const LINKS: u64 = 2;
 /// Under an editor's id: its bar's switch showing the unused sockets.
 const UNUSED_BUTTON: u64 = 3;
 
+/// The owner of the gestures and selections a Node Graph makes: they wait while another
+/// editor's gesture is in progress.
+pub(crate) fn owner(editor: EditorId) -> Owner {
+    Owner((6 << 32) | u64::from(editor.get()))
+}
+
 /// From a twentieth, where a node is a few pixels wide, to four times the nodes' size.
 const ZOOM_RANGE: ZoomRange = (0.05, 4.0);
 
@@ -240,6 +259,8 @@ pub(crate) struct View {
     is_showing_unused: bool,
     /// What its nodes' fields keep between frames.
     fields: fields::States,
+    /// What selecting and moving nodes keep between frames.
+    selecting: select::Selecting,
     /// Why the invalid link the pointer rests on is invalid.
     tip: Option<Tip>,
 }
@@ -266,15 +287,18 @@ impl Default for View {
             shapes: Shapes::default(),
             is_showing_unused: false,
             fields: fields::States::default(),
+            selecting: select::Selecting::default(),
             tip: None,
         }
     }
 }
 
-/// What a Node Graph shows of the application.
+/// What a Node Graph shows of the application, and edits.
 pub(crate) struct Shown<'a> {
-    /// The open document.
-    pub(crate) session: &'a Session,
+    /// The editor: whose selections and moves they are.
+    pub(crate) editor: EditorId,
+    /// The open document, its selection and its gestures.
+    pub(crate) session: &'a mut Session,
     /// The open document's generation: another document is framed anew.
     pub(crate) generation: u64,
 }
@@ -286,20 +310,30 @@ pub(crate) fn show(
     rect: Rect,
     design: &DesignSystem,
     view: &mut View,
-    shown: &Shown<'_>,
+    shown: Shown<'_>,
 ) {
+    let Shown {
+        editor,
+        session,
+        generation,
+    } = shown;
+    let owner = owner(editor);
     let style = Style::resolve(design);
-    // Another document: framed anew, and what was said of the last one's links forgotten.
-    if view.generation != shown.generation {
-        view.generation = shown.generation;
+    // Another document: framed anew, what was said of the last one's links forgotten, and what
+    // was selecting or moving its nodes ended.
+    if view.generation != generation {
+        view.generation = generation;
         view.is_framed = false;
         view.navigation.stop();
+        view.selecting.stop(session, owner);
         view.tip = None;
     }
-    let document = shown.session.document();
-    let shown_document = (document, shown.generation);
-    view.shapes
-        .update(ui, shown_document, view.is_showing_unused, &style);
+    view.shapes.update(
+        ui,
+        (session.document(), generation),
+        view.is_showing_unused,
+        &style,
+    );
     if !view.is_framed
         && let Some(camera) = framing(rect, &view.shapes)
     {
@@ -325,21 +359,32 @@ pub(crate) fn show(
         let free = view
             .navigation
             .navigate(ui, &mut view.camera, canvas, &NAVIGATION, steps);
-        if free.is_some()
+        // A drag of its own holds the pointer: it goes on all the same.
+        if free.is_some() || view.selecting.is_dragging() {
+            select::update(ui, view, (session, owner), rect);
+        }
+        let is_free = free.is_some() && !view.selecting.is_dragging();
+        if is_free
             && ui.triggered(&FRAME_ALL)
             && let Some(camera) = framing(rect, &view.shapes)
         {
             view.navigation.move_to(view.camera, camera, now);
         }
-        // Shown or hidden this frame: the nodes measured again before they are drawn.
-        if free.is_some() && ui.triggered(&TOGGLE_UNUSED) {
+        // Moved, shown or hidden this frame: the nodes laid out or measured again before they
+        // are drawn.
+        if is_free && ui.triggered(&TOGGLE_UNUSED) {
             view.is_showing_unused = !view.is_showing_unused;
-            view.shapes
-                .update(ui, shown_document, view.is_showing_unused, &style);
         }
-        ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, shown));
-        // The pointer, locked during a pan, is the glyph where the pan's cursor is drawn.
-        if let Some(cursor) = view.navigation.grip() {
+        view.shapes.update(
+            ui,
+            (session.document(), generation),
+            view.is_showing_unused,
+            &style,
+        );
+        ui.clipped(rect, |ui| draw(ui, id, rect, view, &style, session));
+        // The pointer, locked during a pan or wrapped during a move, is the glyph where their
+        // cursor is drawn.
+        if let Some(cursor) = view.navigation.grip().or(view.selecting.move_cursor()) {
             ui.cursor_glyph(CursorGlyph::Move, cursor, rect);
         }
     });
@@ -370,14 +415,15 @@ fn framing(rect: Rect, shapes: &Shapes) -> Option<Camera> {
     Camera::fitted(rect, bounds, (ZOOM_RANGE.0, 1.0))
 }
 
-/// The canvas, its dots, and over them the links and the nodes in the graph's space.
+/// The canvas, its dots, over them the links and the nodes of `session`'s document in the
+/// graph's space, and the selection box being drawn.
 fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
     rect: Rect,
     view: &mut View,
     style: &Style,
-    shown: &Shown<'_>,
+    session: &Session,
 ) {
     let camera = view.camera;
     let scene = ui.scene();
@@ -390,12 +436,13 @@ fn draw(
     }
     #[allow(clippy::cast_possible_truncation, reason = "a zoom within its range")]
     let space = Space::new(camera.zoom as f32, camera.screen(rect, Point::ORIGIN));
-    let document = shown.session.document();
+    let document = session.document();
     let graph = document.graph();
     ui.space(space, |ui| {
         let hovered = links::draw(ui, graph, &view.shapes, style);
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
-        view.shapes.draw(ui, (id.with(NODES), graph), style, fields);
+        let shown = (id.with(NODES), graph, session.selection());
+        view.shapes.draw(ui, shown, style, fields);
         // The pointer resting on an invalid link, not on a node over it: why, in a tooltip, said
         // again only when it rests on another link or the language changed.
         let Some(pointer) = ui.pointer() else {
@@ -424,4 +471,8 @@ fn draw(
             ui.tooltip(link_id, &tip.reason, around);
         }
     });
+    if let Some(selection) = view.selecting.selection_box() {
+        let edge = RectPrimitive::new(selection, style.box_fill).with_border(1.0, style.box_border);
+        ui.scene().push_rect(&edge);
+    }
 }
