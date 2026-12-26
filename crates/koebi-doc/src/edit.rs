@@ -3,6 +3,10 @@
 //! Ids are kept through edits: removing a node and putting it back gives the same node, with
 //! the same links at the same places in their inputs' lists. Redoing an undone edit therefore
 //! gives the same document, not one with new ids.
+//!
+//! What is new to the document is checked against where it may lie (ADR 0036); what an inverse
+//! puts back is not, since it lay there: files may hold what edits refuse, and the inverse of
+//! an edit that applied always applies.
 
 use koebi_geom::Point;
 
@@ -15,6 +19,10 @@ use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
 use crate::swatch::{Swatch, SwatchId, Swatches};
 use crate::value::Value;
+
+mod groups;
+
+use groups::{can_add_group, check_inside, check_placement, in_group};
 
 /// A link with its place in its input's list, and the Merge entry it has when it enters one.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,11 +38,14 @@ pub struct PlacedLink {
 /// A change to a document.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Edit {
-    /// Adds a node, with its id, unlinked.
+    /// Adds a node new to the document, with its id, unlinked. Inside a node group, it must be
+    /// one a group may hold ([`KindRef::can_lie_in_group`]); a use of a group must name one its
+    /// graph finds, with that group's interface, and must not make a cycle.
     AddNode(Box<Node>),
-    /// Removes a node, with its links.
+    /// Removes a node, with its links. A group's input or output stays as long as its group.
     RemoveNode(NodeId),
-    /// Puts a node back with its links, each at its place: the inverse of removing it.
+    /// Puts a node back with its links, each at its place: the inverse of removing it. A group's
+    /// input or output never comes back, since it never goes.
     RestoreNode {
         /// The node.
         node: Box<Node>,
@@ -109,8 +120,18 @@ pub enum Edit {
     RemoveSwatch(SwatchId),
     /// Sets a swatch's name and color.
     SetSwatch(Box<Swatch>),
-    /// Adds a node group under its own id, with its graph (ADR 0036).
+    /// Adds a new node group under its own id, with its graph (ADR 0036). The graph must be one
+    /// edits make: one Group Input and one Group Output of the group's interface, nodes a group
+    /// may hold, uses of the document's groups with their interfaces and none that would be a
+    /// cycle, and no groups of its own.
     AddGroup {
+        /// Its id.
+        id: GroupId,
+        /// The group.
+        group: Box<NodeGroup>,
+    },
+    /// Puts a node group back as it was, under its id: the inverse of removing it.
+    RestoreGroup {
         /// Its id.
         id: GroupId,
         /// The group.
@@ -159,6 +180,7 @@ impl Edit {
             Self::SetSetup(_) => Some((8, 0, 0)),
             Self::SetSwatch(swatch) => Some((9, swatch.id.0, 0)),
             Self::ShowUnused { node, .. } => Some((10, node.0, 0)),
+            Self::RenameGroup { id, .. } => Some((11, id.0, 0)),
             _ => None,
         }
     }
@@ -188,6 +210,7 @@ impl Edit {
             | Self::RemoveSwatch(_)
             | Self::SetSwatch(_)
             | Self::AddGroup { .. }
+            | Self::RestoreGroup { .. }
             | Self::RemoveGroup(_)
             | Self::RenameGroup { .. }
             | Self::SetInterface(_)
@@ -232,7 +255,8 @@ pub enum EditError {
     NotMutable(NodeId),
     /// No such swatch, or its id is taken.
     Swatch(SwatchId),
-    /// No such node group, or its id is taken, or its graph holds a node no group may hold.
+    /// No such node group, or its id is taken; a new group's graph that edits could not have
+    /// made ([`Edit::AddGroup`]); a new use of a group with another interface than the group's.
     Group(GroupId),
     /// The node group is used by a node.
     GroupInUse(GroupId),
@@ -337,14 +361,13 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
             Ok(Edit::SetCollection(Box::new(old)))
         }
         Edit::AddGroup { id, group } => {
-            let holds = group.graph.nodes().all(|node| {
-                node.kind().can_lie_in_group()
-                    || matches!(
-                        node.kind(),
-                        KindRef::GroupInput(_) | KindRef::GroupOutput(_)
-                    )
-            });
-            if !holds || !graph.restore_group(id, *group) {
+            if !can_add_group(graph, id, &group) || !graph.restore_group(id, *group) {
+                return Err(EditError::Group(id));
+            }
+            Ok(Edit::RemoveGroup(id))
+        }
+        Edit::RestoreGroup { id, group } => {
+            if !graph.restore_group(id, *group) {
                 return Err(EditError::Group(id));
             }
             Ok(Edit::RemoveGroup(id))
@@ -354,7 +377,7 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
                 return Err(EditError::GroupInUse(id));
             }
             let group = graph.remove_group(id).ok_or(EditError::Group(id))?;
-            Ok(Edit::AddGroup {
+            Ok(Edit::RestoreGroup {
                 id,
                 group: Box::new(group),
             })
@@ -365,69 +388,29 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
         }
         Edit::SetInterface(change) => {
             let id = change.group;
+            if graph.group(id).is_none() {
+                return Err(EditError::Group(id));
+            }
             let back = graph
                 .set_interface(*change)
                 .ok_or(EditError::Interface(id))?;
             Ok(Edit::SetInterface(Box::new(back)))
         }
         Edit::InGroup { id, edit } => {
-            // A use added inside the groups the edit goes through would be a cycle.
-            let mut path = vec![id];
-            let mut innermost = edit.as_ref();
-            while let Edit::InGroup { id, edit } = innermost {
-                path.push(*id);
-                innermost = edit;
-            }
-            if let Some(node) = added(innermost)
-                && let KindRef::Group { group: used, .. } = node.kind()
-                && path
-                    .iter()
-                    .any(|&inside| graph.group_reaches(*used, inside))
-            {
-                return Err(EditError::Misplaced(node.id()));
-            }
+            check_inside(graph, id, &edit)?;
             in_group(graph, id, *edit)
         }
-        graph_edit => apply_to_graph(graph, graph_edit, false),
-    }
-}
-
-/// The node `edit` adds or puts back, if it does.
-fn added(edit: &Edit) -> Option<&Node> {
-    match edit {
-        Edit::AddNode(node) | Edit::RestoreNode { node, .. } => Some(node),
-        _ => None,
-    }
-}
-
-/// Applies `edit` inside group `id` of `graph`, and returns its inverse.
-fn in_group(graph: &mut Graph, id: GroupId, edit: Edit) -> Result<Edit, EditError> {
-    if graph.group(id).is_none() {
-        return Err(EditError::Group(id));
-    }
-    let group = graph.group_mut(id).ok_or(EditError::Group(id))?;
-    let inverse = match edit {
-        Edit::InGroup { id: inner, edit } => in_group(&mut group.graph, inner, *edit)?,
-        edit => apply_to_graph(&mut group.graph, edit, true)?,
-    };
-    Ok(Edit::InGroup {
-        id,
-        edit: Box::new(inverse),
-    })
-}
-
-/// Applies the node or link edit `edit` to `graph`, a group's when `is_inside`, and returns its
-/// inverse.
-fn apply_to_graph(graph: &mut Graph, edit: Edit, is_inside: bool) -> Result<Edit, EditError> {
-    if let Some(node) = added(&edit) {
-        let is_end = matches!(
-            node.kind(),
-            KindRef::GroupInput(_) | KindRef::GroupOutput(_)
-        );
-        if is_end || (is_inside && !node.kind().can_lie_in_group()) {
-            return Err(EditError::Misplaced(node.id()));
+        graph_edit => {
+            let top: &Graph = graph;
+            check_placement(&[top], &[], &graph_edit)?;
+            apply_to_graph(graph, graph_edit)
         }
     }
+}
+
+/// Applies the node or link edit `edit` to `graph`, the top one or a group's, and returns its
+/// inverse. Where an added node may lie was checked before.
+fn apply_to_graph(graph: &mut Graph, edit: Edit) -> Result<Edit, EditError> {
     if let Edit::RemoveNode(id) = edit
         && let Some(KindRef::GroupInput(_) | KindRef::GroupOutput(_)) =
             graph.node(id).map(Node::kind)
@@ -543,7 +526,21 @@ fn apply_to_graph(graph: &mut Graph, edit: Edit, is_inside: bool) -> Result<Edit
                 is_shown: was,
             })
         }
-        _ => Err(EditError::NotInGroup),
+        Edit::AddCollection(_)
+        | Edit::RemoveCollection(_)
+        | Edit::SetCollection(_)
+        | Edit::SetSetup(_)
+        | Edit::AddSwatch { .. }
+        | Edit::RemoveSwatch(_)
+        | Edit::SetSwatch(_)
+        | Edit::AddGroup { .. }
+        | Edit::RestoreGroup { .. }
+        | Edit::RemoveGroup(_)
+        | Edit::RenameGroup { .. }
+        | Edit::SetInterface(_)
+        | Edit::InGroup { .. }
+        | Edit::Select(_)
+        | Edit::SetMode(_) => Err(EditError::NotInGroup),
     }
 }
 

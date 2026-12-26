@@ -124,26 +124,7 @@ fn transaction<R>(
     label: &str,
     f: impl FnOnce(&mut Document) -> Result<R, OpError>,
 ) -> Result<R, OpError> {
-    if doc.savepoint() {
-        let result = f(doc);
-        if result.is_ok() {
-            doc.release();
-        } else {
-            doc.rollback();
-        }
-        return result;
-    }
-    doc.begin(label);
-    match f(doc) {
-        Ok(result) => {
-            doc.commit();
-            Ok(result)
-        }
-        Err(error) => {
-            doc.cancel();
-            Err(error)
-        }
-    }
+    doc.transaction(label, f)
 }
 
 /// Adds a node of `kind`; returns its id.

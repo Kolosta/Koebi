@@ -11,15 +11,16 @@
 //! are reverted, and the transaction goes on.
 
 use std::collections::VecDeque;
-use std::sync::Arc;
 
 use crate::collection::{CollectionId, Collections};
 use crate::edit::{self, Edit, EditError, PlacedLink};
-use crate::graph::{Graph, GroupId, Interface, KindRef, Link, LinkId, NodeId, SocketRef};
+use crate::graph::{Graph, GroupId, KindRef, Link, LinkId, NodeId, SocketRef};
 use crate::kind::NodeKind;
 use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
 use crate::swatch::{SwatchId, Swatches};
+
+mod groups;
 
 /// How many steps the history keeps by default (Settings › General).
 pub const HISTORY: usize = 256;
@@ -156,7 +157,8 @@ impl Document {
     /// a node is renamed, when a stroke's marks come or go and when collections change, undone
     /// and redone included. Values, other settings, places in the Node Graph and the unused
     /// sockets it shows, mutes, the selection and the mode leave it: what lists the document
-    /// (the Outliner) builds its rows again only when it changes.
+    /// (the Outliner) builds its rows again only when it changes. It follows the top graph only:
+    /// node groups and edits inside them leave it, as the Outliner lists the top graph alone.
     pub const fn outline_revision(&self) -> u64 {
         self.outline
     }
@@ -208,131 +210,61 @@ impl Document {
         Ok(id)
     }
 
-    /// Adds a node group named `name` with `interface`, as an edit: a graph holding its Group
-    /// Input and Group Output nodes (ADR 0036). Returns its id.
+    /// Links output `from` to input `to`, as edits of one step: appended to a multi-input; a
+    /// single input's link unlinked first. Returns the new link.
     ///
     /// # Errors
     ///
-    /// When the edit does not apply (it always does on a well-formed document).
-    pub fn add_group(&mut self, name: &str, interface: Interface) -> Result<GroupId, EditError> {
-        let (id, group) = self.graph.new_group(name, interface);
-        self.apply(Edit::AddGroup {
-            id,
-            group: Box::new(group),
-        })?;
-        Ok(id)
+    /// When a node or socket does not exist; the document is unchanged.
+    pub fn link(&mut self, from: SocketRef, to: SocketRef) -> Result<LinkId, EditError> {
+        self.link_within(None, from, to)
     }
 
-    /// Adds a use of node group `group` to the document's graph, as an edit; returns its id.
-    ///
-    /// # Errors
-    ///
-    /// When there is no such group.
-    pub fn use_group(&mut self, group: GroupId) -> Result<NodeId, EditError> {
-        let used = self.graph.group(group).ok_or(EditError::Group(group))?;
-        let (name, interface) = (used.name.clone(), Arc::clone(&used.interface));
-        let node = self
-            .graph
-            .new_node(KindRef::Group { group, interface }, name);
-        let id = node.id();
-        self.apply(Edit::AddNode(Box::new(node)))?;
-        Ok(id)
-    }
-
-    /// Adds a node of `kind` inside node group `group`, as an edit; returns its id, one of the
-    /// group's graph.
-    ///
-    /// # Errors
-    ///
-    /// When there is no such group, or the node cannot lie in it ([`EditError::Misplaced`]).
-    pub fn add_node_in(&mut self, group: GroupId, kind: KindRef) -> Result<NodeId, EditError> {
-        let name = match &kind {
-            KindRef::Static(kind) => kind.name.to_owned(),
-            KindRef::Group { group: used, .. } => {
-                (self.graph.group(*used)).map_or_else(String::new, |used| used.name.clone())
-            }
-            _ => String::new(),
-        };
-        let inner = self.graph.group_mut(group).ok_or(EditError::Group(group))?;
-        let node = inner.graph.new_node(kind, name);
-        let id = node.id();
-        self.apply(Edit::InGroup {
-            id: group,
-            edit: Box::new(Edit::AddNode(Box::new(node))),
-        })?;
-        Ok(id)
-    }
-
-    /// Links output `from` to input `to` inside node group `group`, as edits, as
-    /// [`Self::link`] does at the top. Returns the new link, one of the group's graph.
-    ///
-    /// # Errors
-    ///
-    /// When there is no such group, or a node or socket does not exist.
-    pub fn link_in(
+    /// Links output `from` to input `to` of the top graph, or of node group `group`'s graph, as
+    /// [`Self::link`] says.
+    fn link_within(
         &mut self,
-        group: GroupId,
+        group: Option<GroupId>,
         from: SocketRef,
         to: SocketRef,
     ) -> Result<LinkId, EditError> {
-        let inner = &mut self
-            .graph
-            .group_mut(group)
-            .ok_or(EditError::Group(group))?
-            .graph;
-        let multi = inner
+        let graph = match group {
+            None => &mut self.graph,
+            Some(id) => self.graph.group_graph_mut(id).ok_or(EditError::Group(id))?,
+        };
+        let is_single = graph
             .node(to.node)
             .ok_or(EditError::NoNode(to.node))?
             .kind()
             .input(to.index)
-            .map(|(_, multi)| multi);
-        let replaced = if multi == Some(false) {
-            inner.links_into(to).to_vec()
+            .is_some_and(|(_, is_multi)| !is_multi);
+        if graph.node(from.node).is_none() {
+            return Err(EditError::NoNode(from.node));
+        }
+        let replaced = if is_single {
+            graph.links_into(to).to_vec()
         } else {
             Vec::new()
         };
-        let id = inner.new_link_id();
-        let inside = |edit: Edit| Edit::InGroup {
-            id: group,
-            edit: Box::new(edit),
+        let id = graph.new_link_id();
+        let within = move |edit: Edit| match group {
+            None => edit,
+            Some(id) => Edit::InGroup {
+                id,
+                edit: Box::new(edit),
+            },
         };
-        for old in replaced {
-            self.apply(inside(Edit::Unlink(old)))?;
-        }
-        self.apply(inside(Edit::Link(PlacedLink {
-            link: Link { id, from, to },
-            position: usize::MAX,
-            entry: None,
-        })))?;
-        Ok(id)
-    }
-
-    /// Links output `from` to input `to`, as edits: appended to a multi-input; a single
-    /// input's link unlinked first. Returns the new link.
-    ///
-    /// # Errors
-    ///
-    /// When a node or socket does not exist.
-    pub fn link(&mut self, from: SocketRef, to: SocketRef) -> Result<LinkId, EditError> {
-        let multi = self
-            .graph
-            .node(to.node)
-            .ok_or(EditError::NoNode(to.node))?
-            .kind()
-            .input(to.index)
-            .map(|(_, multi)| multi);
-        if multi == Some(false) {
-            for old in self.graph.links_into(to).to_vec() {
-                self.apply(Edit::Unlink(old))?;
+        self.transaction("Link", |doc| {
+            for old in replaced {
+                doc.apply(within(Edit::Unlink(old)))?;
             }
-        }
-        let id = self.graph.new_link_id();
-        self.apply(Edit::Link(PlacedLink {
-            link: Link { id, from, to },
-            position: usize::MAX,
-            entry: None,
-        }))?;
-        Ok(id)
+            doc.apply(within(Edit::Link(PlacedLink {
+                link: Link { id, from, to },
+                position: usize::MAX,
+                entry: None,
+            })))?;
+            Ok(id)
+        })
     }
 
     /// A fresh collection id.
@@ -381,8 +313,15 @@ impl Document {
             if let Some(savepoint) = self.savepoints.last_mut() {
                 savepoint.revert.insert(0, inverse.clone());
             }
-            // A gesture setting the same thing again: the first inverse already reverts it.
-            let again = target.is_some() && open.revert.iter().any(|e| e.target() == target);
+            // A gesture setting the same thing again: the first inverse already reverts it. Only
+            // since the last edit without a target: one such (an interface set, a node removed)
+            // may change what the target means, and what the inverses after it need.
+            let again = target.is_some()
+                && open
+                    .revert
+                    .iter()
+                    .take_while(|e| e.target().is_some())
+                    .any(|e| e.target() == target);
             if !again {
                 open.revert.insert(0, inverse.clone());
             }
@@ -436,6 +375,32 @@ impl Document {
             let added = open.revert.len().saturating_sub(savepoint.recorded);
             open.revert.drain(..added);
         }
+    }
+
+    /// Runs `f` as one step named `label`: in a transaction of its own, or within the open one
+    /// at a savepoint. When `f` fails, exactly its edits are reverted.
+    pub(crate) fn transaction<R, E>(
+        &mut self,
+        label: &str,
+        f: impl FnOnce(&mut Self) -> Result<R, E>,
+    ) -> Result<R, E> {
+        if self.savepoint() {
+            let result = f(self);
+            if result.is_ok() {
+                self.release();
+            } else {
+                self.rollback();
+            }
+            return result;
+        }
+        self.begin(label);
+        let result = f(self);
+        if result.is_ok() {
+            self.commit();
+        } else {
+            self.cancel();
+        }
+        result
     }
 
     /// Ends the open transaction as one undo step, if it changed anything.
@@ -571,85 +536,4 @@ impl Document {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::marks::StrokeMark;
-    use crate::ops::{self, Shape};
-    use crate::{Document, Edit, Selection, Setup};
-    use koebi_geom::Vector;
-
-    #[test]
-    fn the_outline_revision_follows_nodes_names_and_collections_not_values_or_the_selection() {
-        let (mut doc, page) = ops::new_document().unwrap();
-        let shape = Shape::Rectangle(Vector::new(10.0, 10.0));
-        let mut outline = doc.outline_revision();
-        let mut changed = |doc: &Document| {
-            let now = doc.outline_revision();
-            let moved = now != outline;
-            outline = now;
-            moved
-        };
-        let object = ops::add_shape(&mut doc, page.stack, shape).unwrap();
-        assert!(changed(&doc));
-        // A value, the selection: the document changes, its outline does not.
-        let revision = doc.revision();
-        ops::set_visible(&mut doc, object, false).unwrap();
-        let mut selection = Selection::default();
-        selection.select(object);
-        doc.select(selection, "Select");
-        assert_ne!(doc.revision(), revision);
-        assert!(!changed(&doc));
-        ops::rename(&mut doc, object, "Sun").unwrap();
-        assert!(changed(&doc));
-        let collection = ops::add_collection(&mut doc, "Sky", None).unwrap();
-        assert!(changed(&doc));
-        ops::link_to_collection(&mut doc, collection, object).unwrap();
-        assert!(changed(&doc));
-        // A stroke's marks coming, then moving: only their count is the outline's.
-        let stroke = ops::add_stroke(&mut doc, object).unwrap();
-        assert!(changed(&doc));
-        let mark = ops::add_mark(&mut doc, stroke, StrokeMark::default()).unwrap();
-        assert!(changed(&doc));
-        ops::update_marks(&mut doc, &[mark], |_, mark| mark.at = 0.5).unwrap();
-        assert!(!changed(&doc));
-        for _ in 0..3 {
-            assert!(doc.undo());
-        }
-        assert!(changed(&doc));
-        // Undone and redone: the same.
-        assert!(doc.undo());
-        assert!(changed(&doc));
-        assert!(doc.redo());
-        assert!(changed(&doc));
-        // The link, the collection and the name undone; then the selection and the eye.
-        for _ in 0..3 {
-            assert!(doc.undo());
-        }
-        assert!(changed(&doc));
-        assert!(doc.undo() && doc.undo());
-        assert!(!changed(&doc));
-    }
-
-    #[test]
-    fn the_setup_is_an_edit_undone_and_redone_that_leaves_the_outline() {
-        let (mut doc, _) = ops::new_document().unwrap();
-        assert_eq!(doc.setup(), Setup::default());
-        let (revision, outline) = (doc.revision(), doc.outline_revision());
-        let print = Setup {
-            units: crate::UnitSystem::Imperial,
-            color_mode: crate::ColorMode::Cmyk,
-            ..Setup::default()
-        };
-        doc.begin("Unit System");
-        doc.apply(Edit::SetSetup(print)).unwrap();
-        doc.commit();
-        assert_eq!(doc.setup(), print);
-        assert!(doc.is_changed());
-        assert_ne!(doc.revision(), revision);
-        assert_eq!(doc.outline_revision(), outline);
-        assert_eq!(doc.undo_labels().last(), Some("Unit System"));
-        assert!(doc.undo());
-        assert_eq!(doc.setup(), Setup::default());
-        assert!(doc.redo());
-        assert_eq!(doc.setup(), print);
-    }
-}
+mod tests;

@@ -1,0 +1,91 @@
+//! Node groups changed as edits (ADR 0036): adding a group, using it, and adding nodes and links
+//! inside it, as the document adds nodes and links at the top.
+
+use std::sync::Arc;
+
+use super::Document;
+use crate::edit::{Edit, EditError};
+use crate::graph::{GroupId, Interface, KindRef, LinkId, NodeId, SocketRef};
+
+impl Document {
+    /// Adds a node group named `name` with `interface`, as an edit: a graph holding its Group
+    /// Input and Group Output nodes (ADR 0036). Returns its id.
+    ///
+    /// # Errors
+    ///
+    /// When the edit does not apply (it always does on a well-formed document).
+    pub fn add_group(&mut self, name: &str, interface: Interface) -> Result<GroupId, EditError> {
+        let (id, group) = self.graph.new_group(name, interface);
+        self.apply(Edit::AddGroup {
+            id,
+            group: Box::new(group),
+        })?;
+        Ok(id)
+    }
+
+    /// Adds a use of node group `group` to the document's graph, as an edit; returns its id.
+    /// The use is named after the group.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such group.
+    pub fn use_group(&mut self, group: GroupId) -> Result<NodeId, EditError> {
+        let used = self.graph.group(group).ok_or(EditError::Group(group))?;
+        let (name, interface) = (used.name.clone(), Arc::clone(&used.interface));
+        let node = self
+            .graph
+            .new_node(KindRef::Group { group, interface }, name);
+        let id = node.id();
+        self.apply(Edit::AddNode(Box::new(node)))?;
+        Ok(id)
+    }
+
+    /// Adds a node of `kind` inside node group `group`, as an edit; returns its id, one of the
+    /// group's graph. A use of a group is named after that group.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such group, or the node cannot lie in it ([`EditError::Misplaced`],
+    /// [`EditError::Group`] for a use of a group it does not find).
+    pub fn add_node_in(&mut self, group: GroupId, kind: KindRef) -> Result<NodeId, EditError> {
+        let top = &self.graph;
+        let inside = top.group(group).ok_or(EditError::Group(group))?;
+        let name = match &kind {
+            KindRef::Static(kind) => kind.name.to_owned(),
+            KindRef::Group { group: used, .. } => (inside.graph.group(*used))
+                .or_else(|| top.group(*used))
+                .map_or_else(String::new, |used| used.name.clone()),
+            _ => String::new(),
+        };
+        let inner = self
+            .graph
+            .group_graph_mut(group)
+            .ok_or(EditError::Group(group))?;
+        let node = inner.new_node(kind, name);
+        let id = node.id();
+        self.apply(Edit::InGroup {
+            id: group,
+            edit: Box::new(Edit::AddNode(Box::new(node))),
+        })?;
+        Ok(id)
+    }
+
+    /// Links output `from` to input `to` inside node group `group`, as [`Self::link`] does at
+    /// the top. Returns the new link, one of the group's graph.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such group, or a node or socket does not exist; the document is
+    /// unchanged.
+    pub fn link_in(
+        &mut self,
+        group: GroupId,
+        from: SocketRef,
+        to: SocketRef,
+    ) -> Result<LinkId, EditError> {
+        self.link_within(Some(group), from, to)
+    }
+}
+
+#[cfg(test)]
+mod tests;

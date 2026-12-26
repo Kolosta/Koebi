@@ -4,8 +4,14 @@
 //! - **Ids:** a group's id is one of the graph defining it. A use finds the innermost graph
 //!   defining its id, so that a graph defining an id of its own hides the outer group of that
 //!   id from the graphs inside it.
-//! - **Clock:** every change of a group, and every access to change it, advances the graph's
-//!   clock: what evaluates the group's uses sees that it may have changed.
+//! - **Clock:** every change of a group, and every public access to change it, advances the
+//!   graph's clock: what evaluates the group's uses sees that it may have changed. Edits reach a
+//!   group's graph without it, and advance the clock once they apply.
+//! - **Two ways to find a group.** Here, a graph finds the groups its nodes use lexically: in the
+//!   innermost graph defining their id, among itself and the graphs around it. The evaluator
+//!   finds them through the graph around each use ([`crate::eval`]'s scopes). Both agree for every
+//!   document edits make, whose groups are all defined in the top graph; they differ only for
+//!   files that define groups inside groups.
 
 use std::sync::Arc;
 
@@ -121,6 +127,18 @@ impl Graph {
         Some(group)
     }
 
+    /// The graph of node group `id`, without advancing the clock: for fresh ids, which change
+    /// nothing its uses read, and for edits, which advance it once they apply
+    /// ([`Self::group_changed`]).
+    pub(crate) fn group_graph_mut(&mut self, id: GroupId) -> Option<&mut Self> {
+        self.groups.get_mut(&id).map(|group| &mut group.graph)
+    }
+
+    /// Advances the clock after a change inside a node group's graph.
+    pub(crate) const fn group_changed(&mut self) {
+        self.clock += 1;
+    }
+
     /// Adds a node using the node group `id`.
     pub fn use_group(&mut self, id: GroupId) -> Option<NodeId> {
         let group = self.groups.get(&id)?;
@@ -140,8 +158,9 @@ impl Graph {
         self.users(id).next().is_some() || self.inner_graphs(id).any(|graph| graph.is_used(id))
     }
 
-    /// Whether the group `from` of this graph uses the group `target`, directly or through the
-    /// groups it uses, as this graph finds them: a use of `target` in `from` would be a cycle.
+    /// Whether evaluating the group `from` of this graph evaluates the group `target`: true when
+    /// they are the same, or when `from` uses `target`, directly or through the groups it uses,
+    /// as this graph finds them. A use of `from` inside `target` would then be a cycle.
     pub fn group_reaches(&self, from: GroupId, target: GroupId) -> bool {
         let mut seen = Vec::new();
         let mut stack = vec![from];
@@ -177,6 +196,8 @@ impl Graph {
     /// missing, when the mappings do not fit the interfaces (a socket kept changes its type, two
     /// go to one place), or when a socket that goes holds a link, or an input that goes holds
     /// a value but its type's zero.
+    ///
+    /// Every use and both ends get a new revision: what reads them evaluates again.
     pub(crate) fn set_interface(&mut self, change: InterfaceChange) -> Option<InterfaceChange> {
         let InterfaceChange {
             group: id,
@@ -202,14 +223,14 @@ impl Graph {
             .collect();
         // Inside, what enters the group leaves the Group Input, what leaves it enters the
         // Group Output.
-        let inner_fits = ends.iter().all(|&(end, is_input)| {
+        let is_inside_renumberable = ends.iter().all(|&(end, is_input)| {
             if is_input {
                 group.graph.can_renumber(end, &[], &inputs)
             } else {
                 group.graph.can_renumber(end, &outputs, &[])
             }
         });
-        if !inner_fits || !self.can_renumber_uses(id, &inputs, &outputs) {
+        if !is_inside_renumberable || !self.can_renumber_uses(id, &inputs, &outputs) {
             return None;
         }
         let interface = Arc::new(interface);
@@ -300,12 +321,14 @@ impl Graph {
         };
         let kept =
             |map: &[Option<usize>], index: usize| map.get(index).copied().flatten().is_some();
-        let linked_in = self.into.keys().filter(|socket| socket.node == id);
-        let linked_out = self.out_of.keys().filter(|socket| socket.node == id);
-        linked_in.copied().all(|socket| kept(inputs, socket.index))
-            && linked_out
-                .copied()
-                .all(|socket| kept(outputs, socket.index))
+        let sockets = super::SocketRef::new(id, 0)..=super::SocketRef::new(id, usize::MAX);
+        self.into
+            .range(sockets.clone())
+            .all(|(socket, _)| kept(inputs, socket.index))
+            && self
+                .out_of
+                .range(sockets)
+                .all(|(socket, _)| kept(outputs, socket.index))
             && node.inputs.iter().enumerate().all(|(index, value)| {
                 kept(inputs, index)
                     || node

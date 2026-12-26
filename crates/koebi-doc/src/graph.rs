@@ -12,12 +12,12 @@ use std::sync::{Arc, OnceLock};
 use koebi_geom::{Affine, Path, Point};
 
 use crate::kind::{In, Kind, NodeKind, Out};
-
-mod groups;
-
 use crate::value::{
     BlendMode, Conversion, Quantity, Socket, SocketType, SocketValue, Stored, Value,
 };
+
+mod groups;
+
 pub use groups::InterfaceChange;
 
 /// A node's id: 64 bits, never reused within a document.
