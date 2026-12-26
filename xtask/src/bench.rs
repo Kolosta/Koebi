@@ -78,7 +78,9 @@ pub(crate) fn run(save: bool) -> Result<()> {
          frame, waits for the GPU and reads the image back (40 frames, after the two that \
          store glyphs and icons). See issue #30. *Join* and *Delete* run Object mode's \
          operations over 1 000 selected paths of 10 000, each on a document of its own (5 \
-         runs); see issue #336.\n"
+         runs); see issue #336. The *Node Graph* rows build that editor over 200 nodes in \
+         1280 by 720: still, laid out anew (another document each frame), up close where \
+         fields show, and every node moving with G; see issue #405.\n"
     );
     for line in &table {
         let _ = writeln!(report, "{line}");
@@ -195,11 +197,11 @@ fn bench_table(stdout: &str) -> Result<Vec<&str>> {
     Ok(table)
 }
 
-/// The median and fastest start-up of the release binary, `None` when it cannot start.
+/// The median and fastest start-up of the release binary, where Cargo built it, `None` when it
+/// cannot start.
 fn startup() -> Result<Option<(Duration, Duration)>> {
     let root = util::workspace_root();
-    let binary = root
-        .join("target")
+    let binary = util::target_dir()
         .join("release")
         .join(format!("koebi{}", std::env::consts::EXE_SUFFIX));
     let data = root.join("target").join("bench").join("data");

@@ -257,6 +257,12 @@ impl States {
         self.color.settle();
     }
 
+    /// Whether a field may own the input: its menu or its picker is open, or it holds a
+    /// gesture.
+    pub(super) fn is_holding(&self) -> bool {
+        self.menu.state.is_open() || self.color.state.is_open() || self.edits.is_holding()
+    }
+
     /// Forgets what was open or held: another document took the last one's place in the
     /// session, which ended what ran in it.
     pub(super) fn stop(&mut self) {

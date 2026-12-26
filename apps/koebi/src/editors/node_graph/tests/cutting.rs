@@ -16,7 +16,7 @@ use crate::editors::golden::assert_golden;
 
 impl Harness {
     /// A line down the graph at `x` on screen: from its top, through its middle, to its bottom.
-    fn down_at(&self, x: f32) -> [Vec2; 3] {
+    pub(super) fn down_at(&self, x: f32) -> [Vec2; 3] {
         let rect = self.graph_rect().inset(6.0);
         [rect.min.y, rect.center().y, rect.max.y].map(|y| Vec2::new(x, y))
     }
@@ -28,7 +28,7 @@ impl Harness {
 
     /// Presses the right button at `points`' first with Ctrl held and draws the line through the
     /// others, the button still held.
-    fn start_cut(&mut self, points: &[Vec2]) {
+    pub(super) fn start_cut(&mut self, points: &[Vec2]) {
         self.hold(Modifiers::LEFT_CTRL);
         let mut points = points.iter();
         if let Some(&first) = points.next() {
@@ -41,7 +41,7 @@ impl Harness {
     }
 
     /// Releases the right button and Ctrl.
-    fn end_cut(&mut self) {
+    pub(super) fn end_cut(&mut self) {
         self.button(MouseButton::Right, false);
         self.hold(Modifiers::NONE);
     }

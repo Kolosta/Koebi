@@ -34,10 +34,7 @@ pub(crate) fn install(release: bool) -> Result<()> {
         build.arg("--release");
     }
     util::run(&mut build)?;
-    let binary = util::workspace_root()
-        .join("target")
-        .join(profile)
-        .join("koebi");
+    let binary = util::target_dir().join(profile).join("koebi");
 
     let share = data_home()?;
     util::step(&format!("desktop files in {}", share.display()));

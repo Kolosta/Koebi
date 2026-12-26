@@ -12,7 +12,7 @@
 //!   and passes nothing read through.
 
 use koebi_core::{Color, Rect, Vec2};
-use koebi_doc::{Family, Graph, KindRef, Node, Quantity, SocketRef, SocketType};
+use koebi_doc::{Family, Graph, KindRef, Node, NodeKind, Quantity, SocketRef, SocketType};
 use koebi_render::{Corners, RectPrimitive};
 use koebi_ui::{Align, FontStyle, Ui, WidgetId};
 
@@ -164,13 +164,7 @@ fn socket_height(ends: usize, style: &Style) -> f32 {
 }
 
 /// The room `row` of `node` asks for inside the node's padding: its label's, or its field's.
-pub(super) fn width(
-    ui: &mut Ui<'_>,
-    node: &Node,
-    row: &Row,
-    lengths: Lengths,
-    style: &Style,
-) -> Width {
+fn width(ui: &mut Ui<'_>, node: &Node, row: &Row, lengths: Lengths, style: &Style) -> Width {
     let font = &ui.styles().text.label;
     let kind = node.kind();
     match *row {
@@ -184,6 +178,51 @@ pub(super) fn width(
                 None => Width::Row(ui.text_width(name, font)),
             }
         }
+    }
+}
+
+/// The widths of the rows with a field measured in one pass over the nodes, by kind and input:
+/// the nodes of a kind of the application share each such row's label and field, so a row is
+/// measured once for all of them, which formats a sample value.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Widths {
+    /// The kind, the input and its field, and the width measured.
+    known: Vec<(&'static NodeKind, usize, Field, Width)>,
+}
+
+impl Widths {
+    /// Forgets the widths: another pass, which may measure them otherwise.
+    pub(super) fn clear(&mut self) {
+        self.known.clear();
+    }
+
+    /// The room `row` of `node` asks for inside the node's padding, as [`width`] measures it.
+    pub(super) fn of(
+        &mut self,
+        ui: &mut Ui<'_>,
+        (node, row): (&Node, &Row),
+        lengths: Lengths,
+        style: &Style,
+    ) -> Width {
+        let (
+            KindRef::Static(kind),
+            &Row::Input {
+                input,
+                field: Some(field),
+                ..
+            },
+        ) = (node.kind(), row)
+        else {
+            return width(ui, node, row, lengths, style);
+        };
+        let known = (self.known.iter())
+            .find(|&&(of, at, shown, _)| of.id == kind.id && at == input && shown == field);
+        if let Some(&(.., width)) = known {
+            return width;
+        }
+        let measured = width(ui, node, row, lengths, style);
+        self.known.push((kind, input, field, measured));
+        measured
     }
 }
 
@@ -359,6 +398,55 @@ mod tests {
         assert!(is_used(0, field, None));
         // Without a field (geometry), passing through an output something reads.
         assert!(is_used(0, None, Some(0)));
+    }
+
+    #[test]
+    fn rows_measured_once_per_kind_are_as_wide_as_measured_each_time_in_every_language() {
+        use koebi_doc::{GroupSocket, Interface, UnitSystem, kinds};
+        use koebi_render::Scene;
+        use koebi_ui::{Input, Styles, UiState};
+
+        let design =
+            koebi_design::DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
+        let (styles, style) = (Styles::resolve(&design), Style::resolve(&design));
+        let mut state = UiState::new();
+        state.set_fonts(koebi_text::Fonts::with_embedded());
+        let (input, mut scene) = (Input::new(), Scene::new());
+        // Every kind twice, inputs of one place sharing fields under other names among them, and
+        // a group's node, whose sockets are named by the group.
+        let mut graph = Graph::new();
+        for &kind in kinds::ALL {
+            graph.add_kind(kind);
+            graph.add_kind(kind);
+        }
+        let interface = Interface {
+            inputs: vec![GroupSocket {
+                name: "Size".into(),
+                ty: SocketType::Float,
+                quantity: Quantity::Length,
+            }],
+            outputs: Vec::new(),
+        };
+        let group = graph.add_group("Badge", interface);
+        graph.use_group(group).expect("a use");
+        let lengths = Lengths::system(UnitSystem::Metric);
+        let mut rows = Vec::new();
+        for language in koebi_i18n::languages() {
+            koebi_i18n::with_language(language, || {
+                let mut ui = Ui::new(&mut scene, &styles, &input, &mut state);
+                let mut widths = Widths::default();
+                for node in graph.nodes() {
+                    rows.clear();
+                    rows_of(&graph, node, true, &mut rows);
+                    for row in &rows {
+                        let once = widths.of(&mut ui, (node, row), lengths, &style);
+                        let each = width(&mut ui, node, row, lengths, &style);
+                        assert_eq!(once, each, "{} {row:?} in {}", node.name, language.code());
+                    }
+                }
+                assert!(widths.known.len() > 10, "few rows measured once");
+            });
+        }
     }
 
     #[test]
