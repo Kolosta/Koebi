@@ -95,9 +95,13 @@ Each edit returns its inverse, as every edit does (ADR 0028):
 - **`RemoveGroup(id)`** removes a group no node uses, in any graph. Its inverse puts it back,
   graph and ids included.
 - **`RenameGroup { id, name }`** renames a group.
-- **`SetInterface { id, interface, inputs, outputs }`** sets a group's interface:
-  - The mappings give each old socket's new index, or none for a socket removed. Links on a
-    removed socket must be removed first.
+- **`SetInterface(InterfaceChange { group, interface, inputs, outputs })`** sets a group's
+  interface:
+  - The mappings give each old socket's new index, or none for a socket removed. A socket kept
+    keeps its type: changing a type is removing a socket and adding another.
+  - A socket removed holds no link, and an input removed holds no value but its type's zero,
+    on every use and inside: the edit's inverse could not give them back. Operations unlink
+    and reset them first, as steps of their own.
   - The edit renumbers the links on the interface: on the Group Input and Group Output nodes
     inside, and on every use in every graph. It also moves the uses' own input values.
   - Its inverse sets the old interface with the inverse mappings.
@@ -111,6 +115,9 @@ Each edit returns its inverse, as every edit does (ADR 0028):
 - **The top graph's clock advances** with every group edit, so that evaluators, programs and
   the document's dirty state see it. Uses keep their revision: the evaluator finds which uses a
   change reaches.
+- **The document** adds a group (`Document::add_group`), a use of one at the top
+  (`Document::use_group`), and nodes and links inside one (`Document::add_node_in`,
+  `Document::link_in`), each as edits, as it adds nodes and links at the top.
 
 ### Operations
 

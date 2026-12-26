@@ -12,9 +12,13 @@ use std::sync::{Arc, OnceLock};
 use koebi_geom::{Affine, Path, Point};
 
 use crate::kind::{In, Kind, NodeKind, Out};
+
+mod groups;
+
 use crate::value::{
     BlendMode, Conversion, Quantity, Socket, SocketType, SocketValue, Stored, Value,
 };
+pub use groups::InterfaceChange;
 
 /// A node's id: 64 bits, never reused within a document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -605,16 +609,6 @@ impl Graph {
         self.insert_node(node)
     }
 
-    /// Puts back the node group `id`, as a file holds it. False when the id is taken.
-    pub(crate) fn restore_group(&mut self, id: GroupId, group: NodeGroup) -> bool {
-        if self.groups.contains_key(&id) {
-            return false;
-        }
-        self.next = self.next.max(id.0);
-        self.groups.insert(id, group);
-        true
-    }
-
     /// The next id given, at least `next`: ids a file saw used are never given again.
     pub(crate) fn reserve(&mut self, next: u64) {
         self.next = self.next.max(next);
@@ -623,11 +617,6 @@ impl Graph {
     /// The last id given, for nodes, links, groups and collections alike.
     pub(crate) const fn last_id(&self) -> u64 {
         self.next
-    }
-
-    /// The node groups, by id.
-    pub fn groups(&self) -> impl Iterator<Item = (GroupId, &NodeGroup)> {
-        self.groups.iter().map(|(id, group)| (*id, group))
     }
 
     /// A node of `kind` with id `id`, its inputs at their initial values.
@@ -1103,51 +1092,6 @@ impl Graph {
             Settings::Merge(entries) => entries.get(&id).copied(),
             _ => None,
         }
-    }
-
-    /// Adds a node group named `name` with `interface`: a graph holding its Group input and
-    /// Group output nodes.
-    pub fn add_group(&mut self, name: impl Into<String>, interface: Interface) -> GroupId {
-        let id = GroupId(self.fresh());
-        let interface = Arc::new(interface);
-        let mut graph = Self::new();
-        graph.add(KindRef::GroupInput(interface.clone()), "Group input");
-        graph.add(KindRef::GroupOutput(interface.clone()), "Group output");
-        self.groups.insert(
-            id,
-            NodeGroup {
-                name: name.into(),
-                interface,
-                graph,
-            },
-        );
-        id
-    }
-
-    /// The node group `id`.
-    pub fn group(&self, id: GroupId) -> Option<&NodeGroup> {
-        self.groups.get(&id)
-    }
-
-    /// The node group `id`, to edit its nodes. The clock advances: what evaluates the group's
-    /// uses sees that it may have changed (ADR 0036).
-    pub fn group_mut(&mut self, id: GroupId) -> Option<&mut NodeGroup> {
-        let group = self.groups.get_mut(&id)?;
-        self.clock += 1;
-        Some(group)
-    }
-
-    /// Adds a node using the node group `id`.
-    pub fn use_group(&mut self, id: GroupId) -> Option<NodeId> {
-        let group = self.groups.get(&id)?;
-        let (name, interface) = (group.name.clone(), group.interface.clone());
-        Some(self.add(
-            KindRef::Group {
-                group: id,
-                interface,
-            },
-            name,
-        ))
     }
 }
 

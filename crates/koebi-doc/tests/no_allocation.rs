@@ -3,9 +3,12 @@
 //! ADR 0026 counts it).
 
 use koebi_doc::eval::Evaluator;
-use koebi_doc::kinds::{path_object, transform, vector};
+use koebi_doc::kinds::{color, fill, path_object, transform, vector};
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::{Document, Edit, SocketRef, Value, transforms};
+use koebi_doc::{
+    Document, Edit, GroupSocket, Interface, KindRef, Quantity, SocketRef, SocketType, Value,
+    transforms,
+};
 use koebi_geom::{Affine, Vector};
 
 #[global_allocator]
@@ -204,7 +207,7 @@ fn reading_the_paints_at_a_place_again_allocates_nothing() {
         family: ops::PaintFamily::Fills,
         rank: 0,
     };
-    let color = koebi_doc::kinds::fill::COLOR.index();
+    let color = fill::COLOR.index();
     // As an editor keeps them: a list found once, then read field by field.
     let mut found = Vec::with_capacity(objects.len());
     let read = |found: &mut Vec<_>| {
@@ -217,4 +220,82 @@ fn reading_the_paints_at_a_place_again_allocates_nothing() {
         koebi_testkit::allocations(|| (0..100).filter(|_| read(&mut found) == Some(true)).count());
     assert_eq!(mixed, 0);
     assert_eq!(count, 0, "reading again allocated {count} times");
+}
+
+/// Uses of node groups evaluate in scopes of their own (ADR 0036): asked for again with nothing
+/// changed, programs and previews reach none of them and allocate nothing.
+#[test]
+fn programs_and_previews_with_group_uses_asked_for_again_allocate_nothing() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    // A fill of the color entering it, made inside a group.
+    let socket = |name: &str, ty| GroupSocket {
+        name: name.into(),
+        ty,
+        quantity: Quantity::Scalar,
+    };
+    let interface = Interface {
+        inputs: vec![socket("Color", SocketType::Color)],
+        outputs: vec![socket("Paint", SocketType::Paint)],
+    };
+    let group = doc.add_group("Tint", interface).expect("a group");
+    let inside = &doc.graph().group(group).expect("the group").graph;
+    let end = |is_input: bool| {
+        inside
+            .nodes()
+            .find(|node| match node.kind() {
+                KindRef::GroupInput(_) => is_input,
+                KindRef::GroupOutput(_) => !is_input,
+                _ => false,
+            })
+            .map(koebi_doc::Node::id)
+            .expect("an end")
+    };
+    let (input, output) = (end(true), end(false));
+    let inner = doc
+        .add_node_in(group, KindRef::Static(fill::KIND))
+        .expect("a fill");
+    doc.link_in(
+        group,
+        SocketRef::new(input, 0),
+        SocketRef::new(inner, fill::COLOR.index()),
+    )
+    .expect("a link");
+    doc.link_in(
+        group,
+        SocketRef::new(inner, fill::PAINT.index()),
+        SocketRef::new(output, 0),
+    )
+    .expect("a link");
+    let mut objects = Vec::new();
+    for i in 0..10 {
+        let size = Vector::new(1.0 + f64::from(i), 2.0);
+        let object = ops::add_shape(&mut doc, page.stack, Shape::Rectangle(size)).expect("a shape");
+        let paints = SocketRef::new(object, path_object::PAINTS.index());
+        let paint = doc.graph().links_into(paints)[0];
+        let paint = doc.graph().link_of(paint).expect("a link").from.node;
+        doc.apply(Edit::RemoveNode(paint)).expect("removed");
+        let source = doc.add_node(color::KIND).expect("a color");
+        let user = doc.use_group(group).expect("a use");
+        doc.link(SocketRef::new(source, 0), SocketRef::new(user, 0))
+            .expect("a link");
+        doc.link(SocketRef::new(user, 0), paints).expect("a link");
+        objects.push(object);
+    }
+    let mut evaluator = Evaluator::new();
+    let revision = evaluator.programs(&doc)[0].revision();
+    let previews: Vec<_> = (objects.iter())
+        .map(|&object| evaluator.preview(&doc, object).map(|p| p.revision()))
+        .collect();
+    assert!(previews.iter().all(Option::is_some));
+    let (count, same) = koebi_testkit::allocations(|| {
+        (0..100).all(|_| {
+            evaluator.programs(&doc)[0].revision() == revision
+                && objects.iter().zip(&previews).all(|(&object, preview)| {
+                    evaluator.preview(&doc, object).map(|p| p.revision()) == *preview
+                })
+        })
+    });
+    assert!(same);
+    assert_eq!(count, 0, "asking again allocated {count} times");
 }

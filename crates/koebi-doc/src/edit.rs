@@ -7,7 +7,10 @@
 use koebi_geom::Point;
 
 use crate::collection::{Collection, CollectionId, Collections};
-use crate::graph::{Graph, Link, LinkId, MergeEntry, Node, NodeId, Settings};
+use crate::graph::{
+    Graph, GroupId, InterfaceChange, KindRef, Link, LinkId, MergeEntry, Node, NodeGroup, NodeId,
+    Settings,
+};
 use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
 use crate::swatch::{Swatch, SwatchId, Swatches};
@@ -106,6 +109,34 @@ pub enum Edit {
     RemoveSwatch(SwatchId),
     /// Sets a swatch's name and color.
     SetSwatch(Box<Swatch>),
+    /// Adds a node group under its own id, with its graph (ADR 0036).
+    AddGroup {
+        /// Its id.
+        id: GroupId,
+        /// The group.
+        group: Box<NodeGroup>,
+    },
+    /// Removes a node group no node uses, in any graph.
+    RemoveGroup(GroupId),
+    /// Renames a node group.
+    RenameGroup {
+        /// The group.
+        id: GroupId,
+        /// Its new name.
+        name: String,
+    },
+    /// Sets a node group's interface, the links and values on it renumbered inside the group
+    /// and on every use ([`InterfaceChange`]).
+    SetInterface(Box<InterfaceChange>),
+    /// Applies a node or link edit inside a node group's graph: one that adds, removes or
+    /// restores a node, links or unlinks, sets an input or settings, renames, moves, mutes or
+    /// shows unused sockets, or another `InGroup` for a group that graph defines.
+    InGroup {
+        /// The group.
+        id: GroupId,
+        /// The edit, with the ids of the group's graph.
+        edit: Box<Edit>,
+    },
     /// Replaces the selection: a step that does not change the document.
     Select(Box<Selection>),
     /// Changes the mode: a step that does not change the document.
@@ -156,6 +187,11 @@ impl Edit {
             | Self::AddSwatch { .. }
             | Self::RemoveSwatch(_)
             | Self::SetSwatch(_)
+            | Self::AddGroup { .. }
+            | Self::RemoveGroup(_)
+            | Self::RenameGroup { .. }
+            | Self::SetInterface(_)
+            | Self::InGroup { .. }
             | Self::Select(_)
             | Self::SetMode(_) => false,
         }
@@ -196,6 +232,20 @@ pub enum EditError {
     NotMutable(NodeId),
     /// No such swatch, or its id is taken.
     Swatch(SwatchId),
+    /// No such node group, or its id is taken, or its graph holds a node no group may hold.
+    Group(GroupId),
+    /// The node group is used by a node.
+    GroupInUse(GroupId),
+    /// The interface change does not fit the group: see [`Edit::SetInterface`].
+    Interface(GroupId),
+    /// The edit changes the document, not a graph: it cannot apply inside a node group.
+    NotInGroup,
+    /// The node cannot lie where it would: a group's input or output outside its group, a
+    /// node no group may hold inside one ([`KindRef::can_lie_in_group`]), or a use of a group
+    /// inside that group, directly or through another.
+    Misplaced(NodeId),
+    /// The node is a group's input or output, which stays as long as its group.
+    GroupEnd(NodeId),
 }
 
 /// What edits change: a document's content and its focus.
@@ -260,6 +310,131 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
             focus.revision += 1;
             Ok(Edit::SetMode(old))
         }
+        Edit::AddCollection(collection) => {
+            let id = collection.id;
+            if collections.get(id).is_some() {
+                return Err(EditError::Collection(id));
+            }
+            check_parent(collections, &collection)?;
+            collections.insert(*collection);
+            Ok(Edit::RemoveCollection(id))
+        }
+        Edit::RemoveCollection(id) => {
+            if collections.children(Some(id)).next().is_some() {
+                return Err(EditError::CollectionTree(id));
+            }
+            let removed = collections.remove(id).ok_or(EditError::Collection(id))?;
+            Ok(Edit::AddCollection(Box::new(removed)))
+        }
+        Edit::SetCollection(collection) => {
+            let id = collection.id;
+            if collections.get(id).is_none() {
+                return Err(EditError::Collection(id));
+            }
+            check_parent(collections, &collection)?;
+            let slot = collections.get_mut(id).ok_or(EditError::Collection(id))?;
+            let old = core::mem::replace(slot, *collection);
+            Ok(Edit::SetCollection(Box::new(old)))
+        }
+        Edit::AddGroup { id, group } => {
+            let holds = group.graph.nodes().all(|node| {
+                node.kind().can_lie_in_group()
+                    || matches!(
+                        node.kind(),
+                        KindRef::GroupInput(_) | KindRef::GroupOutput(_)
+                    )
+            });
+            if !holds || !graph.restore_group(id, *group) {
+                return Err(EditError::Group(id));
+            }
+            Ok(Edit::RemoveGroup(id))
+        }
+        Edit::RemoveGroup(id) => {
+            if graph.is_used(id) {
+                return Err(EditError::GroupInUse(id));
+            }
+            let group = graph.remove_group(id).ok_or(EditError::Group(id))?;
+            Ok(Edit::AddGroup {
+                id,
+                group: Box::new(group),
+            })
+        }
+        Edit::RenameGroup { id, name } => {
+            let old = graph.rename_group(id, name).ok_or(EditError::Group(id))?;
+            Ok(Edit::RenameGroup { id, name: old })
+        }
+        Edit::SetInterface(change) => {
+            let id = change.group;
+            let back = graph
+                .set_interface(*change)
+                .ok_or(EditError::Interface(id))?;
+            Ok(Edit::SetInterface(Box::new(back)))
+        }
+        Edit::InGroup { id, edit } => {
+            // A use added inside the groups the edit goes through would be a cycle.
+            let mut path = vec![id];
+            let mut innermost = edit.as_ref();
+            while let Edit::InGroup { id, edit } = innermost {
+                path.push(*id);
+                innermost = edit;
+            }
+            if let Some(node) = added(innermost)
+                && let KindRef::Group { group: used, .. } = node.kind()
+                && path
+                    .iter()
+                    .any(|&inside| graph.group_reaches(*used, inside))
+            {
+                return Err(EditError::Misplaced(node.id()));
+            }
+            in_group(graph, id, *edit)
+        }
+        graph_edit => apply_to_graph(graph, graph_edit, false),
+    }
+}
+
+/// The node `edit` adds or puts back, if it does.
+fn added(edit: &Edit) -> Option<&Node> {
+    match edit {
+        Edit::AddNode(node) | Edit::RestoreNode { node, .. } => Some(node),
+        _ => None,
+    }
+}
+
+/// Applies `edit` inside group `id` of `graph`, and returns its inverse.
+fn in_group(graph: &mut Graph, id: GroupId, edit: Edit) -> Result<Edit, EditError> {
+    if graph.group(id).is_none() {
+        return Err(EditError::Group(id));
+    }
+    let group = graph.group_mut(id).ok_or(EditError::Group(id))?;
+    let inverse = match edit {
+        Edit::InGroup { id: inner, edit } => in_group(&mut group.graph, inner, *edit)?,
+        edit => apply_to_graph(&mut group.graph, edit, true)?,
+    };
+    Ok(Edit::InGroup {
+        id,
+        edit: Box::new(inverse),
+    })
+}
+
+/// Applies the node or link edit `edit` to `graph`, a group's when `is_inside`, and returns its
+/// inverse.
+fn apply_to_graph(graph: &mut Graph, edit: Edit, is_inside: bool) -> Result<Edit, EditError> {
+    if let Some(node) = added(&edit) {
+        let is_end = matches!(
+            node.kind(),
+            KindRef::GroupInput(_) | KindRef::GroupOutput(_)
+        );
+        if is_end || (is_inside && !node.kind().can_lie_in_group()) {
+            return Err(EditError::Misplaced(node.id()));
+        }
+    }
+    if let Edit::RemoveNode(id) = edit
+        && let Some(KindRef::GroupInput(_) | KindRef::GroupOutput(_)) =
+            graph.node(id).map(Node::kind)
+    {
+        return Err(EditError::GroupEnd(id));
+    }
+    match edit {
         Edit::AddNode(node) => {
             let id = node.id();
             if graph.insert_node(*node) {
@@ -368,32 +543,7 @@ pub(crate) fn apply(parts: Parts<'_>, edit: Edit) -> Result<Edit, EditError> {
                 is_shown: was,
             })
         }
-        Edit::AddCollection(collection) => {
-            let id = collection.id;
-            if collections.get(id).is_some() {
-                return Err(EditError::Collection(id));
-            }
-            check_parent(collections, &collection)?;
-            collections.insert(*collection);
-            Ok(Edit::RemoveCollection(id))
-        }
-        Edit::RemoveCollection(id) => {
-            if collections.children(Some(id)).next().is_some() {
-                return Err(EditError::CollectionTree(id));
-            }
-            let removed = collections.remove(id).ok_or(EditError::Collection(id))?;
-            Ok(Edit::AddCollection(Box::new(removed)))
-        }
-        Edit::SetCollection(collection) => {
-            let id = collection.id;
-            if collections.get(id).is_none() {
-                return Err(EditError::Collection(id));
-            }
-            check_parent(collections, &collection)?;
-            let slot = collections.get_mut(id).ok_or(EditError::Collection(id))?;
-            let old = core::mem::replace(slot, *collection);
-            Ok(Edit::SetCollection(Box::new(old)))
-        }
+        _ => Err(EditError::NotInGroup),
     }
 }
 

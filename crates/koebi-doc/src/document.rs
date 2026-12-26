@@ -11,10 +11,11 @@
 //! are reverted, and the transaction goes on.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use crate::collection::{CollectionId, Collections};
 use crate::edit::{self, Edit, EditError, PlacedLink};
-use crate::graph::{Graph, KindRef, Link, LinkId, NodeId, SocketRef};
+use crate::graph::{Graph, GroupId, Interface, KindRef, Link, LinkId, NodeId, SocketRef};
 use crate::kind::NodeKind;
 use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
@@ -204,6 +205,105 @@ impl Document {
         let node = self.graph.new_node(KindRef::Static(kind), kind.name);
         let id = node.id();
         self.apply(Edit::AddNode(Box::new(node)))?;
+        Ok(id)
+    }
+
+    /// Adds a node group named `name` with `interface`, as an edit: a graph holding its Group
+    /// Input and Group Output nodes (ADR 0036). Returns its id.
+    ///
+    /// # Errors
+    ///
+    /// When the edit does not apply (it always does on a well-formed document).
+    pub fn add_group(&mut self, name: &str, interface: Interface) -> Result<GroupId, EditError> {
+        let (id, group) = self.graph.new_group(name, interface);
+        self.apply(Edit::AddGroup {
+            id,
+            group: Box::new(group),
+        })?;
+        Ok(id)
+    }
+
+    /// Adds a use of node group `group` to the document's graph, as an edit; returns its id.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such group.
+    pub fn use_group(&mut self, group: GroupId) -> Result<NodeId, EditError> {
+        let used = self.graph.group(group).ok_or(EditError::Group(group))?;
+        let (name, interface) = (used.name.clone(), Arc::clone(&used.interface));
+        let node = self
+            .graph
+            .new_node(KindRef::Group { group, interface }, name);
+        let id = node.id();
+        self.apply(Edit::AddNode(Box::new(node)))?;
+        Ok(id)
+    }
+
+    /// Adds a node of `kind` inside node group `group`, as an edit; returns its id, one of the
+    /// group's graph.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such group, or the node cannot lie in it ([`EditError::Misplaced`]).
+    pub fn add_node_in(&mut self, group: GroupId, kind: KindRef) -> Result<NodeId, EditError> {
+        let name = match &kind {
+            KindRef::Static(kind) => kind.name.to_owned(),
+            KindRef::Group { group: used, .. } => {
+                (self.graph.group(*used)).map_or_else(String::new, |used| used.name.clone())
+            }
+            _ => String::new(),
+        };
+        let inner = self.graph.group_mut(group).ok_or(EditError::Group(group))?;
+        let node = inner.graph.new_node(kind, name);
+        let id = node.id();
+        self.apply(Edit::InGroup {
+            id: group,
+            edit: Box::new(Edit::AddNode(Box::new(node))),
+        })?;
+        Ok(id)
+    }
+
+    /// Links output `from` to input `to` inside node group `group`, as edits, as
+    /// [`Self::link`] does at the top. Returns the new link, one of the group's graph.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such group, or a node or socket does not exist.
+    pub fn link_in(
+        &mut self,
+        group: GroupId,
+        from: SocketRef,
+        to: SocketRef,
+    ) -> Result<LinkId, EditError> {
+        let inner = &mut self
+            .graph
+            .group_mut(group)
+            .ok_or(EditError::Group(group))?
+            .graph;
+        let multi = inner
+            .node(to.node)
+            .ok_or(EditError::NoNode(to.node))?
+            .kind()
+            .input(to.index)
+            .map(|(_, multi)| multi);
+        let replaced = if multi == Some(false) {
+            inner.links_into(to).to_vec()
+        } else {
+            Vec::new()
+        };
+        let id = inner.new_link_id();
+        let inside = |edit: Edit| Edit::InGroup {
+            id: group,
+            edit: Box::new(edit),
+        };
+        for old in replaced {
+            self.apply(inside(Edit::Unlink(old)))?;
+        }
+        self.apply(inside(Edit::Link(PlacedLink {
+            link: Link { id, from, to },
+            position: usize::MAX,
+            entry: None,
+        })))?;
         Ok(id)
     }
 
