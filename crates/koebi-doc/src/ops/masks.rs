@@ -14,6 +14,7 @@
 
 use std::collections::BTreeSet;
 
+use super::copies::incoming;
 use super::stacks::stack_in;
 use super::{
     Document, Edit, Graph, LinkId, LinkStatus, MergeEntry, NodeId, OpError, SocketRef, StackPlace,
@@ -64,6 +65,31 @@ pub fn held(doc: &Document, object: NodeId) -> Option<Held> {
                 transforms::masked(graph, to).map(Held::Mask)
             }
         })
+}
+
+/// The objects `object` holds, the inverse of [`held`]: a group's members, the objects it clips,
+/// its masks. Empty for a node that is no object.
+///
+/// They are found two links up its own inputs, through the stack or the coverage that brings
+/// them, never among every object: what it costs follows its links, not the graph's size. They
+/// come in id order.
+#[must_use]
+pub fn holds(doc: &Document, object: NodeId) -> Vec<NodeId> {
+    let graph = doc.graph();
+    let mut held = two_up(graph, object);
+    held.retain(|&candidate| transforms::holder(graph, candidate) == Some(object));
+    held
+}
+
+/// The nodes two links up `object`'s inputs, in id order: among them, whatever it holds or
+/// comes to hold as links go ([`holds`]), since what holds an object is its layer's first link
+/// to a stack or a coverage entering one of the holder's inputs.
+pub(super) fn two_up(graph: &Graph, object: NodeId) -> Vec<NodeId> {
+    let sources = |node: NodeId| incoming(graph, node).map(|link| link.from.node);
+    let mut found: Vec<NodeId> = sources(object).flat_map(sources).collect();
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// What `object` clips: its clip stack. `None` for an object that clips nothing, or a group

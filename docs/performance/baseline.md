@@ -2,36 +2,38 @@
 
 Taken with `cargo xtask bench` on 2026-12-26 (windows x86_64), CPU Intel64 Family 6 Model 165 Stepping 2, GenuineIntel, GPU NVIDIA GeForce RTX 3060 Laptop GPU (Discrete, Vulkan 1.4.329, driver NVIDIA 596.08).
 
-Wall times, in microseconds, of release builds. Compare them on one machine only. *CPU scene* builds the scene of a screen, as each frame does (warm, 200 frames). *Text layout* lays a sample paragraph out at 600 px. *Offscreen frame* records the frame, waits for the GPU and reads the image back (40 frames, after the two that store glyphs and icons). See issue #30. *Join* and *Delete* run Object mode's operations over 1 000 selected paths of 10 000, each on a document of its own (5 runs); see issue #336. The *Node Graph* rows build that editor over 200 nodes in 1280 by 720: still, laid out anew (another document each frame), up close where fields show, and every node moving with G; see issue #405.
+Wall times, in microseconds, of release builds. Compare them on one machine only. *CPU scene* builds the scene of a screen, as each frame does (warm, 200 frames). *Text layout* lays a sample paragraph out at 600 px. *Offscreen frame* records the frame, waits for the GPU and reads the image back (40 frames, after the two that store glyphs and icons). See issue #30. *Join*, *Delete* and *Apply All Transforms* run Object mode's operations over 1 000 selected paths of 10 000, each on a document of its own (5 runs), then *Delete* over 999 children of one path; see issues #336 and #422. The *Node Graph* rows build that editor over 200 nodes in 1280 by 720: still, laid out anew (another document each frame), up close where fields show, and every node moving with G; see issue #405.
 
 | Screen | Measure | Median (µs) | p95 (µs) | Max (µs) | Scene |
 | --- | --- | ---: | ---: | ---: | --- |
-| Settings › Theme | CPU scene | 677 | 1183 | 2391 | 253 rects, 1013 glyphs, 9 icons, 40 draws |
-| Settings › Customisation | CPU scene | 132 | 217 | 606 | 16 rects, 204 glyphs, 14 icons, 18 draws |
-| Settings › Keymaps | CPU scene | 212 | 294 | 432 | 57 rects, 397 glyphs, 34 icons, 18 draws |
-| Settings › Inputs | CPU scene | 176 | 300 | 847 | 78 rects, 467 glyphs, 33 icons, 18 draws |
-| Settings › Icons | CPU scene | 127 | 143 | 330 | 11 rects, 161 glyphs, 118 icons, 18 draws |
-| Settings › Language | CPU scene | 94 | 157 | 555 | 14 rects, 281 glyphs, 9 icons, 24 draws |
-| Gallery | CPU scene | 483 | 785 | 1160 | 272 rects, 1042 glyphs, 24 icons, 26 draws |
-| Gallery, a token dragged | CPU scene | 778 | 1087 | 1254 |  |
-| Gallery, the accent dragged | CPU scene | 1215 | 1486 | 1980 |  |
-| Gallery, the background dragged | CPU scene | 7318 | 9810 | 11347 |  |
-| 10 000 paths, 1 000 selected | Join | 4449698 | 5271724 | 5271724 |  |
-| 10 000 paths, 1 000 selected | Delete | 5085010 | 5407491 | 5407491 |  |
-| Node Graph, 200 nodes | CPU scene | 158 | 190 | 327 | 201 rects, 0 glyphs, 0 icons, 4 draws |
-| Node Graph, 200 nodes laid out anew | CPU scene | 518 | 886 | 1043 | 201 rects, 0 glyphs, 0 icons, 4 draws |
-| Node Graph, 200 nodes up close | CPU scene | 506 | 986 | 6431 | 191 rects, 913 glyphs, 8 icons, 35 draws |
-| Node Graph, 200 nodes moved | CPU scene | 695 | 1006 | 1499 | 190 rects, 921 glyphs, 17 icons, 36 draws |
-| Paragraph (Latin) | text layout | 42 | 54 | 333 |  |
-| Paragraph (Japanese) | text layout | 10 | 10 | 213 |  |
-| Settings › Theme | offscreen frame | 3281 | 3981 | 6211 |  |
-| Settings › Customisation | offscreen frame | 2333 | 2913 | 3217 |  |
-| Settings › Keymaps | offscreen frame | 2390 | 2758 | 3071 |  |
-| Settings › Inputs | offscreen frame | 2485 | 3248 | 3459 |  |
-| Settings › Icons | offscreen frame | 2510 | 3012 | 3442 |  |
-| Settings › Language | offscreen frame | 2321 | 2766 | 3215 |  |
-| Gallery | offscreen frame | 4230 | 5371 | 11465 |  |
-| Node Graph, 200 nodes | offscreen frame | 3078 | 3656 | 4324 |  |
+| Settings › Theme | CPU scene | 642 | 1117 | 1503 | 253 rects, 1013 glyphs, 9 icons, 40 draws |
+| Settings › Customisation | CPU scene | 120 | 143 | 177 | 16 rects, 204 glyphs, 14 icons, 18 draws |
+| Settings › Keymaps | CPU scene | 300 | 507 | 1239 | 57 rects, 397 glyphs, 34 icons, 18 draws |
+| Settings › Inputs | CPU scene | 258 | 331 | 577 | 78 rects, 467 glyphs, 33 icons, 18 draws |
+| Settings › Icons | CPU scene | 125 | 194 | 364 | 11 rects, 161 glyphs, 118 icons, 18 draws |
+| Settings › Language | CPU scene | 88 | 149 | 272 | 14 rects, 281 glyphs, 9 icons, 24 draws |
+| Gallery | CPU scene | 452 | 742 | 954 | 272 rects, 1042 glyphs, 24 icons, 26 draws |
+| Gallery, a token dragged | CPU scene | 860 | 1265 | 1484 |  |
+| Gallery, the accent dragged | CPU scene | 1353 | 1961 | 3095 |  |
+| Gallery, the background dragged | CPU scene | 7275 | 8924 | 12243 |  |
+| 10 000 paths, 1 000 selected | Join | 69630 | 74144 | 74144 |  |
+| 10 000 paths, 1 000 selected | Delete | 26423 | 32394 | 32394 |  |
+| 10 000 paths, 1 000 selected | Apply All Transforms | 29344 | 32919 | 32919 |  |
+| 10 000 children of one path, 999 selected | Delete | 32162 | 35547 | 35547 |  |
+| Node Graph, 200 nodes | CPU scene | 144 | 240 | 297 | 201 rects, 0 glyphs, 0 icons, 4 draws |
+| Node Graph, 200 nodes laid out anew | CPU scene | 483 | 617 | 1066 | 201 rects, 0 glyphs, 0 icons, 4 draws |
+| Node Graph, 200 nodes up close | CPU scene | 273 | 334 | 528 | 191 rects, 913 glyphs, 8 icons, 35 draws |
+| Node Graph, 200 nodes moved | CPU scene | 507 | 650 | 1429 | 190 rects, 921 glyphs, 17 icons, 36 draws |
+| Paragraph (Latin) | text layout | 23 | 25 | 54 |  |
+| Paragraph (Japanese) | text layout | 9 | 9 | 198 |  |
+| Settings › Theme | offscreen frame | 2791 | 3276 | 4210 |  |
+| Settings › Customisation | offscreen frame | 2421 | 2730 | 3369 |  |
+| Settings › Keymaps | offscreen frame | 2457 | 2770 | 2980 |  |
+| Settings › Inputs | offscreen frame | 2620 | 3053 | 3335 |  |
+| Settings › Icons | offscreen frame | 2526 | 3098 | 4297 |  |
+| Settings › Language | offscreen frame | 2453 | 2839 | 2968 |  |
+| Gallery | offscreen frame | 4825 | 5598 | 5941 |  |
+| Node Graph, 200 nodes | offscreen frame | 3089 | 3561 | 4786 |  |
 
 ## Geometry
 
@@ -39,13 +41,13 @@ Stroke outlines in `koebi-geom`, within 1/16 of a unit, one stroker kept from st
 
 | Geometry | Measure | Median (µs) | p95 (µs) | Max (µs) | Output |
 | --- | --- | ---: | ---: | ---: | --- |
-| 10 000 smooth strokes | outline, centered, round | 199770 | 227556 | 239205 | 300988 segments |
-| 10 000 smooth strokes | outline, centered, miter | 199501 | 210138 | 232607 | 280988 segments |
-| 10 000 smooth strokes | outline, right, miter | 122972 | 135246 | 152839 | 243083 segments |
-| 10 000 scribbles | outline, centered, round | 451732 | 476820 | 479866 | 1998452 segments |
-| 10 000 closed shapes | outline, inside, miter | 1271593 | 1323830 | 1354667 | 135809 segments |
-| One long dashed curve | outline, round caps | 146942 | 162425 | 184615 | 177473 long, 17748 dashes, 108884 segments |
-| A drawing by hand, 2000 points | fit within 0.5 | 3242 | 4393 | 4951 | 28 anchors |
+| 10 000 smooth strokes | outline, centered, round | 196907 | 201610 | 228494 | 300988 segments |
+| 10 000 smooth strokes | outline, centered, miter | 188498 | 207824 | 209142 | 280988 segments |
+| 10 000 smooth strokes | outline, right, miter | 114317 | 128564 | 134040 | 243083 segments |
+| 10 000 scribbles | outline, centered, round | 450372 | 477969 | 490694 | 1998452 segments |
+| 10 000 closed shapes | outline, inside, miter | 1343229 | 1362330 | 1365398 | 135809 segments |
+| One long dashed curve | outline, round caps | 153806 | 170191 | 171278 | 177473 long, 17748 dashes, 108884 segments |
+| A drawing by hand, 2000 points | fit within 0.5 | 3201 | 4675 | 5098 | 28 anchors |
 
 ## Document
 
@@ -53,11 +55,11 @@ Evaluation of `koebi-doc` into per-page programs (11 runs after a warm-up), on a
 
 | Document | Measure | Median (µs) | p95 (µs) | Max (µs) | Output |
 | --- | --- | ---: | ---: | ---: | --- |
-| 10 000 objects | evaluate from nothing | 138363 | 145570 | 158240 | 10001 steps |
+| 10 000 objects | evaluate from nothing | 125532 | 132468 | 137737 | 10001 steps |
 | 10 000 objects | evaluate again, nothing changed | 0 | 0 | 0 |  |
-| 10 000 objects | one fill recolored, evaluated again | 5117 | 6233 | 7891 | 4 outputs computed |
-| 10 000 objects | one object moved, evaluated again | 5153 | 5983 | 6341 | 3 outputs computed |
-| 10 000 objects | every world transform, in chains of ten parents | 39559 | 48080 | 48707 | 2835 the farthest |
+| 10 000 objects | one fill recolored, evaluated again | 3416 | 4340 | 4459 | 4 outputs computed |
+| 10 000 objects | one object moved, evaluated again | 3303 | 3718 | 4159 | 3 outputs computed |
+| 10 000 objects | every world transform, in chains of ten parents | 34109 | 34794 | 38997 | 2835 the farthest |
 
 ## Canvas
 
@@ -65,19 +67,19 @@ Views of `koebi-canvas` (11 runs after a warm-up), full HD, on the document abov
 
 | Canvas | Measure | Median (µs) | p95 (µs) | Max (µs) | Output |
 | --- | --- | ---: | ---: | ---: | --- |
-| 10 000 paths | first render, every cell prepared | 45448 | 48237 | 51054 | 10233 cells |
+| 10 000 paths | first render, every cell prepared | 51650 | 59870 | 60712 | 10233 cells |
 | 10 000 paths | still view, nothing recorded (CPU) | 0 | 0 | 0 |  |
-| 10 000 paths | pan by 7 px, cells kept | 3183 | 3991 | 4586 | 0 outlines prepared |
-| 10 000 paths | zoom sweep, 49 steps over 3 octaves and back | 2568 | 11529 | 64110 | 18481 outlines prepared |
-| 10 000 paths | one object moved: evaluated and drawn | 7905 | 8160 | 8175 | 12 outlines prepared |
-| 10 000 paths | one fill recolored: evaluated and drawn | 8980 | 9811 | 12234 | 0 outlines prepared |
-| 10 000 paths | pick under the pointer, 2 px of tolerance (CPU) | 0 | 1 | 11 | 489 hits in 1 000 |
-| 500 blended groups | first render, targets made | 27844 | 30413 | 31594 | 1 000 groups, 500 blended in a mode |
-| 500 blended groups | pan by 7 px, targets pooled | 15171 | 15600 | 16253 |  |
-| 500 blended groups | pan by 7 px, recording alone (CPU) | 5425 | 8176 | 8987 |  |
-| 10 000 hairlines | first render, every stroke outlined | 241486 | 259978 | 268647 | 10000 outlined |
-| 10 000 hairlines | zoom to the next level and back | 13280 | 18431 | 19725 | 8600 outlined |
+| 10 000 paths | pan by 7 px, cells kept | 2980 | 3481 | 3610 | 0 outlines prepared |
+| 10 000 paths | zoom sweep, 49 steps over 3 octaves and back | 2254 | 11804 | 61208 | 18481 outlines prepared |
+| 10 000 paths | one object moved: evaluated and drawn | 8982 | 9605 | 10638 | 12 outlines prepared |
+| 10 000 paths | one fill recolored: evaluated and drawn | 9602 | 10047 | 11178 | 0 outlines prepared |
+| 10 000 paths | pick under the pointer, 2 px of tolerance (CPU) | 0 | 1 | 26 | 489 hits in 1 000 |
+| 500 blended groups | first render, targets made | 26852 | 32019 | 32951 | 1 000 groups, 500 blended in a mode |
+| 500 blended groups | pan by 7 px, targets pooled | 15664 | 18773 | 22772 |  |
+| 500 blended groups | pan by 7 px, recording alone (CPU) | 6680 | 9348 | 10602 |  |
+| 10 000 hairlines | first render, every stroke outlined | 240241 | 250635 | 254488 | 10000 outlined |
+| 10 000 hairlines | zoom to the next level and back | 13432 | 15075 | 20417 | 8600 outlined |
 
 ## Start-up
 
-`koebi --frames 1` to its exit, 5 runs: median 1146 ms, fastest 1085 ms (window, Vulkan, pipelines, fonts and the first frame).
+`koebi --frames 1` to its exit, 5 runs: median 1175 ms, fastest 1156 ms (window, Vulkan, pipelines, fonts and the first frame).
