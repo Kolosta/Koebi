@@ -44,8 +44,9 @@
 //!   editor frames every node when it first shows a document.
 //!
 //! Showing the graph edits the document only as the user moves its nodes, links them, cuts
-//! their links, deletes or mutes them or shows their unused sockets or their previews (X, M,
-//! Ctrl+H and Shift+H, operations: [`crate::operations::node_graph`]) or edits their fields:
+//! their links, deletes or mutes them, shows their unused sockets or their previews or arranges
+//! them (X, M, Ctrl+H, Shift+H and *Arrange*, operations: [`crate::operations::node_graph`]) or
+//! edits their fields:
 //! each editor keeps its camera and its layout. A muted node shows its header untinted, its
 //! text dimmed and what it passes through drawn across it.
 

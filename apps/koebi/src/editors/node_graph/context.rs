@@ -4,10 +4,11 @@
 //! - **On a link**, beside the nodes (its sockets' ends included): the *Link* menu: *Remove
 //!   Link*.
 //! - **Some node selected:** the *Node* menu: *Select All*, *Deselect All*, *Invert Selection*,
-//!   *Toggle Mute*, *Toggle Hidden Sockets*, *Delete*, *Frame All*.
+//!   *Toggle Mute*, *Toggle Hidden Sockets*, *Toggle Node Previews*, *Make Group*, *Ungroup*,
+//!   *Delete*, *Arrange* (the selected nodes) and *Frame All*.
 //! - **No node selected:** the *Node Graph* menu: *Add* ▸, the Add menu's sections
-//!   ([`super::adding`]), *Select All*, *Frame All*, and the bar's switch, *Show All Unused
-//!   Sockets*, checked while it shows them.
+//!   ([`super::adding`]), *Select All*, *Arrange* (every node), *Frame All*, and the bar's
+//!   switch, *Show All Unused Sockets*, checked while it shows them.
 //!
 //! The menu opens through its action ([`CONTEXT_MENU`]), so that the keymap tells it from Cut
 //! Links, Ctrl and the right button dragged ([`super::cutting`]), whatever they are bound to.
@@ -29,8 +30,8 @@ use super::select::to_graph;
 use super::style::Style;
 use super::{FRAME_ALL, NODE_GRAPH, View, framing, links};
 use crate::operations::node_graph::{
-    DELETE, DESELECT_ALL, GROUP, MUTE, SELECT_ALL, SELECT_INVERT, SHOW_PREVIEWS, SHOW_UNUSED,
-    UNGROUP,
+    ARRANGE, DELETE, DESELECT_ALL, GROUP, MUTE, SELECT_ALL, SELECT_INVERT, SHOW_PREVIEWS,
+    SHOW_UNUSED, UNGROUP,
 };
 use crate::operations::polls;
 
@@ -71,7 +72,7 @@ enum Entry {
 }
 
 /// The Node menu: some node selected.
-static NODE: [Entry; 15] = [
+static NODE: [Entry; 16] = [
     Entry::Title(n_!("Node")),
     Entry::Operation(&SELECT_ALL),
     Entry::Operation(&DESELECT_ALL),
@@ -86,16 +87,18 @@ static NODE: [Entry; 15] = [
     Entry::Separator,
     Entry::Operation(&DELETE),
     Entry::Separator,
+    Entry::Operation(&ARRANGE),
     Entry::FrameAll,
 ];
 
 /// The Node Graph menu: no node selected.
-static GRAPH: [Entry; 7] = [
+static GRAPH: [Entry; 8] = [
     Entry::Title(n_!("Node Graph")),
     Entry::Add,
     Entry::Separator,
     Entry::Operation(&SELECT_ALL),
     Entry::Separator,
+    Entry::Operation(&ARRANGE),
     Entry::FrameAll,
     Entry::ShowAll,
 ];

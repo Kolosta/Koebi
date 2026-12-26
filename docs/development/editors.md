@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed; unused sockets hidden until the node or the bar's switch shows them; what a Preview node's input and a node's live preview give, a picture or a value; nodes added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; node groups made, ungrouped, entered and left; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), toggle their live previews (Shift+H), make a group (Ctrl+G), ungroup (Ctrl+Alt+G), enter or leave a group (Tab), leave it (Ctrl+Tab), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed, and laid out again by *Arrange*; unused sockets hidden until the node or the bar's switch shows them; what a Preview node's input and a node's live preview give, a picture or a value; nodes added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; node groups made, ungrouped, entered and left; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), toggle their live previews (Shift+H), make a group (Ctrl+G), ungroup (Ctrl+Alt+G), enter or leave a group (Tab), leave it (Ctrl+Tab), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default), arrange the selected nodes or every node (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -502,8 +502,10 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   value.
 - **The layout** places the nodes no one placed: each left of everything it feeds, level with
   the highest of them (by input, then by the link's place on it), in columns by its depth from
-  what nothing reads, pushed down below the nodes it would cover, placed nodes first. Every
-  frame compares the document's revision and the context (language, fonts, metrics, the fields'
+  what nothing reads, pushed down below the nodes it would cover, placed nodes first.
+  *Arrange* (in the Node menu for the selected nodes, in the Node Graph menu for every node)
+  takes their places away again, as one undo step (*Arrange Nodes*, `ops::place_nodes` with
+  `None`), so that the layout places them anew; the others keep theirs. Every frame compares the document's revision and the context (language, fonts, metrics, the fields'
   styles) and whether the switch shows the unused sockets; on a change, the nodes are measured
   again only when the document, its structure, the nodes' names or the unused sockets they
   show, its unit or the context changed, and laid out again, with the links' curves, when their
@@ -598,10 +600,10 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
 - **The context menu** ([`context.rs`](../../apps/koebi/src/editors/node_graph/context.rs)):
   the right button opens, where the pointer is, the *Node* menu while nodes are selected
   (*Select All*, *Deselect All*, *Invert Selection*, *Toggle Mute*, *Toggle Hidden Sockets*,
-  *Make Group*, *Ungroup*, *Delete*, *Frame All*), the *Node Graph* menu while none is (*Add* ▸, the Add menu's sections,
-  *Select All*, *Frame All*, and the bar's switch, *Show All Unused Sockets*, checked while on),
-  and on a link beside the nodes
-  the *Link* menu (*Remove Link*, one undo step). What cannot run is dimmed; the operations run
+  *Toggle Node Previews*, *Make Group*, *Ungroup*, *Delete*, *Arrange*, *Frame All*), the *Node
+  Graph* menu while none is (*Add* ▸, the Add menu's sections, *Select All*, *Arrange*, *Frame
+  All*, and the bar's switch, *Show All Unused Sockets*, checked while on), and on a link beside
+  the nodes the *Link* menu (*Remove Link*, one undo step). What cannot run is dimmed; the operations run
   as their keys would, with what the Info editor says. A link under a node opens the menu of the
   nodes; the right button ending a move, a box or a link drag opens none, and Ctrl with the
   right button cuts links instead.

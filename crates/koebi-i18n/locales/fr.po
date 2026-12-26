@@ -4908,6 +4908,24 @@ msgstr "Annulé : {step}."
 msgid "Redone: {step}."
 msgstr "Rétabli : {step}."
 
+#: apps/koebi/src/operations/node_graph/arranging.rs
+msgid "Arrange"
+msgstr "Organiser"
+
+#: apps/koebi/src/operations/node_graph/arranging.rs
+msgid ""
+"Lays the selected nodes out again, or every node when none is "
+"selected: each goes back to the left of what it feeds, where "
+"the editor puts the nodes no one placed."
+msgstr ""
+"Dispose à nouveau les nœuds sélectionnés, ou tous les nœuds "
+"quand aucun ne l'est : chacun retourne à gauche de ce qu'il "
+"alimente, là où l'éditeur place les nœuds que personne n'a placés."
+
+#: apps/koebi/src/operations/node_graph/arranging.rs
+msgid "Arrange Nodes"
+msgstr "Organiser les nœuds"
+
 #: apps/koebi/src/operations/node_graph/showing.rs
 msgid "Toggle Hidden Sockets"
 msgstr "Basculer les connecteurs masqués"

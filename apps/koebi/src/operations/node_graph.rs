@@ -26,6 +26,8 @@
 //!   would change what the document draws, and that the others stay where they are.
 //! - **Ungroup** (Ctrl+Alt+G): the nodes of the selected uses of node groups put back in their
 //!   place, in one step ([`ops::ungroup_nodes`]); the Info editor says why when none can be.
+//! - **Arrange**: the selected nodes, or every node when none is selected, laid out again in
+//!   one step ([`arranging`]).
 
 use koebi_core::input::{Key, ModifierKey};
 use koebi_doc::ops::{self, OpError, Removal};
@@ -502,12 +504,14 @@ fn nested() -> Outcome {
     )
 }
 
+mod arranging;
 mod showing;
 
+pub(crate) use arranging::ARRANGE;
 pub(crate) use showing::{SHOW_PREVIEWS, SHOW_UNUSED};
 
 /// The Node Graph's operations.
-pub(crate) static OPERATIONS: [&dyn Operation; 9] = [
+pub(crate) static OPERATIONS: [&dyn Operation; 10] = [
     &SelectNodes {
         action: &SELECT_ALL,
         choice: Choice::All,
@@ -526,4 +530,5 @@ pub(crate) static OPERATIONS: [&dyn Operation; 9] = [
     &showing::ShowPreviews,
     &Group,
     &Ungroup,
+    &arranging::Arrange,
 ];

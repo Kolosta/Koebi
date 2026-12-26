@@ -7,9 +7,9 @@
 //! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
 //! deleting ([`deleting`]), muting ([`muting`]) them, showing their unused sockets
 //! ([`sockets`]) and what their sockets give ([`previews`]), cutting their links
-//! ([`cutting`]), the context menu ([`menus`]), adding nodes ([`adding`]), node groups
-//! ([`groups`]) and editing inside one ([`inside`]), through the application's keymap
-//! ([`routed`]). A large graph of 200 nodes and the editor's rows of the performance baseline
+//! ([`cutting`]), the context menu ([`menus`]), adding nodes ([`adding`]), arranging them
+//! ([`arranging`]), node groups ([`groups`]) and editing inside one ([`inside`]), through the
+//! application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of the performance baseline
 //! ([`large`]).
 
 use std::time::Duration;
@@ -36,6 +36,7 @@ use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
 mod adding;
+mod arranging;
 mod cutting;
 mod deleting;
 mod detail;

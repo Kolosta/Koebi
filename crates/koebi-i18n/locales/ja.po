@@ -4714,6 +4714,22 @@ msgstr "取り消し：{step}。"
 msgid "Redone: {step}."
 msgstr "やり直し：{step}。"
 
+#: apps/koebi/src/operations/node_graph/arranging.rs
+msgid "Arrange"
+msgstr "整列"
+
+#: apps/koebi/src/operations/node_graph/arranging.rs
+msgid ""
+"Lays the selected nodes out again, or every node when none is "
+"selected: each goes back to the left of what it feeds, where "
+"the editor puts the nodes no one placed."
+msgstr ""
+"選択したノードを、何も選択していないときはすべてのノードを配置し直します。各ノードは出力先の左側、つまり誰も配置していないノードをエディターが置く位置に戻ります。"
+
+#: apps/koebi/src/operations/node_graph/arranging.rs
+msgid "Arrange Nodes"
+msgstr "ノードを整列"
+
 #: apps/koebi/src/operations/node_graph/showing.rs
 msgid "Toggle Hidden Sockets"
 msgstr "非表示のソケットを切り替え"

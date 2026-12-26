@@ -25,9 +25,9 @@ const NODE_DESELECT_ALL: usize = 2;
 /// Its *Toggle Hidden Sockets*.
 const NODE_HIDDEN_SOCKETS: usize = 6;
 /// The Node Graph menu's *Frame All*.
-const GRAPH_FRAME_ALL: usize = 5;
+const GRAPH_FRAME_ALL: usize = 6;
 /// Its switch showing every node's unused sockets.
-const GRAPH_SHOW_ALL: usize = 6;
+const GRAPH_SHOW_ALL: usize = 7;
 /// The Link menu's *Remove Link*.
 pub(super) const LINK_REMOVE: usize = 1;
 
@@ -289,11 +289,11 @@ fn steady_frames_with_the_menu_open_allocate_nothing() {
 
 #[test]
 fn the_node_graph_menu_golden() {
-    // The Node menu, a node selected, opened near the top left: its operations, Delete and Frame
-    // All, each group between lines.
-    let (document, rectangle, ..) = document();
+    // The Node Graph menu, no node selected, opened near the top left: Add and its submenu's
+    // arrow, Select All, Arrange dimmed (no node has a place), Frame All and the switch, off,
+    // each group between lines. The Node menu, with every operation, is taller than the image.
+    let (document, ..) = document();
     let mut harness = Harness::new(document);
-    harness.click_on(harness.header(rectangle));
     harness.right_click(harness.nowhere(0));
     // The menu as it settles once it has opened.
     harness.later(Duration::from_secs(1));
