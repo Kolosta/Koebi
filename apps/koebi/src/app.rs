@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use koebi_core::log::Level;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::file::FileError;
+use koebi_geom::Vector;
 use koebi_gpu::RenderOutcome;
 use koebi_i18n::{fill, tr, trn};
 use koebi_platform::{
@@ -25,18 +26,21 @@ use koebi_workspace::{EditorId, Workspace};
 use crate::app_icon::AppIcon;
 use crate::chrome::AppCommand;
 use crate::cursors::AppCursors;
+use crate::document::NEW_PAGE;
 use crate::document::OpenError;
+use crate::editors::presets::Preset;
 use crate::editors::{Editors, Entry, default_floating};
 use crate::files::{Intent, NewDocument, Step};
 use crate::frame_times::FrameTimes;
 use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
-use crate::interface::Question;
+use crate::interface::{Question, SplashShown};
 use crate::operations::{self, Outcome};
 use crate::options::{Options, StartWindow};
 use crate::preview::{self, PreviewRequest};
 use crate::selection::SelectionStyle;
 use crate::settings::SettingsView;
+use crate::splash::{Link, Splash, SplashChoice};
 use crate::window::{AppWindow, Role, WindowContent, closed_with};
 
 /// The smallest size of a window, in logical pixels: its bars and an editor still fit.
@@ -129,14 +133,22 @@ impl KoebiApp {
                     }
                 }
                 AppCommand::NewFromPreset(preset) => {
-                    // The workspace that changes is the main window's.
-                    let host = self.main_index(index).unwrap_or(index);
-                    let intent = Intent::New(NewDocument {
-                        workspace: self.windows.get(host).map(|main| (main.id(), preset)),
-                        ..NewDocument::PLAIN
-                    });
-                    if let Some(control) = self.request(context, index, intent) {
+                    if let Some(control) = self.new_from(context, index, preset, NEW_PAGE) {
                         return control;
+                    }
+                }
+                AppCommand::ShowSplash => self.show_splash(index, true),
+                AppCommand::OpenLink(link) => self.open_link(context, link),
+                AppCommand::Splash(choice) => {
+                    self.interface.splash = None;
+                    match choice {
+                        SplashChoice::New(preset, page) => {
+                            if let Some(control) = self.new_from(context, index, preset, page) {
+                                return control;
+                            }
+                        }
+                        SplashChoice::Open(link) => self.open_link(context, link),
+                        SplashChoice::Close => {}
                     }
                 }
                 AppCommand::Open => {
@@ -238,6 +250,52 @@ impl KoebiApp {
             }
         }
         AppControl::Continue
+    }
+
+    /// A new document in `preset`, its page of `page`, asked from the window at `index`: the
+    /// workspace that changes is its main window's. Returns what the application does next
+    /// when it quits.
+    fn new_from(
+        &mut self,
+        context: &mut AppContext,
+        index: usize,
+        preset: Preset,
+        page: Vector,
+    ) -> Option<AppControl> {
+        let host = self.main_index(index).unwrap_or(index);
+        let intent = Intent::New(NewDocument {
+            page,
+            workspace: self.windows.get(host).map(|main| (main.id(), preset)),
+        });
+        self.request(context, index, intent)
+    }
+
+    /// Shows the splash screen over the main window of the window at `index`, as it starts;
+    /// raises that window when `is_raised` (asked from a menu, not at launch, where the window
+    /// asked on the command line stays in front).
+    fn show_splash(&mut self, index: usize, is_raised: bool) {
+        let host = self.main_index(index).unwrap_or(index);
+        if let Some(window) = self.windows.get_mut(host) {
+            self.interface.splash = Some(SplashShown {
+                window: window.id(),
+                splash: Splash::default(),
+            });
+            window.needs_redraw = true;
+            if is_raised {
+                window.window.raise();
+            }
+        }
+    }
+
+    /// Opens `link` in the system's browser; tells when the system refuses.
+    fn open_link(&mut self, context: &mut AppContext, link: Link) {
+        if let Err(error) = context.open_url(link.url()) {
+            koebi_core::warn!("cannot open {}: {error}", link.url());
+            self.report(&fill(
+                tr("\u{201c}{link}\u{201d} could not be opened: {reason}"),
+                &[("link", &link.url()), ("reason", &error)],
+            ));
+        }
     }
 
     /// `intent` asked from the window at `index`: at once when the document has no changes, else
@@ -411,6 +469,8 @@ impl KoebiApp {
     fn proceed(&mut self, intent: Intent) -> Option<AppControl> {
         match intent {
             Intent::New(new) => {
+                // The splash screen's work is done, wherever the new document was asked.
+                self.interface.splash = None;
                 self.interface.content.document.renew(new.page);
                 if let Some((id, preset)) = new.workspace
                     && let Some(window) = self.windows.iter_mut().find(|shown| shown.id() == id)
@@ -438,6 +498,7 @@ impl KoebiApp {
     fn open_document(&mut self, path: &Path) {
         match self.interface.content.document.open(path) {
             Ok(issues) => {
+                self.interface.splash = None;
                 self.interface.files.used(path);
                 koebi_core::info!("opened {}", path.display());
                 for issue in &issues {
@@ -758,6 +819,14 @@ impl KoebiApp {
     /// will reach no window.
     fn close_window(&mut self, index: usize) {
         let window = self.windows.remove(index);
+        if self
+            .interface
+            .splash
+            .as_ref()
+            .is_some_and(|shown| shown.window == window.id())
+        {
+            self.interface.splash = None;
+        }
         self.interface.keymap.cancel_presses();
         // The eyedropper's session of a row in it, and what it picked, go with it.
         self.interface.content.picking.forget(window.id());
@@ -1147,8 +1216,16 @@ impl App for KoebiApp {
             Some(StartWindow::Settings) => app.open_settings(context)?,
             None => {}
         }
-        // A document given on the command line, as the system's "Open with" gives it.
-        if let Some(path) = app.options.document.clone() {
+        // A document given on the command line, as the system's "Open with" gives it; else
+        // the splash screen starts the work, unless the person turned it off.
+        let document = app.options.document.clone();
+        if crate::splash::shows_at_launch(
+            document.as_deref(),
+            app.interface.files.is_splash_at_launch,
+        ) {
+            app.show_splash(0, false);
+        }
+        if let Some(path) = document {
             app.open_document(&path);
         }
         Ok(app)

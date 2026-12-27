@@ -232,8 +232,8 @@ Each token has a layer mask, `Layers::ALL` by default. It applies to the token a
 it aliases from there:
 
 ```rust
-// A logo keeps its true colors under color vision correction.
-design.set_token_layers(component::SPLASH_LOGO_COLOR, Layers::ALL - Layers::COLOR_VISION)?;
+// A brand color keeps its true value under color vision correction.
+design.set_token_layers(brand, Layers::ALL - Layers::COLOR_VISION)?;
 // A preview swatch ignores the user's overrides.
 design.set_token_layers(token, Layers::ALL - Layers::OVERRIDES)?;
 // A token that keeps its base value in every theme.

@@ -46,6 +46,7 @@ mod saved;
 mod selection;
 mod settings;
 mod snap;
+mod splash;
 mod status;
 mod tools;
 mod transform;

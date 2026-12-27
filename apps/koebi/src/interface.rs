@@ -22,6 +22,7 @@ use crate::language::LanguageSetting;
 use crate::options::Options;
 use crate::overlay::OverlaySwitch;
 use crate::preferences::Preferences;
+use crate::splash::Splash;
 
 /// The interface shared by the windows.
 pub(crate) struct Interface {
@@ -59,6 +60,8 @@ pub(crate) struct Interface {
     pub(crate) flow: Flow,
     /// The question about the document's changes, while it shows.
     pub(crate) question: Option<Question>,
+    /// The splash screen, while it shows.
+    pub(crate) splash: Option<SplashShown>,
     /// The document's title, as the bars and the system show it ([`Interface::refresh_title`]).
     pub(crate) title: String,
     /// What the title was made from: the document's generation, file and changes.
@@ -74,6 +77,15 @@ pub(crate) struct Question {
     pub(crate) title: String,
     /// Its message.
     pub(crate) message: String,
+}
+
+/// The splash screen showing, and where.
+#[derive(Clone, Debug)]
+pub(crate) struct SplashShown {
+    /// The main window showing it.
+    pub(crate) window: koebi_platform::WindowId,
+    /// Its state.
+    pub(crate) splash: Splash,
 }
 
 impl Interface {
@@ -135,6 +147,7 @@ impl Interface {
             files,
             flow: Flow::default(),
             question: None,
+            splash: None,
             title: String::new(),
             title_of: None,
         };

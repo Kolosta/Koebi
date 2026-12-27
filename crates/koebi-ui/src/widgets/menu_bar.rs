@@ -2,12 +2,15 @@
 //!
 //! A press on a title opens its menu; while one is open, moving over another title opens that one
 //! instead, and the left and right arrows go from menu to menu. Only one menu is open at a time:
-//! one [`MenuBarState`] holds it.
+//! one [`MenuBarState`] holds it. A title may be an icon in its own colors: the application's
+//! logo, for its menu.
 
 use koebi_core::{Rect, Vec2};
+use koebi_icons::IconId;
 use koebi_render::RectPrimitive;
 
 use crate::bar::BarLayout;
+use crate::icon::{IconPaint, icon_bounds, paint_icon};
 use crate::id::WidgetId;
 use crate::text::Align;
 use crate::ui::Ui;
@@ -20,6 +23,8 @@ use crate::widgets::menu::{
 pub struct MenuBarEntry<'a> {
     /// Its title on the bar.
     pub title: &'a str,
+    /// An icon shown in place of the title, in its own colors: the application's logo.
+    pub icon: Option<IconId>,
     /// Its items.
     pub items: &'a [MenuItem<'a>],
 }
@@ -71,8 +76,13 @@ impl Ui<'_> {
         let count = entries.len().min(rects.len());
         // What the frame shows is settled before anything is drawn: a press, the pointer or an
         // arrow that opens another menu shows it at once, and only its title lit.
+        let icon = self.styles().icon.size;
         for (index, entry) in entries.iter().take(count).enumerate() {
-            let width = self.text_width(entry.title, &font) + 2.0 * style.menu_padding;
+            let content = match entry.icon {
+                Some(_) => icon,
+                None => self.text_width(entry.title, &font),
+            };
+            let width = content + 2.0 * style.menu_padding;
             let rect = layout.left(width);
             rects[index] = rect;
             let response = self.interact(id.with(index as u64), rect);
@@ -122,7 +132,12 @@ impl Ui<'_> {
                 Vec2::new(rect.min.x + style.menu_padding, rect.min.y),
                 Vec2::new(rect.max.x - style.menu_padding, rect.max.y),
             );
-            self.label(entry.title, inner, &font, style.menu_title, Align::Start);
+            if let Some(logo) = entry.icon {
+                let bounds = icon_bounds(inner, icon);
+                paint_icon(self.scene(), bounds, logo, IconPaint::Original, 0.0);
+            } else {
+                self.label(entry.title, inner, &font, style.menu_title, Align::Start);
+            }
         }
         let open = state.open.filter(|open| *open < count)?;
         let items = entries[open].items;
@@ -156,6 +171,8 @@ mod tests {
         styles: Styles,
         /// What the last frame drew: rectangles and glyphs.
         drawn: (usize, usize),
+        /// The bar starts with a menu titled by the logo.
+        has_logo: bool,
     }
 
     impl Harness {
@@ -168,28 +185,39 @@ mod tests {
                 input: Input::new(),
                 styles: crate::test_styles(),
                 drawn: (0, 0),
+                has_logo: false,
             }
         }
 
         fn frame(&mut self) -> Option<(usize, usize)> {
             let file = [MenuItem::action("New"), MenuItem::action("Quit")];
             let edit = [MenuItem::action("Settings")];
-            let entries = [
+            let application = [MenuItem::action("About")];
+            let logo = MenuBarEntry {
+                title: "Koebi",
+                icon: Some(koebi_icons::app::ICON),
+                items: &application,
+            };
+            let titled = [
                 MenuBarEntry {
                     title: "File",
+                    icon: None,
                     items: &file,
                 },
                 MenuBarEntry {
                     title: "Edit",
+                    icon: None,
                     items: &edit,
                 },
             ];
+            let with_logo = [logo, titled[0], titled[1]];
+            let entries: &[MenuBarEntry<'_>] = if self.has_logo { &with_logo } else { &titled };
             let mut scene = Scene::new();
             let chosen = {
                 let mut ui = Ui::new(&mut scene, &self.styles, &self.input, &mut self.state);
                 let bar = Rect::from_origin_size(Vec2::ZERO, Vec2::new(600.0, 20.0));
                 let mut layout = BarLayout::new(bar, 0.0);
-                ui.menu_bar(ID, &mut self.menus, &entries, &mut layout, window())
+                ui.menu_bar(ID, &mut self.menus, entries, &mut layout, window())
             };
             self.input.end_frame();
             self.drawn = (scene.rect_count(), scene.glyph_count());
@@ -272,6 +300,26 @@ mod tests {
             MENU_OPEN_SUBMENU.defaults[0],
             koebi_input::Shortcut::key(Key::Right)
         );
+    }
+
+    #[test]
+    fn an_icon_title_is_as_wide_as_the_icon_and_opens_its_menu() {
+        let mut plain = Harness::new();
+        plain.frame();
+        let mut harness = Harness::new();
+        harness.has_logo = true;
+        harness.frame();
+        // The icon shows in place of its title: no more glyphs than without it.
+        assert_eq!(harness.drawn.1, plain.drawn.1);
+        let width = harness.styles.icon.size + 2.0 * harness.styles.app_bar.menu_padding;
+        harness.press(Vec2::new(width - 1.0, 10.0));
+        assert_eq!(harness.menus.open(), Some(0));
+        // "File" starts where it ends.
+        let mut harness = Harness::new();
+        harness.has_logo = true;
+        harness.frame();
+        harness.press(Vec2::new(width + 1.0, 10.0));
+        assert_eq!(harness.menus.open(), Some(1));
     }
 
     #[test]

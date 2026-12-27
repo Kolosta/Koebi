@@ -23,6 +23,7 @@ use sdl3_sys::keyboard::{
 };
 use sdl3_sys::locale::{SDL_GetPreferredLocales, SDL_Locale};
 use sdl3_sys::main::{SDL_EnterAppMainCallbacks, SDL_RunApp};
+use sdl3_sys::misc::SDL_OpenURL;
 use sdl3_sys::mouse::{
     SDL_GetGlobalMouseState, SDL_SetWindowRelativeMouseMode, SDL_WarpMouseInWindow,
 };
@@ -410,6 +411,24 @@ impl AppContext {
         }
     }
 
+    /// Opens `url` in the system's browser (or the application its scheme belongs to). It
+    /// returns once the system has the request: whether the page opened is not known.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a URL holding a NUL byte, or the SDL error when the system refuses
+    /// the request.
+    pub fn open_url(&mut self, url: &str) -> Result<(), PlatformError> {
+        let url = url_text(url)?;
+        // SAFETY: a valid NUL-terminated string that outlives the call, on the main thread; SDL
+        // hands it to the system and keeps no pointer to it.
+        if unsafe { SDL_OpenURL(url.as_ptr()) } {
+            Ok(())
+        } else {
+            Err(PlatformError::from_sdl("SDL_OpenURL"))
+        }
+    }
+
     /// Changes how often [`App::iterate`] runs.
     pub fn set_iteration_rate(&mut self, rate: IterationRate) {
         let value = rate.hint_value();
@@ -750,9 +769,22 @@ unsafe extern "C" fn app_quit<A: App>(appstate: *mut c_void, result: SDL_AppResu
     }
 }
 
+/// `url` as SDL reads it; refused when it holds a NUL byte, which would cut it short and open
+/// another page.
+fn url_text(url: &str) -> Result<CString, PlatformError> {
+    CString::new(url).map_err(|_| PlatformError::new("SDL_OpenURL", "the URL holds a NUL byte"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_url_holding_a_nul_byte_is_refused_not_cut() {
+        let url = url_text("https://example.org/docs").unwrap();
+        assert_eq!(url.as_bytes(), b"https://example.org/docs");
+        assert!(url_text("https://example.org/\0docs").is_err());
+    }
 
     #[test]
     fn iteration_rates_map_to_sdl_hint_values() {

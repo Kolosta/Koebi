@@ -174,7 +174,9 @@ physical pixels, and the cross two segments ending on the corners of its box
 (`title-bar.glyph.*`).
 
 `Ui::menu_bar` shows titles along a bar. A press opens a menu; while one is open, moving over
-another title opens that one, and the left and right arrows go from menu to menu.
+another title opens that one, and the left and right arrows go from menu to menu. A
+`MenuBarEntry` with an `icon` shows it in place of its title, in its own colors and as wide as
+an icon: the application's menu, under its logo at the start of the bar.
 
 ## Number fields
 

@@ -158,6 +158,9 @@ fn launch(name: &str, args: &[&str]) -> Option<App> {
     // SAFETY: no precondition; coordinates are physical pixels from here on.
     unsafe { SetProcessDPIAware() };
     let data = std::env::temp_dir().join(format!("koebi-chrome-{name}-{}", std::process::id()));
+    // The bare window: the splash screen, like any dialog, would take every press of the bar.
+    std::fs::create_dir_all(&data).expect("writable temporary directory");
+    std::fs::write(data.join("files.txt"), "splash = false\n").expect("writable data directory");
     let child = Command::new(env!("CARGO_BIN_EXE_koebi"))
         .args(args)
         .arg("--data-dir")
@@ -338,10 +341,10 @@ fn every_part_of_the_window_answers_as_it_should() {
     let bar = 10;
     assert_eq!(app.hit(width / 2, bar), HTCAPTION);
     assert_eq!(app.hit(width / 3, bar), HTCAPTION);
-    // The logo at its start moves the window too; the menus after it and the window buttons
-    // are the application's.
+    // The logo at its start opens the application's menu: it, the menus after it and the window
+    // buttons are the application's.
     let button = button_width(&app);
-    assert_eq!(app.hit(button * 12 / BUTTON_WIDTH, bar), HTCAPTION);
+    assert_eq!(app.hit(button * 12 / BUTTON_WIDTH, bar), HTCLIENT);
     assert_eq!(app.hit(button * 45 / BUTTON_WIDTH, bar), HTCLIENT);
     assert_eq!(app.hit(width - button / 2, bar), HTCLIENT);
     assert_eq!(app.hit(width - button * 5 / 2, bar), HTCLIENT);

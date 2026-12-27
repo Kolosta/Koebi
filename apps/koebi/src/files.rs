@@ -214,6 +214,8 @@ pub(crate) struct FileOptions {
     pub(crate) backup: bool,
     /// Koebi opens `.koebi` documents for the system (Windows: their type is registered).
     pub(crate) associate: bool,
+    /// The splash screen shows at launch.
+    pub(crate) is_splash_at_launch: bool,
     /// Whether this session tells the system of `associate`, and has.
     association: Association,
     /// The documents opened or saved last, the latest first.
@@ -249,6 +251,7 @@ impl FileOptions {
         let mut options = Self {
             backup: true,
             associate: true,
+            is_splash_at_launch: true,
             association: Association::NotOffered,
             recent: Vec::new(),
             names: Vec::new(),
@@ -284,6 +287,7 @@ impl FileOptions {
             match key.trim() {
                 "backup" => self.backup = value.trim() != "false",
                 "associate" => self.associate = value.trim() != "false",
+                "splash" => self.is_splash_at_launch = value.trim() != "false",
                 "recent" if self.recent.len() < RECENT => {
                     self.recent.push(PathBuf::from(value.trim()));
                 }
@@ -293,7 +297,10 @@ impl FileOptions {
     }
 
     fn text(&self) -> String {
-        let mut text = format!("backup = {}\nassociate = {}\n", self.backup, self.associate);
+        let mut text = format!(
+            "backup = {}\nassociate = {}\nsplash = {}\n",
+            self.backup, self.associate, self.is_splash_at_launch
+        );
         for path in &self.recent {
             text.push_str("recent = ");
             text.push_str(&path.to_string_lossy());
@@ -345,6 +352,14 @@ impl FileOptions {
     pub(crate) fn set_backup(&mut self, backup: bool) {
         if self.backup != backup {
             self.backup = backup;
+            self.store();
+        }
+    }
+
+    /// Shows the splash screen at launch, or not.
+    pub(crate) fn set_splash_at_launch(&mut self, is_shown: bool) {
+        if self.is_splash_at_launch != is_shown {
+            self.is_splash_at_launch = is_shown;
             self.store();
         }
     }
@@ -519,8 +534,11 @@ mod tests {
         }
         options.used(Path::new("doc5.koebi"));
         options.set_backup(false);
+        assert!(options.is_splash_at_launch);
+        options.set_splash_at_launch(false);
         let again = FileOptions::load(Some(&dir));
         assert!(!again.backup);
+        assert!(!again.is_splash_at_launch);
         assert_eq!(again.recent().len(), RECENT);
         assert_eq!(again.recent()[0], PathBuf::from("doc5.koebi"));
         assert_eq!(again.recent()[1], PathBuf::from("doc11.koebi"));

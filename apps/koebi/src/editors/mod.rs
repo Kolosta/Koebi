@@ -16,7 +16,7 @@ mod choices;
 pub(crate) mod fields;
 mod fill_stroke;
 #[cfg(test)]
-mod golden;
+pub(crate) mod golden;
 mod host;
 pub(crate) mod info;
 mod inputs;

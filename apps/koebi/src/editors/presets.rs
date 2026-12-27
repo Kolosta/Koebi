@@ -89,12 +89,12 @@ impl Preset {
         trc(PRESET, self.english_name())
     }
 
-    /// What it is for, in one line in the current language.
+    /// What it is for, in a few words in the current language.
     pub(crate) fn description(self) -> &'static str {
         match self {
-            Self::General => tr("Draw and animate, with the Timeline below the Viewport."),
-            Self::Layout => tr("Lay out pages in a large Viewport."),
-            Self::Data => tr("Organize the document in a large Outliner."),
+            Self::General => tr("Draw and animate"),
+            Self::Layout => tr("Lay out pages"),
+            Self::Data => tr("Organize the document"),
         }
     }
 

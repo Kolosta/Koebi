@@ -29,6 +29,7 @@ use crate::gpu::WindowGpu;
 use crate::interface::Interface;
 use crate::operations::{self, Operation};
 use crate::settings::SettingsView;
+use crate::splash::SplashStyle;
 use crate::status::{StatusShortcuts, VERSION};
 
 /// What a window holds.
@@ -274,6 +275,7 @@ impl AppWindow {
             language,
             files,
             question,
+            splash,
             title: document_title,
             ..
         } = interface;
@@ -375,6 +377,14 @@ impl AppWindow {
                     // The eyedropper's session: presses outside its targets end it.
                     picking::elsewhere(ui, area, &mut host.content.picking);
                     above_bar = Rect::from_min_max(area.min, Vec2::new(area.max.x, split));
+                }
+            }
+            // The splash screen over the main window showing it, under the question.
+            if let Some(over) = splash.as_mut().filter(|over| over.window == id) {
+                shown.picking.give_way(ui);
+                let style = SplashStyle::resolve(design);
+                if let Some(choice) = over.splash.show(ui, area, &style) {
+                    *command = Some(AppCommand::Splash(choice));
                 }
             }
             // The question about the document's changes, in the window whose command asked:

@@ -676,6 +676,16 @@ impl<'a> Ui<'a> {
         !self.state.is_action_in_progress()
     }
 
+    /// The widget the pointer hovers this frame: on top under it when the frame started, unless
+    /// another one holds the pointer. What [`Ui::interact`] reports as hovered, known before any
+    /// widget is laid out: a list settles which of its rows is lit before drawing them.
+    pub fn hovered(&self) -> Option<WidgetId> {
+        let held = self.state.is_pointer_held();
+        self.state
+            .hovered
+            .filter(|id| !held || self.state.active == Some(*id))
+    }
+
     /// The fonts labels are laid out with ([`UiState::set_fonts`]).
     pub fn fonts(&self) -> &Fonts {
         &self.state.fonts
@@ -1127,6 +1137,43 @@ mod tests {
         assert_eq!(state.widget_rect(A), Some(rect_a()));
         assert_eq!(state.widget_rect(B), Some(rect_b()));
         assert_eq!(state.widget_rect(WidgetId::new("c")), None);
+    }
+
+    /// A frame that reads the widget hovered before laying A and B out.
+    fn hovered_frame(
+        state: &mut UiState,
+        input: &mut Input,
+    ) -> (Option<WidgetId>, Response, Response) {
+        let styles = crate::test_styles();
+        let mut scene = Scene::new();
+        let seen = {
+            let mut ui = Ui::new(&mut scene, &styles, input, state);
+            let hovered = ui.hovered();
+            (hovered, ui.interact(A, rect_a()), ui.interact(B, rect_b()))
+        };
+        input.end_frame();
+        seen
+    }
+
+    #[test]
+    fn the_widget_hovered_is_known_before_any_is_laid_out() {
+        let (mut state, mut input) = laid_out();
+        input.pointer_moved(Vec2::new(25.0, 5.0));
+        let (hovered, _, b) = hovered_frame(&mut state, &mut input);
+        assert_eq!(hovered, Some(B));
+        assert!(b.hovered);
+        // While A holds the pointer, nothing else is hovered.
+        input.pointer_moved(Vec2::new(5.0, 5.0));
+        input.primary_button(true, Vec2::new(5.0, 5.0));
+        hovered_frame(&mut state, &mut input);
+        input.pointer_moved(Vec2::new(25.0, 5.0));
+        let (hovered, _, b) = hovered_frame(&mut state, &mut input);
+        assert_eq!(hovered, None);
+        assert!(!b.hovered);
+        input.pointer_moved(Vec2::new(5.0, 5.0));
+        let (hovered, a, _) = hovered_frame(&mut state, &mut input);
+        assert_eq!(hovered, Some(A));
+        assert!(a.hovered);
     }
 
     #[test]

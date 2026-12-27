@@ -218,12 +218,20 @@ msgid "Dialogs"
 msgstr "Dialogues"
 
 #: apps/koebi/src/actions.rs
+msgid "Splash screen"
+msgstr "Écran d'accueil"
+
+#: apps/koebi/src/actions.rs
 msgid "Editing text"
 msgstr "Édition de texte"
 
 #: apps/koebi/src/actions.rs
 msgid "Operations in progress (drags, resizes, picks)"
 msgstr "Opérations en cours (glissements, redimensionnements, pipettes)"
+
+#: apps/koebi/src/app.rs
+msgid "“{link}” could not be opened: {reason}"
+msgstr "“{link}” n'a pas pu être ouvert : {reason}"
 
 #: apps/koebi/src/app.rs
 #: apps/koebi/src/interface.rs
@@ -323,6 +331,11 @@ msgstr "Annuler"
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Redo"
 msgstr "Rétablir"
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/splash/actions.rs
+msgid "Splash Screen"
+msgstr "Écran d'accueil"
 
 #: apps/koebi/src/chrome.rs
 msgid "New Window"
@@ -738,6 +751,7 @@ msgstr "Couleur"
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/gallery/typography.rs
+#: apps/koebi/src/splash.rs
 msgid "Width"
 msgstr "Largeur"
 
@@ -2582,16 +2596,16 @@ msgid "Data"
 msgstr "Données"
 
 #: apps/koebi/src/editors/presets.rs
-msgid "Draw and animate, with the Timeline below the Viewport."
-msgstr "Dessiner et animer, la Chronologie sous la Vue."
+msgid "Draw and animate"
+msgstr "Dessiner et animer"
 
 #: apps/koebi/src/editors/presets.rs
-msgid "Lay out pages in a large Viewport."
-msgstr "Mettre en page dans une grande Vue."
+msgid "Lay out pages"
+msgstr "Mettre en page"
 
 #: apps/koebi/src/editors/presets.rs
-msgid "Organize the document in a large Outliner."
-msgstr "Organiser le document dans une grande Arborescence."
+msgid "Organize the document"
+msgstr "Organiser le document"
 
 #: apps/koebi/src/editors/properties/curve.rs
 #: apps/koebi/src/editors/viewport/add.rs
@@ -3564,6 +3578,7 @@ msgstr "Nouvelle page"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/splash.rs
 msgid "Height"
 msgstr "Hauteur"
 
@@ -6114,6 +6129,22 @@ msgid "Diagnostics"
 msgstr "Diagnostic"
 
 #: apps/koebi/src/settings/general.rs
+msgid "Start-up"
+msgstr "Démarrage"
+
+#: apps/koebi/src/settings/general.rs
+msgid "Show the splash screen at launch"
+msgstr "Afficher l'écran d'accueil au lancement"
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"Koebi opens on its splash screen, to start a new document. The "
+"application menu shows it at any time."
+msgstr ""
+"Koebi s'ouvre sur son écran d'accueil, pour commencer un nouveau "
+"document. Le menu de l'application l'affiche à tout moment."
+
+#: apps/koebi/src/settings/general.rs
 msgid "Documents"
 msgstr "Documents"
 
@@ -6988,6 +7019,64 @@ msgstr "Thème actuel"
 #: apps/koebi/src/settings/theme.rs
 msgid "Themes"
 msgstr "Thèmes"
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Next Row"
+msgstr "Ligne suivante"
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Highlights the splash screen's row below the highlighted one."
+msgstr ""
+"Met en évidence la ligne de l'écran d'accueil sous celle mise "
+"en évidence."
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Previous Row"
+msgstr "Ligne précédente"
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Highlights the splash screen's row above the highlighted one."
+msgstr ""
+"Met en évidence la ligne de l'écran d'accueil au-dessus de celle "
+"mise en évidence."
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Run Row"
+msgstr "Exécuter la ligne"
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Runs the splash screen's highlighted row: a new document, or a link."
+msgstr ""
+"Exécute la ligne mise en évidence de l'écran d'accueil : un "
+"nouveau document, ou un lien."
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Close"
+msgstr "Fermer"
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Closes the splash screen."
+msgstr "Ferme l'écran d'accueil."
+
+#: apps/koebi/src/splash/link.rs
+msgid "Repository"
+msgstr "Dépôt"
+
+#: apps/koebi/src/splash/link.rs
+msgid "Documentation"
+msgstr "Documentation"
+
+#: apps/koebi/src/splash.rs
+msgid "Custom Size"
+msgstr "Taille personnalisée"
+
+#: apps/koebi/src/splash.rs
+msgid "New File"
+msgstr "Nouveau fichier"
+
+#: apps/koebi/src/splash.rs
+msgid "Page Size"
+msgstr "Taille de page"
 
 #: apps/koebi/src/tools/cursor.rs
 msgid "Presses place the 2D cursor: the 2D Cursor tool."
@@ -8198,6 +8287,15 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Draw and animate, with the Timeline below the Viewport."
+#~ msgstr "Dessiner et animer, la Chronologie sous la Vue."
+
+#~ msgid "Lay out pages in a large Viewport."
+#~ msgstr "Mettre en page dans une grande Vue."
+
+#~ msgid "Organize the document in a large Outliner."
+#~ msgstr "Organiser le document dans une grande Arborescence."
 
 #~ msgid ""
 #~ "Opens the Add menu where the pointer is: every kind of node, "

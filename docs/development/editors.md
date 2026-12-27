@@ -664,7 +664,8 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
 ## Workspace presets
 
 A preset is a named layout of editors (ADR 0033) that a new document can start in, from
-File › *New from Preset* (each preset's tooltip says what it is for):
+File › *New from Preset* (each preset's tooltip says what it is for) or the
+[splash screen](koebi-file.md#in-the-application):
 
 | Preset | Layout |
 |---|---|

@@ -210,11 +210,19 @@ msgid "Dialogs"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
+msgid "Splash screen"
+msgstr ""
+
+#: apps/koebi/src/actions.rs
 msgid "Editing text"
 msgstr ""
 
 #: apps/koebi/src/actions.rs
 msgid "Operations in progress (drags, resizes, picks)"
+msgstr ""
+
+#: apps/koebi/src/app.rs
+msgid "“{link}” could not be opened: {reason}"
 msgstr ""
 
 #: apps/koebi/src/app.rs
@@ -310,6 +318,11 @@ msgstr ""
 #: apps/koebi/src/operations/mod.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Redo"
+msgstr ""
+
+#: apps/koebi/src/chrome.rs
+#: apps/koebi/src/splash/actions.rs
+msgid "Splash Screen"
 msgstr ""
 
 #: apps/koebi/src/chrome.rs
@@ -726,6 +739,7 @@ msgstr ""
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/gallery/typography.rs
+#: apps/koebi/src/splash.rs
 msgid "Width"
 msgstr ""
 
@@ -2526,15 +2540,15 @@ msgid "Data"
 msgstr ""
 
 #: apps/koebi/src/editors/presets.rs
-msgid "Draw and animate, with the Timeline below the Viewport."
+msgid "Draw and animate"
 msgstr ""
 
 #: apps/koebi/src/editors/presets.rs
-msgid "Lay out pages in a large Viewport."
+msgid "Lay out pages"
 msgstr ""
 
 #: apps/koebi/src/editors/presets.rs
-msgid "Organize the document in a large Outliner."
+msgid "Organize the document"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/curve.rs
@@ -3460,6 +3474,7 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/splash.rs
 msgid "Height"
 msgstr ""
 
@@ -5704,6 +5719,20 @@ msgid "Diagnostics"
 msgstr ""
 
 #: apps/koebi/src/settings/general.rs
+msgid "Start-up"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid "Show the splash screen at launch"
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
+msgid ""
+"Koebi opens on its splash screen, to start a new document. The "
+"application menu shows it at any time."
+msgstr ""
+
+#: apps/koebi/src/settings/general.rs
 msgid "Documents"
 msgstr ""
 
@@ -6552,6 +6581,58 @@ msgstr ""
 
 #: apps/koebi/src/settings/theme.rs
 msgid "Themes"
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Next Row"
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Highlights the splash screen's row below the highlighted one."
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Previous Row"
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Highlights the splash screen's row above the highlighted one."
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Run Row"
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Runs the splash screen's highlighted row: a new document, or a link."
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Close"
+msgstr ""
+
+#: apps/koebi/src/splash/actions.rs
+msgid "Closes the splash screen."
+msgstr ""
+
+#: apps/koebi/src/splash/link.rs
+msgid "Repository"
+msgstr ""
+
+#: apps/koebi/src/splash/link.rs
+msgid "Documentation"
+msgstr ""
+
+#: apps/koebi/src/splash.rs
+msgid "Custom Size"
+msgstr ""
+
+#: apps/koebi/src/splash.rs
+msgid "New File"
+msgstr ""
+
+#: apps/koebi/src/splash.rs
+msgid "Page Size"
 msgstr ""
 
 #: apps/koebi/src/tools/cursor.rs

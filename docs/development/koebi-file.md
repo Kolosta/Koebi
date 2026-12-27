@@ -189,9 +189,18 @@ content always gives the same bytes.
 - **Commands:** File › New (Ctrl+N), New from Preset, Open… (Ctrl+O), Open Recent, Save
   (Ctrl+S) and Save As… (Ctrl+Shift+S); Command takes Ctrl's place on Apple systems. Open and
   Save As show the system's file dialogs; a name chosen without the extension gets `.koebi`.
-- **A new document** has one page, A4 landscape at the origin; the splash screen will offer
-  the page sizes of *Resize* too (ADR 0033). *New* keeps the workspace; *New from Preset* also
-  replaces the main window's with a [workspace preset](editors.md#workspace-presets).
+- **A new document** has one page at the origin: A4 landscape, or the size chosen on the
+  splash screen. *New* keeps the workspace; *New from Preset* and the splash screen's presets
+  also replace the main window's with a [workspace preset](editors.md#workspace-presets).
+- **The splash screen** (ADR 0033) floats over the main window at launch (Settings › General ›
+  *Show the splash screen at launch*, on by default; not when a document is opened from the
+  command line) and from the application's menu, under the logo at the start of the bar. Its
+  band shows the logo, the name and the version. *New File* lists the presets, each with its
+  icon and what it is for; *Page Size* gives the page of the document they start: the sizes
+  of *Resize*, or a width and height typed in millimetres (*Custom Size*). Its links open the
+  repository and the documentation in the system's browser. The arrows move through its rows,
+  Enter runs the one highlighted; Escape or a press outside closes it, and while it shows,
+  nothing behind it reacts. It scrolls in a window too small for it.
 - **Changes:** before New, Open, a recent document or quitting replaces a document with changes,
   a dialog asks to save them: Save (Enter), Don't Save, or Cancel (Escape). Saving a document
   that has no file yet asks where first, then goes on.

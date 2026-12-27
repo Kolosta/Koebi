@@ -1,6 +1,6 @@
-//! Golden images of the editors drawn in panels, for their tests: a harness's frame rendered
-//! 320 by 240 on the editors' background, after the vignettes its rails ask for are drawn as
-//! the window's GPU draws them.
+//! Golden images of what the application draws, for its tests: an editor's frame rendered 320
+//! by 240 on the editors' background, after the vignettes its rails ask for are drawn as the
+//! window's GPU draws them, or any scene on the background given (the splash screen).
 
 use koebi_core::{Color, Extent};
 use koebi_design::DesignSystem;
@@ -53,10 +53,35 @@ pub(crate) fn assert_golden(harness: &mut impl Framed, name: &str) {
             harness.frame();
         }
     }
-    let mut scene = harness.scene().clone();
     let background: Color = harness
         .design()
         .get(koebi_tokens::component::EDITOR_BACKGROUND_COLOR_DEFAULT);
+    render_and_compare(&gpu, &mut renderer, harness.scene(), background, name);
+}
+
+/// Renders `scene` 320 by 240 on `background` and compares it with the golden image `name`.
+pub(crate) fn assert_scene_golden(scene: &Scene, background: Color, name: &str) {
+    let Some(gpu) = koebi_testkit::gpu_or_skip(name) else {
+        return;
+    };
+    let mut renderer = koebi_render::Renderer2D::new(&gpu.device, FORMAT).expect("a renderer");
+    renderer.set_fonts(Fonts::with_embedded());
+    renderer
+        .set_icons(koebi_icons::packed())
+        .expect("a valid icon set");
+    render_and_compare(&gpu, &mut renderer, scene, background, name);
+}
+
+/// Renders `scene` with `renderer` on `background` and compares it with the golden image
+/// `name`.
+fn render_and_compare(
+    gpu: &koebi_testkit::HeadlessGpu,
+    renderer: &mut koebi_render::Renderer2D,
+    scene: &Scene,
+    background: Color,
+    name: &str,
+) {
+    let mut scene = scene.clone();
     scene.set_clear_color(background);
     let image = gpu
         .render_offscreen(Extent::new(320, 240), FORMAT, |encoder, target| {

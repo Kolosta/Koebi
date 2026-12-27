@@ -16,6 +16,7 @@ use crate::actions;
 use crate::editors::presets::Preset;
 use crate::files::RECENT;
 use crate::operations;
+use crate::splash::{Link, SplashChoice};
 
 /// Mobile platforms show one window.
 const MULTIPLE_WINDOWS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
@@ -66,6 +67,12 @@ pub(crate) enum AppCommand {
     /// Replaces the document with a new one, and the workspace of the main window it was chosen
     /// in (or of the main window a floating one belongs to) with the preset's.
     NewFromPreset(Preset),
+    /// Shows the splash screen over the main window.
+    ShowSplash,
+    /// Opens a link of the application in the system's browser.
+    OpenLink(Link),
+    /// The splash screen closed, asking for this.
+    Splash(SplashChoice),
     /// Opens a document chosen in the system's dialog.
     Open,
     /// Opens the recent document at this place in the list.
@@ -179,7 +186,6 @@ impl AppChrome {
         let bar = Rect::from_min_max(area.min, Vec2::new(area.max.x, area.min.y + height));
         let filled = matches!(view.state, WindowState::Maximized | WindowState::Fullscreen);
         let shown = AppBar::new(BAR, view.title)
-            .logo(koebi_icons::app::ICON)
             .filled(filled)
             .window_buttons(view.insets.draws_buttons)
             .leading_inset(view.insets.leading)
@@ -220,17 +226,27 @@ impl AppChrome {
         let (undo, redo) = view.history;
         let edit = edit_items(undo, redo, labels);
         let window = window_items(state, labels);
+        let application = application_items();
         let entries = [
+            // The application's menu, under its logo.
+            MenuBarEntry {
+                title: "Koebi",
+                icon: Some(koebi_icons::app::ICON),
+                items: &application,
+            },
             MenuBarEntry {
                 title: tr("File"),
+                icon: None,
                 items: &file,
             },
             MenuBarEntry {
                 title: tr("Edit"),
+                icon: None,
                 items: &edit,
             },
             MenuBarEntry {
                 title: tr("Window"),
+                icon: None,
                 items: &window,
             },
         ];
@@ -280,6 +296,16 @@ fn edit_items(undo: bool, redo: bool, labels: &ShortcutLabels) -> [MenuItem<'_>;
             MenuItem::action(tr("Settings")).icon(koebi_icons::actions::SETTINGS),
             &labels.settings,
         ),
+    ]
+}
+
+/// The application's menu: the splash screen, the project's links.
+fn application_items() -> [MenuItem<'static>; 4] {
+    [
+        MenuItem::action(tr("Splash Screen")).icon(koebi_icons::app::ICON),
+        MenuItem::Separator,
+        MenuItem::action(Link::Repository.label()),
+        MenuItem::action(Link::Documentation.label()),
     ]
 }
 
@@ -364,24 +390,27 @@ fn file_items<'a>(
 /// on the bar asks for; the File menu lists `recent` recent documents.
 fn command_of(menu: usize, path: &[usize], recent: usize) -> Option<AppCommand> {
     match (menu, path) {
-        (0, [0]) => Some(AppCommand::New),
-        (0, [1, index]) => Preset::ALL
+        (0, [0]) => Some(AppCommand::ShowSplash),
+        (0, [2]) => Some(AppCommand::OpenLink(Link::Repository)),
+        (0, [3]) => Some(AppCommand::OpenLink(Link::Documentation)),
+        (1, [0]) => Some(AppCommand::New),
+        (1, [1, index]) => Preset::ALL
             .get(*index)
             .copied()
             .map(AppCommand::NewFromPreset),
-        (0, [2]) => Some(AppCommand::Open),
-        (0, [3, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
-        (0, [3, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
-        (0, [5]) => Some(AppCommand::Save),
-        (0, [6]) => Some(AppCommand::SaveAs),
-        (0, [8]) => Some(AppCommand::Quit),
-        (1, [0]) => Some(AppCommand::Operation(operations::UNDO.id)),
-        (1, [1]) => Some(AppCommand::Operation(operations::REDO.id)),
-        (1, [3]) => Some(AppCommand::OpenSettings),
-        (2, [0]) => Some(AppCommand::NewWindow),
-        (2, [1]) => Some(AppCommand::NewMainWindow),
-        (2, [2]) => Some(AppCommand::NewInstance),
-        (2, [4]) => Some(AppCommand::ToggleFullscreen),
+        (1, [2]) => Some(AppCommand::Open),
+        (1, [3, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
+        (1, [3, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
+        (1, [5]) => Some(AppCommand::Save),
+        (1, [6]) => Some(AppCommand::SaveAs),
+        (1, [8]) => Some(AppCommand::Quit),
+        (2, [0]) => Some(AppCommand::Operation(operations::UNDO.id)),
+        (2, [1]) => Some(AppCommand::Operation(operations::REDO.id)),
+        (2, [3]) => Some(AppCommand::OpenSettings),
+        (3, [0]) => Some(AppCommand::NewWindow),
+        (3, [1]) => Some(AppCommand::NewMainWindow),
+        (3, [2]) => Some(AppCommand::NewInstance),
+        (3, [4]) => Some(AppCommand::ToggleFullscreen),
         _ => None,
     }
 }
@@ -426,10 +455,10 @@ mod tests {
                 .iter()
                 .position(|label| *label == Some(name))
                 .unwrap_or_else(|| panic!("no {name}"));
-            assert_eq!(command_of(2, &[index], 0), Some(command), "{name}");
+            assert_eq!(command_of(3, &[index], 0), Some(command), "{name}");
         }
         // The separator asks for nothing.
-        assert_eq!(command_of(2, &[3], 0), None);
+        assert_eq!(command_of(3, &[3], 0), None);
     }
 
     /// Each item's label and whether it is enabled; `None` for separators.
@@ -459,15 +488,15 @@ mod tests {
             ]
         );
         assert_eq!(
-            command_of(1, &[0], 0),
+            command_of(2, &[0], 0),
             Some(AppCommand::Operation(operations::UNDO.id))
         );
         assert_eq!(
-            command_of(1, &[1], 0),
+            command_of(2, &[1], 0),
             Some(AppCommand::Operation(operations::REDO.id))
         );
-        assert_eq!(command_of(1, &[2], 0), None);
-        assert_eq!(command_of(1, &[3], 0), Some(AppCommand::OpenSettings));
+        assert_eq!(command_of(2, &[2], 0), None);
+        assert_eq!(command_of(2, &[3], 0), Some(AppCommand::OpenSettings));
         keymap.set_shortcuts(operations::UNDO.id, &[]).unwrap();
         assert_eq!(ShortcutLabels::read(&keymap).undo, "");
     }
@@ -485,32 +514,46 @@ mod tests {
             _ => "",
         };
         assert_eq!(label(0), "New");
-        assert_eq!(command_of(0, &[0], 2), Some(AppCommand::New));
+        assert_eq!(command_of(1, &[0], 2), Some(AppCommand::New));
         assert_eq!(label(1), "New from Preset");
         for (index, preset) in Preset::ALL.into_iter().enumerate() {
             assert!(
                 matches!(presets[index], MenuItem::Action(action) if action.label == preset.name())
             );
             assert_eq!(
-                command_of(0, &[1, index], 2),
+                command_of(1, &[1, index], 2),
                 Some(AppCommand::NewFromPreset(preset))
             );
         }
-        assert_eq!(command_of(0, &[1, Preset::ALL.len()], 2), None);
-        assert_eq!(command_of(0, &[2], 2), Some(AppCommand::Open));
+        assert_eq!(command_of(1, &[1, Preset::ALL.len()], 2), None);
+        assert_eq!(command_of(1, &[2], 2), Some(AppCommand::Open));
         assert_eq!(label(3), "Open Recent");
-        assert_eq!(command_of(0, &[3, 1], 2), Some(AppCommand::OpenRecent(1)));
+        assert_eq!(command_of(1, &[3, 1], 2), Some(AppCommand::OpenRecent(1)));
         // The line between the documents and Clear Recent asks for nothing.
-        assert_eq!(command_of(0, &[3, 2], 2), None);
-        assert_eq!(command_of(0, &[3, 3], 2), Some(AppCommand::ClearRecent));
+        assert_eq!(command_of(1, &[3, 2], 2), None);
+        assert_eq!(command_of(1, &[3, 3], 2), Some(AppCommand::ClearRecent));
         assert_eq!(label(5), "Save");
-        assert_eq!(command_of(0, &[5], 2), Some(AppCommand::Save));
-        assert_eq!(command_of(0, &[6], 2), Some(AppCommand::SaveAs));
+        assert_eq!(command_of(1, &[5], 2), Some(AppCommand::Save));
+        assert_eq!(command_of(1, &[6], 2), Some(AppCommand::SaveAs));
         assert_eq!(label(8), "Quit");
-        assert_eq!(command_of(0, &[8], 2), Some(AppCommand::Quit));
+        assert_eq!(command_of(1, &[8], 2), Some(AppCommand::Quit));
         // Without recent documents, Clear Recent is disabled.
         let none = recent_items(&[]);
         assert!(matches!(none[1], MenuItem::Action(action) if !action.enabled));
+    }
+
+    #[test]
+    fn the_application_menu_shows_the_splash_screen_and_opens_the_links() {
+        let items = application_items();
+        assert!(matches!(items[0], MenuItem::Action(action) if action.label == "Splash Screen"));
+        assert_eq!(command_of(0, &[0], 0), Some(AppCommand::ShowSplash));
+        assert_eq!(command_of(0, &[1], 0), None);
+        for (index, link) in [(2, Link::Repository), (3, Link::Documentation)] {
+            assert!(
+                matches!(items[index], MenuItem::Action(action) if action.label == link.label())
+            );
+            assert_eq!(command_of(0, &[index], 0), Some(AppCommand::OpenLink(link)));
+        }
     }
 
     #[test]
