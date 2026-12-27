@@ -6,9 +6,10 @@
 //! with the mode, the selection and the edit context it shares. The context outlives
 //! documents: a new or opened one keeps the pivot, snapping and tools.
 //!
-//! A document comes new (one page, in one of the [`PAGE_SIZES`]) or from a `.koebi` file
-//! ([`koebi_doc::file`]), and is saved to its file atomically, the previous version kept as a
-//! backup when the person wants one.
+//! A document comes new (one page, in one of the [`PAGE_SIZES`] or its module's, with its
+//! module's units and color mode) or from a `.koebi` file ([`koebi_doc::file`]), and is saved
+//! to its file atomically, the previous version kept as a backup when the person wants one. Its
+//! file keeps the module it was made in ([`crate::modules`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,11 +18,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use koebi_doc::eval::{Evaluator, Inspection, Program};
 use koebi_doc::file::{self, DocumentFile, FileError, Issue, Meta, PreviewZone, Section};
 use koebi_doc::ops;
-use koebi_doc::{Document, NodeId, Session};
+use koebi_doc::{Document, NodeId, Session, Setup};
 use koebi_geom::{Rect, Vector};
 use koebi_i18n::n_;
 
 use crate::canvas::{Previews, previews};
+use crate::modules::{self, Capabilities, Module, Start};
 use crate::saved::{with_suffix, write_atomically};
 use crate::selection::{Mark, SelectionMarks, SelectionOverlay, SelectionStyle};
 
@@ -103,9 +105,10 @@ pub(crate) const PAGE_SIZES: [(&str, Vector); 6] = [
 /// The size of a new document's page: A4 landscape.
 pub(crate) const NEW_PAGE: Vector = PAGE_SIZES[0].1;
 
-/// A new document: one page of `size` at the origin, nothing to undo. A size that cannot be a
-/// page's (empty, or not finite) leaves it A4 landscape.
-fn new_document(size: Vector) -> Document {
+/// A new document as `start` says: one page of its size at the origin, its units and color
+/// mode, nothing to undo. A size that cannot be a page's (empty, or not finite) leaves it A4
+/// landscape.
+fn new_document(start: Start) -> Document {
     let (mut document, new) = match ops::new_document() {
         Ok(made) => made,
         Err(error) => {
@@ -114,10 +117,11 @@ fn new_document(size: Vector) -> Document {
             return Document::new();
         }
     };
+    let size = start.page;
     if size != NEW_PAGE {
         // A resize that fails leaves the page as it was.
         match ops::resize_page(&mut document, new.page, size) {
-            Ok(()) => document.reset_history(),
+            Ok(()) => {}
             Err(ops::OpError::Degenerate) => koebi_core::warn!(
                 "a page cannot be {} × {}: A4 landscape instead",
                 size.x,
@@ -126,6 +130,16 @@ fn new_document(size: Vector) -> Document {
             Err(error) => koebi_core::error!("a new page cannot be resized: {error:?}"),
         }
     }
+    let setup = Setup {
+        units: start.units,
+        color_mode: start.color_mode,
+        ..document.setup()
+    };
+    if let Err(error) = ops::set_setup(&mut document, setup) {
+        koebi_core::error!("a new document cannot be set up: {error:?}");
+    }
+    // What made it is not undone.
+    document.reset_history();
     document
 }
 
@@ -133,7 +147,7 @@ impl DocumentState {
     /// A new document, never saved.
     pub(crate) fn new() -> Self {
         Self {
-            session: Session::new(new_document(NEW_PAGE)),
+            session: Session::new(new_document(Start::CORE)),
             evaluator: Evaluator::new(),
             path: None,
             meta: Meta::default(),
@@ -147,17 +161,47 @@ impl DocumentState {
         }
     }
 
-    /// Replaces the document with a new one, never saved, its page of `size` ([`NEW_PAGE`]
-    /// for a new document's own).
-    pub(crate) fn renew(&mut self, size: Vector) {
+    /// Replaces the document with a new one, never saved, made in the module `module` (empty
+    /// for the Classic mode) as `start` says.
+    pub(crate) fn renew(&mut self, start: Start, module: &str) {
         let generation = self.generation + 1;
         let mut session = std::mem::take(&mut self.session);
-        session.replace(new_document(size));
+        session.replace(new_document(start));
         *self = Self {
             session,
             generation,
             ..Self::new()
         };
+        module.clone_into(&mut self.meta.module);
+    }
+
+    /// The id of the module it was made in when this version does not have that module: it
+    /// shows in the Classic mode, and its file keeps the id.
+    pub(crate) fn missing_module(&self) -> Option<&str> {
+        let id = self.meta.module.as_str();
+        (!id.is_empty() && modules::find(id).is_none()).then_some(id)
+    }
+
+    /// The module it was made in: `None` for the Classic mode, or a module this version does not
+    /// have.
+    pub(crate) fn module(&self) -> Option<&'static dyn Module> {
+        modules::find(&self.meta.module)
+    }
+
+    /// What its module pins, while the document holds the module's value: a file holding
+    /// another (written by another version, say) can be brought back to it. Nothing for the
+    /// Classic mode.
+    pub(crate) fn capabilities(&self) -> Capabilities {
+        let Some(module) = self.module() else {
+            return Capabilities::CORE;
+        };
+        let (pinned, start) = (module.capabilities(), module.new_document());
+        let setup = self.session.document().setup();
+        Capabilities {
+            is_unit_pinned: pinned.is_unit_pinned && setup.units == start.units,
+            is_color_mode_pinned: pinned.is_color_mode_pinned
+                && setup.color_mode == start.color_mode,
+        }
     }
 
     /// Opens the document of the file `path` in place of this one; returns what reading could
@@ -398,158 +442,4 @@ pub(crate) fn active_of(pages: &[Arc<Program>], active: Option<NodeId>) -> Optio
 }
 
 #[cfg(test)]
-mod tests {
-    use koebi_doc::Edit;
-    use koebi_doc::ops::Shape;
-    use koebi_geom::{Point, Vector};
-
-    use super::*;
-
-    fn directory(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("koebi-document-{name}-{}", std::process::id()));
-        std::fs::remove_dir_all(&dir).ok();
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    #[test]
-    fn a_new_document_s_page_takes_the_size_asked_with_nothing_to_undo() {
-        let mut state = DocumentState::new();
-        let size = |state: &mut DocumentState| {
-            let pages = state.pages();
-            assert_eq!(pages.len(), 1);
-            pages[0].size()
-        };
-        assert_eq!(size(&mut state), NEW_PAGE);
-        for (_, asked) in PAGE_SIZES {
-            state.renew(asked);
-            assert!((size(&mut state) - asked).length() < 1e-9);
-            assert!(!state.is_changed());
-            assert_eq!(state.session().document().undo_labels().count(), 0);
-        }
-        // A size no page can have leaves it A4 landscape.
-        state.renew(Vector::new(0.0, 210.0));
-        assert_eq!(size(&mut state), NEW_PAGE);
-        assert_eq!(state.session().document().undo_labels().count(), 0);
-    }
-
-    #[test]
-    fn rows_get_an_object_s_preview_and_a_paint_s_vignette() {
-        let mut state = DocumentState::new();
-        let document = state.session().document();
-        let page = ops::pages(document).next().expect("a page");
-        let stack = ops::page_stack(document, page).expect("a stack");
-        let square = state
-            .session_mut()
-            .run("Add", |document| {
-                ops::add_shape(document, stack, Shape::Rectangle(Vector::new(10.0, 10.0)))
-            })
-            .unwrap();
-        let fill = ops::paints(state.session().document(), square)
-            .next()
-            .expect("a shape comes with a fill");
-        let mut previews = Previews::default();
-        previews.begin_frame();
-        let extent = koebi_core::Extent::new(32, 32);
-        previews.show(square, extent);
-        previews.show(fill, extent);
-        state.previews(&mut previews);
-        let preview = previews.program_of(square).expect("the square's preview");
-        assert_eq!(preview.page(), square);
-        let vignette = previews.program_of(fill).expect("the fill's vignette");
-        assert_eq!(vignette.page(), fill);
-        assert_eq!(vignette.size(), Vector::new(24.0, 24.0));
-    }
-
-    #[test]
-    fn a_new_document_shows_its_a4_page_and_keeps_its_program() {
-        let mut state = DocumentState::new();
-        assert_eq!(
-            state.page(),
-            Some(Rect::new(Point::ORIGIN, Point::new(297.0, 210.0)))
-        );
-        let first = Arc::clone(&state.pages()[0]);
-        let again = Arc::clone(&state.pages()[0]);
-        // Unchanged, the document's program is not made again.
-        assert!(Arc::ptr_eq(&first, &again));
-        assert_eq!(state.name(), None);
-        assert!(!state.is_changed());
-    }
-
-    #[test]
-    fn a_document_saved_opens_again_unchanged() {
-        let dir = directory("save");
-        let path = dir.join("Plan.koebi");
-        let mut state = DocumentState::new();
-        // A change: the page goes.
-        let page = state
-            .session()
-            .document()
-            .graph()
-            .nodes()
-            .next()
-            .map(koebi_doc::Node::id);
-        state
-            .session_mut()
-            .run("Change", |document| {
-                document.apply(Edit::Rename {
-                    node: page.unwrap(),
-                    name: "Sheet".into(),
-                })
-            })
-            .unwrap();
-        assert!(state.is_changed());
-        state.save(&path, true, None).unwrap();
-        assert!(!state.is_changed());
-        assert_eq!(state.name().as_deref(), Some("Plan"));
-        assert_eq!(state.meta.name, "Plan");
-        assert!(state.meta.created > 0);
-        // Saved again, with a preview: the first version is the backup.
-        state.save(&path, true, Some(vec![1, 2, 3])).unwrap();
-        assert!(with_suffix(&path, ".bak").exists());
-        let mut opened = DocumentState::new();
-        let generation = opened.generation();
-        let issues = opened.open(&path).unwrap();
-        assert!(issues.is_empty(), "{issues:?}");
-        assert_eq!(opened.generation(), generation + 1);
-        assert_eq!(
-            opened.session().document().content(),
-            state.session().document().content()
-        );
-        assert!(!opened.is_changed());
-        assert_eq!(opened.path(), Some(path.as_path()));
-        assert_eq!(opened.preview(), Some(&[1_u8, 2, 3][..]));
-        let (zone, _) = opened.preview_zone().expect("the first page");
-        assert_eq!(zone, Rect::new(Point::ORIGIN, Point::new(297.0, 210.0)));
-        // A file that is not a document leaves the open one as it was.
-        let other = dir.join("notes.koebi");
-        std::fs::write(&other, b"not a document").unwrap();
-        assert!(matches!(
-            opened.open(&other),
-            Err(OpenError::File(FileError::NotKoebi))
-        ));
-        assert_eq!(opened.path(), Some(path.as_path()));
-        assert!(matches!(
-            opened.open(&dir.join("missing.koebi")),
-            Err(OpenError::Io(_))
-        ));
-        // A new preview zone is a change, which a save keeps.
-        let zone = PreviewZone::Rect(Rect::new(Point::new(10.0, 10.0), Point::new(50.0, 40.0)));
-        opened.set_zone(zone);
-        assert!(opened.is_changed());
-        assert_eq!(
-            opened.preview_zone().map(|(rect, _)| rect),
-            Some(Rect::new(Point::new(10.0, 10.0), Point::new(50.0, 40.0)))
-        );
-        opened.save(&path, false, None).unwrap();
-        assert!(!opened.is_changed());
-        let mut again = DocumentState::new();
-        again.open(&path).unwrap();
-        assert_eq!(again.zone(), zone);
-        opened.renew(NEW_PAGE);
-        assert_eq!(opened.path(), None);
-        assert_eq!(opened.generation(), generation + 2);
-        std::fs::remove_dir_all(&dir).ok();
-    }
-}
+mod tests;

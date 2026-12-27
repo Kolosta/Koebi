@@ -1,5 +1,5 @@
 //! What the status bar of a window shows: the shortcuts that apply where the pointer is, as
-//! Blender does, and the version.
+//! Blender does, the document's module ([`ModuleBadge`]) and the version.
 //!
 //! - **Which**: the actions of the contexts under the pointer (an action in progress's alone,
 //!   [`koebi_ui::UiState::chain_at`]) that have a hint ([`koebi_input::ActionDef::hint`]),
@@ -10,12 +10,55 @@
 //!   which to keep when room is short.
 
 use koebi_core::Vec2;
-use koebi_i18n::tr;
+use koebi_i18n::{fill_into, tr};
 use koebi_input::{ActionKind, Context, Keymap};
-use koebi_ui::{StatusEntry, UiState};
+use koebi_ui::{StatusBadge, StatusEntry, UiState, WidgetId};
+
+use crate::modules::Module;
 
 /// The text at the end of the bar.
 pub(crate) const VERSION: &str = concat!("Koebi ", env!("CARGO_PKG_VERSION"));
+
+/// The badge of the document's module.
+pub(crate) const BADGE: WidgetId = WidgetId::new("status-bar-module");
+
+/// The document's module as the status bar shows it before the version: its icon and its name,
+/// its version and what it is for in its tooltip, written again only when the module or the
+/// language changes.
+#[derive(Debug, Default)]
+pub(crate) struct ModuleBadge {
+    /// The module and the language ([`koebi_i18n::revision`]) the tooltip was written for.
+    written: Option<(&'static str, u64)>,
+    /// What the badge's tooltip tells, written for them.
+    tooltip: String,
+}
+
+impl ModuleBadge {
+    /// What the bar shows of `module`: nothing in the Classic mode (`None`).
+    pub(crate) fn of(&mut self, module: Option<&'static dyn Module>) -> Option<StatusBadge<'_>> {
+        let info = module?.info();
+        let written = (info.id, koebi_i18n::revision());
+        if self.written != Some(written) {
+            self.tooltip.clear();
+            fill_into(
+                &mut self.tooltip,
+                tr("{module}, version {version}: {description}"),
+                &[
+                    ("module", &info.name()),
+                    ("version", &info.version),
+                    ("description", &info.description()),
+                ],
+            );
+            self.written = Some(written);
+        }
+        Some(StatusBadge {
+            id: BADGE,
+            icon: info.icon,
+            label: info.name(),
+            tooltip: &self.tooltip,
+        })
+    }
+}
 
 /// The shortcuts a window's status bar shows, worked out each frame in buffers kept between
 /// frames.

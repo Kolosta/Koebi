@@ -25,6 +25,10 @@ koebi_design::tokens! {
         semantic::SPACING_CONTROL_INSET;
     /// Status bar: gap.
     STATUS_BAR_GAP_DEFAULT = "status-bar.gap.default": Dimension = px(12.0), range(0.0, 48.0);
+    /// Status bar: space between the icon of the badge before the end (the document's module)
+    /// and its name.
+    STATUS_BAR_ICON_GAP_DEFAULT = "status-bar.icon-gap.default": Dimension = px(6.0),
+        range(0.0, 24.0);
     /// Frame times, above the status bar: background color, the theme's deepest surface, made
     /// translucent by the opacity below.
     STATUS_BAR_FRAME_TIMES_BACKGROUND_COLOR_DEFAULT =

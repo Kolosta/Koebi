@@ -13,7 +13,9 @@ use koebi_render::{Renderer2D, Scene};
 use koebi_testkit::{HeadlessGpu, Image, Tolerance, assert_golden, gpu_or_skip};
 use koebi_text::Fonts;
 use koebi_tokens::KOEBI;
-use koebi_ui::{AppBar, Input, StatusEntry, Styles, Ui, UiState, WidgetId, WindowGlyph};
+use koebi_ui::{
+    AppBar, Input, StatusBadge, StatusEntry, Styles, Ui, UiState, WidgetId, WindowGlyph,
+};
 
 /// Anti-aliased edges may differ by a few units between drivers.
 const CROSS_DRIVER: Tolerance = Tolerance::new(3, 8);
@@ -197,7 +199,7 @@ fn the_status_bar_matches_golden() {
     let mut scene = Scene::new();
     scene.set_clear_color(styles.background);
     let mut ui = Ui::new(&mut scene, &styles, &input, &mut state);
-    ui.status_bar(bar, &entries, "Koebi 0.4.0");
+    ui.status_bar(bar, &entries, None, "Koebi 0.4.0");
     drop(ui);
     #[allow(
         clippy::cast_possible_truncation,
@@ -206,5 +208,44 @@ fn the_status_bar_matches_golden() {
     )]
     let image = render(&gpu, Extent::new(480, height as u32), &scene);
     assert_golden!(image, "status_bar_dark", CROSS_DRIVER);
+    gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn the_status_bar_with_a_badge_matches_golden() {
+    let Some(gpu) = gpu_or_skip("the_status_bar_with_a_badge_matches_golden") else {
+        return;
+    };
+    let design = DesignSystem::new(&KOEBI).expect("Koebi's schema is valid");
+    let styles = Styles::resolve(&design);
+    let mut state = UiState::new();
+    state.set_fonts(Fonts::with_embedded());
+    let input = Input::new();
+    let height = styles.status_bar.height;
+    let bar = Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, height));
+    let entries = [StatusEntry {
+        shortcut: Shortcut::key(Key::Delete),
+        label: "Delete",
+        priority: 7,
+    }];
+    // The document's module before the version, a line between them.
+    let badge = StatusBadge {
+        id: WidgetId::new("module"),
+        icon: koebi_icons::modules::IOF,
+        label: "IOF",
+        tooltip: "IOF, version 0.1.0: Orienteering maps",
+    };
+    let mut scene = Scene::new();
+    scene.set_clear_color(styles.background);
+    let mut ui = Ui::new(&mut scene, &styles, &input, &mut state);
+    ui.status_bar(bar, &entries, Some(badge), "Koebi 0.4.0");
+    drop(ui);
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a bar a few dozen pixels high"
+    )]
+    let image = render(&gpu, Extent::new(320, height as u32), &scene);
+    assert_golden!(image, "status_bar_badge_dark", CROSS_DRIVER);
     gpu.assert_no_validation_errors();
 }

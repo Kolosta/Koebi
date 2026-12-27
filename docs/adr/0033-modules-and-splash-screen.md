@@ -39,8 +39,9 @@ It had no scrolling and no thumbnails, and its fixed height clipped long lists.
 
 ### Modules
 
-A module is a type implementing `Module`, compiled into the application and registered at
-start-up. Every hook has a default, so an empty module only states its identity:
+A module is a type implementing `Module`, compiled into the application and listed in its
+registry (`apps/koebi/src/modules.rs`). Every hook has a default, so an empty module only states
+its identity:
 
 | Hook | What it gives |
 |---|---|
@@ -66,8 +67,15 @@ start-up. Every hook has a default, so an empty module only states its identity:
 
   It never touches editors' internals.
 - **Activation:** the active module is part of the document (`META`, ADR 0031), so opening a
-  file restores it. A file whose module is not available opens in the Classic mode, and saving
-  keeps the module's id.
+  file restores it. A file whose module is not available opens in the Classic mode (the core's
+  alone), a message saying it opens without the module, and saving keeps the module's id.
+  - A new document starts in a module from the splash screen or *File › New in Module*: as the
+    module starts them, in its workspace. *New* keeps the module of the document it replaces.
+  - The status bar shows the module's icon and name before the version; its tooltip gives its
+    version and what it is for. The Classic mode shows nothing there.
+  - What a module pins shows disabled, saying why: the unit system and the color mode in
+    *Properties › Document*. A pin holds while the document has the module's value: a file
+    that holds another (written by another version, say) can still be brought back to it.
 - **External modules** (dynamic libraries) are not part of this decision: Rust has no stable ABI.
   They will need their own ADR when wanted.
 - **IOF and Typographie** arrive as empty modules:
@@ -89,8 +97,8 @@ start-up. Every hook has a default, so an empty module only states its identity:
   - Layout: a large Viewport beside Outliner over Properties.
   - Data: a large Outliner beside a small Viewport over Properties and Info.
   - One per module.
-- **A new document** gets a default A4 landscape page centered at the origin: Koebi's default
-  cube. It also gets the document unit of its preset or module.
+- **A new document** gets a default A4 landscape page, its corner at the origin: Koebi's default
+  cube. A module's starts with the module's page, document unit and color mode instead.
 
 ### The splash screen
 

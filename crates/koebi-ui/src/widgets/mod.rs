@@ -91,7 +91,7 @@ pub use scroll::{SCROLL, ScrollAxes, ScrollContent, ScrollState, ScrollStyle};
 pub use scrollbar::{ScrollAxis, Scrollbar, ScrollbarResponse, ScrollbarState};
 pub use separator::SeparatorStyle;
 pub use sidebar::{Sidebar, SidebarResponse, SidebarStage, SidebarState, SidebarStyle, SidebarTab};
-pub use status_bar::{StatusBarStyle, StatusEntry};
+pub use status_bar::{StatusBadge, StatusBarStyle, StatusEntry};
 pub use swatch::{SwatchStyle, checkerboard};
 pub(crate) use text_field::TextState;
 pub use text_field::{

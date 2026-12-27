@@ -1,6 +1,7 @@
 //! The windows' tests: what closes with a window, presets, steady frames of a main window.
 
 use super::*;
+use crate::editors::presets::Preset;
 
 const MAIN: Role = Role::Main;
 
@@ -28,7 +29,7 @@ fn roles() -> Vec<(WindowId, Role)> {
 /// Asserts that a main window's frame as [`AppWindow::draw`] builds it, without its native
 /// window, allocates nothing once laid out (CLAUDE.md, *Hot paths*), still or with the
 /// pointer over each part: the bar with the application's menus, every area of `workspace`
-/// with `editors`, the status bar.
+/// with `editors`, the status bar, its module's badge and the badge's tooltip.
 fn assert_steady(mut workspace: Workspace, mut editors: Editors) {
     use koebi_design::DesignSystem;
     use koebi_input::Keymap;
@@ -45,6 +46,12 @@ fn assert_steady(mut workspace: Workspace, mut editors: Editors) {
     let labels = ShortcutLabels::read(&keymap);
     let mut view = WorkspaceView::new();
     let mut content = Content::new();
+    // A document of a module: the status bar shows its badge.
+    let module = crate::modules::ALL[0];
+    content
+        .document
+        .renew(module.new_document(), module.info().id);
+    let mut badge = ModuleBadge::default();
     let mut views = CanvasViews::default();
     let mut chrome = AppChrome::default();
     let mut status = StatusShortcuts::default();
@@ -104,29 +111,46 @@ fn assert_steady(mut workspace: Workspace, mut editors: Editors) {
             let work = Rect::from_min_max(rest.min, Vec2::new(rest.max.x, split));
             ui.workspace(&mut view, &mut workspace, work, &mut host);
             let bar = Rect::from_min_max(Vec2::new(rest.min.x, split), rest.max);
-            ui.status_bar(bar, entries, VERSION);
+            let module = host.content.document.module();
+            ui.status_bar(bar, entries, badge.of(module), VERSION);
             picking::elsewhere(ui, area, &mut host.content.picking);
         });
         ui.screen_pick_layer(area);
         drop(ui);
         input.end_frame();
+        // Where the badge lies, and whether its tooltip shows.
+        let badge = crate::status::BADGE;
+        (
+            state.widget_rect(badge),
+            state.tooltip_shown() == Some(badge),
+        )
     };
+    let (badge_at, _) = frame(&mut input);
+    let badge_at = badge_at
+        .expect("a document of a module shows its badge")
+        .center();
     // Still; then over the bar, the middle of every area, the status bar.
     let pointers = [None, Some(Vec2::new(200.0, 12.0))]
         .into_iter()
         .chain(middles.into_iter().map(Some))
-        .chain([Some(Vec2::new(640.0, 790.0))]);
+        .chain([Some(Vec2::new(640.0, 790.0)), Some(badge_at)]);
     let mut failures = Vec::new();
     for pointer in pointers {
         if let Some(at) = pointer {
             input.pointer_moved(at);
         }
-        for _ in 0..10 {
-            frame(&mut input);
+        // Over the badge, long enough for its tooltip to show.
+        let frames = if pointer == Some(badge_at) { 80 } else { 10 };
+        let mut has_tooltip = false;
+        for _ in 0..frames {
+            has_tooltip = frame(&mut input).1;
         }
-        let (count, ()) = koebi_testkit::allocations(|| frame(&mut input));
+        let (count, _) = koebi_testkit::allocations(|| frame(&mut input));
         if count > 0 {
             failures.push(format!("pointer at {pointer:?}: {count}"));
+        }
+        if pointer == Some(badge_at) {
+            assert!(has_tooltip, "the badge tells more about the module");
         }
     }
     assert!(
@@ -152,7 +176,15 @@ fn a_steady_frame_of_the_main_window_allocates_nothing() {
 #[test]
 fn a_steady_frame_of_every_preset_allocates_nothing() {
     for preset in Preset::ALL {
-        let (workspace, editors) = preset.build();
+        let (workspace, editors) = preset.layout().build();
+        assert_steady(workspace, editors);
+    }
+}
+
+#[test]
+fn a_steady_frame_of_every_module_s_workspace_allocates_nothing() {
+    for module in crate::modules::ALL {
+        let (workspace, editors) = module.workspace().build();
         assert_steady(workspace, editors);
     }
 }
@@ -161,8 +193,8 @@ fn a_steady_frame_of_every_preset_allocates_nothing() {
 fn a_preset_replaces_the_workspace_and_leaves_the_settings() {
     let (workspace, editors) = crate::editors::default_workspace();
     let mut content = WindowContent::workspace(workspace, editors);
-    content.start_from(Preset::Data);
-    let (expected, kinds) = Preset::Data.build();
+    content.start_from(Preset::Data.layout());
+    let (expected, kinds) = Preset::Data.layout().build();
     let WindowContent::Workspace {
         workspace, editors, ..
     } = &content
@@ -174,7 +206,7 @@ fn a_preset_replaces_the_workspace_and_leaves_the_settings() {
         assert_eq!(editors.kind(editor), kinds.kind(editor));
     }
     let mut settings = WindowContent::Settings(Box::new(SettingsView::new()));
-    settings.start_from(Preset::General);
+    settings.start_from(Preset::General.layout());
     assert!(matches!(settings, WindowContent::Settings(_)));
 }
 

@@ -12,7 +12,6 @@ use std::time::{Duration, Instant};
 use koebi_core::log::Level;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::file::FileError;
-use koebi_geom::Vector;
 use koebi_gpu::RenderOutcome;
 use koebi_i18n::{fill, tr, trn};
 use koebi_platform::{
@@ -26,15 +25,15 @@ use koebi_workspace::{EditorId, Workspace};
 use crate::app_icon::AppIcon;
 use crate::chrome::AppCommand;
 use crate::cursors::AppCursors;
-use crate::document::NEW_PAGE;
 use crate::document::OpenError;
-use crate::editors::presets::Preset;
+use crate::editors::presets::WorkspaceLayout;
 use crate::editors::{Editors, Entry, default_floating};
 use crate::files::{Intent, NewDocument, Step};
 use crate::frame_times::FrameTimes;
 use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
 use crate::interface::Question;
+use crate::modules;
 use crate::operations::{self, Outcome};
 use crate::options::{Options, StartWindow};
 use crate::preview::{self, PreviewRequest};
@@ -130,13 +129,21 @@ impl KoebiApp {
                     }
                 }
                 AppCommand::New => {
-                    let intent = Intent::New(NewDocument::PLAIN);
+                    // In the module of the document it replaces, as that module starts them.
+                    let module = self.interface.content.document.module();
+                    let intent = Intent::New(NewDocument::of(module));
                     if let Some(control) = self.request(context, index, intent) {
                         return control;
                     }
                 }
                 AppCommand::NewFromPreset(preset) => {
-                    if let Some(control) = self.new_from(context, index, preset, NEW_PAGE) {
+                    let new = NewDocument::PLAIN;
+                    if let Some(control) = self.new_in(context, index, new, preset.layout()) {
+                        return control;
+                    }
+                }
+                AppCommand::NewInModule(module) => {
+                    if let Some(control) = self.new_in_module(context, index, module) {
                         return control;
                     }
                 }
@@ -253,22 +260,35 @@ impl KoebiApp {
         AppControl::Continue
     }
 
-    /// A new document in `preset`, its page of `page`, asked from the window at `index`: the
+    /// The new document `new`, in the workspace `layout`, asked from the window at `index`: the
     /// workspace that changes is its main window's. Returns what the application does next
     /// when it quits.
-    fn new_from(
+    fn new_in(
         &mut self,
         context: &mut AppContext,
         index: usize,
-        preset: Preset,
-        page: Vector,
+        new: NewDocument,
+        layout: WorkspaceLayout,
     ) -> Option<AppControl> {
         let host = self.main_index(index).unwrap_or(index);
         let intent = Intent::New(NewDocument {
-            page,
-            workspace: self.windows.get(host).map(|main| (main.id(), preset)),
+            workspace: self.windows.get(host).map(|main| (main.id(), layout)),
+            ..new
         });
         self.request(context, index, intent)
+    }
+
+    /// A new document of the module at `module` in [`modules::ALL`], in its workspace, asked
+    /// from the window at `index`. Returns what the application does next when it quits.
+    fn new_in_module(
+        &mut self,
+        context: &mut AppContext,
+        index: usize,
+        module: usize,
+    ) -> Option<AppControl> {
+        let module = *modules::ALL.get(module)?;
+        let layout = module.workspace();
+        self.new_in(context, index, NewDocument::of(Some(module)), layout)
     }
 
     /// `intent` asked from the window at `index`: at once when the document has no changes, else
@@ -444,11 +464,11 @@ impl KoebiApp {
             Intent::New(new) => {
                 // The splash screen's work is done, wherever the new document was asked.
                 self.interface.splash = None;
-                self.interface.content.document.renew(new.page);
-                if let Some((id, preset)) = new.workspace
+                self.interface.content.document.renew(new.start, new.module);
+                if let Some((id, layout)) = new.workspace
                     && let Some(window) = self.windows.iter_mut().find(|shown| shown.id() == id)
                 {
-                    window.content.start_from(preset);
+                    window.content.start_from(layout);
                 }
                 self.redraw_all();
                 None
@@ -488,6 +508,21 @@ impl KoebiApp {
                                 count,
                             ),
                             &[("file", &path.display()), ("count", &count)],
+                        ),
+                    );
+                }
+                if let Some(module) = self.interface.content.document.missing_module() {
+                    // Its id stays in its file, for a version that has the module.
+                    let module = module.to_owned();
+                    koebi_core::info!(
+                        "{} is of the module {module}, not compiled in",
+                        path.display()
+                    );
+                    self.report_with(
+                        Level::Warn,
+                        &fill(
+                            tr("\u{201c}{file}\u{201d} was made in the module \u{201c}{module}\u{201d}, which this version does not have: it opens without it."),
+                            &[("file", &path.display()), ("module", &module)],
                         ),
                     );
                 }

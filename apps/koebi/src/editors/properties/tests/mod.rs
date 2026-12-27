@@ -30,6 +30,7 @@ use super::{Panel, Shown, View, ids, kind_of, show, top_bar};
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 use crate::editors::picking::Picking;
+use crate::modules::Capabilities;
 
 const ID: WidgetId = WidgetId::new("properties");
 
@@ -61,6 +62,8 @@ struct Harness {
     bar: Option<Rect>,
     /// The eyedropper's session, as the window's content keeps it.
     picking: Picking,
+    /// What the document's module pins.
+    capabilities: Capabilities,
 }
 
 /// The height of the top bar of [`Harness::with_bar`], and the gap between its parts.
@@ -92,6 +95,7 @@ impl Harness {
             previews: Previews::default(),
             bar: None,
             picking: Picking::default(),
+            capabilities: Capabilities::CORE,
         };
         // The first frame measures the panels' content, which the second shows whole.
         harness.frame();
@@ -133,6 +137,7 @@ impl Harness {
                 items: &mut self.items,
                 previews: &mut self.previews,
                 picking: &mut self.picking,
+                capabilities: self.capabilities,
             };
             asked = show(&mut ui, ID, content, &self.design, &mut self.view, shown);
             // As the window ends its frame: a press here ends the eyedropper's session.

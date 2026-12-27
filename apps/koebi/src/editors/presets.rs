@@ -1,8 +1,8 @@
 //! Workspace presets (ADR 0033): the named layouts of editors a new document can start in.
 //!
 //! Each preset is a few splits of the whole window, in grid fractions, and the kind of editor
-//! every area shows: building one gives a workspace and its editors, as the saved workspace
-//! does at launch.
+//! every area shows ([`WorkspaceLayout`], which modules give too): building one gives a
+//! workspace and its editors, as the saved workspace does at launch.
 
 use koebi_i18n::{nc_, tr, trc};
 use koebi_icons::IconId;
@@ -24,8 +24,20 @@ pub(crate) enum Preset {
     Data,
 }
 
-/// A split of a preset's layout.
-struct Split {
+/// A layout of editors a workspace starts in: a preset's, or a module's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct WorkspaceLayout {
+    /// What it is, for the logs.
+    label: &'static str,
+    /// What the window's first area shows, before the splits.
+    first: EditorKind,
+    /// The splits that make it, in order.
+    splits: &'static [Split],
+}
+
+/// A split of a layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Split {
     /// The area it splits, by its place among the areas made so far: the window's first.
     area: usize,
     /// The line's orientation.
@@ -38,8 +50,18 @@ struct Split {
 }
 
 /// A split of `area` along a line of `orientation` at `at` of the window, its new area showing
-/// `kind`.
-const fn split(area: usize, orientation: Orientation, at: (u32, u32), kind: EditorKind) -> Split {
+/// `kind`. The fraction lies strictly inside the window: a layout's splits being constants, one
+/// that does not fails to compile.
+pub(crate) const fn split(
+    area: usize,
+    orientation: Orientation,
+    at: (u32, u32),
+    kind: EditorKind,
+) -> Split {
+    assert!(
+        at.0 > 0 && at.0 < at.1,
+        "a split lies strictly inside the window"
+    );
     Split {
         area,
         orientation,
@@ -107,20 +129,28 @@ impl Preset {
         }
     }
 
-    /// What the window's first area shows, before the splits.
-    const fn first(self) -> EditorKind {
+    /// Its layout.
+    pub(crate) const fn layout(self) -> WorkspaceLayout {
         match self {
-            Self::General | Self::Layout => EditorKind::Viewport,
-            Self::Data => EditorKind::Outliner,
+            Self::General => WorkspaceLayout::new("General", EditorKind::Viewport, &GENERAL),
+            Self::Layout => WorkspaceLayout::new("Layout", EditorKind::Viewport, &LAYOUT),
+            Self::Data => WorkspaceLayout::new("Data", EditorKind::Outliner, &DATA),
         }
     }
+}
 
-    /// The splits that make its layout, in order.
-    const fn splits(self) -> &'static [Split] {
-        match self {
-            Self::General => &GENERAL,
-            Self::Layout => &LAYOUT,
-            Self::Data => &DATA,
+impl WorkspaceLayout {
+    /// The layout `label` (for the logs): the window's first area showing `first`, then
+    /// `splits`.
+    pub(crate) const fn new(
+        label: &'static str,
+        first: EditorKind,
+        splits: &'static [Split],
+    ) -> Self {
+        Self {
+            label,
+            first,
+            splits,
         }
     }
 
@@ -129,10 +159,11 @@ impl Preset {
         let mut workspace = Workspace::new();
         let mut editors = Editors::default();
         if let Some(editor) = workspace.editors().next() {
-            editors.set(editor, self.first());
+            editors.set(editor, self.first);
         }
         let mut areas: Vec<_> = workspace.layout().areas().map(|(area, _)| area).collect();
-        for step in self.splits() {
+        let label = self.label;
+        for step in self.splits {
             let position = GRID / step.at.1 * step.at.0;
             let split = areas
                 .get(step.area)
@@ -144,8 +175,8 @@ impl Preset {
                     areas.push(split.area);
                 }
                 // The splits are fixed: this is a defect, shown as one.
-                Some(Err(error)) => koebi_core::error!("the {self:?} preset cannot split: {error}"),
-                None => koebi_core::error!("the {self:?} preset splits an area it has not"),
+                Some(Err(error)) => koebi_core::error!("the {label} layout cannot split: {error}"),
+                None => koebi_core::error!("the {label} layout splits an area it has not"),
             }
         }
         (workspace, editors)
@@ -160,7 +191,7 @@ mod tests {
 
     /// The rectangle of the area whose editor shows `kind` in `preset`'s workspace.
     fn rects(preset: Preset) -> impl Fn(EditorKind) -> GridRect {
-        let (workspace, editors) = preset.build();
+        let (workspace, editors) = preset.layout().build();
         workspace.check().unwrap();
         let areas: Vec<(EditorKind, GridRect)> = workspace
             .layout()
@@ -179,7 +210,7 @@ mod tests {
     }
 
     fn kinds(preset: Preset) -> Vec<EditorKind> {
-        let (workspace, editors) = preset.build();
+        let (workspace, editors) = preset.layout().build();
         let mut kinds: Vec<_> = workspace
             .editors()
             .map(|editor| editors.kind(editor))

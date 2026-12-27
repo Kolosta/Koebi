@@ -12,11 +12,10 @@
 
 use std::path::{Path, PathBuf};
 
-use koebi_geom::Vector;
 use koebi_platform::{DialogId, FileDialogAnswer, WindowId};
 
-use crate::document::NEW_PAGE;
-use crate::editors::presets::Preset;
+use crate::editors::presets::WorkspaceLayout;
+use crate::modules::{Module, Start};
 
 mod options;
 pub(crate) mod recent;
@@ -27,18 +26,33 @@ pub(crate) use recent::{KEPT, Recent};
 /// What a new document starts with.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct NewDocument {
-    /// Its page's size, in document units.
-    pub(crate) page: Vector,
-    /// When it starts from a preset: the main window whose workspace becomes the preset's.
-    pub(crate) workspace: Option<(WindowId, Preset)>,
+    /// Its page, its units and its color mode.
+    pub(crate) start: Start,
+    /// The id of the module it is made in: empty for the Classic mode.
+    pub(crate) module: &'static str,
+    /// When it starts in a layout (a preset's or its module's): the main window whose workspace
+    /// becomes it.
+    pub(crate) workspace: Option<(WindowId, WorkspaceLayout)>,
 }
 
 impl NewDocument {
-    /// A new document's own: an A4 landscape page, in the workspace as it is.
+    /// A new document of the Classic mode: an A4 landscape page in millimetres, for screens, in
+    /// the workspace as it is.
     pub(crate) const PLAIN: Self = Self {
-        page: NEW_PAGE,
+        start: Start::CORE,
+        module: "",
         workspace: None,
     };
+
+    /// A new document of `module` (the Classic mode for `None`), as it starts them, in the
+    /// workspace as it is.
+    pub(crate) fn of(module: Option<&dyn Module>) -> Self {
+        module.map_or(Self::PLAIN, |module| Self {
+            start: module.new_document(),
+            module: module.info().id,
+            workspace: None,
+        })
+    }
 }
 
 /// What happens to the open document, asked by a command or the system.
@@ -213,6 +227,7 @@ pub(crate) fn with_extension(path: PathBuf) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editors::presets::Preset;
 
     const NEW: Intent = Intent::New(NewDocument::PLAIN);
 
@@ -273,10 +288,21 @@ mod tests {
     }
 
     #[test]
+    fn a_new_document_of_a_module_starts_as_it_says_in_the_workspace_as_it_is() {
+        assert_eq!(NewDocument::of(None), NewDocument::PLAIN);
+        for module in crate::modules::ALL {
+            let new = NewDocument::of(Some(module));
+            assert_eq!(new.start, module.new_document());
+            assert_eq!(new.module, module.info().id);
+            assert_eq!(new.workspace, None);
+        }
+    }
+
+    #[test]
     fn a_preset_keeps_its_window_through_the_save_asked_first() {
         let mut flow = Flow::default();
         let new = Intent::New(NewDocument {
-            workspace: Some((WindowId(4), Preset::Data)),
+            workspace: Some((WindowId(4), Preset::Data.layout())),
             ..NewDocument::PLAIN
         });
         assert_eq!(flow.request(new.clone(), true), Step::Ask);

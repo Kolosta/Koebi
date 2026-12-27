@@ -96,7 +96,8 @@ fn the_file_menu_asks_for_the_document_commands_and_its_recent_files() {
     let names = documents.entries();
     let recent = recent_items(names);
     let presets = preset_items();
-    let items = file_items(&presets, &recent[..names.len() + 2], &labels);
+    let modules = module_items();
+    let items = file_items(&presets, &modules, &recent[..names.len() + 2], &labels);
     let label = |index: usize| match items[index] {
         MenuItem::Action(action) => action.label,
         MenuItem::Submenu(submenu) => submenu.label,
@@ -115,17 +116,30 @@ fn the_file_menu_asks_for_the_document_commands_and_its_recent_files() {
         );
     }
     assert_eq!(command_of(1, &[1, Preset::ALL.len()], 2), None);
-    assert_eq!(command_of(1, &[2], 2), Some(AppCommand::Open));
-    assert_eq!(label(3), "Open Recent");
-    assert_eq!(command_of(1, &[3, 1], 2), Some(AppCommand::OpenRecent(1)));
+    assert_eq!(label(2), "New in Module");
+    for (index, module) in modules::ALL.into_iter().enumerate() {
+        let info = module.info();
+        assert!(matches!(
+            modules[index],
+            MenuItem::Action(action) if action.label == info.name() && action.icon == Some(info.icon)
+        ));
+        assert_eq!(
+            command_of(1, &[2, index], 2),
+            Some(AppCommand::NewInModule(index))
+        );
+    }
+    assert_eq!(command_of(1, &[2, modules::ALL.len()], 2), None);
+    assert_eq!(command_of(1, &[3], 2), Some(AppCommand::Open));
+    assert_eq!(label(4), "Open Recent");
+    assert_eq!(command_of(1, &[4, 1], 2), Some(AppCommand::OpenRecent(1)));
     // The line between the documents and Clear Recent asks for nothing.
-    assert_eq!(command_of(1, &[3, 2], 2), None);
-    assert_eq!(command_of(1, &[3, 3], 2), Some(AppCommand::ClearRecent));
-    assert_eq!(label(5), "Save");
-    assert_eq!(command_of(1, &[5], 2), Some(AppCommand::Save));
-    assert_eq!(command_of(1, &[6], 2), Some(AppCommand::SaveAs));
-    assert_eq!(label(8), "Quit");
-    assert_eq!(command_of(1, &[8], 2), Some(AppCommand::Quit));
+    assert_eq!(command_of(1, &[4, 2], 2), None);
+    assert_eq!(command_of(1, &[4, 3], 2), Some(AppCommand::ClearRecent));
+    assert_eq!(label(6), "Save");
+    assert_eq!(command_of(1, &[6], 2), Some(AppCommand::Save));
+    assert_eq!(command_of(1, &[7], 2), Some(AppCommand::SaveAs));
+    assert_eq!(label(9), "Quit");
+    assert_eq!(command_of(1, &[9], 2), Some(AppCommand::Quit));
     assert!(matches!(recent[0], MenuItem::Action(action) if action.label == "Plan"));
     // Pinned, marked; missing, still enabled: opening it looks again.
     documents.pin(Path::new("Map.koebi"), true);

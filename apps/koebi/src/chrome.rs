@@ -15,6 +15,7 @@ use koebi_ui::{
 use crate::actions;
 use crate::editors::presets::Preset;
 use crate::files::{KEPT, Recent};
+use crate::modules;
 use crate::operations;
 use crate::splash::{Link, SplashChoice};
 
@@ -62,11 +63,15 @@ pub(crate) enum AppCommand {
     NewInstance,
     /// Opens the settings window, or brings it to the front.
     OpenSettings,
-    /// Replaces the document with a new one.
+    /// Replaces the document with a new one of the same module.
     New,
     /// Replaces the document with a new one, and the workspace of the main window it was chosen
     /// in (or of the main window a floating one belongs to) with the preset's.
     NewFromPreset(Preset),
+    /// Replaces the document with a new one of the module at this place in
+    /// [`crate::modules::ALL`], and the workspace of the main window it was chosen in with the
+    /// module's.
+    NewInModule(usize),
     /// Shows the splash screen over the main window.
     ShowSplash,
     /// Opens a link of the application in the system's browser.
@@ -221,7 +226,8 @@ impl AppChrome {
         let recent = recent_items(view.recent);
         let recent_count = view.recent.len().min(KEPT);
         let presets = preset_items();
-        let file = file_items(&presets, &recent[..recent_count + 2], labels);
+        let modules = module_items();
+        let file = file_items(&presets, &modules, &recent[..recent_count + 2], labels);
         let state = view.state;
         let (undo, redo) = view.history;
         let edit = edit_items(undo, redo, labels);
@@ -359,19 +365,32 @@ fn preset_items() -> [MenuItem<'static>; Preset::ALL.len()] {
     })
 }
 
-/// The File menu: the document's commands, the presets and the recent documents in submenus,
-/// Quit.
+/// The New in Module submenu: the modules by name, after their icon, what each is for in its
+/// tooltip.
+fn module_items() -> [MenuItem<'static>; modules::ALL.len()] {
+    modules::ALL.map(|module| {
+        let info = module.info();
+        MenuItem::action(info.name())
+            .icon(info.icon)
+            .tooltip(info.description())
+    })
+}
+
+/// The File menu: the document's commands, the presets, the modules and the recent documents in
+/// submenus, Quit.
 fn file_items<'a>(
     presets: &'a [MenuItem<'a>],
+    modules: &'a [MenuItem<'a>],
     recent: &'a [MenuItem<'a>],
     labels: &'a ShortcutLabels,
-) -> [MenuItem<'a>; 9] {
+) -> [MenuItem<'a>; 10] {
     [
         with_shortcut(
             MenuItem::action(tr("New")).icon(koebi_icons::actions::NEW),
             &labels.new,
         ),
         MenuItem::submenu(tr("New from Preset"), presets),
+        MenuItem::submenu(tr("New in Module"), modules),
         with_shortcut(
             MenuItem::action(tr("Open\u{2026}")).icon(koebi_icons::actions::OPEN),
             &labels.open,
@@ -406,12 +425,13 @@ fn command_of(menu: usize, path: &[usize], recent: usize) -> Option<AppCommand> 
             .get(*index)
             .copied()
             .map(AppCommand::NewFromPreset),
-        (1, [2]) => Some(AppCommand::Open),
-        (1, [3, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
-        (1, [3, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
-        (1, [5]) => Some(AppCommand::Save),
-        (1, [6]) => Some(AppCommand::SaveAs),
-        (1, [8]) => Some(AppCommand::Quit),
+        (1, [2, index]) if *index < modules::ALL.len() => Some(AppCommand::NewInModule(*index)),
+        (1, [3]) => Some(AppCommand::Open),
+        (1, [4, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
+        (1, [4, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
+        (1, [6]) => Some(AppCommand::Save),
+        (1, [7]) => Some(AppCommand::SaveAs),
+        (1, [9]) => Some(AppCommand::Quit),
         (2, [0]) => Some(AppCommand::Operation(operations::UNDO.id)),
         (2, [1]) => Some(AppCommand::Operation(operations::REDO.id)),
         (2, [3]) => Some(AppCommand::OpenSettings),

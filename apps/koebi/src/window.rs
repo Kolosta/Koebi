@@ -21,7 +21,7 @@ use koebi_workspace::Workspace;
 use crate::actions;
 use crate::canvas::CanvasViews;
 use crate::chrome::{AppChrome, AppCommand, WindowView};
-use crate::editors::presets::Preset;
+use crate::editors::presets::WorkspaceLayout;
 use crate::editors::{EditorKind, Editors, Host, picking};
 use crate::files;
 use crate::frame_times::FrameTimes;
@@ -30,7 +30,7 @@ use crate::interface::Interface;
 use crate::operations::{self, Operation};
 use crate::settings::SettingsView;
 use crate::splash::SplashStyle;
-use crate::status::{StatusShortcuts, VERSION};
+use crate::status::{ModuleBadge, StatusShortcuts, VERSION};
 
 /// What a window holds.
 #[allow(
@@ -58,19 +58,19 @@ impl WindowContent {
         }
     }
 
-    /// Its workspace becomes `preset`'s, with new editors; the settings stay as they are.
+    /// Its workspace becomes `layout`'s, with new editors; the settings stay as they are.
     ///
     /// The new editors take the numbers of the old ones: call it with a new document, whose
     /// session ended the gestures and edits the old editors held. What the window keeps under
     /// an editor's number besides (its canvas views, widget memory) is per kind or redrawn.
-    pub(crate) fn start_from(&mut self, preset: Preset) {
+    pub(crate) fn start_from(&mut self, layout: WorkspaceLayout) {
         if let Self::Workspace {
             workspace,
             view,
             editors,
         } = self
         {
-            (*workspace, *editors) = preset.build();
+            (*workspace, *editors) = layout.build();
             *view = WorkspaceView::new();
         }
     }
@@ -137,8 +137,10 @@ pub(crate) struct AppWindow {
     locked_at: Option<Vec2>,
     /// Where text is edited while text input is on.
     typing: Option<Rect>,
-    /// What the status bar shows.
+    /// The shortcuts the status bar shows.
     status: StatusShortcuts,
+    /// The document's module, as the status bar shows it.
+    badge: ModuleBadge,
     /// The views of the document its viewports ask for, which its GPU draws.
     pub(crate) views: CanvasViews,
     // Field order is drop order: GPU objects (surface included) before the native window.
@@ -173,6 +175,7 @@ impl AppWindow {
             locked_at: None,
             typing: None,
             status: StatusShortcuts::default(),
+            badge: ModuleBadge::default(),
             views: CanvasViews::default(),
             gpu,
             window,
@@ -261,6 +264,7 @@ impl AppWindow {
             command,
             settings_in_place,
             status,
+            badge,
             views,
             ..
         } = self;
@@ -296,6 +300,7 @@ impl AppWindow {
         shown.messages.collect();
         // What the eyedropper's session asks and picks in this frame lies in this window.
         shown.picking.enter(id, shown.document.generation());
+        let module = shown.document.module();
         // The frame times lie above the status bar, where there is one.
         let mut above_bar = area;
         let mut frame_times = overlay.is_shown();
@@ -372,7 +377,7 @@ impl AppWindow {
                     let bar = Rect::from_min_max(Vec2::new(rest.min.x, split), rest.max);
                     {
                         koebi_core::profile_scope!("ui.status_bar");
-                        ui.status_bar(bar, entries, VERSION);
+                        ui.status_bar(bar, entries, badge.of(module), VERSION);
                     }
                     // The eyedropper's session: presses outside its targets end it.
                     picking::elsewhere(ui, area, &mut host.content.picking);

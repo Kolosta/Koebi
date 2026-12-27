@@ -80,7 +80,7 @@ know leaves the field at its default, with a report.
 | `application` | text | the version of Koebi that wrote the file |
 | `created`, `modified` | uint | seconds since the Unix epoch |
 | `name` | text | the document's name |
-| `module` | text | the module last worked in (ADR 0033) |
+| `module` | text | the id of the module the document was made in (ADR 0033): empty for the Classic mode, kept as it is when this version does not have the module |
 | `units` | text | the unit system lengths are shown and typed in: `metric` (millimetres, the default), `imperial` (inches), `typographic` (points) or `pixel` (96 an inch); lengths are stored in millimetres whatever it is |
 | `color-mode` | text | what the colors are made for: `rgb` (screens, the default) or `cmyk` (print) |
 | `print-technique` | text | which inks the press lays: `process` (the default), `process-and-spot` or `spot`; older files lack it |
@@ -186,18 +186,30 @@ content always gives the same bytes.
 
 ## In the application
 
-- **Commands:** File › New (Ctrl+N), New from Preset, Open… (Ctrl+O), Open Recent, Save
-  (Ctrl+S) and Save As… (Ctrl+Shift+S); Command takes Ctrl's place on Apple systems. Open and
-  Save As show the system's file dialogs; a name chosen without the extension gets `.koebi`.
-- **A new document** has one page at the origin: A4 landscape, or the size chosen on the
-  splash screen. *New* keeps the workspace; *New from Preset* and the splash screen's presets
-  also replace the main window's with a [workspace preset](editors.md#workspace-presets).
+- **Commands:** File › New (Ctrl+N), New from Preset, New in Module, Open… (Ctrl+O), Open
+  Recent, Save (Ctrl+S) and Save As… (Ctrl+Shift+S); Command takes Ctrl's place on Apple
+  systems. Open and Save As show the system's file dialogs; a name chosen without the extension
+  gets `.koebi`.
+- **A new document** has one page at the origin: A4 landscape in millimetres for screens, the
+  size chosen on the splash screen, or the page, units and color mode its module starts with.
+  *New* keeps the workspace and the module of the document it replaces; *New from Preset* and
+  the splash screen's presets also replace the main window's workspace with a
+  [workspace preset](editors.md#workspace-presets), *New in Module* and the splash screen's
+  modules with the module's own.
+- **Modules** (ADR 0033): the document's file keeps the module it was made in, and opening it
+  restores it. The status bar shows the module's icon and name before the version, its
+  version and what it is for in a tooltip. What the module pins (IOF: the CMYK color mode)
+  shows disabled in *Properties › Document*, saying why, while the document holds the
+  module's value. A document of a module this version does not have opens without it, a
+  message saying so, and keeps the module's id when saved.
 - **The splash screen** (ADR 0033) floats over the main window at launch (Settings › General ›
   *Show the splash screen at launch*, on by default; not when a document is opened from the
   command line) and from the application's menu, under the logo at the start of the bar. Its
   band shows the logo, the name and the version. *New File* lists the presets, each with its
   icon and what it is for; *Page Size* gives the page of the document they start: the sizes
-  of *Resize*, or a width and height typed in millimetres (*Custom Size*). *Recent Files*
+  of *Resize*, or a width and height typed in millimetres (*Custom Size*). *Modules*, below,
+  lists the modules, each with its icon and what it is for: each starts its own page, in its
+  own workspace. *Recent Files*
   lists the recent documents, the pinned ones first: each with its preview (the page it was
   saved with, read from its file on a thread of its own at the size it shows at, and again once
   saved anew, then uploaded into an atlas of the window; its icon until then, or without one),
@@ -209,9 +221,10 @@ content always gives the same bytes.
   not found shows greyed, and choosing it asks where the file is now. The row highlighted shows
   its buttons: pin or unpin, remove from the list; *Clear*, at the end of the section's title,
   forgets those not pinned. Its links open the repository and the documentation in the
-  system's browser. In a window with room for them, New File and Recent Files are two columns,
-  the list scrolling on its own; otherwise they follow each other. The arrows move through its
-  rows (the presets, the recent documents, the links), Enter runs the one highlighted; Escape
+  system's browser. In a window with room for them, New File and Modules make a column beside
+  Recent Files, the list scrolling on its own; otherwise they follow each other. The arrows
+  move through its rows (the presets, the modules, the recent documents, the links), Enter
+  runs the one highlighted; Escape
   or a press outside closes it, its list's edits do not, and while it shows, nothing behind it
   reacts. It scrolls in a window too small for it.
 - **Changes:** before New, Open, a recent document or quitting replaces a document with changes,

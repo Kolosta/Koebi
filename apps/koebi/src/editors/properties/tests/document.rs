@@ -73,6 +73,58 @@ fn the_document_tab_shows_with_nothing_active_and_sets_the_document_up_in_steps(
 }
 
 #[test]
+fn what_the_document_s_module_pins_shows_and_does_not_change() {
+    let mut harness = in_document_tab(Setup::default(), 480.0);
+    harness.capabilities = Capabilities {
+        is_unit_pinned: true,
+        is_color_mode_pinned: true,
+    };
+    harness.frame();
+    let steps = harness.steps();
+    harness.choose(units(), 1);
+    harness.click(color_mode(1));
+    assert_eq!(harness.document().setup(), Setup::default());
+    assert_eq!(harness.steps(), steps);
+    // The menu of the unit system does not open: nothing to choose.
+    assert!(!harness.view.setup[0].is_open());
+    // Each says why, the pointer resting on it.
+    for control in [units(), color_mode(1)] {
+        let at = harness.rect_of(control).center();
+        harness.input.pointer_moved(at);
+        for _ in 0..60 {
+            harness
+                .input
+                .set_time(harness.input.time() + Duration::from_millis(16));
+            harness.frame();
+        }
+        assert_eq!(harness.state.tooltip_shown(), Some(control));
+    }
+    // Pinned in CMYK, the print technique still changes.
+    let mut harness = in_document_tab(
+        Setup {
+            color_mode: ColorMode::Cmyk,
+            ..Setup::default()
+        },
+        480.0,
+    );
+    harness.capabilities = Capabilities {
+        is_color_mode_pinned: true,
+        ..Capabilities::CORE
+    };
+    harness.frame();
+    harness.click(color_mode(0));
+    assert_eq!(harness.document().setup().color_mode, ColorMode::Cmyk);
+    harness.choose(print(), 2);
+    assert_eq!(
+        harness.document().setup().print_technique,
+        PrintTechnique::Spot
+    );
+    // The unit system is not pinned: it changes.
+    harness.choose(units(), 1);
+    assert_eq!(harness.document().setup().units, UnitSystem::Imperial);
+}
+
+#[test]
 fn the_print_technique_s_menu_closes_with_its_row() {
     let mut harness = in_document_tab(Setup::default(), 480.0);
     harness.click(color_mode(1));

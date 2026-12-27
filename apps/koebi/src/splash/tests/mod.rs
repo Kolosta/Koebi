@@ -324,18 +324,53 @@ fn it_shows_at_launch_when_on_and_no_document_is_given() {
 }
 
 #[test]
-fn the_rows_are_the_presets_then_the_links() {
+fn the_rows_are_the_presets_the_modules_then_the_links() {
     let splash = Splash::default();
-    for (index, preset) in Preset::ALL.into_iter().enumerate() {
-        assert_eq!(splash.row_at(index), Some(Row::Preset(preset)));
+    let mut rows = (0..splash.rows()).map(|index| splash.row_at(index));
+    for preset in Preset::ALL {
+        assert_eq!(rows.next(), Some(Some(Row::Preset(preset))));
     }
-    for (offset, link) in Link::ALL.into_iter().enumerate() {
-        assert_eq!(
-            splash.row_at(Preset::ALL.len() + offset),
-            Some(Row::Link(link))
-        );
+    for at in 0..crate::modules::ALL.len() {
+        assert_eq!(rows.next(), Some(Some(Row::Module(at))));
     }
+    for link in Link::ALL {
+        assert_eq!(rows.next(), Some(Some(Row::Link(link))));
+    }
+    assert_eq!(rows.next(), None);
     assert_eq!(splash.row_at(splash.rows()), None);
+    // Each row is found again at its place.
+    for index in 0..splash.rows() {
+        let row = splash.row_at(index).unwrap();
+        assert_eq!(splash.index_of(row), Some(index));
+    }
+    assert_eq!(
+        splash.index_of(Row::Module(crate::modules::ALL.len())),
+        None
+    );
+}
+
+#[test]
+fn a_module_s_row_starts_a_document_in_it_and_closes_the_splash() {
+    let mut harness = Harness::large();
+    for _ in 0..=Preset::ALL.len() {
+        harness.press(Key::Down);
+    }
+    assert_eq!(harness.splash.highlighted(), Some(Row::Module(0)));
+    let chosen = harness.press(Key::Enter);
+    assert_eq!(chosen, Some(SplashChoice::Module(0)));
+    assert!(chosen.is_some_and(SplashChoice::closes));
+    assert_eq!(SplashChoice::Module(0).recent(), None);
+    let mut harness = Harness::large();
+    let second = harness.splash.laid(Row::Module(1));
+    assert_eq!(
+        harness.click(second.center()),
+        Some(SplashChoice::Module(1))
+    );
+    // Below New File's page size, in its column.
+    let general = harness.splash.laid(Row::Preset(Preset::General));
+    let first = harness.splash.laid(Row::Module(0));
+    assert_eq!((first.min.x, first.max.x), (general.min.x, general.max.x));
+    assert!(first.min.y > general.max.y && second.min.y >= first.max.y);
 }
 
 #[test]
@@ -362,7 +397,8 @@ fn the_arrows_scroll_their_row_into_view_in_a_small_window() {
         documentation.max.y <= panel.max.y + 0.5 && documentation.min.y >= panel.min.y,
         "{documentation:?} in {panel:?}"
     );
-    for _ in 0..4 {
+    // Up to the first row.
+    for _ in 1..harness.splash.rows() {
         harness.press(Key::Up);
     }
     harness.frame();
@@ -403,7 +439,8 @@ fn rows_scrolled_under_a_still_pointer_leave_the_highlight_to_the_arrows() {
     let mut harness = Harness::new(Vec2::new(320.0, 240.0));
     let general = harness.splash.laid(Row::Preset(Preset::General));
     harness.move_to(general.center());
-    for _ in 0..4 {
+    // Down to the last row.
+    for _ in 1..harness.splash.rows() {
         harness.press(Key::Down);
     }
     // The content scrolled to Documentation: other rows passed under the pointer.
@@ -465,6 +502,22 @@ fn golden_splash() {
     harness.press(Key::Down);
     harness.frame();
     crate::editors::golden::assert_scene_golden(&harness.scene, background(&harness), "splash");
+}
+
+#[test]
+fn golden_splash_modules() {
+    let mut harness = Harness::new(Vec2::new(320.0, 240.0));
+    // Down to the second module: the content scrolls to it.
+    for _ in 0..Preset::ALL.len() + 2 {
+        harness.press(Key::Down);
+    }
+    harness.frame();
+    assert_eq!(harness.splash.highlighted(), Some(Row::Module(1)));
+    crate::editors::golden::assert_scene_golden(
+        &harness.scene,
+        background(&harness),
+        "splash_modules",
+    );
 }
 
 #[test]

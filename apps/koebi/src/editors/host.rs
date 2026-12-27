@@ -208,8 +208,10 @@ impl EditorHost for Host<'_> {
                 moved = entry.viewport.shown() != before;
             }
             EditorKind::Properties => {
+                let capabilities = content.document.capabilities();
                 let shown = properties::Shown {
                     editor,
+                    capabilities,
                     session: content.document.session_mut(),
                     window: self.window,
                     items: &mut content.items,

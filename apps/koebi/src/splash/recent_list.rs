@@ -8,8 +8,7 @@ use koebi_render::{Corners, ImagePrimitive};
 use koebi_ui::{Align, Button, ScrollAxes, Ui};
 
 use super::layout::Measures;
-use super::{ID, Splash, SplashChoice, SplashStyle, pin_id, remove_id, row_id};
-use crate::editors::presets::Preset;
+use super::{FIRST_RECENT, ID, Splash, SplashChoice, SplashStyle, pin_id, remove_id, row_id};
 use crate::files::recent::PINNED;
 
 impl Splash {
@@ -123,7 +122,7 @@ impl Splash {
         measures: &Measures,
         style: &SplashStyle,
     ) -> Option<SplashChoice> {
-        let index = Preset::ALL.len() + at;
+        let index = FIRST_RECENT + at;
         let is_clicked = self.row(ui, index, rect, style);
         let mut chosen = if is_clicked { self.run(index) } else { None };
         let is_lit = self.highlighted == Some(index);

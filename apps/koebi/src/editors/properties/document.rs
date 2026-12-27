@@ -9,7 +9,9 @@
 //!   its *Print Technique*: which inks the press lays.
 //!
 //! Each choice is one undo step ([`ops::set_setup`]) and is saved in the document's file. The
-//! labels of both panels share one column, so that their choices line up.
+//! labels of both panels share one column, so that their choices line up. A module may pin the
+//! unit system or the color mode ([`crate::modules::Capabilities`]): it shows, disabled, and
+//! tells why.
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::{ColorMode, PrintTechnique, Setup, UnitSystem, ops};
@@ -80,6 +82,12 @@ const PRINT: &str = "print technique";
 const PRINT_TIP: &str =
     n_!("Which inks the press lays: what each color is made of, never where it lies in the stack");
 
+/// What the unit system's dropdown tells when the document's module pins it, to translate.
+const UNITS_PINNED: &str = n_!("The document's module keeps its unit system");
+
+/// What the color mode's buttons tell when the document's module pins it, to translate.
+const COLOR_MODE_PINNED: &str = n_!("The document's module keeps its color mode");
+
 /// The rows of a panel in `rect`, their labels in the column both panels share.
 fn rows<'a>(ui: &mut Ui<'a>, rect: Rect) -> PropertyGroup<'a> {
     let widest = LABELS
@@ -99,12 +107,12 @@ fn set(editing: &mut Editing<'_>, step: &str, change: impl FnOnce(&mut Setup)) {
     });
 }
 
-/// The content of the Units panel in `rect`, editing through `editing`, its dropdown's menu in
-/// `menu`, opening inside `window`: its height.
+/// The content of the Units panel in `rect`, editing through `editing` unless the unit system
+/// `is_pinned`, its dropdown's menu in `menu`, opening inside `window`: its height.
 pub(super) fn units(
     ui: &mut Ui<'_>,
     (id, rect, window): (WidgetId, Rect, Rect),
-    editing: &mut Editing<'_>,
+    (editing, is_pinned): (&mut Editing<'_>, bool),
     menu: &mut MenuState,
 ) -> f32 {
     let mut rows = rows(ui, rect);
@@ -117,24 +125,29 @@ pub(super) fn units(
         .map_or("", |choice| tr(choice.1));
     let at = rows.row(ui, tr(LABELS[0]));
     let idle = editing.session.owner().is_none();
-    if let Some(choice) = Dropdown::new(id.with(ids::UNITS), menu, &items)
+    let key = id.with(ids::UNITS);
+    let chosen = Dropdown::new(key, menu, &items)
         .label(label)
-        .enabled(idle)
-        .show(ui, at, window)
-        && let Some(&(units, _)) = UNIT_SYSTEMS.get(choice.index())
+        .enabled(idle && !is_pinned)
+        .show(ui, at, window);
+    if is_pinned {
+        ui.tooltip(key, tr(UNITS_PINNED), at);
+    }
+    if let Some(&(units, _)) = chosen.and_then(|choice| UNIT_SYSTEMS.get(choice.index()))
         && units != current
+        && !is_pinned
     {
         set(editing, LABELS[0], |setup| setup.units = units);
     }
     rows.height()
 }
 
-/// The content of the Color panel in `rect`, editing through `editing`, the print technique's
-/// menu in `menu`, opening inside `window`: its height.
+/// The content of the Color panel in `rect`, editing through `editing` (the color mode unless
+/// it `is_pinned`), the print technique's menu in `menu`, opening inside `window`: its height.
 pub(super) fn color(
     ui: &mut Ui<'_>,
     (id, rect, window): (WidgetId, Rect, Rect),
-    editing: &mut Editing<'_>,
+    (editing, is_pinned): (&mut Editing<'_>, bool),
     menu: &mut MenuState,
 ) -> f32 {
     let mut rows = rows(ui, rect);
@@ -149,7 +162,7 @@ pub(super) fn color(
             Button::new(modes.with(index as u64))
                 .label(tr(name))
                 .selected(mode == setup.color_mode)
-                .enabled(idle),
+                .enabled(idle && !is_pinned),
         )
     });
     let clicked = ButtonGroup::horizontal()
@@ -160,10 +173,12 @@ pub(super) fn color(
     let halves = [(at.min.x, middle), (middle, at.max.x)];
     for (index, ((from, to), (_, _, tip))) in halves.into_iter().zip(COLOR_MODES).enumerate() {
         let cell = Rect::from_min_max(Vec2::new(from, at.min.y), Vec2::new(to, at.max.y));
+        let tip = if is_pinned { COLOR_MODE_PINNED } else { tip };
         ui.tooltip(modes.with(index as u64), tr(tip), cell);
     }
     if let Some(&(mode, _, _)) = clicked.and_then(|index| COLOR_MODES.get(index))
         && mode != setup.color_mode
+        && !is_pinned
     {
         set(editing, LABELS[1], |setup| setup.color_mode = mode);
     }

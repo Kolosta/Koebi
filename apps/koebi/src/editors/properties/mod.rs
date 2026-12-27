@@ -63,6 +63,7 @@ use super::panels::Column;
 use super::picking::Picking;
 use super::placement::Editing;
 use crate::canvas::Previews;
+use crate::modules::Capabilities;
 
 /// The owner of the gestures a Properties editor runs for `editor`: its fields' drags.
 pub(crate) fn owner(editor: EditorId) -> Owner {
@@ -83,6 +84,9 @@ pub(crate) struct Shown<'a> {
     pub(crate) previews: &'a mut Previews,
     /// The eyedropper's session, which its object rows start and read.
     pub(crate) picking: &'a mut Picking,
+    /// What the document's module pins: its unit system or its color mode, which the Document
+    /// tab shows without letting them change.
+    pub(crate) capabilities: Capabilities,
 }
 
 /// The ids of the parts of a Properties editor, under its own.
@@ -322,6 +326,7 @@ pub(crate) fn show(
         items,
         previews,
         picking,
+        capabilities,
     } = shown;
     let owner = owner(editor);
     view.edits.begin_frame(session, owner);
@@ -404,7 +409,8 @@ pub(crate) fn show(
                     CollapsiblePanel::new(id.with(ids::UNITS), units, title),
                     |ui, rect| {
                         let at = (id.with(ids::UNITS), rect, window);
-                        document::units(ui, at, &mut editing, unit_menu)
+                        let is_pinned = capabilities.is_unit_pinned;
+                        document::units(ui, at, (&mut editing, is_pinned), unit_menu)
                     },
                 );
                 let title = tr("Color");
@@ -413,7 +419,8 @@ pub(crate) fn show(
                     CollapsiblePanel::new(id.with(ids::COLOR), color, title),
                     |ui, rect| {
                         let at = (id.with(ids::COLOR), rect, window);
-                        document::color(ui, at, &mut editing, print_menu)
+                        let is_pinned = capabilities.is_color_mode_pinned;
+                        document::color(ui, at, (&mut editing, is_pinned), print_menu)
                     },
                 );
             }

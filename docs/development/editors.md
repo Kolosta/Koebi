@@ -676,7 +676,11 @@ File › *New from Preset* (each preset's tooltip says what it is for) or the
 Starting from a preset replaces the main window's workspace with the preset's, its editors
 new, and the document with a new one; the question about unsaved changes comes first, as for
 *New*. The workspace is then saved like any other. Each preset is a few splits of the window
-in grid fractions ([`apps/koebi/src/editors/presets.rs`](../../apps/koebi/src/editors/presets.rs)).
+in grid fractions, a `WorkspaceLayout`
+([`apps/koebi/src/editors/presets.rs`](../../apps/koebi/src/editors/presets.rs)). Modules give
+one too, which a new document of the module starts in (File › *New in Module*, the splash
+screen): IOF's Viewport beside the Outliner, the Strokes & Fills and the Properties;
+Typographie's Viewport over the Node Graph, beside the Outliner over the Properties.
 A first launch, without a saved workspace, still opens the workspace that shows an editor of
 every kind (the Gallery, the Outliner, the Properties, the Info and the Timeline), not General.
 

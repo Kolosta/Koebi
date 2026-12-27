@@ -101,6 +101,7 @@ fn category_title(category: &str) -> &str {
         "marks" => tr("Line Marks"),
         "modes" => tr("Modes"),
         "modifiers" => trc("geometry", "Modifiers"),
+        "modules" => tr("Modules"),
         "navigation" => tr("Navigation"),
         "objects" => tr("Objects"),
         "orientation" => tr("Transform Orientation"),

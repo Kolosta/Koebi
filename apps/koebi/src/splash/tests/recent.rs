@@ -66,9 +66,9 @@ fn a_click_opens_a_recent_document_and_looks_for_one_not_found() {
 }
 
 #[test]
-fn the_arrows_go_through_the_recent_documents_after_the_presets() {
+fn the_arrows_go_through_the_recent_documents_after_the_presets_and_the_modules() {
     let mut harness = Harness::with(Vec2::new(960.0, 680.0), three());
-    for _ in 0..=Preset::ALL.len() {
+    for _ in 0..=FIRST_RECENT {
         harness.press(Key::Down);
     }
     assert_eq!(harness.splash.highlighted(), Some(Row::Recent(0)));

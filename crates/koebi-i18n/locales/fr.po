@@ -271,6 +271,14 @@ msgstr[1] ""
 "récent ou endommagé n'ont pas pu être lues."
 
 #: apps/koebi/src/app.rs
+msgid ""
+"“{file}” was made in the module “{module}”, which this version "
+"does not have: it opens without it."
+msgstr ""
+"“{file}” a été créé dans le module “{module}”, que cette version "
+"n’a pas : il s’ouvre sans lui."
+
+#: apps/koebi/src/app.rs
 msgid "“{file}” could not be opened: {reason}"
 msgstr "“{file}” n'a pas pu être ouvert : {reason}"
 
@@ -357,6 +365,10 @@ msgstr "Effacer la liste"
 #: apps/koebi/src/chrome.rs
 msgid "New from Preset"
 msgstr "Nouveau depuis un préréglage"
+
+#: apps/koebi/src/chrome.rs
+msgid "New in Module"
+msgstr "Nouveau dans un module"
 
 #: apps/koebi/src/chrome.rs
 msgid "Open…"
@@ -2710,6 +2722,14 @@ msgstr ""
 "Les encres que pose la presse : ce dont chaque couleur est faite, "
 "jamais sa place dans la pile"
 
+#: apps/koebi/src/editors/properties/document.rs
+msgid "The document's module keeps its unit system"
+msgstr "Le module du document fixe son système d’unités"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "The document's module keeps its color mode"
+msgstr "Le module du document fixe son mode couleur"
+
 #: apps/koebi/src/editors/properties/instance.rs
 msgid "Copy Location"
 msgstr "Copier la position"
@@ -4557,6 +4577,22 @@ msgstr ""
 msgid "{document} (changed)"
 msgstr "{document} (modifié)"
 
+#: apps/koebi/src/modules/iof.rs
+msgid "IOF"
+msgstr "IOF"
+
+#: apps/koebi/src/modules/iof.rs
+msgid "Orienteering maps"
+msgstr "Cartes de course d’orientation"
+
+#: apps/koebi/src/modules/typographie.rs
+msgid "Typographie"
+msgstr "Typographie"
+
+#: apps/koebi/src/modules/typographie.rs
+msgid "Type design"
+msgstr "Création de caractères"
+
 #: apps/koebi/src/operations/edit/element_mode.rs
 msgid "Point Mode"
 msgstr "Mode Point"
@@ -6206,6 +6242,11 @@ msgid "Modes"
 msgstr "Modes"
 
 #: apps/koebi/src/settings/icons.rs
+#: apps/koebi/src/splash/new_file.rs
+msgid "Modules"
+msgstr "Modules"
+
+#: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/keymaps/rules.rs
 #: apps/koebi/src/settings/mod.rs
 msgid "Navigation"
@@ -7126,6 +7167,10 @@ msgstr "Retirer de la liste"
 #: apps/koebi/src/splash/recent_list.rs
 msgid "Not found"
 msgstr "Introuvable"
+
+#: apps/koebi/src/status.rs
+msgid "{module}, version {version}: {description}"
+msgstr "{module}, version {version} : {description}"
 
 #: apps/koebi/src/tools/cursor.rs
 msgid "Presses place the 2D cursor: the 2D Cursor tool."

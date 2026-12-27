@@ -37,6 +37,7 @@ mod interface;
 mod language;
 mod line_marks;
 mod messages;
+mod modules;
 mod operations;
 mod options;
 mod overlay;

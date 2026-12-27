@@ -8,6 +8,7 @@ use koebi_ui::Ui;
 use super::{Link, SplashStyle};
 use crate::document::PAGE_SIZES;
 use crate::editors::presets::Preset;
+use crate::modules;
 
 /// How tall the content's parts are, and how wide a column, measured.
 pub(super) struct Measures {
@@ -30,9 +31,10 @@ pub(super) struct Measures {
     pub(super) gap: f32,
     /// A link.
     pub(super) link: f32,
-    /// New File's column: the widest of its texts, at least the column's own width.
+    /// The column of New File and Modules: the widest of their texts, at least the column's own
+    /// width.
     pub(super) width: f32,
-    /// Recent Files' column: at least its own width, and New File's.
+    /// Recent Files' column: at least its own width, and that of New File and Modules.
     pub(super) recent: f32,
 }
 
@@ -47,10 +49,13 @@ impl Measures {
         let dropdown = ui.styles().dropdown;
         let (name, description) = (ui.line_height(&label), ui.line_height(&body));
         let mut width = style.column;
-        for preset in Preset::ALL {
+        let presets = Preset::ALL.map(|preset| (preset.name(), preset.description()));
+        let modules =
+            modules::ALL.map(|module| (module.info().name(), module.info().description()));
+        for (name, description) in presets.into_iter().chain(modules) {
             let text = ui
-                .text_width(preset.name(), &label)
-                .max(ui.text_width(preset.description(), &body));
+                .text_width(name, &label)
+                .max(ui.text_width(description, &body));
             width = width.max(2.0 * style.row_padding + icon + style.row_gap + text.ceil());
         }
         // The line an empty list of recent documents shows.
@@ -94,6 +99,16 @@ impl Measures {
         self.title + Preset::ALL.len() as f32 * self.row + self.gap + self.page_size()
     }
 
+    /// Modules: its title and its modules.
+    pub(super) fn modules(&self) -> f32 {
+        self.title + modules::ALL.len() as f32 * self.row
+    }
+
+    /// The column of New File and Modules, the gap between them.
+    pub(super) fn left(&self) -> f32 {
+        self.new_file() + self.gap + self.modules()
+    }
+
     /// Recent Files with `count` documents, all shown: its title and their rows, or the line
     /// saying there are none.
     pub(super) fn recent_files(&self, count: usize) -> f32 {
@@ -108,12 +123,12 @@ impl Measures {
 /// Where the content goes: in one column or two, and how big it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Layout {
-    /// Recent Files is a column beside New File, its list scrolling on its own; otherwise it
-    /// follows the page size, and the whole content scrolls.
+    /// Recent Files is a column beside New File and Modules, its list scrolling on its own;
+    /// otherwise it follows them, and the whole content scrolls.
     pub(super) is_two_columns: bool,
     /// The panel's width, its padding included.
     pub(super) width: f32,
-    /// New File's width, in two columns.
+    /// The width of New File and Modules, in two columns.
     left: f32,
     /// The content's height below the band, its padding included.
     pub(super) content: f32,
@@ -134,7 +149,7 @@ impl Layout {
             is_two_columns: true,
             width: 2.0 * style.padding + measures.width + style.column_gap + measures.recent,
             left: measures.width,
-            content: ends + measures.new_file(),
+            content: ends + measures.left(),
         };
         if two.width <= room.x && style.band_height + two.content <= room.y {
             return two;
@@ -143,12 +158,12 @@ impl Layout {
             is_two_columns: false,
             width: 2.0 * style.padding + measures.recent,
             left: measures.recent,
-            content: ends + measures.new_file() + measures.gap + measures.recent_files(count),
+            content: ends + measures.left() + measures.gap + measures.recent_files(count),
         }
     }
 
-    /// The widths of New File and Recent Files in a `body` that wide, its padding off: in one
-    /// column, both are as wide as it.
+    /// The widths of the column of New File and Modules and of Recent Files' in a `body` that
+    /// wide, its padding off: in one column, both are as wide as it.
     pub(super) fn columns(&self, body: f32, style: &SplashStyle) -> (f32, f32) {
         let inner = (body - 2.0 * style.padding).max(0.0);
         if self.is_two_columns {

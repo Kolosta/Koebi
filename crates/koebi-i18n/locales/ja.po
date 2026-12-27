@@ -258,6 +258,13 @@ msgid_plural ""
 msgstr[0] "“{file}” を開きましたが、新しいまたは破損したファイルの {count} 個の部分を読めませんでした。"
 
 #: apps/koebi/src/app.rs
+msgid ""
+"“{file}” was made in the module “{module}”, which this version "
+"does not have: it opens without it."
+msgstr ""
+"“{file}” はモジュール “{module}” で作成されましたが、このバージョンにはそのモジュールがありません。モジュールなしで開きます。"
+
+#: apps/koebi/src/app.rs
 msgid "“{file}” could not be opened: {reason}"
 msgstr "“{file}” を開けませんでした: {reason}"
 
@@ -344,6 +351,10 @@ msgstr "履歴を消去"
 #: apps/koebi/src/chrome.rs
 msgid "New from Preset"
 msgstr "プリセットから新規"
+
+#: apps/koebi/src/chrome.rs
+msgid "New in Module"
+msgstr "モジュールで新規"
 
 #: apps/koebi/src/chrome.rs
 msgid "Open…"
@@ -2652,6 +2663,14 @@ msgid ""
 "where it lies in the stack"
 msgstr "印刷機が刷るインキ：各色が何でできるかを決め、重なり順は変えません"
 
+#: apps/koebi/src/editors/properties/document.rs
+msgid "The document's module keeps its unit system"
+msgstr "ドキュメントのモジュールが単位系を固定しています"
+
+#: apps/koebi/src/editors/properties/document.rs
+msgid "The document's module keeps its color mode"
+msgstr "ドキュメントのモジュールがカラーモードを固定しています"
+
 #: apps/koebi/src/editors/properties/instance.rs
 msgid "Copy Location"
 msgstr "位置をコピー"
@@ -4423,6 +4442,22 @@ msgstr "グリフのカーブから描画します。どのサイズでも、ど
 msgid "{document} (changed)"
 msgstr "{document}（変更あり）"
 
+#: apps/koebi/src/modules/iof.rs
+msgid "IOF"
+msgstr "IOF"
+
+#: apps/koebi/src/modules/iof.rs
+msgid "Orienteering maps"
+msgstr "オリエンテーリング地図"
+
+#: apps/koebi/src/modules/typographie.rs
+msgid "Typographie"
+msgstr "タイポグラフィ"
+
+#: apps/koebi/src/modules/typographie.rs
+msgid "Type design"
+msgstr "書体デザイン"
+
 #: apps/koebi/src/operations/edit/element_mode.rs
 msgid "Point Mode"
 msgstr "点モード"
@@ -5802,6 +5837,11 @@ msgid "Modes"
 msgstr "モード"
 
 #: apps/koebi/src/settings/icons.rs
+#: apps/koebi/src/splash/new_file.rs
+msgid "Modules"
+msgstr "モジュール"
+
+#: apps/koebi/src/settings/icons.rs
 #: apps/koebi/src/settings/keymaps/rules.rs
 #: apps/koebi/src/settings/mod.rs
 msgid "Navigation"
@@ -6696,6 +6736,10 @@ msgstr "一覧から削除"
 #: apps/koebi/src/splash/recent_list.rs
 msgid "Not found"
 msgstr "見つかりません"
+
+#: apps/koebi/src/status.rs
+msgid "{module}, version {version}: {description}"
+msgstr "{module} バージョン {version}: {description}"
 
 #: apps/koebi/src/tools/cursor.rs
 msgid "Presses place the 2D cursor: the 2D Cursor tool."

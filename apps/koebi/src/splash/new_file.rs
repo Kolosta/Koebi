@@ -1,17 +1,19 @@
-//! The splash screen's band and New File: the workspace presets, each with its icon and what
-//! it is for, then the page a new document gets.
+//! The splash screen's band, New File (the workspace presets, each with its icon and what it is
+//! for, then the page a new document gets) and Modules (each with its icon and what it is for).
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::UnitSystem;
 use koebi_i18n::tr;
+use koebi_icons::IconId;
 use koebi_render::{Corners, RectPrimitive};
 use koebi_ui::{Align, Dropdown, IconPaint, MenuItem, NumberField, Ui, icon_bounds, paint_icon};
 
 use super::layout::Measures;
-use super::{CUSTOM, ID, Splash, SplashChoice, SplashStyle};
+use super::{CUSTOM, FIRST_MODULE, ID, Splash, SplashChoice, SplashStyle};
 use crate::document::PAGE_SIZES;
 use crate::editors::lengths::Lengths;
 use crate::editors::presets::Preset;
+use crate::modules;
 
 impl Splash {
     /// The `band` at the top of the panel: the logo, the name, the version at the end.
@@ -81,7 +83,8 @@ impl Splash {
             if self.row(ui, index, rect, style) {
                 chosen = self.run(index);
             }
-            Self::preset(ui, preset, rect, measures, style);
+            let texts = (preset.name(), preset.description());
+            Self::choice(ui, (preset.icon(), texts), rect, measures, style);
             y += measures.row;
         }
         y += measures.gap;
@@ -91,10 +94,49 @@ impl Splash {
         chosen
     }
 
-    /// A preset's icon, name and description in its row `rect`.
-    fn preset(
+    /// Modules in the column from `origin`, `width` wide: each module's icon, name and what it
+    /// is for. Returns the module chosen, if any.
+    pub(super) fn modules(
+        &mut self,
         ui: &mut Ui<'_>,
-        preset: Preset,
+        origin: Vec2,
+        width: f32,
+        measures: &Measures,
+        style: &SplashStyle,
+    ) -> Option<SplashChoice> {
+        let line = |y: f32, height: f32| {
+            Rect::from_min_max(
+                Vec2::new(origin.x, y),
+                Vec2::new(origin.x + width, y + height),
+            )
+        };
+        let mut y = origin.y;
+        ui.section_title(line(y, measures.title), tr("Modules"));
+        y += measures.title;
+        let mut chosen = None;
+        for (at, module) in modules::ALL.into_iter().enumerate() {
+            let rect = line(y, measures.row);
+            let index = FIRST_MODULE + at;
+            if self.row(ui, index, rect, style) {
+                chosen = self.run(index);
+            }
+            let info = module.info();
+            Self::choice(
+                ui,
+                (info.icon, (info.name(), info.description())),
+                rect,
+                measures,
+                style,
+            );
+            y += measures.row;
+        }
+        chosen
+    }
+
+    /// A choice's icon, name and description in its row `rect`: a preset's, a module's.
+    fn choice(
+        ui: &mut Ui<'_>,
+        (icon, (name, description)): (IconId, (&str, &str)),
         rect: Rect,
         measures: &Measures,
         style: &SplashStyle,
@@ -103,24 +145,24 @@ impl Splash {
             let text = &ui.styles().text;
             (text.label.clone(), text.body.clone())
         };
-        let icon = ui.styles().icon.size;
+        let side = ui.styles().icon.size;
         let slot = Rect::from_origin_size(
-            Vec2::new(rect.min.x + style.row_padding, rect.center().y - icon * 0.5),
-            Vec2::splat(icon),
+            Vec2::new(rect.min.x + style.row_padding, rect.center().y - side * 0.5),
+            Vec2::splat(side),
         );
-        ui.icon(slot, preset.icon(), style.row_name);
+        ui.icon(slot, icon, style.row_name);
         let left = slot.max.x + style.row_gap;
         let right = rect.max.x - style.row_padding;
         let top = rect.min.y + style.row_padding;
-        let name = Rect::from_min_max(Vec2::new(left, top), Vec2::new(right, top + measures.name));
-        ui.label(preset.name(), name, &label, style.row_name, Align::Start);
-        let description = Rect::from_min_max(
-            Vec2::new(left, name.max.y),
-            Vec2::new(right, name.max.y + measures.description),
+        let first = Rect::from_min_max(Vec2::new(left, top), Vec2::new(right, top + measures.name));
+        ui.label(name, first, &label, style.row_name, Align::Start);
+        let second = Rect::from_min_max(
+            Vec2::new(left, first.max.y),
+            Vec2::new(right, first.max.y + measures.description),
         );
         ui.label(
-            preset.description(),
             description,
+            second,
             &body,
             style.row_description,
             Align::Start,

@@ -26,8 +26,9 @@ without simulating any input.
 
 ## The status bar
 
-Windows showing a workspace end with a status bar (`status.rs`): on the right, the version; on
-the left, as Blender does, the shortcuts that apply where the pointer is. They are the
+Windows showing a workspace end with a status bar (`status.rs`): on the right, the version,
+after the document's module (its icon and name, its version and what it is for in a tooltip;
+nothing in the Classic mode); on the left, as Blender does, the shortcuts that apply where the pointer is. They are the
 shortcuts of the zones under the pointer (an action in progress's alone), each action by its
 first shortcut that is on, an outer zone's left out where an inner zone takes the same input.
 Actions say how they show (`ActionDef::hint`): a kind, which places them (confirm, navigate,

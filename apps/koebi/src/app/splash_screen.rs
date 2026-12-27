@@ -10,8 +10,9 @@ use koebi_platform::{
 };
 
 use super::KoebiApp;
-use crate::files::{FileOptions, Intent};
+use crate::files::{FileOptions, Intent, NewDocument};
 use crate::interface::SplashShown;
+use crate::modules::Start;
 use crate::splash::{self, Link, RecentFile, Splash, SplashChoice};
 
 /// The dialog asking where a recent document's file is now: one at a time.
@@ -121,7 +122,17 @@ impl KoebiApp {
         let files = &mut self.interface.files;
         match (choice, path) {
             (SplashChoice::New(preset, page), _) => {
-                return self.new_from(context, index, preset, page);
+                let new = NewDocument {
+                    start: Start {
+                        page,
+                        ..Start::CORE
+                    },
+                    ..NewDocument::PLAIN
+                };
+                return self.new_in(context, index, new, preset.layout());
+            }
+            (SplashChoice::Module(module), _) => {
+                return self.new_in_module(context, index, module);
             }
             (SplashChoice::OpenRecent(_), Some(path)) => {
                 return self.request(context, index, Intent::OpenPath(path));

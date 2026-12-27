@@ -52,7 +52,8 @@ pub struct Meta {
     pub modified: u64,
     /// Its name.
     pub name: String,
-    /// The module it was last worked in (ADR 0033).
+    /// The id of the module it was made in (ADR 0033): empty for the Classic mode, kept as it is
+    /// by a version that does not have the module.
     pub module: String,
 }
 

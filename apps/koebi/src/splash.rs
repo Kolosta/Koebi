@@ -6,6 +6,9 @@
 //!   below them, the page a new document gets: one of the sizes of *Resize*, or the width and
 //!   height typed in (*Custom Size*). Choosing a preset starts a new document in it, its page
 //!   that size.
+//! - **Modules:** the modules compiled in ([`crate::modules`]), each with its icon and what it
+//!   is for. Choosing one starts a new document in it, as it starts them (its page, its units,
+//!   its color mode), in its workspace.
 //! - **Recent Files:** the documents opened or saved last, the pinned ones first
 //!   ([`RecentFile`]), each with its name, its folder and when it was saved. Choosing one opens
 //!   it; one whose file was not found shows greyed, and choosing it asks where its file is now.
@@ -16,12 +19,13 @@
 //! - **The links** to the project's repository and its documentation, opened in the system's
 //!   browser.
 //!
-//! In a window with room for them, New File and Recent Files are two columns, the list of
-//! recent documents scrolling on its own; otherwise they follow each other in one column, which
-//! scrolls in a window too small for it. The pointer or the arrows highlight a row (the
-//! presets, the recent documents, then the links), and Enter runs the one highlighted. Escape,
-//! a press outside the panel or any of its actions but the list's edits closes it. Its keys
-//! apply wherever the pointer is, and nothing behind it receives a shortcut while it shows.
+//! In a window with room for them, New File and Modules make a column beside Recent Files, the
+//! list of recent documents scrolling on its own; otherwise they follow each other in one
+//! column, which scrolls in a window too small for it. The pointer or the arrows highlight a row
+//! (the presets, the modules, the recent documents, then the links: [`rows`]), and Enter runs
+//! the one highlighted. Escape, a press outside the panel or any of its actions but the list's
+//! edits closes it. Its keys apply wherever the pointer is, and nothing behind it receives a
+//! shortcut while it shows.
 
 mod actions;
 mod layout;
@@ -30,6 +34,7 @@ mod new_file;
 mod previews;
 mod recent;
 mod recent_list;
+mod rows;
 mod style;
 
 use std::path::Path;
@@ -42,6 +47,7 @@ use koebi_ui::{Align, Layer, MenuState, ScrollAxes, ScrollState, Ui, WidgetId};
 use crate::document::{NEW_PAGE, PAGE_SIZES};
 use crate::editors::presets::Preset;
 use layout::{Layout, Measures};
+use rows::{FIRST_MODULE, FIRST_RECENT, Row, pin_id, remove_id, row_id};
 
 pub(crate) use actions::{ACTIONS, SPLASH, SPLASH_CLOSE, SPLASH_NEXT, SPLASH_PREVIOUS, SPLASH_RUN};
 pub(crate) use link::Link;
@@ -57,6 +63,8 @@ const ID: WidgetId = WidgetId::new("splash");
 pub(crate) enum SplashChoice {
     /// A new document in this preset, its page of this size (document units).
     New(Preset, Vector),
+    /// A new document of the module at this place in [`crate::modules::ALL`], in its workspace.
+    Module(usize),
     /// The recent document at this place in its list, opened.
     OpenRecent(usize),
     /// The recent document at this place, its file not found: where is it now?
@@ -90,32 +98,11 @@ impl SplashChoice {
             Self::OpenRecent(at) | Self::Locate(at) | Self::Pin(at, _) | Self::Remove(at) => {
                 Some(at)
             }
-            Self::New(..) | Self::ClearRecent | Self::Open(_) | Self::Close => None,
+            Self::New(..) | Self::Module(_) | Self::ClearRecent | Self::Open(_) | Self::Close => {
+                None
+            }
         }
     }
-}
-
-/// A row the arrows move through.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Row {
-    Preset(Preset),
-    /// The recent document at this place in the list.
-    Recent(usize),
-    Link(Link),
-}
-
-/// The widget of the row at `index`, in the order the arrows go through them.
-fn row_id(index: usize) -> WidgetId {
-    ID.with(10 + index as u64)
-}
-
-/// The buttons of the recent document's row at `index`: its pin, and the one removing it.
-fn pin_id(index: usize) -> WidgetId {
-    row_id(index).with(1)
-}
-
-fn remove_id(index: usize) -> WidgetId {
-    row_id(index).with(2)
 }
 
 /// The page size *Custom Size* stands for, after the sizes of [`PAGE_SIZES`] and a line.
@@ -251,51 +238,6 @@ impl Splash {
             .map_or(self.custom, |&(_, size)| size)
     }
 
-    /// How many rows the arrows go through.
-    fn rows(&self) -> usize {
-        Preset::ALL.len() + self.recent.len() + Link::ALL.len()
-    }
-
-    /// The row at `index` in the arrows' order: the presets, the recent documents, the links.
-    fn row_at(&self, index: usize) -> Option<Row> {
-        let presets = Preset::ALL.len();
-        let links = presets + self.recent.len();
-        if index < presets {
-            Some(Row::Preset(Preset::ALL[index]))
-        } else if index < links {
-            Some(Row::Recent(index - presets))
-        } else {
-            Link::ALL.get(index - links).copied().map(Row::Link)
-        }
-    }
-
-    /// The place of `row` in the arrows' order.
-    fn index_of(&self, row: Row) -> Option<usize> {
-        let presets = Preset::ALL.len();
-        match row {
-            Row::Preset(preset) => Preset::ALL.iter().position(|known| *known == preset),
-            Row::Recent(at) => (at < self.recent.len()).then_some(presets + at),
-            Row::Link(link) => Link::ALL
-                .iter()
-                .position(|known| *known == link)
-                .map(|offset| presets + self.recent.len() + offset),
-        }
-    }
-
-    /// The row highlighted, if any.
-    #[cfg(test)]
-    fn highlighted(&self) -> Option<Row> {
-        self.highlighted.and_then(|index| self.row_at(index))
-    }
-
-    /// Where `row` lay in the last frame.
-    #[cfg(test)]
-    fn laid(&self, row: Row) -> Rect {
-        self.index_of(row)
-            .and_then(|index| self.laid.get(index).copied())
-            .unwrap_or(Rect::ZERO)
-    }
-
     /// Shows the splash screen centered in `window` (the window, in its logical pixels) and
     /// returns what was chosen this frame, if anything. Show it every frame while it is open.
     pub(crate) fn show(
@@ -404,15 +346,15 @@ impl Splash {
     }
 
     /// Scrolls the row at `index` into view: in the list of recent documents when it lies in
-    /// a column of its own, in the content otherwise (`body`), where the first recent document
-    /// brings its section's `title` along.
+    /// a column of its own, in the content otherwise (`body`), where the first module and the
+    /// first recent document bring their section's `title` along.
     fn follow(&mut self, index: usize, body: Rect, title: f32) {
         let row = self.row_at(index);
         if let (Some(Row::Recent(at)), Some(list)) = (row, self.list) {
             let offset = self.offset_showing(index, at == 0, self.list_scroll.offset(), list, 0.0);
             self.list_scroll.set_offset(offset);
         } else {
-            let above = if row == Some(Row::Recent(0)) {
+            let above = if matches!(row, Some(Row::Module(0) | Row::Recent(0))) {
                 title
             } else {
                 0.0
@@ -483,14 +425,15 @@ impl Splash {
     fn run(&self, index: usize) -> Option<SplashChoice> {
         Some(match self.row_at(index)? {
             Row::Preset(preset) => SplashChoice::New(preset, self.page()),
+            Row::Module(at) => SplashChoice::Module(at),
             Row::Recent(at) if self.recent.get(at)?.is_missing => SplashChoice::Locate(at),
             Row::Recent(at) => SplashChoice::OpenRecent(at),
             Row::Link(link) => SplashChoice::Open(link),
         })
     }
 
-    /// The content from `origin`, `width` wide: New File, then Recent Files beside it or
-    /// below it, then the links.
+    /// The content from `origin`, `width` wide: New File and Modules, then Recent Files beside
+    /// them or below them, then the links.
     #[allow(
         clippy::too_many_arguments,
         reason = "the content's place, its layout and measures, its style and the window its \
@@ -509,14 +452,16 @@ impl Splash {
         let (left, right) = layout.columns(width, style);
         let start = origin + Vec2::splat(style.padding);
         let mut chosen = self.new_file(ui, start, left, measures, style, window);
+        let below = Vec2::new(start.x, start.y + measures.new_file() + measures.gap);
+        chosen = self.modules(ui, below, left, measures, style).or(chosen);
         let recent = if layout.is_two_columns {
             Rect::from_origin_size(
                 Vec2::new(start.x + left + style.column_gap, start.y),
-                Vec2::new(right, measures.new_file()),
+                Vec2::new(right, measures.left()),
             )
         } else {
             Rect::from_origin_size(
-                Vec2::new(start.x, start.y + measures.new_file() + measures.gap),
+                Vec2::new(start.x, start.y + measures.left() + measures.gap),
                 Vec2::new(right, measures.recent_files(self.recent.len())),
             )
         };
@@ -536,7 +481,7 @@ impl Splash {
         style: &SplashStyle,
     ) -> Option<SplashChoice> {
         let label = ui.styles().text.label.clone();
-        let first = Preset::ALL.len() + self.recent.len();
+        let first = FIRST_RECENT + self.recent.len();
         let mut x = origin.x;
         let mut chosen = None;
         for (offset, link) in Link::ALL.into_iter().enumerate() {
