@@ -661,6 +661,24 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
     stay in English in the document and show translated while they are kept, as the kinds'
     names do.
 
+## Workspace presets
+
+A preset is a named layout of editors (ADR 0033) that a new document can start in, from
+File › *New from Preset* (each preset's tooltip says what it is for):
+
+| Preset | Layout |
+|---|---|
+| General | the Viewport over the Timeline, beside the Outliner over the Properties |
+| Layout | a large Viewport beside a narrow column, the Outliner over the Properties |
+| Data | a large Outliner beside a column: a small Viewport, the Properties, the Info |
+
+Starting from a preset replaces the main window's workspace with the preset's, its editors
+new, and the document with a new one; the question about unsaved changes comes first, as for
+*New*. The workspace is then saved like any other. Each preset is a few splits of the window
+in grid fractions ([`apps/koebi/src/editors/presets.rs`](../../apps/koebi/src/editors/presets.rs)).
+A first launch, without a saved workspace, still opens the workspace that shows an editor of
+every kind (the Gallery, the Outliner, the Properties, the Info and the Timeline), not General.
+
 ## Saved workspace and shortcuts
 
 The areas, the editors of each area, each editor's kind and what its Outliner keeps besides

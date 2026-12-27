@@ -11,18 +11,38 @@
 
 use std::path::{Path, PathBuf};
 
-use koebi_platform::{DialogId, FileDialogAnswer};
+use koebi_geom::Vector;
+use koebi_platform::{DialogId, FileDialogAnswer, WindowId};
 
+use crate::document::NEW_PAGE;
+use crate::editors::presets::Preset;
 use crate::saved::SavedFile;
 
 /// The most recent documents kept.
 pub(crate) const RECENT: usize = 10;
 
+/// What a new document starts with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct NewDocument {
+    /// Its page's size, in document units.
+    pub(crate) page: Vector,
+    /// When it starts from a preset: the main window whose workspace becomes the preset's.
+    pub(crate) workspace: Option<(WindowId, Preset)>,
+}
+
+impl NewDocument {
+    /// A new document's own: an A4 landscape page, in the workspace as it is.
+    pub(crate) const PLAIN: Self = Self {
+        page: NEW_PAGE,
+        workspace: None,
+    };
+}
+
 /// What happens to the open document, asked by a command or the system.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Intent {
     /// A new document takes its place.
-    New,
+    New(NewDocument),
     /// The person chooses a document to open in its place.
     Open,
     /// The document of this file takes its place.
@@ -32,7 +52,7 @@ pub(crate) enum Intent {
 }
 
 /// What the application does next for a file command.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Step {
     /// Nothing more.
     Nothing,
@@ -49,7 +69,7 @@ pub(crate) enum Step {
 }
 
 /// What a file command waits for.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) enum Flow {
     /// Nothing.
     #[default]
@@ -369,6 +389,8 @@ impl FileOptions {
 mod tests {
     use super::*;
 
+    const NEW: Intent = Intent::New(NewDocument::PLAIN);
+
     fn dialog(id: u32) -> DialogId {
         DialogId::from_raw(id)
     }
@@ -376,7 +398,7 @@ mod tests {
     #[test]
     fn a_document_without_changes_goes_at_once() {
         let mut flow = Flow::default();
-        assert_eq!(flow.request(Intent::New, false), Step::Proceed(Intent::New));
+        assert_eq!(flow.request(NEW, false), Step::Proceed(NEW));
         assert_eq!(
             flow.request(Intent::Quit, false),
             Step::Proceed(Intent::Quit)
@@ -401,17 +423,17 @@ mod tests {
         assert_eq!(flow.request(Intent::Quit, true), Step::Ask);
         assert!(matches!(flow, Flow::Asking(Intent::Quit)));
         // Asked again meanwhile: one question at a time.
-        assert_eq!(flow.request(Intent::New, true), Step::Nothing);
+        assert_eq!(flow.request(NEW, true), Step::Nothing);
         assert_eq!(flow.answer(DONT_SAVE, None), Step::Proceed(Intent::Quit));
         // Cancel: nothing happens.
-        assert_eq!(flow.request(Intent::New, true), Step::Ask);
+        assert_eq!(flow.request(NEW, true), Step::Ask);
         assert_eq!(flow.answer(CANCEL, None), Step::Nothing);
         assert!(flow.is_idle());
         // Save, with a file: write, then go on.
-        assert_eq!(flow.request(Intent::New, true), Step::Ask);
+        assert_eq!(flow.request(NEW, true), Step::Ask);
         assert_eq!(
             flow.answer(SAVE, Some(&path)),
-            Step::Write(path.clone(), Some(Intent::New))
+            Step::Write(path.clone(), Some(NEW))
         );
         // Save, without a file: choose where, then write and go on.
         assert_eq!(flow.request(Intent::Open, true), Step::Ask);
@@ -423,6 +445,25 @@ mod tests {
         );
         // And after the write, Open chooses its file.
         assert_eq!(flow.request(Intent::Open, false), Step::ChooseOpen);
+    }
+
+    #[test]
+    fn a_preset_keeps_its_window_through_the_save_asked_first() {
+        let mut flow = Flow::default();
+        let new = Intent::New(NewDocument {
+            workspace: Some((WindowId(4), Preset::Data)),
+            ..NewDocument::PLAIN
+        });
+        assert_eq!(flow.request(new.clone(), true), Step::Ask);
+        assert_eq!(flow.answer(SAVE, None), Step::ChooseSave);
+        flow.shown(dialog(5));
+        // The answer comes back on whatever window: the intent still names the one that asked.
+        assert_eq!(
+            flow.chosen(dialog(5), FileDialogAnswer::Chosen(PathBuf::from("Plan"))),
+            Step::Write(PathBuf::from("Plan.koebi"), Some(new.clone()))
+        );
+        // After the write, it goes on as asked.
+        assert_eq!(flow.request(new.clone(), false), Step::Proceed(new));
     }
 
     #[test]

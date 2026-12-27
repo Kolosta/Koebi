@@ -8,7 +8,8 @@
 //! both ways). What several editors share lies beside them: the [`fields`] that edit in undo
 //! steps, the [`placement`]'s fields, what an object's kind shows ([`objects`]) and the
 //! eyedropper picking an object for the Properties editor in every viewport and Outliner
-//! ([`picking`]).
+//! ([`picking`]). The workspace [`presets`] are the layouts of editors a new document can
+//! start in.
 
 mod blend_modes;
 mod choices;
@@ -31,6 +32,7 @@ mod panels;
 pub(crate) mod picking;
 pub(crate) mod placement;
 pub(crate) mod pointer;
+pub(crate) mod presets;
 pub(crate) mod properties;
 pub(crate) mod saved;
 mod strokes_fills;

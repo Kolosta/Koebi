@@ -29,26 +29,9 @@ use koebi_ui::{
 };
 
 use super::{Camera, Shown, View};
-use crate::document::active_of;
+use crate::document::{PAGE_SIZES as SIZES, active_of};
 use crate::editors::lengths::Lengths;
 use crate::tools;
-
-/// A pixel, in document units: a 1/96 inch.
-const PX: f64 = 25.4 / 96.0;
-
-/// The sizes *Resize* offers, in document units, with their names (messages to translate):
-/// the Outliner's Page menu offers them too.
-pub(in crate::editors) const SIZES: [(&str, Vector); 6] = [
-    (n_!("A4 Landscape"), Vector::new(297.0, 210.0)),
-    (n_!("A4 Portrait"), Vector::new(210.0, 297.0)),
-    (n_!("1920 × 1080 px"), Vector::new(1920.0 * PX, 1080.0 * PX)),
-    (n_!("1280 × 720 px"), Vector::new(1280.0 * PX, 720.0 * PX)),
-    (
-        n_!("Square, 1080 × 1080 px"),
-        Vector::new(1080.0 * PX, 1080.0 * PX),
-    ),
-    (n_!("1080 × 1350 px"), Vector::new(1080.0 * PX, 1350.0 * PX)),
-];
 
 /// The Page menu's items, by index.
 mod item {

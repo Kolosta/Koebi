@@ -41,9 +41,9 @@ use koebi_workspace::EditorId;
 
 use super::rows::{Layout, Rows, Target};
 use super::{Style, View};
+use crate::document::PAGE_SIZES as SIZES;
 use crate::editors::blend_modes::{BLEND, BLENDS};
 use crate::editors::viewport::Chosen;
-use crate::editors::viewport::pages::SIZES;
 use crate::operations::polls;
 use entries::{
     Entry, HELD, KINDS, LINKED_DATA, MAKE_SINGLE, MOST, On, RELEASE, SELECT_LINKED,

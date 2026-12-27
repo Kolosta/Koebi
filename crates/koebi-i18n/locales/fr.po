@@ -341,6 +341,10 @@ msgid "Clear Recent"
 msgstr "Effacer la liste"
 
 #: apps/koebi/src/chrome.rs
+msgid "New from Preset"
+msgstr "Nouveau depuis un préréglage"
+
+#: apps/koebi/src/chrome.rs
 msgid "Open…"
 msgstr "Ouvrir…"
 
@@ -351,6 +355,30 @@ msgstr "Ouvrir un document récent"
 #: apps/koebi/src/chrome.rs
 msgid "Save As…"
 msgstr "Enregistrer sous…"
+
+#: apps/koebi/src/document.rs
+msgid "A4 Landscape"
+msgstr "A4 paysage"
+
+#: apps/koebi/src/document.rs
+msgid "A4 Portrait"
+msgstr "A4 portrait"
+
+#: apps/koebi/src/document.rs
+msgid "1920 × 1080 px"
+msgstr "1920 × 1080 px"
+
+#: apps/koebi/src/document.rs
+msgid "1280 × 720 px"
+msgstr "1280 × 720 px"
+
+#: apps/koebi/src/document.rs
+msgid "Square, 1080 × 1080 px"
+msgstr "Carré, 1080 × 1080 px"
+
+#: apps/koebi/src/document.rs
+msgid "1080 × 1350 px"
+msgstr "1080 × 1350 px"
 
 #: apps/koebi/src/editors/blend_modes.rs
 msgctxt "blend mode"
@@ -2538,6 +2566,33 @@ msgstr "Verrouiller l'échelle"
 msgid "Unlock Scale"
 msgstr "Déverrouiller l'échelle"
 
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "General"
+msgstr "Général"
+
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "Layout"
+msgstr "Mise en page"
+
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "Data"
+msgstr "Données"
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Draw and animate, with the Timeline below the Viewport."
+msgstr "Dessiner et animer, la Chronologie sous la Vue."
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Lay out pages in a large Viewport."
+msgstr "Mettre en page dans une grande Vue."
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Organize the document in a large Outliner."
+msgstr "Organiser le document dans une grande Arborescence."
+
 #: apps/koebi/src/editors/properties/curve.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs
@@ -3494,30 +3549,6 @@ msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr ""
 "Garde la transformation le long de l'axe y de l'orientation, "
 "ou la libère."
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "A4 Landscape"
-msgstr "A4 paysage"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "A4 Portrait"
-msgstr "A4 portrait"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1920 × 1080 px"
-msgstr "1920 × 1080 px"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1280 × 720 px"
-msgstr "1280 × 720 px"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Square, 1080 × 1080 px"
-msgstr "Carré, 1080 × 1080 px"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1080 × 1350 px"
-msgstr "1080 × 1350 px"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Move page"

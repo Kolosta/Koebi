@@ -6,7 +6,7 @@
 //! with the mode, the selection and the edit context it shares. The context outlives
 //! documents: a new or opened one keeps the pivot, snapping and tools.
 //!
-//! A document comes new (one A4 landscape page) or from a `.koebi` file
+//! A document comes new (one page, in one of the [`PAGE_SIZES`]) or from a `.koebi` file
 //! ([`koebi_doc::file`]), and is saved to its file atomically, the previous version kept as a
 //! backup when the person wants one.
 
@@ -18,7 +18,8 @@ use koebi_doc::eval::{Evaluator, Inspection, Program};
 use koebi_doc::file::{self, DocumentFile, FileError, Issue, Meta, PreviewZone, Section};
 use koebi_doc::ops;
 use koebi_doc::{Document, NodeId, Session};
-use koebi_geom::Rect;
+use koebi_geom::{Rect, Vector};
+use koebi_i18n::n_;
 
 use crate::canvas::{Previews, previews};
 use crate::saved::{with_suffix, write_atomically};
@@ -82,23 +83,57 @@ fn now() -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
-/// A new document: one A4 landscape page at the origin, nothing to undo.
-fn new_document() -> Document {
-    match ops::new_document() {
-        Ok((document, _)) => document,
+/// A pixel, in document units: a 1/96 inch.
+const PX: f64 = 25.4 / 96.0;
+
+/// The page sizes offered for a new document and by *Resize*, in document units, with their
+/// names (messages to translate). The first, A4 landscape, is a new document's own.
+pub(crate) const PAGE_SIZES: [(&str, Vector); 6] = [
+    (n_!("A4 Landscape"), Vector::new(297.0, 210.0)),
+    (n_!("A4 Portrait"), Vector::new(210.0, 297.0)),
+    (n_!("1920 × 1080 px"), Vector::new(1920.0 * PX, 1080.0 * PX)),
+    (n_!("1280 × 720 px"), Vector::new(1280.0 * PX, 720.0 * PX)),
+    (
+        n_!("Square, 1080 × 1080 px"),
+        Vector::new(1080.0 * PX, 1080.0 * PX),
+    ),
+    (n_!("1080 × 1350 px"), Vector::new(1080.0 * PX, 1350.0 * PX)),
+];
+
+/// The size of a new document's page: A4 landscape.
+pub(crate) const NEW_PAGE: Vector = PAGE_SIZES[0].1;
+
+/// A new document: one page of `size` at the origin, nothing to undo. A size that cannot be a
+/// page's (empty, or not finite) leaves it A4 landscape.
+fn new_document(size: Vector) -> Document {
+    let (mut document, new) = match ops::new_document() {
+        Ok(made) => made,
         Err(error) => {
             // An empty document always takes a page: this is a defect, shown as one.
             koebi_core::error!("a new document has no page: {error:?}");
-            Document::new()
+            return Document::new();
+        }
+    };
+    if size != NEW_PAGE {
+        // A resize that fails leaves the page as it was.
+        match ops::resize_page(&mut document, new.page, size) {
+            Ok(()) => document.reset_history(),
+            Err(ops::OpError::Degenerate) => koebi_core::warn!(
+                "a page cannot be {} × {}: A4 landscape instead",
+                size.x,
+                size.y
+            ),
+            Err(error) => koebi_core::error!("a new page cannot be resized: {error:?}"),
         }
     }
+    document
 }
 
 impl DocumentState {
     /// A new document, never saved.
     pub(crate) fn new() -> Self {
         Self {
-            session: Session::new(new_document()),
+            session: Session::new(new_document(NEW_PAGE)),
             evaluator: Evaluator::new(),
             path: None,
             meta: Meta::default(),
@@ -112,11 +147,12 @@ impl DocumentState {
         }
     }
 
-    /// Replaces the document with a new one, never saved.
-    pub(crate) fn renew(&mut self) {
+    /// Replaces the document with a new one, never saved, its page of `size` ([`NEW_PAGE`]
+    /// for a new document's own).
+    pub(crate) fn renew(&mut self, size: Vector) {
         let generation = self.generation + 1;
         let mut session = std::mem::take(&mut self.session);
-        session.replace(new_document());
+        session.replace(new_document(size));
         *self = Self {
             session,
             generation,
@@ -378,6 +414,27 @@ mod tests {
     }
 
     #[test]
+    fn a_new_document_s_page_takes_the_size_asked_with_nothing_to_undo() {
+        let mut state = DocumentState::new();
+        let size = |state: &mut DocumentState| {
+            let pages = state.pages();
+            assert_eq!(pages.len(), 1);
+            pages[0].size()
+        };
+        assert_eq!(size(&mut state), NEW_PAGE);
+        for (_, asked) in PAGE_SIZES {
+            state.renew(asked);
+            assert!((size(&mut state) - asked).length() < 1e-9);
+            assert!(!state.is_changed());
+            assert_eq!(state.session().document().undo_labels().count(), 0);
+        }
+        // A size no page can have leaves it A4 landscape.
+        state.renew(Vector::new(0.0, 210.0));
+        assert_eq!(size(&mut state), NEW_PAGE);
+        assert_eq!(state.session().document().undo_labels().count(), 0);
+    }
+
+    #[test]
     fn rows_get_an_object_s_preview_and_a_paint_s_vignette() {
         let mut state = DocumentState::new();
         let document = state.session().document();
@@ -490,7 +547,7 @@ mod tests {
         let mut again = DocumentState::new();
         again.open(&path).unwrap();
         assert_eq!(again.zone(), zone);
-        opened.renew();
+        opened.renew(NEW_PAGE);
         assert_eq!(opened.path(), None);
         assert_eq!(opened.generation(), generation + 2);
         std::fs::remove_dir_all(&dir).ok();

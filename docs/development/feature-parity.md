@@ -172,7 +172,7 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 | Feature | Phase |
 |---|---|
 | `.koebi` file, preview at save, preview zone | 1 |
-| File menu: New, Open, Save, Save As, Quit; unsaved-changes dialog (Save, Don't Save, Cancel) on every path, New included | 1, 5 |
+| File menu: New, New from Preset, Open, Save, Save As, Quit; unsaved-changes dialog (Save, Don't Save, Cancel) on every path, New included | 1, 5 |
 | Recent files (10, missing ones dropped) | 1 |
 | Windows: icon, open verb, Explorer thumbnails | 1 |
 | Splash screen: image, logo, version; New File presets General, Layout, Data; page formats; recent files with previews, pin, remove, scroll; modules; link | 5 |

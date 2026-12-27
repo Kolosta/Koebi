@@ -27,7 +27,7 @@ use crate::chrome::AppCommand;
 use crate::cursors::AppCursors;
 use crate::document::OpenError;
 use crate::editors::{Editors, Entry, default_floating};
-use crate::files::{Intent, Step};
+use crate::files::{Intent, NewDocument, Step};
 use crate::frame_times::FrameTimes;
 use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
@@ -123,7 +123,19 @@ impl KoebiApp {
                     }
                 }
                 AppCommand::New => {
-                    if let Some(control) = self.request(context, index, Intent::New) {
+                    let intent = Intent::New(NewDocument::PLAIN);
+                    if let Some(control) = self.request(context, index, intent) {
+                        return control;
+                    }
+                }
+                AppCommand::NewFromPreset(preset) => {
+                    // The workspace that changes is the main window's.
+                    let host = self.main_index(index).unwrap_or(index);
+                    let intent = Intent::New(NewDocument {
+                        workspace: self.windows.get(host).map(|main| (main.id(), preset)),
+                        ..NewDocument::PLAIN
+                    });
+                    if let Some(control) = self.request(context, index, intent) {
                         return control;
                     }
                 }
@@ -398,8 +410,13 @@ impl KoebiApp {
     /// Does what was asked, the document free to go.
     fn proceed(&mut self, intent: Intent) -> Option<AppControl> {
         match intent {
-            Intent::New => {
-                self.interface.content.document.renew();
+            Intent::New(new) => {
+                self.interface.content.document.renew(new.page);
+                if let Some((id, preset)) = new.workspace
+                    && let Some(window) = self.windows.iter_mut().find(|shown| shown.id() == id)
+                {
+                    window.content.start_from(preset);
+                }
                 self.redraw_all();
                 None
             }

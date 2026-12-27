@@ -328,6 +328,10 @@ msgid "Clear Recent"
 msgstr "履歴を消去"
 
 #: apps/koebi/src/chrome.rs
+msgid "New from Preset"
+msgstr "プリセットから新規"
+
+#: apps/koebi/src/chrome.rs
 msgid "Open…"
 msgstr "開く…"
 
@@ -338,6 +342,30 @@ msgstr "最近使ったドキュメントを開く"
 #: apps/koebi/src/chrome.rs
 msgid "Save As…"
 msgstr "名前を付けて保存…"
+
+#: apps/koebi/src/document.rs
+msgid "A4 Landscape"
+msgstr "A4 横"
+
+#: apps/koebi/src/document.rs
+msgid "A4 Portrait"
+msgstr "A4 縦"
+
+#: apps/koebi/src/document.rs
+msgid "1920 × 1080 px"
+msgstr "1920 × 1080 px"
+
+#: apps/koebi/src/document.rs
+msgid "1280 × 720 px"
+msgstr "1280 × 720 px"
+
+#: apps/koebi/src/document.rs
+msgid "Square, 1080 × 1080 px"
+msgstr "正方形、1080 × 1080 px"
+
+#: apps/koebi/src/document.rs
+msgid "1080 × 1350 px"
+msgstr "1080 × 1350 px"
 
 #: apps/koebi/src/editors/blend_modes.rs
 msgctxt "blend mode"
@@ -2482,6 +2510,33 @@ msgstr "スケールをロック"
 msgid "Unlock Scale"
 msgstr "スケールのロックを解除"
 
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "General"
+msgstr "一般"
+
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "Layout"
+msgstr "レイアウト"
+
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "Data"
+msgstr "データ"
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Draw and animate, with the Timeline below the Viewport."
+msgstr "ビューポートの下にタイムラインを置いて、描画とアニメーションを行います。"
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Lay out pages in a large Viewport."
+msgstr "大きなビューポートでページをレイアウトします。"
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Organize the document in a large Outliner."
+msgstr "大きなアウトライナーでドキュメントを整理します。"
+
 #: apps/koebi/src/editors/properties/curve.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs
@@ -3390,30 +3445,6 @@ msgstr "Y に制限"
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Keeps the transform along the y axis of the orientation, or frees it."
 msgstr "トランスフォームを方向の y 軸に沿わせるか、解除します。"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "A4 Landscape"
-msgstr "A4 横"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "A4 Portrait"
-msgstr "A4 縦"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1920 × 1080 px"
-msgstr "1920 × 1080 px"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1280 × 720 px"
-msgstr "1280 × 720 px"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Square, 1080 × 1080 px"
-msgstr "正方形、1080 × 1080 px"
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1080 × 1350 px"
-msgstr "1080 × 1350 px"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 msgid "Move page"

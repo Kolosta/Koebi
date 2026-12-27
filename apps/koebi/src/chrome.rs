@@ -13,6 +13,7 @@ use koebi_ui::{
 };
 
 use crate::actions;
+use crate::editors::presets::Preset;
 use crate::files::RECENT;
 use crate::operations;
 
@@ -62,6 +63,9 @@ pub(crate) enum AppCommand {
     OpenSettings,
     /// Replaces the document with a new one.
     New,
+    /// Replaces the document with a new one, and the workspace of the main window it was chosen
+    /// in (or of the main window a floating one belongs to) with the preset's.
+    NewFromPreset(Preset),
     /// Opens a document chosen in the system's dialog.
     Open,
     /// Opens the recent document at this place in the list.
@@ -210,7 +214,8 @@ impl AppChrome {
     ) -> Option<AppCommand> {
         let recent = recent_items(view.recent);
         let recent_count = view.recent.len().min(RECENT);
-        let file = file_items(&recent[..recent_count + 2], labels);
+        let presets = preset_items();
+        let file = file_items(&presets, &recent[..recent_count + 2], labels);
         let state = view.state;
         let (undo, redo) = view.history;
         let edit = edit_items(undo, redo, labels);
@@ -310,13 +315,29 @@ fn recent_items(recent: &[String]) -> [MenuItem<'_>; RECENT + 2] {
     items
 }
 
-/// The File menu: the document's commands, the recent documents in a submenu, Quit.
-fn file_items<'a>(recent: &'a [MenuItem<'a>], labels: &'a ShortcutLabels) -> [MenuItem<'a>; 8] {
+/// The New from Preset submenu: the workspace presets by name, what each is for in its
+/// tooltip.
+fn preset_items() -> [MenuItem<'static>; Preset::ALL.len()] {
+    Preset::ALL.map(|preset| {
+        MenuItem::action(preset.name())
+            .icon(preset.icon())
+            .tooltip(preset.description())
+    })
+}
+
+/// The File menu: the document's commands, the presets and the recent documents in submenus,
+/// Quit.
+fn file_items<'a>(
+    presets: &'a [MenuItem<'a>],
+    recent: &'a [MenuItem<'a>],
+    labels: &'a ShortcutLabels,
+) -> [MenuItem<'a>; 9] {
     [
         with_shortcut(
             MenuItem::action(tr("New")).icon(koebi_icons::actions::NEW),
             &labels.new,
         ),
+        MenuItem::submenu(tr("New from Preset"), presets),
         with_shortcut(
             MenuItem::action(tr("Open\u{2026}")).icon(koebi_icons::actions::OPEN),
             &labels.open,
@@ -344,12 +365,16 @@ fn file_items<'a>(recent: &'a [MenuItem<'a>], labels: &'a ShortcutLabels) -> [Me
 fn command_of(menu: usize, path: &[usize], recent: usize) -> Option<AppCommand> {
     match (menu, path) {
         (0, [0]) => Some(AppCommand::New),
-        (0, [1]) => Some(AppCommand::Open),
-        (0, [2, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
-        (0, [2, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
-        (0, [4]) => Some(AppCommand::Save),
-        (0, [5]) => Some(AppCommand::SaveAs),
-        (0, [7]) => Some(AppCommand::Quit),
+        (0, [1, index]) => Preset::ALL
+            .get(*index)
+            .copied()
+            .map(AppCommand::NewFromPreset),
+        (0, [2]) => Some(AppCommand::Open),
+        (0, [3, index]) if *index < recent => Some(AppCommand::OpenRecent(*index)),
+        (0, [3, index]) if *index == recent + 1 => Some(AppCommand::ClearRecent),
+        (0, [5]) => Some(AppCommand::Save),
+        (0, [6]) => Some(AppCommand::SaveAs),
+        (0, [8]) => Some(AppCommand::Quit),
         (1, [0]) => Some(AppCommand::Operation(operations::UNDO.id)),
         (1, [1]) => Some(AppCommand::Operation(operations::REDO.id)),
         (1, [3]) => Some(AppCommand::OpenSettings),
@@ -452,7 +477,8 @@ mod tests {
         let labels = ShortcutLabels::default();
         let names = ["Plan".to_owned(), "Map".to_owned()];
         let recent = recent_items(&names);
-        let items = file_items(&recent[..names.len() + 2], &labels);
+        let presets = preset_items();
+        let items = file_items(&presets, &recent[..names.len() + 2], &labels);
         let label = |index: usize| match items[index] {
             MenuItem::Action(action) => action.label,
             MenuItem::Submenu(submenu) => submenu.label,
@@ -460,17 +486,28 @@ mod tests {
         };
         assert_eq!(label(0), "New");
         assert_eq!(command_of(0, &[0], 2), Some(AppCommand::New));
-        assert_eq!(command_of(0, &[1], 2), Some(AppCommand::Open));
-        assert_eq!(label(2), "Open Recent");
-        assert_eq!(command_of(0, &[2, 1], 2), Some(AppCommand::OpenRecent(1)));
+        assert_eq!(label(1), "New from Preset");
+        for (index, preset) in Preset::ALL.into_iter().enumerate() {
+            assert!(
+                matches!(presets[index], MenuItem::Action(action) if action.label == preset.name())
+            );
+            assert_eq!(
+                command_of(0, &[1, index], 2),
+                Some(AppCommand::NewFromPreset(preset))
+            );
+        }
+        assert_eq!(command_of(0, &[1, Preset::ALL.len()], 2), None);
+        assert_eq!(command_of(0, &[2], 2), Some(AppCommand::Open));
+        assert_eq!(label(3), "Open Recent");
+        assert_eq!(command_of(0, &[3, 1], 2), Some(AppCommand::OpenRecent(1)));
         // The line between the documents and Clear Recent asks for nothing.
-        assert_eq!(command_of(0, &[2, 2], 2), None);
-        assert_eq!(command_of(0, &[2, 3], 2), Some(AppCommand::ClearRecent));
-        assert_eq!(label(4), "Save");
-        assert_eq!(command_of(0, &[4], 2), Some(AppCommand::Save));
-        assert_eq!(command_of(0, &[5], 2), Some(AppCommand::SaveAs));
-        assert_eq!(label(7), "Quit");
-        assert_eq!(command_of(0, &[7], 2), Some(AppCommand::Quit));
+        assert_eq!(command_of(0, &[3, 2], 2), None);
+        assert_eq!(command_of(0, &[3, 3], 2), Some(AppCommand::ClearRecent));
+        assert_eq!(label(5), "Save");
+        assert_eq!(command_of(0, &[5], 2), Some(AppCommand::Save));
+        assert_eq!(command_of(0, &[6], 2), Some(AppCommand::SaveAs));
+        assert_eq!(label(8), "Quit");
+        assert_eq!(command_of(0, &[8], 2), Some(AppCommand::Quit));
         // Without recent documents, Clear Recent is disabled.
         let none = recent_items(&[]);
         assert!(matches!(none[1], MenuItem::Action(action) if !action.enabled));

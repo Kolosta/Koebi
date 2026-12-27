@@ -329,6 +329,10 @@ msgid "Clear Recent"
 msgstr ""
 
 #: apps/koebi/src/chrome.rs
+msgid "New from Preset"
+msgstr ""
+
+#: apps/koebi/src/chrome.rs
 msgid "Open…"
 msgstr ""
 
@@ -338,6 +342,30 @@ msgstr ""
 
 #: apps/koebi/src/chrome.rs
 msgid "Save As…"
+msgstr ""
+
+#: apps/koebi/src/document.rs
+msgid "A4 Landscape"
+msgstr ""
+
+#: apps/koebi/src/document.rs
+msgid "A4 Portrait"
+msgstr ""
+
+#: apps/koebi/src/document.rs
+msgid "1920 × 1080 px"
+msgstr ""
+
+#: apps/koebi/src/document.rs
+msgid "1280 × 720 px"
+msgstr ""
+
+#: apps/koebi/src/document.rs
+msgid "Square, 1080 × 1080 px"
+msgstr ""
+
+#: apps/koebi/src/document.rs
+msgid "1080 × 1350 px"
 msgstr ""
 
 #: apps/koebi/src/editors/blend_modes.rs
@@ -2482,6 +2510,33 @@ msgstr ""
 msgid "Unlock Scale"
 msgstr ""
 
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "General"
+msgstr ""
+
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "Layout"
+msgstr ""
+
+#: apps/koebi/src/editors/presets.rs
+msgctxt "workspace preset"
+msgid "Data"
+msgstr ""
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Draw and animate, with the Timeline below the Viewport."
+msgstr ""
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Lay out pages in a large Viewport."
+msgstr ""
+
+#: apps/koebi/src/editors/presets.rs
+msgid "Organize the document in a large Outliner."
+msgstr ""
+
 #: apps/koebi/src/editors/properties/curve.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/tools/curve.rs
@@ -3389,30 +3444,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal.rs
 msgid "Keeps the transform along the y axis of the orientation, or frees it."
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "A4 Landscape"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "A4 Portrait"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1920 × 1080 px"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1280 × 720 px"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "Square, 1080 × 1080 px"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/pages.rs
-msgid "1080 × 1350 px"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/pages.rs

@@ -186,9 +186,12 @@ content always gives the same bytes.
 
 ## In the application
 
-- **Commands:** File › New (Ctrl+N), Open… (Ctrl+O), Open Recent, Save (Ctrl+S) and Save As…
-  (Ctrl+Shift+S); Command takes Ctrl's place on Apple systems. Open and Save As show the
-  system's file dialogs; a name chosen without the extension gets `.koebi`.
+- **Commands:** File › New (Ctrl+N), New from Preset, Open… (Ctrl+O), Open Recent, Save
+  (Ctrl+S) and Save As… (Ctrl+Shift+S); Command takes Ctrl's place on Apple systems. Open and
+  Save As show the system's file dialogs; a name chosen without the extension gets `.koebi`.
+- **A new document** has one page, A4 landscape at the origin; the splash screen will offer
+  the page sizes of *Resize* too (ADR 0033). *New* keeps the workspace; *New from Preset* also
+  replaces the main window's with a [workspace preset](editors.md#workspace-presets).
 - **Changes:** before New, Open, a recent document or quitting replaces a document with changes,
   a dialog asks to save them: Save (Enter), Don't Save, or Cancel (Escape). Saving a document
   that has no file yet asks where first, then goes on.

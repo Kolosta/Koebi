@@ -11,9 +11,9 @@ use koebi_workspace::EditorId;
 
 use super::super::{View, edit, owner};
 use super::{Entry, On, TAGS, collections, is_group, objects, page_of};
+use crate::document::PAGE_SIZES as SIZES;
 use crate::editors::blend_modes::BLENDS;
 use crate::editors::viewport::Chosen;
-use crate::editors::viewport::pages::SIZES;
 
 /// *Define Preview*'s *Whole Page*; *Zone…* is drawn in a viewport.
 const WHOLE_PAGE: usize = 0;
