@@ -216,30 +216,38 @@ pub(super) fn show(
     let is_free = session.owner().is_none();
     let link = view.context.link;
     let is_linked = link.is_some_and(|link| shown.0.link_of(link).is_some());
-    // The Add menu's sections, for the menu that holds them.
-    let listed = adding::listed();
     let adds = adding::Adds::of(view, session);
-    let kinds = entries.contains(&Entry::Add).then(|| listed.items(adds));
-    let sections = kinds.as_ref().map(|kinds| listed.sections(kinds));
-    let sections = sections.as_ref().map_or(&[][..], |sections| &sections[..]);
-    let mut items = [MenuItem::Separator; MOST];
-    for (item, entry) in items.iter_mut().zip(entries) {
-        *item = match *entry {
-            Entry::Title(title) => MenuItem::Title(tr(title)),
-            Entry::Separator => MenuItem::Separator,
-            Entry::Operation(action) => {
-                MenuItem::action(tr(action.label)).enabled(polls(action, session))
-            }
-            Entry::RemoveLink => MenuItem::action(tr(REMOVE_LINK)).enabled(is_free && is_linked),
-            Entry::FrameAll => {
-                MenuItem::action(tr(FRAME_ALL.label)).enabled(view.shapes.bounds().is_some())
-            }
-            Entry::ShowAll => MenuItem::action(tr(SHOW_ALL)).checked(view.is_showing_unused),
-            Entry::Add => MenuItem::submenu(tr(ADD_ENTRY), sections),
-        };
-    }
+    let is_framed = view.shapes.bounds().is_some();
+    let is_showing_unused = view.is_showing_unused;
     let menu = &mut view.context.menu;
-    let choice = ui.menu(id, menu, &items[..entries.len()], window)?;
+    // The Add menu's sections, for the menu that holds them.
+    let mut show_menu = |sections: &[MenuItem<'_>]| {
+        let mut items = [MenuItem::Separator; MOST];
+        for (item, entry) in items.iter_mut().zip(entries) {
+            *item = match *entry {
+                Entry::Title(title) => MenuItem::Title(tr(title)),
+                Entry::Separator => MenuItem::Separator,
+                Entry::Operation(action) => {
+                    MenuItem::action(tr(action.label)).enabled(polls(action, session))
+                }
+                Entry::RemoveLink => {
+                    MenuItem::action(tr(REMOVE_LINK)).enabled(is_free && is_linked)
+                }
+                Entry::FrameAll => MenuItem::action(tr(FRAME_ALL.label)).enabled(is_framed),
+                Entry::ShowAll => MenuItem::action(tr(SHOW_ALL)).checked(is_showing_unused),
+                Entry::Add => MenuItem::submenu(tr(ADD_ENTRY), sections),
+            };
+        }
+        ui.menu(id, menu, &items[..entries.len()], window)
+    };
+    let lists = &mut view.adding.lists;
+    let choice = if entries.contains(&Entry::Add) {
+        let document = session.document();
+        lists.refresh((document, view.generation), &view.path);
+        lists.with_sections(document.graph(), adds, show_menu)
+    } else {
+        show_menu(&[])
+    }?;
     let (&entry, path) = choice.path().split_first()?;
     match entries.get(entry).copied()? {
         Entry::Operation(action) => return Some(action.id),
@@ -265,8 +273,8 @@ pub(super) fn show(
         }
         Entry::ShowAll => view.is_showing_unused = !view.is_showing_unused,
         Entry::Add => {
-            if let Some(kind) = listed.at(path).filter(|&kind| adds.adds(kind)) {
-                adding::add(ui, (view, rect, style), (session, owner), kind);
+            if let Some(chosen) = view.adding.lists.chosen(path, adds) {
+                adding::add(ui, (view, rect, style), (session, owner), chosen);
             }
         }
         Entry::Title(_) | Entry::Separator => {}

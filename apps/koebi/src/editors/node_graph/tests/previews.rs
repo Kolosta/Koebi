@@ -340,12 +340,9 @@ fn the_node_graph_preview_value_golden() {
     assert_golden(&mut harness, "node_graph_preview_value");
 }
 
-#[test]
-fn the_node_graph_live_preview_golden() {
-    // A rectangle's object node showing its live preview: its picture between its outputs and
-    // its inputs, over the checkerboard.
-    let (mut document, rectangle, ..) = document();
-    let paint = ops::paints(&document, rectangle).next().expect("its fill");
+/// Fills `rectangle` of `document` in red.
+fn paint_red(document: &mut Document, rectangle: NodeId) {
+    let paint = ops::paints(document, rectangle).next().expect("its fill");
     let red = Value::Color(koebi_core::LinearRgba::new(1.0, 0.0, 0.0, 1.0));
     let index = koebi_doc::kinds::fill::COLOR.index();
     (document.apply(Edit::SetInput {
@@ -354,6 +351,33 @@ fn the_node_graph_live_preview_golden() {
         value: red,
     }))
     .expect("a color");
+}
+
+#[test]
+fn the_node_graph_preview_layer_golden() {
+    // A Preview of a red rectangle's layer: its picture in the square below the header, over
+    // the checkerboard.
+    let (mut document, rectangle, _, shown, link) = previewed_number();
+    ops::remove_links(&mut document, &[], &[link]).expect("unlinked");
+    paint_red(&mut document, rectangle);
+    let output = document.graph().node(rectangle);
+    let output = (output.and_then(|node| node.kind().preview_output())).expect("a layer");
+    let (from, to) = (
+        SocketRef::new(rectangle, output),
+        SocketRef::new(shown, SHOWN),
+    );
+    ops::link_into(&mut document, &[], from, to, usize::MAX).expect("a link");
+    let mut harness = Harness::new(document);
+    harness.up_close(shown, Vec2::new(60.0, 70.0));
+    assert_golden(&mut harness, "node_graph_preview_layer");
+}
+
+#[test]
+fn the_node_graph_live_preview_golden() {
+    // A rectangle's object node showing its live preview: its picture between its outputs and
+    // its inputs, over the checkerboard.
+    let (mut document, rectangle, ..) = document();
+    paint_red(&mut document, rectangle);
     ops::show_previews(&mut document, &[], &[rectangle], true).expect("shown");
     let mut harness = Harness::new(document);
     harness.up_close(rectangle, Vec2::new(100.0, 60.0));

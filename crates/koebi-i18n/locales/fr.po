@@ -955,6 +955,53 @@ msgstr ""
 "lien n’utilise et qu’aucun champ ne montre, ou les masque à "
 "nouveau, sans modifier le document."
 
+#: apps/koebi/src/editors/node_graph/adding/groups.rs
+msgctxt "node"
+msgid "Groups"
+msgstr "Groupes"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Objects"
+msgstr "Objets"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr "Géométrie"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Modifiers"
+msgstr "Modificateurs"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Instancing"
+msgstr "Instanciation"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr "Peintures"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Composition"
+msgstr "Composition"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Values"
+msgstr "Valeurs"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Inspection"
+msgstr "Inspection"
+
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/context.rs
@@ -965,53 +1012,13 @@ msgstr "Ajouter"
 
 #: apps/koebi/src/editors/node_graph/adding.rs
 msgid ""
-"Opens the Add menu where the pointer is: every kind of node, "
-"by section, or found by its name."
+"Opens the Add menu where the pointer is: every kind of node "
+"and the document's node groups, by section, or found by their "
+"names."
 msgstr ""
-"Ouvre le menu Ajouter sous le pointeur : chaque type de nœud, "
-"par section, ou trouvé par son nom."
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Objects"
-msgstr "Objets"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Geometry"
-msgstr "Géométrie"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Modifiers"
-msgstr "Modificateurs"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Instancing"
-msgstr "Instanciation"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Paints"
-msgstr "Peintures"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Composition"
-msgstr "Composition"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Values"
-msgstr "Valeurs"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Inspection"
-msgstr "Inspection"
+"Ouvre le menu Ajouter sous le pointeur : chaque type de nœud "
+"et les groupes de nœuds du document, par section, ou trouvés "
+"par leur nom."
 
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/outliner/bar.rs
@@ -8160,6 +8167,13 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid ""
+#~ "Opens the Add menu where the pointer is: every kind of node, "
+#~ "by section, or found by its name."
+#~ msgstr ""
+#~ "Ouvre le menu Ajouter sous le pointeur : chaque type de nœud, "
+#~ "par section, ou trouvé par son nom."
 
 #~ msgid ""
 #~ "Deletes the selected nodes: an object with what only it uses, "

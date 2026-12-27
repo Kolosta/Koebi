@@ -30,8 +30,8 @@
 //!   or removes it dropped on nothing. Each drop is one undo step. Ctrl with the right button
 //!   dragged draws a line that cuts the links it crosses ([`cutting`]).
 //! - **Adding** ([`adding`]): Shift+A opens the Add menu where the pointer is, every kind of
-//!   node by section or found by its name; the node chosen follows the pointer until a click
-//!   puts it down, one undo step.
+//!   node and the document's node groups by section or found by their names; the node chosen
+//!   follows the pointer until a click puts it down, one undo step.
 //! - **The context menu** ([`context`]): the right button opens the Node menu while nodes are
 //!   selected, the Node Graph menu while none is (the Add menu's sections among its items),
 //!   and the Link menu on a link.

@@ -9,7 +9,7 @@
 use koebi_core::input::Key;
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::Owner;
-use koebi_doc::{KindRef, NodeId, NodeKind, Session, ops};
+use koebi_doc::{KindRef, NodeId, Session, ops};
 use koebi_geom::{Point, Vector};
 use koebi_i18n::n_;
 use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
@@ -117,7 +117,8 @@ pub(super) fn begin(
     })
 }
 
-/// Begins adding a node of `kind` with its top-left corner at `corner`, in graph units, as
+/// Begins adding a node of `kind` (a kind of the application, or a use of one of the document's
+/// node groups) with its top-left corner at `corner`, in graph units, as
 /// `owner`'s gesture in the editor's `rect`: selected alone and active, its object too in Object
 /// mode, then following the pointer from `follow` until a click or Enter, as G moves nodes.
 /// Escape or the right button removes it again; one undo step, *Add Node*. `None` when another
@@ -126,7 +127,7 @@ pub(super) fn add(
     ui: &mut Ui<'_>,
     (view, rect): (&mut View, Rect),
     (session, owner): (&mut Session, Owner),
-    (kind, corner): (&'static NodeKind, Point),
+    (kind, corner): (KindRef, Point),
     mut follow: Follow,
 ) -> Option<Move> {
     if session.begin(owner, ADD_NODE).is_err() {
@@ -135,14 +136,14 @@ pub(super) fn add(
     }
     view.navigation.stop();
     let added = session.gesture(owner).map(|document| {
-        let node = document.add_node_in(&view.path, KindRef::Static(kind))?;
+        let node = document.add_node_in(&view.path, kind.clone())?;
         ops::place_nodes(document, &view.path, &[(node, Some(corner))])?;
         Ok::<_, ops::OpError>(node)
     });
     let node = match added {
         Some(Ok(node)) => node,
         Some(Err(error)) => {
-            koebi_core::warn!("a node of {} could not be added: {error:?}", kind.id);
+            koebi_core::warn!("a node of {} could not be added: {error:?}", kind.id());
             session.cancel(owner);
             return None;
         }

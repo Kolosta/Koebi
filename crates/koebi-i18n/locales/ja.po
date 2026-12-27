@@ -934,6 +934,53 @@ msgid ""
 "this editor, or hides them again, without changing the document."
 msgstr "このエディターで、すべてのノードのリンクもフィールドもないソケットを表示します。もう一度で非表示にします。ドキュメントは変更しません。"
 
+#: apps/koebi/src/editors/node_graph/adding/groups.rs
+msgctxt "node"
+msgid "Groups"
+msgstr "ノードグループ"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Objects"
+msgstr "オブジェクト"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr "ジオメトリ"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Modifiers"
+msgstr "モディファイアー"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Instancing"
+msgstr "インスタンス化"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr "ペイント"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Composition"
+msgstr "合成"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Values"
+msgstr "値"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Inspection"
+msgstr "検査"
+
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/context.rs
@@ -944,51 +991,11 @@ msgstr "追加"
 
 #: apps/koebi/src/editors/node_graph/adding.rs
 msgid ""
-"Opens the Add menu where the pointer is: every kind of node, "
-"by section, or found by its name."
-msgstr "ポインターの位置に追加メニューを開きます：すべての種類のノードをセクションごとに、または名前で検索して追加します。"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Objects"
-msgstr "オブジェクト"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Geometry"
-msgstr "ジオメトリ"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Modifiers"
-msgstr "モディファイアー"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Instancing"
-msgstr "インスタンス化"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Paints"
-msgstr "ペイント"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Composition"
-msgstr "合成"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Values"
-msgstr "値"
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Inspection"
-msgstr "検査"
+"Opens the Add menu where the pointer is: every kind of node "
+"and the document's node groups, by section, or found by their "
+"names."
+msgstr ""
+"ポインターの位置に追加メニューを開きます：すべての種類のノードとドキュメントのノードグループをセクションごとに、または名前で検索して追加します。"
 
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/outliner/bar.rs
@@ -7672,6 +7679,11 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "Opens the Add menu where the pointer is: every kind of node, "
+#~ "by section, or found by its name."
+#~ msgstr "ポインターの位置に追加メニューを開きます：すべての種類のノードをセクションごとに、または名前で検索して追加します。"
 
 #~ msgid ""
 #~ "Deletes the selected nodes: an object with what only it uses, "

@@ -1,16 +1,16 @@
-//! Tests of the Node Graph editor (#405): a [`Harness`] showing one in a window of its own,
-//! under its bar or not; the first framing and Frame All, the wheel and the middle button, the
-//! layout beside what each node feeds and around placed nodes, links between their sockets, what
-//! lays the nodes out again (another document, names, fonts, metrics) and an invalid link's
-//! tooltip. What the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady
-//! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
-//! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]),
-//! deleting ([`deleting`]), muting ([`muting`]) them, showing their unused sockets
-//! ([`sockets`]) and what their sockets give ([`previews`]), cutting their links
-//! ([`cutting`]), the context menu ([`menus`]), adding nodes ([`adding`]), arranging them
+//! Tests of the Node Graph editor (#405): a [`Harness`] showing one in a window of its own, under
+//! its bar or not; the first framing and Frame All, the wheel and the middle button, the layout
+//! beside what each node feeds and around placed nodes, links between their sockets, what lays the
+//! nodes out again (another document, names, fonts, metrics) and an invalid link's tooltip. What
+//! the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady frames, labels in
+//! every language and the editor's images. Editing their fields ([`edit`]), selecting ([`select`],
+//! [`select_all`]), moving ([`moving`]), linking ([`linking`]), deleting ([`deleting`]), muting
+//! ([`muting`]) them, showing their unused sockets ([`sockets`]) and what their sockets give
+//! ([`previews`]), cutting their links ([`cutting`]), the context menu ([`menus`]), adding nodes
+//! ([`adding`]) and uses of the document's groups ([`adding_groups`]), arranging them
 //! ([`arranging`]), node groups ([`groups`]) and editing inside one ([`inside`]), through the
-//! application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of the performance baseline
-//! ([`large`]).
+//! application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of the
+//! performance baseline ([`large`]).
 
 use std::time::Duration;
 
@@ -36,6 +36,7 @@ use crate::canvas::Previews;
 use crate::editors::golden::Framed;
 
 mod adding;
+mod adding_groups;
 mod arranging;
 mod cutting;
 mod deleting;

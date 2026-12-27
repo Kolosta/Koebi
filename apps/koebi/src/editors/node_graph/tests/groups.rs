@@ -4,17 +4,18 @@
 //! framed on the frame it is entered; the operations act in the graph shown, which the editor
 //! under the pointer names; Delete keeps a group's input and output; the breadcrumb goes back
 //! and fits its bar in every language; a group gone brings the editor back to the deepest
-//! level still there; the names a group gives show translated; and steady frames inside a
-//! group allocate nothing.
+//! level still there; the names a group gives show translated; steady frames inside a group
+//! allocate nothing; and the images of a group node and of the inside of a group.
 
 use koebi_core::input::{Key, Modifiers};
 use koebi_core::{Rect, Vec2};
-use koebi_doc::kinds::float;
-use koebi_doc::{Graph, GroupId, KindRef, NodeId, ops};
+use koebi_doc::kinds::{float, rectangle};
+use koebi_doc::{Graph, GroupId, KindRef, NodeId, SocketRef, ops};
 
 use super::super::{UNUSED_BUTTON, framing, rows};
 use super::linking::numbers;
 use super::{BAR, Harness, ID, PRIMARY, document};
+use crate::editors::golden::assert_golden;
 use crate::editors::node_names;
 use crate::operations::Outcome;
 
@@ -219,6 +220,63 @@ fn the_breadcrumb_goes_back_and_a_group_gone_brings_the_editor_back() {
     harness.frame();
     assert_eq!(harness.view.path(), []);
     assert!(harness.view.shapes.rect(b).is_some());
+}
+
+/// A new document with a rectangle whose corner radius a number gives: its geometry and the
+/// number.
+fn rounded() -> (koebi_doc::Document, NodeId, NodeId) {
+    let (mut document, page) = ops::new_document().expect("a document");
+    let shape = ops::Shape::Rectangle(koebi_geom::Vector::new(40.0, 20.0));
+    ops::add_shape(&mut document, page.stack, shape).expect("a shape");
+    let geometry = (document.graph().nodes())
+        .find(|node| node.kind().id() == rectangle::KIND.id)
+        .map(koebi_doc::Node::id)
+        .expect("its geometry");
+    let number = document.add_node(float::KIND).expect("a node");
+    let radius = SocketRef::new(geometry, rectangle::CORNER_RADIUS.index());
+    (document.link(SocketRef::new(number, 0), radius)).expect("a link");
+    (document, geometry, number)
+}
+
+impl Harness {
+    /// Groups the rectangle's geometry of [`rounded`] with Ctrl+G: the use, selected.
+    fn geometry_grouped(&mut self, geometry: NodeId) -> NodeId {
+        self.click_on(self.header(geometry));
+        let user = self.group_selected();
+        self.frame();
+        user
+    }
+}
+
+#[test]
+fn the_node_graph_group_node_golden() {
+    // A use of a node group up close, deselected: its header in the groups' tint, the group's
+    // name, its output and its input, the number linked into it.
+    let (document, geometry, _) = rounded();
+    let mut harness = Harness::new(document);
+    let user = harness.geometry_grouped(geometry);
+    harness.up_close(user, Vec2::new(60.0, 50.0));
+    harness.click_on(harness.nowhere(0));
+    assert_eq!(harness.selection().nodes(), []);
+    assert_golden(&mut harness, "node_graph_group_node");
+}
+
+#[test]
+fn the_node_graph_inside_a_group_golden() {
+    // Inside a node group, under the bar: the breadcrumb, the document's graph then the group,
+    // and the group's geometry between the group's input and output, up close.
+    let (document, geometry, _) = rounded();
+    let mut harness = Harness::with_bar(document);
+    let user = harness.geometry_grouped(geometry);
+    harness.tab(Modifiers::NONE);
+    assert_eq!(harness.view.path(), [harness.group_of(user)]);
+    let inside = (harness.shown_graph().nodes())
+        .find(|node| node.kind().id() == rectangle::KIND.id)
+        .map(koebi_doc::Node::id)
+        .expect("the geometry, inside");
+    harness.up_close(inside, Vec2::new(90.0, 60.0));
+    harness.click_on(harness.nowhere(3));
+    assert_golden(&mut harness, "node_graph_group_inside");
 }
 
 #[test]

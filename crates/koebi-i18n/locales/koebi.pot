@@ -936,6 +936,53 @@ msgid ""
 "this editor, or hides them again, without changing the document."
 msgstr ""
 
+#: apps/koebi/src/editors/node_graph/adding/groups.rs
+msgctxt "node"
+msgid "Groups"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Objects"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Modifiers"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Instancing"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paints"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Composition"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Values"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
+msgid "Inspection"
+msgstr ""
+
 #: apps/koebi/src/editors/node_graph/adding.rs
 #: apps/koebi/src/editors/viewport/add.rs
 #: apps/koebi/src/editors/viewport/context.rs
@@ -946,50 +993,9 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/adding.rs
 msgid ""
-"Opens the Add menu where the pointer is: every kind of node, "
-"by section, or found by its name."
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Objects"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Geometry"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Modifiers"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Instancing"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-#: apps/koebi/src/editors/node_names.rs
-msgctxt "node"
-msgid "Paints"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Composition"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Values"
-msgstr ""
-
-#: apps/koebi/src/editors/node_graph/adding.rs
-msgctxt "node"
-msgid "Inspection"
+"Opens the Add menu where the pointer is: every kind of node "
+"and the document's node groups, by section, or found by their "
+"names."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/adding.rs
