@@ -1,10 +1,14 @@
 //! The splash screen's tests: its rows run by the pointer and the arrows, what closes it, the
-//! page a new document gets, its labels in every language, steady frames and golden images.
+//! page a new document gets, its labels in every language, steady frames and golden images;
+//! its recent documents in [`recent`].
+
+mod recent;
 
 use std::time::Instant;
 
 use koebi_core::input::{Key, Modifiers, MouseButton};
 use koebi_design::DesignSystem;
+use koebi_doc::UnitSystem;
 use koebi_input::{Context, InputEvent, InputSettings, Keymap};
 use koebi_render::Scene;
 use koebi_text::Fonts;
@@ -33,6 +37,12 @@ struct Harness {
 impl Harness {
     /// The splash screen in a window `size` big, its first frame drawn.
     fn new(size: Vec2) -> Self {
+        Self::with(size, Vec::new())
+    }
+
+    /// The splash screen showing the `recent` documents in a window `size` big, its first frame
+    /// drawn.
+    fn with(size: Vec2, recent: Vec<RecentFile>) -> Self {
         let design = DesignSystem::new(&koebi_tokens::KOEBI).unwrap();
         let mut state = UiState::new();
         state.set_fonts(Fonts::with_embedded());
@@ -43,7 +53,7 @@ impl Harness {
             input: Input::new(),
             keymap: Keymap::new(&actions::GROUPS).unwrap(),
             chain: Vec::new(),
-            splash: Splash::default(),
+            splash: Splash::new(recent),
             scene: Scene::new(),
             window: Rect::from_origin_size(Vec2::ZERO, size),
             pointer: Vec2::ZERO,
@@ -314,12 +324,17 @@ fn it_shows_at_launch_when_on_and_no_document_is_given() {
 
 #[test]
 fn the_rows_are_the_presets_then_the_links() {
+    let splash = Splash::default();
     for (index, preset) in Preset::ALL.into_iter().enumerate() {
-        assert_eq!(ROWS[index], Row::Preset(preset));
+        assert_eq!(splash.row_at(index), Some(Row::Preset(preset)));
     }
     for (offset, link) in Link::ALL.into_iter().enumerate() {
-        assert_eq!(ROWS[Preset::ALL.len() + offset], Row::Link(link));
+        assert_eq!(
+            splash.row_at(Preset::ALL.len() + offset),
+            Some(Row::Link(link))
+        );
     }
+    assert_eq!(splash.row_at(splash.rows()), None);
 }
 
 #[test]

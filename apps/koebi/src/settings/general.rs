@@ -46,7 +46,7 @@ pub(super) fn show(ui: &mut Ui<'_>, stack: &mut Stack, files: &mut FileOptions) 
     stack.y += height + gap;
     let clear = Button::new(ID.with(2))
         .label(tr("Clear Recent Documents"))
-        .enabled(!files.recent().is_empty());
+        .enabled(files.has_unpinned_recent());
     let width = clear.size(ui).x;
     let rect = Rect::from_origin_size(Vec2::new(stack.left, stack.y), Vec2::new(width, row));
     if clear.show(ui, rect).clicked {

@@ -317,7 +317,7 @@ impl AppWindow {
                 has_menus: !settings_window,
                 insets,
                 maximize,
-                recent: files.names(),
+                recent: files.recent(),
                 history,
             };
             let (rest, asked) = {

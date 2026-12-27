@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- A push pin: its head, its body flaring to the base, the needle; outlined 2 units wide. -->
+  <path class="ds-primary" fill="#1a73e8" fill-rule="evenodd" d="M7 3H17V5H15V11L17 14V16H13V21L12 22L11 21V16H7V14L9 11V5H7ZM11 5H13V11.6L14.4 14H9.6L11 11.6Z"/>
+</svg>

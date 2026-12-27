@@ -5,7 +5,7 @@
 //! the one of the oldest main window open. `Window > New Instance` starts another process on a
 //! workspace of its own (`--untitled`), sharing the design state and the shortcuts.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -34,13 +34,12 @@ use crate::files::{Intent, NewDocument, Step};
 use crate::frame_times::FrameTimes;
 use crate::gpu::{Gpu, Rendered};
 use crate::interface::Interface;
-use crate::interface::{Question, SplashShown};
+use crate::interface::Question;
 use crate::operations::{self, Outcome};
 use crate::options::{Options, StartWindow};
 use crate::preview::{self, PreviewRequest};
 use crate::selection::SelectionStyle;
 use crate::settings::SettingsView;
-use crate::splash::{Link, Splash, SplashChoice};
 use crate::window::{AppWindow, Role, WindowContent, closed_with};
 
 /// The smallest size of a window, in logical pixels: its bars and an editor still fit.
@@ -59,11 +58,13 @@ const MULTIPLE_WINDOWS: bool = !cfg!(any(target_os = "android", target_os = "ios
 /// window's frames give it in two or three.
 const PREVIEW_ITERATIONS: u32 = 120;
 
+mod splash_screen;
+
 /// A save waiting for its preview: where, what goes on after it, the window drawing it, and
 /// the preview.
 #[derive(Debug)]
 struct Saving {
-    path: std::path::PathBuf,
+    path: PathBuf,
     then: Option<Intent>,
     window: WindowId,
     request: PreviewRequest,
@@ -86,6 +87,8 @@ pub(crate) struct KoebiApp {
     icon: AppIcon,
     /// A save waiting for its preview.
     saving: Option<Saving>,
+    /// The dialog asking where a recent document's file is now.
+    locating: splash_screen::Locating,
     // Field order is drop order: every window before what they share.
     windows: Vec<AppWindow>,
     gpu: Gpu,
@@ -140,15 +143,8 @@ impl KoebiApp {
                 AppCommand::ShowSplash => self.show_splash(index, true),
                 AppCommand::OpenLink(link) => self.open_link(context, link),
                 AppCommand::Splash(choice) => {
-                    self.interface.splash = None;
-                    match choice {
-                        SplashChoice::New(preset, page) => {
-                            if let Some(control) = self.new_from(context, index, preset, page) {
-                                return control;
-                            }
-                        }
-                        SplashChoice::Open(link) => self.open_link(context, link),
-                        SplashChoice::Close => {}
+                    if let Some(control) = self.splash_chose(context, index, choice) {
+                        return control;
                     }
                 }
                 AppCommand::Open => {
@@ -157,7 +153,12 @@ impl KoebiApp {
                     }
                 }
                 AppCommand::OpenRecent(at) => {
-                    let recent = self.interface.files.recent().get(at).cloned();
+                    let recent = self
+                        .interface
+                        .files
+                        .recent()
+                        .get(at)
+                        .map(|entry| entry.path.clone());
                     if let Some(path) = recent
                         && let Some(control) = self.request(context, index, Intent::OpenPath(path))
                     {
@@ -268,34 +269,6 @@ impl KoebiApp {
             workspace: self.windows.get(host).map(|main| (main.id(), preset)),
         });
         self.request(context, index, intent)
-    }
-
-    /// Shows the splash screen over the main window of the window at `index`, as it starts;
-    /// raises that window when `is_raised` (asked from a menu, not at launch, where the window
-    /// asked on the command line stays in front).
-    fn show_splash(&mut self, index: usize, is_raised: bool) {
-        let host = self.main_index(index).unwrap_or(index);
-        if let Some(window) = self.windows.get_mut(host) {
-            self.interface.splash = Some(SplashShown {
-                window: window.id(),
-                splash: Splash::default(),
-            });
-            window.needs_redraw = true;
-            if is_raised {
-                window.window.raise();
-            }
-        }
-    }
-
-    /// Opens `link` in the system's browser; tells when the system refuses.
-    fn open_link(&mut self, context: &mut AppContext, link: Link) {
-        if let Err(error) = context.open_url(link.url()) {
-            koebi_core::warn!("cannot open {}: {error}", link.url());
-            self.report(&fill(
-                tr("\u{201c}{link}\u{201d} could not be opened: {reason}"),
-                &[("link", &link.url()), ("reason", &error)],
-            ));
-        }
     }
 
     /// `intent` asked from the window at `index`: at once when the document has no changes, else
@@ -522,10 +495,11 @@ impl KoebiApp {
             }
             Err(error) => {
                 koebi_core::warn!("cannot open {}: {error}", path.display());
+                // Kept, shown missing: it may be located again.
                 if let OpenError::Io(io) = &error
                     && io.kind() == std::io::ErrorKind::NotFound
                 {
-                    self.interface.files.forget(path);
+                    self.interface.files.mark_recent_missing(path);
                 }
                 let reason = match &error {
                     OpenError::Io(io) => io.to_string(),
@@ -554,9 +528,8 @@ impl KoebiApp {
             (_, None) => self
                 .interface
                 .files
-                .recent()
-                .first()
-                .and_then(|path| path.parent())
+                .last_folder()
+                .filter(|folder| folder.is_dir())
                 .map(|folder| {
                     if open {
                         folder.to_owned()
@@ -1200,6 +1173,7 @@ impl App for KoebiApp {
             system_fonts,
             icon,
             saving: None,
+            locating: splash_screen::Locating::default(),
             windows: vec![main],
             gpu,
         };
@@ -1236,6 +1210,8 @@ impl App for KoebiApp {
         reason = "the cursor follows the window under the pointer, read in window units"
     )]
     fn iterate(&mut self, context: &mut AppContext) -> AppControl {
+        // Whatever changed the recent documents, the splash screen shows them as they are.
+        self.sync_splash();
         if let Some(associate) = self.interface.files.take_association() {
             crate::association::apply(associate);
         }
@@ -1337,6 +1313,9 @@ impl App for KoebiApp {
                 };
                 if let FileDialogAnswer::Failed(error) = &answer {
                     koebi_core::warn!("the file dialog failed: {error}");
+                }
+                if self.located(dialog, &answer) {
+                    return AppControl::Continue;
                 }
                 let main = self
                     .windows

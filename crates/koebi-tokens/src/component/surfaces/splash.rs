@@ -1,5 +1,5 @@
 //! The splash screen: a floating panel over the window at launch, with the application's band
-//! (logo, name, version), its sections and their rows, and its links.
+//! (logo, name, version), its sections and their rows (presets, recent documents), and its links.
 
 use super::*;
 use crate::semantic;
@@ -42,6 +42,14 @@ koebi_design::tokens! {
     /// Splash: the narrowest a column is, whatever its texts.
     SPLASH_COLUMN_WIDTH_DEFAULT = "splash.column.width.default": Dimension = px(256.0),
         range(120.0, 800.0);
+    /// Splash: the narrowest Recent Files is, whatever its documents: room for a name, its
+    /// folder, when it was saved and its buttons.
+    SPLASH_RECENT_WIDTH_DEFAULT = "splash.recent.width.default": Dimension = px(360.0),
+        range(160.0, 960.0);
+    /// Splash: space between its two columns, New File and Recent Files, in a window that has
+    /// room for both.
+    SPLASH_COLUMN_GAP_DEFAULT = "splash.column.gap.default": Dimension = px(24.0),
+        range(0.0, 96.0);
     /// Splash: space around a row's content.
     SPLASH_ROW_PADDING_DEFAULT = "splash.row.padding.default": Dimension = px(6.0),
         range(0.0, 24.0);
@@ -65,6 +73,12 @@ koebi_design::tokens! {
     /// Splash: a row's name.
     SPLASH_ROW_NAME_COLOR_DEFAULT = "splash.row.name.color.default": Color ->
         semantic::TEXT_COLOR_PRIMARY_DEFAULT;
+    /// Splash: a recent document's name, its file not found.
+    SPLASH_ROW_NAME_COLOR_DISABLED = "splash.row.name.color.disabled": Color ->
+        semantic::TEXT_COLOR_DISABLED_DEFAULT;
+    /// Splash: space between a recent document's buttons, pin and remove.
+    SPLASH_ROW_ACTIONS_GAP_DEFAULT = "splash.row.actions.gap.default": Dimension = px(2.0),
+        range(0.0, 16.0);
     /// Splash: a row's description.
     SPLASH_ROW_DESCRIPTION_COLOR_DEFAULT = "splash.row.description.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;

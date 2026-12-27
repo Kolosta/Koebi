@@ -86,6 +86,8 @@ pub(crate) struct SplashShown {
     pub(crate) window: koebi_platform::WindowId,
     /// Its state.
     pub(crate) splash: Splash,
+    /// The revision of the recent documents it shows ([`crate::files::FileOptions`]).
+    pub(crate) revision: u64,
 }
 
 impl Interface {

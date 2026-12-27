@@ -20,6 +20,7 @@ mod app;
 #[cfg(windows)]
 mod association;
 mod chrome;
+mod clock;
 mod cursor;
 mod dialog;
 mod error;
@@ -40,6 +41,7 @@ pub use association::{
     DocumentType, ThumbnailProvider, register_document_type, unregister_document_type,
 };
 pub use chrome::{ChromeInsets, MaximizeButtonState, WindowRegions};
+pub use clock::{DateOrder, DateStyle, LocalTime, local_time};
 pub use cursor::{Cursor, CursorId, CursorImage, SystemCursor};
 pub use dialog::{DialogId, FileDialogAnswer, FileDialogKind, FileFilter};
 pub use error::PlatformError;

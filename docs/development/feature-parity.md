@@ -173,7 +173,7 @@ Phase numbers refer to the roadmap: **1** foundations, **2** editing in the View
 |---|---|
 | `.koebi` file, preview at save, preview zone | 1 |
 | File menu: New, New from Preset, Open, Save, Save As, Quit; unsaved-changes dialog (Save, Don't Save, Cancel) on every path, New included | 1, 5 |
-| Recent files (10, missing ones dropped) | 1 |
+| Recent files (10, and 10 pinned; missing ones kept greyed until located or removed; clearing keeps the pinned ones) | 1, 5 |
 | Windows: icon, open verb, Explorer thumbnails | 1 |
 | Splash screen: image, logo, version; New File presets General, Layout, Data; page formats; recent files with previews, pin, remove, scroll; modules; link | 5 |
 | Modules: API with capabilities, layout, editors, add menu, tools, N-panel tabs, policies, numpad sequences, lifecycle; module id in the file | 5 |

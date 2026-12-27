@@ -6,78 +6,112 @@
 //!   below them, the page a new document gets: one of the sizes of *Resize*, or the width and
 //!   height typed in (*Custom Size*). Choosing a preset starts a new document in it, its page
 //!   that size.
+//! - **Recent Files:** the documents opened or saved last, the pinned ones first
+//!   ([`RecentFile`]), each with its name, its folder and when it was saved. Choosing one opens
+//!   it; one whose file was not found shows greyed, and choosing it asks where its file is now.
+//!   The row highlighted shows its buttons: pin it (or unpin it), remove it from the list;
+//!   *Clear*, at the end of the section's title, forgets those not pinned.
 //! - **The links** to the project's repository and its documentation, opened in the system's
 //!   browser.
 //!
-//! The pointer or the arrows highlight a row (the presets, then the links), and Enter runs the
-//! one highlighted. Escape, a press outside the panel or any of its actions closes it. Its keys
-//! apply wherever the pointer is, and nothing behind it receives a shortcut while it shows. The
-//! panel is as wide as its texts measure, and scrolls in a window too small for it.
+//! In a window with room for them, New File and Recent Files are two columns, the list of
+//! recent documents scrolling on its own; otherwise they follow each other in one column, which
+//! scrolls in a window too small for it. The pointer or the arrows highlight a row (the
+//! presets, the recent documents, then the links), and Enter runs the one highlighted. Escape,
+//! a press outside the panel or any of its actions but the list's edits closes it. Its keys
+//! apply wherever the pointer is, and nothing behind it receives a shortcut while it shows.
 
 mod actions;
+mod layout;
 mod link;
+mod new_file;
+mod recent;
+mod recent_list;
 mod style;
 
 use std::path::Path;
 
 use koebi_core::{Color, Rect, Vec2};
-use koebi_doc::UnitSystem;
 use koebi_geom::Vector;
-use koebi_i18n::tr;
-use koebi_render::{Corners, RectPrimitive};
-use koebi_ui::{
-    Align, Dropdown, IconPaint, Layer, MenuItem, MenuState, NumberField, ScrollAxes, ScrollState,
-    Ui, WidgetId, icon_bounds, paint_icon,
-};
+use koebi_render::RectPrimitive;
+use koebi_ui::{Align, Layer, MenuState, ScrollAxes, ScrollState, Ui, WidgetId};
 
 use crate::document::{NEW_PAGE, PAGE_SIZES};
-use crate::editors::lengths::Lengths;
 use crate::editors::presets::Preset;
+use layout::{Layout, Measures};
 
 pub(crate) use actions::{ACTIONS, SPLASH, SPLASH_CLOSE, SPLASH_NEXT, SPLASH_PREVIOUS, SPLASH_RUN};
 pub(crate) use link::Link;
+pub(crate) use recent::{RecentFile, read as read_recent};
 pub(crate) use style::SplashStyle;
 
 /// The splash screen's widgets.
 const ID: WidgetId = WidgetId::new("splash");
 
-/// What the splash screen asks for, after which it closes.
+/// What the splash screen asks for. It closes after it, but for the edits of its list.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum SplashChoice {
     /// A new document in this preset, its page of this size (document units).
     New(Preset, Vector),
+    /// The recent document at this place in its list, opened.
+    OpenRecent(usize),
+    /// The recent document at this place, its file not found: where is it now?
+    Locate(usize),
+    /// The recent document at this place, pinned (`true`) or unpinned.
+    Pin(usize, bool),
+    /// The recent document at this place, out of the list.
+    Remove(usize),
+    /// The recent documents not pinned, out of the list.
+    ClearRecent,
     /// This link, opened in the system's browser.
     Open(Link),
     /// Nothing more: it closes.
     Close,
 }
 
+impl SplashChoice {
+    /// Whether the splash screen closes after it: it stays for its list's edits, and while the
+    /// person looks for a file.
+    pub(crate) fn closes(self) -> bool {
+        !matches!(
+            self,
+            Self::Locate(_) | Self::Pin(..) | Self::Remove(_) | Self::ClearRecent
+        )
+    }
+
+    /// The place in the list of the recent document it is about, if any: what
+    /// [`Splash::recent_file`] gives.
+    pub(crate) fn recent(self) -> Option<usize> {
+        match self {
+            Self::OpenRecent(at) | Self::Locate(at) | Self::Pin(at, _) | Self::Remove(at) => {
+                Some(at)
+            }
+            Self::New(..) | Self::ClearRecent | Self::Open(_) | Self::Close => None,
+        }
+    }
+}
+
 /// A row the arrows move through.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Row {
     Preset(Preset),
+    /// The recent document at this place in the list.
+    Recent(usize),
     Link(Link),
 }
 
-/// The rows, in the order the arrows go through them: the presets, then the links.
-const ROWS: [Row; Preset::ALL.len() + Link::ALL.len()] = {
-    let mut rows = [Row::Link(Link::Repository); Preset::ALL.len() + Link::ALL.len()];
-    let mut index = 0;
-    while index < Preset::ALL.len() {
-        rows[index] = Row::Preset(Preset::ALL[index]);
-        index += 1;
-    }
-    let mut offset = 0;
-    while offset < Link::ALL.len() {
-        rows[Preset::ALL.len() + offset] = Row::Link(Link::ALL[offset]);
-        offset += 1;
-    }
-    rows
-};
-
-/// The widget of the row at `index` of [`ROWS`].
+/// The widget of the row at `index`, in the order the arrows go through them.
 fn row_id(index: usize) -> WidgetId {
     ID.with(10 + index as u64)
+}
+
+/// The buttons of the recent document's row at `index`: its pin, and the one removing it.
+fn pin_id(index: usize) -> WidgetId {
+    row_id(index).with(1)
+}
+
+fn remove_id(index: usize) -> WidgetId {
+    row_id(index).with(2)
 }
 
 /// The page size *Custom Size* stands for, after the sizes of [`PAGE_SIZES`] and a line.
@@ -92,10 +126,12 @@ pub(crate) fn shows_at_launch(document: Option<&Path>, is_on: bool) -> bool {
 /// The splash screen's state, kept between frames while it shows.
 #[derive(Clone, Debug)]
 pub(crate) struct Splash {
-    /// The row the arrows or the pointer highlight, by its place in [`ROWS`].
+    /// The recent documents, as read when it opened or its list last changed.
+    recent: Vec<RecentFile>,
+    /// The row the arrows or the pointer highlight, by its place in the arrows' order.
     highlighted: Option<usize>,
-    /// Where the rows lay in the last frame, scrolled.
-    laid: [Rect; ROWS.len()],
+    /// Where the rows lay in the last frame, scrolled, in the arrows' order.
+    laid: Vec<Rect>,
     /// Where the pointer was in the last frame, in the window: only moving it highlights the
     /// row under it.
     pointer: Option<Vec2>,
@@ -105,62 +141,85 @@ pub(crate) struct Splash {
     custom: Vector,
     /// The page size's menu.
     sizes: MenuState,
-    /// How far its content is scrolled.
+    /// How far its content is scrolled, in one column.
     scroll: ScrollState,
+    /// How far the recent documents are scrolled, in a column of their own.
+    list_scroll: ScrollState,
+    /// Where their list showed in the last frame, in a column of its own.
+    list: Option<Rect>,
     /// Where the panel and the page size's menu lay in the last frame, for the tests.
     #[cfg(test)]
     panel: Rect,
     #[cfg(test)]
     sizes_at: Rect,
+    /// The buttons of the recent document highlighted in the last frame: its pin, the one
+    /// removing it.
+    #[cfg(test)]
+    buttons: (Rect, Rect),
+    #[cfg(test)]
+    clear_at: Rect,
 }
 
 impl Default for Splash {
     fn default() -> Self {
-        Self {
+        Self::new(Vec::new())
+    }
+}
+
+impl Splash {
+    /// The splash screen showing the `recent` documents.
+    pub(crate) fn new(recent: Vec<RecentFile>) -> Self {
+        let mut splash = Self {
+            recent: Vec::new(),
             highlighted: None,
-            laid: [Rect::ZERO; ROWS.len()],
+            laid: Vec::new(),
             pointer: None,
             size: 0,
             custom: NEW_PAGE,
             sizes: MenuState::default(),
             scroll: ScrollState::default(),
+            list_scroll: ScrollState::default(),
+            list: None,
             #[cfg(test)]
             panel: Rect::ZERO,
             #[cfg(test)]
             sizes_at: Rect::ZERO,
-        }
+            #[cfg(test)]
+            buttons: (Rect::ZERO, Rect::ZERO),
+            #[cfg(test)]
+            clear_at: Rect::ZERO,
+        };
+        splash.set_recent(recent);
+        splash
     }
-}
 
-/// How tall the content's parts are, and how wide its column, measured.
-struct Measures {
-    /// A section's title.
-    title: f32,
-    /// A row's name and description.
-    name: f32,
-    description: f32,
-    /// A row.
-    row: f32,
-    /// The page size's menu.
-    menu: f32,
-    /// Its width or height.
-    field: f32,
-    /// Between the page size's menu and its fields.
-    between: f32,
-    /// A link.
-    link: f32,
-    /// The column.
-    width: f32,
-}
-
-impl Measures {
-    /// The page size's title, its menu and its width and height below it.
-    fn page_size(&self) -> f32 {
-        self.title + self.menu + 2.0 * (self.between + self.field)
+    /// Shows the `recent` documents from now on: the list changed. A recent document
+    /// highlighted keeps the highlight wherever it went (pinned, unpinned); gone, it gives it
+    /// to the one now in its place.
+    pub(crate) fn set_recent(&mut self, recent: Vec<RecentFile>) {
+        let before = self.highlighted.and_then(|index| self.row_at(index));
+        let followed = match before {
+            Some(Row::Recent(at)) => {
+                let path = self.recent.get(at).map(|file| &file.path);
+                let moved = recent.iter().position(|file| Some(&file.path) == path);
+                recent
+                    .len()
+                    .checked_sub(1)
+                    .map(|last| Row::Recent(moved.unwrap_or(at).min(last)))
+            }
+            other => other,
+        };
+        self.recent = recent;
+        // The rows keep where they lay until the next frame lays them out.
+        self.laid.resize(self.rows(), Rect::ZERO);
+        self.highlighted = followed.and_then(|row| self.index_of(row));
     }
-}
 
-impl Splash {
+    /// The recent document at `at` in its list, as shown.
+    pub(crate) fn recent_file(&self, at: usize) -> Option<&RecentFile> {
+        self.recent.get(at)
+    }
+
     /// The size of a new document's page, as chosen.
     pub(crate) fn page(&self) -> Vector {
         PAGE_SIZES
@@ -168,18 +227,49 @@ impl Splash {
             .map_or(self.custom, |&(_, size)| size)
     }
 
+    /// How many rows the arrows go through.
+    fn rows(&self) -> usize {
+        Preset::ALL.len() + self.recent.len() + Link::ALL.len()
+    }
+
+    /// The row at `index` in the arrows' order: the presets, the recent documents, the links.
+    fn row_at(&self, index: usize) -> Option<Row> {
+        let presets = Preset::ALL.len();
+        let links = presets + self.recent.len();
+        if index < presets {
+            Some(Row::Preset(Preset::ALL[index]))
+        } else if index < links {
+            Some(Row::Recent(index - presets))
+        } else {
+            Link::ALL.get(index - links).copied().map(Row::Link)
+        }
+    }
+
+    /// The place of `row` in the arrows' order.
+    fn index_of(&self, row: Row) -> Option<usize> {
+        let presets = Preset::ALL.len();
+        match row {
+            Row::Preset(preset) => Preset::ALL.iter().position(|known| *known == preset),
+            Row::Recent(at) => (at < self.recent.len()).then_some(presets + at),
+            Row::Link(link) => Link::ALL
+                .iter()
+                .position(|known| *known == link)
+                .map(|offset| presets + self.recent.len() + offset),
+        }
+    }
+
     /// The row highlighted, if any.
     #[cfg(test)]
     fn highlighted(&self) -> Option<Row> {
-        self.highlighted.and_then(|index| ROWS.get(index).copied())
+        self.highlighted.and_then(|index| self.row_at(index))
     }
 
     /// Where `row` lay in the last frame.
     #[cfg(test)]
     fn laid(&self, row: Row) -> Rect {
-        ROWS.iter()
-            .position(|known| *known == row)
-            .map_or(Rect::ZERO, |index| self.laid[index])
+        self.index_of(row)
+            .and_then(|index| self.laid.get(index).copied())
+            .unwrap_or(Rect::ZERO)
     }
 
     /// Shows the splash screen centered in `window` (the window, in its logical pixels) and
@@ -197,19 +287,21 @@ impl Splash {
         if pointer.is_some() {
             self.pointer = pointer;
         }
-        // The row under a moving pointer, settled before any row is drawn: one highlight a
-        // frame.
+        // The row under a moving pointer, or under its button, settled before any row is
+        // drawn: one highlight a frame.
         if is_pointer_moved
-            && let Some(index) = (0..ROWS.len()).find(|&index| ui.hovered() == Some(row_id(index)))
+            && let Some(hovered) = ui.hovered()
+            && let Some(index) = (0..self.rows())
+                .find(|&index| [row_id(index), pin_id(index), remove_id(index)].contains(&hovered))
         {
             self.highlighted = Some(index);
         }
         let (chosen, is_following) = self.keys(ui);
-        let measures = Self::measure(ui, style);
-        let content = Self::content_height(&measures, style);
+        let measures = Measures::new(ui, style);
+        let layout = Layout::new(&measures, style, window, self.recent.len());
         let margin = style.padding;
-        let width = (measures.width + 2.0 * style.padding).min(window.width() - 2.0 * margin);
-        let height = (style.band_height + content).min(window.height() - 2.0 * margin);
+        let width = layout.width.min(window.width() - 2.0 * margin);
+        let height = (style.band_height + layout.content).min(window.height() - 2.0 * margin);
         let size = Vec2::new(width.round(), height.round()).max(Vec2::ZERO);
         // On whole pixels, for crisp edges.
         let corner = window.center() - size * 0.5;
@@ -237,35 +329,86 @@ impl Splash {
                     .with_corner_radius(style.radius)
                     .with_border(style.border_width, style.border),
             );
-            let mut scroll = self.scroll;
             if is_following && let Some(index) = self.highlighted {
-                scroll.set_offset(self.offset_showing(index, scroll.offset(), body));
+                self.follow(index, body, style.title_height);
             }
-            let picked = ui.scroll_area(
-                ID.with(2),
-                body,
-                &mut scroll,
-                Vec2::new(body.width(), content),
-                ScrollAxes::Vertical,
-                |ui, area| self.body(ui, area.origin, body.width(), &measures, style, window),
-            );
-            self.scroll = scroll;
+            let picked = if layout.is_two_columns {
+                // Its content fits: only the list scrolls.
+                self.body(
+                    ui,
+                    body.min,
+                    body.width(),
+                    &layout,
+                    &measures,
+                    style,
+                    window,
+                )
+            } else {
+                let mut scroll = self.scroll;
+                let picked = ui.scroll_area(
+                    ID.with(2),
+                    body,
+                    &mut scroll,
+                    Vec2::new(body.width(), layout.content),
+                    ScrollAxes::Vertical,
+                    |ui, area| {
+                        self.body(
+                            ui,
+                            area.origin,
+                            body.width(),
+                            &layout,
+                            &measures,
+                            style,
+                            window,
+                        )
+                    },
+                );
+                self.scroll = scroll;
+                picked
+            };
             closed.or(picked)
         });
         chosen.or(picked)
     }
 
-    /// The scroll `offset` that brings the row at `index` into view in `body`: the top for
-    /// the first, under its section's title.
-    fn offset_showing(&self, index: usize, offset: Vec2, body: Rect) -> Vec2 {
+    /// Scrolls the row at `index` into view: in the list of recent documents when it lies in
+    /// a column of its own, in the content otherwise (`body`), where the first recent document
+    /// brings its section's `title` along.
+    fn follow(&mut self, index: usize, body: Rect, title: f32) {
+        let row = self.row_at(index);
+        if let (Some(Row::Recent(at)), Some(list)) = (row, self.list) {
+            let offset = self.offset_showing(index, at == 0, self.list_scroll.offset(), list, 0.0);
+            self.list_scroll.set_offset(offset);
+        } else {
+            let above = if row == Some(Row::Recent(0)) {
+                title
+            } else {
+                0.0
+            };
+            let offset = self.offset_showing(index, index == 0, self.scroll.offset(), body, above);
+            self.scroll.set_offset(offset);
+        }
+    }
+
+    /// The scroll `offset` that brings the row at `index` into `view`, and `above` it: the top
+    /// for the first one (`is_first`), under its section's title.
+    fn offset_showing(
+        &self,
+        index: usize,
+        is_first: bool,
+        offset: Vec2,
+        view: Rect,
+        above: f32,
+    ) -> Vec2 {
         let mut offset = offset;
-        if index == 0 {
+        if is_first {
             offset.y = 0.0;
         } else if let Some(row) = self.laid.get(index) {
-            if row.min.y < body.min.y {
-                offset.y -= body.min.y - row.min.y;
-            } else if row.max.y > body.max.y {
-                offset.y += row.max.y - body.max.y;
+            let top = row.min.y - above;
+            if top < view.min.y {
+                offset.y -= view.min.y - top;
+            } else if row.max.y > view.max.y {
+                offset.y += row.max.y - view.max.y;
             }
         }
         offset
@@ -285,7 +428,7 @@ impl Splash {
         if ui.is_widget_holding_input() {
             return (None, false);
         }
-        let last = ROWS.len() - 1;
+        let last = self.rows() - 1;
         let mut is_moved = false;
         if ui.triggered(&SPLASH_NEXT) {
             ui.consume(&SPLASH_NEXT);
@@ -303,155 +446,73 @@ impl Splash {
         (None, is_moved)
     }
 
-    /// What running the row at `index` asks for.
+    /// What running the row at `index` asks for: a recent document whose file was not found
+    /// is looked for.
     fn run(&self, index: usize) -> Option<SplashChoice> {
-        Some(match *ROWS.get(index)? {
+        Some(match self.row_at(index)? {
             Row::Preset(preset) => SplashChoice::New(preset, self.page()),
+            Row::Recent(at) if self.recent.get(at)?.is_missing => SplashChoice::Locate(at),
+            Row::Recent(at) => SplashChoice::OpenRecent(at),
             Row::Link(link) => SplashChoice::Open(link),
         })
     }
 
-    /// The heights of the content's parts, and the width of its column: the widest of its
-    /// texts, at least the column's own.
-    fn measure(ui: &mut Ui<'_>, style: &SplashStyle) -> Measures {
-        let (label, body) = {
-            let text = &ui.styles().text;
-            (text.label.clone(), text.body.clone())
-        };
-        let icon = ui.styles().icon.size;
-        let dropdown = ui.styles().dropdown;
-        let (name, description) = (ui.line_height(&label), ui.line_height(&body));
-        let mut width = style.column;
-        for preset in Preset::ALL {
-            let text = ui
-                .text_width(preset.name(), &label)
-                .max(ui.text_width(preset.description(), &body));
-            width = width.max(2.0 * style.row_padding + icon + style.row_gap + text.ceil());
-        }
-        // The page size's menu, showing its longest choice.
-        let mut sizes = ui.text_width(tr("Custom Size"), &body);
-        for &(size, _) in &PAGE_SIZES {
-            sizes = sizes.max(ui.text_width(tr(size), &body));
-        }
-        let menu = 2.0 * dropdown.padding + sizes.ceil() + dropdown.gap + dropdown.chevron_size;
-        let links: f32 = Link::ALL
-            .iter()
-            .map(|link| ui.text_width(link.label(), &label).ceil() + 2.0 * style.row_padding)
-            .sum::<f32>()
-            + style.gap;
-        Measures {
-            title: style.title_height,
-            name,
-            description,
-            row: 2.0 * style.row_padding + name + description,
-            menu: dropdown.height,
-            field: ui.styles().number_field.height,
-            between: style.field_gap,
-            link: style.link_height,
-            width: width.max(menu).max(links),
-        }
-    }
-
-    /// The content's height below the band: New File's title and its rows, Page Size's title,
-    /// its menu, width and height, the links.
-    fn content_height(measures: &Measures, style: &SplashStyle) -> f32 {
-        let rows = Preset::ALL.len() as f32 * measures.row;
-        style.padding
-            + measures.title
-            + rows
-            + style.gap
-            + measures.page_size()
-            + style.gap
-            + measures.link
-            + style.padding
-    }
-
-    /// The `band` at the top of the panel: the logo, the name, the version at the end.
-    fn band(ui: &mut Ui<'_>, band: Rect, style: &SplashStyle) {
-        // Its top follows the panel's corners; the content goes on below it.
-        let corners = Corners {
-            top_left: style.radius,
-            top_right: style.radius,
-            bottom_right: 0.0,
-            bottom_left: 0.0,
-        };
-        ui.scene()
-            .push_rect(&RectPrimitive::new(band, style.band).with_corner_radii(corners));
-        let logo = Rect::from_origin_size(
-            Vec2::new(
-                band.min.x + style.padding,
-                band.center().y - style.logo * 0.5,
-            ),
-            Vec2::splat(style.logo),
-        );
-        paint_icon(
-            ui.scene(),
-            icon_bounds(logo, style.logo),
-            koebi_icons::app::LOGO,
-            IconPaint::Original,
-            0.0,
-        );
-        let mut name_font = ui.styles().text.label.clone();
-        name_font.size = style.name_size;
-        let version_font = ui.styles().text.detail.clone();
-        let left = logo.max.x + style.row_gap;
-        let right = band.max.x - style.padding;
-        let name = Rect::from_min_max(Vec2::new(left, band.min.y), Vec2::new(right, band.max.y));
-        ui.label("Koebi", name, &name_font, style.name, Align::Start);
-        ui.label(
-            env!("CARGO_PKG_VERSION"),
-            name,
-            &version_font,
-            style.version,
-            Align::End,
-        );
-    }
-
-    /// The content from `origin`, `width` wide: New File, Page Size, the links.
+    /// The content from `origin`, `width` wide: New File, then Recent Files beside it or
+    /// below it, then the links.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the content's place, its layout and measures, its style and the window its \
+                  menu opens in"
+    )]
     fn body(
         &mut self,
         ui: &mut Ui<'_>,
         origin: Vec2,
         width: f32,
+        layout: &Layout,
         measures: &Measures,
         style: &SplashStyle,
         window: Rect,
     ) -> Option<SplashChoice> {
-        let left = origin.x + style.padding;
-        let right = origin.x + width - style.padding;
-        let line = |y: f32, height: f32| {
-            Rect::from_min_max(Vec2::new(left, y), Vec2::new(right, y + height))
+        let (left, right) = layout.columns(width, style);
+        let start = origin + Vec2::splat(style.padding);
+        let mut chosen = self.new_file(ui, start, left, measures, style, window);
+        let recent = if layout.is_two_columns {
+            Rect::from_origin_size(
+                Vec2::new(start.x + left + style.column_gap, start.y),
+                Vec2::new(right, measures.new_file()),
+            )
+        } else {
+            Rect::from_origin_size(
+                Vec2::new(start.x, start.y + measures.new_file() + measures.gap),
+                Vec2::new(right, measures.recent_files(self.recent.len())),
+            )
         };
-        let mut y = origin.y + style.padding;
-        ui.section_title(line(y, measures.title), tr("New File"));
-        y += measures.title;
-        let mut chosen = None;
-        for (index, row) in ROWS.iter().enumerate() {
-            let Row::Preset(preset) = *row else {
-                continue;
-            };
-            let rect = line(y, measures.row);
-            if self.row(ui, index, rect, style) {
-                chosen = self.run(index);
-            }
-            Self::preset(ui, preset, rect, measures, style);
-            y += measures.row;
-        }
-        y += style.gap;
-        ui.section_title(line(y, measures.title), tr("Page Size"));
-        y += measures.title;
-        self.page_size(ui, line(y, measures.menu), measures, window);
-        y += measures.page_size() - measures.title + style.gap;
+        chosen = self
+            .recent_files(ui, recent, layout.is_two_columns, measures, style)
+            .or(chosen);
+        let links = Vec2::new(start.x, recent.max.y + measures.gap);
+        self.links(ui, links, measures, style).or(chosen)
+    }
+
+    /// The links on a line from `origin`.
+    fn links(
+        &mut self,
+        ui: &mut Ui<'_>,
+        origin: Vec2,
+        measures: &Measures,
+        style: &SplashStyle,
+    ) -> Option<SplashChoice> {
         let label = ui.styles().text.label.clone();
-        let mut x = left;
-        for (index, row) in ROWS.iter().enumerate() {
-            let Row::Link(link) = *row else {
-                continue;
-            };
+        let first = Preset::ALL.len() + self.recent.len();
+        let mut x = origin.x;
+        let mut chosen = None;
+        for (offset, link) in Link::ALL.into_iter().enumerate() {
             let text = ui.text_width(link.label(), &label).ceil() + 2.0 * style.row_padding;
-            let rect = Rect::from_origin_size(Vec2::new(x, y), Vec2::new(text, measures.link));
-            if self.row(ui, index, rect, style) {
-                chosen = self.run(index);
+            let rect =
+                Rect::from_origin_size(Vec2::new(x, origin.y), Vec2::new(text, measures.link));
+            if self.row(ui, first + offset, rect, style) {
+                chosen = self.run(first + offset);
             }
             ui.label(link.label(), rect, &label, style.link, Align::Center);
             x += text + style.gap;
@@ -459,8 +520,8 @@ impl Splash {
         chosen
     }
 
-    /// The row at `index` of [`ROWS`] over `rect`, its background drawn when highlighted.
-    /// Returns `true` when it is clicked.
+    /// The row at `index` over `rect`, its background drawn when highlighted. Returns `true`
+    /// when it is clicked.
     fn row(&mut self, ui: &mut Ui<'_>, index: usize, rect: Rect, style: &SplashStyle) -> bool {
         let response = ui.interact(row_id(index), rect);
         if let Some(laid) = self.laid.get_mut(index) {
@@ -472,105 +533,6 @@ impl Splash {
             );
         }
         response.clicked
-    }
-
-    /// A preset's icon, name and description in its row `rect`.
-    fn preset(
-        ui: &mut Ui<'_>,
-        preset: Preset,
-        rect: Rect,
-        measures: &Measures,
-        style: &SplashStyle,
-    ) {
-        let (label, body) = {
-            let text = &ui.styles().text;
-            (text.label.clone(), text.body.clone())
-        };
-        let icon = ui.styles().icon.size;
-        let slot = Rect::from_origin_size(
-            Vec2::new(rect.min.x + style.row_padding, rect.center().y - icon * 0.5),
-            Vec2::splat(icon),
-        );
-        ui.icon(slot, preset.icon(), style.row_name);
-        let left = slot.max.x + style.row_gap;
-        let right = rect.max.x - style.row_padding;
-        let top = rect.min.y + style.row_padding;
-        let name = Rect::from_min_max(Vec2::new(left, top), Vec2::new(right, top + measures.name));
-        ui.label(preset.name(), name, &label, style.row_name, Align::Start);
-        let description = Rect::from_min_max(
-            Vec2::new(left, name.max.y),
-            Vec2::new(right, name.max.y + measures.description),
-        );
-        ui.label(
-            preset.description(),
-            description,
-            &body,
-            style.row_description,
-            Align::Start,
-        );
-    }
-
-    /// The page size: its menu over `menu`, opening in `window`, then its width and height
-    /// below it, each on a line of its own. Typing either makes it a custom size.
-    fn page_size(&mut self, ui: &mut Ui<'_>, menu: Rect, measures: &Measures, window: Rect) {
-        let chosen = self.size;
-        let items: [MenuItem<'_>; PAGE_SIZES.len() + 2] =
-            core::array::from_fn(|index| match index {
-                index if index < PAGE_SIZES.len() => {
-                    MenuItem::action(tr(PAGE_SIZES[index].0)).radio(index == chosen)
-                }
-                index if index == PAGE_SIZES.len() => MenuItem::Separator,
-                _ => MenuItem::action(tr("Custom Size")).radio(chosen == CUSTOM),
-            });
-        let shown = PAGE_SIZES
-            .get(chosen)
-            .map_or_else(|| tr("Custom Size"), |&(name, _)| tr(name));
-        #[cfg(test)]
-        {
-            self.sizes_at = menu;
-        }
-        let dropdown = Dropdown::new(ID.with(3), &mut self.sizes, &items).label(shown);
-        if let Some(choice) = dropdown.show(ui, menu, window)
-            && (choice.index() < PAGE_SIZES.len() || choice.index() == CUSTOM)
-        {
-            // Custom starts from the size chosen until then.
-            if choice.index() == CUSTOM {
-                self.custom = self.page();
-            }
-            self.size = choice.index();
-        }
-        // A new document counts lengths in millimetres.
-        let lengths = Lengths::system(UnitSystem::default());
-        let size = self.page();
-        let (mut x, mut y) = (lengths.shown(size.x), lengths.shown(size.y));
-        let (least, most) = (lengths.shown(1.0), lengths.shown(100_000.0));
-        let field = |line: f32| {
-            let top = menu.max.y + line * measures.between + (line - 1.0) * measures.field;
-            Rect::from_min_max(
-                Vec2::new(menu.min.x, top),
-                Vec2::new(menu.max.x, top + measures.field),
-            )
-        };
-        let width = NumberField::new(ID.with(4), &mut x)
-            .range(least, most)
-            .label(tr("Width"));
-        let width = lengths.field(width).show(ui, field(1.0)).changed;
-        let height = NumberField::new(ID.with(5), &mut y)
-            .range(least, most)
-            .label(tr("Height"));
-        let height = lengths.field(height).show(ui, field(2.0)).changed;
-        if width || height {
-            // The side not typed keeps its length exactly.
-            let mut custom = size;
-            if width {
-                custom.x = lengths.stored(x);
-            }
-            if height {
-                custom.y = lengths.stored(y);
-            }
-            self.custom = custom;
-            self.size = CUSTOM;
-        }
     }
 }
 

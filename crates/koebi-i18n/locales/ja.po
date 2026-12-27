@@ -221,9 +221,14 @@ msgstr "テキスト編集"
 msgid "Operations in progress (drags, resizes, picks)"
 msgstr "実行中の操作（ドラッグ、サイズ変更、色の取得）"
 
-#: apps/koebi/src/app.rs
+#: apps/koebi/src/app/splash_screen.rs
 msgid "“{link}” could not be opened: {reason}"
 msgstr "“{link}” を開けませんでした: {reason}"
+
+#: apps/koebi/src/app/splash_screen.rs
+#: apps/koebi/src/app.rs
+msgid "Koebi documents"
+msgstr "Koebi ドキュメント"
 
 #: apps/koebi/src/app.rs
 #: apps/koebi/src/interface.rs
@@ -255,10 +260,6 @@ msgstr[0] "“{file}” を開きましたが、新しいまたは破損した�
 #: apps/koebi/src/app.rs
 msgid "“{file}” could not be opened: {reason}"
 msgstr "“{file}” を開けませんでした: {reason}"
-
-#: apps/koebi/src/app.rs
-msgid "Koebi documents"
-msgstr "Koebi ドキュメント"
 
 #: apps/koebi/src/app.rs
 msgid "{document} — Koebi"
@@ -737,7 +738,7 @@ msgstr "色"
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/gallery/fields.rs
 #: apps/koebi/src/gallery/typography.rs
-#: apps/koebi/src/splash.rs
+#: apps/koebi/src/splash/new_file.rs
 msgid "Width"
 msgstr "幅"
 
@@ -3474,7 +3475,7 @@ msgstr "新規ページ"
 
 #: apps/koebi/src/editors/viewport/pages.rs
 #: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/splash.rs
+#: apps/koebi/src/splash/new_file.rs
 msgid "Height"
 msgstr "高さ"
 
@@ -6628,6 +6629,16 @@ msgstr "閉じる"
 msgid "Closes the splash screen."
 msgstr "スプラッシュ画面を閉じます。"
 
+#: apps/koebi/src/splash/layout.rs
+#: apps/koebi/src/splash/recent_list.rs
+msgid "No recent documents"
+msgstr "最近使ったドキュメントはありません"
+
+#: apps/koebi/src/splash/layout.rs
+#: apps/koebi/src/splash/new_file.rs
+msgid "Custom Size"
+msgstr "カスタムサイズ"
+
 #: apps/koebi/src/splash/link.rs
 msgid "Repository"
 msgstr "リポジトリ"
@@ -6636,17 +6647,55 @@ msgstr "リポジトリ"
 msgid "Documentation"
 msgstr "ドキュメンテーション"
 
-#: apps/koebi/src/splash.rs
-msgid "Custom Size"
-msgstr "カスタムサイズ"
-
-#: apps/koebi/src/splash.rs
+#: apps/koebi/src/splash/new_file.rs
 msgid "New File"
 msgstr "新規ファイル"
 
-#: apps/koebi/src/splash.rs
+#: apps/koebi/src/splash/new_file.rs
 msgid "Page Size"
 msgstr "ページサイズ"
+
+#: apps/koebi/src/splash/recent.rs
+msgid "“{file}” was not found. Choose it to locate it."
+msgstr "“{file}” が見つかりません。選択して場所を指定してください。"
+
+#: apps/koebi/src/splash/recent.rs
+msgctxt "clock"
+msgid "{hour}:{minute} AM"
+msgstr "午前{hour}:{minute}"
+
+#: apps/koebi/src/splash/recent.rs
+msgctxt "clock"
+msgid "{hour}:{minute} PM"
+msgstr "午後{hour}:{minute}"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Recent Files"
+msgstr "最近使ったファイル"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Clear"
+msgstr "消去"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Forget the documents not pinned"
+msgstr "固定していないドキュメントを一覧から消去"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Unpin"
+msgstr "固定を解除"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Pin"
+msgstr "固定"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Remove from the List"
+msgstr "一覧から削除"
+
+#: apps/koebi/src/splash/recent_list.rs
+msgid "Not found"
+msgstr "見つかりません"
 
 #: apps/koebi/src/tools/cursor.rs
 msgid "Presses place the 2D cursor: the 2D Cursor tool."

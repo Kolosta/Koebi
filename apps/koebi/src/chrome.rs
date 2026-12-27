@@ -14,7 +14,7 @@ use koebi_ui::{
 
 use crate::actions;
 use crate::editors::presets::Preset;
-use crate::files::RECENT;
+use crate::files::{KEPT, Recent};
 use crate::operations;
 use crate::splash::{Link, SplashChoice};
 
@@ -37,8 +37,8 @@ pub(crate) struct WindowView<'a> {
     pub(crate) insets: ChromeInsets,
     /// What the system reports of the pointer on the maximize button.
     pub(crate) maximize: MaximizeButtonState,
-    /// The names of the recent documents, the latest first, for the File menu.
-    pub(crate) recent: &'a [String],
+    /// The recent documents, pinned first, for the File menu.
+    pub(crate) recent: &'a [Recent],
     /// Whether Undo and Redo can run, for the Edit menu.
     pub(crate) history: (bool, bool),
 }
@@ -219,7 +219,7 @@ impl AppChrome {
         labels: &ShortcutLabels,
     ) -> Option<AppCommand> {
         let recent = recent_items(view.recent);
-        let recent_count = view.recent.len().min(RECENT);
+        let recent_count = view.recent.len().min(KEPT);
         let presets = preset_items();
         let file = file_items(&presets, &recent[..recent_count + 2], labels);
         let state = view.state;
@@ -329,15 +329,23 @@ fn window_items(state: WindowState, labels: &ShortcutLabels) -> [MenuItem<'_>; 5
     ]
 }
 
-/// The Open Recent submenu: the recent documents by name, a line, Clear Recent. Only the
-/// first `recent.len() + 2` items are shown.
-fn recent_items(recent: &[String]) -> [MenuItem<'_>; RECENT + 2] {
-    let mut items = [MenuItem::Separator; RECENT + 2];
-    let count = recent.len().min(RECENT);
-    for (item, name) in items.iter_mut().zip(recent) {
-        *item = MenuItem::action(name);
+/// The Open Recent submenu: the recent documents by name, the pinned ones marked; a line, Clear
+/// Recent, which forgets those not pinned. One whose file was not found stays enabled: opening
+/// it looks again, and says so when it is still not there. Only the first `recent.len() + 2`
+/// items are shown.
+fn recent_items(recent: &[Recent]) -> [MenuItem<'_>; KEPT + 2] {
+    let mut items = [MenuItem::Separator; KEPT + 2];
+    let count = recent.len().min(KEPT);
+    for (item, entry) in items.iter_mut().zip(recent) {
+        let action = MenuItem::action(&entry.name);
+        *item = if entry.is_pinned {
+            action.icon(koebi_icons::actions::PINNED)
+        } else {
+            action
+        };
     }
-    items[count + 1] = MenuItem::action(tr("Clear Recent")).enabled(count > 0);
+    let has_unpinned = recent.iter().any(|entry| !entry.is_pinned);
+    items[count + 1] = MenuItem::action(tr("Clear Recent")).enabled(has_unpinned);
     items
 }
 
@@ -416,158 +424,4 @@ fn command_of(menu: usize, path: &[usize], recent: usize) -> Option<AppCommand> 
 }
 
 #[cfg(test)]
-mod tests {
-    use koebi_input::Keymap;
-
-    use super::*;
-
-    #[test]
-    fn the_menus_show_the_shortcuts_of_the_keymap() {
-        let mut keymap = Keymap::new(&actions::GROUPS).unwrap();
-        let labels = ShortcutLabels::read(&keymap);
-        assert_eq!(labels.fullscreen, "F11");
-        assert!(labels.settings.ends_with(','), "{}", labels.settings);
-        assert!(labels.quit.ends_with('Q'), "{}", labels.quit);
-        // With no shortcut left, the item shows none.
-        keymap.set_shortcuts(actions::FULLSCREEN.id, &[]).unwrap();
-        assert_eq!(ShortcutLabels::read(&keymap).fullscreen, "");
-    }
-
-    #[test]
-    fn the_window_menu_opens_windows_of_the_document_and_another_instance() {
-        let labels = ShortcutLabels::default();
-        let items = window_items(WindowState::Normal, &labels);
-        let names: Vec<Option<&str>> = items
-            .iter()
-            .map(|item| match item {
-                MenuItem::Action(action) => Some(action.label),
-                _ => None,
-            })
-            .collect();
-        let expected = [
-            ("New Window", AppCommand::NewWindow),
-            ("New Main Window", AppCommand::NewMainWindow),
-            ("New Instance", AppCommand::NewInstance),
-            ("Fullscreen", AppCommand::ToggleFullscreen),
-        ];
-        for (name, command) in expected {
-            let index = names
-                .iter()
-                .position(|label| *label == Some(name))
-                .unwrap_or_else(|| panic!("no {name}"));
-            assert_eq!(command_of(3, &[index], 0), Some(command), "{name}");
-        }
-        // The separator asks for nothing.
-        assert_eq!(command_of(3, &[3], 0), None);
-    }
-
-    /// Each item's label and whether it is enabled; `None` for separators.
-    fn states<'a>(items: &[MenuItem<'a>]) -> Vec<Option<(&'a str, bool)>> {
-        items
-            .iter()
-            .map(|item| match item {
-                MenuItem::Action(action) => Some((action.label, action.enabled)),
-                _ => None,
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_edit_menu_runs_undo_and_redo_when_they_can_run() {
-        let mut keymap = Keymap::new(&actions::GROUPS).unwrap();
-        let labels = ShortcutLabels::read(&keymap);
-        assert!(labels.undo.ends_with('Z'), "{}", labels.undo);
-        assert!(labels.redo.contains("Shift"), "{}", labels.redo);
-        assert_eq!(
-            states(&edit_items(true, false, &labels)),
-            [
-                Some(("Undo", true)),
-                Some(("Redo", false)),
-                None,
-                Some(("Settings", true))
-            ]
-        );
-        assert_eq!(
-            command_of(2, &[0], 0),
-            Some(AppCommand::Operation(operations::UNDO.id))
-        );
-        assert_eq!(
-            command_of(2, &[1], 0),
-            Some(AppCommand::Operation(operations::REDO.id))
-        );
-        assert_eq!(command_of(2, &[2], 0), None);
-        assert_eq!(command_of(2, &[3], 0), Some(AppCommand::OpenSettings));
-        keymap.set_shortcuts(operations::UNDO.id, &[]).unwrap();
-        assert_eq!(ShortcutLabels::read(&keymap).undo, "");
-    }
-
-    #[test]
-    fn the_file_menu_asks_for_the_document_commands_and_its_recent_files() {
-        let labels = ShortcutLabels::default();
-        let names = ["Plan".to_owned(), "Map".to_owned()];
-        let recent = recent_items(&names);
-        let presets = preset_items();
-        let items = file_items(&presets, &recent[..names.len() + 2], &labels);
-        let label = |index: usize| match items[index] {
-            MenuItem::Action(action) => action.label,
-            MenuItem::Submenu(submenu) => submenu.label,
-            _ => "",
-        };
-        assert_eq!(label(0), "New");
-        assert_eq!(command_of(1, &[0], 2), Some(AppCommand::New));
-        assert_eq!(label(1), "New from Preset");
-        for (index, preset) in Preset::ALL.into_iter().enumerate() {
-            assert!(
-                matches!(presets[index], MenuItem::Action(action) if action.label == preset.name())
-            );
-            assert_eq!(
-                command_of(1, &[1, index], 2),
-                Some(AppCommand::NewFromPreset(preset))
-            );
-        }
-        assert_eq!(command_of(1, &[1, Preset::ALL.len()], 2), None);
-        assert_eq!(command_of(1, &[2], 2), Some(AppCommand::Open));
-        assert_eq!(label(3), "Open Recent");
-        assert_eq!(command_of(1, &[3, 1], 2), Some(AppCommand::OpenRecent(1)));
-        // The line between the documents and Clear Recent asks for nothing.
-        assert_eq!(command_of(1, &[3, 2], 2), None);
-        assert_eq!(command_of(1, &[3, 3], 2), Some(AppCommand::ClearRecent));
-        assert_eq!(label(5), "Save");
-        assert_eq!(command_of(1, &[5], 2), Some(AppCommand::Save));
-        assert_eq!(command_of(1, &[6], 2), Some(AppCommand::SaveAs));
-        assert_eq!(label(8), "Quit");
-        assert_eq!(command_of(1, &[8], 2), Some(AppCommand::Quit));
-        // Without recent documents, Clear Recent is disabled.
-        let none = recent_items(&[]);
-        assert!(matches!(none[1], MenuItem::Action(action) if !action.enabled));
-    }
-
-    #[test]
-    fn the_application_menu_shows_the_splash_screen_and_opens_the_links() {
-        let items = application_items();
-        assert!(matches!(items[0], MenuItem::Action(action) if action.label == "Splash Screen"));
-        assert_eq!(command_of(0, &[0], 0), Some(AppCommand::ShowSplash));
-        assert_eq!(command_of(0, &[1], 0), None);
-        for (index, link) in [(2, Link::Repository), (3, Link::Documentation)] {
-            assert!(
-                matches!(items[index], MenuItem::Action(action) if action.label == link.label())
-            );
-            assert_eq!(command_of(0, &[index], 0), Some(AppCommand::OpenLink(link)));
-        }
-    }
-
-    #[test]
-    fn punctuation_shows_as_itself() {
-        assert_eq!(readable("Ctrl+Comma"), "Ctrl+,");
-        assert_eq!(readable("Period"), ".");
-        assert_eq!(readable("Ctrl+Q"), "Ctrl+Q");
-        assert_eq!(readable("F11"), "F11");
-    }
-
-    #[test]
-    fn items_without_a_shortcut_show_none() {
-        let plain = MenuItem::action("Quit");
-        assert_eq!(with_shortcut(plain, ""), plain);
-        assert_ne!(with_shortcut(plain, "Ctrl+Q"), plain);
-    }
-}
+mod tests;

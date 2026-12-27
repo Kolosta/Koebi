@@ -2,8 +2,9 @@
 //! asked before a document with changes goes (ADR 0031).
 //!
 //! - [`FileOptions`]: whether saving keeps the previous version as a backup, whether Koebi
-//!   opens `.koebi` documents for the system, and the documents opened or saved last, kept in
-//!   the data directory (`files.txt`).
+//!   opens `.koebi` documents for the system, whether the splash screen shows at launch, and
+//!   the documents opened or saved last ([`recent`]: pinned first, missing ones kept), all kept
+//!   in the data directory (`files.txt`).
 //! - [`Flow`]: what a file command waits for, as a state machine without effects. Each call
 //!   says what the application does next ([`Step`]): ask whether to save, show the system's
 //!   open or save dialog, write, open, or go on with what was asked. A command asked while
@@ -16,10 +17,12 @@ use koebi_platform::{DialogId, FileDialogAnswer, WindowId};
 
 use crate::document::NEW_PAGE;
 use crate::editors::presets::Preset;
-use crate::saved::SavedFile;
 
-/// The most recent documents kept.
-pub(crate) const RECENT: usize = 10;
+mod options;
+pub(crate) mod recent;
+
+pub(crate) use options::FileOptions;
+pub(crate) use recent::{KEPT, Recent};
 
 /// What a new document starts with.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -207,199 +210,6 @@ pub(crate) fn with_extension(path: PathBuf) -> PathBuf {
     }
 }
 
-/// What file commands remember between sessions.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct FileOptions {
-    /// Saving keeps the previous version as `<file>.bak`.
-    pub(crate) backup: bool,
-    /// Koebi opens `.koebi` documents for the system (Windows: their type is registered).
-    pub(crate) associate: bool,
-    /// The splash screen shows at launch.
-    pub(crate) is_splash_at_launch: bool,
-    /// Whether this session tells the system of `associate`, and has.
-    association: Association,
-    /// The documents opened or saved last, the latest first.
-    recent: Vec<PathBuf>,
-    /// Their names, as the File menu shows them.
-    names: Vec<String>,
-    /// Where they are kept; `None` keeps them for the session only.
-    file: Option<SavedFile>,
-}
-
-/// Whether a session tells the system that Koebi opens `.koebi` documents.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Association {
-    /// Not this session: another system, a scratch profile or an automated run.
-    NotOffered,
-    /// The system knows the current choice.
-    Told,
-    /// The system has not been told of the current choice yet.
-    Due,
-}
-
-/// The name a menu shows for the document `path`: its file's name without the extension.
-fn name_of(path: &Path) -> String {
-    path.file_stem()
-        .map_or_else(|| path.to_string_lossy(), |stem| stem.to_string_lossy())
-        .into_owned()
-}
-
-impl FileOptions {
-    /// The options kept in `dir`, or the defaults; `None` keeps them for the session only.
-    pub(crate) fn load(dir: Option<&Path>) -> Self {
-        let file = dir.map(|dir| SavedFile::new(dir, "files.txt"));
-        let mut options = Self {
-            backup: true,
-            associate: true,
-            is_splash_at_launch: true,
-            association: Association::NotOffered,
-            recent: Vec::new(),
-            names: Vec::new(),
-            file,
-        };
-        let text = options
-            .file
-            .as_ref()
-            .and_then(|file| file.read().ok())
-            .and_then(|texts| texts.into_iter().next());
-        if let Some(text) = text {
-            options.parse(&text);
-        }
-        options.name();
-        options
-    }
-
-    /// Names the recent documents again.
-    fn name(&mut self) {
-        self.names = self.recent.iter().map(|path| name_of(path)).collect();
-    }
-
-    /// The names of the recent documents, the latest first.
-    pub(crate) fn names(&self) -> &[String] {
-        &self.names
-    }
-
-    fn parse(&mut self, text: &str) {
-        for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            match key.trim() {
-                "backup" => self.backup = value.trim() != "false",
-                "associate" => self.associate = value.trim() != "false",
-                "splash" => self.is_splash_at_launch = value.trim() != "false",
-                "recent" if self.recent.len() < RECENT => {
-                    self.recent.push(PathBuf::from(value.trim()));
-                }
-                _ => {}
-            }
-        }
-    }
-
-    fn text(&self) -> String {
-        let mut text = format!(
-            "backup = {}\nassociate = {}\nsplash = {}\n",
-            self.backup, self.associate, self.is_splash_at_launch
-        );
-        for path in &self.recent {
-            text.push_str("recent = ");
-            text.push_str(&path.to_string_lossy());
-            text.push('\n');
-        }
-        text
-    }
-
-    fn store(&self) {
-        if let Some(file) = &self.file
-            && let Err(error) = file.write(&self.text())
-        {
-            koebi_core::warn!("the file options are not saved: {error}");
-        }
-    }
-
-    /// The documents opened or saved last, the latest first.
-    pub(crate) fn recent(&self) -> &[PathBuf] {
-        &self.recent
-    }
-
-    /// `path` was opened or saved: first of the recent documents.
-    pub(crate) fn used(&mut self, path: &Path) {
-        self.recent.retain(|known| known != path);
-        self.recent.insert(0, path.to_owned());
-        self.recent.truncate(RECENT);
-        self.name();
-        self.store();
-    }
-
-    /// `path` could not be opened: out of the recent documents.
-    pub(crate) fn forget(&mut self, path: &Path) {
-        let before = self.recent.len();
-        self.recent.retain(|known| known != path);
-        if self.recent.len() != before {
-            self.name();
-            self.store();
-        }
-    }
-
-    /// Forgets every recent document.
-    pub(crate) fn clear_recent(&mut self) {
-        self.recent.clear();
-        self.names.clear();
-        self.store();
-    }
-
-    /// Turns the backup on or off.
-    pub(crate) fn set_backup(&mut self, backup: bool) {
-        if self.backup != backup {
-            self.backup = backup;
-            self.store();
-        }
-    }
-
-    /// Shows the splash screen at launch, or not.
-    pub(crate) fn set_splash_at_launch(&mut self, is_shown: bool) {
-        if self.is_splash_at_launch != is_shown {
-            self.is_splash_at_launch = is_shown;
-            self.store();
-        }
-    }
-
-    /// Makes this session tell the system whether Koebi opens `.koebi` documents, once now and
-    /// after each change, and the General page offer the choice. Where the system learns the
-    /// type otherwise (from a package), or for a scratch profile, nothing is offered.
-    pub(crate) fn offer_association(&mut self, offered: bool) {
-        self.association = if offered {
-            Association::Due
-        } else {
-            Association::NotOffered
-        };
-    }
-
-    /// Whether the General page offers the choice of opening `.koebi` documents.
-    pub(crate) fn offers_association(&self) -> bool {
-        self.association != Association::NotOffered
-    }
-
-    /// Turns the opening of `.koebi` documents on or off.
-    pub(crate) fn set_associate(&mut self, associate: bool) {
-        if self.associate != associate {
-            self.associate = associate;
-            if self.offers_association() {
-                self.association = Association::Due;
-            }
-            self.store();
-        }
-    }
-
-    /// What the system must be told, once: whether Koebi opens `.koebi` documents.
-    pub(crate) fn take_association(&mut self) -> Option<bool> {
-        (self.association == Association::Due).then(|| {
-            self.association = Association::Told;
-            self.associate
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -520,63 +330,5 @@ mod tests {
             with_extension(PathBuf::from("Plan.v2")),
             PathBuf::from("Plan.v2.koebi")
         );
-    }
-
-    #[test]
-    fn options_keep_the_backup_and_the_recent_documents() {
-        let dir = std::env::temp_dir().join(format!("koebi-files-{}", std::process::id()));
-        std::fs::remove_dir_all(&dir).ok();
-        let mut options = FileOptions::load(Some(&dir));
-        assert!(options.backup);
-        assert_eq!(options.recent(), &[] as &[PathBuf]);
-        for index in 0..12 {
-            options.used(Path::new(&format!("doc{index}.koebi")));
-        }
-        options.used(Path::new("doc5.koebi"));
-        options.set_backup(false);
-        assert!(options.is_splash_at_launch);
-        options.set_splash_at_launch(false);
-        let again = FileOptions::load(Some(&dir));
-        assert!(!again.backup);
-        assert!(!again.is_splash_at_launch);
-        assert_eq!(again.recent().len(), RECENT);
-        assert_eq!(again.recent()[0], PathBuf::from("doc5.koebi"));
-        assert_eq!(again.recent()[1], PathBuf::from("doc11.koebi"));
-        assert_eq!(again.names()[0], "doc5");
-        let mut again = again;
-        again.forget(Path::new("doc11.koebi"));
-        assert_eq!(again.recent().len(), RECENT - 1);
-        again.clear_recent();
-        assert_eq!(FileOptions::load(Some(&dir)).recent(), &[] as &[PathBuf]);
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn the_system_is_told_of_the_association_once_and_after_each_change() {
-        let dir = std::env::temp_dir().join(format!("koebi-association-{}", std::process::id()));
-        std::fs::remove_dir_all(&dir).ok();
-        let mut options = FileOptions::load(Some(&dir));
-        assert!(options.associate);
-        // Not offered (another system, a scratch profile): the system is never told.
-        assert!(!options.offers_association());
-        options.set_associate(false);
-        assert_eq!(options.take_association(), None);
-        options.set_associate(true);
-        // Offered: told at once, then after each change only.
-        options.offer_association(true);
-        assert!(options.offers_association());
-        assert_eq!(options.take_association(), Some(true));
-        assert_eq!(options.take_association(), None);
-        options.set_associate(true);
-        assert_eq!(options.take_association(), None);
-        options.set_associate(false);
-        assert_eq!(options.take_association(), Some(false));
-        assert_eq!(options.take_association(), None);
-        // The choice is kept.
-        let mut again = FileOptions::load(Some(&dir));
-        assert!(!again.associate);
-        again.offer_association(true);
-        assert_eq!(again.take_association(), Some(false));
-        std::fs::remove_dir_all(&dir).ok();
     }
 }

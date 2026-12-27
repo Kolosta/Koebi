@@ -30,6 +30,10 @@ pub(crate) struct SplashStyle {
     pub(super) title_height: f32,
     pub(super) field_gap: f32,
     pub(super) link_height: f32,
+    pub(super) column_gap: f32,
+    pub(super) recent_width: f32,
+    pub(super) row_disabled: Color,
+    pub(super) actions_gap: f32,
 }
 
 impl SplashStyle {
@@ -59,6 +63,10 @@ impl SplashStyle {
             title_height: design.get(component::SPLASH_TITLE_HEIGHT_DEFAULT),
             field_gap: design.get(component::SPLASH_FIELD_GAP_DEFAULT),
             link_height: design.get(component::SPLASH_LINK_HEIGHT_DEFAULT),
+            column_gap: design.get(component::SPLASH_COLUMN_GAP_DEFAULT),
+            recent_width: design.get(component::SPLASH_RECENT_WIDTH_DEFAULT),
+            row_disabled: design.get(component::SPLASH_ROW_NAME_COLOR_DISABLED),
+            actions_gap: design.get(component::SPLASH_ROW_ACTIONS_GAP_DEFAULT),
         }
     }
 }
