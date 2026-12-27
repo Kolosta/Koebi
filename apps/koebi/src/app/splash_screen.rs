@@ -76,8 +76,15 @@ impl KoebiApp {
 
     /// The splash screen, if it shows, reads the recent documents again when they changed
     /// since it last did, wherever they were changed (its buttons, a menu, the settings, a
-    /// document opened or saved in another window). A comparison of two numbers otherwise.
+    /// document opened or saved in another window), and takes the previews read since the last
+    /// iteration. A comparison of two numbers and a look at a channel otherwise.
     pub(super) fn sync_splash(&mut self) {
+        // A preview read: the window's GPU uploads it in its next frame.
+        let read = (self.interface.splash.as_mut())
+            .and_then(|shown| shown.splash.previews_mut().poll().then_some(shown.window));
+        if let Some(index) = read.and_then(|window| self.window_index(window)) {
+            self.windows[index].needs_redraw = true;
+        }
         let files = &mut self.interface.files;
         let Some(shown) = self
             .interface

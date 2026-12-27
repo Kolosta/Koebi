@@ -20,6 +20,7 @@ fn file(name: &str, is_pinned: bool, is_missing: bool) -> RecentFile {
         } else {
             "2026-12-07 10:30".to_owned()
         },
+        modified: None,
         is_pinned,
         is_missing,
     }
@@ -267,6 +268,21 @@ fn no_label_is_cut_with_recent_documents_in_any_language() {
 }
 
 #[test]
+fn in_a_narrow_window_a_name_comes_before_when_it_was_saved() {
+    let mut harness = Harness::with(Vec2::new(320.0, 240.0), three());
+    // Lake highlighted, Plan above it.
+    for _ in 0..3 {
+        harness.press(Key::Up);
+    }
+    let cut: Vec<String> = harness
+        .state
+        .truncated_labels()
+        .map(str::to_owned)
+        .collect();
+    assert!(!cut.iter().any(|label| label == "Plan"), "{cut:?}");
+}
+
+#[test]
 fn a_steady_frame_with_recent_documents_allocates_nothing() {
     let mut harness = Harness::with(Vec2::new(960.0, 680.0), full());
     let row = harness.splash.laid(Row::Recent(1));
@@ -286,6 +302,100 @@ fn a_steady_frame_with_recent_documents_allocates_nothing() {
         let (count, _) = koebi_testkit::allocations(|| harness.frame());
         assert_eq!(count, 0, "allocations in a steady frame, step {step}");
     }
+}
+
+/// Forest pinned, Wetlands, its preview wider than tall, one saved without a preview, and Lake
+/// whose file was not found.
+fn previewed() -> Vec<RecentFile> {
+    vec![
+        file("Forest", true, false),
+        file("Wetlands", false, false),
+        file("none", false, false),
+        file("Lake", false, true),
+    ]
+}
+
+#[test]
+fn a_recent_document_shows_its_preview_once_uploaded_and_its_icon_until_then() {
+    let mut harness = Harness::with(Vec2::new(960.0, 680.0), previewed());
+    assert_eq!(harness.scene.image_count(), 0);
+    let icons = harness.scene.icon_count();
+    harness.splash.previews_mut().wait();
+    // Read: still the icons, until the window's GPU uploads them.
+    harness.frame();
+    assert_eq!(harness.scene.image_count(), 0);
+    harness
+        .splash
+        .previews_mut()
+        .pretend_uploaded(koebi_render::ImageId::from_raw(3));
+    harness.frame();
+    // Forest and Wetlands show theirs in place of their icons; the one without a preview and
+    // the one not found keep theirs.
+    assert_eq!(harness.scene.image_count(), 2);
+    assert_eq!(harness.scene.icon_count(), icons - 2);
+    let style = SplashStyle::resolve(&harness.design);
+    let preview = harness.splash.previews_mut().preview(&previewed()[1].path);
+    assert_eq!(
+        preview.map(|preview| preview.size),
+        Some(Vec2::new(style.preview, style.preview / 2.0))
+    );
+}
+
+#[test]
+fn a_recent_document_s_row_holds_its_preview_and_its_texts_beside_it() {
+    let harness = Harness::with(Vec2::new(960.0, 680.0), previewed());
+    let style = SplashStyle::resolve(&harness.design);
+    let row = harness.splash.laid(Row::Recent(0));
+    assert!(row.height() >= style.preview + 2.0 * style.row_padding);
+    // Each row as tall as the others.
+    let next = harness.splash.laid(Row::Recent(1));
+    assert_eq!(next.min.y - row.min.y, row.height());
+}
+
+#[test]
+fn a_steady_frame_with_previews_allocates_nothing() {
+    let mut harness = Harness::with(Vec2::new(960.0, 680.0), full());
+    harness.splash.previews_mut().wait();
+    harness
+        .splash
+        .previews_mut()
+        .pretend_uploaded(koebi_render::ImageId::from_raw(3));
+    for _ in 0..10 {
+        harness.frame();
+    }
+    assert!(harness.scene.image_count() > 0);
+    let (count, _) = koebi_testkit::allocations(|| {
+        harness.splash.previews_mut().poll();
+        harness.frame()
+    });
+    assert_eq!(count, 0, "allocations in a steady frame with previews");
+}
+
+#[test]
+fn golden_splash_previews() {
+    let mut harness = Harness::with(Vec2::new(320.0, 240.0), previewed());
+    harness.splash.previews_mut().wait();
+    // Forest highlighted, the section's title brought along, Wetlands below it.
+    for _ in 0..6 {
+        harness.press(Key::Up);
+    }
+    let background = background(&harness);
+    crate::editors::golden::assert_drawn_golden(background, "splash_previews", |gpu, renderer| {
+        // Uploaded as the window's GPU uploads them, shown by the next frame.
+        let mut atlas = RecentAtlas::new();
+        gpu.device
+            .submit_and_wait(|encoder| {
+                atlas.render(
+                    &gpu.device,
+                    encoder,
+                    renderer,
+                    Some(harness.splash.previews_mut()),
+                )
+            })
+            .expect("submitted");
+        harness.frame();
+        harness.scene.clone()
+    });
 }
 
 #[test]

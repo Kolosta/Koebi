@@ -9,6 +9,8 @@
 //! - **Recent Files:** the documents opened or saved last, the pinned ones first
 //!   ([`RecentFile`]), each with its name, its folder and when it was saved. Choosing one opens
 //!   it; one whose file was not found shows greyed, and choosing it asks where its file is now.
+//!   Beside its name shows the page it was saved with, read on a thread of its own
+//!   ([`RecentPreviews`]); its icon until then, or when it has none.
 //!   The row highlighted shows its buttons: pin it (or unpin it), remove it from the list;
 //!   *Clear*, at the end of the section's title, forgets those not pinned.
 //! - **The links** to the project's repository and its documentation, opened in the system's
@@ -25,6 +27,7 @@ mod actions;
 mod layout;
 mod link;
 mod new_file;
+mod previews;
 mod recent;
 mod recent_list;
 mod style;
@@ -42,6 +45,7 @@ use layout::{Layout, Measures};
 
 pub(crate) use actions::{ACTIONS, SPLASH, SPLASH_CLOSE, SPLASH_NEXT, SPLASH_PREVIOUS, SPLASH_RUN};
 pub(crate) use link::Link;
+pub(crate) use previews::{RecentAtlas, RecentPreviews};
 pub(crate) use recent::{RecentFile, read as read_recent};
 pub(crate) use style::SplashStyle;
 
@@ -124,10 +128,12 @@ pub(crate) fn shows_at_launch(document: Option<&Path>, is_on: bool) -> bool {
 }
 
 /// The splash screen's state, kept between frames while it shows.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct Splash {
     /// The recent documents, as read when it opened or its list last changed.
     recent: Vec<RecentFile>,
+    /// Their previews.
+    previews: RecentPreviews,
     /// The row the arrows or the pointer highlight, by its place in the arrows' order.
     highlighted: Option<usize>,
     /// Where the rows lay in the last frame, scrolled, in the arrows' order.
@@ -169,8 +175,14 @@ impl Default for Splash {
 impl Splash {
     /// The splash screen showing the `recent` documents.
     pub(crate) fn new(recent: Vec<RecentFile>) -> Self {
+        Self::with_previews(recent, RecentPreviews::default())
+    }
+
+    /// The splash screen showing the `recent` documents, their previews read into `previews`.
+    pub(crate) fn with_previews(recent: Vec<RecentFile>, previews: RecentPreviews) -> Self {
         let mut splash = Self {
             recent: Vec::new(),
+            previews,
             highlighted: None,
             laid: Vec::new(),
             pointer: None,
@@ -210,9 +222,21 @@ impl Splash {
             other => other,
         };
         self.recent = recent;
+        let found = self.recent.iter().filter(|file| !file.is_missing);
+        (self.previews).set_documents(found.map(|file| (file.path.as_path(), file.modified)));
         // The rows keep where they lay until the next frame lays them out.
         self.laid.resize(self.rows(), Rect::ZERO);
         self.highlighted = followed.and_then(|row| self.index_of(row));
+    }
+
+    /// The previews of the recent documents, which the window's GPU uploads.
+    pub(crate) fn previews_mut(&mut self) -> &mut RecentPreviews {
+        &mut self.previews
+    }
+
+    /// Whether a thread still reads the previews of its recent documents.
+    pub(crate) fn is_reading(&self) -> bool {
+        self.previews.is_reading()
     }
 
     /// The recent document at `at` in its list, as shown.
@@ -297,6 +321,14 @@ impl Splash {
             self.highlighted = Some(index);
         }
         let (chosen, is_following) = self.keys(ui);
+        // Whole pixels within the square: drawn one texel a pixel.
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a side of a few hundred pixels at most"
+        )]
+        self.previews
+            .ask((style.preview * ui.scale_factor()).floor().max(1.0) as u32);
         let measures = Measures::new(ui, style);
         let layout = Layout::new(&measures, style, window, self.recent.len());
         let margin = style.padding;

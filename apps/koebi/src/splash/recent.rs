@@ -4,6 +4,7 @@
 //! whole path or that its file was not found.
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use koebi_i18n::{fill, tr, trc};
 use koebi_platform::{DateOrder, DateStyle, LocalTime, local_time};
@@ -21,6 +22,8 @@ pub(crate) struct RecentFile {
     pub(crate) folder: String,
     /// When it was last saved, written; empty when unknown.
     pub(crate) saved: String,
+    /// When it was last saved, as its file tells: its preview is read again when it changes.
+    pub(crate) modified: Option<SystemTime>,
     /// What its tooltip says: its whole path, or that its file was not found.
     pub(crate) tip: String,
     /// It stays first.
@@ -47,6 +50,7 @@ impl RecentFile {
                 .map(|folder| folder.display().to_string())
                 .unwrap_or_default(),
             saved: saved.map(|time| written(style, time)).unwrap_or_default(),
+            modified: None,
             tip: if is_missing {
                 fill(
                     tr("\u{201c}{file}\u{201d} was not found. Choose it to locate it."),
@@ -71,11 +75,11 @@ pub(crate) fn read(entries: &[Recent]) -> Vec<RecentFile> {
             let found = std::fs::metadata(&entry.path)
                 .ok()
                 .filter(std::fs::Metadata::is_file);
-            let saved = found
-                .as_ref()
-                .and_then(|metadata| metadata.modified().ok())
-                .and_then(local_time);
-            RecentFile::new(entry, found.is_none(), saved, style)
+            let modified = found.as_ref().and_then(|metadata| metadata.modified().ok());
+            RecentFile {
+                modified,
+                ..RecentFile::new(entry, found.is_none(), modified.and_then(local_time), style)
+            }
         })
         .collect()
 }

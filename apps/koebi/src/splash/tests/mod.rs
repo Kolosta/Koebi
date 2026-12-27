@@ -53,7 +53,8 @@ impl Harness {
             input: Input::new(),
             keymap: Keymap::new(&actions::GROUPS).unwrap(),
             chain: Vec::new(),
-            splash: Splash::new(recent),
+            // Their previews painted, no file opened.
+            splash: Splash::with_previews(recent, RecentPreviews::new(previews::painted)),
             scene: Scene::new(),
             window: Rect::from_origin_size(Vec2::ZERO, size),
             pointer: Vec2::ZERO,

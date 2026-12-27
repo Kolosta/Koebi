@@ -34,6 +34,8 @@ pub(crate) struct SplashStyle {
     pub(super) recent_width: f32,
     pub(super) row_disabled: Color,
     pub(super) actions_gap: f32,
+    pub(super) preview: f32,
+    pub(super) preview_radius: f32,
 }
 
 impl SplashStyle {
@@ -67,6 +69,8 @@ impl SplashStyle {
             recent_width: design.get(component::SPLASH_RECENT_WIDTH_DEFAULT),
             row_disabled: design.get(component::SPLASH_ROW_NAME_COLOR_DISABLED),
             actions_gap: design.get(component::SPLASH_ROW_ACTIONS_GAP_DEFAULT),
+            preview: design.get(component::SPLASH_PREVIEW_SIZE_DEFAULT),
+            preview_radius: design.get(component::SPLASH_PREVIEW_CORNER_RADIUS_DEFAULT),
         }
     }
 }

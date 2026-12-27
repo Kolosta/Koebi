@@ -1,6 +1,7 @@
 //! Golden images of what the application draws, for its tests: an editor's frame rendered 320
 //! by 240 on the editors' background, after the vignettes its rails ask for are drawn as the
-//! window's GPU draws them, or any scene on the background given (the splash screen).
+//! window's GPU draws them, or any scene on the background given (the splash screen), its
+//! images added first.
 
 use koebi_core::{Color, Extent};
 use koebi_design::DesignSystem;
@@ -61,6 +62,17 @@ pub(crate) fn assert_golden(harness: &mut impl Framed, name: &str) {
 
 /// Renders `scene` 320 by 240 on `background` and compares it with the golden image `name`.
 pub(crate) fn assert_scene_golden(scene: &Scene, background: Color, name: &str) {
+    assert_drawn_golden(background, name, |_, _| scene.clone());
+}
+
+/// Renders the scene `draw` gives 320 by 240 on `background` and compares it with the golden
+/// image `name`: `draw` first adds the images its scene shows to the renderer it is given, as
+/// the window's GPU would (the splash screen's previews).
+pub(crate) fn assert_drawn_golden(
+    background: Color,
+    name: &str,
+    draw: impl FnOnce(&koebi_testkit::HeadlessGpu, &mut koebi_render::Renderer2D) -> Scene,
+) {
     let Some(gpu) = koebi_testkit::gpu_or_skip(name) else {
         return;
     };
@@ -69,7 +81,8 @@ pub(crate) fn assert_scene_golden(scene: &Scene, background: Color, name: &str) 
     renderer
         .set_icons(koebi_icons::packed())
         .expect("a valid icon set");
-    render_and_compare(&gpu, &mut renderer, scene, background, name);
+    let scene = draw(&gpu, &mut renderer);
+    render_and_compare(&gpu, &mut renderer, &scene, background, name);
 }
 
 /// Renders `scene` with `renderer` on `background` and compares it with the golden image

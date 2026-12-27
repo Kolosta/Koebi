@@ -19,6 +19,7 @@ use koebi_text::Fonts;
 
 use crate::canvas::{CanvasTargets, CanvasViews, PreviewAtlas};
 use crate::preview::{PreviewRequest, Readback};
+use crate::splash::{RecentAtlas, RecentPreviews};
 
 /// What every window shares. Declared after the windows in
 /// [`KoebiApp`](crate::app::KoebiApp), so that it drops last.
@@ -105,6 +106,9 @@ pub(crate) struct WindowGpu {
     targets: CanvasTargets,
     /// The atlas of the previews its rows show, an image of its renderer: dropped after it.
     previews: PreviewAtlas,
+    /// The atlas of the previews of recent documents its splash screen shows, an image of its
+    /// renderer: dropped after it.
+    recent: RecentAtlas,
 }
 
 /// What rendering a window's frame did.
@@ -138,6 +142,7 @@ impl WindowGpu {
             },
             targets: CanvasTargets::new(),
             previews: PreviewAtlas::new(),
+            recent: RecentAtlas::new(),
         }
     }
 
@@ -174,8 +179,13 @@ impl WindowGpu {
     }
 
     /// Draws the programs of the document's `pages` into the views `views` asks for, the
-    /// previews it asks for that changed, and `preview` when a save waits for one, then renders
-    /// `scene`, which shows them.
+    /// previews it asks for that changed, and `preview` when a save waits for one, uploads the
+    /// previews of recent documents its splash screen shows (`recent`), then renders `scene`,
+    /// which shows them.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the scene of a frame and each of the drawings it shows"
+    )]
     pub(crate) fn render(
         &mut self,
         gpu: &mut Gpu,
@@ -184,12 +194,14 @@ impl WindowGpu {
         views: &mut CanvasViews,
         pages: &[Arc<Program>],
         preview: Option<&mut PreviewRequest>,
+        mut recent: Option<&mut RecentPreviews>,
     ) -> koebi_gpu::Result<Rendered> {
         let Self {
             renderer,
             presenter,
             targets,
             previews,
+            recent: atlas,
             ..
         } = self;
         let Some(presenter) = presenter.as_mut() else {
@@ -231,6 +243,7 @@ impl WindowGpu {
                         // The images of the old renderer went with it.
                         targets.reset(views);
                         previews.reset(&mut views.previews);
+                        atlas.reset(recent.as_deref_mut());
                     }
                     Err(error) => {
                         recorded = Err(error);
@@ -267,6 +280,8 @@ impl WindowGpu {
                     redraw |=
                         previews.render(device, encoder, canvas, renderer, &mut views.previews);
                 }
+                // Never fatal either: rows keep their icons.
+                redraw |= atlas.render(device, encoder, renderer, recent);
                 recorded =
                     renderer.render(encoder, target, scene, frame.frame_index(), scale_factor);
             }

@@ -18,6 +18,8 @@ pub(super) struct Measures {
     pub(super) description: f32,
     /// A row.
     pub(super) row: f32,
+    /// A recent document's row: its texts, or its preview when taller.
+    pub(super) recent_row: f32,
     /// The page size's menu.
     pub(super) menu: f32,
     /// Its width or height.
@@ -71,6 +73,7 @@ impl Measures {
             name,
             description,
             row: 2.0 * style.row_padding + name + description,
+            recent_row: 2.0 * style.row_padding + (name + description).max(style.preview),
             menu: dropdown.height,
             field: ui.styles().number_field.height,
             between: style.field_gap,
@@ -94,7 +97,11 @@ impl Measures {
     /// Recent Files with `count` documents, all shown: its title and their rows, or the line
     /// saying there are none.
     pub(super) fn recent_files(&self, count: usize) -> f32 {
-        self.title + count.max(1) as f32 * self.row
+        if count == 0 {
+            self.title + self.row
+        } else {
+            self.title + count as f32 * self.recent_row
+        }
     }
 }
 

@@ -198,19 +198,22 @@ content always gives the same bytes.
   band shows the logo, the name and the version. *New File* lists the presets, each with its
   icon and what it is for; *Page Size* gives the page of the document they start: the sizes
   of *Resize*, or a width and height typed in millimetres (*Custom Size*). *Recent Files*
-  lists the recent documents, the pinned ones first: each with its name, when it was saved
-  (in the system's local time; in the order and clock of Windows' regional settings, ISO 8601
-  on a 24-hour clock on the other systems, whose preference SDL cannot read) and its folder,
-  its whole path in a tooltip. Each file is looked at once when the splash screen opens, and
-  again whenever the list changes, wherever it was changed. Choosing one opens it; one whose file was not found shows greyed, and
-  choosing it asks where the file is now. The row highlighted shows its buttons: pin or
-  unpin, remove from the list; *Clear*, at the end of the section's title, forgets those not
-  pinned. Its links open the repository and the documentation in the system's browser. In a
-  window with room for them, New File and Recent Files are two columns, the list scrolling on
-  its own; otherwise they follow each other. The arrows move through its rows (the presets,
-  the recent documents, the links), Enter runs the one highlighted; Escape or a press outside
-  closes it, its list's edits do not, and while it shows, nothing behind it reacts. It scrolls
-  in a window too small for it.
+  lists the recent documents, the pinned ones first: each with its preview (the page it was
+  saved with, read from its file on a thread of its own at the size it shows at, and again once
+  saved anew, then uploaded into an atlas of the window; its icon until then, or without one),
+  its name, when it was saved (in the system's local time; in the order and clock of Windows'
+  regional settings, ISO 8601 on a 24-hour clock on the other systems, whose preference SDL
+  cannot read; left out where it does not fit whole beside the name) and its folder, its whole
+  path in a tooltip. Each file is looked at once when the splash screen opens, and again
+  whenever the list changes, wherever it was changed. Choosing one opens it; one whose file was
+  not found shows greyed, and choosing it asks where the file is now. The row highlighted shows
+  its buttons: pin or unpin, remove from the list; *Clear*, at the end of the section's title,
+  forgets those not pinned. Its links open the repository and the documentation in the
+  system's browser. In a window with room for them, New File and Recent Files are two columns,
+  the list scrolling on its own; otherwise they follow each other. The arrows move through its
+  rows (the presets, the recent documents, the links), Enter runs the one highlighted; Escape
+  or a press outside closes it, its list's edits do not, and while it shows, nothing behind it
+  reacts. It scrolls in a window too small for it.
 - **Changes:** before New, Open, a recent document or quitting replaces a document with changes,
   a dialog asks to save them: Save (Enter), Don't Save, or Cancel (Escape). Saving a document
   that has no file yet asks where first, then goes on.

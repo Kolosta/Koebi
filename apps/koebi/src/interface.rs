@@ -80,7 +80,7 @@ pub(crate) struct Question {
 }
 
 /// The splash screen showing, and where.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(crate) struct SplashShown {
     /// The main window showing it.
     pub(crate) window: koebi_platform::WindowId,

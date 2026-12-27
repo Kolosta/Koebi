@@ -1,9 +1,10 @@
-//! The splash screen's Recent Files: its title, then a row for each recent document (its icon,
-//! its name, its folder and when it was saved, and its buttons while highlighted), or a line
-//! saying there are none.
+//! The splash screen's Recent Files: its title, then a row for each recent document (its
+//! preview or its icon, its name, its folder and when it was saved, and its buttons while
+//! highlighted), or a line saying there are none.
 
 use koebi_core::{Rect, Vec2};
 use koebi_i18n::tr;
+use koebi_render::{Corners, ImagePrimitive};
 use koebi_ui::{Align, Button, ScrollAxes, Ui};
 
 use super::layout::Measures;
@@ -72,7 +73,7 @@ impl Splash {
                 .or(cleared);
         }
         self.list = Some(list);
-        let content = Vec2::new(list.width(), self.recent.len() as f32 * measures.row);
+        let content = Vec2::new(list.width(), self.recent.len() as f32 * measures.recent_row);
         let mut scroll = self.list_scroll;
         let chosen = ui.scroll_area(
             ID.with(6),
@@ -99,8 +100,8 @@ impl Splash {
         let mut chosen = None;
         for at in 0..self.recent.len() {
             let rect = Rect::from_origin_size(
-                Vec2::new(origin.x, origin.y + at as f32 * measures.row),
-                Vec2::new(width, measures.row),
+                Vec2::new(origin.x, origin.y + at as f32 * measures.recent_row),
+                Vec2::new(width, measures.recent_row),
             );
             chosen = self
                 .recent_row(ui, at, rect, is_pins_full, measures, style)
@@ -109,9 +110,10 @@ impl Splash {
         chosen
     }
 
-    /// The row of the recent document at `at` over `rect`: its icon, its name and when it was
-    /// saved (or that its file was not found), its folder below them, then its buttons while it
-    /// is highlighted, the pin of a pinned one always. Pinning is off when `is_pins_full`.
+    /// The row of the recent document at `at` over `rect`: its preview (its icon until it is
+    /// read, or without one), its name and when it was saved (or that its file was not found),
+    /// its folder below them, then its buttons while it is highlighted, the pin of a pinned one
+    /// always. Pinning is off when `is_pins_full`.
     fn recent_row(
         &mut self,
         ui: &mut Ui<'_>,
@@ -136,11 +138,33 @@ impl Splash {
         } else {
             (style.row_name, style.row_description)
         };
-        let slot = Rect::from_origin_size(
-            Vec2::new(rect.min.x + style.row_padding, rect.center().y - icon * 0.5),
-            Vec2::splat(icon),
+        let square = Rect::from_origin_size(
+            Vec2::new(
+                rect.min.x + style.row_padding,
+                rect.center().y - style.preview * 0.5,
+            ),
+            Vec2::splat(style.preview),
         );
-        ui.icon(slot, koebi_icons::objects::DOCUMENT, name_color);
+        if let Some(preview) = self.previews.preview(&file.path) {
+            // One texel a pixel, on whole pixels: read at the side the square has on screen.
+            let scale = ui.scale_factor();
+            let size = preview.size / scale;
+            let fit = (style.preview / size.x.max(size.y)).min(1.0);
+            let size = size * fit;
+            let corner = square.center() - size * 0.5;
+            let corner = Vec2::new(
+                (corner.x * scale).round() / scale,
+                (corner.y * scale).round() / scale,
+            );
+            ui.scene().push_image(&ImagePrimitive {
+                uv: preview.uv,
+                corner_radii: Corners::all(style.preview_radius),
+                ..ImagePrimitive::new(preview.image, Rect::from_origin_size(corner, size))
+            });
+        } else {
+            let slot = Rect::from_center_size(square.center(), Vec2::splat(icon));
+            ui.icon(slot, koebi_icons::objects::DOCUMENT, name_color);
+        }
         // The buttons' room is kept whether they show or not: the texts stay put.
         let pin_icon = if file.is_pinned {
             koebi_icons::actions::PINNED
@@ -185,10 +209,14 @@ impl Splash {
             let mark = Rect::from_center_size(pin.center(), Vec2::splat(icon));
             ui.icon(mark, pin_icon, style.row_description);
         }
-        let left = slot.max.x + style.row_gap;
+        let left = square.max.x + style.row_gap;
         let right = (pin.min.x - style.row_gap).max(left);
-        let top = rect.min.y + style.row_padding;
-        // The name and when it was saved share the first line; the folder has the second.
+        // The texts centered beside a preview taller than they are.
+        let texts = measures.name + measures.description;
+        let top = rect.center().y - texts * 0.5;
+        // The name and when it was saved share the first line, the date only where it fits
+        // whole beside the name: in a narrow window, the name comes first. The folder has the
+        // second line.
         let first = Rect::from_min_max(Vec2::new(left, top), Vec2::new(right, top + measures.name));
         let when = if file.is_missing {
             tr("Not found")
@@ -196,11 +224,12 @@ impl Splash {
             file.saved.as_str()
         };
         let when_width = ui.text_width(when, &body).ceil();
-        ui.label(when, first, &body, style.row_description, Align::End);
-        let name = Rect::from_min_max(
-            first.min,
-            Vec2::new((right - when_width - style.row_gap).max(left), first.max.y),
-        );
+        let name_width = ui.text_width(&file.name, &label).ceil();
+        let mut name = first;
+        if name_width + style.row_gap + when_width <= first.width() {
+            ui.label(when, first, &body, style.row_description, Align::End);
+            name.max.x = right - when_width - style.row_gap;
+        }
         ui.label(&file.name, name, &label, name_color, Align::Start);
         let folder = Rect::from_min_max(
             Vec2::new(left, first.max.y),

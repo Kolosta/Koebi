@@ -79,6 +79,13 @@ koebi_design::tokens! {
     /// Splash: space between a recent document's buttons, pin and remove.
     SPLASH_ROW_ACTIONS_GAP_DEFAULT = "splash.row.actions.gap.default": Dimension = px(2.0),
         range(0.0, 16.0);
+    /// Splash: the side of a recent document's preview, beside its name: the page it was
+    /// saved with, fitted in.
+    SPLASH_PREVIEW_SIZE_DEFAULT = "splash.preview.size.default": Dimension = px(32.0),
+        range(16.0, 96.0);
+    /// Splash: a recent document's preview's corner radius.
+    SPLASH_PREVIEW_CORNER_RADIUS_DEFAULT = "splash.preview.corner-radius.default": Dimension ->
+        semantic::RADIUS_XS;
     /// Splash: a row's description.
     SPLASH_ROW_DESCRIPTION_COLOR_DEFAULT = "splash.row.description.color.default": Color ->
         semantic::TEXT_COLOR_SECONDARY_DEFAULT;

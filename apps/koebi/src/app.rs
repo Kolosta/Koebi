@@ -875,6 +875,10 @@ impl KoebiApp {
             .as_mut()
             .filter(|saving| saving.window == shown.id() && saving.request.readback.is_none())
             .map(|saving| &mut saving.request);
+        // The previews of recent documents the splash screen shows over it.
+        let recent = (interface.splash.as_mut())
+            .filter(|splash| splash.window == shown.id())
+            .map(|splash| splash.splash.previews_mut());
         let rendered = {
             koebi_core::profile_scope!("frame.render");
             shown.gpu.render(
@@ -884,6 +888,7 @@ impl KoebiApp {
                 &mut shown.views,
                 pages,
                 preview,
+                recent,
             )
         };
         match rendered {
@@ -972,11 +977,17 @@ impl KoebiApp {
         });
         // A save waiting for its preview goes on frame after frame.
         let saving = self.saving.is_some();
+        // The splash screen's previews, read on a thread of their own.
+        let is_reading =
+            (self.interface.splash.as_ref()).is_some_and(|shown| shown.splash.is_reading());
         let rate = iteration_rate(
             self.options.frames.is_some() || saving,
             due,
             redraw,
-            unsaved,
+            Waiting {
+                is_unsaved: unsaved,
+                is_reading,
+            },
         );
         if rate != self.rate {
             context.set_iteration_rate(rate);
@@ -1017,26 +1028,36 @@ impl KoebiApp {
     }
 }
 
-/// The first area of `workspace`.
+/// What the application waits for besides events and the windows' delays, for
+/// [`iteration_rate`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Waiting {
+    /// Changes wait to be saved.
+    is_unsaved: bool,
+    /// A thread reads what a window shows, and tells nobody when it is done.
+    is_reading: bool,
+}
+
 /// How soon the application iterates again. `due`: a window has to draw now, because a
 /// window drawn later in the last iteration changed what it shows (a setting turning the
 /// overlay on, a token) or a command asked for it: the next iteration comes at once instead of
 /// waiting for an event of that window. `redraw`: the nearest delay of a window's own.
+/// `waiting`: what else the application waits for.
 fn iteration_rate(
     continuous: bool,
     due: bool,
     redraw: Option<Duration>,
-    unsaved: bool,
+    waiting: Waiting,
 ) -> IterationRate {
     if continuous || due {
         IterationRate::Unlimited
     } else if redraw.is_some_and(|wait| wait < Duration::from_millis(20)) {
         // An animation: draw at the display's pace.
         IterationRate::Unlimited
-    } else if redraw.is_some() {
-        // A delay running out: check often enough to be on time.
+    } else if redraw.is_some() || waiting.is_reading {
+        // A delay running out, or what a thread reads: check often enough to be on time.
         IterationRate::Hz(60)
-    } else if unsaved {
+    } else if waiting.is_unsaved {
         IterationRate::Hz(10)
     } else {
         IterationRate::WaitEvent
@@ -1505,24 +1526,67 @@ mod tests {
         // in the iteration, and the application then waited for an event before drawing the
         // main window again: the overlay appeared once the pointer moved over it.
         assert_eq!(
-            iteration_rate(false, true, None, false),
+            iteration_rate(false, true, None, Waiting::default()),
             IterationRate::Unlimited
         );
         assert_eq!(
-            iteration_rate(false, false, None, false),
+            iteration_rate(false, false, None, Waiting::default()),
             IterationRate::WaitEvent
         );
         assert_eq!(
-            iteration_rate(false, false, Some(Duration::from_millis(200)), false),
+            iteration_rate(
+                false,
+                false,
+                Some(Duration::from_millis(200)),
+                Waiting::default()
+            ),
             IterationRate::Hz(60)
         );
         assert_eq!(
-            iteration_rate(false, false, None, true),
+            iteration_rate(
+                false,
+                false,
+                None,
+                Waiting {
+                    is_unsaved: true,
+                    ..Waiting::default()
+                }
+            ),
             IterationRate::Hz(10)
         );
         assert_eq!(
-            iteration_rate(true, false, None, false),
+            iteration_rate(true, false, None, Waiting::default()),
             IterationRate::Unlimited
+        );
+    }
+
+    #[test]
+    fn what_a_thread_reads_is_looked_for_often_until_it_is_done() {
+        // Nothing wakes the application when a thread is done: the splash screen's previews
+        // showed once the pointer moved.
+        assert_eq!(
+            iteration_rate(
+                false,
+                false,
+                None,
+                Waiting {
+                    is_reading: true,
+                    ..Waiting::default()
+                }
+            ),
+            IterationRate::Hz(60)
+        );
+        assert_eq!(
+            iteration_rate(
+                false,
+                false,
+                None,
+                Waiting {
+                    is_unsaved: true,
+                    is_reading: true
+                }
+            ),
+            IterationRate::Hz(60)
         );
     }
 }
