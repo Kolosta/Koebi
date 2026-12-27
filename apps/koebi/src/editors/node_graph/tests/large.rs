@@ -1,16 +1,17 @@
-//! The Node Graph over a large graph (#405): 200 nodes laid out without overlapping, frames
-//! that draw only what is in sight whatever holds the input (a node dragged, a cut, a move, a
-//! menu), steady frames that allocate nothing far out, up close and during a move, and the rows
-//! of the performance baseline (`cargo xtask bench`, [`bench`]).
+//! The Node Graph over a large graph (#405, #421): 200 nodes, among them uses of node groups,
+//! live previews and Preview nodes, laid out without overlapping, frames that draw only what is
+//! in sight whatever holds the input (a node dragged, a cut, a move, a menu), steady frames that
+//! allocate nothing far out, up close, their pictures shown, and during a move, and the rows of
+//! the performance baseline (`cargo xtask bench`, [`bench`]).
 
 use std::time::Instant;
 
 use koebi_core::input::{Key, MouseButton};
 use koebi_core::{Extent, Rect, Vec2};
-use koebi_doc::kinds::{float, rectangle};
-use koebi_doc::{Document, NodeId, SocketRef, ops};
+use koebi_doc::kinds::{float, path_object, preview, rectangle};
+use koebi_doc::{Document, NodeId, Selection, SocketRef, ops};
 use koebi_geom::{Point, Vector};
-use koebi_render::Scene;
+use koebi_render::{ImageId, Scene};
 use koebi_tokens::component as c;
 
 use super::super::select::to_graph;
@@ -22,16 +23,24 @@ use crate::bench::{FRAMES, WARM_UP, row};
 const COUNT: usize = 200;
 /// The numbers among them, each linked into a rectangle's corner radius.
 const NUMBERS: usize = 20;
+/// The numbers among them grouped each alone: a use of a node group of its own in its place.
+const GROUPED: usize = 5;
+/// The objects among them showing their live previews.
+const PREVIEWED: usize = 10;
+/// The Preview nodes among them, each showing an object's layer.
+const PREVIEWS: usize = 5;
 /// The editor's size: a window's.
 const SIZE: Vec2 = Vec2::new(1280.0, 720.0);
 
 /// A document of [`COUNT`] nodes: rectangles on one page, each a path object with its
-/// geometry and its fill, their layers merged by the page's stack, and [`NUMBERS`] numbers
-/// linked into the corner radius of as many rectangles.
+/// geometry and its fill, their layers merged by the page's stack, [`NUMBERS`] numbers linked
+/// into the corner radius of as many rectangles, [`GROUPED`] of them each in a node group of its
+/// own, [`PREVIEWED`] objects showing their live previews and [`PREVIEWS`] Preview nodes each
+/// showing an object's layer.
 fn large() -> Document {
     let (mut document, page) = ops::new_document().expect("a document");
     let count = |document: &Document| document.graph().nodes().count();
-    while count(&document) + 3 <= COUNT - NUMBERS {
+    while count(&document) + 3 <= COUNT - NUMBERS - PREVIEWS {
         ops::add_shape(
             &mut document,
             page.stack,
@@ -43,12 +52,47 @@ fn large() -> Document {
         .filter(|node| node.kind().id() == rectangle::KIND.id)
         .map(koebi_doc::Node::id)
         .collect();
-    for &geometry in rectangles.iter().cycle().take(COUNT - count(&document)) {
+    let mut numbers = Vec::with_capacity(NUMBERS);
+    for &geometry in rectangles
+        .iter()
+        .cycle()
+        .take(COUNT - PREVIEWS - count(&document))
+    {
         let number = document.add_node(float::KIND).expect("a node");
         let radius = SocketRef::new(geometry, rectangle::CORNER_RADIUS.index());
         (document.link(SocketRef::new(number, 0), radius)).expect("a link");
+        numbers.push(number);
     }
+    for (index, &number) in numbers.iter().take(GROUPED).enumerate() {
+        let name = format!("Radius {index}");
+        ops::group_nodes(&mut document, &[], &[number], &name).expect("a group");
+    }
+    let objects: Vec<NodeId> = (document.graph().nodes())
+        .filter(|node| node.kind().id() == path_object::KIND.id)
+        .map(koebi_doc::Node::id)
+        .collect();
+    // Spread over the objects, as the numbers are over the rectangles.
+    let previewed: Vec<NodeId> = (objects.iter().copied())
+        .step_by(objects.len() / PREVIEWED)
+        .take(PREVIEWED)
+        .collect();
+    ops::show_previews(&mut document, &[], &previewed, true).expect("shown");
+    for &object in objects
+        .iter()
+        .skip(1)
+        .step_by(objects.len() / PREVIEWS)
+        .take(PREVIEWS)
+    {
+        let shown = document.add_node(preview::KIND).expect("a node");
+        let layer = document.graph().node(object);
+        let layer = (layer.and_then(|node| node.kind().preview_output())).expect("a layer");
+        let from = SocketRef::new(object, layer);
+        let to = SocketRef::new(shown, preview::VALUE.index());
+        ops::link_into(&mut document, &[], from, to, usize::MAX).expect("a link");
+    }
+    document.select(Selection::default(), "Deselect All");
     assert_eq!(count(&document), COUNT);
+    assert_eq!(document.graph().groups().count(), GROUPED);
     document.reset_history();
     document
 }
@@ -100,12 +144,16 @@ impl Harness {
             .expect("a node in sight")
     }
 
-    /// Up close on the middle of the graph, where fields and labels show.
+    /// Up close on the middle of the graph, where fields and labels show, the pictures of the
+    /// previews in sight given and drawn.
     fn up_close_on_the_middle(&mut self) {
         let zoom = self.styles.zoom.readable_size / self.style().header_height * 1.5;
         let center = self.view.shapes.bounds().expect("nodes").center();
         self.view.camera.zoom = f64::from(zoom);
         self.view.camera.center = Point::new(f64::from(center.x), f64::from(center.y));
+        self.frame();
+        self.give();
+        self.previews.pretend_drawn(ImageId::from_raw(7));
         self.frame();
     }
 
@@ -201,14 +249,31 @@ fn steady_frames_of_two_hundred_nodes_allocate_nothing() {
         for _ in 0..3 {
             harness.frame();
         }
+        if screen == "up close" {
+            assert!(harness.scene.image_count() > 0, "previews in sight");
+            // Given what the document gives each frame, as the window does: nothing more.
+            let given = |harness: &mut Harness| {
+                harness.frame();
+                harness.give();
+            };
+            for _ in 0..3 {
+                given(&mut harness);
+            }
+            let (count, ()) = koebi_testkit::allocations(|| given(&mut harness));
+            assert_eq!(
+                count, 0,
+                "a steady frame up close, its previews given, allocates"
+            );
+        }
         let (count, ()) = koebi_testkit::allocations(|| harness.frame());
         assert_eq!(count, 0, "a steady frame of 200 nodes {screen} allocates");
     }
 }
 
-/// Measures the Node Graph over [`large`]: a steady frame framed and up close, a frame while
-/// every node moves, and a frame laying every node out anew. Prints the rows of the baseline,
-/// and returns the framed scene for its offscreen frame.
+/// Measures the Node Graph over [`large`]: a steady frame framed and up close, the pictures of
+/// the previews in sight shown, then given what the document gives as the window does each
+/// frame, a frame while every node moves, and a frame laying every node out anew. Prints the
+/// rows of the baseline, and returns the framed scene for its offscreen frame.
 pub(crate) fn bench() -> (Scene, Extent) {
     let mut harness = harness();
     let measure = |harness: &mut Harness, name: &str, what: &str, each: fn(&mut Harness)| {
@@ -247,6 +312,15 @@ pub(crate) fn bench() -> (Scene, Extent) {
         "Node Graph, 200 nodes up close",
         "CPU scene",
         Harness::frame,
+    );
+    measure(
+        &mut harness,
+        "Node Graph, 200 nodes up close, previews given",
+        "CPU scene",
+        |harness| {
+            harness.frame();
+            harness.give();
+        },
     );
     harness.move_everything();
     measure(

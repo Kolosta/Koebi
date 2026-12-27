@@ -42,7 +42,7 @@ impl Harness {
 
     /// Gives the previews asked for on the last frame what the document gives, as the window
     /// does once its interface is built.
-    fn give(&mut self) {
+    pub(super) fn give(&mut self) {
         let mut previewer = self.evaluator.previewer(self.session.document());
         (self.previews).programs(|asked| previews::give(&mut previewer, asked));
     }

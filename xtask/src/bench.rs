@@ -80,8 +80,11 @@ pub(crate) fn run(save: bool) -> Result<()> {
          run Object mode's operations over 1 000 selected paths of 10 000, each on a document \
          of its own (5 runs), then *Delete* over 999 children of one path; see issues #336 and \
          #422. The *Node Graph* rows build that editor over 200 nodes in \
-         1280 by 720: still, laid out anew (another document each frame), up close where \
-         fields show, and every node moving with G; see issue #405.\n"
+         1280 by 720, among them five uses of node groups, ten objects showing their live \
+         previews and five Preview nodes: still, laid out anew (another document each frame), \
+         up close where fields and the previews' pictures show, then also giving the previews \
+         what the document gives as the window does each frame, and every node moving with G; \
+         see issues #405 and #421.\n"
     );
     for line in &table {
         let _ = writeln!(report, "{line}");
