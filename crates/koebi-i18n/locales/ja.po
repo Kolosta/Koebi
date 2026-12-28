@@ -1993,6 +1993,36 @@ msgstr "数値を整数に"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Combine RGB"
+msgstr "RGB合成"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate RGB"
+msgstr "RGB分解"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine HSV"
+msgstr "HSV合成"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate HSV"
+msgstr "HSV分解"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine OKLCH"
+msgstr "OKLCH合成"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate OKLCH"
+msgstr "OKLCH分解"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2090,6 +2120,46 @@ msgstr "Y"
 msgctxt "node"
 msgid "Rounding"
 msgstr "丸め"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Red"
+msgstr "赤"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Green"
+msgstr "緑"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Blue"
+msgstr "青"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Hue"
+msgstr "色相"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Saturation"
+msgstr "彩度"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Brightness"
+msgstr "明るさ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Lightness"
+msgstr "明度"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Chroma"
+msgstr "クロマ"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

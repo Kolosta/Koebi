@@ -285,8 +285,8 @@ pub enum Family {
     Value,
     /// What computes values from values: math.
     Math,
-    /// What turns values of one type into another: vectors from numbers and back, numbers
-    /// into whole numbers.
+    /// What turns values of one type into another: vectors and colors from numbers and back,
+    /// numbers into whole numbers.
     Conversion,
     /// What decides between values: booleans, comparisons, switches.
     Logic,

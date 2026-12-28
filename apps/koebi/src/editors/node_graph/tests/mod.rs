@@ -38,6 +38,7 @@ use crate::editors::golden::Framed;
 mod adding;
 mod adding_groups;
 mod arranging;
+mod colors;
 mod conversions;
 mod cutting;
 mod deleting;

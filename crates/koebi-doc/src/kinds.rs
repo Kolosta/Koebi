@@ -68,6 +68,12 @@ pub const ALL: &[&NodeKind] = &[
     combine_xy::KIND,
     separate_xy::KIND,
     float_to_int::KIND,
+    combine_color::rgb::KIND,
+    separate_color::rgb::KIND,
+    combine_color::hsv::KIND,
+    separate_color::hsv::KIND,
+    combine_color::oklch::KIND,
+    separate_color::oklch::KIND,
     boolean_math::KIND,
     compare::float::KIND,
     compare::int::KIND,
@@ -583,6 +589,7 @@ pub mod along_path;
 pub mod array;
 pub mod boolean_math;
 pub mod clamp;
+pub mod combine_color;
 pub mod combine_xy;
 pub mod compare;
 pub mod constant;
@@ -591,6 +598,7 @@ pub mod map_range;
 pub mod math;
 pub mod mix;
 pub mod random_value;
+pub mod separate_color;
 pub mod separate_xy;
 pub mod switch;
 pub mod vector_math;

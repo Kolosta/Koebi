@@ -2040,6 +2040,36 @@ msgstr "Nombre en entier"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Combine RGB"
+msgstr "Combiner RGB"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate RGB"
+msgstr "Séparer RGB"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine HSV"
+msgstr "Combiner HSV"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate HSV"
+msgstr "Séparer HSV"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine OKLCH"
+msgstr "Combiner OKLCH"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate OKLCH"
+msgstr "Séparer OKLCH"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2137,6 +2167,46 @@ msgstr "Y"
 msgctxt "node"
 msgid "Rounding"
 msgstr "Mode d’arrondi"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Red"
+msgstr "Rouge"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Green"
+msgstr "Vert"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Blue"
+msgstr "Bleu"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Hue"
+msgstr "Teinte"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Saturation"
+msgstr "Saturation"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Brightness"
+msgstr "Luminosité"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Lightness"
+msgstr "Clarté"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Chroma"
+msgstr "Chroma"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

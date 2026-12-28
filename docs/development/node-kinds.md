@@ -629,6 +629,84 @@ reference` (or `cargo xtask bless`) and commit the page.
 | --- | --- |
 | Integer | `int` |
 
+### Combine RGB (`koebi.convert.combine_rgb`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Red | `float` | `0` |  |
+| Green | `float` | `0` |  |
+| Blue | `float` | `0` |  |
+| Opacity | `float` | `1` | percent |
+
+| Output | Type |
+| --- | --- |
+| Color | `color` |
+
+### Separate RGB (`koebi.convert.separate_rgb`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Color | `color` | linear `(1, 1, 1, 1)` |  |
+
+| Output | Type |
+| --- | --- |
+| Red | `float` |
+| Green | `float` |
+| Blue | `float` |
+| Opacity | `float` |
+
+### Combine HSV (`koebi.convert.combine_hsv`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Hue | `float` | `0` | angle |
+| Saturation | `float` | `1` | percent |
+| Brightness | `float` | `1` | percent |
+| Opacity | `float` | `1` | percent |
+
+| Output | Type |
+| --- | --- |
+| Color | `color` |
+
+### Separate HSV (`koebi.convert.separate_hsv`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Color | `color` | linear `(1, 1, 1, 1)` |  |
+
+| Output | Type |
+| --- | --- |
+| Hue | `float` |
+| Saturation | `float` |
+| Brightness | `float` |
+| Opacity | `float` |
+
+### Combine OKLCH (`koebi.convert.combine_oklch`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Lightness | `float` | `0.7` | percent |
+| Chroma | `float` | `0.15` |  |
+| Hue | `float` | `0` | angle |
+| Opacity | `float` | `1` | percent |
+
+| Output | Type |
+| --- | --- |
+| Color | `color` |
+
+### Separate OKLCH (`koebi.convert.separate_oklch`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Color | `color` | linear `(1, 1, 1, 1)` |  |
+
+| Output | Type |
+| --- | --- |
+| Lightness | `float` |
+| Chroma | `float` |
+| Hue | `float` |
+| Opacity | `float` |
+
 ## Logic
 
 ### Boolean Math (`koebi.logic.boolean`)

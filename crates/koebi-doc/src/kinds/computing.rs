@@ -2,8 +2,8 @@
 //! evaluation and for what an editor shows of an input such a node drives, so that they agree.
 
 use super::{
-    boolean_math, clamp, combine_xy, compare, float_to_int, map_range, math, mix, random_value,
-    separate_xy, switch, vector_math,
+    boolean_math, clamp, combine_color, combine_xy, compare, float_to_int, map_range, math, mix,
+    random_value, separate_color, separate_xy, switch, vector_math,
 };
 use crate::kind::NodeKind;
 use crate::value::Value;
@@ -22,9 +22,12 @@ const COMPUTING: [&str; 8] = [
 
 /// Whether nodes of `kind` compute their outputs from their inputs alone, which the graph then
 /// decides: the Math, Vector Math, Map Range, Clamp, Mix, Combine XY, Separate XY, Float to
-/// Integer, Boolean Math, Compare, Switch and Random Value nodes ([`computed`]).
+/// Integer, Combine and Separate RGB, HSV and OKLCH, Boolean Math, Compare, Switch and Random
+/// Value nodes ([`computed`]).
 pub(crate) fn computes(kind: &NodeKind) -> bool {
     COMPUTING.contains(&kind.id)
+        || combine_color::is_one(kind)
+        || separate_color::is_one(kind)
         || [mix::FAMILY, compare::FAMILY, random_value::FAMILY]
             .iter()
             .any(|family| family.type_of(kind).is_some())
@@ -54,6 +57,10 @@ pub(crate) fn computed(
         separate_xy::computed(output, read)
     } else if kind.id == float_to_int::KIND.id {
         float_to_int::computed(output, read)
+    } else if combine_color::is_one(kind) {
+        combine_color::computed(kind, output, read)
+    } else if separate_color::is_one(kind) {
+        separate_color::computed(kind, output, read)
     } else if kind.id == boolean_math::KIND.id {
         boolean_math::computed(output, read)
     } else if switch::is_switch(kind) {
