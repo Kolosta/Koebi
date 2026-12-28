@@ -26,6 +26,10 @@ use crate::line::{Cut, TextLine, TextStyle};
 pub const KEEP_FRAMES: u64 = 120;
 /// Most lines cached at once.
 pub const MAX_LINES: usize = 8192;
+/// What [`LineCache::line`] would give for a line it did not hold: never, since it looks the
+/// line up or lays it out first.
+static NO_LINE: TextLine = TextLine::new();
+
 /// Rooms each line remembers with where they cut it: one title drawn at a few widths in a frame
 /// (in several areas) finds its cuts without measuring again.
 pub const ROOMS: usize = 4;
@@ -146,10 +150,6 @@ impl LineCache {
     /// `text` laid out in `style` on one line, cut with an ellipsis to `max_width` when given
     /// ([`TextLine::layout_truncated`]): from the cache, or laid out and kept. A line that fits
     /// is the whole line, whatever `max_width`; a cut one is kept by its cut ([module](self)).
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "the whole line's entry is looked up or made just before it is read back"
-    )]
     pub fn line(
         &mut self,
         fonts: &Fonts,
@@ -165,12 +165,8 @@ impl LineCache {
             .slot(fonts, text, style, whole)
             .cut(fonts, text, style, room)
         else {
-            // The whole line fits: it was just looked up, its text compared.
-            return &self
-                .lines
-                .get(&whole)
-                .expect("the whole line was just cached")
-                .line;
+            // The whole line fits: it was just looked up, its text compared, so it is there.
+            return self.lines.get(&whole).map_or(&NO_LINE, |entry| &entry.line);
         };
         self.entry(
             fonts,

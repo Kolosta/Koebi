@@ -128,8 +128,15 @@ pub struct TextLine {
 
 impl TextLine {
     /// An empty line.
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self {
+            glyphs: Vec::new(),
+            size: 0.0,
+            width: 0.0,
+            ascent: 0.0,
+            descent: 0.0,
+            truncated: false,
+        }
     }
 
     /// Lays `text` out on one line. Control characters are skipped; characters the font lacks
