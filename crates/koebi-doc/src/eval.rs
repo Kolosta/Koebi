@@ -1048,6 +1048,16 @@ impl Evaluator {
             this.value::<Vector>(context, node, index)
                 .unwrap_or(default)
         };
+        // What the graph alone decides, as what an editor shows reads it.
+        if crate::kinds::computes(kind) {
+            let computed = crate::kinds::computed(kind, output, |index| {
+                match self.input(context, node, index) {
+                    Out::Value(value) => Some(value),
+                    _ => None,
+                }
+            });
+            return computed.map_or(Out::None, Out::Value);
+        }
         if id == swatch::KIND.id {
             return match current.settings {
                 Settings::Swatch { color, .. } => Out::Value(Value::Color(color)),

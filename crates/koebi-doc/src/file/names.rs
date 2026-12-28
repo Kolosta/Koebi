@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 16] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 18] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -99,6 +99,70 @@ const ENUMS: [(EnumKind, &str, &[&str]); 16] = [
         EnumKind::AlongSide,
         "along-side",
         &["center", "left", "right"],
+    ),
+    (
+        EnumKind::MathOp,
+        "math-operation",
+        &[
+            "add",
+            "subtract",
+            "multiply",
+            "divide",
+            "power",
+            "logarithm",
+            "square-root",
+            "absolute",
+            "minimum",
+            "maximum",
+            "compare",
+            "smooth-minimum",
+            "smooth-maximum",
+            "sign",
+            "round",
+            "floor",
+            "ceil",
+            "truncate",
+            "fraction",
+            "modulo",
+            "wrap",
+            "snap",
+            "ping-pong",
+            "sine",
+            "cosine",
+            "tangent",
+            "arcsine",
+            "arccosine",
+            "arctangent",
+            "arctan2",
+            "to-radians",
+            "to-degrees",
+        ],
+    ),
+    (
+        EnumKind::VectorMathOp,
+        "vector-math-operation",
+        &[
+            "add",
+            "subtract",
+            "multiply",
+            "divide",
+            "scale",
+            "absolute",
+            "minimum",
+            "maximum",
+            "floor",
+            "ceil",
+            "round",
+            "snap",
+            "length",
+            "distance",
+            "dot-product",
+            "cross-product",
+            "normalize",
+            "rotate",
+            "project",
+            "reflect",
+        ],
     ),
 ];
 
@@ -205,8 +269,8 @@ mod tests {
     use super::*;
     use crate::value::{
         AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode,
-        InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum, StrokeAlign,
-        StrokeCap, StrokeJoin, StrokeUnits,
+        InstancedLayout, MathOp, PatternAnchor, PatternClip, ScatterMode, SocketEnum, StrokeAlign,
+        StrokeCap, StrokeJoin, StrokeUnits, VectorMathOp,
     };
 
     #[test]
@@ -234,7 +298,11 @@ mod tests {
             (EnumKind::ArraySpread, ArraySpread::ALL.len()),
             (EnumKind::AlongDistribution, AlongDistribution::ALL.len()),
             (EnumKind::AlongSide, AlongSide::ALL.len()),
+            (EnumKind::MathOp, MathOp::ALL.len()),
+            (EnumKind::VectorMathOp, VectorMathOp::ALL.len()),
         ];
+        // Every enumeration a socket can hold, listed once.
+        assert_eq!(counts.len(), ENUMS.len());
         for (kind, count) in counts {
             let (_, _, variants) = ENUMS.iter().find(|(known, _, _)| *known == kind).unwrap();
             assert_eq!(variants.len(), count, "{kind:?}");
@@ -258,5 +326,48 @@ mod tests {
         ] {
             assert_eq!(quantity_of(quantity_id(quantity)), quantity);
         }
+    }
+
+    /// The id of variant `name` of the code: its words in lower case, joined by hyphens.
+    fn id_of_name(name: &str) -> String {
+        let mut id = String::new();
+        for c in name.chars() {
+            if c.is_ascii_uppercase() && !id.is_empty() {
+                id.push('-');
+            }
+            id.push(c.to_ascii_lowercase());
+        }
+        id
+    }
+
+    /// Checks that every variant of `T` is stored by the id its name gives.
+    fn stored_by_name<T: SocketEnum + core::fmt::Debug>() {
+        for &variant in T::ALL {
+            let name = id_of_name(&format!("{variant:?}"));
+            assert_eq!(variant_id(T::KIND, variant.index()), Some(name.as_str()));
+        }
+    }
+
+    #[test]
+    fn variants_are_stored_by_their_names_whatever_their_order_in_the_code() {
+        // Reordering the variants in the code without their ids would open files with others.
+        stored_by_name::<BlendMode>();
+        stored_by_name::<koebi_geom::FillRule>();
+        stored_by_name::<StrokeAlign>();
+        stored_by_name::<StrokeCap>();
+        stored_by_name::<StrokeJoin>();
+        stored_by_name::<StrokeUnits>();
+        stored_by_name::<PatternClip>();
+        stored_by_name::<PatternAnchor>();
+        stored_by_name::<InstancedLayout>();
+        stored_by_name::<ScatterMode>();
+        stored_by_name::<koebi_geom::BooleanOp>();
+        stored_by_name::<ArrayMode>();
+        stored_by_name::<ArrayLine>();
+        stored_by_name::<ArraySpread>();
+        stored_by_name::<AlongDistribution>();
+        stored_by_name::<AlongSide>();
+        stored_by_name::<MathOp>();
+        stored_by_name::<VectorMathOp>();
     }
 }

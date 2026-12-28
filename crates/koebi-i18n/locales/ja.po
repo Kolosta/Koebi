@@ -478,6 +478,301 @@ msgid "Erase"
 msgstr "消去"
 
 #: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Functions"
+msgstr "関数"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Add"
+msgstr "加算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Subtract"
+msgstr "減算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Multiply"
+msgstr "乗算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Divide"
+msgstr "除算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Power"
+msgstr "べき乗"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Logarithm"
+msgstr "対数"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Square Root"
+msgstr "平方根"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Absolute"
+msgstr "絶対値"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Comparison"
+msgstr "比較"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Minimum"
+msgstr "最小"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Maximum"
+msgstr "最大"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Compare"
+msgstr "一致判定"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Smooth Minimum"
+msgstr "スムーズ最小"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Smooth Maximum"
+msgstr "スムーズ最大"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Sign"
+msgstr "符号"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Rounding"
+msgstr "丸め"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Round"
+msgstr "四捨五入"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Floor"
+msgstr "切り捨て"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Ceil"
+msgstr "切り上げ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Truncate"
+msgstr "整数部"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Fraction"
+msgstr "小数部"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Modulo"
+msgstr "剰余"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Wrap"
+msgstr "ラップ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Snap"
+msgstr "スナップ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Ping-Pong"
+msgstr "ピンポン"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Trigonometric"
+msgstr "三角関数"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Sine"
+msgstr "サイン"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Cosine"
+msgstr "コサイン"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Tangent"
+msgstr "タンジェント"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Arcsine"
+msgstr "アークサイン"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Arccosine"
+msgstr "アークコサイン"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Arctangent"
+msgstr "アークタンジェント"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "Arctan2"
+msgstr "アークタンジェント2"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Conversion"
+msgstr "変換"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "To Radians"
+msgstr "ラジアンへ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "math operation"
+msgid "To Degrees"
+msgstr "度へ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Add"
+msgstr "加算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Subtract"
+msgstr "減算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Multiply"
+msgstr "乗算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Divide"
+msgstr "除算"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Scale"
+msgstr "スケール"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Absolute"
+msgstr "絶対値"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Minimum"
+msgstr "最小"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Maximum"
+msgstr "最大"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Floor"
+msgstr "切り捨て"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Ceil"
+msgstr "切り上げ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Round"
+msgstr "四捨五入"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Snap"
+msgstr "スナップ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Measures"
+msgstr "計測"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Length"
+msgstr "長さ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Distance"
+msgstr "距離"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Dot Product"
+msgstr "内積"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Cross Product"
+msgstr "外積"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "choice heading"
+msgid "Directions"
+msgstr "方向"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Normalize"
+msgstr "正規化"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Rotate"
+msgstr "回転"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Project"
+msgstr "射影"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector math operation"
+msgid "Reflect"
+msgstr "反射"
+
+#: apps/koebi/src/editors/choices.rs
 msgctxt "fill rule"
 msgid "Non-Zero"
 msgstr "非ゼロ"
@@ -1045,6 +1340,12 @@ msgid "Values"
 msgstr "値"
 
 #: apps/koebi/src/editors/node_graph/adding/listed.rs
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Math"
+msgstr "演算"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
 msgctxt "node"
 msgid "Inspection"
 msgstr "検査"
@@ -1399,6 +1700,31 @@ msgstr "パスに沿って"
 msgctxt "node"
 msgid "Array"
 msgstr "配列"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Vector Math"
+msgstr "ベクトル演算"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "A"
+msgstr "A"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "B"
+msgstr "B"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "C"
+msgstr "C"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clamp"
+msgstr "クランプ"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

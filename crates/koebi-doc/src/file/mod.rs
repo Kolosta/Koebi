@@ -455,4 +455,6 @@ pub fn read_preview_from(
 }
 
 #[cfg(test)]
+mod reference;
+#[cfg(test)]
 mod tests;

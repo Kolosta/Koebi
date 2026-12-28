@@ -30,13 +30,15 @@ enum Section {
     Composition,
     /// Constant values.
     Values,
+    /// What computes values from values.
+    Math,
     /// What shows a value.
     Inspection,
 }
 
 impl Section {
     /// Every section, in the menu's order.
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Objects,
         Self::Geometry,
         Self::Modifiers,
@@ -44,6 +46,7 @@ impl Section {
         Self::Paints,
         Self::Composition,
         Self::Values,
+        Self::Math,
         Self::Inspection,
     ];
 
@@ -57,6 +60,7 @@ impl Section {
             Self::Paints => nc_!("node", "Paints"),
             Self::Composition => nc_!("node", "Composition"),
             Self::Values => nc_!("node", "Values"),
+            Self::Math => nc_!("node", "Math"),
             Self::Inspection => nc_!("node", "Inspection"),
         }
     }
@@ -73,6 +77,7 @@ impl Section {
             Family::Paint => Some(Self::Paints),
             Family::Composition => Some(Self::Composition),
             Family::Value => Some(Self::Values),
+            Family::Math => Some(Self::Math),
             Family::Inspection => Some(Self::Inspection),
             Family::Document | Family::Page | Family::Group => None,
         }

@@ -57,6 +57,8 @@ you work on.
 - [Icons](development/icons.md): the SVG subset icons are drawn in, adding one, color zones.
 - [The `.koebi` file](development/koebi-file.md): the container, its sections and records, how
   damaged, older and newer files are read.
+- [Node kinds](development/node-kinds.md): every node kind, its sockets and their initial
+  values, written from the code.
 - [Translation](development/translation.md): catalogs, tools and workflow for translators, marking
   messages, adding a language.
 - [CI/CD](development/ci-cd.md): workflows, required checks, releases, artifacts.

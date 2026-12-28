@@ -49,7 +49,13 @@ const NAMES: &[&str] = &[
     nc_!("node", "Preview"),
     nc_!("node", "Along Path"),
     nc_!("node", "Array"),
+    nc_!("node", "Math"),
+    nc_!("node", "Vector Math"),
     // Outputs, and the inputs pass-through outputs give, and the other inputs.
+    nc_!("node", "A"),
+    nc_!("node", "B"),
+    nc_!("node", "C"),
+    nc_!("node", "Clamp"),
     nc_!("node", "Size"),
     nc_!("node", "Background"),
     nc_!("node", "Position"),

@@ -93,7 +93,7 @@ know leaves the field at its default, with a report.
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 
-**A node:**
+**A node** (every kind's id, sockets and initial values: [Node kinds](node-kinds.md)):
 
 | Field | Type | Meaning |
 | --- | --- | --- |

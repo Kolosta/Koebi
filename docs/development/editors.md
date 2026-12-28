@@ -465,6 +465,11 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   their sockets take links. A node is as wide as its widest label or field, and its width does not
   follow its values: a number field takes room for the widest value its quantity expects
   (`NumberField::width_for`), a dropdown for its widest choice. None is cut, in any language.
+  A long list of choices is grouped under headings that choose nothing: a Math node's
+  operations under *Functions*, *Comparison*, *Rounding*, *Trigonometric* and *Conversion*, a
+  Vector Math node's under *Functions*, *Rounding*, *Measures* and *Directions*, names translated
+  in a `choice heading` context of their own
+  ([`choices.rs`](../../apps/koebi/src/editors/choices.rs)).
   They edit as the Properties editor's do (`editors::fields::Edits`), as a gesture owner of their
   own, apart from the editor's moves: a drag of a number field is one gesture kept as one undo
   step, which Escape or a right click puts back; a color picker's changes are one too, kept as
@@ -633,9 +638,9 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   Shift+A opens the Add menu where the pointer is.
   - **Sections:** every kind the application knows, each section a submenu: *Objects*,
     *Geometry*, *Modifiers* (those of `ops::MODIFIERS` that change a geometry), *Instancing*,
-    *Paints*, *Composition*, *Values*, *Inspection*. The document's output and pages are left
-    out: a document has one output, and pages come from the page tools. Names are translated,
-    section titles in the `node` context of the node names.
+    *Paints*, *Composition*, *Values*, *Math*, *Inspection*. The document's output and pages are
+    left out: a document has one output, and pages come from the page tools. Names are
+    translated, section titles in the `node` context of the node names.
   - **Groups** ([`adding/groups.rs`](../../apps/koebi/src/editors/node_graph/adding/groups.rs)):
     while the document has node groups, a last section lists those of its top graph by name,
     letters compared without their case, each adding a use named after its group. Inside a

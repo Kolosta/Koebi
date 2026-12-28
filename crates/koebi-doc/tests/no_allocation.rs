@@ -3,7 +3,7 @@
 //! ADR 0026 counts it).
 
 use koebi_doc::eval::Evaluator;
-use koebi_doc::kinds::{color, fill, path_object, transform, vector};
+use koebi_doc::kinds::{color, fill, math, path_object, transform, vector, vector_math};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::{
     Document, Edit, GroupSocket, Interface, KindRef, Quantity, SocketRef, SocketType, Value,
@@ -166,6 +166,27 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
         SocketRef::new(objects[2], path_object::LOCATION.index()),
     )
     .expect("its location");
+    // Places Math nodes compute along the chain: a location from that Vector node twice, a
+    // rotation of a Math node's own numbers.
+    let sum = doc.add_node(vector_math::KIND).expect("a vector math node");
+    for input in [vector_math::A, vector_math::B] {
+        doc.link(
+            SocketRef::new(location, 0),
+            SocketRef::new(sum, input.index()),
+        )
+        .expect("an operand");
+    }
+    doc.link(
+        SocketRef::new(sum, vector_math::VECTOR.index()),
+        SocketRef::new(objects[1], path_object::LOCATION.index()),
+    )
+    .expect("its location");
+    let turn = doc.add_node(math::KIND).expect("a math node");
+    doc.link(
+        SocketRef::new(turn, math::VALUE.index()),
+        SocketRef::new(objects[3], path_object::ROTATION.index()),
+    )
+    .expect("its rotation");
     let graph = doc.graph();
     let deepest = objects[5];
     let first = (

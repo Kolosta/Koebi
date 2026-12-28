@@ -499,8 +499,11 @@ mod tests {
                         | SocketType::Color
                         | SocketType::Transform
                 );
+                // What a kind computes from its inputs alone, the reader computes too.
+                let computed = crate::kinds::computes(kind)
+                    && crate::kinds::computed(kind, output.index, |_| None).is_some();
                 assert!(
-                    !placeable || known.contains(&(kind.id, output.index)),
+                    !placeable || computed || known.contains(&(kind.id, output.index)),
                     "{}'s output {} ({:?}) is not read by the static reader",
                     kind.id,
                     output.name,

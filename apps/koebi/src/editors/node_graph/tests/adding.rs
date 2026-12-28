@@ -17,6 +17,7 @@ use koebi_geom::Point;
 use super::routed::MOTION;
 use super::{Harness, document};
 use crate::editors::golden::assert_golden;
+use crate::editors::node_graph::adding::SECTIONS;
 
 /// The Node Graph menu's *Add*.
 const GRAPH_ADD: usize = 1;
@@ -395,7 +396,7 @@ fn the_add_menu_cuts_no_label_in_any_language() {
     for language in koebi_i18n::languages() {
         koebi_i18n::with_language(language, || {
             let code = language.code();
-            for section in 0..8 {
+            for section in 0..SECTIONS {
                 harness.shift_a(at);
                 for _ in 0..section {
                     harness.press(Key::Down);

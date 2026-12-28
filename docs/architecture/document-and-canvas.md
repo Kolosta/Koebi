@@ -23,6 +23,10 @@ The decisions are ADRs 0028 to 0038. The features still to come are issues, orde
 - **The document is a typed node graph** (ADR 0028). Objects, pages, paints, modifiers and
   their composition are nodes. Any output can feed any compatible input; invalid links are kept
   and shown. Layers and Collections are views of it.
+- **Values computed from values**: a Math or Vector Math node computes its outputs from its
+  inputs by one function (`kinds::computed` in koebi-doc), which evaluation and the editors'
+  graph reader both call: a field, a mark's width or a placement shows what the canvas draws.
+  A result that is not finite gives 0.
 - **Swatches** are the document's named colors, outside the graph and kept in order. A color
   input follows one through a Swatch node linked into it, which keeps the swatch's color in
   its settings: the graph alone decides what every input shows, and recoloring a swatch

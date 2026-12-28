@@ -268,6 +268,8 @@ pub enum Family {
     Composition,
     /// Constant values.
     Value,
+    /// What computes values from values: math.
+    Math,
     /// Preview.
     Inspection,
     /// Node groups and their sockets.

@@ -175,6 +175,10 @@ pub enum EnumKind {
     AlongDistribution,
     /// [`AlongSide`].
     AlongSide,
+    /// [`MathOp`].
+    MathOp,
+    /// [`VectorMathOp`].
+    VectorMathOp,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -650,8 +654,10 @@ enum_socket!(BooleanOp, BooleanOp);
 
 mod along;
 mod arrays;
+mod math;
 pub use along::{AlongDistribution, AlongSide};
 pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
+pub use math::{MathOp, VectorMathOp};
 
 #[cfg(test)]
 mod tests {

@@ -379,8 +379,9 @@ pub(super) fn width(
         }
         Field::Choice(kind) => {
             let (context, listed) = choices::of(kind);
-            let widest = listed
-                .iter()
+            // Headings show in the open menu alone.
+            let widest = (listed.iter())
+                .filter(|&&(index, _)| index != choices::HEADING)
                 .map(|&(_, name)| Dropdown::measure(ui, trc(context, name)).x)
                 .fold(style.field_min_width, f32::max);
             return Width::Beside {

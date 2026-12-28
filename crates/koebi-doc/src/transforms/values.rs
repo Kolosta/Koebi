@@ -1,7 +1,10 @@
 //! The values the graph alone decides, read as evaluation reads them: through valid links and
-//! their conversions, pass-through outputs, muted nodes, Transform and Swatch nodes, objects'
-//! world transforms, and uses of node groups, read through their groups as evaluation reads
-//! them in a scope of their own (ADR 0036).
+//! their conversions, pass-through outputs, muted nodes, Transform and Swatch nodes, what Math
+//! and Vector Math nodes compute ([`crate::kinds::computed`]), objects' world transforms, and
+//! uses of node groups, read through their groups as evaluation reads them in a scope of their
+//! own (ADR 0036). A read works out each output once ([`Memo`]), and gives up past a budget.
+
+use core::cell::RefCell;
 
 use koebi_geom::{Affine, Transform, Vector};
 
@@ -11,10 +14,83 @@ use crate::eval::scopes::MAX_NESTING;
 use crate::graph::{Graph, GroupId, KindRef, LinkStatus, NodeGroup, NodeId, Settings, SocketRef};
 use crate::kinds::{swatch, transform};
 
+/// How many outputs a read keeps ([`Memo`]).
+const KEPT: usize = 32;
+
+/// How many outputs a read may work out before it gives up and gives nothing: a graph built so
+/// that the memo keeps too little cannot hold an editor for long.
+const BUDGET: u32 = 1 << 16;
+
+/// What one read keeps of the outputs it worked out, so that an output several inputs read
+/// downstream is worked out once: without it, nodes each reading the one before twice (A and B
+/// both linked from it) would double the work at each node. The latest outputs, in a ring on
+/// the stack: a read allocates nothing.
+struct Memo {
+    /// The outputs kept: the scope they were read in, the output, and what it gave.
+    kept: [Option<(u32, SocketRef, Option<Value>)>; KEPT],
+    /// Where the next one goes.
+    next: usize,
+    /// How many scopes the read opened, the document graph's included: the next one's id.
+    scopes: u32,
+    /// How many outputs it worked out.
+    spent: u32,
+}
+
+impl Memo {
+    /// A read's, before it starts.
+    const fn new() -> Self {
+        Self {
+            kept: [const { None }; KEPT],
+            next: 0,
+            scopes: 1,
+            spent: 0,
+        }
+    }
+
+    /// Where what `output` gave in scope `scope` is kept, if it is.
+    fn find(&self, scope: u32, output: SocketRef) -> Option<usize> {
+        self.kept.iter().position(|kept| {
+            kept.as_ref()
+                .is_some_and(|(kept, at, _)| *kept == scope && *at == output)
+        })
+    }
+
+    /// What the output kept at `at` gave.
+    fn gave(&self, at: usize) -> Option<Value> {
+        self.kept[at]
+            .as_ref()
+            .and_then(|(_, _, value)| value.clone())
+    }
+
+    /// Keeps what `output` gave in scope `scope`, when it copies without allocating.
+    fn keep(&mut self, scope: u32, output: SocketRef, value: Option<&Value>) {
+        let copies = value.is_none_or(|value| {
+            matches!(
+                value,
+                Value::Bool(_)
+                    | Value::Int(_)
+                    | Value::Float(_)
+                    | Value::Vector(_)
+                    | Value::Color(_)
+                    | Value::Transform(_)
+                    | Value::Enum(..)
+            )
+        });
+        if copies {
+            self.kept[self.next] = Some((scope, output, value.cloned()));
+            self.next = (self.next + 1) % KEPT;
+        }
+    }
+}
+
 /// Where a value is read: a graph, and inside a node group the use reading it, in the scope
 /// outside, whose inputs the group's Group Input gives.
 #[derive(Clone, Copy)]
 struct Scope<'a> {
+    /// The read's memo, shared by its scopes.
+    memo: &'a RefCell<Memo>,
+    /// The scope's id in its read.
+    id: u32,
     /// The graph.
     graph: &'a Graph,
     /// The scope outside, the use and its group; `None` for the document's graph.
@@ -27,9 +103,11 @@ struct Scope<'a> {
 }
 
 impl<'a> Scope<'a> {
-    /// The document's graph.
-    const fn top(graph: &'a Graph) -> Self {
+    /// The document's graph, in a read keeping what it works out in `memo`.
+    const fn top(graph: &'a Graph, memo: &'a RefCell<Memo>) -> Self {
         Self {
+            memo,
+            id: 0,
             graph,
             outer: None,
             definer: None,
@@ -76,13 +154,15 @@ pub(super) fn valid_source(
 /// node group gives what its group gives. What a property editor shows of an input a link
 /// drives.
 pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
-    input_in(&Scope::top(graph), input)
+    let memo = RefCell::new(Memo::new());
+    input_in(&Scope::top(graph, &memo), input)
 }
 
 /// The space a Parent input reading `from` gives ([`super::parent_source`]): the transform it
 /// reads, or the identity when it reads none, as evaluation takes it.
 pub(super) fn space_from(graph: &Graph, from: SocketRef) -> Affine {
-    match output_in(&Scope::top(graph), from) {
+    let memo = RefCell::new(Memo::new());
+    match output_in(&Scope::top(graph, &memo), from) {
         Some(Value::Transform(space)) => space,
         _ => Affine::IDENTITY,
     }
@@ -102,8 +182,28 @@ fn input_in(scope: &Scope<'_>, input: SocketRef) -> Option<Value> {
 /// The value output `output` gives in `scope`, for the outputs the graph alone decides: a
 /// pass-through output's input, a muted node's input of the output's type, a Transform node's
 /// transform, a Swatch node's color, an object's world transform, what a use's group gives.
-/// `None` for any other.
+/// `None` for any other, and once the read spent its budget. Worked out once in a read.
 fn output_in(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
+    {
+        let mut memo = scope.memo.borrow_mut();
+        if let Some(at) = memo.find(scope.id, output) {
+            return memo.gave(at);
+        }
+        if memo.spent >= BUDGET {
+            return None;
+        }
+        memo.spent += 1;
+    }
+    let value = work_out(scope, output);
+    scope
+        .memo
+        .borrow_mut()
+        .keep(scope.id, output, value.as_ref());
+    value
+}
+
+/// What output `output` gives in `scope` ([`output_in`]), worked out.
+fn work_out(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
     let node = scope.graph.node(output.node)?;
     if let KindRef::Static(kind) = node.kind()
         && output.index >= kind.outputs.len()
@@ -126,6 +226,10 @@ fn output_in(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
         }
         KindRef::GroupOutput(_) | KindRef::Opaque(_) => return None,
     };
+    if crate::kinds::computes(kind) {
+        let read = |index: usize| input_in(scope, SocketRef::new(output.node, index));
+        return crate::kinds::computed(kind, output.index, read);
+    }
     if kind.id == transform::KIND.id {
         let read = |index: usize| input_in(scope, SocketRef::new(output.node, index));
         let vector = |index: usize, default: Vector| match read(index) {
@@ -169,7 +273,14 @@ fn used(scope: &Scope<'_>, output: SocketRef, id: GroupId) -> Option<Value> {
         return None;
     }
     let end = (group.graph.nodes()).find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))?;
+    let id = {
+        let mut memo = scope.memo.borrow_mut();
+        memo.scopes += 1;
+        memo.scopes - 1
+    };
     let inner = Scope {
+        memo: scope.memo,
+        id,
         graph: &group.graph,
         outer: Some((scope, output.node, group)),
         definer: Some(definer),
@@ -182,7 +293,9 @@ fn used(scope: &Scope<'_>, output: SocketRef, id: GroupId) -> Option<Value> {
 mod tests {
     use std::sync::Arc;
 
-    use super::input_value;
+    use core::cell::RefCell;
+
+    use super::{BUDGET, Memo, Scope, input_in, input_value};
     use crate::Value;
     use crate::graph::{Graph, GroupId, GroupSocket, Interface, KindRef, NodeId, SocketRef};
     use crate::kinds::float;
@@ -217,6 +330,21 @@ mod tests {
             .set_input(node, float::VALUE.index(), Value::Float(value))
             .unwrap();
         node
+    }
+
+    #[test]
+    fn a_read_past_its_budget_gives_nothing() {
+        let mut graph = Graph::new();
+        let value = number(&mut graph, 3.0);
+        let reader = number(&mut graph, 0.0);
+        let input = SocketRef::new(reader, float::VALUE.index());
+        graph
+            .link(SocketRef::new(value, float::VALUE.index()), input)
+            .unwrap();
+        assert_eq!(input_value(&graph, input), Some(Value::Float(3.0)));
+        let spent = RefCell::new(Memo::new());
+        spent.borrow_mut().spent = BUDGET;
+        assert_eq!(input_in(&Scope::top(&graph, &spent), input), None);
     }
 
     #[test]

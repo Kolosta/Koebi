@@ -1,5 +1,5 @@
 //! The first node kinds (ADR 0028): document, page, objects, geometry, paint, composition,
-//! values and inspection. Each module holds a kind's marker type, its typed socket handles and
+//! values, math and inspection. Each module holds a kind's marker type, its typed socket handles and
 //! its definition, checked at compile time.
 //!
 //! Lengths are in document units (millimetres); angles in radians; shares from 0 to 1.
@@ -12,8 +12,8 @@
 use crate::kind::{Family, In, Initial, Kind, NodeKind, Out};
 use crate::value::{
     Anything, BlendMode, Coverage, EnumKind, Geometry, InstancedLayout, Layer, Paint,
-    PatternAnchor, PatternClip, Quantity, ScatterMode, StrokeAlign, StrokeCap, StrokeJoin,
-    StrokeUnits,
+    PatternAnchor, PatternClip, Quantity, ScatterMode, SocketValue, StrokeAlign, StrokeCap,
+    StrokeJoin, StrokeUnits, Value,
 };
 use koebi_core::LinearRgba;
 use koebi_geom::{Affine, BooleanOp, FillRule, Vector};
@@ -48,6 +48,8 @@ pub const ALL: &[&NodeKind] = &[
     float::KIND,
     vector::KIND,
     transform::KIND,
+    math::KIND,
+    vector_math::KIND,
     preview::KIND,
 ];
 
@@ -530,6 +532,32 @@ pub mod offset {
 
 pub mod along_path;
 pub mod array;
+pub mod math;
+pub mod vector_math;
+
+/// Whether nodes of `kind` compute their outputs from their inputs alone, which the graph then
+/// decides: the Math and Vector Math nodes ([`computed`]).
+pub(crate) fn computes(kind: &NodeKind) -> bool {
+    kind.id == math::KIND.id || kind.id == vector_math::KIND.id
+}
+
+/// What output `output` of a node of `kind` gives when the kind computes it from its inputs
+/// alone ([`computes`]), `read` giving the value each input takes, asked only for those it
+/// uses: one function for evaluation and for what an editor shows of an input the node drives,
+/// so that they agree. `None` for another kind, or an output it does not have.
+pub(crate) fn computed(
+    kind: &NodeKind,
+    output: usize,
+    read: impl FnMut(usize) -> Option<Value>,
+) -> Option<Value> {
+    if kind.id == math::KIND.id {
+        math::computed(output, read)
+    } else if kind.id == vector_math::KIND.id {
+        vector_math::computed(output, read)
+    } else {
+        None
+    }
+}
 
 /// A solid fill.
 pub mod fill {
