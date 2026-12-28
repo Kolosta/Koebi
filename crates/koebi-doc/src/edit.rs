@@ -94,13 +94,13 @@ pub enum Edit {
         /// Whether it is muted.
         muted: bool,
     },
-    /// Shows a node's unused sockets in the Node Graph editor or hides them
-    /// ([`crate::Node::is_showing_unused`]).
-    ShowUnused {
+    /// Hides a node's unused sockets in the Node Graph editor or shows them
+    /// ([`crate::Node::is_hiding_unused`]).
+    HideUnused {
         /// The node.
         node: NodeId,
-        /// Whether they show.
-        is_shown: bool,
+        /// Whether they are hidden.
+        is_hidden: bool,
     },
     /// Shows a node's live preview in the Node Graph editor or hides it
     /// ([`crate::Node::is_showing_preview`]).
@@ -160,7 +160,7 @@ pub enum Edit {
     SetInterface(Box<InterfaceChange>),
     /// Applies a node or link edit inside a node group's graph: one that adds, removes or
     /// restores a node, links or unlinks, sets an input or settings, renames, moves, mutes,
-    /// shows unused sockets or a live preview, or another `InGroup` for a group that graph
+    /// hides unused sockets, shows a live preview, or another `InGroup` for a group that graph
     /// defines.
     InGroup {
         /// The group.
@@ -186,8 +186,9 @@ impl Edit {
 
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
-    /// [`Edit::stroke_mark_count`]), places in the Node Graph and the unused sockets and live
-    /// previews it shows, mutes, the setup, the swatches, the selection and the mode leave it.
+    /// [`Edit::stroke_mark_count`]), places in the Node Graph, the unused sockets it hides and
+    /// the live previews it shows, mutes, the setup, the swatches, the selection and the mode
+    /// leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)
@@ -203,7 +204,7 @@ impl Edit {
             | Self::SetSettings { .. }
             | Self::Move { .. }
             | Self::Mute { .. }
-            | Self::ShowUnused { .. }
+            | Self::HideUnused { .. }
             | Self::ShowPreview { .. }
             | Self::SetSetup(_)
             | Self::AddSwatch { .. }
@@ -506,12 +507,12 @@ fn apply_to_graph(graph: &mut Graph, edit: Edit) -> Result<Edit, EditError> {
                 .ok_or(EditError::NotMutable(node))?;
             Ok(Edit::Mute { node, muted: was })
         }
-        Edit::ShowUnused { node, is_shown } => {
+        Edit::HideUnused { node, is_hidden } => {
             let target = graph.node_mut(node).ok_or(EditError::NoNode(node))?;
-            let was = core::mem::replace(&mut target.is_showing_unused, is_shown);
-            Ok(Edit::ShowUnused {
+            let was = core::mem::replace(&mut target.is_hiding_unused, is_hidden);
+            Ok(Edit::HideUnused {
                 node,
-                is_shown: was,
+                is_hidden: was,
             })
         }
         Edit::ShowPreview { node, is_shown } => {

@@ -26,8 +26,8 @@ const NODE_DESELECT_ALL: usize = 2;
 const NODE_HIDDEN_SOCKETS: usize = 6;
 /// The Node Graph menu's *Frame All*.
 const GRAPH_FRAME_ALL: usize = 6;
-/// Its switch showing every node's unused sockets.
-const GRAPH_SHOW_ALL: usize = 7;
+/// Its switch hiding every node's unused sockets.
+const GRAPH_HIDE_ALL: usize = 7;
 /// The Link menu's *Remove Link*.
 pub(super) const LINK_REMOVE: usize = 1;
 
@@ -84,14 +84,13 @@ impl Harness {
 fn the_node_menu_runs_its_operations_on_the_selected_nodes() {
     let (document, rectangle, number, _) = document();
     let mut harness = Harness::wiring(document);
-    harness.view.is_showing_unused = false;
     harness.click_on(harness.header(rectangle));
     let steps = harness.steps().len();
     harness.right_click(harness.nowhere(3));
     assert!(harness.view.context.is_open());
     assert_eq!(harness.choose(NODE_HIDDEN_SOCKETS), [Outcome::Done(None)]);
     let graph = harness.session.document().graph();
-    assert!(graph.node(rectangle).expect("a node").is_showing_unused);
+    assert!(graph.node(rectangle).expect("a node").is_hiding_unused);
     assert_eq!(harness.steps().len(), steps + 1);
     // Every node, then none: the Node Graph menu once none is selected.
     harness.right_click(harness.nowhere(3));
@@ -103,20 +102,20 @@ fn the_node_menu_runs_its_operations_on_the_selected_nodes() {
     assert_eq!(harness.choose(NODE_DESELECT_ALL), [Outcome::Done(None)]);
     assert_eq!(harness.selection().nodes(), []);
     harness.right_click(harness.nowhere(3));
-    assert_eq!(harness.choose(GRAPH_SHOW_ALL), []);
+    assert_eq!(harness.choose(GRAPH_HIDE_ALL), []);
 }
 
 #[test]
-fn the_graph_menu_shows_every_node_s_sockets_and_frames_them_without_editing_the_document() {
+fn the_graph_menu_hides_every_node_s_sockets_and_frames_them_without_editing_the_document() {
     let (document, ..) = document();
     let mut harness = Harness::wiring(document);
     let (steps, revision) = (harness.steps(), harness.session.document().revision());
     harness.right_click(harness.nowhere(0));
-    assert_eq!(harness.choose(GRAPH_SHOW_ALL), []);
-    assert!(!harness.view.is_showing_unused);
+    assert_eq!(harness.choose(GRAPH_HIDE_ALL), []);
+    assert!(harness.view.is_hiding_unused);
     harness.right_click(harness.nowhere(0));
-    assert_eq!(harness.choose(GRAPH_SHOW_ALL), []);
-    assert!(harness.view.is_showing_unused);
+    assert_eq!(harness.choose(GRAPH_HIDE_ALL), []);
+    assert!(!harness.view.is_hiding_unused);
     // Far away, then every node framed again, eased.
     let framed = framing(harness.graph_rect(), &harness.view.shapes).expect("nodes");
     harness.view.camera.center.x += 5_000.0;
@@ -170,8 +169,8 @@ fn a_click_on_an_item_over_a_node_chooses_it_and_leaves_the_node_alone() {
     assert_eq!(harness.run_chosen(), [Outcome::Done(None)]);
     assert_eq!(harness.selection().nodes(), [rectangle]);
     let graph = harness.session.document().graph();
-    assert!(graph.node(rectangle).expect("a node").is_showing_unused);
-    assert!(!graph.node(number).expect("a node").is_showing_unused);
+    assert!(graph.node(rectangle).expect("a node").is_hiding_unused);
+    assert!(!graph.node(number).expect("a node").is_hiding_unused);
 }
 
 #[test]
@@ -212,8 +211,8 @@ fn a_link_under_a_node_opens_the_node_graph_menu() {
     let middle = harness.on_link(link);
     assert_eq!(harness.node_under(middle), Some(other));
     harness.right_click(middle);
-    assert_eq!(harness.choose(GRAPH_SHOW_ALL), []);
-    assert!(!harness.view.is_showing_unused);
+    assert_eq!(harness.choose(GRAPH_HIDE_ALL), []);
+    assert!(harness.view.is_hiding_unused);
     assert!(harness.session.document().graph().link_of(link).is_some());
 }
 
@@ -268,7 +267,7 @@ fn ctrl_opens_no_menu_and_escape_closes_it_choosing_nothing() {
     assert!(!harness.view.context.is_open());
     assert_eq!(harness.chosen, None);
     assert_eq!(harness.steps(), steps);
-    assert!(harness.view.is_showing_unused);
+    assert!(!harness.view.is_hiding_unused);
 }
 
 #[test]

@@ -6,9 +6,9 @@
 //!   socket ([`rows`]), each socket in its type's color; an input no link enters shows its value
 //!   in a field ([`fields`]) that edits it, as the Properties editor's do. Far out, labels and
 //!   fields too small to read are left out; farther, each node is a block of its header's tint.
-//! - **Unused sockets**, those no link uses and no field shows, are left out unless the node
-//!   shows them, as Ctrl+H sets for the selected nodes in the document (ADR 0035), or the bar's
-//!   switch, or its action, shows every node's: each editor keeps its own switch.
+//! - **Unused sockets**, those no link uses and no field shows, show like the others unless
+//!   the node hides them, as Ctrl+H sets for the selected nodes in the document (ADR 0040), or
+//!   the bar's switch, or its action, hides every node's: each editor keeps its own switch.
 //! - **Previews** ([`preview`], ADR 0037): a Preview node shows what enters it, a picture or a
 //!   value; a node showing its live preview, as Shift+H sets for the selected nodes in the
 //!   document, shows what its first output of a picture gives. Both read it in the scope of the
@@ -17,7 +17,7 @@
 //!   the error color, with a tooltip saying why when the pointer rests on it beside the nodes.
 //! - **Layout** ([`layout`]): a node no one placed lies left of what it feeds, in columns by
 //!   its depth from what nothing reads. The nodes are measured again only when the document,
-//!   its structure, the nodes' names, its unit, the unused sockets shown (by the switch or a
+//!   its structure, the nodes' names, its unit, the unused sockets hidden (by the switch or a
 //!   node), the language, the fonts or the style change, and laid out again when their places
 //!   change too.
 //! - **Selecting and moving** ([`select`], [`moving`]): clicks, Shift+clicks and boxes select
@@ -44,7 +44,7 @@
 //!   editor frames every node when it first shows a document.
 //!
 //! Showing the graph edits the document only as the user moves its nodes, links them, cuts
-//! their links, deletes or mutes them, shows their unused sockets or their previews or arranges
+//! their links, deletes or mutes them, hides their unused sockets, shows their previews or arranges
 //! them (X, M, Ctrl+H, Shift+H and *Arrange*, operations: [`crate::operations::node_graph`]) or
 //! edits their fields:
 //! each editor keeps its camera and its layout. A muted node shows its header untinted, its
@@ -98,7 +98,7 @@ pub(crate) const NODE_GRAPH: Context = Context::new("node-graph");
 const NODES: u64 = 1;
 /// Under an editor's id: its links', for their tooltips.
 const LINKS: u64 = 2;
-/// Under an editor's id: its bar's switch showing the unused sockets.
+/// Under an editor's id: its bar's switch hiding the unused sockets.
 const UNUSED_BUTTON: u64 = 3;
 /// Under an editor's id: its context menu.
 const CONTEXT: u64 = 4;
@@ -134,8 +134,8 @@ pub(crate) struct View {
     /// The document it shows: another one is framed anew.
     generation: u64,
     shapes: Shapes,
-    /// Whether it shows the sockets no link uses and no field shows.
-    is_showing_unused: bool,
+    /// Whether it hides every node's sockets no link uses and no field shows, for a look.
+    is_hiding_unused: bool,
     /// What its nodes' fields keep between frames.
     fields: fields::States,
     /// What selecting and moving nodes keep between frames.
@@ -180,7 +180,7 @@ impl Default for View {
             is_framed: false,
             generation: 0,
             shapes: Shapes::default(),
-            is_showing_unused: false,
+            is_hiding_unused: false,
             fields: fields::States::default(),
             selecting: select::Selecting::default(),
             cutting: cutting::Cutting::default(),
@@ -245,7 +245,7 @@ pub(crate) fn show(
     view.shapes.update(
         ui,
         (document, view.graph(document), generation),
-        view.is_showing_unused,
+        view.is_hiding_unused,
         &style,
     );
     frame_once(view, rect);
@@ -289,13 +289,13 @@ pub(crate) fn show(
         // Moved, shown or hidden this frame: the nodes laid out or measured again before they
         // are drawn.
         if is_free && ui.triggered(&TOGGLE_UNUSED) {
-            view.is_showing_unused = !view.is_showing_unused;
+            view.is_hiding_unused = !view.is_hiding_unused;
         }
         let document = session.document();
         view.shapes.update(
             ui,
             (document, view.graph(document), generation),
-            view.is_showing_unused,
+            view.is_hiding_unused,
             &style,
         );
         // A group entered this frame shows framed in it.
@@ -332,7 +332,7 @@ pub(crate) fn show(
 }
 
 /// The Node Graph's bar: at its left inside a node group, the breadcrumb of the uses entered;
-/// at its right, the switch showing the unused sockets.
+/// at its right, the switch hiding the unused sockets.
 pub(crate) fn top_bar(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -344,14 +344,14 @@ pub(crate) fn top_bar(
     let rect = bar.right(bar.rect().height());
     levels::breadcrumb(ui, id, view, bar, (session, owner(editor)));
     let id = id.with(UNUSED_BUTTON);
-    let was_showing = view.is_showing_unused;
+    let was_hiding = view.is_hiding_unused;
     Button::new(id)
         .icon(koebi_icons::view::UNUSED_SOCKETS)
-        .toggle(&mut view.is_showing_unused)
+        .toggle(&mut view.is_hiding_unused)
         .show(ui, rect);
-    ui.tooltip(id, tr(context::SHOW_ALL), rect);
+    ui.tooltip(id, tr(context::HIDE_ALL), rect);
     // The graph, drawn before the bar, shows the change on the next frame.
-    if view.is_showing_unused != was_showing {
+    if view.is_hiding_unused != was_hiding {
         ui.request_redraw_after(core::time::Duration::ZERO);
     }
 }

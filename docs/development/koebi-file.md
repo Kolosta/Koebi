@@ -89,7 +89,7 @@ know leaves the field at its default, with a report.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `format` | uint | the format of the graph's records: 9 (8 had no live previews shown by node, 7 had no unused sockets shown by node, 6 laid every node unplaced at the origin, 5 had no path object `Arranged` and `Drawing`, 4 no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
+| `format` | uint | the format of the graph's records: 10 (9 hid every node's unused sockets unless it showed them, 8 had no live previews shown by node, 7 had no unused sockets shown by node, 6 laid every node unplaced at the origin, 5 had no path object `Arranged` and `Drawing`, 4 no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 
@@ -106,7 +106,8 @@ know leaves the field at its default, with a report.
 | `settings` | record | the kind's structured settings, when it has any: a path (`path`), a stroke's `dashes`, `repeats` and `marks`, an instanced fill's `elements` and `lines`, a Merge's `entries` (`link`, `blend`, `opacity`, `visible`), an object's `parent-inverse` and, when set, its locks (`lock-location`, `lock-rotation`, `lock-scale`), a Swatch node's `swatch` (absent for none) and `color`, the color it gives |
 | `group` | uint | for `koebi.group`: the node group it uses |
 | `muted` | bool | written only when set: the node is muted, its outputs giving its input of their type or nothing (ADR 0034) |
-| `unused-shown` | bool | written only when set: the Node Graph shows the node's unused sockets, which it hides otherwise (ADR 0035); kept for a kind the reader does not know |
+| `unused-hidden` | bool | written only when set: the Node Graph hides the node's unused sockets, which it shows otherwise (ADR 0040); kept for a kind the reader does not know |
+| `unused-shown` | bool | formats 8 and 9 only, written only when set: the Node Graph showed the node's unused sockets, which it hid otherwise (ADR 0035) |
 | `preview-shown` | bool | written only when set: the Node Graph shows a live preview above the node's rows (ADR 0037); kept for a kind the reader does not know |
 
 **A link:** `id`, `from` (node) and `output` (socket name), `to` (node) and `input` (socket name),
@@ -165,7 +166,8 @@ it reports as an `Issue` while the document still opens:
   nodes or sockets are gone, collection members that are not nodes, damaged optional sections.
 - **Unknown node kinds** become opaque nodes. They keep their sockets, links and every field,
   evaluate to nothing, and are written back unchanged but for what every node has and the Node
-  Graph edits: their place, the unused sockets and the live preview they show.
+  Graph edits: their place, whether they hide their unused sockets, and the live preview they
+  show.
 - **Older graph formats** are migrated record by record, by kind, as they are read
   (`content::MIGRATIONS`; none yet). An input a record lacks takes its initial value: format 1's
   pages, without `Position` and `Clip`, lie at the origin and do not clip, as they did. A setting
@@ -175,7 +177,9 @@ it reports as an `Issue` while the document still opens:
   muted (format 5). A kind that cannot be muted ignores `muted`, reported as a skipped field.
   Every node of formats 1 to 6 lay at the origin, where no one placed it: a node there reads
   as unplaced (format 7). Nodes of formats 1 to 7 hide their unused sockets (format 8), and
-  nodes of formats 1 to 8 show no live preview (format 9).
+  nodes of formats 1 to 8 show no live preview (format 9). Nodes of formats 1 to 9 hide their
+  unused sockets unless they have `unused-shown` (format 10, where a node shows them unless it
+  has `unused-hidden`).
 
 A document just opened has nothing to undo and is unchanged.
 

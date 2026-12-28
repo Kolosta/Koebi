@@ -69,7 +69,7 @@ pub use modifiers::{
     move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
 pub use nodes::{
-    Reach, Removal, mute_nodes, place_nodes, remove_nodes, show_previews, show_unused,
+    Reach, Removal, hide_unused, mute_nodes, place_nodes, remove_nodes, show_previews,
 };
 pub use pickable::{contents, may_feed, operands, sources};
 pub use places::{

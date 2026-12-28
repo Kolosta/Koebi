@@ -8,7 +8,7 @@
 //!   *Delete*, *Arrange* (the selected nodes) and *Frame All*.
 //! - **No node selected:** the *Node Graph* menu: *Add* ▸, the Add menu's sections
 //!   ([`super::adding`]), *Select All*, *Arrange* (every node), *Frame All*, and the bar's
-//!   switch, *Show All Unused Sockets*, checked while it shows them.
+//!   switch, *Hide All Unused Sockets*, checked while it hides them.
 //!
 //! The menu opens through its action ([`CONTEXT_MENU`]), so that the keymap tells it from Cut
 //! Links, Ctrl and the right button dragged ([`super::cutting`]), whatever they are bound to.
@@ -30,13 +30,13 @@ use super::select::to_graph;
 use super::style::Style;
 use super::{FRAME_ALL, NODE_GRAPH, View, framing, links};
 use crate::operations::node_graph::{
-    ARRANGE, DELETE, DELETE_WITH_INPUTS, DESELECT_ALL, GROUP, MUTE, SELECT_ALL, SELECT_INVERT,
-    SHOW_PREVIEWS, SHOW_UNUSED, UNGROUP,
+    ARRANGE, DELETE, DELETE_WITH_INPUTS, DESELECT_ALL, GROUP, HIDE_UNUSED, MUTE, SELECT_ALL,
+    SELECT_INVERT, SHOW_PREVIEWS, UNGROUP,
 };
 use crate::operations::polls;
 
-/// The switch showing every node's unused sockets, as its menu entry and its tooltip say.
-pub(super) const SHOW_ALL: &str = n_!("Show All Unused Sockets");
+/// The switch hiding every node's unused sockets, as its menu entry and its tooltip say.
+pub(super) const HIDE_ALL: &str = n_!("Hide All Unused Sockets");
 
 /// Opens the context menu where the pointer is.
 pub(crate) static CONTEXT_MENU: ActionDef = ActionDef {
@@ -65,8 +65,8 @@ enum Entry {
     RemoveLink,
     /// Frames every node, eased.
     FrameAll,
-    /// The bar's switch showing every node's unused sockets.
-    ShowAll,
+    /// The bar's switch hiding every node's unused sockets.
+    HideAll,
     /// The Add menu's sections.
     Add,
 }
@@ -79,7 +79,7 @@ static NODE: [Entry; 17] = [
     Entry::Operation(&SELECT_INVERT),
     Entry::Separator,
     Entry::Operation(&MUTE),
-    Entry::Operation(&SHOW_UNUSED),
+    Entry::Operation(&HIDE_UNUSED),
     Entry::Operation(&SHOW_PREVIEWS),
     Entry::Separator,
     Entry::Operation(&GROUP),
@@ -101,7 +101,7 @@ static GRAPH: [Entry; 8] = [
     Entry::Separator,
     Entry::Operation(&ARRANGE),
     Entry::FrameAll,
-    Entry::ShowAll,
+    Entry::HideAll,
 ];
 
 /// The Link menu: on a link.
@@ -219,7 +219,7 @@ pub(super) fn show(
     let is_linked = link.is_some_and(|link| shown.0.link_of(link).is_some());
     let adds = adding::Adds::of(view, session);
     let is_framed = view.shapes.bounds().is_some();
-    let is_showing_unused = view.is_showing_unused;
+    let is_hiding_unused = view.is_hiding_unused;
     let menu = &mut view.context.menu;
     // The Add menu's sections, for the menu that holds them.
     let mut show_menu = |sections: &[MenuItem<'_>]| {
@@ -235,7 +235,7 @@ pub(super) fn show(
                     MenuItem::action(tr(REMOVE_LINK)).enabled(is_free && is_linked)
                 }
                 Entry::FrameAll => MenuItem::action(tr(FRAME_ALL.label)).enabled(is_framed),
-                Entry::ShowAll => MenuItem::action(tr(SHOW_ALL)).checked(is_showing_unused),
+                Entry::HideAll => MenuItem::action(tr(HIDE_ALL)).checked(is_hiding_unused),
                 Entry::Add => MenuItem::submenu(tr(ADD_ENTRY), sections),
             };
         }
@@ -272,7 +272,7 @@ pub(super) fn show(
                 view.navigation.move_to(view.camera, camera, now);
             }
         }
-        Entry::ShowAll => view.is_showing_unused = !view.is_showing_unused,
+        Entry::HideAll => view.is_hiding_unused = !view.is_hiding_unused,
         Entry::Add => {
             if let Some(chosen) = view.adding.lists.chosen(path, adds) {
                 adding::add(ui, (view, rect, style), (session, owner), chosen);

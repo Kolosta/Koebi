@@ -417,11 +417,26 @@ fn version_11() -> DocumentFile {
     sample
 }
 
+/// `sample`, a sample of a graph format before 10, as it reads: every node hides its unused
+/// sockets in the Node Graph editor, a node then showing them only when it said so (ADR 0040).
+fn hiding_unused(mut sample: DocumentFile) -> DocumentFile {
+    let doc = &mut sample.document;
+    let mut graphs = vec![Vec::new()];
+    graphs.extend(doc.graph().groups().map(|(id, _)| vec![id]));
+    for at in graphs {
+        let graph = doc.graph_at(&at).expect("the graph");
+        let nodes: Vec<NodeId> = graph.nodes().map(koebi_doc::Node::id).collect();
+        ops::hide_unused(doc, &at, &nodes, true).expect("hidden");
+    }
+    doc.reset_history();
+    sample
+}
+
 /// The document of the version 12 sample, of graph format 8, some nodes showing their unused
 /// sockets in the Node Graph editor: version 11's, its document output and its first fill
 /// showing them. In older samples every node hides them.
 fn version_12() -> DocumentFile {
-    let mut sample = version_11();
+    let mut sample = hiding_unused(version_11());
     let doc = &mut sample.document;
     let mut fills: Vec<NodeId> = (doc.graph().nodes())
         .filter(|node| node.kind().id() == fill::KIND.id)
@@ -432,7 +447,10 @@ fn version_12() -> DocumentFile {
         .find(|node| node.kind().id() == document::KIND.id)
         .expect("the document output")
         .id();
-    assert_eq!(ops::show_unused(doc, &[], &[fills[0], output], true), Ok(2));
+    assert_eq!(
+        ops::hide_unused(doc, &[], &[fills[0], output], false),
+        Ok(2)
+    );
     doc.reset_history();
     sample.meta.name = "Version 12".into();
     sample
@@ -458,22 +476,44 @@ fn version_13() -> DocumentFile {
     sample
 }
 
+/// The document of the version 14 sample, of graph format 10, whose nodes show every socket
+/// unless they hide their unused ones: version 13's, each node showing them but its document
+/// output, which hides them.
+fn version_14() -> DocumentFile {
+    let mut sample = version_13();
+    let doc = &mut sample.document;
+    let output = (doc.graph().nodes())
+        .find(|node| node.kind().id() == document::KIND.id)
+        .expect("the document output")
+        .id();
+    let others: Vec<NodeId> = (doc.graph().nodes())
+        .map(koebi_doc::Node::id)
+        .filter(|&node| node != output)
+        .collect();
+    assert!(ops::hide_unused(doc, &[], &others, false).expect("shown") > 0);
+    assert_eq!(ops::hide_unused(doc, &[], &[output], true), Ok(1));
+    doc.reset_history();
+    sample.meta.name = "Version 14".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 13] {
+fn kept() -> [(&'static str, DocumentFile, bool); 14] {
     [
-        ("version-1.koebi", version_1(), false),
-        ("version-2.koebi", version_2(), false),
-        ("version-3.koebi", version_3(), false),
-        ("version-4.koebi", version_4(), false),
-        ("version-5.koebi", version_5(), false),
-        ("version-6.koebi", version_6(), false),
-        ("version-7.koebi", version_7(), false),
-        ("version-8.koebi", version_8(), false),
-        ("version-9.koebi", version_9(), false),
-        ("version-10.koebi", version_10(), false),
-        ("version-11.koebi", version_11(), false),
+        ("version-1.koebi", hiding_unused(version_1()), false),
+        ("version-2.koebi", hiding_unused(version_2()), false),
+        ("version-3.koebi", hiding_unused(version_3()), false),
+        ("version-4.koebi", hiding_unused(version_4()), false),
+        ("version-5.koebi", hiding_unused(version_5()), false),
+        ("version-6.koebi", hiding_unused(version_6()), false),
+        ("version-7.koebi", hiding_unused(version_7()), false),
+        ("version-8.koebi", hiding_unused(version_8()), false),
+        ("version-9.koebi", hiding_unused(version_9()), false),
+        ("version-10.koebi", hiding_unused(version_10()), false),
+        ("version-11.koebi", hiding_unused(version_11()), false),
         ("version-12.koebi", version_12(), false),
-        ("version-13.koebi", version_13(), true),
+        ("version-13.koebi", version_13(), false),
+        ("version-14.koebi", version_14(), true),
     ]
 }
 

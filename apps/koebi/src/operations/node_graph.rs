@@ -529,7 +529,7 @@ mod arranging;
 mod showing;
 
 pub(crate) use arranging::ARRANGE;
-pub(crate) use showing::{SHOW_PREVIEWS, SHOW_UNUSED};
+pub(crate) use showing::{HIDE_UNUSED, SHOW_PREVIEWS};
 
 /// The Node Graph's operations.
 pub(crate) static OPERATIONS: [&dyn Operation; 11] = [
@@ -554,7 +554,7 @@ pub(crate) static OPERATIONS: [&dyn Operation; 11] = [
         reach: Reach::WithInputs,
     },
     &Mute,
-    &showing::ShowUnused,
+    &showing::HideUnused,
     &showing::ShowPreviews,
     &Group,
     &Ungroup,

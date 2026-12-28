@@ -375,12 +375,12 @@ fn the_node_graph_preview_layer_golden() {
 #[test]
 fn the_node_graph_live_preview_golden() {
     // A rectangle's object node showing its live preview: its picture between its outputs and
-    // its inputs, over the checkerboard.
+    // its inputs, over the checkerboard; its last outputs above, its first input below.
     let (mut document, rectangle, ..) = document();
     paint_red(&mut document, rectangle);
     ops::show_previews(&mut document, &[], &[rectangle], true).expect("shown");
     let mut harness = Harness::new(document);
-    harness.up_close(rectangle, Vec2::new(100.0, 60.0));
+    harness.up_close(rectangle, Vec2::new(100.0, 170.0));
     assert_golden(&mut harness, "node_graph_live_preview");
 }
 

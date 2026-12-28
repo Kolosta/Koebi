@@ -579,7 +579,9 @@ fn records_of_older_formats_are_migrated_by_kind() {
     )));
     let (migrated, issues) = read_with(&old, MIGRATIONS).expect("a document");
     assert_eq!(issues, [], "{issues:?}");
-    assert_eq!(migrated.document.content(), rich().content());
+    // Its nodes hid their unused sockets then, none showing them (ADR 0040).
+    let hidden = shown::hiding_unused(&rich());
+    assert_eq!(migrated.document.content(), hidden.content());
 }
 
 #[test]

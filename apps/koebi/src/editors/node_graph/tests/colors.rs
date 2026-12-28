@@ -76,7 +76,6 @@ fn with_colors() -> Colors {
             document.link(from, to).expect("a link");
         }
     });
-    harness.view.is_showing_unused = true;
     harness.frame();
     Colors {
         harness,

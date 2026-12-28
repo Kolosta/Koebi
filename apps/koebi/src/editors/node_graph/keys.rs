@@ -73,30 +73,30 @@ pub(super) struct Basis {
     pub(super) context: u64,
     /// The document shown.
     pub(super) generation: u64,
-    /// Whether the editor's switch shows every node's unused sockets.
-    pub(super) is_showing_unused: bool,
+    /// Whether the editor's switch hides every node's unused sockets.
+    pub(super) is_hiding_unused: bool,
     /// How its lengths read: their unit, in the fields.
     pub(super) lengths: Lengths,
 }
 
 /// What decides the sizes of the nodes of `graph`, besides `basis`: its structure (the links,
 /// which leave fields and unused sockets out and say how a Preview node shows what enters it),
-/// the nodes, their names and whether they show their unused sockets and their live previews,
+/// the nodes, their names, whether they hide their unused sockets and show their live previews,
 /// and the interfaces of node groups (their sockets' names, types and quantities).
 pub(super) fn sizes(graph: &Graph, basis: Basis) -> u64 {
     let Basis {
         context,
         generation,
-        is_showing_unused,
+        is_hiding_unused,
         lengths,
     } = basis;
     let mut hasher = DefaultHasher::new();
-    (context, generation, graph.structure(), is_showing_unused).hash(&mut hasher);
+    (context, generation, graph.structure(), is_hiding_unused).hash(&mut hasher);
     (lengths.per_unit.to_bits(), lengths.decimals).hash(&mut hasher);
     for node in graph.nodes() {
         node.id().0.hash(&mut hasher);
         node.name.hash(&mut hasher);
-        (node.is_showing_unused, node.is_showing_preview).hash(&mut hasher);
+        (node.is_hiding_unused, node.is_showing_preview).hash(&mut hasher);
         if let KindRef::Group { interface, .. }
         | KindRef::GroupInput(interface)
         | KindRef::GroupOutput(interface) = node.kind()
@@ -130,13 +130,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_name_the_unused_sockets_and_a_preview_shown_change_the_sizes_a_place_the_places_only() {
+    fn a_name_the_unused_sockets_hidden_and_a_preview_change_the_sizes_a_place_the_places_only() {
         let (mut document, _) = ops::new_document().expect("a document");
         let number = document.add_node(float::KIND).expect("a node");
-        let shown = |context, generation, is_showing_unused| Basis {
+        let shown = |context, generation, is_hiding_unused| Basis {
             context,
             generation,
-            is_showing_unused,
+            is_hiding_unused,
             lengths: Lengths::system(UnitSystem::Metric),
         };
         let keys = |document: &koebi_doc::Document| {
@@ -158,7 +158,7 @@ mod tests {
         .expect("placed");
         assert_eq!(keys(&document).0, renamed);
         assert_ne!(keys(&document).1, placed);
-        // Another document, another context, the unused sockets shown, another unit: other sizes.
+        // Another document, another context, the unused sockets hidden, another unit: other sizes.
         assert_ne!(sizes(document.graph(), shown(1, 2, false)), renamed);
         assert_ne!(sizes(document.graph(), shown(2, 1, false)), renamed);
         assert_ne!(sizes(document.graph(), shown(1, 1, true)), renamed);
@@ -167,9 +167,9 @@ mod tests {
             ..shown(1, 1, false)
         };
         assert_ne!(sizes(document.graph(), inches), renamed);
-        // A node showing its unused sockets: other sizes, the places as they were.
+        // A node hiding its unused sockets: other sizes, the places as they were.
         let moved = keys(&document).1;
-        ops::show_unused(&mut document, &[], &[number], true).expect("shown");
+        ops::hide_unused(&mut document, &[], &[number], true).expect("hidden");
         let unused = keys(&document).0;
         assert_ne!(unused, renamed);
         assert_eq!(keys(&document).1, moved);

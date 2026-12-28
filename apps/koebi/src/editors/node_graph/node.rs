@@ -10,8 +10,8 @@
 //! node showing its live preview.
 //!
 //! [`Shapes`] measures the nodes from their labels and fields only when what decides their sizes
-//! changes (the document, its structure, the nodes' names, the unused sockets and the previews
-//! shown or not by the editor's switch or by each node, the document's unit, the language, the
+//! changes (the document, its structure, the nodes' names, the unused sockets hidden and the
+//! previews shown by the editor's switch or by each node, the document's unit, the language, the
 //! fonts and the metrics), and lays them out
 //! ([`super::layout`]) and the links between them when their places change too. Every frame
 //! compares the document's revision and the context; steady frames read the shapes as they are.
@@ -57,13 +57,13 @@ pub(super) struct Wire {
 }
 
 /// What the shapes were last made from, compared every frame: the document shown, its
-/// revision (which a node showing its unused sockets or not advances), whether the editor's
-/// switch shows every node's, and a fingerprint of the language, the fonts and the metrics.
+/// revision (which a node hiding its unused sockets or not advances), whether the editor's
+/// switch hides every node's, and a fingerprint of the language, the fonts and the metrics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seen {
     generation: u64,
     revision: u64,
-    is_showing_unused: bool,
+    is_hiding_unused: bool,
     context: u64,
 }
 
@@ -72,8 +72,8 @@ struct Seen {
 pub(super) struct Shapes {
     seen: Option<Seen>,
     /// What the nodes were measured from: the context, the document, its structure and unit,
-    /// the nodes' names and the unused sockets they show, the interfaces of node groups and
-    /// whether the editor's switch shows every node's.
+    /// the nodes' names and the unused sockets they hide, the interfaces of node groups and
+    /// whether the editor's switch hides every node's.
     measured: Option<u64>,
     /// What they were laid out from, besides: the nodes' places.
     placed: Option<u64>,
@@ -97,21 +97,21 @@ pub(super) struct Shapes {
 
 impl Shapes {
     /// Measures and lays out the nodes of `graph`, a graph of `document`, the document of
-    /// `generation`, again when what decides it changed; the unused sockets left out unless the
-    /// node shows them or the editor's switch shows every node's, `is_showing_unused`. They do
+    /// `generation`, again when what decides it changed; the unused sockets left out when the
+    /// node hides them or the editor's switch hides every node's, `is_hiding_unused`. They do
     /// not know which graph they were made from: showing another graph of the document starts
     /// from new shapes (`View::reset_level`).
     pub(super) fn update(
         &mut self,
         ui: &mut Ui<'_>,
         (document, graph, generation): (&Document, &Graph, u64),
-        is_showing_unused: bool,
+        is_hiding_unused: bool,
         style: &Style,
     ) {
         let seen = Seen {
             generation,
             revision: document.revision(),
-            is_showing_unused,
+            is_hiding_unused,
             context: keys::context(ui, style),
         };
         if self.seen == Some(seen) {
@@ -122,7 +122,7 @@ impl Shapes {
         let basis = keys::Basis {
             context: seen.context,
             generation,
-            is_showing_unused,
+            is_hiding_unused,
             lengths,
         };
         let (measured, placed) = (keys::sizes(graph, basis), keys::places(graph));
@@ -132,7 +132,7 @@ impl Shapes {
         }
         koebi_core::profile_scope!("node_graph.layout");
         if !is_measured {
-            self.measure(ui, graph, (is_showing_unused, lengths), style);
+            self.measure(ui, graph, (is_hiding_unused, lengths), style);
             self.measured = Some(measured);
         }
         self.lay_out(graph, style);
@@ -144,7 +144,7 @@ impl Shapes {
         &mut self,
         ui: &mut Ui<'_>,
         graph: &Graph,
-        (is_showing_unused, lengths): (bool, Lengths),
+        (is_hiding_unused, lengths): (bool, Lengths),
         style: &Style,
     ) {
         self.nodes.clear();
@@ -152,7 +152,7 @@ impl Shapes {
         self.widths.clear();
         for node in graph.nodes() {
             let start = self.rows.len();
-            rows::rows_of(graph, node, is_showing_unused, &mut self.rows);
+            rows::rows_of(graph, node, is_hiding_unused, &mut self.rows);
             let font = &ui.styles().text.label;
             let mut widest = ui.text_width(rows::title(node), font);
             let mut height = style.header_height + 2.0 * style.padding_vertical;

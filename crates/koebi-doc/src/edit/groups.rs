@@ -117,7 +117,7 @@ pub(super) fn check_placement(
 /// Applies `edit` inside group `id` of `graph`, and returns its inverse. The clock of `graph`
 /// advances once the edit applied when it changed what evaluation reads of the group's graph,
 /// its clock or its structure: what evaluates the group's uses sees the change. A place, a name
-/// or the unused sockets shown leave it, as they leave the top graph's.
+/// or the unused sockets hidden leave it, as they leave the top graph's.
 pub(super) fn in_group(graph: &mut Graph, id: GroupId, edit: Edit) -> Result<Edit, EditError> {
     let inner = graph.group_graph_mut(id).ok_or(EditError::Group(id))?;
     let read = |graph: &Graph| (graph.clock(), graph.structure());

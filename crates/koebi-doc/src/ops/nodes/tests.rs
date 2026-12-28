@@ -426,44 +426,46 @@ fn a_use_of_a_node_group_mutes_and_passes_its_input_of_each_output_s_type() {
 }
 
 #[test]
-fn showing_unused_sockets_passes_over_the_nodes_already_showing_them_and_undoes() {
+fn hiding_unused_sockets_passes_over_the_nodes_already_hiding_them_and_undoes() {
     let (mut doc, page) = new_document().unwrap();
     let number = doc.add_node(float::KIND).unwrap();
-    show_unused(&mut doc, &[], &[page.page], true).unwrap();
+    let is_hidden = |doc: &Document, node| doc.graph().node(node).unwrap().is_hiding_unused;
+    // A new node, and those an operation builds, show every socket.
+    assert!(!is_hidden(&doc, number) && !is_hidden(&doc, page.page));
+    hide_unused(&mut doc, &[], &[page.page], true).unwrap();
     let steps = doc.undo_labels().count();
     let revision = doc.graph().node(number).unwrap().revision();
     let outline = doc.outline_revision();
     doc.mark_saved();
-    // The page already shows them: one changes, in one step, and evaluates as it did.
+    // The page already hides them: one changes, in one step, and evaluates as it did.
     let asked = [number, page.page, number];
-    assert_eq!(show_unused(&mut doc, &[], &asked, true), Ok(1));
+    assert_eq!(hide_unused(&mut doc, &[], &asked, true), Ok(1));
     assert_eq!(doc.undo_labels().count(), steps + 1);
-    assert_eq!(doc.undo_labels().last(), Some("Show Unused Sockets"));
-    let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_unused;
-    assert!(is_shown(&doc, number) && is_shown(&doc, page.page));
+    assert_eq!(doc.undo_labels().last(), Some("Hide Unused Sockets"));
+    assert!(is_hidden(&doc, number) && is_hidden(&doc, page.page));
     assert_eq!(doc.graph().node(number).unwrap().revision(), revision);
     // Kept by the document, which is unsaved then, and no row of the Outliner.
     assert!(doc.is_changed());
     assert_eq!(doc.outline_revision(), outline);
     // Nothing to change: no step.
-    assert_eq!(show_unused(&mut doc, &[], &asked, true), Ok(0));
+    assert_eq!(hide_unused(&mut doc, &[], &asked, true), Ok(0));
     assert_eq!(doc.undo_labels().count(), steps + 1);
-    assert_eq!(show_unused(&mut doc, &[], &asked, false), Ok(2));
-    assert_eq!(doc.undo_labels().last(), Some("Hide Unused Sockets"));
-    assert!(!is_shown(&doc, number) && !is_shown(&doc, page.page));
+    assert_eq!(hide_unused(&mut doc, &[], &asked, false), Ok(2));
+    assert_eq!(doc.undo_labels().last(), Some("Show Unused Sockets"));
+    assert!(!is_hidden(&doc, number) && !is_hidden(&doc, page.page));
     assert!(doc.undo());
-    assert!(is_shown(&doc, number) && is_shown(&doc, page.page));
+    assert!(is_hidden(&doc, number) && is_hidden(&doc, page.page));
     assert!(doc.redo());
-    assert!(!is_shown(&doc, number) && !is_shown(&doc, page.page));
+    assert!(!is_hidden(&doc, number) && !is_hidden(&doc, page.page));
     assert!(doc.undo());
     assert_eq!(doc.outline_revision(), outline);
     // A node that is not: nothing changes.
     let gone = NodeId(9_999);
     assert_eq!(
-        show_unused(&mut doc, &[], &[number, gone], false),
+        hide_unused(&mut doc, &[], &[number, gone], false),
         Err(OpError::NoNode(gone))
     );
-    assert!(is_shown(&doc, number));
+    assert!(is_hidden(&doc, number));
 }
 
 #[test]
@@ -535,20 +537,20 @@ fn inside_a_node_group_previews_are_shown_in_its_graph() {
 }
 
 #[test]
-fn copies_show_the_unused_sockets_their_originals_show() {
+fn copies_hide_the_unused_sockets_their_originals_hide() {
     let (mut doc, page) = new_document().unwrap();
     let shape = Shape::Rectangle(Vector::new(4.0, 2.0));
     let square = add_shape(&mut doc, page.stack, shape).unwrap();
     let paint = crate::ops::paints(&doc, square).next().unwrap();
-    assert_eq!(show_unused(&mut doc, &[], &[square, paint], true), Ok(2));
-    let is_shown = |doc: &Document, node| doc.graph().node(node).unwrap().is_showing_unused;
+    assert_eq!(hide_unused(&mut doc, &[], &[square, paint], true), Ok(2));
+    let is_hidden = |doc: &Document, node| doc.graph().node(node).unwrap().is_hiding_unused;
     // A copy, and an instance, made from the path object as another kind.
     let shift = Vector::new(10.0, 0.0);
     let copy = duplicate(&mut doc, &[square], shift).unwrap()[0].copy;
     let copied = crate::ops::paints(&doc, copy).next().unwrap();
     assert_ne!(copied, paint);
-    assert!(is_shown(&doc, copy) && is_shown(&doc, copied));
+    assert!(is_hidden(&doc, copy) && is_hidden(&doc, copied));
     let instance = duplicate_linked(&mut doc, &[square], shift).unwrap()[0].copy;
     assert_ne!(instance, square);
-    assert!(is_shown(&doc, instance));
+    assert!(is_hidden(&doc, instance));
 }

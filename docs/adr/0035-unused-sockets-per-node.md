@@ -1,6 +1,7 @@
 # 0035. Each node keeps whether the Node Graph shows its unused sockets
 
-- Status: Accepted
+- Status: Accepted, its default (unused sockets hidden) superseded by
+  [0040](0040-every-socket-shown-by-default.md)
 - Date: 2026-12-26
 - Deciders: @Kolosta
 
