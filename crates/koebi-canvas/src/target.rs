@@ -6,8 +6,9 @@
 //! descriptor and the group targets made anew, so a resize that made one on every pixel of a
 //! drag cost a frame each time (#496).
 //!
-//! - **Capacity** ([`ViewTarget::capacity_for`]): a texture is made in steps of [`ViewTarget::STEP`]
-//!   pixels on each side, so a drag makes one only every few hundred pixels.
+//! - **Capacity** ([`ViewTarget::capacity_for`]): a texture is made in steps of
+//!   [`ViewTarget::STEP`] pixels on each side, so a drag makes one only every few hundred
+//!   pixels.
 //! - **Shrinking** happens once the view leaves more than a step unused beyond its own rounding
 //!   on a side: a view made smaller does not keep a large texture, and a drag back and forth
 //!   around a step does not make one on each crossing.
@@ -60,7 +61,8 @@ impl ViewTarget {
 
     /// The size of the texture a target of `capacity` takes to hold a view of `extent`: the
     /// same while it fits and wastes no more than a [`Self::STEP`] beyond its rounding on a side,
-    /// else `extent` rounded up to steps ([module](self)).
+    /// else `extent` rounded up to steps: a drag makes a texture only every few hundred pixels,
+    /// and a drag back and forth across a step makes one once.
     pub fn capacity_for(capacity: Extent, extent: Extent) -> Extent {
         let rounded = |side: u32| {
             side.div_ceil(Self::STEP)
