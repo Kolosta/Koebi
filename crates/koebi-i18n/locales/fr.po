@@ -931,6 +931,26 @@ msgctxt "clamp mode"
 msgid "Range"
 msgstr "Intervalle"
 
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Round"
+msgstr "Au plus proche"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Floor"
+msgstr "Arrondi inférieur"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Ceil"
+msgstr "Arrondi supérieur"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Truncate"
+msgstr "Troncature"
+
 #: apps/koebi/src/editors/choices.rs
 msgctxt "fill rule"
 msgid "Non-Zero"
@@ -1514,6 +1534,11 @@ msgstr "Calcul"
 
 #: apps/koebi/src/editors/node_graph/adding/listed.rs
 msgctxt "node"
+msgid "Conversions"
+msgstr "Conversions"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
 msgid "Logic"
 msgstr "Logique"
 
@@ -1985,6 +2010,36 @@ msgstr "Valeur aléatoire"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Integer"
+msgstr "Entier"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Length"
+msgstr "Longueur"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "String"
+msgstr "Texte"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine XY"
+msgstr "Combiner XY"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate XY"
+msgstr "Séparer XY"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Float to Integer"
+msgstr "Nombre en entier"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2067,6 +2122,21 @@ msgstr "Max d’arrivée"
 msgctxt "node"
 msgid "Steps"
 msgstr "Paliers"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "X"
+msgstr "X"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Y"
+msgstr "Y"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rounding"
+msgstr "Mode d’arrondi"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

@@ -4,24 +4,25 @@
 //!
 //! - **By type:** a number in a number field, its label inside, read as its quantity (a length
 //!   in the document's unit, an angle in degrees, a share on a bar from 0 to 1); a whole number;
-//!   a switch in a checkbox beside its label; a color in a color field and a choice in a dropdown,
-//!   each right of its label; a vector in two number fields, X and Y, on the lines below its
-//!   label. Other types (geometry, paints, layers, coverage, transforms, text) have no field in a
-//!   node: their sockets take links.
+//!   a switch in a checkbox beside its label; a color in a color field, a choice in a dropdown
+//!   and a text in a text field ([`text`]), each right of its label; a vector in two number
+//!   fields, X and Y, on the lines below its label. Other types (geometry, paints, layers,
+//!   coverage, transforms) have no field in a node: their sockets take links.
 //! - **Widths** do not follow the values, so that a node keeps its width as they change: a number
 //!   field takes room for the widest value its quantity expects ([`widest`]), a dropdown for its
 //!   widest choice. The fields right of their labels line up in one column in their node, past
 //!   the widest of those labels ([`Width::Beside`]).
-//! - **Editing** ([`super::super::fields::Edits`]): a drag of a number field is one gesture of
-//!   the fields' own owner ([`super::fields_owner`]), kept as one undo step that Escape or a
-//!   right click puts back; a color picker's changes are one too, kept as it closes, given up by
-//!   bringing back the color it opened with (a graph's picker has no palette); a typed value, a
-//!   step, a notch of the wheel with Ctrl, a switch or a choice is one step of its own, named as
-//!   the input. Drawing the nodes reads the document only: what the fields answered is applied
-//!   once they are drawn ([`States::apply`]). While another gesture runs, the fields wait for
-//!   it, switches and choices for the fields' own too; the editor's move holds the pointer, so
-//!   nothing reaches them and they need not dim for it. The numbers take no bounds yet, where
-//!   the Properties editor's fields keep some: the inputs' declarations are to carry them.
+//! - **Editing** ([`super::super::fields::Edits`]): a drag of a number field is one gesture of the
+//!   fields' own owner ([`super::fields_owner`]), kept as one undo step that Escape or a right
+//!   click puts back; a color picker's changes are one too, kept as it closes, given up by bringing
+//!   back the color it opened with (a graph's picker has no palette); a typed value, a step, a
+//!   notch of the wheel with Ctrl, a switch or a choice is one step of its own, named as the input,
+//!   and so is a text once its edit ends. Drawing the nodes reads the document only: what the
+//!   fields answered is applied once they are drawn ([`States::apply`]). While another gesture
+//!   runs, the fields wait for it, switches, choices and text fields for the fields' own too; the
+//!   editor's move holds the pointer, so nothing reaches them and they need not dim for it. The
+//!   numbers take no bounds yet, where the Properties editor's fields keep some: the inputs'
+//!   declarations are to carry them.
 //! - **Menus and pickers**: one is open at a time, a press outside it closing it and reaching
 //!   nothing else; the field that opened it keeps the editor's state, the others show closed. One
 //!   whose field is no longer drawn closes, and so does every one when another document shows.
@@ -33,7 +34,7 @@ use koebi_doc::{
     Value, ops,
 };
 use koebi_geom::Vector;
-use koebi_i18n::{n_, trc};
+use koebi_i18n::n_;
 use koebi_ui::{
     Align, Checkbox, ColorField, ColorFieldResponse, ColorFieldState, Dropdown, MenuItem,
     MenuState, NumberField, NumberFieldResponse, Ui, WidgetId,
@@ -45,9 +46,13 @@ use crate::editors::inputs::{as_quantity, per_shown};
 use crate::editors::lengths::Lengths;
 use crate::editors::{choices, node_names};
 
+mod measure;
 mod shared;
+mod text;
 
+pub(super) use measure::{Width, widest, width};
 use shared::Shared;
+use text::Texts;
 
 /// The name of a step setting an input whose kind names none (a node group's).
 const SET_INPUT: &str = n_!("Set Input");
@@ -67,6 +72,8 @@ pub(super) enum Field {
     Choice(EnumKind),
     /// A vector in two number fields, X and Y, read as `quantity`, on the lines below its label.
     Vector(Quantity),
+    /// A text in a text field, right of its label.
+    Text,
 }
 
 impl Field {
@@ -83,12 +90,12 @@ impl Field {
             SocketType::Color => Some(Self::Color),
             SocketType::Enum(kind) => Some(Self::Choice(kind)),
             SocketType::Vector => Some(Self::Vector(quantity)),
+            SocketType::Text => Some(Self::Text),
             SocketType::Transform
             | SocketType::Geometry
             | SocketType::Paint
             | SocketType::Layer
             | SocketType::Coverage
-            | SocketType::Text
             | SocketType::Any => None,
         }
     }
@@ -112,7 +119,8 @@ pub(super) struct States {
     /// Whether number fields and colors may edit this frame: no gesture runs but the fields' own
     /// or the editor's move.
     is_editable: bool,
-    /// Whether switches and choices may edit this frame: no gesture runs but the editor's move.
+    /// Whether switches, choices and text fields may edit this frame: no gesture runs but the
+    /// editor's move.
     is_idle: bool,
     /// What the fields answered this frame, applied once the nodes are drawn.
     answers: Vec<Answer>,
@@ -122,6 +130,8 @@ pub(super) struct States {
     step: String,
     /// The editor's gesture of a field: a number field dragged, a picker's changes.
     edits: Edits,
+    /// The text fields' edit.
+    texts: Texts,
 }
 
 /// What a field of input `input` of `node` answered this frame.
@@ -160,12 +170,19 @@ impl States {
         self.answers.clear();
         self.retyped = None;
         self.edits.begin_frame(session, owner);
+        self.texts.begin();
     }
 
     /// Applies to `session`, as `owner`, what the fields answered while the nodes of the graph
     /// at `graph` were drawn; a gesture whose field did not answer ends kept, and a menu or a
     /// picker whose field was not drawn closes.
     pub(super) fn apply(&mut self, session: &mut Session, owner: Owner, graph: &[GroupId]) {
+        // A text edited in a field no longer drawn, kept on the node still there.
+        if let Some((field, (node, input), value)) = self.texts.settle()
+            && (session.document().graph_at(graph)).is_some_and(|shown| shown.node(node).is_some())
+        {
+            self.answer(field, (node, input), Answered::Once(value));
+        }
         for answer in self.answers.drain(..) {
             let Answer {
                 field,
@@ -229,6 +246,7 @@ impl States {
         self.menu = Shared::default();
         self.color = Shared::default();
         self.edits = Edits::default();
+        self.texts = Texts::default();
     }
 
     /// The field whose menu or picker is open, if any.
@@ -268,99 +286,8 @@ fn step_of(graph: &Graph, (node, input): (NodeId, usize), step: &mut String) {
     }
 }
 
-/// The widest value a number field of `quantity` expects, as it shows it (in the document's
-/// unit, in degrees): what its room is measured with.
-pub(super) const fn widest(quantity: Quantity) -> f64 {
-    match quantity {
-        Quantity::Length => -1000.0,
-        Quantity::Angle => -360.0,
-        Quantity::Percent => 1.0,
-        Quantity::Scalar => -100.0,
-    }
-}
-
 /// The labels of a vector's parts, in order.
 const PARTS: [&str; 2] = ["X", "Y"];
-
-/// The whole number a whole number field expects at widest.
-const WHOLE_SAMPLE: f64 = -1000.0;
-
-/// The room a row asks for inside a node's padding.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Width {
-    /// The whole row's width.
-    Row(f32),
-    /// A label, then the label gap, then a field right of it: the node lines such fields up in
-    /// one column, past the widest of their labels.
-    Beside {
-        /// The label's width.
-        label: f32,
-        /// The field's width.
-        field: f32,
-    },
-}
-
-/// The room the row of `field` asks for, its label `label`, inside a node's padding.
-pub(super) fn width(
-    ui: &mut Ui<'_>,
-    field: Field,
-    label: &str,
-    lengths: Lengths,
-    style: &Style,
-) -> Width {
-    let font = &ui.styles().text.label;
-    let id = WidgetId::new("node-field-measure");
-    let whole = match field {
-        Field::Number(quantity) => {
-            let mut shown = 0.0;
-            as_quantity(
-                NumberField::new(id, &mut shown).label(label),
-                quantity,
-                lengths,
-            )
-            .width_for(ui, widest(quantity))
-        }
-        Field::Whole => {
-            let mut shown = 0_i64;
-            NumberField::new(id, &mut shown)
-                .label(label)
-                .width_for(ui, WHOLE_SAMPLE)
-        }
-        Field::Switch => {
-            let mut checked = false;
-            Checkbox::new(id, &mut checked).label(label).size(ui).x
-        }
-        Field::Color => {
-            return Width::Beside {
-                label: ui.text_width(label, font),
-                field: style.field_min_width,
-            };
-        }
-        Field::Choice(kind) => {
-            let (context, listed) = choices::of(kind);
-            // Headings show in the open menu alone.
-            let widest = (listed.iter())
-                .filter(|&&(index, _)| index != choices::HEADING)
-                .map(|&(_, name)| Dropdown::measure(ui, trc(context, name)).x)
-                .fold(style.field_min_width, f32::max);
-            return Width::Beside {
-                label: ui.text_width(label, font),
-                field: widest,
-            };
-        }
-        Field::Vector(quantity) => {
-            let mut widest_part = ui.text_width(label, font);
-            for part in PARTS {
-                let mut shown = 0.0;
-                let field = NumberField::new(id, &mut shown).label(part);
-                let width = as_quantity(field, quantity, lengths).width_for(ui, widest(quantity));
-                widest_part = widest_part.max(width);
-            }
-            widest_part
-        }
-    };
-    Width::Row(whole)
-}
 
 /// Draws the field of input `input` of `node`, `label` its label, in `rect` (its row inside the
 /// node's padding, its lines [`Style::row_height`] high and a row gap apart), its menu or picker
@@ -447,6 +374,16 @@ pub(super) fn draw(
                 };
                 number(states, id, at, Value::Vector(value), response);
             }
+        }
+        (Field::Text, Some(stored @ (Value::Text(_) | Value::None))) => {
+            let (text, place) = beside(line(0), column, style);
+            ui.label(label, text, font, style.text_of(node), Align::Start);
+            // An input of text may hold none: a group's, made empty.
+            let stored = match stored {
+                Value::Text(stored) => &*stored.0,
+                _ => "",
+            };
+            text::text(ui, id, (at, stored), place, states);
         }
         // A value of another type than its socket's (a node of a newer version): no field.
         _ => {}

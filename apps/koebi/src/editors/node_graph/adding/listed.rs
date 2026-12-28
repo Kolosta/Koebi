@@ -28,10 +28,12 @@ enum Section {
     Paints,
     /// Merges, blends, masks and coverages.
     Composition,
-    /// Constant values.
+    /// Values given: constants, and values drawn at random.
     Values,
     /// What computes values from values.
     Math,
+    /// What turns values of one type into another.
+    Conversions,
     /// What decides between values: booleans, comparisons, switches.
     Logic,
     /// What shows a value.
@@ -40,7 +42,7 @@ enum Section {
 
 impl Section {
     /// Every section, in the menu's order.
-    const ALL: [Self; 10] = [
+    const ALL: [Self; 11] = [
         Self::Objects,
         Self::Geometry,
         Self::Modifiers,
@@ -49,6 +51,7 @@ impl Section {
         Self::Composition,
         Self::Values,
         Self::Math,
+        Self::Conversions,
         Self::Logic,
         Self::Inspection,
     ];
@@ -64,6 +67,7 @@ impl Section {
             Self::Composition => nc_!("node", "Composition"),
             Self::Values => nc_!("node", "Values"),
             Self::Math => nc_!("node", "Math"),
+            Self::Conversions => nc_!("node", "Conversions"),
             Self::Logic => nc_!("node", "Logic"),
             Self::Inspection => nc_!("node", "Inspection"),
         }
@@ -82,6 +86,7 @@ impl Section {
             Family::Composition => Some(Self::Composition),
             Family::Value => Some(Self::Values),
             Family::Math => Some(Self::Math),
+            Family::Conversion => Some(Self::Conversions),
             Family::Logic => Some(Self::Logic),
             Family::Inspection => Some(Self::Inspection),
             Family::Document | Family::Page | Family::Group => None,

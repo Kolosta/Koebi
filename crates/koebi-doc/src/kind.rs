@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use koebi_core::LinearRgba;
 use koebi_geom::{Affine, Vector};
 
-use crate::value::{EnumKind, Quantity, Socket, SocketType, Value};
+use crate::value::{EnumKind, Quantity, Socket, SocketType, Text, Value};
 
 /// A node kind's marker type.
 pub trait Kind {
@@ -136,6 +136,8 @@ pub enum Initial {
     Translation(f64, f64),
     /// An enumeration's variant.
     Enum(EnumKind, u32),
+    /// A string.
+    Text(&'static str),
 }
 
 impl Initial {
@@ -151,6 +153,7 @@ impl Initial {
             Self::Identity => Value::Transform(Affine::IDENTITY),
             Self::Translation(x, y) => Value::Transform(Affine::translate(Vector::new(x, y))),
             Self::Enum(kind, index) => Value::Enum(kind, index),
+            Self::Text(text) => Value::Text(Text(text.into())),
         }
     }
 
@@ -173,6 +176,7 @@ impl Initial {
             Self::Color(_) => ty.same(SocketType::Color),
             Self::Identity | Self::Translation(..) => ty.same(SocketType::Transform),
             Self::Enum(kind, _) => ty.same(SocketType::Enum(kind)),
+            Self::Text(_) => ty.same(SocketType::Text),
         }
     }
 }
@@ -281,6 +285,9 @@ pub enum Family {
     Value,
     /// What computes values from values: math.
     Math,
+    /// What turns values of one type into another: vectors from numbers and back, numbers
+    /// into whole numbers.
+    Conversion,
     /// What decides between values: booleans, comparisons, switches.
     Logic,
     /// Preview.

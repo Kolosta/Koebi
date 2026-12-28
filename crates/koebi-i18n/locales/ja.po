@@ -917,6 +917,26 @@ msgctxt "clamp mode"
 msgid "Range"
 msgstr "範囲"
 
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Round"
+msgstr "四捨五入"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Floor"
+msgstr "切り捨て"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Ceil"
+msgstr "切り上げ"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Truncate"
+msgstr "整数部"
+
 #: apps/koebi/src/editors/choices.rs
 msgctxt "fill rule"
 msgid "Non-Zero"
@@ -1492,6 +1512,11 @@ msgstr "演算"
 
 #: apps/koebi/src/editors/node_graph/adding/listed.rs
 msgctxt "node"
+msgid "Conversions"
+msgstr "変換"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
 msgid "Logic"
 msgstr "論理"
 
@@ -1938,6 +1963,36 @@ msgstr "ランダム値"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Integer"
+msgstr "整数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Length"
+msgstr "長さ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "String"
+msgstr "テキスト"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine XY"
+msgstr "XY合成"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate XY"
+msgstr "XY分解"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Float to Integer"
+msgstr "数値を整数に"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2020,6 +2075,21 @@ msgstr "新しい最大"
 msgctxt "node"
 msgid "Steps"
 msgstr "ステップ数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "X"
+msgstr "X"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Y"
+msgstr "Y"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rounding"
+msgstr "丸め"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

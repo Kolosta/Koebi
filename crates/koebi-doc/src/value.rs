@@ -191,6 +191,8 @@ pub enum EnumKind {
     MapRangeMode,
     /// [`ClampMode`].
     ClampMode,
+    /// [`Rounding`].
+    Rounding,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -667,11 +669,13 @@ enum_socket!(BooleanOp, BooleanOp);
 mod along;
 mod arrays;
 mod blend;
+mod conversions;
 mod logic;
 mod math;
 mod ranges;
 pub use along::{AlongDistribution, AlongSide};
 pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
+pub use conversions::Rounding;
 pub use logic::{BooleanMathOp, ColorCompareOp, CompareOp, VectorCompareMode};
 pub use math::{MathOp, VectorMathOp};
 pub use ranges::{ClampMode, MapRangeMode};

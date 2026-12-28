@@ -1,9 +1,9 @@
-//! The choices of the nodes that compute: their operations and modes, as [`super::of`] lists
-//! them, each a message in its enumeration's context.
+//! The choices of the nodes that compute and convert: their operations and modes, as
+//! [`super::of`] lists them, each a message in its enumeration's context.
 
 use koebi_doc::{
-    BooleanMathOp, ClampMode, ColorCompareOp, CompareOp, MapRangeMode, MathOp, VectorCompareMode,
-    VectorMathOp,
+    BooleanMathOp, ClampMode, ColorCompareOp, CompareOp, MapRangeMode, MathOp, Rounding,
+    VectorCompareMode, VectorMathOp,
 };
 use koebi_i18n::nc_;
 
@@ -291,4 +291,12 @@ pub(super) const MAP_RANGE: &[(u32, &str)] = &[
 pub(super) const CLAMP: &[(u32, &str)] = &[
     (ClampMode::MinMax as u32, nc_!("clamp mode", "Min Max")),
     (ClampMode::Range as u32, nc_!("clamp mode", "Range")),
+];
+
+/// How a Float to Integer node rounds.
+pub(super) const ROUNDING: &[(u32, &str)] = &[
+    (Rounding::Round as u32, nc_!("rounding", "Round")),
+    (Rounding::Floor as u32, nc_!("rounding", "Floor")),
+    (Rounding::Ceil as u32, nc_!("rounding", "Ceil")),
+    (Rounding::Truncate as u32, nc_!("rounding", "Truncate")),
 ];

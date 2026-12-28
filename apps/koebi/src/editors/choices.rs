@@ -174,6 +174,7 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
         EnumKind::ColorCompareOp => ("color compare operation", nodes::COLOR_COMPARE),
         EnumKind::MapRangeMode => ("map range mode", nodes::MAP_RANGE),
         EnumKind::ClampMode => ("clamp mode", nodes::CLAMP),
+        EnumKind::Rounding => ("rounding", nodes::ROUNDING),
     }
 }
 
@@ -234,8 +235,8 @@ mod tests {
     use koebi_doc::{
         AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
         ClampMode, ColorCompareOp, CompareOp, InstancedLayout, MapRangeMode, MathOp, PatternAnchor,
-        PatternClip, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
-        VectorCompareMode, VectorMathOp,
+        PatternClip, Rounding, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin,
+        StrokeUnits, VectorCompareMode, VectorMathOp,
     };
     use koebi_geom::{BooleanOp, FillRule};
 
@@ -283,6 +284,7 @@ mod tests {
         assert!(names_every(ColorCompareOp::ALL));
         assert!(names_every(MapRangeMode::ALL));
         assert!(names_every(ClampMode::ALL));
+        assert!(names_every(Rounding::ALL));
         assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
     }
 

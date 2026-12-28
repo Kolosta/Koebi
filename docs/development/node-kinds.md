@@ -415,6 +415,36 @@ reference` (or `cargo xtask bless`) and commit the page.
 | --- | --- |
 | Transform | `transform` |
 
+### Integer (`koebi.value.int`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Integer | `int` | `0` | passed through |
+
+### Boolean (`koebi.value.bool`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Boolean | `bool` | `false` | passed through |
+
+### Angle (`koebi.value.angle`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Angle | `float` | `0` | angle, passed through |
+
+### Length (`koebi.value.length`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Length | `float` | `10` | length, passed through |
+
+### String (`koebi.value.string`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| String | `text` | `""` | passed through |
+
 ### Random Value (`koebi.value.random.float`)
 
 | Input | Type | Initial value | Notes |
@@ -563,6 +593,41 @@ reference` (or `cargo xtask bless`) and commit the page.
 | Output | Type |
 | --- | --- |
 | Result | `color` |
+
+## Conversions
+
+### Combine XY (`koebi.convert.combine_xy`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| X | `float` | `0` |  |
+| Y | `float` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Vector | `vector` |
+
+### Separate XY (`koebi.convert.separate_xy`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Vector | `vector` | `(0, 0)` |  |
+
+| Output | Type |
+| --- | --- |
+| X | `float` |
+| Y | `float` |
+
+### Float to Integer (`koebi.convert.float_to_int`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Rounding | `enum:rounding` | `round` |  |
+| Value | `float` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Integer | `int` |
 
 ## Logic
 

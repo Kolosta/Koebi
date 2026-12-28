@@ -16,7 +16,7 @@ const PAGE: &str = concat!(
 );
 
 /// The families in the order the page lists them, with their headings.
-const FAMILIES: [(Family, &str); 12] = [
+const FAMILIES: [(Family, &str); 13] = [
     (Family::Document, "Document"),
     (Family::Page, "Pages"),
     (Family::Object, "Objects"),
@@ -26,6 +26,7 @@ const FAMILIES: [(Family, &str); 12] = [
     (Family::Composition, "Composition"),
     (Family::Value, "Values"),
     (Family::Math, "Math"),
+    (Family::Conversion, "Conversions"),
     (Family::Logic, "Logic"),
     (Family::Inspection, "Inspection"),
     (Family::Group, "Node groups"),
@@ -106,6 +107,7 @@ fn initial(initial: Initial) -> String {
         Initial::Enum(kind, index) => {
             format!("`{}`", variant_id(kind, index).unwrap_or("?"))
         }
+        Initial::Text(text) => format!("`{text:?}`"),
     }
 }
 

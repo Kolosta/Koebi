@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 24] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 25] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -203,6 +203,11 @@ const ENUMS: [(EnumKind, &str, &[&str]); 24] = [
         &["linear", "stepped", "smooth-step", "smoother-step"],
     ),
     (EnumKind::ClampMode, "clamp-mode", &["min-max", "range"]),
+    (
+        EnumKind::Rounding,
+        "rounding",
+        &["round", "floor", "ceil", "truncate"],
+    ),
 ];
 
 /// The id of the enumeration `kind`.
@@ -309,8 +314,8 @@ mod tests {
     use crate::value::{
         AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
         ClampMode, ColorCompareOp, CompareOp, InstancedLayout, MapRangeMode, MathOp, PatternAnchor,
-        PatternClip, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
-        VectorCompareMode, VectorMathOp,
+        PatternClip, Rounding, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin,
+        StrokeUnits, VectorCompareMode, VectorMathOp,
     };
 
     #[test]
@@ -346,6 +351,7 @@ mod tests {
             (EnumKind::ColorCompareOp, ColorCompareOp::ALL.len()),
             (EnumKind::MapRangeMode, MapRangeMode::ALL.len()),
             (EnumKind::ClampMode, ClampMode::ALL.len()),
+            (EnumKind::Rounding, Rounding::ALL.len()),
         ];
         // Every enumeration a socket can hold, listed once.
         assert_eq!(counts.len(), ENUMS.len());
@@ -421,5 +427,6 @@ mod tests {
         stored_by_name::<ColorCompareOp>();
         stored_by_name::<MapRangeMode>();
         stored_by_name::<ClampMode>();
+        stored_by_name::<Rounding>();
     }
 }

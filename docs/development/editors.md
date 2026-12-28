@@ -457,33 +457,32 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
 - **Fields** ([`fields.rs`](../../apps/koebi/src/editors/node_graph/fields.rs)): an input no link
   enters shows its value as the Properties editor does, and edits it alike: a number in a number
   field, its label inside, read as its quantity (a length in the document's unit, an angle in
-  degrees, a share on a bar); a whole number; a switch in a checkbox; a color and a choice in a
-  color field and a dropdown right of their label (`component.node-box.label.gap`, at least
-  `component.node-box.field.size.width.min` wide), lined up in one column past the node's
-  widest of those labels; a vector in two number fields, X and Y, on the
-  lines below its label. Geometry, paints, layers, coverage, transforms and text have no field:
+  degrees, a share on a bar); a whole number; a switch in a checkbox; a color, a choice and a text
+  in a color field, a dropdown and a text field right of their label
+  (`component.node-box.label.gap`, at least `component.node-box.field.size.width.min` wide), lined
+  up in one column past the node's widest of those labels; a vector in two number fields, X and Y,
+  on the lines below its label. Geometry, paints, layers, coverage and transforms have no field:
   their sockets take links. A node is as wide as its widest label or field, and its width does not
   follow its values: a number field takes room for the widest value its quantity expects
-  (`NumberField::width_for`), a dropdown for its widest choice. None is cut, in any language.
-  A long list of choices is grouped under headings that choose nothing: a Math node's
-  operations under *Functions*, *Comparison*, *Rounding*, *Trigonometric* and *Conversion*, a
-  Vector Math node's under *Functions*, *Rounding*, *Measures* and *Directions*, names translated
-  in a `choice heading` context of their own
-  ([`choices.rs`](../../apps/koebi/src/editors/choices.rs)).
-  They edit as the Properties editor's do (`editors::fields::Edits`), as a gesture owner of their
-  own, apart from the editor's moves: a drag of a number field is one gesture kept as one undo
-  step, which Escape or a right click puts back; a color picker's changes are one too, kept as
-  it closes (Escape included), given up by bringing back the color it opened with; a typed
-  value, a step, a notch of the wheel with Ctrl (which then leaves the view alone), a switch or a
-  choice is one step of its own, named as the input. Drawing the nodes only reads the document:
-  what the fields answered is applied once they are drawn. While another gesture runs, the
-  fields wait for it, and switches and choices for the fields' own too; a move of the nodes
-  holds the pointer, its last click included, so nothing reaches them meanwhile. One menu or
-  picker is open at a time, kept by the field that opened it; a press outside closes it and
-  reaches nothing else, and it closes when its field is no longer drawn or another document
-  shows. The numbers take no bounds yet, where the Properties editor's fields keep some (an
-  array's count of at least 1, widths not below 0): the inputs' declarations are to carry them,
-  for both editors (#405).
+  (`NumberField::width_for`), a dropdown for its widest choice. None is cut, in any language. A long
+  list of choices is grouped under headings that choose nothing: a Math node's operations under
+  *Functions*, *Comparison*, *Rounding*, *Trigonometric* and *Conversion*, a Vector Math node's
+  under *Functions*, *Rounding*, *Measures* and *Directions*, names translated in a `choice heading`
+  context of their own ([`choices.rs`](../../apps/koebi/src/editors/choices.rs)). They edit as the
+  Properties editor's do (`editors::fields::Edits`), as a gesture owner of their own, apart from the
+  editor's moves: a drag of a number field is one gesture kept as one undo step, which Escape or a
+  right click puts back; a color picker's changes are one too, kept as it closes (Escape included),
+  given up by bringing back the color it opened with; a typed value, a step, a notch of the wheel
+  with Ctrl (which then leaves the view alone), a switch or a choice is one step of its own, named
+  as the input, and so is a text once its edit ends (Escape gives it up; a press on another text
+  field keeps it first). Drawing the nodes only reads the document: what the fields answered is
+  applied once they are drawn. While another gesture runs, the fields wait for it, and switches,
+  choices and text fields for the fields' own too; a move of the nodes holds the pointer, its last
+  click included, so nothing reaches them meanwhile. One menu or picker is open at a time, kept by
+  the field that opened it; a press outside closes it and reaches nothing else, and it closes when
+  its field is no longer drawn or another document shows. The numbers take no bounds yet, where the
+  Properties editor's fields keep some (an array's count of at least 1, widths not below 0): the
+  inputs' declarations are to carry them, for both editors (#405).
 - **Types** ([`data_type.rs`](../../apps/koebi/src/editors/node_graph/data_type.rs), ADR 0039):
   a node whose kind belongs to a family of kinds (a Switch, a Compare) shows its data type in a
   dropdown on a row of its own below its outputs, as wide as its family's widest type. Choosing
@@ -645,9 +644,9 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   Shift+A opens the Add menu where the pointer is.
   - **Sections:** every kind the application knows, each section a submenu: *Objects*,
     *Geometry*, *Modifiers* (those of `ops::MODIFIERS` that change a geometry), *Instancing*,
-    *Paints*, *Composition*, *Values*, *Math*, *Logic*, *Inspection*. The document's output and
-    pages are left out: a document has one output, and pages come from the page tools. A family
-    of kinds is listed once, by its first kind (a Mix, a Compare or a Switch of numbers, a
+    *Paints*, *Composition*, *Values*, *Math*, *Conversions*, *Logic*, *Inspection*. The document's
+    output and pages are left out: a document has one output, and pages come from the page tools. A
+    family of kinds is listed once, by its first kind (a Mix, a Compare or a Switch of numbers, a
     Random Value of numbers among the values), whose Type row gives the others. Names are
     translated, section titles in the `node` context of the node names.
   - **Groups** ([`adding/groups.rs`](../../apps/koebi/src/editors/node_graph/adding/groups.rs)):

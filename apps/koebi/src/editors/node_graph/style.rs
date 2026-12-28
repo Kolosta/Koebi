@@ -19,7 +19,7 @@ pub(super) struct Style {
     pub(super) dots: DotGrid,
     /// A node's header, tinted by its family: each family's color, in the order of
     /// [`family_index`].
-    headers: [Color; 12],
+    headers: [Color; 13],
     /// A header without a family: a node group's, a kind this version does not know.
     pub(super) header: Color,
     pub(super) body: Color,
@@ -131,6 +131,7 @@ impl Style {
             c::NODE_BOX_FAMILY_COLOR_COMPOSITION,
             c::NODE_BOX_FAMILY_COLOR_VALUE,
             c::NODE_BOX_FAMILY_COLOR_MATH,
+            c::NODE_BOX_FAMILY_COLOR_CONVERSION,
             c::NODE_BOX_FAMILY_COLOR_LOGIC,
             c::NODE_BOX_FAMILY_COLOR_INSPECTION,
             c::NODE_BOX_FAMILY_COLOR_GROUP,
@@ -250,9 +251,10 @@ const fn family_index(family: Family) -> usize {
         Family::Composition => 6,
         Family::Value => 7,
         Family::Math => 8,
-        Family::Logic => 9,
-        Family::Inspection => 10,
-        Family::Group => 11,
+        Family::Conversion => 9,
+        Family::Logic => 10,
+        Family::Inspection => 11,
+        Family::Group => 12,
     }
 }
 
@@ -280,7 +282,7 @@ mod tests {
     use super::*;
 
     /// Every family, in the order of [`family_index`].
-    const FAMILIES: [Family; 12] = [
+    const FAMILIES: [Family; 13] = [
         Family::Document,
         Family::Page,
         Family::Object,
@@ -290,6 +292,7 @@ mod tests {
         Family::Composition,
         Family::Value,
         Family::Math,
+        Family::Conversion,
         Family::Logic,
         Family::Inspection,
         Family::Group,

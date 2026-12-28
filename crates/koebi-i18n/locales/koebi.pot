@@ -917,6 +917,26 @@ msgctxt "clamp mode"
 msgid "Range"
 msgstr ""
 
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Round"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Floor"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Ceil"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "rounding"
+msgid "Truncate"
+msgstr ""
+
 #: apps/koebi/src/editors/choices.rs
 msgctxt "fill rule"
 msgid "Non-Zero"
@@ -1493,6 +1513,11 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/adding/listed.rs
 msgctxt "node"
+msgid "Conversions"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
 msgid "Logic"
 msgstr ""
 
@@ -1937,6 +1962,36 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Integer"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Length"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "String"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Combine XY"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Separate XY"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Float to Integer"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr ""
 
@@ -2018,6 +2073,21 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Steps"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "X"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Y"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rounding"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs

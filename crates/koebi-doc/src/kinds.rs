@@ -49,6 +49,11 @@ pub const ALL: &[&NodeKind] = &[
     float::KIND,
     vector::KIND,
     transform::KIND,
+    constant::integer::KIND,
+    constant::boolean::KIND,
+    constant::angle::KIND,
+    constant::length::KIND,
+    constant::string::KIND,
     random_value::float::KIND,
     random_value::int::KIND,
     random_value::vector::KIND,
@@ -60,6 +65,9 @@ pub const ALL: &[&NodeKind] = &[
     mix::float::KIND,
     mix::vector::KIND,
     mix::color::KIND,
+    combine_xy::KIND,
+    separate_xy::KIND,
+    float_to_int::KIND,
     boolean_math::KIND,
     compare::float::KIND,
     compare::int::KIND,
@@ -575,11 +583,15 @@ pub mod along_path;
 pub mod array;
 pub mod boolean_math;
 pub mod clamp;
+pub mod combine_xy;
 pub mod compare;
+pub mod constant;
+pub mod float_to_int;
 pub mod map_range;
 pub mod math;
 pub mod mix;
 pub mod random_value;
+pub mod separate_xy;
 pub mod switch;
 pub mod vector_math;
 
