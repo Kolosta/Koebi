@@ -25,8 +25,8 @@
 //! # Ok::<(), koebi_design::Error>(())
 //! ```
 //!
-//! The names and values come from the token table of the previous application; the porting
-//! report (`docs/design-system/porting.md`) lists every difference.
+//! The design system's guide (`docs/design-system/README.md`) explains the tiers, the themes and
+//! how to add a token.
 
 #![allow(
     clippy::wildcard_imports,

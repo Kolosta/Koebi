@@ -67,7 +67,7 @@ fn bounds(image: &Image) -> (u32, u32, u32, u32) {
 
 #[test]
 fn the_close_cross_has_four_equal_branches_at_every_scale() {
-    // Regression test: in the C++ application, the two branches on the right were shorter.
+    // Regression test: the two branches on the right must not come out shorter.
     let Some(gpu) = gpu_or_skip("the_close_cross_has_four_equal_branches_at_every_scale") else {
         return;
     };

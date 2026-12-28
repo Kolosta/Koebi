@@ -1,4 +1,4 @@
-//! The pen ([ADR 0032]): curves drawn point by point over a Viewport's canvas, as in Carto and
+//! The pen ([ADR 0032]): curves drawn point by point over a Viewport's canvas, as in
 //! OpenOrienteering Mapper. The Curve tool's Bézier, NURBS Path and Poly Line draw with it, and
 //! the Shape tool's Free: a Bézier area, closed from its second point on and filled as new
 //! objects are.

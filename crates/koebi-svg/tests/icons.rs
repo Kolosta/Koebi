@@ -1,4 +1,4 @@
-//! Icons compiled and rasterized: the forms of the previous application's icons (Material's view
+//! Icons compiled and rasterized: the forms icons come in (Material's view
 //! box, a root fill, classes), the space an icon keeps on one side, strokes, gradients, the
 //! even-odd rule, zones and their roles, what the subset refuses, and a coverage without seams
 //! where shapes overlap that keeps the weight of features thinner than a pixel.
@@ -20,7 +20,7 @@ fn rgb(pixels: &[u8], size: u32, x: u32, y: u32) -> [u8; 3] {
 
 #[test]
 fn material_icons_compile_with_their_root_fill_and_class() {
-    // `close.svg` as the previous application had it.
+    // A `close.svg` in Material's form: a root fill and a class.
     let icon = compile(
         r##"<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e3e3e3"><path class="ds-primary" d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>"##,
     )

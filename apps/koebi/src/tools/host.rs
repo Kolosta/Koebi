@@ -3,9 +3,9 @@
 //! - **Object mode:** a new path object on the active page, in the style new objects take,
 //!   located at the first point while it is drawn. Kept, its origin moves to the middle of its
 //!   bounds, and it is selected alone and active.
-//! - **Edit mode:** the path edited, as Carto drew into the object edited. A curve started on a
-//!   point of a path edited goes on from it when the point is an open end of its subpath (the
-//!   subpath's spline drawing on), and branches from it through a junction otherwise
+//! - **Edit mode:** the path edited: a new curve goes into the object edited. A curve started
+//!   on a point of a path edited goes on from it when the point is an open end of its subpath
+//!   (the subpath's spline drawing on), and branches from it through a junction otherwise
 //!   ([`koebi_geom::Junction`]); started elsewhere, it is a new subpath of the active path
 //!   edited. Kept, its last point is selected alone and active, for the next curve to go on
 //!   from it.

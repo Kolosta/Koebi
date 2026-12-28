@@ -1,5 +1,5 @@
 //! Compositing on the GPU (ADR 0029): every blend mode against the W3C formulas, computed here
-//! apart from the canvas, within 1/255; Carto's three defects as regressions (a blend leaving
+//! apart from the canvas, within 1/255; three guarantees as regressions (a blend leaving
 //! what lies above it alone, an Erase in a group leaving the rest of the page, nested masks
 //! applied once); a pan over a blended program allocating nothing once its targets are pooled.
 //! Every image also matches the CPU reference.

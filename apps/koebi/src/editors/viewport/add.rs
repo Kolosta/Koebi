@@ -9,8 +9,8 @@
 //! - **Where:** centered on the 2D cursor once it was placed, on the middle of the active page
 //!   otherwise. The object is selected alone and active, one undo step with its adding.
 //! - **Free**, last of each group, adds nothing: it chooses the Shape tool's Free variant, to
-//!   draw a shape point by point, or the Curve tool's, to draw a curve by hand, as Carto's Add
-//!   menu started its pen.
+//!   draw a shape point by point, or the Curve tool's, to draw a curve by hand: the Add menu
+//!   starts the pen.
 //! - **Modules:** the document's module may leave the core's items out (ADR 0033): then the
 //!   menu is empty, and Shift+A opens nothing. A Free item goes with its tool when the module
 //!   leaves the tool out.

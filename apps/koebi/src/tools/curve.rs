@@ -1,5 +1,5 @@
 //! The Curve tool (C): curves drawn point by point with the pen, circles across a box, or
-//! curves drawn by hand, its variants; the first five as Carto's curve tools did.
+//! curves drawn by hand, its variants.
 //!
 //! - **Bézier, NURBS Path, Poly Line** draw with the pen ([`super::pen`]): a click places a
 //!   point, a drag pulls a Bézier point's handles, Backspace takes the last point away, Enter or

@@ -205,7 +205,7 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   padlock beside the location, the rotation and the scale, in the property group's column of
   decorators, locks that part ([Transforms](#transforms)) as one undo step of its own (*Lock
   Location*, *Unlock Location*): the group's fields turn read-only, where Blender's locks hold its
-  transforms only, as Carto's padlocks and the locks modules force do. The locks are the
+  transforms only, as the locks modules force do. The locks are the
   document's, kept in the `.koebi` file. A part a link of the node graph drives shows the link's
   value, dimmed like a locked one, and keeps its own value. The dimensions, read-only, are the size of the geometry the object
   draws, without its strokes' widths, along its own axes at its scale in the world, as Blender's

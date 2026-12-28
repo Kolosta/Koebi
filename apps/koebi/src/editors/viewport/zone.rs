@@ -2,7 +2,7 @@
 //! context menu, *Define Preview ▸ Whole Page / Zone…*.
 //!
 //! *Zone…* starts the zone tool: a rectangle over the canvas, seeded with the zone the document
-//! has or with Carto's 60 % of the page, everything outside it shaded. Its inside moves it and
+//! has or with 60 % of the page around its middle, everything outside it shaded. Its inside moves it and
 //! its eight handles resize it; Enter keeps it, Escape leaves the zone as it was. While it is
 //! edited it takes the keyboard (`PREVIEW_ZONE`) and the canvas's own gestures wait.
 
@@ -50,7 +50,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
     actions: &[&ZONE_CONFIRM, &ZONE_CANCEL],
 };
 
-/// The share of the page a new zone covers, around its middle, as in Carto.
+/// The share of the page a new zone covers, around its middle: room to see the page's edges.
 const SEED: f64 = 0.6;
 
 /// Colors and metrics of the zone tool, from the `component.viewport.zone.*` tokens.

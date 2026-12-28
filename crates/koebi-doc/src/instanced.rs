@@ -1,5 +1,5 @@
 //! Instanced fills: a region filled with generated shapes and families of parallel lines, laid
-//! out on a lattice or scattered evenly from a seed (ADR 0029, Carto's instanced fill).
+//! out on a lattice or scattered evenly from a seed (ADR 0029).
 //!
 //! - **The settings** of an instanced fill node ([`InstancedSettings`]): the elements it
 //!   stamps ([`InstancedElement`]: a shape, its sizes, its color, how it composites) and its

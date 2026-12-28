@@ -1,7 +1,6 @@
 //! IOF: orienteering maps after the International Orienteering Federation's ISOM, an empty shell
 //! for now. Its maps are printed: an A4 landscape page in millimetres, in CMYK, which stays.
-//! Its symbol catalogue and its tools come in their own issues (`docs/development/feature-parity.md`
-//! records Carto's).
+//! Its symbols, colours, tools and printing come in their own issues (epic #454).
 
 use koebi_doc::{ColorMode, UnitSystem};
 use koebi_i18n::n_;

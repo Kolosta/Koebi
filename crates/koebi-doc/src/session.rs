@@ -1,8 +1,8 @@
 //! What editing a document shares across editors ([ADR 0032]).
 //!
 //! - **The mode and the selection** ([`Mode`], [`Selection`]) live in the [`Document`]: the
-//!   history keeps their changes as steps that do not mark the document as changed, as Carto
-//!   and Blender do ([ADR 0028]). Their revision ([`Document::focus_revision`]) tells caches
+//!   history keeps their changes as steps that do not mark the document as changed, as
+//!   Blender does ([ADR 0028]). Their revision ([`Document::focus_revision`]) tells caches
 //!   when to refresh.
 //! - **The edit context** ([`EditContext`]): pivot point, transform orientation, snapping, the
 //!   2D cursor, the default style of new objects, the tools last used, and what Edit mode picks

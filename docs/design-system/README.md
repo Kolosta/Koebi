@@ -7,8 +7,7 @@ explains why the system works this way.
 - `crates/koebi-design`: the engine (tokens, tables, themes, overrides, views, color vision).
 - `crates/koebi-tokens`: Koebi's tokens (`primitive`, `semantic`, `component`), the palettes'
   data (`palettes`) and the built-in themes (Dark, Dark pink, Muted green, Snow, Arctic, High
-  contrast). They come from the previous C++ application; the [porting report](porting.md)
-  lists every difference.
+  contrast).
 - [Color](color.md): palettes ordered by contrast, which step for which use, how a theme's
   palettes are made, and the contrast every theme guarantees.
 

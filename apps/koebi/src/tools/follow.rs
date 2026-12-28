@@ -1,4 +1,4 @@
-//! Tracing along the drawing's curves with the pen (#308, [ADR 0032]), as Carto's pen did.
+//! Tracing along the drawing's curves with the pen (#308, [ADR 0032]).
 //!
 //! - **Holding Shift** with the pen of a Bézier curve or of a free shape, a diamond marks the
 //!   point of the drawing's curves nearest the pointer, within

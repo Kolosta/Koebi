@@ -355,7 +355,7 @@ impl Path {
     }
 
     /// An exact ellipse: a closed quadratic NURBS on the eight points of its bounding box, the
-    /// corners weighted √2/2, Carto's NURBS circle.
+    /// corners weighted √2/2, the classic NURBS circle.
     pub fn exact_ellipse(center: Point, radii: Vector) -> Self {
         let (rx, ry) = (radii.x, radii.y);
         let corner = core::f64::consts::FRAC_1_SQRT_2;

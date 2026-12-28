@@ -1,4 +1,4 @@
-//! What a folded row of the Outliner shows of what it holds, as Carto's did: an icon for each
+//! What a folded row of the Outliner shows of what it holds: an icon for each
 //! kind of row right under it, in a fixed order, with how many when more than one, on the
 //! selected rows' background when one of them is selected ([`Summaries`]).
 //!

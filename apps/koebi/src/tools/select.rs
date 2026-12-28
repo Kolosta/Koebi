@@ -1,8 +1,8 @@
 //! The Select tool (W): clicks pick objects, drags move them or draw a selection box, as Blender
-//! and Carto do.
+//! does.
 //!
 //! - **A click** on an object selects it alone, active; on an object already selected, it makes
-//!   it active and keeps the others (Carto), so that the active object of a selection can be
+//!   it active and keeps the others, so that the active object of a selection can be
 //!   chosen. On nothing, it deselects everything.
 //! - **Shift+click** toggles: selects an object, makes a selected one active, deselects the
 //!   active one ([`Selection::toggle`]); on nothing, it changes nothing.
@@ -680,7 +680,7 @@ mod tests {
     }
 
     #[test]
-    fn clicks_select_alone_activate_or_deselect_as_blender_and_carto_do() {
+    fn clicks_select_alone_activate_or_deselect() {
         let (a, b) = (NodeId(10), NodeId(20));
         let mut selection = Selection::default();
         clicked(&mut selection, Some(a), false);

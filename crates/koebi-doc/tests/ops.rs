@@ -112,7 +112,7 @@ fn every_operation_undoes_and_redoes() {
     round_trip(&mut doc);
     ops::ungroup(&mut doc, group).unwrap();
     round_trip(&mut doc);
-    // Collections, every change undoable: Carto's were not.
+    // Collections, every change undoable.
     let shapes = ops::add_collection(&mut doc, "Shapes", None).unwrap();
     round_trip(&mut doc);
     let inner = ops::add_collection(&mut doc, "Round", Some(shapes)).unwrap();

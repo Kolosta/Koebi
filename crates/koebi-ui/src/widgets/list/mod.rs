@@ -381,8 +381,7 @@ pub struct ListOptions {
     /// Rows can be dragged before or after others (and into them in a tree).
     pub drag: bool,
     /// A secondary press on a row selects it first, unless it is selected: the menu it opens
-    /// is about that row. Without it, the selection stays as it was (the Outliner's, as
-    /// Carto's).
+    /// is about that row. Without it, the selection stays as it was (the Outliner's).
     pub secondary_selects: bool,
     /// A column before the rows for their dots ([`ListItem::dot`]).
     pub dots: bool,

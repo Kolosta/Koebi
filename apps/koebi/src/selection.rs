@@ -1,5 +1,5 @@
 //! The selection drawn in every viewport (ADR 0032): the contour of each selected object, the
-//! active one wider and lighter, as Blender and Carto show them.
+//! active one wider and lighter, as Blender shows them.
 //!
 //! Beside the contours, the viewports mark each selected object's origin, a dashed line from it
 //! to its parent's, and the bounds of selected groups and instances ([`SelectionMarks`]),

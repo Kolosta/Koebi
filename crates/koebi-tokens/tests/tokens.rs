@@ -218,8 +218,8 @@ fn renamed_tokens_keep_their_values() {
     assert_eq!(design.get(semantic::BORDER_WIDTH_CONTROL), 0.0);
     assert_eq!(design.get(semantic::BORDER_WIDTH_SURFACE), 0.0);
     assert_eq!(design.get(semantic::BORDER_WIDTH_FLOATING), 0.0);
-    // `down` became `pressed` (the button's own value changed later: its default variant is a
-    // neutral control, see the porting report).
+    // A pressed checkbox takes the app's child background (the button's own value differs: its
+    // default variant is a neutral control).
     assert_eq!(
         design.get(component::CHECKBOX_BACKGROUND_COLOR_PRESSED),
         design.get(semantic::BACKGROUND_APP_CHILD)

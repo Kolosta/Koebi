@@ -1,8 +1,8 @@
 # The document, its canvas and the editors
 
 How Koebi's documents are modelled, rendered and edited, and the order the work is done in.
-The decisions are ADRs 0028 to 0033. What the previous C++ application did, feature by feature,
-is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
+The decisions are ADRs 0028 to 0038. The features still to come are issues, ordered by the
+[roadmap](https://github.com/Kolosta/Koebi/issues/571).
 
 ## The model in one page
 

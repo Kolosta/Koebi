@@ -1,5 +1,5 @@
 //! The Shape tool (B): drags draw rectangles, ellipses and triangles, and the pen draws free
-//! shapes: its four variants, as Carto's shape tools did.
+//! shapes: its four variants.
 //!
 //! - **A drag** draws the shape across the box from the press to the pointer: a path object on
 //!   the active page, in the style new objects take ([`DefaultStyle`]), selected and active once

@@ -1,5 +1,5 @@
 //! Snapping (#302): transforms and drawing land on increments, the grid, and the document's
-//! geometry, as in Blender and Carto.
+//! geometry, as in Blender.
 //!
 //! - **Targets** ([`Targets`]), gathered once when a gesture begins from what the canvas draws,
 //!   leaving out what moves: the ends of every segment (*Vertex*), their middles (*Edge

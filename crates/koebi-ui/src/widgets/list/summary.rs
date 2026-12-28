@@ -3,7 +3,7 @@
 //!
 //! A summary draws an icon for each kind, then its number: always in the pill, past one after a
 //! label. A kind holding a selected row shows on the background of selected rows
-//! (`list-row.summary.selected.*`), as Carto's Outliner shows it.
+//! (`list-row.summary.selected.*`).
 
 use koebi_core::{Rect, Vec2};
 use koebi_icons::IconId;

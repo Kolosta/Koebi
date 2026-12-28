@@ -1,5 +1,5 @@
-//! Stroke repeats and marks (ADR 0029, Carto's fence ticks and line marks): objects stamped
-//! along a stroke, as part of its style.
+//! Stroke repeats and marks (ADR 0029), such as a fence's ticks: objects stamped along a
+//! stroke, as part of its style.
 //!
 //! - **Repeats** ([`StrokeRepeat`]): runs of objects along the whole stroke, in groups, laid
 //!   out by pitch, gap, count or density, trimmed at the ends, on either side of the line.

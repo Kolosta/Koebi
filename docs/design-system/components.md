@@ -367,10 +367,9 @@ on the last frame).
 `Ui::scroll_area` clips its content to its rectangle and gives it the scrolled origin and the
 viewport (`ScrollContent`); a `ScrollState` per area keeps the offset and the scrollbars'
 animation. The wheel and trackpads scroll it when the pointer is over it, nothing else on top
-(Shift turns the wheel sideways); one notch is `scrollbar.wheel-step`. Its scrollbars, rebuilt
-from the previous application's, are overlays at the edges of the area (`scrollbar.overlay.*`):
-they lie over the content and never take room from it, on the zebra rows of a list too, so
-content never shifts. Content that must stay clear of them keeps a margin of its own. A grab
+(Shift turns the wheel sideways); one notch is `scrollbar.wheel-step`. Its scrollbars are
+overlays at the edges of the area (`scrollbar.overlay.*`): they lie over the content and never
+take room from it, on the zebra rows of a list too, so content never shifts. Content that must stay clear of them keeps a margin of its own. A grab
 shows only when the content
 overflows, thin at rest, growing and brightening as the pointer comes within
 `scrollbar.overlay.proximity` (eased, the area asking for frames until it settles); dragging
@@ -780,5 +779,5 @@ every frame costs one resolution per frame, and frames without changes read no t
      file's `components_stay_inside_their_rectangles_at_every_token_extreme`).
    - A golden image of the component in its states and variants (`assert_golden!`); run
      `cargo xtask bless` and review the images.
-5. **Docs.** Add the component to the table above and its new tokens to the
-   [porting report](porting.md#added-after-the-port).
+5. **Docs.** Add the component to the table above; its new tokens are documented by their doc
+   comments in `koebi-tokens`.

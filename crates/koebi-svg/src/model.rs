@@ -31,8 +31,8 @@ pub enum Role {
 
 impl Role {
     /// The role a `class` attribute names: the first of `primary` (not `secondary`),
-    /// `secondary`, `tertiary`, `accent` its classes contain, as the previous application's
-    /// icons wrote them (`ds-primary`).
+    /// `secondary`, `tertiary`, `accent` its classes contain, prefixes allowed
+    /// (`ds-primary`).
     pub(crate) fn of_class(class: &str) -> Option<Self> {
         let mut best: Option<Self> = None;
         for name in class.split_whitespace() {

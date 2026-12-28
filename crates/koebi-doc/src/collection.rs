@@ -2,7 +2,7 @@
 //!
 //! Collections form a tree. Membership is many to many: an object may be in several
 //! collections, a collection holds several objects. An object is hidden when any collection it
-//! is in is hidden, or any collection above one of them: Carto looked at direct membership only.
+//! is in is hidden, or any collection above one of them, not only those it is directly in.
 
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -367,7 +367,7 @@ fn a_new_document_ends_the_gesture_and_keeps_the_context_and_the_clipboard() {
 }
 
 #[test]
-fn the_context_starts_as_carto_did_and_remembers_tools() {
+fn the_context_starts_with_its_defaults_and_remembers_tools() {
     let context = EditContext::default();
     assert_eq!(context.pivot, Pivot::MedianPoint);
     assert_eq!(context.orientation, Orientation::Global);

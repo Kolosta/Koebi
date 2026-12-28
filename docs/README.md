@@ -44,8 +44,6 @@ you work on.
   and how to write one.
 - [Gallery](design-system/gallery.md): what the application's window shows, where the design
   state is saved, and the design options of the command line.
-- [Porting report](design-system/porting.md): the differences between Koebi's tokens and the
-  token table of the previous application.
 
 ## Development
 
@@ -56,8 +54,6 @@ you work on.
 - [Actions and shortcuts](development/actions-and-shortcuts.md): declaring actions, when they
   run, modal conventions, input settings.
 - [Editors](development/editors.md): kinds and their state, templates, their shortcuts.
-- [Feature parity with Carto](development/feature-parity.md): every feature of the previous C++
-  application, the phase that brings it back, and its defects not to repeat.
 - [Icons](development/icons.md): the SVG subset icons are drawn in, adding one, color zones.
 - [The `.koebi` file](development/koebi-file.md): the container, its sections and records, how
   damaged, older and newer files are read.
