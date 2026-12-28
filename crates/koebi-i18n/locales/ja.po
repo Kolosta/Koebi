@@ -4881,11 +4881,23 @@ msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
-"Deletes the selected nodes: an object with what only it uses, "
-"any other node alone with its links. The document's output, "
+"Deletes the selected nodes alone, with their links: the nodes "
+"that fed them stay, to be used again. The document's output, "
 "its pages and their stacks stay, and a group's input and output."
 msgstr ""
-"選択したノードを削除します。オブジェクトはそれだけが使うものと一緒に、その他のノードはそのリンクと一緒に削除されます。ドキュメントの出力、ページ、そのスタック、グループの入力と出力は残ります。"
+"選択したノードをそのリンクと一緒に単独で削除します。それらに入力していたノードは残り、再び使えます。ドキュメントの出力、ページ、そのスタック、グループの入力と出力は残ります。"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Delete with Inputs"
+msgstr "入力ごと削除"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deletes the selected nodes with the nodes that feed only them: "
+"an object goes as the Viewport deletes it. The document's output, "
+"its pages and their stacks stay, and a group's input and output."
+msgstr ""
+"選択したノードを、それらだけに入力しているノードと一緒に削除します。オブジェクトはビューポートでの削除と同じように削除されます。ドキュメントの出力、ページ、そのスタック、グループの入力と出力は残ります。"
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
@@ -7881,6 +7893,13 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid ""
+#~ "Deletes the selected nodes: an object with what only it uses, "
+#~ "any other node alone with its links. The document's output, "
+#~ "its pages and their stacks stay, and a group's input and output."
+#~ msgstr ""
+#~ "選択したノードを削除します。オブジェクトはそれだけが使うものと一緒に、その他のノードはそのリンクと一緒に削除されます。ドキュメントの出力、ページ、そのスタック、グループの入力と出力は残ります。"
 
 #~ msgid "Draw and animate, with the Timeline below the Viewport."
 #~ msgstr "ビューポートの下にタイムラインを置いて、描画とアニメーションを行います。"

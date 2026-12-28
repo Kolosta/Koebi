@@ -9,11 +9,13 @@
 //!   every selection of many objects, only those shown, unlocked and on a page
 //!   ([`ops::selectable`]). The Viewport and the Outliner show them. The active node stays
 //!   while it is selected; the ids of nodes gone leave the selection.
-//! - **Delete** (X, Delete): the selected nodes, in one step ([`ops::remove_nodes`]): an object
-//!   as the Viewport deletes it, with what only it uses; any other node alone, its links with
-//!   it. The document's output, its pages and their stacks stay, which the document needs, and
-//!   inside a group its Group Input and Group Output; the Info editor says so. What went leaves
-//!   the selection, with its points and its marks.
+//! - **Delete** (X, Delete): the selected nodes alone, objects included, in one step
+//!   ([`ops::remove_nodes`], [`Reach::Alone`]): their links go with them, and what fed them
+//!   stays where it is, to be used again. **Delete with Inputs** (Ctrl+X): the selected nodes
+//!   with what only they use ([`Reach::WithInputs`]): an object as the Viewport deletes it.
+//!   Either way the document's output, its pages and their stacks stay, which the document
+//!   needs, and inside a group its Group Input and Group Output; the Info editor says so. What
+//!   went leaves the selection, with its points and its marks.
 //! - **Mute** (M): the selected nodes that can be, in one step ([`ops::mute_nodes`], ADR 0034):
 //!   muted unless every one already is, then unmuted. A muted node passes its first input of
 //!   each output's type through, or gives nothing. The Info editor says why when none of them
@@ -30,7 +32,7 @@
 //!   one step ([`arranging`]).
 
 use koebi_core::input::{Key, ModifierKey};
-use koebi_doc::ops::{self, OpError, Removal};
+use koebi_doc::ops::{self, OpError, Reach, Removal};
 use koebi_doc::session::RunError;
 use koebi_doc::{Document, Graph, GroupId, KindRef, NodeId, Selection, Session};
 use koebi_i18n::{n_, tr};
@@ -177,13 +179,13 @@ impl Operation for SelectNodes {
     }
 }
 
-/// Deletes the selected nodes.
+/// Deletes the selected nodes alone.
 pub(crate) static DELETE: ActionDef = ActionDef {
     id: "node-graph.delete",
     label: n_!("Delete"),
     description: n_!(
-        "Deletes the selected nodes: an object with what only it uses, any other node alone with \
-        its links. The document's output, its pages and their stacks stay, and a group's input \
+        "Deletes the selected nodes alone, with their links: the nodes that fed them stay, to be \
+        used again. The document's output, its pages and their stacks stay, and a group's input \
         and output."
     ),
     context: NODE_GRAPH,
@@ -193,13 +195,32 @@ pub(crate) static DELETE: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Edit, 7)),
 };
 
-/// Deletes the selected nodes, in one step.
+/// Deletes the selected nodes with what only they use.
+pub(crate) static DELETE_WITH_INPUTS: ActionDef = ActionDef {
+    id: "node-graph.delete-with-inputs",
+    label: n_!("Delete with Inputs"),
+    description: n_!(
+        "Deletes the selected nodes with the nodes that feed only them: an object goes as the \
+        Viewport deletes it. The document's output, its pages and their stacks stay, and a \
+        group's input and output."
+    ),
+    context: NODE_GRAPH,
+    defaults: &[Shortcut::key(Key::X).primary()],
+    repeats: false,
+    when: None,
+    hint: None,
+};
+
+/// Deletes the selected nodes, alone or with what only they use, in one step.
 #[derive(Debug)]
-pub(crate) struct Delete;
+pub(crate) struct Delete {
+    action: &'static ActionDef,
+    reach: Reach,
+}
 
 impl Operation for Delete {
     fn action(&self) -> &'static ActionDef {
-        &DELETE
+        self.action
     }
 
     fn poll(&self, session: &Session) -> bool {
@@ -209,8 +230,8 @@ impl Operation for Delete {
     fn run(&self, session: &mut Session) -> Outcome {
         let nodes: Vec<_> = selected(session).collect();
         let at = at(session).to_vec();
-        let removed = session.run(n_!("Delete"), |document| {
-            let removal = ops::remove_nodes(document, &at, &nodes)?;
+        let removed = session.run(self.action.label, |document| {
+            let removal = ops::remove_nodes(document, &at, &nodes, self.reach)?;
             if let Some(selection) = without_gone(document.selection(), document) {
                 document.select(selection, n_!("Select"));
             }
@@ -511,7 +532,7 @@ pub(crate) use arranging::ARRANGE;
 pub(crate) use showing::{SHOW_PREVIEWS, SHOW_UNUSED};
 
 /// The Node Graph's operations.
-pub(crate) static OPERATIONS: [&dyn Operation; 10] = [
+pub(crate) static OPERATIONS: [&dyn Operation; 11] = [
     &SelectNodes {
         action: &SELECT_ALL,
         choice: Choice::All,
@@ -524,7 +545,14 @@ pub(crate) static OPERATIONS: [&dyn Operation; 10] = [
         action: &SELECT_INVERT,
         choice: Choice::Invert,
     },
-    &Delete,
+    &Delete {
+        action: &DELETE,
+        reach: Reach::Alone,
+    },
+    &Delete {
+        action: &DELETE_WITH_INPUTS,
+        reach: Reach::WithInputs,
+    },
     &Mute,
     &showing::ShowUnused,
     &showing::ShowPreviews,

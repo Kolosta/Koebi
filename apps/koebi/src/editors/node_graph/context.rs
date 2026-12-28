@@ -30,8 +30,8 @@ use super::select::to_graph;
 use super::style::Style;
 use super::{FRAME_ALL, NODE_GRAPH, View, framing, links};
 use crate::operations::node_graph::{
-    ARRANGE, DELETE, DESELECT_ALL, GROUP, MUTE, SELECT_ALL, SELECT_INVERT, SHOW_PREVIEWS,
-    SHOW_UNUSED, UNGROUP,
+    ARRANGE, DELETE, DELETE_WITH_INPUTS, DESELECT_ALL, GROUP, MUTE, SELECT_ALL, SELECT_INVERT,
+    SHOW_PREVIEWS, SHOW_UNUSED, UNGROUP,
 };
 use crate::operations::polls;
 
@@ -72,7 +72,7 @@ enum Entry {
 }
 
 /// The Node menu: some node selected.
-static NODE: [Entry; 16] = [
+static NODE: [Entry; 17] = [
     Entry::Title(n_!("Node")),
     Entry::Operation(&SELECT_ALL),
     Entry::Operation(&DESELECT_ALL),
@@ -86,6 +86,7 @@ static NODE: [Entry; 16] = [
     Entry::Operation(&UNGROUP),
     Entry::Separator,
     Entry::Operation(&DELETE),
+    Entry::Operation(&DELETE_WITH_INPUTS),
     Entry::Separator,
     Entry::Operation(&ARRANGE),
     Entry::FrameAll,

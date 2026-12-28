@@ -9,6 +9,7 @@
 
 mod clusters;
 mod copies;
+mod deleting;
 mod groups;
 mod instances;
 mod links;
@@ -49,6 +50,7 @@ pub use clusters::{Deviation, customization, is_customized, reset_to_automatic};
 pub use copies::{
     COPY_STEP, CopiedObjects, ObjectCopy, copy_objects, duplicate, duplicate_linked, paste_objects,
 };
+pub use deleting::delete;
 pub use groups::{can_group, entered, entered_group, group_nodes, ungroup_nodes};
 pub use instances::{
     Copies, can_make_single, copies, instances_of, make_single, set_copies, set_source, source_of,
@@ -65,7 +67,9 @@ pub use modifiers::{
     KINDS as MODIFIERS, add_modifier, copied_by, is_modifier, is_shared_modifier, modifiers_into,
     move_modifier, operand_of, remove_modifier, set_copied, set_operand,
 };
-pub use nodes::{Removal, mute_nodes, place_nodes, remove_nodes, show_previews, show_unused};
+pub use nodes::{
+    Reach, Removal, mute_nodes, place_nodes, remove_nodes, show_previews, show_unused,
+};
 pub use pickable::{contents, may_feed, operands, sources};
 pub use places::{
     NewPaint, PaintFamily, PaintPlace, PaintTargets, SharedInput, add_paints, edit_input_at,
@@ -2693,104 +2697,6 @@ fn follow_lattice(
         }
     }
     Ok(true)
-}
-
-/// Deletes `object` (X, Delete), with what only it uses: its geometry chain, its paints and the
-/// values that feed only them, and for a group its stack and every member, deleted the same
-/// way. Its children stay where they are, their parent cleared (*Keep Transform*);
-/// instances of it lose their source; it leaves its stacks and collections. Objects kept aside
-/// in no page that only it uses go with it: the source of an instance pasted without its own.
-///
-/// # Errors
-///
-/// When `object` is not an object, or an edit fails.
-pub fn delete(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
-    if placement(doc.graph(), object).is_none() {
-        return Err(OpError::WrongKind(object));
-    }
-    transaction(doc, "Delete", |doc| {
-        delete_within(doc, object, &mut Vec::new())
-    })
-}
-
-/// Deletes `object` as [`delete`] says, within its transaction. `going` holds the objects whose
-/// deletion is under way around it, which it never deletes again: objects that hold one another,
-/// as links closing a cycle may make them (an object linked into its own clip stack, ADR 0028),
-/// go once each (issue #424).
-fn delete_within(
-    doc: &mut Document,
-    object: NodeId,
-    going: &mut Vec<NodeId>,
-) -> Result<(), OpError> {
-    going.push(object);
-    // Children keep their place in the world.
-    for child in transforms::children(doc.graph(), object) {
-        clear_parent(doc, child, ClearParent::KeepTransform)?;
-    }
-    // What it holds goes with it: a group's members, what an object clips, its masks, each
-    // still held by it when its turn comes. They lie two links up its inputs (issue #422);
-    // one that a member's deletion leaves held by it goes as well.
-    for member in masks::two_up(doc.graph(), object) {
-        if !going.contains(&member) && transforms::holder(doc.graph(), member) == Some(object) {
-            delete_within(doc, member, going)?;
-        }
-    }
-    // The object, and every node whose outputs only feed what goes: its own upstream,
-    // found up the links into what goes. A node feeding two that go is met again when the
-    // second goes. Objects stay, but those kept aside in no page to feed others.
-    let graph = doc.graph();
-    let mut doomed = std::collections::BTreeSet::from([object]);
-    // Masking, its coverages go too; a clip stack it leaves empty goes after it.
-    let layer = placement(graph, object).map(|sockets| SocketRef::new(object, sockets.layer));
-    let coverages = layer.into_iter().flat_map(|layer| graph.links_from(layer));
-    doomed.extend(
-        coverages
-            .map(|link| link.to.node)
-            .filter(|&node| transforms::masked(graph, node).is_some()),
-    );
-    let left = transforms::stack_of(graph, object);
-    let mut next = vec![object];
-    while let Some(node) = next.pop() {
-        let sources = graph.links_of(node).filter(|link| link.to.node == node);
-        for source in sources.map(|link| link.from.node) {
-            let feeds_what_goes = || {
-                let consumers = graph
-                    .links_of(source)
-                    .filter(|link| link.from.node == source);
-                consumers
-                    .map(|link| link.to.node)
-                    .all(|to| doomed.contains(&to))
-            };
-            let kept = || transforms::page_of(graph, source).is_none();
-            if !doomed.contains(&source)
-                && (placement(graph, source).is_none() || kept())
-                && feeds_what_goes()
-            {
-                doomed.insert(source);
-                next.push(source);
-            }
-        }
-    }
-    // Their collections forget the objects that go.
-    let mut forgotten: std::collections::BTreeMap<CollectionId, Vec<NodeId>> =
-        std::collections::BTreeMap::new();
-    for &node in &doomed {
-        for collection in doc.collections().of(node) {
-            forgotten.entry(collection.id).or_default().push(node);
-        }
-    }
-    for (collection, nodes) in forgotten {
-        edit_collection(doc, collection, |c| {
-            for node in &nodes {
-                c.members.remove(node);
-            }
-        })?;
-    }
-    for node in doomed {
-        doc.apply(Edit::RemoveNode(node))?;
-    }
-    going.pop();
-    masks::drop_emptied(doc, left)
 }
 
 /// Applies `change` to a copy of collection `id`, as one edit.

@@ -110,6 +110,14 @@ impl Harness {
         said
     }
 
+    /// Presses `key` with `modifiers` held, runs what it triggered, and draws a frame.
+    pub(super) fn chord_running(&mut self, modifiers: Modifiers, key: Key) -> Vec<Outcome> {
+        self.hold(modifiers);
+        let said = self.press_running(key);
+        self.hold(Modifiers::NONE);
+        said
+    }
+
     /// Turns the wheel by `delta` notches where the pointer is, then draws a frame.
     pub(super) fn wheel(&mut self, delta: Vec2) {
         let position = self.pointer;

@@ -5089,14 +5089,29 @@ msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
-"Deletes the selected nodes: an object with what only it uses, "
-"any other node alone with its links. The document's output, "
+"Deletes the selected nodes alone, with their links: the nodes "
+"that fed them stay, to be used again. The document's output, "
 "its pages and their stacks stay, and a group's input and output."
 msgstr ""
-"Supprime les nœuds sélectionnés : un objet avec ce que lui seul "
-"utilise, tout autre nœud seul avec ses liens. La sortie du document, "
-"ses pages et leurs piles restent, ainsi que l’entrée et la sortie "
-"d’un groupe."
+"Supprime les nœuds sélectionnés seuls, avec leurs liens : les "
+"nœuds qui les alimentaient restent, pour servir à nouveau. La "
+"sortie du document, ses pages et leurs piles restent, ainsi "
+"que l’entrée et la sortie d’un groupe."
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Delete with Inputs"
+msgstr "Supprimer avec les entrées"
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deletes the selected nodes with the nodes that feed only them: "
+"an object goes as the Viewport deletes it. The document's output, "
+"its pages and their stacks stay, and a group's input and output."
+msgstr ""
+"Supprime les nœuds sélectionnés avec les nœuds qui n’alimentent "
+"qu’eux : un objet part comme la Vue le supprime. La sortie du "
+"document, ses pages et leurs piles restent, ainsi que l’entrée "
+"et la sortie d’un groupe."
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
@@ -8379,6 +8394,16 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid ""
+#~ "Deletes the selected nodes: an object with what only it uses, "
+#~ "any other node alone with its links. The document's output, "
+#~ "its pages and their stacks stay, and a group's input and output."
+#~ msgstr ""
+#~ "Supprime les nœuds sélectionnés : un objet avec ce que lui seul "
+#~ "utilise, tout autre nœud seul avec ses liens. La sortie du document, "
+#~ "ses pages et leurs piles restent, ainsi que l’entrée et la sortie "
+#~ "d’un groupe."
 
 #~ msgid "Draw and animate, with the Timeline below the Viewport."
 #~ msgstr "Dessiner et animer, la Chronologie sous la Vue."

@@ -4876,8 +4876,19 @@ msgstr ""
 
 #: apps/koebi/src/operations/node_graph.rs
 msgid ""
-"Deletes the selected nodes: an object with what only it uses, "
-"any other node alone with its links. The document's output, "
+"Deletes the selected nodes alone, with their links: the nodes "
+"that fed them stay, to be used again. The document's output, "
+"its pages and their stacks stay, and a group's input and output."
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid "Delete with Inputs"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph.rs
+msgid ""
+"Deletes the selected nodes with the nodes that feed only them: "
+"an object goes as the Viewport deletes it. The document's output, "
 "its pages and their stacks stay, and a group's input and output."
 msgstr ""
 

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use koebi_core::LinearRgba;
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{fill, float};
-use koebi_doc::ops::{self, OpError, Removal};
+use koebi_doc::ops::{self, OpError, Reach, Removal};
 use koebi_doc::{Document, EditError, GroupId, KindRef, NodeId, Selection, SocketRef, Value};
 use koebi_geom::Point;
 use tint::{RED, drawn, ends, painted, square, tint};
@@ -139,7 +139,7 @@ fn removing_nodes_inside_a_group_keeps_its_input_and_output() {
     let (input, output) = ends(&doc, group);
     let mut evaluator = Evaluator::new();
     undone(&mut doc, |doc| {
-        let removal = ops::remove_nodes(doc, &[group], &[input, inner, output]);
+        let removal = ops::remove_nodes(doc, &[group], &[input, inner, output], Reach::Alone);
         assert_eq!(
             removal,
             Ok(Removal {
@@ -154,7 +154,7 @@ fn removing_nodes_inside_a_group_keeps_its_input_and_output() {
     assert_eq!(drawn(&mut evaluator, &doc), []);
     // Only its ends asked for: nothing goes, and no step.
     let steps = doc.undo_labels().count();
-    let removal = ops::remove_nodes(&mut doc, &[group], &[input, output]);
+    let removal = ops::remove_nodes(&mut doc, &[group], &[input, output], Reach::Alone);
     assert_eq!(
         removal,
         Ok(Removal {
@@ -163,6 +163,39 @@ fn removing_nodes_inside_a_group_keeps_its_input_and_output() {
         })
     );
     assert_eq!(doc.undo_labels().count(), steps);
+}
+
+#[test]
+fn removing_nodes_with_inputs_inside_a_group_keeps_its_input() {
+    let (mut doc, object, paint) = square();
+    let (group, inner) = tint(&mut doc);
+    painted(&mut doc, (object, paint), group);
+    let (input, output) = ends(&doc, group);
+    let at = [group];
+    // A number inside, feeding the fill alone in place of the group's opacity.
+    let number = doc
+        .add_node_in(&at, KindRef::Static(float::KIND))
+        .expect("a number");
+    doc.link_in(
+        &at,
+        SocketRef::new(number, 0),
+        SocketRef::new(inner, fill::OPACITY.index()),
+    )
+    .expect("a link");
+    undone(&mut doc, |doc| {
+        let removal = ops::remove_nodes(doc, &at, &[inner], Reach::WithInputs);
+        assert_eq!(
+            removal,
+            Ok(Removal {
+                removed: 1,
+                kept: 0
+            })
+        );
+    });
+    let graph = inside(&doc, group);
+    assert!(graph.node(inner).is_none() && graph.node(number).is_none());
+    // The group's ends stay, though the input fed only the fill.
+    assert!(graph.node(input).is_some() && graph.node(output).is_some());
 }
 
 #[test]

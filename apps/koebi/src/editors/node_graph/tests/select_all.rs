@@ -14,14 +14,6 @@ use super::{Harness, PRIMARY, document};
 use crate::operations::{APPLICATION, Outcome};
 
 impl Harness {
-    /// Presses `key` with `modifiers` held, runs what it triggered, and draws a frame.
-    fn chord_running(&mut self, modifiers: Modifiers, key: Key) -> Vec<Outcome> {
-        self.hold(modifiers);
-        let said = self.press_running(key);
-        self.hold(Modifiers::NONE);
-        said
-    }
-
     /// Every node of the document, in the graph's order.
     fn every_node(&self) -> Vec<NodeId> {
         let graph = self.session.document().graph();

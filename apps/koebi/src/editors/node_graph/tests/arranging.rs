@@ -11,7 +11,7 @@ use crate::operations::node_graph::ARRANGE;
 use crate::operations::{self, APPLICATION, Outcome};
 
 /// The Node menu's *Arrange*.
-const NODE_ARRANGE: usize = 14;
+const NODE_ARRANGE: usize = 15;
 /// The Node Graph menu's *Arrange*.
 const GRAPH_ARRANGE: usize = 5;
 
