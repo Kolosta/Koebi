@@ -236,7 +236,8 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   when it closes (`sidebar/fields.rs`, shared by the tabs). Sizes count in percent of the
   stroke's width or in the rulers' unit, as the first mark's object does; a value goes only to
   the objects that count the same way. The *Units* row counts the selected marks one way or the
-  other, each from its own stroke's width, the drawing staying as it was
+  other, each from the width its own stroke draws with, a link's included, the drawing staying
+  as it was
   (`ops::count_marks_in`); an object added counts as its mark or its gap does
   (`ops::add_mark_objects`),
   and a mark left without objects counts in percent. Letting go of the pattern's length, or of

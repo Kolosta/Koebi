@@ -1177,8 +1177,9 @@ pub fn update_marks(
 /// Counts each of `marks` in shares of its stroke's width in percent (`percent`), or in lengths
 /// as that width counts: its distance from the line and its objects' sizes, shifts and own
 /// distances, the drawing staying as it was. One step; marks counted that way already, and
-/// marks no longer there, are passed over; each must be listed once. The width is the one set
-/// on the stroke: on a stroke without width, the numbers stay and only count the other way.
+/// marks no longer there, are passed over; each must be listed once. The width is the one the
+/// stroke draws with ([`stroke_width`]), a link's included: on a stroke without width, the
+/// numbers stay and only count the other way.
 /// How many marks changed.
 ///
 /// # Errors
@@ -1225,11 +1226,15 @@ pub fn remove_mark_objects(
     update_marks_on_widths(doc, marks, |mark, width| mark.remove_object(place, width))
 }
 
-/// The width set on stroke `stroke`, which its marks' shares count on; `None` when it is no
-/// stroke.
+/// The width stroke `stroke` draws with, which its marks' shares count on: what the link into
+/// its Width input gives, as evaluation reads it ([`transforms::input_value`]), else its own
+/// (#348); `None` when it is no stroke.
 pub fn stroke_width(doc: &Document, stroke: NodeId) -> Option<f64> {
-    let node = doc.graph().typed::<stroke::Stroke>(stroke)?;
-    Some(node.get(stroke::WIDTH))
+    let graph = doc.graph();
+    let node = graph.typed::<stroke::Stroke>(stroke)?;
+    let width = SocketRef::new(stroke, stroke::WIDTH.index());
+    let read = transforms::input_value(graph, width).and_then(|value| f64::from_value(&value));
+    Some(read.unwrap_or_else(|| node.get(stroke::WIDTH)))
 }
 
 /// [`update_marks`], `change` given each mark and the width of its stroke ([`stroke_width`]).
