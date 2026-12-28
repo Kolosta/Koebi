@@ -1,6 +1,7 @@
 # 0033. Modules specialize the application; the splash screen starts documents and modules
 
-- Status: Accepted
+- Status: Accepted, the *Modules* part superseded by
+  [0038](0038-extensions-add-ons-and-modules.md)
 - Date: 2026-11-17
 - Deciders: @Kolosta
 

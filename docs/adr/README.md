@@ -42,8 +42,9 @@ one and link both.
 | [0030](0030-interface-in-zoomable-spaces.md) | The interface in zoomable spaces: every component scales with the space it lies in | Accepted |
 | [0031](0031-koebi-document-file.md) | The `.koebi` document: a versioned binary container with its preview, known to each system | Accepted |
 | [0032](0032-editing-across-editors.md) | Editing across editors: one session, operations as live transactions, tool visuals where the pointer is | Accepted |
-| [0033](0033-modules-and-splash-screen.md) | Modules specialize the application; the splash screen starts documents and modules | Accepted |
+| [0033](0033-modules-and-splash-screen.md) | Modules specialize the application; the splash screen starts documents and modules | Accepted, modules superseded by 0038 |
 | [0034](0034-muted-nodes.md) | Muted nodes pass their input of the same type through, or give nothing | Accepted |
 | [0035](0035-unused-sockets-per-node.md) | Each node keeps whether the Node Graph shows its unused sockets | Accepted |
 | [0036](0036-node-groups.md) | Node groups are functions of their inputs, evaluated in a scope of their own for each use | Accepted |
 | [0037](0037-inspecting-values-in-the-node-graph.md) | The Node Graph shows values: the Preview node shows what enters it, and nodes keep a live preview | Accepted |
+| [0038](0038-extensions-add-ons-and-modules.md) | Extensions: add-ons add to Koebi, modules specialize it, and every document opens in every module | Accepted |

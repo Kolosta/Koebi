@@ -58,7 +58,9 @@ is in [`docs/development/feature-parity.md`](../development/feature-parity.md).
 - **Files** are `.koebi` binary containers with an embedded preview (ADR 0031), known to
   Windows (icon, open, thumbnails), Linux (type, thumbnailer), macOS, iOS and Android (icon,
   type).
-- **Modules** specialize the application (ADR 0033): IOF and Typographie, empty at first.
+- **Extensions** (ADR 0038): add-ons add to Koebi; modules (IOF, Typographie) specialize it
+  while they are active. Every document opens in every module, and the module can be switched
+  with the document open. IOF and Typographie are built in and off by default.
 
 ## Crates
 
@@ -185,13 +187,30 @@ inside a phase can overlap.
 ### 5. Application
 
 1. The splash screen: presets, page formats, recent files with previews, modules.
-2. Modules: the `Module` API and host; IOF and Typographie as empty modules; workspace presets.
+2. Modules: the `Module` API; IOF and Typographie as empty modules; workspace presets (#444,
+   #445; the rest follows ADR 0038).
 3. The file menu and the application menu; the Info log of operations.
+
+### 6. Completion and corrections
+
+The maintainer's review of December 2026, mixed with the work under way:
+1. The Node Graph complete (#449).
+2. The side panel reworked (#450).
+3. The corrections to the Viewport (#446), the menus and components (#447), and the
+   editors, the workspace and documents (#448).
+
+### After the canvas
+
+The roadmap (#571) orders the next milestones:
+1. Performance at scale and a complete benchmark (#451).
+2. A stable command API, then MCP and the headless mode (#452).
+3. Extensions (#453), then the IOF module (#454).
+4. The Typographie module, a base for glyph editing (#455).
+5. Python scripting over the command API (#456).
 
 ### Later
 
 - Gradients, images (#20), text objects.
-- Export to PNG, PDF and SVG; print proofing (overprint, separations, flattener).
+- Print proofing (overprint, separations, flattener), after the export of #544.
 - The swatch table (Palette) and Colour Usage editors.
-- IOF and Typographie content.
-- GPU picking, external modules.
+- GPU picking.
