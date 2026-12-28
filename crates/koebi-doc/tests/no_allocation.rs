@@ -3,7 +3,10 @@
 //! ADR 0026 counts it).
 
 use koebi_doc::eval::Evaluator;
-use koebi_doc::kinds::{color, fill, math, path_object, transform, vector, vector_math};
+use koebi_doc::kinds::{
+    clamp, color, fill, map_range, math, mix, path_object, random_value, transform, vector,
+    vector_math,
+};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::{
     Document, Edit, GroupSocket, Interface, KindRef, Quantity, SocketRef, SocketType, Value,
@@ -166,8 +169,8 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
         SocketRef::new(objects[2], path_object::LOCATION.index()),
     )
     .expect("its location");
-    // Places Math nodes compute along the chain: a location from that Vector node twice, a
-    // rotation of a Math node's own numbers.
+    // Places computing nodes give along the chain: a location from that Vector node twice, a
+    // rotation of a Math node whose A a chain of nodes computes.
     let sum = doc.add_node(vector_math::KIND).expect("a vector math node");
     for input in [vector_math::A, vector_math::B] {
         doc.link(
@@ -187,6 +190,26 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
         SocketRef::new(objects[3], path_object::ROTATION.index()),
     )
     .expect("its rotation");
+    // Its A drawn at random, taken to another range, clamped and mixed.
+    let chain = [
+        (map_range::KIND, map_range::VALUE.index()),
+        (clamp::KIND, clamp::VALUE.index()),
+        (mix::float::KIND, mix::float::A.index()),
+    ];
+    let mut last = doc
+        .add_node(random_value::float::KIND)
+        .expect("a random value");
+    for (kind, input) in chain {
+        let node = doc.add_node(kind).expect("a node");
+        doc.link(SocketRef::new(last, 0), SocketRef::new(node, input))
+            .expect("a link");
+        last = node;
+    }
+    doc.link(
+        SocketRef::new(last, mix::float::RESULT.index()),
+        SocketRef::new(turn, math::A.index()),
+    )
+    .expect("its A");
     let graph = doc.graph();
     let deepest = objects[5];
     let first = (

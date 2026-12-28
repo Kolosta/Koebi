@@ -32,7 +32,6 @@
 //! - **The CPU reference** ([`reference`](mod@reference)) computes the shader's coverage and
 //!   the compositing in the same arithmetic, for the tests.
 
-mod blend;
 mod canvas;
 mod cells;
 mod compose;

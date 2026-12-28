@@ -277,7 +277,7 @@ pub enum Family {
     Paint,
     /// Merge, blend, mask, coverage.
     Composition,
-    /// Constant values.
+    /// Values given: constants, and values drawn at random.
     Value,
     /// What computes values from values: math.
     Math,

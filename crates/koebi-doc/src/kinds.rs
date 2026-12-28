@@ -49,8 +49,17 @@ pub const ALL: &[&NodeKind] = &[
     float::KIND,
     vector::KIND,
     transform::KIND,
+    random_value::float::KIND,
+    random_value::int::KIND,
+    random_value::vector::KIND,
+    random_value::boolean::KIND,
     math::KIND,
     vector_math::KIND,
+    map_range::KIND,
+    clamp::KIND,
+    mix::float::KIND,
+    mix::vector::KIND,
+    mix::color::KIND,
     boolean_math::KIND,
     compare::float::KIND,
     compare::int::KIND,
@@ -70,7 +79,12 @@ pub const ALL: &[&NodeKind] = &[
 ];
 
 /// Every family of kinds of this module (ADR 0039).
-pub const FAMILIES: &[&KindFamily] = &[compare::FAMILY, switch::FAMILY];
+pub const FAMILIES: &[&KindFamily] = &[
+    random_value::FAMILY,
+    mix::FAMILY,
+    compare::FAMILY,
+    switch::FAMILY,
+];
 
 /// The family `kind` belongs to, if any.
 #[must_use]
@@ -560,40 +574,17 @@ pub mod offset {
 pub mod along_path;
 pub mod array;
 pub mod boolean_math;
+pub mod clamp;
 pub mod compare;
+pub mod map_range;
 pub mod math;
+pub mod mix;
+pub mod random_value;
 pub mod switch;
 pub mod vector_math;
 
-/// Whether nodes of `kind` compute their outputs from their inputs alone, which the graph then
-/// decides: the Math, Vector Math, Boolean Math, Compare and Switch nodes ([`computed`]).
-pub(crate) fn computes(kind: &NodeKind) -> bool {
-    [math::KIND.id, vector_math::KIND.id, boolean_math::KIND.id].contains(&kind.id)
-        || compare::FAMILY.type_of(kind).is_some()
-        || switch::is_switch(kind)
-}
-
-/// What output `output` of a node of `kind` gives when the kind computes it from its inputs
-/// alone ([`computes`]), `read` giving the value each input takes, asked only for those it
-/// uses: one function for evaluation and for what an editor shows of an input the node drives,
-/// so that they agree. `None` for another kind, or an output it does not have.
-pub(crate) fn computed(
-    kind: &NodeKind,
-    output: usize,
-    read: impl FnMut(usize) -> Option<Value>,
-) -> Option<Value> {
-    if kind.id == math::KIND.id {
-        math::computed(output, read)
-    } else if kind.id == vector_math::KIND.id {
-        vector_math::computed(output, read)
-    } else if kind.id == boolean_math::KIND.id {
-        boolean_math::computed(output, read)
-    } else if switch::is_switch(kind) {
-        switch::computed(output, read)
-    } else {
-        compare::computed(kind, output, read)
-    }
-}
+mod computing;
+pub(crate) use computing::{computed, computes};
 
 /// A solid fill.
 pub mod fill {

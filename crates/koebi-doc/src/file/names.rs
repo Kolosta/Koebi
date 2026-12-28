@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 22] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 24] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -197,6 +197,12 @@ const ENUMS: [(EnumKind, &str, &[&str]); 22] = [
         "color-compare-operation",
         &["equal", "not-equal", "brighter", "darker"],
     ),
+    (
+        EnumKind::MapRangeMode,
+        "map-range-mode",
+        &["linear", "stepped", "smooth-step", "smoother-step"],
+    ),
+    (EnumKind::ClampMode, "clamp-mode", &["min-max", "range"]),
 ];
 
 /// The id of the enumeration `kind`.
@@ -302,8 +308,8 @@ mod tests {
     use super::*;
     use crate::value::{
         AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
-        ColorCompareOp, CompareOp, InstancedLayout, MathOp, PatternAnchor, PatternClip,
-        ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        ClampMode, ColorCompareOp, CompareOp, InstancedLayout, MapRangeMode, MathOp, PatternAnchor,
+        PatternClip, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
         VectorCompareMode, VectorMathOp,
     };
 
@@ -338,6 +344,8 @@ mod tests {
             (EnumKind::CompareOp, CompareOp::ALL.len()),
             (EnumKind::VectorCompareMode, VectorCompareMode::ALL.len()),
             (EnumKind::ColorCompareOp, ColorCompareOp::ALL.len()),
+            (EnumKind::MapRangeMode, MapRangeMode::ALL.len()),
+            (EnumKind::ClampMode, ClampMode::ALL.len()),
         ];
         // Every enumeration a socket can hold, listed once.
         assert_eq!(counts.len(), ENUMS.len());
@@ -411,5 +419,7 @@ mod tests {
         stored_by_name::<CompareOp>();
         stored_by_name::<VectorCompareMode>();
         stored_by_name::<ColorCompareOp>();
+        stored_by_name::<MapRangeMode>();
+        stored_by_name::<ClampMode>();
     }
 }

@@ -77,8 +77,8 @@ pub use setup::{ColorMode, PrintTechnique, Setup, UnitSystem};
 pub use swatch::{Swatch, SwatchId, Swatches};
 pub use value::{
     AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
-    ColorCompareOp, CompareOp, Conversion, EnumKind, Geometry, InstancedLayout, MathOp,
-    PatternAnchor, PatternClip, Quantity, ScatterMode, Socket, SocketEnum, SocketType, SocketValue,
-    Stored, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits, Text, Value, VectorCompareMode,
-    VectorMathOp,
+    ClampMode, ColorCompareOp, CompareOp, Conversion, EnumKind, Geometry, InstancedLayout,
+    MapRangeMode, MathOp, PatternAnchor, PatternClip, Quantity, ScatterMode, Socket, SocketEnum,
+    SocketType, SocketValue, Stored, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits, Text, Value,
+    VectorCompareMode, VectorMathOp,
 };

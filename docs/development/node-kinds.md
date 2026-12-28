@@ -415,6 +415,53 @@ reference` (or `cargo xtask bless`) and commit the page.
 | --- | --- |
 | Transform | `transform` |
 
+### Random Value (`koebi.value.random.float`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Min | `float` | `0` |  |
+| Max | `float` | `1` |  |
+| Seed | `int` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Value | `float` |
+
+### Random Value (`koebi.value.random.int`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Min | `int` | `0` |  |
+| Max | `int` | `100` |  |
+| Seed | `int` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Value | `int` |
+
+### Random Value (`koebi.value.random.vector`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Min | `vector` | `(0, 0)` |  |
+| Max | `vector` | `(1, 1)` |  |
+| Seed | `int` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Value | `vector` |
+
+### Random Value (`koebi.value.random.bool`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Probability | `float` | `0.5` | percent |
+| Seed | `int` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Value | `bool` |
+
 ## Math
 
 ### Math (`koebi.math.math`)
@@ -445,6 +492,77 @@ reference` (or `cargo xtask bless`) and commit the page.
 | --- | --- |
 | Vector | `vector` |
 | Value | `float` |
+
+### Map Range (`koebi.math.map_range`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Mode | `enum:map-range-mode` | `linear` |  |
+| Value | `float` | `1` |  |
+| From min | `float` | `0` |  |
+| From max | `float` | `1` |  |
+| To min | `float` | `0` |  |
+| To max | `float` | `1` |  |
+| Steps | `int` | `4` |  |
+| Clamp | `bool` | `true` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `float` |
+
+### Clamp (`koebi.math.clamp`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Mode | `enum:clamp-mode` | `min-max` |  |
+| Value | `float` | `1` |  |
+| Min | `float` | `0` |  |
+| Max | `float` | `1` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `float` |
+
+### Mix (`koebi.math.mix.float`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Factor | `float` | `0.5` | percent |
+| A | `float` | `0` |  |
+| B | `float` | `1` |  |
+| Clamp factor | `bool` | `true` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `float` |
+
+### Mix (`koebi.math.mix.vector`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Factor | `float` | `0.5` | percent |
+| A | `vector` | `(0, 0)` |  |
+| B | `vector` | `(1, 1)` |  |
+| Clamp factor | `bool` | `true` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `vector` |
+
+### Mix (`koebi.math.mix.color`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Blend mode | `enum:blend-mode` | `normal` |  |
+| Factor | `float` | `0.5` | percent |
+| A | `color` | linear `(0, 0, 0, 1)` |  |
+| B | `color` | linear `(1, 1, 1, 1)` |  |
+| Clamp factor | `bool` | `true` |  |
+| Clamp result | `bool` | `false` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `color` |
 
 ## Logic
 

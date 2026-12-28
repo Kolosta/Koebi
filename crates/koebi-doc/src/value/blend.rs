@@ -1,20 +1,15 @@
-//! Compositing a source onto a backdrop (ADR 0029): the W3C *Compositing and Blending Level 1*
-//! formulas, the twelve separable modes and the four non-separable ones, and Erase, on linear,
-//! premultiplied colors. `shaders/composite.frag` computes the same in the same order; the CPU
-//! reference ([`crate::reference`]) calls these.
-//!
-//! A source of premultiplied color `cs` and alpha `as`, scaled by its opacity and its mask,
-//! composites onto a backdrop `cb`, `ab` by source-over with blending:
-//! `co = cs·(1 − ab) + cb·(1 − as) + as·ab·B(Cb, Cs)` and `ao = as + ab·(1 − as)`, where `Cs` and
-//! `Cb` are the colors unpremultiplied and `B` the mode's blend function. Erase is
-//! destination-out: `co = cb·(1 − as)`, `ao = ab·(1 − as)`.
+//! The blend functions of the blend modes, by the W3C's *Compositing and Blending Level 1*: the
+//! twelve separable modes and the four non-separable ones, on unpremultiplied colors in linear
+//! light ([`BlendMode::blend`]); and compositing by them, source-over or Erase, on premultiplied
+//! colors ([`BlendMode::composite`]). The canvas composites a layer onto what lies below by
+//! them, and a Mix node of colors mixes by them.
 
 #![allow(
     clippy::many_single_char_names,
     reason = "the W3C specification's names, which this follows formula by formula"
 )]
 
-use koebi_doc::BlendMode;
+use super::BlendMode;
 
 /// The luminosity of a color by the W3C's weights.
 fn lum(c: [f32; 3]) -> f32 {
@@ -125,46 +120,56 @@ fn separable(mode: BlendMode, b: f32, s: f32) -> f32 {
     }
 }
 
-/// The blend function of `mode`: what the source's color becomes over the backdrop's, both
-/// unpremultiplied.
-pub(crate) fn blended(mode: BlendMode, b: [f32; 3], s: [f32; 3]) -> [f32; 3] {
-    match mode {
-        BlendMode::Hue => set_lum(set_sat(s, sat(b)), lum(b)),
-        BlendMode::Saturation => set_lum(set_sat(b, sat(s)), lum(b)),
-        BlendMode::Color => set_lum(s, lum(b)),
-        BlendMode::Luminosity => set_lum(b, lum(s)),
-        _ => [0, 1, 2].map(|channel| separable(mode, b[channel], s[channel])),
-    }
-}
-
-/// `source` (premultiplied, already scaled by its opacity and mask) composited onto `backdrop`
-/// (premultiplied) in `mode`.
-pub(crate) fn composite(mode: BlendMode, backdrop: [f32; 4], source: [f32; 4]) -> [f32; 4] {
-    let (ab, a_s) = (backdrop[3], source[3]);
-    match mode {
-        BlendMode::Erase => backdrop.map(|channel| channel * (1.0 - a_s)),
-        BlendMode::Normal => {
-            let keep = 1.0 - a_s;
-            [0, 1, 2, 3].map(|channel| source[channel] + backdrop[channel] * keep)
+impl BlendMode {
+    /// The blend function of the mode: what the source's color `s` becomes over the backdrop's
+    /// `b`, both unpremultiplied, in linear light. Normal and Erase, which blend nothing, give
+    /// the source.
+    #[must_use]
+    pub(crate) fn blend(self, b: [f32; 3], s: [f32; 3]) -> [f32; 3] {
+        let mode = self;
+        match mode {
+            BlendMode::Hue => set_lum(set_sat(s, sat(b)), lum(b)),
+            BlendMode::Saturation => set_lum(set_sat(b, sat(s)), lum(b)),
+            BlendMode::Color => set_lum(s, lum(b)),
+            BlendMode::Luminosity => set_lum(b, lum(s)),
+            _ => [0, 1, 2].map(|channel| separable(mode, b[channel], s[channel])),
         }
-        _ => {
-            let unpremultiplied = |c: [f32; 4]| {
-                if c[3] > 0.0 {
-                    [c[0] / c[3], c[1] / c[3], c[2] / c[3]]
-                } else {
-                    [0.0; 3]
-                }
-            };
-            let mix = blended(mode, unpremultiplied(backdrop), unpremultiplied(source));
-            let both = a_s * ab;
-            let mut out = [0.0; 4];
-            for channel in 0..3 {
-                out[channel] = source[channel] * (1.0 - ab)
-                    + backdrop[channel] * (1.0 - a_s)
-                    + both * mix[channel];
+    }
+
+    /// `source` (premultiplied, already scaled by its opacity and mask) composited onto
+    /// `backdrop` (premultiplied) in the mode: source-over with blending,
+    /// `co = cs·(1 − ab) + cb·(1 − as) + as·ab·B(Cb, Cs)` and `ao = as + ab·(1 − as)`, or
+    /// destination-out for Erase, `co = cb·(1 − as)`, `ao = ab·(1 − as)`. The canvas's
+    /// `composite.frag` computes the same in the same order.
+    #[must_use]
+    pub fn composite(self, backdrop: [f32; 4], source: [f32; 4]) -> [f32; 4] {
+        let mode = self;
+        let (ab, a_s) = (backdrop[3], source[3]);
+        match mode {
+            BlendMode::Erase => backdrop.map(|channel| channel * (1.0 - a_s)),
+            BlendMode::Normal => {
+                let keep = 1.0 - a_s;
+                [0, 1, 2, 3].map(|channel| source[channel] + backdrop[channel] * keep)
             }
-            out[3] = a_s + ab * (1.0 - a_s);
-            out
+            _ => {
+                let unpremultiplied = |c: [f32; 4]| {
+                    if c[3] > 0.0 {
+                        [c[0] / c[3], c[1] / c[3], c[2] / c[3]]
+                    } else {
+                        [0.0; 3]
+                    }
+                };
+                let mix = mode.blend(unpremultiplied(backdrop), unpremultiplied(source));
+                let both = a_s * ab;
+                let mut out = [0.0; 4];
+                for channel in 0..3 {
+                    out[channel] = source[channel] * (1.0 - ab)
+                        + backdrop[channel] * (1.0 - a_s)
+                        + both * mix[channel];
+                }
+                out[3] = a_s + ab * (1.0 - a_s);
+                out
+            }
         }
     }
 }
@@ -195,20 +200,20 @@ mod tests {
         );
         assert!((low - high).abs() < 1e-3);
         // Non-separable: luminosity keeps the backdrop's hue and the source's lightness.
-        let out = blended(BlendMode::Luminosity, [0.8, 0.2, 0.2], [0.5, 0.5, 0.5]);
+        let out = BlendMode::Luminosity.blend([0.8, 0.2, 0.2], [0.5, 0.5, 0.5]);
         assert!((lum(out) - 0.5).abs() < 1e-5 && out[0] > out[1]);
-        let gray = blended(BlendMode::Saturation, [0.4, 0.6, 0.2], [0.5, 0.5, 0.5]);
+        let gray = BlendMode::Saturation.blend([0.4, 0.6, 0.2], [0.5, 0.5, 0.5]);
         assert!(
             (gray[0] - gray[1]).abs() < 1e-6 && (lum(gray) - lum([0.4, 0.6, 0.2])).abs() < 1e-5
         );
+    }
+
+    #[test]
+    fn composite_over_transparent_is_the_source_and_erase_removes() {
         // Over transparent, any mode is the source; Erase removes what the source covers.
         let source = [0.2, 0.1, 0.05, 0.5];
-        assert_eq!(composite(BlendMode::Difference, [0.0; 4], source), source);
-        let erased = composite(
-            BlendMode::Erase,
-            [0.4, 0.4, 0.4, 0.8],
-            [1.0, 0.0, 0.0, 0.25],
-        );
+        assert_eq!(BlendMode::Difference.composite([0.0; 4], source), source);
+        let erased = BlendMode::Erase.composite([0.4, 0.4, 0.4, 0.8], [1.0, 0.0, 0.0, 0.25]);
         assert!((erased[3] - 0.6).abs() < 1e-6 && (erased[0] - 0.3).abs() < 1e-6);
     }
 }

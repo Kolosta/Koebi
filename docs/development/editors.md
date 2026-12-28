@@ -647,9 +647,9 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
     *Geometry*, *Modifiers* (those of `ops::MODIFIERS` that change a geometry), *Instancing*,
     *Paints*, *Composition*, *Values*, *Math*, *Logic*, *Inspection*. The document's output and
     pages are left out: a document has one output, and pages come from the page tools. A family
-    of kinds is listed once, by its first kind (a Switch of numbers, a Compare of numbers), whose
-    Type row gives the others. Names are translated, section titles in the `node` context of the
-    node names.
+    of kinds is listed once, by its first kind (a Mix, a Compare or a Switch of numbers, a
+    Random Value of numbers among the values), whose Type row gives the others. Names are
+    translated, section titles in the `node` context of the node names.
   - **Groups** ([`adding/groups.rs`](../../apps/koebi/src/editors/node_graph/adding/groups.rs)):
     while the document has node groups, a last section lists those of its top graph by name,
     letters compared without their case, each adding a use named after its group. Inside a

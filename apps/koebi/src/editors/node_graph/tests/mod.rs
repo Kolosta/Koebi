@@ -51,6 +51,7 @@ mod menus;
 mod moving;
 mod muting;
 mod previews;
+mod ranges;
 mod routed;
 mod select;
 mod select_all;

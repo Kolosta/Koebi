@@ -1,6 +1,6 @@
 #version 450
 // A group composited onto the target below it (ADR 0029): the W3C Compositing and Blending
-// Level 1 formulas on linear, premultiplied colors, the same as crates/koebi-canvas/src/blend.rs
+// Level 1 formulas on linear, premultiplied colors, the same as crates/koebi-doc/src/value/blend.rs
 // in the same order. Targets share their size: each pixel reads its own texel, never filtered.
 //
 // Normal and Erase leave the compositing to fixed-function blending (over and destination-out):

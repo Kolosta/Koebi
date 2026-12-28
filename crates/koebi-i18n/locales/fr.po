@@ -491,300 +491,445 @@ msgctxt "blend mode"
 msgid "Erase"
 msgstr "Effacement"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Functions"
 msgstr "Fonctions"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Add"
 msgstr "Addition"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Subtract"
 msgstr "Soustraction"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Multiply"
 msgstr "Multiplication"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Divide"
 msgstr "Division"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Power"
 msgstr "Puissance"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Logarithm"
 msgstr "Logarithme"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Square Root"
 msgstr "Racine carrée"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Absolute"
 msgstr "Valeur absolue"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Comparison"
 msgstr "Comparaisons"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Minimum"
 msgstr "Minimum"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Maximum"
 msgstr "Maximum"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Compare"
 msgstr "Comparer"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Smooth Minimum"
 msgstr "Minimum lissé"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Smooth Maximum"
 msgstr "Maximum lissé"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Sign"
 msgstr "Signe"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Rounding"
 msgstr "Arrondis"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Round"
 msgstr "Arrondi"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Floor"
 msgstr "Arrondi inférieur"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Ceil"
 msgstr "Arrondi supérieur"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Truncate"
 msgstr "Troncature"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Fraction"
 msgstr "Partie fractionnaire"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Modulo"
 msgstr "Modulo"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Wrap"
 msgstr "Bouclage"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Snap"
 msgstr "Arrondi au pas"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Ping-Pong"
 msgstr "Ping-pong"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Trigonometric"
 msgstr "Trigonométrie"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Sine"
 msgstr "Sinus"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Cosine"
 msgstr "Cosinus"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Tangent"
 msgstr "Tangente"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Arcsine"
 msgstr "Arc sinus"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Arccosine"
 msgstr "Arc cosinus"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Arctangent"
 msgstr "Arc tangente"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "Arctan2"
 msgstr "Arc tangente 2"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Conversion"
 msgstr "Conversion"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "To Radians"
 msgstr "En radians"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "math operation"
 msgid "To Degrees"
 msgstr "En degrés"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Add"
 msgstr "Addition"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Subtract"
 msgstr "Soustraction"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Multiply"
 msgstr "Multiplication"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Divide"
 msgstr "Division"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Scale"
 msgstr "Mise à l’échelle"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Absolute"
 msgstr "Valeur absolue"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Minimum"
 msgstr "Minimum"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Maximum"
 msgstr "Maximum"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Floor"
 msgstr "Arrondi inférieur"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Ceil"
 msgstr "Arrondi supérieur"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Round"
 msgstr "Arrondi"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Snap"
 msgstr "Arrondi au pas"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Measures"
 msgstr "Mesures"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Length"
 msgstr "Longueur"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Distance"
 msgstr "Distance"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Dot Product"
 msgstr "Produit scalaire"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Cross Product"
 msgstr "Produit vectoriel"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "choice heading"
 msgid "Directions"
 msgstr "Directions"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Normalize"
 msgstr "Normalisation"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Rotate"
 msgstr "Rotation"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Project"
 msgstr "Projection"
 
-#: apps/koebi/src/editors/choices.rs
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "vector math operation"
 msgid "Reflect"
 msgstr "Réflexion"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "And"
+msgstr "Et"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Or"
+msgstr "Ou"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Not"
+msgstr "Non"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Not And"
+msgstr "Non-et"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Not Or"
+msgstr "Non-ou"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Exclusive Or"
+msgstr "Ou exclusif"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Not Exclusive Or"
+msgstr "Non-ou exclusif"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "boolean math operation"
+msgid "Imply"
+msgstr "Implication"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "compare operation"
+msgid "Less Than"
+msgstr "Inférieur à"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "compare operation"
+msgid "Less Than or Equal"
+msgstr "Inférieur ou égal à"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "compare operation"
+msgid "Greater Than"
+msgstr "Supérieur à"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "compare operation"
+msgid "Greater Than or Equal"
+msgstr "Supérieur ou égal à"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "compare operation"
+msgid "Equal"
+msgstr "Égal à"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "compare operation"
+msgid "Not Equal"
+msgstr "Différent de"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "vector compare mode"
+msgid "Element-Wise"
+msgstr "Par composante"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "vector compare mode"
+msgid "Length"
+msgstr "Longueur"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "vector compare mode"
+msgid "Average"
+msgstr "Moyenne"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "vector compare mode"
+msgid "Dot Product"
+msgstr "Produit scalaire"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "vector compare mode"
+msgid "Direction"
+msgstr "Direction"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "color compare operation"
+msgid "Equal"
+msgstr "Égale à"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "color compare operation"
+msgid "Not Equal"
+msgstr "Différente de"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "color compare operation"
+msgid "Brighter"
+msgstr "Plus claire"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "color compare operation"
+msgid "Darker"
+msgstr "Plus foncée"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "map range mode"
+msgid "Linear"
+msgstr "Linéaire"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "map range mode"
+msgid "Stepped"
+msgstr "Par paliers"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "map range mode"
+msgid "Smooth Step"
+msgstr "Lissé"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "map range mode"
+msgid "Smoother Step"
+msgstr "Très lissé"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "clamp mode"
+msgid "Min Max"
+msgstr "Min puis max"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "clamp mode"
+msgid "Range"
+msgstr "Intervalle"
 
 #: apps/koebi/src/editors/choices.rs
 msgctxt "fill rule"
@@ -1020,121 +1165,6 @@ msgstr "Gauche"
 msgctxt "along side"
 msgid "Right"
 msgstr "Droite"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "And"
-msgstr "Et"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Or"
-msgstr "Ou"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Not"
-msgstr "Non"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Not And"
-msgstr "Non-et"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Not Or"
-msgstr "Non-ou"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Exclusive Or"
-msgstr "Ou exclusif"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Not Exclusive Or"
-msgstr "Non-ou exclusif"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "boolean math operation"
-msgid "Imply"
-msgstr "Implication"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "compare operation"
-msgid "Less Than"
-msgstr "Inférieur à"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "compare operation"
-msgid "Less Than or Equal"
-msgstr "Inférieur ou égal à"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "compare operation"
-msgid "Greater Than"
-msgstr "Supérieur à"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "compare operation"
-msgid "Greater Than or Equal"
-msgstr "Supérieur ou égal à"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "compare operation"
-msgid "Equal"
-msgstr "Égal à"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "compare operation"
-msgid "Not Equal"
-msgstr "Différent de"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "vector compare mode"
-msgid "Element-Wise"
-msgstr "Par composante"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "vector compare mode"
-msgid "Length"
-msgstr "Longueur"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "vector compare mode"
-msgid "Average"
-msgstr "Moyenne"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "vector compare mode"
-msgid "Dot Product"
-msgstr "Produit scalaire"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "vector compare mode"
-msgid "Direction"
-msgstr "Direction"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "color compare operation"
-msgid "Equal"
-msgstr "Égale à"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "color compare operation"
-msgid "Not Equal"
-msgstr "Différente de"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "color compare operation"
-msgid "Brighter"
-msgstr "Plus claire"
-
-#: apps/koebi/src/editors/choices.rs
-msgctxt "color compare operation"
-msgid "Darker"
-msgstr "Plus foncée"
 
 #: apps/koebi/src/editors/fill_stroke/mod.rs
 #: apps/koebi/src/editors/strokes_fills/mod.rs
@@ -1940,6 +1970,21 @@ msgstr "Aiguillage"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Map Range"
+msgstr "Changement d’intervalle"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Mix"
+msgstr "Mélange"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Random Value"
+msgstr "Valeur aléatoire"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -1982,6 +2027,61 @@ msgstr "Résultat"
 msgctxt "node"
 msgid "Output"
 msgstr "Sortie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Min"
+msgstr "Min"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Max"
+msgstr "Max"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Probability"
+msgstr "Probabilité"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "From min"
+msgstr "Min de départ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "From max"
+msgstr "Max de départ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "To min"
+msgstr "Min d’arrivée"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "To max"
+msgstr "Max d’arrivée"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Steps"
+msgstr "Paliers"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Factor"
+msgstr "Facteur"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clamp factor"
+msgstr "Borner le facteur"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Clamp result"
+msgstr "Borner le résultat"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

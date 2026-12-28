@@ -4,20 +4,20 @@
 //! headings of their groups ([`HEADING`]); and what a dropdown of one shows ([`Menu`]), the
 //! Properties editor's and the Node Graph's alike.
 
-use koebi_doc::{
-    BooleanMathOp, ColorCompareOp, CompareOp, EnumKind, MathOp, VectorCompareMode, VectorMathOp,
-};
+use koebi_doc::EnumKind;
 use koebi_i18n::{nc_, trc};
 use koebi_ui::MenuItem;
 
 use super::blend_modes::{BLEND, BLENDS};
 
+mod nodes;
+
 /// The choices of an enumeration: its names' context, then each variant's index and name.
 pub(crate) type Choices = (&'static str, &'static [(u32, &'static str)]);
 
 /// The most entries an enumeration's choices hold, headings included: the math operations'.
-pub(crate) const MAX: usize = MATH_CHOICES.len();
-const _: () = assert!(BLENDS.len() <= MAX && VECTOR_CHOICES.len() <= MAX);
+pub(crate) const MAX: usize = nodes::MATH.len();
+const _: () = assert!(BLENDS.len() <= MAX && nodes::VECTOR_MATH.len() <= MAX);
 
 /// The index of a heading among an enumeration's choices: a title above the variants after it,
 /// which no click chooses.
@@ -38,159 +38,6 @@ const BLEND_CHOICES: [(u32, &str); BLENDS.len()] = {
     }
     choices
 };
-
-/// The math operations, under the headings of their groups.
-const MATH_CHOICES: [(u32, &str); 37] = [
-    (HEADING, nc_!("choice heading", "Functions")),
-    (MathOp::Add as u32, nc_!("math operation", "Add")),
-    (MathOp::Subtract as u32, nc_!("math operation", "Subtract")),
-    (MathOp::Multiply as u32, nc_!("math operation", "Multiply")),
-    (MathOp::Divide as u32, nc_!("math operation", "Divide")),
-    (MathOp::Power as u32, nc_!("math operation", "Power")),
-    (
-        MathOp::Logarithm as u32,
-        nc_!("math operation", "Logarithm"),
-    ),
-    (
-        MathOp::SquareRoot as u32,
-        nc_!("math operation", "Square Root"),
-    ),
-    (MathOp::Absolute as u32, nc_!("math operation", "Absolute")),
-    (HEADING, nc_!("choice heading", "Comparison")),
-    (MathOp::Minimum as u32, nc_!("math operation", "Minimum")),
-    (MathOp::Maximum as u32, nc_!("math operation", "Maximum")),
-    (MathOp::Compare as u32, nc_!("math operation", "Compare")),
-    (
-        MathOp::SmoothMinimum as u32,
-        nc_!("math operation", "Smooth Minimum"),
-    ),
-    (
-        MathOp::SmoothMaximum as u32,
-        nc_!("math operation", "Smooth Maximum"),
-    ),
-    (MathOp::Sign as u32, nc_!("math operation", "Sign")),
-    (HEADING, nc_!("choice heading", "Rounding")),
-    (MathOp::Round as u32, nc_!("math operation", "Round")),
-    (MathOp::Floor as u32, nc_!("math operation", "Floor")),
-    (MathOp::Ceil as u32, nc_!("math operation", "Ceil")),
-    (MathOp::Truncate as u32, nc_!("math operation", "Truncate")),
-    (MathOp::Fraction as u32, nc_!("math operation", "Fraction")),
-    (MathOp::Modulo as u32, nc_!("math operation", "Modulo")),
-    (MathOp::Wrap as u32, nc_!("math operation", "Wrap")),
-    (MathOp::Snap as u32, nc_!("math operation", "Snap")),
-    (MathOp::PingPong as u32, nc_!("math operation", "Ping-Pong")),
-    (HEADING, nc_!("choice heading", "Trigonometric")),
-    (MathOp::Sine as u32, nc_!("math operation", "Sine")),
-    (MathOp::Cosine as u32, nc_!("math operation", "Cosine")),
-    (MathOp::Tangent as u32, nc_!("math operation", "Tangent")),
-    (MathOp::Arcsine as u32, nc_!("math operation", "Arcsine")),
-    (
-        MathOp::Arccosine as u32,
-        nc_!("math operation", "Arccosine"),
-    ),
-    (
-        MathOp::Arctangent as u32,
-        nc_!("math operation", "Arctangent"),
-    ),
-    (MathOp::Arctan2 as u32, nc_!("math operation", "Arctan2")),
-    (HEADING, nc_!("choice heading", "Conversion")),
-    (
-        MathOp::ToRadians as u32,
-        nc_!("math operation", "To Radians"),
-    ),
-    (
-        MathOp::ToDegrees as u32,
-        nc_!("math operation", "To Degrees"),
-    ),
-];
-
-/// The vector math operations, under the headings of their groups.
-const VECTOR_CHOICES: [(u32, &str); 24] = [
-    (HEADING, nc_!("choice heading", "Functions")),
-    (
-        VectorMathOp::Add as u32,
-        nc_!("vector math operation", "Add"),
-    ),
-    (
-        VectorMathOp::Subtract as u32,
-        nc_!("vector math operation", "Subtract"),
-    ),
-    (
-        VectorMathOp::Multiply as u32,
-        nc_!("vector math operation", "Multiply"),
-    ),
-    (
-        VectorMathOp::Divide as u32,
-        nc_!("vector math operation", "Divide"),
-    ),
-    (
-        VectorMathOp::Scale as u32,
-        nc_!("vector math operation", "Scale"),
-    ),
-    (
-        VectorMathOp::Absolute as u32,
-        nc_!("vector math operation", "Absolute"),
-    ),
-    (
-        VectorMathOp::Minimum as u32,
-        nc_!("vector math operation", "Minimum"),
-    ),
-    (
-        VectorMathOp::Maximum as u32,
-        nc_!("vector math operation", "Maximum"),
-    ),
-    (HEADING, nc_!("choice heading", "Rounding")),
-    (
-        VectorMathOp::Floor as u32,
-        nc_!("vector math operation", "Floor"),
-    ),
-    (
-        VectorMathOp::Ceil as u32,
-        nc_!("vector math operation", "Ceil"),
-    ),
-    (
-        VectorMathOp::Round as u32,
-        nc_!("vector math operation", "Round"),
-    ),
-    (
-        VectorMathOp::Snap as u32,
-        nc_!("vector math operation", "Snap"),
-    ),
-    (HEADING, nc_!("choice heading", "Measures")),
-    (
-        VectorMathOp::Length as u32,
-        nc_!("vector math operation", "Length"),
-    ),
-    (
-        VectorMathOp::Distance as u32,
-        nc_!("vector math operation", "Distance"),
-    ),
-    (
-        VectorMathOp::DotProduct as u32,
-        nc_!("vector math operation", "Dot Product"),
-    ),
-    (
-        VectorMathOp::CrossProduct as u32,
-        nc_!("vector math operation", "Cross Product"),
-    ),
-    (HEADING, nc_!("choice heading", "Directions")),
-    (
-        VectorMathOp::Normalize as u32,
-        nc_!("vector math operation", "Normalize"),
-    ),
-    (
-        VectorMathOp::Rotate as u32,
-        nc_!("vector math operation", "Rotate"),
-    ),
-    (
-        VectorMathOp::Project as u32,
-        nc_!("vector math operation", "Project"),
-    ),
-    (
-        VectorMathOp::Reflect as u32,
-        nc_!("vector math operation", "Reflect"),
-    ),
-];
 
 /// The choices of `kind`.
 pub(crate) const fn of(kind: EnumKind) -> Choices {
@@ -319,117 +166,14 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
                 (2, nc_!("along side", "Right")),
             ],
         ),
-        EnumKind::MathOp => ("math operation", &MATH_CHOICES),
-        EnumKind::VectorMathOp => ("vector math operation", &VECTOR_CHOICES),
-        EnumKind::BooleanMathOp => (
-            "boolean math operation",
-            &[
-                (
-                    BooleanMathOp::And as u32,
-                    nc_!("boolean math operation", "And"),
-                ),
-                (
-                    BooleanMathOp::Or as u32,
-                    nc_!("boolean math operation", "Or"),
-                ),
-                (
-                    BooleanMathOp::Not as u32,
-                    nc_!("boolean math operation", "Not"),
-                ),
-                (
-                    BooleanMathOp::Nand as u32,
-                    nc_!("boolean math operation", "Not And"),
-                ),
-                (
-                    BooleanMathOp::Nor as u32,
-                    nc_!("boolean math operation", "Not Or"),
-                ),
-                (
-                    BooleanMathOp::Xor as u32,
-                    nc_!("boolean math operation", "Exclusive Or"),
-                ),
-                (
-                    BooleanMathOp::Xnor as u32,
-                    nc_!("boolean math operation", "Not Exclusive Or"),
-                ),
-                (
-                    BooleanMathOp::Imply as u32,
-                    nc_!("boolean math operation", "Imply"),
-                ),
-            ],
-        ),
-        EnumKind::CompareOp => (
-            "compare operation",
-            &[
-                (
-                    CompareOp::LessThan as u32,
-                    nc_!("compare operation", "Less Than"),
-                ),
-                (
-                    CompareOp::LessEqual as u32,
-                    nc_!("compare operation", "Less Than or Equal"),
-                ),
-                (
-                    CompareOp::GreaterThan as u32,
-                    nc_!("compare operation", "Greater Than"),
-                ),
-                (
-                    CompareOp::GreaterEqual as u32,
-                    nc_!("compare operation", "Greater Than or Equal"),
-                ),
-                (CompareOp::Equal as u32, nc_!("compare operation", "Equal")),
-                (
-                    CompareOp::NotEqual as u32,
-                    nc_!("compare operation", "Not Equal"),
-                ),
-            ],
-        ),
-        EnumKind::VectorCompareMode => (
-            "vector compare mode",
-            &[
-                (
-                    VectorCompareMode::ElementWise as u32,
-                    nc_!("vector compare mode", "Element-Wise"),
-                ),
-                (
-                    VectorCompareMode::Length as u32,
-                    nc_!("vector compare mode", "Length"),
-                ),
-                (
-                    VectorCompareMode::Average as u32,
-                    nc_!("vector compare mode", "Average"),
-                ),
-                (
-                    VectorCompareMode::DotProduct as u32,
-                    nc_!("vector compare mode", "Dot Product"),
-                ),
-                (
-                    VectorCompareMode::Direction as u32,
-                    nc_!("vector compare mode", "Direction"),
-                ),
-            ],
-        ),
-        EnumKind::ColorCompareOp => (
-            "color compare operation",
-            &[
-                (
-                    ColorCompareOp::Equal as u32,
-                    nc_!("color compare operation", "Equal"),
-                ),
-                (
-                    ColorCompareOp::NotEqual as u32,
-                    nc_!("color compare operation", "Not Equal"),
-                ),
-                (
-                    ColorCompareOp::Brighter as u32,
-                    nc_!("color compare operation", "Brighter"),
-                ),
-                (
-                    ColorCompareOp::Darker as u32,
-                    nc_!("color compare operation", "Darker"),
-                ),
-            ],
-        ),
+        EnumKind::MathOp => ("math operation", &nodes::MATH),
+        EnumKind::VectorMathOp => ("vector math operation", &nodes::VECTOR_MATH),
+        EnumKind::BooleanMathOp => ("boolean math operation", nodes::BOOLEAN_MATH),
+        EnumKind::CompareOp => ("compare operation", nodes::COMPARE),
+        EnumKind::VectorCompareMode => ("vector compare mode", nodes::VECTOR_COMPARE),
+        EnumKind::ColorCompareOp => ("color compare operation", nodes::COLOR_COMPARE),
+        EnumKind::MapRangeMode => ("map range mode", nodes::MAP_RANGE),
+        EnumKind::ClampMode => ("clamp mode", nodes::CLAMP),
     }
 }
 
@@ -488,9 +232,10 @@ impl Menu {
 #[cfg(test)]
 mod tests {
     use koebi_doc::{
-        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode,
-        InstancedLayout, PatternAnchor, PatternClip, ScatterMode, SocketEnum, StrokeAlign,
-        StrokeCap, StrokeJoin, StrokeUnits,
+        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
+        ClampMode, ColorCompareOp, CompareOp, InstancedLayout, MapRangeMode, MathOp, PatternAnchor,
+        PatternClip, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        VectorCompareMode, VectorMathOp,
     };
     use koebi_geom::{BooleanOp, FillRule};
 
@@ -536,6 +281,8 @@ mod tests {
         assert!(names_every(CompareOp::ALL));
         assert!(names_every(VectorCompareMode::ALL));
         assert!(names_every(ColorCompareOp::ALL));
+        assert!(names_every(MapRangeMode::ALL));
+        assert!(names_every(ClampMode::ALL));
         assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
     }
 

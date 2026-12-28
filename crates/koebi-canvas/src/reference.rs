@@ -215,8 +215,9 @@ fn draw(
             };
             let cover = coverage(data, cell, center, rule);
             let source = instance.color.map(|channel| channel * cover);
-            *pixel =
-                crate::blend::composite(koebi_doc::BlendMode::Normal, *pixel, source).map(half);
+            *pixel = koebi_doc::BlendMode::Normal
+                .composite(*pixel, source)
+                .map(half);
         }
     }
 }
@@ -232,7 +233,7 @@ pub fn render(program: &koebi_doc::eval::Program, view: &crate::View) -> Vec<[f3
 /// premultiplied, each store rounded to half precision as the GPU's targets are. The frame's
 /// script runs on a stack of images: layers drawn over the top one, each pixel covered by
 /// [`coverage`], groups composited onto the one below by the W3C formulas the shader uses
-/// (`blend.rs`). A view showing more than a canvas holds
+/// (`BlendMode::composite`). A view showing more than a canvas holds
 /// draws what fits.
 pub fn render_pages<P: std::borrow::Borrow<koebi_doc::eval::Program>>(
     pages: &[P],
@@ -266,7 +267,7 @@ pub fn render_pages<P: std::borrow::Borrow<koebi_doc::eval::Program>>(
                 };
                 for (backdrop, source) in below.iter_mut().zip(source) {
                     let source = source.map(|channel| channel * opacity);
-                    *backdrop = crate::blend::composite(mode, *backdrop, source).map(half);
+                    *backdrop = mode.composite(*backdrop, source).map(half);
                 }
             }
             Op::PopMask { invert } => {
@@ -279,9 +280,9 @@ pub fn render_pages<P: std::borrow::Borrow<koebi_doc::eval::Program>>(
                 for ((backdrop, content), mask) in below.iter_mut().zip(content).zip(mask) {
                     let shown = if invert { 1.0 - mask[3] } else { mask[3] };
                     let source = content.map(|channel| channel * shown);
-                    *backdrop =
-                        crate::blend::composite(koebi_doc::BlendMode::Normal, *backdrop, source)
-                            .map(half);
+                    *backdrop = koebi_doc::BlendMode::Normal
+                        .composite(*backdrop, source)
+                        .map(half);
                 }
             }
         }
