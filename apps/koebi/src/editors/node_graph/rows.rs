@@ -10,6 +10,8 @@
 //! - **Unused sockets** are left out until the editor shows them (ADR 0028): an output nothing
 //!   reads, a pass-through output nothing reads, and an input nothing enters that has no field
 //!   and passes nothing read through.
+//! - **Types** (ADR 0039, [`super::data_type`]): a node whose kind belongs to a family of kinds
+//!   shows its data type in a dropdown, on a row below its outputs.
 //! - **Previews** (ADR 0037, [`super::preview`]): a Preview node shows what enters it, in a
 //!   square for a picture (a layer, a geometry, a paint, a coverage), on lines for a value; a
 //!   node showing its live preview ([`Node::is_showing_preview`]) shows what its first output
@@ -19,21 +21,32 @@ use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Inspected;
 use koebi_doc::kinds::preview;
 use koebi_doc::{
-    Family, Graph, GroupSocket, KindRef, Node, NodeGroup, NodeKind, Quantity, SocketRef, SocketType,
+    Family, Graph, GroupSocket, KindRef, Node, NodeGroup, Quantity, SocketRef, SocketType,
 };
 use koebi_render::{Corners, RectPrimitive};
 use koebi_ui::{Align, FontStyle, Ui, WidgetId};
 
-use super::fields::{self, Field, States, Width};
+use super::data_type;
+use super::fields::{self, Field, States};
 use super::style::Style;
 use crate::editors::lengths::Lengths;
 use crate::editors::node_names;
+
+mod widths;
+
+pub(super) use widths::Widths;
+
+/// The index the id of a node's Type row is made with, apart from its inputs' fields'.
+pub(super) const TYPE_ROW: u64 = u64::MAX;
 
 /// A row of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Row {
     /// Declared output `index`: its label at the right, its socket on the right edge.
     Output(usize),
+    /// The node's data type, in a dropdown of its family's types ([`super::data_type`]): no
+    /// socket.
+    Type,
     /// Input `input`: its label at the left, its socket on the left edge, and on the right
     /// edge the socket of the output `through` passing it through. `ends` links enter it; with
     /// none, its value shows in `field`, if its type has one.
@@ -109,6 +122,9 @@ pub(super) fn rows_of(graph: &Graph, node: &Node, is_showing_all: bool, rows: &m
             .filter(|&output| is_read(output))
             .map(Row::Output),
     );
+    if data_type::family_of(kind).is_some() {
+        rows.push(Row::Type);
+    }
     rows.extend(preview_row(graph, node));
     for input in 0..inputs {
         let ends = graph.links_into(SocketRef::new(id, input)).len();
@@ -280,70 +296,6 @@ fn socket_height(ends: usize, style: &Style) -> f32 {
     ends * (style.socket_size + style.multi_gap) - style.multi_gap
 }
 
-/// The room `row` of `node` asks for inside the node's padding: its label's, or its field's.
-fn width(ui: &mut Ui<'_>, node: &Node, row: &Row, lengths: Lengths, style: &Style) -> Width {
-    let font = &ui.styles().text.label;
-    let kind = node.kind();
-    match *row {
-        Row::Output(index) => {
-            Width::Row(ui.text_width(output_name(kind, index).unwrap_or_default(), font))
-        }
-        Row::Input { input, field, .. } => {
-            let name = input_name(kind, input).unwrap_or_default();
-            match field {
-                Some(field) => fields::width(ui, field, name, lengths, style),
-                None => Width::Row(ui.text_width(name, font)),
-            }
-        }
-        Row::Preview { look, .. } => Width::Row(super::preview::width(ui, look, lengths, style)),
-    }
-}
-
-/// The widths of the rows with a field measured in one pass over the nodes, by kind and input:
-/// the nodes of a kind of the application share each such row's label and field, so a row is
-/// measured once for all of them, which formats a sample value.
-#[derive(Clone, Debug, Default)]
-pub(super) struct Widths {
-    /// The kind, the input and its field, and the width measured.
-    known: Vec<(&'static NodeKind, usize, Field, Width)>,
-}
-
-impl Widths {
-    /// Forgets the widths: another pass, which may measure them otherwise.
-    pub(super) fn clear(&mut self) {
-        self.known.clear();
-    }
-
-    /// The room `row` of `node` asks for inside the node's padding, as [`width`] measures it.
-    pub(super) fn of(
-        &mut self,
-        ui: &mut Ui<'_>,
-        (node, row): (&Node, &Row),
-        lengths: Lengths,
-        style: &Style,
-    ) -> Width {
-        let (
-            KindRef::Static(kind),
-            &Row::Input {
-                input,
-                field: Some(field),
-                ..
-            },
-        ) = (node.kind(), row)
-        else {
-            return width(ui, node, row, lengths, style);
-        };
-        let known = (self.known.iter())
-            .find(|&&(of, at, shown, _)| of.id == kind.id && at == input && shown == field);
-        if let Some(&(.., width)) = known {
-            return width;
-        }
-        let measured = width(ui, node, row, lengths, style);
-        self.known.push((kind, input, field, measured));
-        measured
-    }
-}
-
 /// The node's frame: its body, its header in `header`, and its border over both, `border` its
 /// color and width.
 pub(super) fn draw_box(
@@ -449,6 +401,12 @@ pub(super) fn draw_row(
                 socket(ui, Vec2::new(line.max.x, line.center().y), ty, 1, style);
             }
         }
+        Row::Type => {
+            if let (Some(detail), Some(family)) = (detail, data_type::family_of(kind)) {
+                let at = (inner(line), detail.bounds);
+                data_type::draw(ui, id.with(TYPE_ROW), (node, family), at, detail.states);
+            }
+        }
         // Drawn with what the socket gives ([`super::preview`]).
         Row::Preview { .. } => {}
     }
@@ -534,55 +492,6 @@ mod tests {
         assert!(is_used(0, field, None));
         // Without a field (geometry), passing through an output something reads.
         assert!(is_used(0, None, Some(0)));
-    }
-
-    #[test]
-    fn rows_measured_once_per_kind_are_as_wide_as_measured_each_time_in_every_language() {
-        use koebi_doc::{GroupSocket, Interface, UnitSystem, kinds};
-        use koebi_render::Scene;
-        use koebi_ui::{Input, Styles, UiState};
-
-        let design =
-            koebi_design::DesignSystem::new(&koebi_tokens::KOEBI).expect("Koebi's schema is valid");
-        let (styles, style) = (Styles::resolve(&design), Style::resolve(&design));
-        let mut state = UiState::new();
-        state.set_fonts(koebi_text::Fonts::with_embedded());
-        let (input, mut scene) = (Input::new(), Scene::new());
-        // Every kind twice, inputs of one place sharing fields under other names among them, and
-        // a group's node, whose sockets are named by the group.
-        let mut graph = Graph::new();
-        for &kind in kinds::ALL {
-            graph.add_kind(kind);
-            graph.add_kind(kind);
-        }
-        let interface = Interface {
-            inputs: vec![GroupSocket {
-                name: "Size".into(),
-                ty: SocketType::Float,
-                quantity: Quantity::Length,
-            }],
-            outputs: Vec::new(),
-        };
-        let group = graph.add_group("Badge", interface);
-        graph.use_group(group).expect("a use");
-        let lengths = Lengths::system(UnitSystem::Metric);
-        let mut rows = Vec::new();
-        for language in koebi_i18n::languages() {
-            koebi_i18n::with_language(language, || {
-                let mut ui = Ui::new(&mut scene, &styles, &input, &mut state);
-                let mut widths = Widths::default();
-                for node in graph.nodes() {
-                    rows.clear();
-                    rows_of(&graph, node, true, &mut rows);
-                    for row in &rows {
-                        let once = widths.of(&mut ui, (node, row), lengths, &style);
-                        let each = width(&mut ui, node, row, lengths, &style);
-                        assert_eq!(once, each, "{} {row:?} in {}", node.name, language.code());
-                    }
-                }
-                assert!(widths.known.len() > 10, "few rows measured once");
-            });
-        }
     }
 
     #[test]

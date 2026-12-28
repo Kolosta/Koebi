@@ -21,7 +21,7 @@ fn inputs(rows: &[Row]) -> Vec<usize> {
     rows.iter()
         .filter_map(|row| match *row {
             Row::Input { input, .. } => Some(input),
-            Row::Output(_) | Row::Preview { .. } => None,
+            Row::Output(_) | Row::Type | Row::Preview { .. } => None,
         })
         .collect()
 }

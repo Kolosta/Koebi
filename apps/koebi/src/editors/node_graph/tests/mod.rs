@@ -55,6 +55,7 @@ mod routed;
 mod select;
 mod select_all;
 mod sockets;
+mod types;
 
 const ID: WidgetId = WidgetId::new("node graph");
 

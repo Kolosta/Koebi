@@ -360,7 +360,7 @@ impl Shapes {
             let gives = match row {
                 Row::Output(index) => index == output,
                 Row::Input { through, .. } => through == Some(output),
-                Row::Preview { .. } => false,
+                Row::Type | Row::Preview { .. } => false,
             };
             gives.then(|| Vec2::new(right, top + style.row_height * 0.5))
         })

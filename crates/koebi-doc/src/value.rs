@@ -179,6 +179,14 @@ pub enum EnumKind {
     MathOp,
     /// [`VectorMathOp`].
     VectorMathOp,
+    /// [`BooleanMathOp`].
+    BooleanMathOp,
+    /// [`CompareOp`].
+    CompareOp,
+    /// [`VectorCompareMode`].
+    VectorCompareMode,
+    /// [`ColorCompareOp`].
+    ColorCompareOp,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -654,9 +662,11 @@ enum_socket!(BooleanOp, BooleanOp);
 
 mod along;
 mod arrays;
+mod logic;
 mod math;
 pub use along::{AlongDistribution, AlongSide};
 pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
+pub use logic::{BooleanMathOp, ColorCompareOp, CompareOp, VectorCompareMode};
 pub use math::{MathOp, VectorMathOp};
 
 #[cfg(test)]

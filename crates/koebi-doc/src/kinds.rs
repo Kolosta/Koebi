@@ -1,5 +1,6 @@
 //! The first node kinds (ADR 0028): document, page, objects, geometry, paint, composition,
-//! values, math and inspection. Each module holds a kind's marker type, its typed socket handles and
+//! values, math, logic and inspection. Kinds alike but for their data's type form families
+//! (ADR 0039, [`FAMILIES`]). Each module holds a kind's marker type, its typed socket handles and
 //! its definition, checked at compile time.
 //!
 //! Lengths are in document units (millimetres); angles in radians; shares from 0 to 1.
@@ -9,7 +10,7 @@
     reason = "each kind's module declares its sockets from the same vocabulary, its parent's"
 )]
 
-use crate::kind::{Family, In, Initial, Kind, NodeKind, Out};
+use crate::kind::{Family, In, Initial, Kind, KindFamily, NodeKind, Out};
 use crate::value::{
     Anything, BlendMode, Coverage, EnumKind, Geometry, InstancedLayout, Layer, Paint,
     PatternAnchor, PatternClip, Quantity, ScatterMode, SocketValue, StrokeAlign, StrokeCap,
@@ -50,8 +51,34 @@ pub const ALL: &[&NodeKind] = &[
     transform::KIND,
     math::KIND,
     vector_math::KIND,
+    boolean_math::KIND,
+    compare::float::KIND,
+    compare::int::KIND,
+    compare::vector::KIND,
+    compare::color::KIND,
+    switch::float::KIND,
+    switch::int::KIND,
+    switch::boolean::KIND,
+    switch::vector::KIND,
+    switch::color::KIND,
+    switch::transform::KIND,
+    switch::geometry::KIND,
+    switch::paint::KIND,
+    switch::layer::KIND,
+    switch::coverage::KIND,
     preview::KIND,
 ];
+
+/// Every family of kinds of this module (ADR 0039).
+pub const FAMILIES: &[&KindFamily] = &[compare::FAMILY, switch::FAMILY];
+
+/// The family `kind` belongs to, if any.
+#[must_use]
+pub fn family_of(kind: &NodeKind) -> Option<&'static KindFamily> {
+    (FAMILIES.iter())
+        .find(|family| family.type_of(kind).is_some())
+        .copied()
+}
 
 // Enumerations start at their first variant: Normal, non-zero, centered, butt, miter.
 const WHITE: Initial = Initial::Color([1.0, 1.0, 1.0, 1.0]);
@@ -532,13 +559,18 @@ pub mod offset {
 
 pub mod along_path;
 pub mod array;
+pub mod boolean_math;
+pub mod compare;
 pub mod math;
+pub mod switch;
 pub mod vector_math;
 
 /// Whether nodes of `kind` compute their outputs from their inputs alone, which the graph then
-/// decides: the Math and Vector Math nodes ([`computed`]).
+/// decides: the Math, Vector Math, Boolean Math, Compare and Switch nodes ([`computed`]).
 pub(crate) fn computes(kind: &NodeKind) -> bool {
-    kind.id == math::KIND.id || kind.id == vector_math::KIND.id
+    [math::KIND.id, vector_math::KIND.id, boolean_math::KIND.id].contains(&kind.id)
+        || compare::FAMILY.type_of(kind).is_some()
+        || switch::is_switch(kind)
 }
 
 /// What output `output` of a node of `kind` gives when the kind computes it from its inputs
@@ -554,8 +586,12 @@ pub(crate) fn computed(
         math::computed(output, read)
     } else if kind.id == vector_math::KIND.id {
         vector_math::computed(output, read)
+    } else if kind.id == boolean_math::KIND.id {
+        boolean_math::computed(output, read)
+    } else if switch::is_switch(kind) {
+        switch::computed(output, read)
     } else {
-        None
+        compare::computed(kind, output, read)
     }
 }
 
@@ -1115,5 +1151,37 @@ mod tests {
         // A value node's output is its input passed through.
         assert_eq!(color::KIND.output_count(), 1);
         assert_eq!(color::KIND.output_type(0), Some(crate::SocketType::Color));
+    }
+
+    #[test]
+    fn a_family_s_kinds_are_registered_alike_but_for_their_type() {
+        let outputs = |kind: &NodeKind| -> Vec<&str> {
+            (0..)
+                .map_while(|at| kind.output(at))
+                .map(|(name, _)| name)
+                .collect()
+        };
+        for family in FAMILIES {
+            let &(_, first) = family.kinds.first().expect("a kind");
+            for (at, &(ty, kind)) in family.kinds.iter().enumerate() {
+                // Registered, of this family alone, its type once.
+                assert!(ALL.iter().any(|of| of.id == kind.id), "{}", kind.id);
+                assert_eq!(family_of(kind).map(|of| of.name), Some(family.name));
+                assert!(family.kinds[at + 1..].iter().all(|&(other, _)| other != ty));
+                assert_eq!(family.type_of(kind), Some(ty));
+                assert_eq!(family.kind_of(ty).map(|of| of.id), Some(kind.id));
+                // Named as their family, in one family of kinds; outputs named alike, which
+                // links follow from one type to another.
+                assert_eq!((kind.name, kind.family), (family.name, first.family));
+                assert_eq!(outputs(kind), outputs(first), "{}", kind.id);
+            }
+        }
+        // A kind in one family at most.
+        for kind in ALL {
+            let families = FAMILIES
+                .iter()
+                .filter(|family| family.type_of(kind).is_some());
+            assert!(families.count() <= 1, "{}", kind.id);
+        }
     }
 }

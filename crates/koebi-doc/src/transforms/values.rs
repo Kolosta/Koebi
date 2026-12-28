@@ -1,6 +1,7 @@
 //! The values the graph alone decides, read as evaluation reads them: through valid links and
-//! their conversions, pass-through outputs, muted nodes, Transform and Swatch nodes, what Math
-//! and Vector Math nodes compute ([`crate::kinds::computed`]), objects' world transforms, and
+//! their conversions, pass-through outputs, muted nodes, Transform and Swatch nodes, what Math,
+//! Vector Math, Boolean Math and Compare nodes compute and the value a Switch chooses
+//! ([`crate::kinds::computed`]), objects' world transforms, and
 //! uses of node groups, read through their groups as evaluation reads them in a scope of their
 //! own (ADR 0036). A read works out each output once ([`Memo`]), and gives up past a budget.
 

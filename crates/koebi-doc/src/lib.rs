@@ -69,13 +69,16 @@ pub use graph::{
     LinkId, LinkStatus, Linked, MergeEntry, Node, NodeGroup, NodeId, NodeRef, Opaque, OpaqueSocket,
     Removed, Settings, SocketRef,
 };
-pub use kind::{Family, In, Initial, InputDecl, Kind, NodeKind, Out, OutputDecl, Registry};
+pub use kind::{
+    Family, In, Initial, InputDecl, Kind, KindFamily, NodeKind, Out, OutputDecl, Registry,
+};
 pub use session::{Mode, Selection, Session};
 pub use setup::{ColorMode, PrintTechnique, Setup, UnitSystem};
 pub use swatch::{Swatch, SwatchId, Swatches};
 pub use value::{
-    AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, Conversion,
-    EnumKind, Geometry, InstancedLayout, MathOp, PatternAnchor, PatternClip, Quantity, ScatterMode,
-    Socket, SocketEnum, SocketType, SocketValue, Stored, StrokeAlign, StrokeCap, StrokeJoin,
-    StrokeUnits, Text, Value, VectorMathOp,
+    AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
+    ColorCompareOp, CompareOp, Conversion, EnumKind, Geometry, InstancedLayout, MathOp,
+    PatternAnchor, PatternClip, Quantity, ScatterMode, Socket, SocketEnum, SocketType, SocketValue,
+    Stored, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits, Text, Value, VectorCompareMode,
+    VectorMathOp,
 };

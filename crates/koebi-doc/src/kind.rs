@@ -110,6 +110,7 @@ impl<K, T: Socket> Out<K, T> {
             name,
             ty: T::TYPE,
             reads: None,
+            muted: None,
         }
     }
 }
@@ -238,6 +239,9 @@ pub struct OutputDecl {
     /// placement alone. What it does not read cannot close a cycle through it
     /// ([`NodeKind::reads`]).
     pub reads: Option<&'static [usize]>,
+    /// The input it gives while its node is muted, when not its kind's first input of its type
+    /// ([`NodeKind::muted_input`]): a Switch of booleans gives its False, not its Switch.
+    pub muted: Option<usize>,
 }
 
 impl OutputDecl {
@@ -245,6 +249,13 @@ impl OutputDecl {
     #[must_use]
     pub const fn reads(mut self, inputs: &'static [usize]) -> Self {
         self.reads = Some(inputs);
+        self
+    }
+
+    /// Giving input `input` while its node is muted.
+    #[must_use]
+    pub const fn muted(mut self, input: usize) -> Self {
+        self.muted = Some(input);
         self
     }
 }
@@ -270,10 +281,46 @@ pub enum Family {
     Value,
     /// What computes values from values: math.
     Math,
+    /// What decides between values: booleans, comparisons, switches.
+    Logic,
     /// Preview.
     Inspection,
     /// Node groups and their sockets.
     Group,
+}
+
+/// Kinds alike but for the type of their data (ADR 0039): one per type, named alike, their
+/// sockets of the same roles named alike. A node's Type replaces its kind by another of its
+/// family ([`crate::ops::set_data_type`]).
+#[derive(Debug)]
+pub struct KindFamily {
+    /// Its kinds' name, in English (shown translated).
+    pub name: &'static str,
+    /// Each type and its kind; the first is the one a node is made of.
+    pub kinds: &'static [(SocketType, &'static NodeKind)],
+}
+
+impl KindFamily {
+    /// The kind of type `ty`, if the family has one.
+    #[must_use]
+    pub fn kind_of(&self, ty: SocketType) -> Option<&'static NodeKind> {
+        (self.kinds.iter())
+            .find(|(of, _)| *of == ty)
+            .map(|(_, kind)| *kind)
+    }
+
+    /// The type of `kind` in the family, if it is one of its kinds.
+    #[must_use]
+    pub fn type_of(&self, kind: &NodeKind) -> Option<SocketType> {
+        // Its kinds share a family: another family's kind is none of them, told at once.
+        let &(_, first) = self.kinds.first()?;
+        if first.family != kind.family {
+            return None;
+        }
+        (self.kinds.iter())
+            .find(|(_, of)| of.id == kind.id)
+            .map(|(ty, _)| *ty)
+    }
 }
 
 /// A node kind: a static definition with a stable id.
@@ -451,12 +498,16 @@ impl NodeKind {
             })
     }
 
-    /// The input whose value declared output `output` gives while the node is muted: its first
-    /// input of the output's type, passed through (ADR 0034). None when
-    /// it has none, and then the output gives nothing: a muted fill paints nothing.
+    /// The input whose value declared output `output` gives while the node is muted: the one
+    /// its declaration names ([`OutputDecl::muted`]), or else its first input of the output's
+    /// type, passed through (ADR 0034). None when it has none, and then the output gives
+    /// nothing: a muted fill paints nothing.
     pub fn muted_input(&self, output: usize) -> Option<usize> {
-        let ty = self.outputs.get(output)?.ty;
-        self.inputs.iter().position(|input| input.ty == ty)
+        let declared = self.outputs.get(output)?;
+        if declared.muted.is_some() {
+            return declared.muted;
+        }
+        self.inputs.iter().position(|input| input.ty == declared.ty)
     }
 
     /// The pass-through output of input `input`, if it has one.

@@ -4,7 +4,9 @@
 //! headings of their groups ([`HEADING`]); and what a dropdown of one shows ([`Menu`]), the
 //! Properties editor's and the Node Graph's alike.
 
-use koebi_doc::{EnumKind, MathOp, VectorMathOp};
+use koebi_doc::{
+    BooleanMathOp, ColorCompareOp, CompareOp, EnumKind, MathOp, VectorCompareMode, VectorMathOp,
+};
 use koebi_i18n::{nc_, trc};
 use koebi_ui::MenuItem;
 
@@ -319,6 +321,115 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
         ),
         EnumKind::MathOp => ("math operation", &MATH_CHOICES),
         EnumKind::VectorMathOp => ("vector math operation", &VECTOR_CHOICES),
+        EnumKind::BooleanMathOp => (
+            "boolean math operation",
+            &[
+                (
+                    BooleanMathOp::And as u32,
+                    nc_!("boolean math operation", "And"),
+                ),
+                (
+                    BooleanMathOp::Or as u32,
+                    nc_!("boolean math operation", "Or"),
+                ),
+                (
+                    BooleanMathOp::Not as u32,
+                    nc_!("boolean math operation", "Not"),
+                ),
+                (
+                    BooleanMathOp::Nand as u32,
+                    nc_!("boolean math operation", "Not And"),
+                ),
+                (
+                    BooleanMathOp::Nor as u32,
+                    nc_!("boolean math operation", "Not Or"),
+                ),
+                (
+                    BooleanMathOp::Xor as u32,
+                    nc_!("boolean math operation", "Exclusive Or"),
+                ),
+                (
+                    BooleanMathOp::Xnor as u32,
+                    nc_!("boolean math operation", "Not Exclusive Or"),
+                ),
+                (
+                    BooleanMathOp::Imply as u32,
+                    nc_!("boolean math operation", "Imply"),
+                ),
+            ],
+        ),
+        EnumKind::CompareOp => (
+            "compare operation",
+            &[
+                (
+                    CompareOp::LessThan as u32,
+                    nc_!("compare operation", "Less Than"),
+                ),
+                (
+                    CompareOp::LessEqual as u32,
+                    nc_!("compare operation", "Less Than or Equal"),
+                ),
+                (
+                    CompareOp::GreaterThan as u32,
+                    nc_!("compare operation", "Greater Than"),
+                ),
+                (
+                    CompareOp::GreaterEqual as u32,
+                    nc_!("compare operation", "Greater Than or Equal"),
+                ),
+                (CompareOp::Equal as u32, nc_!("compare operation", "Equal")),
+                (
+                    CompareOp::NotEqual as u32,
+                    nc_!("compare operation", "Not Equal"),
+                ),
+            ],
+        ),
+        EnumKind::VectorCompareMode => (
+            "vector compare mode",
+            &[
+                (
+                    VectorCompareMode::ElementWise as u32,
+                    nc_!("vector compare mode", "Element-Wise"),
+                ),
+                (
+                    VectorCompareMode::Length as u32,
+                    nc_!("vector compare mode", "Length"),
+                ),
+                (
+                    VectorCompareMode::Average as u32,
+                    nc_!("vector compare mode", "Average"),
+                ),
+                (
+                    VectorCompareMode::DotProduct as u32,
+                    nc_!("vector compare mode", "Dot Product"),
+                ),
+                (
+                    VectorCompareMode::Direction as u32,
+                    nc_!("vector compare mode", "Direction"),
+                ),
+            ],
+        ),
+        EnumKind::ColorCompareOp => (
+            "color compare operation",
+            &[
+                (
+                    ColorCompareOp::Equal as u32,
+                    nc_!("color compare operation", "Equal"),
+                ),
+                (
+                    ColorCompareOp::NotEqual as u32,
+                    nc_!("color compare operation", "Not Equal"),
+                ),
+                (
+                    ColorCompareOp::Brighter as u32,
+                    nc_!("color compare operation", "Brighter"),
+                ),
+                (
+                    ColorCompareOp::Darker as u32,
+                    nc_!("color compare operation", "Darker"),
+                ),
+            ],
+        ),
     }
 }
 
@@ -421,6 +532,10 @@ mod tests {
         assert!(names_every(AlongSide::ALL));
         assert!(names_every(MathOp::ALL));
         assert!(names_every(VectorMathOp::ALL));
+        assert!(names_every(BooleanMathOp::ALL));
+        assert!(names_every(CompareOp::ALL));
+        assert!(names_every(VectorCompareMode::ALL));
+        assert!(names_every(ColorCompareOp::ALL));
         assert_eq!(of(EnumKind::BlendMode).1[1].0, BlendMode::Multiply.index());
     }
 

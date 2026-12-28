@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 18] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 22] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -164,6 +164,39 @@ const ENUMS: [(EnumKind, &str, &[&str]); 18] = [
             "reflect",
         ],
     ),
+    (
+        EnumKind::BooleanMathOp,
+        "boolean-math-operation",
+        &["and", "or", "not", "nand", "nor", "xor", "xnor", "imply"],
+    ),
+    (
+        EnumKind::CompareOp,
+        "compare-operation",
+        &[
+            "less-than",
+            "less-equal",
+            "greater-than",
+            "greater-equal",
+            "equal",
+            "not-equal",
+        ],
+    ),
+    (
+        EnumKind::VectorCompareMode,
+        "vector-compare-mode",
+        &[
+            "element-wise",
+            "length",
+            "average",
+            "dot-product",
+            "direction",
+        ],
+    ),
+    (
+        EnumKind::ColorCompareOp,
+        "color-compare-operation",
+        &["equal", "not-equal", "brighter", "darker"],
+    ),
 ];
 
 /// The id of the enumeration `kind`.
@@ -268,9 +301,10 @@ pub(super) fn of_id<T: Copy>(table: &[(T, &'static str)], id: &str) -> Option<T>
 mod tests {
     use super::*;
     use crate::value::{
-        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode,
-        InstancedLayout, MathOp, PatternAnchor, PatternClip, ScatterMode, SocketEnum, StrokeAlign,
-        StrokeCap, StrokeJoin, StrokeUnits, VectorMathOp,
+        AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
+        ColorCompareOp, CompareOp, InstancedLayout, MathOp, PatternAnchor, PatternClip,
+        ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin, StrokeUnits,
+        VectorCompareMode, VectorMathOp,
     };
 
     #[test]
@@ -300,6 +334,10 @@ mod tests {
             (EnumKind::AlongSide, AlongSide::ALL.len()),
             (EnumKind::MathOp, MathOp::ALL.len()),
             (EnumKind::VectorMathOp, VectorMathOp::ALL.len()),
+            (EnumKind::BooleanMathOp, BooleanMathOp::ALL.len()),
+            (EnumKind::CompareOp, CompareOp::ALL.len()),
+            (EnumKind::VectorCompareMode, VectorCompareMode::ALL.len()),
+            (EnumKind::ColorCompareOp, ColorCompareOp::ALL.len()),
         ];
         // Every enumeration a socket can hold, listed once.
         assert_eq!(counts.len(), ENUMS.len());
@@ -369,5 +407,9 @@ mod tests {
         stored_by_name::<AlongSide>();
         stored_by_name::<MathOp>();
         stored_by_name::<VectorMathOp>();
+        stored_by_name::<BooleanMathOp>();
+        stored_by_name::<CompareOp>();
+        stored_by_name::<VectorCompareMode>();
+        stored_by_name::<ColorCompareOp>();
     }
 }

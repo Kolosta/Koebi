@@ -16,7 +16,7 @@ const PAGE: &str = concat!(
 );
 
 /// The families in the order the page lists them, with their headings.
-const FAMILIES: [(Family, &str); 11] = [
+const FAMILIES: [(Family, &str); 12] = [
     (Family::Document, "Document"),
     (Family::Page, "Pages"),
     (Family::Object, "Objects"),
@@ -26,6 +26,7 @@ const FAMILIES: [(Family, &str); 11] = [
     (Family::Composition, "Composition"),
     (Family::Value, "Values"),
     (Family::Math, "Math"),
+    (Family::Logic, "Logic"),
     (Family::Inspection, "Inspection"),
     (Family::Group, "Node groups"),
 ];

@@ -1021,6 +1021,121 @@ msgctxt "along side"
 msgid "Right"
 msgstr "Droite"
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "And"
+msgstr "Et"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Or"
+msgstr "Ou"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not"
+msgstr "Non"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not And"
+msgstr "Non-et"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not Or"
+msgstr "Non-ou"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Exclusive Or"
+msgstr "Ou exclusif"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not Exclusive Or"
+msgstr "Non-ou exclusif"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Imply"
+msgstr "Implication"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Less Than"
+msgstr "Inférieur à"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Less Than or Equal"
+msgstr "Inférieur ou égal à"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Greater Than"
+msgstr "Supérieur à"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Greater Than or Equal"
+msgstr "Supérieur ou égal à"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Equal"
+msgstr "Égal à"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Not Equal"
+msgstr "Différent de"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Element-Wise"
+msgstr "Par composante"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Length"
+msgstr "Longueur"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Average"
+msgstr "Moyenne"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Dot Product"
+msgstr "Produit scalaire"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Direction"
+msgstr "Direction"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Equal"
+msgstr "Égale à"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Not Equal"
+msgstr "Différente de"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Brighter"
+msgstr "Plus claire"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Darker"
+msgstr "Plus foncée"
+
 #: apps/koebi/src/editors/fill_stroke/mod.rs
 #: apps/koebi/src/editors/strokes_fills/mod.rs
 msgid "No path object selected"
@@ -1369,6 +1484,11 @@ msgstr "Calcul"
 
 #: apps/koebi/src/editors/node_graph/adding/listed.rs
 msgctxt "node"
+msgid "Logic"
+msgstr "Logique"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
 msgid "Inspection"
 msgstr "Inspection"
 
@@ -1432,6 +1552,56 @@ msgid ""
 msgstr ""
 "Trace une ligne là où passe le pointeur tant que le bouton est "
 "maintenu ; le relâcher supprime les liens que la ligne traverse."
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Number"
+msgstr "Nombre"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Whole Number"
+msgstr "Nombre entier"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Boolean"
+msgstr "Booléen"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Vector"
+msgstr "Vecteur"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Color"
+msgstr "Couleur"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Transform"
+msgstr "Transformation"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Geometry"
+msgstr "Géométrie"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Paint"
+msgstr "Peinture"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Layer"
+msgstr "Calque"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Coverage"
+msgstr "Couverture"
 
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
@@ -1755,6 +1925,21 @@ msgstr "Calcul vectoriel"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Boolean Math"
+msgstr "Calcul booléen"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Compare"
+msgstr "Comparaison"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Switch"
+msgstr "Aiguillage"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -1772,6 +1957,31 @@ msgstr "C"
 msgctxt "node"
 msgid "Clamp"
 msgstr "Borner"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Epsilon"
+msgstr "Epsilon"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "False"
+msgstr "Faux"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "True"
+msgstr "Vrai"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Result"
+msgstr "Résultat"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Output"
+msgstr "Sortie"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -2197,6 +2407,11 @@ msgstr "Entrée du groupe"
 msgctxt "node"
 msgid "Group output"
 msgstr "Sortie du groupe"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Type"
+msgstr "Type"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "socket type"

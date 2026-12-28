@@ -1048,6 +1048,12 @@ impl Evaluator {
             this.value::<Vector>(context, node, index)
                 .unwrap_or(default)
         };
+        // A Switch passes on what its chosen input takes, whatever it is: a layer as a number.
+        if crate::kinds::switch::is_switch(kind) {
+            let switch = crate::kinds::switch::float::SWITCH.index();
+            let on = self.value::<bool>(context, node, switch).unwrap_or(false);
+            return self.input(context, node, crate::kinds::switch::chosen(on));
+        }
         // What the graph alone decides, as what an editor shows reads it.
         if crate::kinds::computes(kind) {
             let computed = crate::kinds::computed(kind, output, |index| {

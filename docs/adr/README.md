@@ -48,3 +48,4 @@ one and link both.
 | [0036](0036-node-groups.md) | Node groups are functions of their inputs, evaluated in a scope of their own for each use | Accepted |
 | [0037](0037-inspecting-values-in-the-node-graph.md) | The Node Graph shows values: the Preview node shows what enters it, and nodes keep a live preview | Accepted |
 | [0038](0038-extensions-add-ons-and-modules.md) | Extensions: add-ons add to Koebi, modules specialize it, and every document opens in every module | Accepted |
+| [0039](0039-nodes-of-several-data-types.md) | Nodes of several data types are families of kinds, one kind per type | Accepted |

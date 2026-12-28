@@ -51,11 +51,19 @@ const NAMES: &[&str] = &[
     nc_!("node", "Array"),
     nc_!("node", "Math"),
     nc_!("node", "Vector Math"),
+    nc_!("node", "Boolean Math"),
+    nc_!("node", "Compare"),
+    nc_!("node", "Switch"),
     // Outputs, and the inputs pass-through outputs give, and the other inputs.
     nc_!("node", "A"),
     nc_!("node", "B"),
     nc_!("node", "C"),
     nc_!("node", "Clamp"),
+    nc_!("node", "Epsilon"),
+    nc_!("node", "False"),
+    nc_!("node", "True"),
+    nc_!("node", "Result"),
+    nc_!("node", "Output"),
     nc_!("node", "Size"),
     nc_!("node", "Background"),
     nc_!("node", "Position"),
@@ -144,7 +152,12 @@ const NAMES: &[&str] = &[
     nc_!("node", "Group"),
     nc_!("node", "Group input"),
     nc_!("node", "Group output"),
+    // The Type row of a node of a family of kinds, which names its steps ([`TYPE`]).
+    nc_!("node", "Type"),
 ];
+
+/// The name of the steps a node's Type row makes, in English, in the context [`NODE`].
+pub(crate) const TYPE: &str = "Type";
 
 /// The name of a node group *Make Group* makes, in English as the kinds' names are: the
 /// document keeps it, the interface translates it while it is kept.

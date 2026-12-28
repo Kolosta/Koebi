@@ -35,8 +35,8 @@ use koebi_doc::{
 use koebi_geom::Vector;
 use koebi_i18n::{n_, trc};
 use koebi_ui::{
-    Align, Checkbox, ColorField, ColorFieldResponse, ColorFieldState, Dropdown, MenuState,
-    NumberField, NumberFieldResponse, Ui, WidgetId,
+    Align, Checkbox, ColorField, ColorFieldResponse, ColorFieldState, Dropdown, MenuItem,
+    MenuState, NumberField, NumberFieldResponse, Ui, WidgetId,
 };
 
 use super::style::Style;
@@ -44,6 +44,10 @@ use crate::editors::fields::Edits;
 use crate::editors::inputs::{as_quantity, per_shown};
 use crate::editors::lengths::Lengths;
 use crate::editors::{choices, node_names};
+
+mod shared;
+
+use shared::Shared;
 
 /// The name of a step setting an input whose kind names none (a node group's).
 const SET_INPUT: &str = n_!("Set Input");
@@ -112,69 +116,12 @@ pub(super) struct States {
     is_idle: bool,
     /// What the fields answered this frame, applied once the nodes are drawn.
     answers: Vec<Answer>,
+    /// The type a node's Type row chose this frame ([`super::data_type`]), applied likewise.
+    retyped: Option<(NodeId, SocketType)>,
     /// The name of the step an answer is applied as, written again for each.
     step: String,
     /// The editor's gesture of a field: a number field dragged, a picker's changes.
     edits: Edits,
-}
-
-/// A menu or a picker the fields share, open for one of them at a time.
-#[derive(Clone, Debug, Default)]
-struct Shared<S> {
-    /// Its state: open for field `of`, or closed, which the other fields show with.
-    state: S,
-    /// The field it is open for.
-    of: Option<WidgetId>,
-    /// Whether that field was drawn this frame.
-    is_drawn: bool,
-}
-
-/// The state of a menu or a picker, open or closed.
-trait Opens: Default {
-    /// Whether it is open.
-    fn is_open(&self) -> bool;
-}
-
-impl Opens for MenuState {
-    fn is_open(&self) -> bool {
-        Self::is_open(self)
-    }
-}
-
-impl Opens for ColorFieldState {
-    fn is_open(&self) -> bool {
-        Self::is_open(self)
-    }
-}
-
-impl<S: Opens> Shared<S> {
-    /// Whether field `id` shows with the state: it is open for it, or for none.
-    fn is_its(&self, id: WidgetId) -> bool {
-        !self.state.is_open() || self.of == Some(id)
-    }
-
-    /// The field it is open for, if any.
-    #[cfg(test)]
-    fn open(&self) -> Option<WidgetId> {
-        self.of.filter(|_| self.state.is_open())
-    }
-
-    /// Notes that field `id` was shown with the state this frame, which it left open or not.
-    fn shown(&mut self, id: WidgetId) -> bool {
-        let is_open = self.state.is_open();
-        if is_open {
-            self.of = Some(id);
-            self.is_drawn = true;
-        }
-        is_open
-    }
-
-    /// Closes it when it is open for a field not drawn this frame.
-    fn settle(&mut self) {
-        if !core::mem::take(&mut self.is_drawn) && self.state.is_open() {
-            *self = Self::default();
-        }
-    }
 }
 
 /// What a field of input `input` of `node` answered this frame.
@@ -211,6 +158,7 @@ impl States {
         self.is_idle = holder.is_none_or(|holder| holder == mover);
         self.is_editable = self.is_idle || holder == Some(owner);
         self.answers.clear();
+        self.retyped = None;
         self.edits.begin_frame(session, owner);
     }
 
@@ -258,6 +206,12 @@ impl States {
                 }
             }
         }
+        if let Some((node, ty)) = self.retyped.take() {
+            node_names::input_step(node_names::TYPE, &mut self.step);
+            Edits::once(session, &self.step, |document| {
+                ops::set_data_type(document, graph, node, ty)
+            });
+        }
         self.edits.end_frame(session, owner);
         self.menu.settle();
         self.color.settle();
@@ -281,6 +235,11 @@ impl States {
     #[cfg(test)]
     pub(super) fn open(&self) -> Option<WidgetId> {
         self.menu.open().or(self.color.open())
+    }
+
+    /// Records that the Type row of `node` chose type `ty`.
+    pub(super) fn retype(&mut self, node: NodeId, ty: SocketType) {
+        self.retyped = Some((node, ty));
     }
 
     /// Records what field `field` of input `input` of `node` answered.
@@ -552,6 +511,21 @@ fn choice(
     states: &mut States,
 ) -> Option<u32> {
     let choices = choices::Menu::of(kind, variant, false);
+    let shown = (choices.items(), choices.label);
+    dropdown(ui, id, shown, (place, bounds), states)
+        .and_then(|chosen| choices.variant(chosen))
+        .filter(|&chosen| chosen != variant)
+}
+
+/// Shows dropdown `id` of `items`, `label` the name of the one chosen, in `place`, its menu
+/// inside `bounds`: the index of the item chosen, if any.
+pub(super) fn dropdown(
+    ui: &mut Ui<'_>,
+    id: WidgetId,
+    (items, label): (&[MenuItem<'_>], &str),
+    (place, bounds): (Rect, Rect),
+    states: &mut States,
+) -> Option<usize> {
     // The open menu is its dropdown's; the others show closed, and cannot open meanwhile: a
     // press outside the menu reaches nothing else.
     let is_its = states.menu.is_its(id);
@@ -561,16 +535,14 @@ fn choice(
     } else {
         spare.insert(MenuState::default())
     };
-    let chosen = Dropdown::new(id, menu, choices.items())
-        .label(choices.label)
+    let chosen = Dropdown::new(id, menu, items)
+        .label(label)
         .enabled(states.is_idle)
         .show(ui, place, bounds);
     if is_its {
         states.menu.shown(id);
     }
-    chosen
-        .and_then(|chosen| choices.variant(chosen.index()))
-        .filter(|&chosen| chosen != variant)
+    chosen.map(|chosen| chosen.index())
 }
 
 /// Where a label and the field right of it lie in `line`: the label `column` wide, the node's

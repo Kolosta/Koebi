@@ -134,6 +134,9 @@ koebi_design::tokens! {
     /// Node box: the tint of the header of math.
     NODE_BOX_FAMILY_COLOR_MATH = "node-box.family.color.math": Color ->
         semantic::BACKGROUND_INDIGO_VISUAL_DEFAULT;
+    /// Node box: the tint of the header of logic.
+    NODE_BOX_FAMILY_COLOR_LOGIC = "node-box.family.color.logic": Color ->
+        semantic::BACKGROUND_CELERY_VISUAL_DEFAULT;
     /// Node box: the tint of the header of inspection.
     NODE_BOX_FAMILY_COLOR_INSPECTION = "node-box.family.color.inspection": Color ->
         semantic::BACKGROUND_PURPLE_VISUAL_DEFAULT;

@@ -446,6 +446,194 @@ reference` (or `cargo xtask bless`) and commit the page.
 | Vector | `vector` |
 | Value | `float` |
 
+## Logic
+
+### Boolean Math (`koebi.logic.boolean`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Operation | `enum:boolean-math-operation` | `and` |  |
+| A | `bool` | `false` |  |
+| B | `bool` | `false` |  |
+
+| Output | Type |
+| --- | --- |
+| Boolean | `bool` |
+
+### Compare (`koebi.logic.compare.float`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Operation | `enum:compare-operation` | `less-than` |  |
+| A | `float` | `0` |  |
+| B | `float` | `0` |  |
+| Epsilon | `float` | `0.001` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `bool` |
+
+### Compare (`koebi.logic.compare.int`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Operation | `enum:compare-operation` | `less-than` |  |
+| A | `int` | `0` |  |
+| B | `int` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `bool` |
+
+### Compare (`koebi.logic.compare.vector`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Operation | `enum:compare-operation` | `less-than` |  |
+| Mode | `enum:vector-compare-mode` | `element-wise` |  |
+| A | `vector` | `(0, 0)` |  |
+| B | `vector` | `(0, 0)` |  |
+| C | `float` | `0` |  |
+| Angle | `float` | `0` | angle |
+| Epsilon | `float` | `0.001` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `bool` |
+
+### Compare (`koebi.logic.compare.color`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Operation | `enum:color-compare-operation` | `equal` |  |
+| A | `color` | linear `(0, 0, 0, 1)` |  |
+| B | `color` | linear `(1, 1, 1, 1)` |  |
+| Epsilon | `float` | `0.001` |  |
+
+| Output | Type |
+| --- | --- |
+| Result | `bool` |
+
+### Switch (`koebi.logic.switch.float`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `float` | `0` |  |
+| True | `float` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `float` |
+
+### Switch (`koebi.logic.switch.int`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `int` | `0` |  |
+| True | `int` | `0` |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `int` |
+
+### Switch (`koebi.logic.switch.bool`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `bool` | `false` |  |
+| True | `bool` | `false` |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `bool` |
+
+### Switch (`koebi.logic.switch.vector`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `vector` | `(0, 0)` |  |
+| True | `vector` | `(0, 0)` |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `vector` |
+
+### Switch (`koebi.logic.switch.color`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `color` | linear `(0, 0, 0, 1)` |  |
+| True | `color` | linear `(0, 0, 0, 1)` |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `color` |
+
+### Switch (`koebi.logic.switch.transform`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `transform` | identity |  |
+| True | `transform` | identity |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `transform` |
+
+### Switch (`koebi.logic.switch.geometry`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `geometry` | none (links only) |  |
+| True | `geometry` | none (links only) |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `geometry` |
+
+### Switch (`koebi.logic.switch.paint`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `paint` | none (links only) |  |
+| True | `paint` | none (links only) |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `paint` |
+
+### Switch (`koebi.logic.switch.layer`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `layer` | none (links only) |  |
+| True | `layer` | none (links only) |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `layer` |
+
+### Switch (`koebi.logic.switch.coverage`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Switch | `bool` | `false` |  |
+| False | `coverage` | none (links only) |  |
+| True | `coverage` | none (links only) |  |
+
+| Output | Type |
+| --- | --- |
+| Output | `coverage` |
+
 ## Inspection
 
 ### Preview (`koebi.inspection.preview`)

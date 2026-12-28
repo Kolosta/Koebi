@@ -1007,6 +1007,121 @@ msgctxt "along side"
 msgid "Right"
 msgstr "右"
 
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "And"
+msgstr "論理積"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Or"
+msgstr "論理和"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not"
+msgstr "否定"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not And"
+msgstr "否定論理積"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not Or"
+msgstr "否定論理和"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Exclusive Or"
+msgstr "排他的論理和"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Not Exclusive Or"
+msgstr "否定排他的論理和"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "boolean math operation"
+msgid "Imply"
+msgstr "含意"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Less Than"
+msgstr "より小さい"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Less Than or Equal"
+msgstr "以下"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Greater Than"
+msgstr "より大きい"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Greater Than or Equal"
+msgstr "以上"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Equal"
+msgstr "等しい"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "compare operation"
+msgid "Not Equal"
+msgstr "等しくない"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Element-Wise"
+msgstr "成分ごと"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Length"
+msgstr "長さ"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Average"
+msgstr "平均"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Dot Product"
+msgstr "内積"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "vector compare mode"
+msgid "Direction"
+msgstr "方向"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Equal"
+msgstr "等しい"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Not Equal"
+msgstr "等しくない"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Brighter"
+msgstr "より明るい"
+
+#: apps/koebi/src/editors/choices.rs
+msgctxt "color compare operation"
+msgid "Darker"
+msgstr "より暗い"
+
 #: apps/koebi/src/editors/fill_stroke/mod.rs
 #: apps/koebi/src/editors/strokes_fills/mod.rs
 msgid "No path object selected"
@@ -1347,6 +1462,11 @@ msgstr "演算"
 
 #: apps/koebi/src/editors/node_graph/adding/listed.rs
 msgctxt "node"
+msgid "Logic"
+msgstr "論理"
+
+#: apps/koebi/src/editors/node_graph/adding/listed.rs
+msgctxt "node"
 msgid "Inspection"
 msgstr "検査"
 
@@ -1404,6 +1524,56 @@ msgid ""
 "Draws a line where the pointer goes while the button is held; "
 "releasing it removes the links the line crosses."
 msgstr "ボタンを押している間、ポインターの通り道に線を描きます。離すと、線が横切るリンクを削除します。"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Number"
+msgstr "数値"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Whole Number"
+msgstr "整数"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Boolean"
+msgstr "ブーリアン"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Vector"
+msgstr "ベクトル"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Color"
+msgstr "カラー"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Transform"
+msgstr "変形"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Geometry"
+msgstr "ジオメトリ"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Paint"
+msgstr "ペイント"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Layer"
+msgstr "レイヤー"
+
+#: apps/koebi/src/editors/node_graph/data_type.rs
+msgctxt "data type"
+msgid "Coverage"
+msgstr "カバレッジ"
 
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
@@ -1708,6 +1878,21 @@ msgstr "ベクトル演算"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Boolean Math"
+msgstr "ブーリアン演算"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Compare"
+msgstr "比較"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Switch"
+msgstr "スイッチ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -1725,6 +1910,31 @@ msgstr "C"
 msgctxt "node"
 msgid "Clamp"
 msgstr "クランプ"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Epsilon"
+msgstr "イプシロン"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "False"
+msgstr "偽"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "True"
+msgstr "真"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Result"
+msgstr "結果"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Output"
+msgstr "出力"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -2150,6 +2360,11 @@ msgstr "グループ入力"
 msgctxt "node"
 msgid "Group output"
 msgstr "グループ出力"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Type"
+msgstr "型"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "socket type"

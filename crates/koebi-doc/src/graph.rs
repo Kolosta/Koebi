@@ -177,8 +177,8 @@ impl KindRef {
         }
     }
 
-    /// The input whose value output `output` gives while the node is muted: the first of its
-    /// type ([`NodeKind::muted_input`]). None for a pass-through output, which carries its own
+    /// The input whose value output `output` gives while the node is muted: the one its kind
+    /// names, or the first of its type ([`NodeKind::muted_input`]). None for a pass-through output, which carries its own
     /// input muted or not, and for an output no input matches, which then gives nothing.
     pub fn muted_input(&self, output: usize) -> Option<usize> {
         match self {

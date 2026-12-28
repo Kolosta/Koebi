@@ -431,19 +431,7 @@ fn apply_to_graph(graph: &mut Graph, edit: Edit) -> Result<Edit, EditError> {
                 return Err(EditError::NoNode(id));
             }
             // Each link's place and entry, read before anything is removed.
-            let mut links: Vec<PlacedLink> = graph
-                .links_of(id)
-                .map(|link| PlacedLink {
-                    link: *link,
-                    position: graph.position_of(link.id).unwrap_or(0),
-                    entry: graph.merge_entry(link.id),
-                })
-                .collect();
-            // A link from the node to itself is both in and out: once.
-            links.sort_by_key(|placed| placed.link.id);
-            links.dedup_by_key(|placed| placed.link.id);
-            // Put back in order of place, so that each lands where it was.
-            links.sort_by_key(|placed| placed.position);
+            let links = placed_links(graph, id, Some);
             let removed = graph.remove(id).ok_or(EditError::NoNode(id))?;
             Ok(Edit::RestoreNode {
                 node: Box::new(removed.node),
@@ -553,6 +541,30 @@ fn apply_to_graph(graph: &mut Graph, edit: Edit) -> Result<Edit, EditError> {
 }
 
 /// Puts a link in at its place, with its Merge entry.
+/// The links of `node` in `graph`, each with its place and entry, as `placed` puts it (left out
+/// when it gives `None`): a link from the node to itself once, and in order of place, so that
+/// [`Edit::RestoreNode`] puts each back where it was.
+pub(crate) fn placed_links(
+    graph: &Graph,
+    node: NodeId,
+    mut placed: impl FnMut(Link) -> Option<Link>,
+) -> Vec<PlacedLink> {
+    let mut links: Vec<PlacedLink> = (graph.links_of(node))
+        .filter_map(|link| {
+            Some(PlacedLink {
+                link: placed(*link)?,
+                position: graph.position_of(link.id).unwrap_or(0),
+                entry: graph.merge_entry(link.id),
+            })
+        })
+        .collect();
+    // A link from the node to itself is both in and out: once.
+    links.sort_by_key(|placed| placed.link.id);
+    links.dedup_by_key(|placed| placed.link.id);
+    links.sort_by_key(|placed| placed.position);
+    links
+}
+
 fn place(graph: &mut Graph, placed: &PlacedLink) -> Result<(), EditError> {
     if !graph.insert_link(placed.link, placed.position) {
         return Err(EditError::LinkDoesNotFit(placed.link.id));

@@ -31,7 +31,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
-| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed, and laid out again by *Arrange*; unused sockets hidden until the node or the bar's switch shows them; what a Preview node's input and a node's live preview give, a picture or a value; nodes and uses of the document's node groups added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; node groups made, ungrouped, entered and left; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), delete with inputs (Ctrl+X), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), toggle their live previews (Shift+H), make a group (Ctrl+G), ungroup (Ctrl+Alt+G), enter or leave a group (Tab), leave it (Ctrl+Tab), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default), arrange the selected nodes or every node (no default) |
+| Node Graph | The document's graph: its nodes, each a header tinted by its family and a row per socket in its type's color, the values of the inputs no link enters in fields that edit them, the data type of a node of several types in a dropdown, and the links between them, an invalid one in the error color with its reason in a tooltip; the nodes no one placed laid out beside what they feed, and laid out again by *Arrange*; unused sockets hidden until the node or the bar's switch shows them; what a Preview node's input and a node's live preview give, a picture or a value; nodes and uses of the document's node groups added from the Add menu, selected, moved, deleted and muted, an object's node selecting its object; node groups made, ungrouped, entered and left; links drawn from socket to socket, moved, removed and cut; a context menu for nodes, links and the canvas (see [Node Graph](#node-graph)) | Node Graph: select (a click), extend the selection (Shift+click), select all (A), deselect all (Alt+A), invert the selection (Ctrl+I), the context menu (the right button), link, move or box select (a drag), extend with a box (Shift+drag), move (G), add (Shift+A), cut links (Ctrl+right drag), delete (X, Delete), delete with inputs (Ctrl+X), mute (M), toggle the selected nodes' hidden sockets (Ctrl+H), toggle their live previews (Shift+H), make a group (Ctrl+G), ungroup (Ctrl+Alt+G), enter or leave a group (Tab), leave it (Ctrl+Tab), frame all (Home), zoom in and out (keypad + and -, the wheel, a pinch), pan (the middle button, two fingers, the wheel sideways, Ctrl or Shift with the wheel, Ctrl with the keypad's arrows), toggle every node's unused sockets (no default), arrange the selected nodes or every node (no default) |
 | Timeline | Tracks of keyframes along the scene's frames (dimmed outside its range), scrolling both ways; a press or a drag on the frame ruler sets the current frame | Timeline: next and previous frame (Right, Left, repeating), first and last frame (Shift+Left, Shift+Right), zoom in and out (keypad + and -), frame all (Home) |
 
 Each template's shortcuts apply where the pointer is over one of its editors: its content is a
@@ -484,6 +484,13 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   shows. The numbers take no bounds yet, where the Properties editor's fields keep some (an
   array's count of at least 1, widths not below 0): the inputs' declarations are to carry them,
   for both editors (#405).
+- **Types** ([`data_type.rs`](../../apps/koebi/src/editors/node_graph/data_type.rs), ADR 0039):
+  a node whose kind belongs to a family of kinds (a Switch, a Compare) shows its data type in a
+  dropdown on a row of its own below its outputs, as wide as its family's widest type. Choosing
+  a type gives the node its family's kind of that type in one step, *Type*
+  (`ops::set_data_type`): it stays the node it was, selected or not, its values and links kept
+  on the sockets of the same names. The choice is applied once the nodes are drawn, as the
+  fields' answers are. Type names are translated in a `data type` context.
 - **Unused sockets**, an output nothing reads (a pass-through output included) and an input no
   link enters that has no field, are left out unless the node shows them
   ([ADR 0035](../adr/0035-unused-sockets-per-node.md)). Ctrl+H shows those of the selected
@@ -638,9 +645,11 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   Shift+A opens the Add menu where the pointer is.
   - **Sections:** every kind the application knows, each section a submenu: *Objects*,
     *Geometry*, *Modifiers* (those of `ops::MODIFIERS` that change a geometry), *Instancing*,
-    *Paints*, *Composition*, *Values*, *Math*, *Inspection*. The document's output and pages are
-    left out: a document has one output, and pages come from the page tools. Names are
-    translated, section titles in the `node` context of the node names.
+    *Paints*, *Composition*, *Values*, *Math*, *Logic*, *Inspection*. The document's output and
+    pages are left out: a document has one output, and pages come from the page tools. A family
+    of kinds is listed once, by its first kind (a Switch of numbers, a Compare of numbers), whose
+    Type row gives the others. Names are translated, section titles in the `node` context of the
+    node names.
   - **Groups** ([`adding/groups.rs`](../../apps/koebi/src/editors/node_graph/adding/groups.rs)):
     while the document has node groups, a last section lists those of its top graph by name,
     letters compared without their case, each adding a use named after its group. Inside a

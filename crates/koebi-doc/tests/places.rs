@@ -108,7 +108,8 @@ fn a_place_is_a_rank_in_its_family_top_first_whatever_lies_between() {
 
 #[test]
 fn every_kind_giving_a_paint_has_a_family() {
-    for kind in kinds::ALL {
+    // A Switch of paints passes on the paint it chooses, of whichever family that is.
+    for kind in (kinds::ALL.iter()).filter(|kind| kinds::switch::FAMILY.type_of(kind).is_none()) {
         let paints = (0..kind.output_count())
             .any(|index| kind.output_type(index) == Some(SocketType::Paint));
         let family = PaintFamily::of(&KindRef::Static(kind));

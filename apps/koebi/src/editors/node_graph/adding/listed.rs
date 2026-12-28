@@ -32,13 +32,15 @@ enum Section {
     Values,
     /// What computes values from values.
     Math,
+    /// What decides between values: booleans, comparisons, switches.
+    Logic,
     /// What shows a value.
     Inspection,
 }
 
 impl Section {
     /// Every section, in the menu's order.
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Objects,
         Self::Geometry,
         Self::Modifiers,
@@ -47,6 +49,7 @@ impl Section {
         Self::Composition,
         Self::Values,
         Self::Math,
+        Self::Logic,
         Self::Inspection,
     ];
 
@@ -61,6 +64,7 @@ impl Section {
             Self::Composition => nc_!("node", "Composition"),
             Self::Values => nc_!("node", "Values"),
             Self::Math => nc_!("node", "Math"),
+            Self::Logic => nc_!("node", "Logic"),
             Self::Inspection => nc_!("node", "Inspection"),
         }
     }
@@ -78,6 +82,7 @@ impl Section {
             Family::Composition => Some(Self::Composition),
             Family::Value => Some(Self::Values),
             Family::Math => Some(Self::Math),
+            Family::Logic => Some(Self::Logic),
             Family::Inspection => Some(Self::Inspection),
             Family::Document | Family::Page | Family::Group => None,
         }
@@ -96,6 +101,16 @@ const MOST: usize = kinds::ALL.len();
 
 /// The most rows a search lists: every kind, each section's title above its own.
 const FOUND: usize = MOST + SECTIONS;
+
+/// Whether the menu lists `kind`: a kind of no family, or the first of its family.
+fn is_listed(kind: &NodeKind) -> bool {
+    kinds::family_of(kind).is_none_or(|family| {
+        family
+            .kinds
+            .first()
+            .is_some_and(|&(_, first)| first.id == kind.id)
+    })
+}
 
 /// The kinds the menu lists, found once: they follow from the application's kinds alone.
 static LISTED: LazyLock<Listed> = LazyLock::new(Listed::new);
@@ -122,7 +137,8 @@ impl Listed {
         let mut len = 0;
         for (index, section) in Section::ALL.into_iter().enumerate() {
             starts[index] = len;
-            for &kind in kinds::ALL {
+            // A family once, by its first kind (ADR 0039): a node takes the others' types.
+            for &kind in (kinds::ALL.iter()).filter(|kind| is_listed(kind)) {
                 if Section::of(kind) == Some(section) {
                     listed[len] = kind;
                     len += 1;
@@ -238,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_kind_but_the_documents_and_pages_is_listed_once_in_its_section() {
+    fn every_kind_is_listed_once_in_its_section_but_documents_pages_and_a_family_s_others() {
         let listed = listed();
         let mut seen = Vec::new();
         for (index, section) in Section::ALL.into_iter().enumerate() {
@@ -249,10 +265,17 @@ mod tests {
                 seen.push(kind.id);
             }
         }
+        // A family of kinds by its first, whose node's Type row gives the others (ADR 0039).
         let expected: Vec<&str> = (kinds::ALL.iter())
             .filter(|kind| !matches!(kind.family, Family::Document | Family::Page))
+            .filter(|kind| is_listed(kind))
             .map(|kind| kind.id)
             .collect();
+        for family in kinds::FAMILIES {
+            let (first, others) = family.kinds.split_first().expect("a kind");
+            assert!(expected.contains(&first.1.id), "{}", family.name);
+            assert!(others.iter().all(|other| !expected.contains(&other.1.id)));
+        }
         seen.sort_unstable();
         let mut sorted = expected.clone();
         sorted.sort_unstable();
