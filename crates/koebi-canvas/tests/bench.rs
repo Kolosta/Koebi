@@ -1,7 +1,7 @@
 //! The canvas part of the performance baseline (`cargo xtask bench`): how long views of 10 000
 //! paths take to draw, from nothing, still, panned and zoomed, after one edit, how long a pick
-//! takes, the same for 10 000 strokes in pixels, and 500 groups blended in every mode, on the
-//! machine that runs it.
+//! takes, the same for 10 000 strokes in pixels, and 500 groups blended in every mode, panned
+//! and resized, on the machine that runs it.
 //!
 //! An ignored test: `cargo xtask bench` runs it in release and gathers the table it prints
 //! between `BENCH-BEGIN` and `BENCH-END`. Times are wall times of the render and the GPU's
@@ -444,6 +444,34 @@ fn baseline() {
         "pan by 7 px, recording alone (CPU)",
         stats(recording),
         "",
+    );
+    // Resized by a pixel each frame, as a dragged separator resizes a view (#496): the target
+    // kept while the size fits its texture, against a target made for each size.
+    let resized = |wide: bool| View {
+        extent: Extent::new(if wide { 1921 } else { 1920 }, 1080),
+        ..framed
+    };
+    let mut wide = false;
+    let kept = measure(|| {
+        wide = !wide;
+        let view = resized(wide);
+        target
+            .set_extent(&gpu.device, view.extent)
+            .expect("resized");
+        render(&gpu, &mut canvas, &mut target, &groups, &view);
+    });
+    row(name, "resized by 1 px, target kept", kept, "");
+    let made = measure(|| {
+        wide = !wide;
+        let view = resized(wide);
+        target = ViewTarget::new(&gpu.device, view.extent).expect("a target");
+        render(&gpu, &mut canvas, &mut target, &groups, &view);
+    });
+    row(
+        name,
+        "resized by 1 px, target made anew",
+        made,
+        "what every resize did before",
     );
 
     // Strokes in pixels: outlined by the canvas, at the view's zoom level.

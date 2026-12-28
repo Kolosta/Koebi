@@ -25,10 +25,11 @@ use koebi_gpu::{
 };
 
 use crate::cells::DATA_WIDTH;
-use crate::compose::{Compositor, Groups, LayerConstants, Layers, Run};
-use crate::frame::{CellInstance, Frame};
+use crate::compose::{Compositor, LayerConstants, Layers, Run};
+use crate::frame::CellInstance;
 use crate::store::{CanvasStats, CellStore};
 use crate::strokes::ViewStrokes;
+use crate::target::ViewTarget;
 use crate::view::View;
 
 static CANVAS_VERT: &[u32] =
@@ -54,7 +55,7 @@ const MIN_STREAM: u64 = 64 * 1024;
 /// blocking submissions sharing the canvas. The writes of one submission follow one another
 /// in its buffer.
 #[derive(Debug)]
-struct Stream {
+pub(crate) struct Stream {
     label: &'static str,
     usage: BufferUsage,
     buffers: Vec<Streamed>,
@@ -70,7 +71,7 @@ struct Streamed {
 }
 
 impl Stream {
-    fn new(label: &'static str, usage: BufferUsage) -> Self {
+    pub(crate) fn new(label: &'static str, usage: BufferUsage) -> Self {
         Self {
             label,
             usage,
@@ -81,7 +82,7 @@ impl Stream {
     /// Writes `parts` one after another for the commands of `submission`, and returns the
     /// buffer with where they start: after what the submission wrote before when there is
     /// room, else in a buffer the GPU is done with, else in a new one.
-    fn write<T: Pod>(
+    pub(crate) fn write<T: Pod>(
         &mut self,
         device: &Device,
         submission: u64,
@@ -135,72 +136,6 @@ impl Stream {
         // Texels and instances are 16-byte aligned: so are the writes that follow.
         streamed.cursor = end.next_multiple_of(TEXEL);
         Ok((&streamed.buffer, start))
-    }
-}
-
-/// The target a view renders into: `Rgba16Float`, linear light and premultiplied, sampled by
-/// the interface as an image once drawn. It keeps the view's instances and what it shows.
-#[derive(Debug)]
-pub struct ViewTarget {
-    texture: Texture,
-    /// The layers and instances of the last render.
-    frame: Frame,
-    instances: Stream,
-    /// The view it shows its pages through, once drawn whole: its frame says which pages.
-    shown: Option<View>,
-    /// Its group targets, pooled.
-    groups: Groups,
-}
-
-impl ViewTarget {
-    /// A target of `extent` physical pixels.
-    ///
-    /// # Errors
-    ///
-    /// Fails for an empty extent or when the device cannot create the texture.
-    pub fn new(device: &Device, extent: Extent) -> Result<Self> {
-        Ok(Self {
-            texture: device.create_texture(&TextureDesc {
-                label: "view target",
-                extent,
-                format: TARGET_FORMAT,
-                usage: TextureUsage::COLOR_ATTACHMENT
-                    | TextureUsage::SAMPLED
-                    | TextureUsage::TRANSFER_SRC,
-            })?,
-            frame: Frame::default(),
-            instances: Stream::new("canvas instances", BufferUsage::VERTEX),
-            shown: None,
-            groups: Groups::default(),
-        })
-    }
-
-    /// The texture: in [`TextureState::ShaderRead`] once [`Canvas::render`] has drawn it.
-    pub fn texture(&self) -> &Texture {
-        &self.texture
-    }
-
-    /// Its size, in physical pixels.
-    pub fn extent(&self) -> Extent {
-        self.texture.extent()
-    }
-
-    /// The view it shows its pages through, once drawn whole.
-    pub fn shown(&self) -> Option<View> {
-        self.shown
-    }
-
-    /// The topmost object it shows at `pixel` (physical pixels of the target), exactly: inside
-    /// the outline drawn under its fill rule, or within `tolerance` pixels of its edges (8 at
-    /// most). `None` over nothing, or before the first render.
-    ///
-    /// The first pick after a render files what it drew by an index of their bounds over the
-    /// view; picks then test only the layers near the point, and allocate nothing once its
-    /// storage has grown.
-    pub fn pick(&mut self, pixel: [f64; 2], tolerance: f64) -> Option<koebi_doc::NodeId> {
-        // Only what a render drew whole: a failed one leaves nothing shown.
-        self.shown?;
-        self.frame.pick(pixel, tolerance)
     }
 }
 
@@ -402,7 +337,9 @@ impl Canvas {
                 "the records were not uploaded".into(),
             ));
         };
-        let extent = view.extent;
+        // Pixels map to the whole texture, which may hold more than the view: the view lies in
+        // its top-left corner.
+        let extent = target.texture.extent();
         #[allow(clippy::cast_precision_loss, reason = "a target's size")]
         let constants = LayerConstants {
             target_px: [extent.width as f32, extent.height as f32],

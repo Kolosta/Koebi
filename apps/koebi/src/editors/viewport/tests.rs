@@ -26,6 +26,7 @@ mod modules;
 mod object_copies;
 mod object_keys;
 mod picking;
+mod resizing;
 mod sidebar;
 mod sidebar_marks;
 mod units;
@@ -818,18 +819,29 @@ fn the_default_document_matches_golden_at_several_zooms() {
     assert_golden(&offscreen.settled(&mut harness), "viewport_zone");
     harness.press(Key::Escape);
     harness.frame();
-    // A window resized: the same image shows the view at its new size.
+    // A window resized: the same image shows the view at its new size, in the part of its
+    // texture the view covers.
     let editor = EditorId::from_saved(1);
     let shown = |harness: &mut Harness| {
         let (view, _) = harness.view.canvas(harness.area(), 1.0).expect("a view");
-        harness.views.show(editor, view)
+        harness
+            .views
+            .show(editor, view)
+            .map(|shown| (shown, view.extent))
     };
-    let before = shown(&mut harness);
-    assert!(before.is_some());
+    let ((before, _), first) = shown(&mut harness).expect("an image");
     harness.rect = Rect::from_origin_size(Vec2::ZERO, Vec2::new(360.0, 240.0));
     let (_, appeared, _) = offscreen.render(&mut harness);
     assert!(!appeared);
-    assert_eq!(shown(&mut harness), before);
+    let ((image, part), extent) = shown(&mut harness).expect("an image");
+    assert_eq!(image, before);
+    let capacity = koebi_canvas::ViewTarget::capacity_for(first, extent);
+    let [width, height] = koebi_canvas::ViewTarget::part(capacity, extent);
+    assert_eq!(part.max, Vec2::new(width, height));
+    assert!(
+        width < 1.0,
+        "a texture with room to spare: {capacity:?} for {extent:?}"
+    );
     // A view no viewport asks for gives back its target and its image.
     assert_eq!(offscreen.renderer.image_count(), 1);
     harness.views.begin_frame();

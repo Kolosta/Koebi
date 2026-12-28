@@ -41,8 +41,10 @@ mod pick;
 pub mod reference;
 mod store;
 mod strokes;
+mod target;
 mod view;
 
-pub use canvas::{Canvas, TARGET_FORMAT, ViewTarget};
+pub use canvas::{Canvas, TARGET_FORMAT};
 pub use store::CanvasStats;
+pub use target::ViewTarget;
 pub use view::View;

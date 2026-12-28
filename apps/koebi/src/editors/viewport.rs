@@ -1583,9 +1583,9 @@ fn draw_canvas(ui: &mut Ui<'_>, area: Rect, view: &View, style: &Style, shown: &
     }
     // The document, drawn by the window's GPU into an image of the area's pixels.
     if let Some((camera, snapped)) = view.canvas(area, scale)
-        && let Some(image) = shown.views.show(shown.editor, camera)
+        && let Some((image, part)) = shown.views.show(shown.editor, camera)
     {
-        scene.push_image(&ImagePrimitive::new(image, snapped));
+        scene.push_image(&ImagePrimitive::new(image, snapped).with_uv(part));
     }
     // The pages' frames, and a mark at the origin.
     let active = pages::active(&*shown);

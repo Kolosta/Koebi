@@ -3,8 +3,10 @@
 //! own and shows it as an image of the window's renderer ([`CanvasTargets`]).
 //!
 //! A view seen for the first time shows from the next frame, once its target exists; a view
-//! that changes size keeps its image, its target made anew; a view no viewport asked for in a
-//! frame gives back its target and its image.
+//! that changes size keeps its image and its target while the new size fits the target's
+//! texture, the image showing the part the view covers ([`ViewTarget::set_extent`]), and a
+//! texture made anew shows in the same image; a view no viewport asked for in a frame gives
+//! back its target and its image.
 //!
 //! A viewport may also ask what object lies at a pixel of its view ([`CanvasViews::pick`]):
 //! the target answers before it draws the next frame, from what it drew last, which is what
@@ -19,6 +21,7 @@ pub(crate) mod previews;
 use std::sync::Arc;
 
 use koebi_canvas::{Canvas, View, ViewTarget};
+use koebi_core::{Extent, Rect, Vec2};
 use koebi_doc::NodeId;
 use koebi_doc::eval::Program;
 use koebi_gpu::{CommandEncoder, Device};
@@ -42,6 +45,8 @@ struct CanvasView {
     view: View,
     /// The image showing it, once the GPU made one.
     image: Option<ImageId>,
+    /// The size of its target's texture, as the last draw left it.
+    capacity: Option<Extent>,
     /// Whether a viewport asked for it this frame.
     wanted: bool,
     /// A pixel of the view to find the object at, and how near it, not answered yet.
@@ -78,17 +83,29 @@ impl CanvasViews {
         self.previews.begin_frame();
     }
 
-    /// Asks for `editor`'s view `view`; returns the image showing it, once there is one.
-    pub(crate) fn show(&mut self, editor: EditorId, view: View) -> Option<ImageId> {
+    /// Asks for `editor`'s view `view`; returns the image showing it, once there is one, and
+    /// the part of the image the view covers (its texture may be larger), as the draw of this
+    /// frame leaves it.
+    pub(crate) fn show(&mut self, editor: EditorId, view: View) -> Option<(ImageId, Rect)> {
         if let Some(known) = self.views.iter_mut().find(|known| known.editor == editor) {
             known.view = view;
             known.wanted = true;
-            return known.image;
+            let image = known.image?;
+            // The size the draw gives the texture, by the same rule.
+            let capacity = known.capacity.map_or(view.extent, |kept| {
+                ViewTarget::capacity_for(kept, view.extent)
+            });
+            let [width, height] = ViewTarget::part(capacity, view.extent);
+            return Some((
+                image,
+                Rect::from_min_max(Vec2::ZERO, Vec2::new(width, height)),
+            ));
         }
         self.views.push(CanvasView {
             editor,
             view,
             image: None,
+            capacity: None,
             wanted: true,
             pick: None,
             picked: None,
@@ -162,6 +179,7 @@ impl CanvasTargets {
         self.targets.clear();
         for view in &mut views.views {
             view.image = None;
+            view.capacity = None;
         }
     }
 
@@ -210,33 +228,32 @@ impl CanvasTargets {
                 ..
             } = views.views[index];
             let at = self.targets.iter().position(|shown| shown.editor == editor);
-            let shown = match at {
-                Some(at) if self.targets[at].target.extent() == view.extent => {
-                    &mut self.targets[at]
+            let shown = if let Some(at) = at {
+                let shown = &mut self.targets[at];
+                if shown.target.set_extent(device, view.extent)? {
+                    // The same image, showing the target's new texture.
+                    renderer.replace_image(
+                        shown.image,
+                        shown.target.texture(),
+                        ImageContent::Linear,
+                    )?;
                 }
-                Some(at) => {
-                    // The same image, showing a target of the new size.
-                    let target = ViewTarget::new(device, view.extent)?;
-                    let shown = &mut self.targets[at];
-                    renderer.replace_image(shown.image, target.texture(), ImageContent::Linear)?;
-                    shown.target = target;
-                    shown
-                }
-                None => {
-                    let target = ViewTarget::new(device, view.extent)?;
-                    let image = renderer.add_image(target.texture(), ImageContent::Linear)?;
-                    self.targets.push(Shown {
-                        editor,
-                        target,
-                        image,
-                    });
-                    self.targets.last_mut().expect("just pushed")
-                }
+                shown
+            } else {
+                let target = ViewTarget::new(device, view.extent)?;
+                let image = renderer.add_image(target.texture(), ImageContent::Linear)?;
+                self.targets.push(Shown {
+                    editor,
+                    target,
+                    image,
+                });
+                self.targets.last_mut().expect("just pushed")
             };
             if image != Some(shown.image) {
                 views.views[index].image = Some(shown.image);
                 appeared = true;
             }
+            views.views[index].capacity = Some(shown.target.capacity());
             // A pick is answered from what the target drew last: what the person saw.
             if let Some((pixel, tolerance)) = views.views[index].pick.take() {
                 views.views[index].picked = Some(
