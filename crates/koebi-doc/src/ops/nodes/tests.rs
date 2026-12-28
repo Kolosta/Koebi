@@ -128,6 +128,7 @@ fn output_of(doc: &Document) -> NodeId {
         .unwrap()
 }
 
+// Issue #516: the Node Graph's X removed what fed an object with it.
 #[test]
 fn removing_alone_leaves_what_fed_the_nodes_and_keeps_what_the_document_needs() {
     let (mut doc, page, [square, paint, number, fed]) = square_and_numbers();
@@ -208,27 +209,25 @@ fn removing_with_inputs_takes_what_only_the_nodes_use() {
     let instance = duplicate_linked(&mut doc, &[square], Vector::new(10.0, 0.0)).unwrap()[0].copy;
     let count = doc.graph().node_count();
     let steps = doc.undo_labels().count();
-    // The paint, gone with its square before its turn, counts once.
-    let asked = [instance, fed, paint];
     assert_eq!(
-        remove_nodes(&mut doc, &[], &asked, Reach::WithInputs),
+        remove_nodes(&mut doc, &[], &[instance, fed], Reach::WithInputs),
         Ok(Removal {
-            removed: 3,
+            removed: 2,
             kept: 0
         })
     );
     assert_eq!(doc.undo_labels().count(), steps + 1);
     let graph = doc.graph();
     assert!(graph.node(instance).is_none() && graph.node(square).is_some());
-    assert!(graph.node(paint).is_none());
+    assert!(graph.node(paint).is_some());
     // The number fed only the node removed; the shared one feeds another.
     assert!(graph.node(fed).is_none() && graph.node(number).is_none());
     assert!(graph.node(shared).is_some() && graph.node(other).is_some());
-    // The square with what only it used.
+    // The square with what only it used; the paint, gone with it before its turn, counts once.
     assert_eq!(
-        remove_nodes(&mut doc, &[], &[square], Reach::WithInputs),
+        remove_nodes(&mut doc, &[], &[paint, square, paint], Reach::WithInputs),
         Ok(Removal {
-            removed: 1,
+            removed: 2,
             kept: 0
         })
     );
@@ -260,7 +259,7 @@ fn an_object_removed_alone_leaves_its_children_where_they_are_and_its_collection
     for object in [parent, child] {
         crate::ops::link_to_collection(&mut doc, collection, object).unwrap();
     }
-    let world = crate::transforms::world(doc.graph(), child);
+    let world = transforms::world(doc.graph(), child);
     assert_eq!(
         remove_nodes(&mut doc, &[], &[parent], Reach::Alone),
         Ok(Removal {
@@ -269,10 +268,101 @@ fn an_object_removed_alone_leaves_its_children_where_they_are_and_its_collection
         })
     );
     // The child keeps its place, its parent cleared; the collection forgets the parent.
-    assert_eq!(crate::transforms::world(doc.graph(), child), world);
-    assert_eq!(crate::transforms::parent(doc.graph(), child), None);
+    assert_eq!(transforms::world(doc.graph(), child), world);
+    assert_eq!(transforms::parent(doc.graph(), child), None);
     let members = &doc.collections().get(collection).unwrap().members;
     assert!(!members.contains(&parent) && members.contains(&child));
+}
+
+/// Two squares on a new page: the document, the page's stack and the squares.
+fn two_squares() -> (Document, NodeId, [NodeId; 2]) {
+    let (mut doc, page) = new_document().unwrap();
+    let shape = Shape::Rectangle(Vector::new(4.0, 2.0));
+    let first = add_shape(&mut doc, page.stack, shape.clone()).unwrap();
+    let second = add_shape(&mut doc, page.stack, shape).unwrap();
+    (doc, page.stack, [first, second])
+}
+
+#[test]
+fn removing_a_host_and_what_it_clips_alone_drops_the_emptied_clip_stack() {
+    // Whichever was made first (issue #516's review): the host, or what it clips.
+    for host_first in [true, false] {
+        let (mut doc, _, [first, second]) = two_squares();
+        let (host, inner) = if host_first {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        crate::ops::clip_inside(&mut doc, &[inner], host).unwrap();
+        let clips = crate::ops::clip_stack(&doc, host).expect("its clip stack");
+        assert_eq!(
+            remove_nodes(&mut doc, &[], &[host, inner], Reach::Alone),
+            Ok(Removal {
+                removed: 2,
+                kept: 0
+            })
+        );
+        let graph = doc.graph();
+        assert!(graph.node(host).is_none() && graph.node(inner).is_none());
+        assert!(graph.node(clips).is_none(), "host first: {host_first}");
+    }
+}
+
+#[test]
+fn an_object_removed_alone_leaves_the_masks_it_lay_among() {
+    let (mut doc, _, [mask, target]) = two_squares();
+    crate::ops::use_as_mask(&mut doc, &[mask], target).unwrap();
+    let (_, coverage) = crate::ops::masks(&doc, target).next().expect("a mask");
+    let steps = doc.undo_labels().count();
+    assert_eq!(
+        remove_nodes(&mut doc, &[], &[mask], Reach::Alone),
+        Ok(Removal {
+            removed: 1,
+            kept: 0
+        })
+    );
+    // Its coverage, how it lay among the target's masks, with it; the target stays.
+    let graph = doc.graph();
+    assert!(graph.node(mask).is_none() && graph.node(coverage).is_none());
+    assert!(graph.node(target).is_some());
+    assert_eq!(crate::ops::masks(&doc, target).count(), 0);
+    assert_eq!(doc.undo_labels().count(), steps + 1);
+    assert!(doc.undo());
+    assert_eq!(crate::ops::masks(&doc, target).count(), 1);
+}
+
+#[test]
+fn removing_with_inputs_keeps_the_objects_on_a_page_and_takes_those_kept_aside() {
+    // A mask's coverage: the object masking through it stays, on its page.
+    let (mut doc, _, [mask, target]) = two_squares();
+    crate::ops::use_as_mask(&mut doc, &[mask], target).unwrap();
+    let (_, coverage) = crate::ops::masks(&doc, target).next().expect("a mask");
+    assert_eq!(
+        remove_nodes(&mut doc, &[], &[coverage], Reach::WithInputs),
+        Ok(Removal {
+            removed: 1,
+            kept: 0
+        })
+    );
+    assert!(doc.graph().node(coverage).is_none() && doc.graph().node(mask).is_some());
+    // An object kept aside in no page, in a Merge: it goes with it, and leaves its collection.
+    let merge = doc.add_node(crate::kinds::merge::KIND).unwrap();
+    let aside = doc.add_node(path_object::KIND).unwrap();
+    let layer = placement(doc.graph(), aside).unwrap().layer;
+    let into = SocketRef::new(merge, crate::kinds::merge::LAYERS.index());
+    doc.link(SocketRef::new(aside, layer), into).unwrap();
+    let collection = crate::ops::add_collection(&mut doc, "Aside", None).unwrap();
+    crate::ops::link_to_collection(&mut doc, collection, aside).unwrap();
+    assert_eq!(
+        remove_nodes(&mut doc, &[], &[merge], Reach::WithInputs),
+        Ok(Removal {
+            removed: 1,
+            kept: 0
+        })
+    );
+    assert!(doc.graph().node(merge).is_none() && doc.graph().node(aside).is_none());
+    let members = &doc.collections().get(collection).unwrap().members;
+    assert!(!members.contains(&aside));
 }
 
 #[test]

@@ -581,7 +581,8 @@ cuts their links, deletes, mutes them or shows their unused sockets, or edits th
   - *Delete* (X, Delete) removes the selected nodes alone, objects included. Their links go
     with them; the nodes that fed them stay where they are, unlinked from them, to be used
     again. An object's children stay where they are, their parent cleared, and its
-    collections forget it.
+    collections forget it; its place among another object's masks goes with it, and a clip
+    stack it leaves empty goes.
   - *Delete with Inputs* (Ctrl+X, and the *Node* menu) removes the selected nodes with what
     only they use: the nodes up their inputs whose outputs feed nothing else. An object goes
     as the Viewport deletes it. Objects on a page stay, whatever they feed.

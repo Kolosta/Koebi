@@ -57,13 +57,7 @@ fn delete_within(
     let graph = doc.graph();
     let mut doomed = BTreeSet::from([object]);
     // Masking, its coverages go too; a clip stack it leaves empty goes after it.
-    let layer = placement(graph, object).map(|sockets| SocketRef::new(object, sockets.layer));
-    let coverages = layer.into_iter().flat_map(|layer| graph.links_from(layer));
-    doomed.extend(
-        coverages
-            .map(|link| link.to.node)
-            .filter(|&node| transforms::masked(graph, node).is_some()),
-    );
+    doomed.extend(coverages(graph, object));
     let left = transforms::stack_of(graph, object);
     take_upstream(graph, &mut doomed, vec![object], |source| {
         is_shown_object(graph, source)
@@ -80,13 +74,29 @@ fn delete_within(
 /// is, unlinked from it, to be used again: its geometry, its paints, a group's stack and its
 /// members. As [`delete`] does, its children stay where they are, their parent cleared;
 /// instances of it lose their source; it leaves its stacks and collections, and a clip stack it
-/// leaves empty goes.
+/// leaves empty goes. Its coverages among another object's masks go with it: they are how it
+/// lies among them, as a link is how it lies in a stack.
 pub(super) fn remove_object(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
     release_children(doc, object)?;
-    let left = transforms::stack_of(doc.graph(), object);
-    forget(doc, &BTreeSet::from([object]))?;
-    doc.apply(Edit::RemoveNode(object))?;
+    let graph = doc.graph();
+    let left = transforms::stack_of(graph, object);
+    let mut going = BTreeSet::from([object]);
+    going.extend(coverages(graph, object));
+    forget(doc, &going)?;
+    for node in going {
+        doc.apply(Edit::RemoveNode(node))?;
+    }
     masks::drop_emptied(doc, left)
+}
+
+/// The Layer coverages of `object`'s layer that mask another object: how it lies among the
+/// masks of each.
+fn coverages(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+    let layer = placement(graph, object).map(|sockets| SocketRef::new(object, sockets.layer));
+    let links = layer.into_iter().flat_map(|layer| graph.links_from(layer));
+    links
+        .map(|link| link.to.node)
+        .filter(|&node| transforms::masked(graph, node).is_some())
 }
 
 /// Adds to `doomed` every node of `graph` whose outputs all feed what is doomed, found up the

@@ -63,6 +63,7 @@ fn x_deletes_the_selected_nodes_and_their_links_in_one_step_that_undo_brings_bac
     );
 }
 
+// Issue #516: X deleted what fed an object with it.
 #[test]
 fn delete_leaves_what_fed_an_object_and_ctrl_x_takes_what_only_it_uses() {
     let (document, rectangle, number, _) = document();
@@ -198,6 +199,7 @@ fn nothing_selected_a_field_typed_into_or_another_editor_s_gesture_delete_nothin
     let steps = harness.steps().len();
     // Nothing selected: nothing to run.
     assert_eq!(harness.press_running(Key::X), []);
+    assert_eq!(harness.chord_running(PRIMARY, Key::X), []);
     // Another editor's gesture: it waits.
     harness.click_on(harness.header(c));
     let steps_selected = harness.steps().len();
@@ -207,6 +209,7 @@ fn nothing_selected_a_field_typed_into_or_another_editor_s_gesture_delete_nothin
         .begin(Owner(1), "Other")
         .expect("no gesture runs");
     assert_eq!(harness.press_running(Key::X), []);
+    assert_eq!(harness.chord_running(PRIMARY, Key::X), []);
     harness.session.cancel(Owner(1));
     assert!(harness.has(c));
     // A field typed into keeps its keys: X is a letter there.
@@ -214,6 +217,7 @@ fn nothing_selected_a_field_typed_into_or_another_editor_s_gesture_delete_nothin
     harness.click_widget(field(c, VALUE));
     assert_eq!(harness.press_running(Key::X), []);
     assert_eq!(harness.press_running(Key::Delete), []);
+    assert_eq!(harness.chord_running(PRIMARY, Key::X), []);
     assert!(harness.has(c));
     harness.press(Key::Escape);
     assert_eq!(harness.steps().len(), steps_selected);

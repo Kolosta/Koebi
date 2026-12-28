@@ -1,13 +1,14 @@
 //! What the Node Graph editor does to nodes themselves, each as one step like any other
 //! operation: their places ([`crate::Node::position`]), set where a user puts them or left to
 //! the editor's automatic layout ([`place_nodes`]), removing them alone or with what only they
-//! use ([`remove_nodes`], [`Reach`]), muting
-//! them ([`mute_nodes`]), showing their unused sockets or hiding them ([`show_unused`]) and
-//! showing their live previews or hiding them ([`show_previews`]).
+//! use ([`remove_nodes`], [`Reach`]), muting them ([`mute_nodes`]), showing their unused sockets
+//! or hiding them ([`show_unused`]) and showing their live previews or hiding them
+//! ([`show_previews`]).
 //!
 //! Each acts in the graph at an address (ADR 0036): the document's top graph for an empty one,
 //! a node group's graph otherwise, its edits wrapped in the [`Edit::InGroup`] edits reaching it.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::Point;
@@ -16,7 +17,7 @@ use super::deleting::{forget, is_shown_object, remove_object, take_upstream};
 use super::{Document, Edit, NodeId, OpError, delete, graph_at, page_stack, transaction};
 use crate::graph::{Graph, GroupId, KindRef};
 use crate::kind::Family;
-use crate::transforms::placement;
+use crate::transforms::{self, placement};
 
 /// What removing nodes did ([`remove_nodes`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -85,11 +86,13 @@ pub fn place_nodes(
 /// Removes `nodes`, nodes of the graph at `at`, as one step, as far as `reach` says: the Node
 /// Graph's X ([`Reach::Alone`]) and *Delete with Inputs* ([`Reach::WithInputs`]). Their links go
 /// with them. An object alone leaves its children where they are, their parent cleared, and
-/// its collections. The document's output, its pages and their stacks, which the document
+/// its collections; its coverages among another object's masks go with it, and a clip stack it
+/// leaves empty goes. The document's output, its pages and their stacks, which the document
 /// needs, stay: pages have commands of their own, and a page without its stack would hold no
-/// object. Objects on a page stay too when only what they feed goes. Inside a node group, its
-/// Group Input and Group Output stay, as long as the group. A node listed twice, or gone with
-/// another before it, counts once. Nothing changes, and no step, when none goes.
+/// object. With their inputs, objects on a page stay when only what they feed goes, and objects
+/// kept aside in no page go with it. Inside a node group, its Group Input and Group Output
+/// stay, as long as the group. A node listed twice, or gone with another before it, counts
+/// once. Nothing changes, and no step, when none goes.
 ///
 /// # Errors
 ///
@@ -113,11 +116,14 @@ pub fn remove_nodes(
     let stacks: BTreeSet<NodeId> = (graph.nodes())
         .filter_map(|page| page_stack(doc, page.id()))
         .collect();
-    let (objects, others): (Vec<NodeId>, Vec<NodeId>) = asked
+    let (mut objects, others): (Vec<NodeId>, Vec<NodeId>) = asked
         .iter()
         .copied()
         .filter(|node| !stacks.contains(node) && !is_needed(graph, *node))
         .partition(|&node| placement(graph, node).is_some());
+    // What an object holds goes before it, whichever was made first: a clip stack it empties
+    // still has its holder then, and goes with it.
+    objects.sort_by_key(|&object| Reverse(transforms::holders(graph, object).count()));
     let removed = objects.len() + others.len();
     let kept = asked.len() - removed;
     if removed == 0 {
