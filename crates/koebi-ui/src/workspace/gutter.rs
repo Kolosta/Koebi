@@ -125,7 +125,8 @@ impl Ui<'_> {
     }
 
     /// Moves the line of the resize in progress with the pointer: ten times slower with Shift,
-    /// snapped with Ctrl, within the minimum sizes.
+    /// snapped with Ctrl, within the minimum sizes. A resize whose gutter no longer holds the
+    /// pointer ends where its line is.
     pub(super) fn resize(
         &mut self,
         view: &mut WorkspaceView,
@@ -134,6 +135,7 @@ impl Ui<'_> {
         style: &WorkspaceStyle,
     ) {
         let Some(Operation::Resize {
+            segment,
             line,
             position,
             last,
@@ -142,6 +144,12 @@ impl Ui<'_> {
         else {
             return;
         };
+        // The gutter holds the pointer until the end of the frame that releases it. A frame
+        // drawn without the workspace frees it: the line must not follow a button that is up.
+        if self.state.active() != Some(gutter_id(segment)) {
+            view.operation = None;
+            return;
+        }
         let Some(pointer) = self.pointer() else {
             return;
         };

@@ -8,7 +8,9 @@
 //!
 //! A line given a room to fit is kept by where it is cut, not by the room: a label that fits is
 //! the same line at every width, and a label being resized is laid out again only when its cut
-//! moves, never on each pixel of the drag.
+//! moves, never on each pixel of the drag. Each line remembers where its last [`ROOMS`] rooms
+//! cut it, so a steady frame measures nothing. A drag that moves a cut lays that cut out once,
+//! which allocates (its text and glyphs); between cuts it allocates nothing.
 //!
 //! Lines unused for [`KEEP_FRAMES`] frames are dropped at the end of a frame, and the cache never
 //! holds more than [`MAX_LINES`]: memory stays bounded however much text goes by (a counter, a
@@ -24,6 +26,9 @@ use crate::line::{Cut, TextLine, TextStyle};
 pub const KEEP_FRAMES: u64 = 120;
 /// Most lines cached at once.
 pub const MAX_LINES: usize = 8192;
+/// Rooms each line remembers with where they cut it: one title drawn at a few widths in a frame
+/// (in several areas) finds its cuts without measuring again.
+pub const ROOMS: usize = 4;
 
 /// What a line was laid out from, but its text: the text's hash stands for it, its bytes are
 /// compared on a match.
@@ -104,6 +109,23 @@ struct Entry {
     text: Box<str>,
     line: TextLine,
     used: u64,
+    /// The last rooms asked of this whole line, by their bits, and where each cuts it, newest
+    /// first; forgotten when the line is laid out again.
+    rooms: [Option<(u32, Option<Cut>)>; ROOMS],
+}
+
+impl Entry {
+    /// Where `room` cuts this whole line: remembered, or measured and remembered.
+    fn cut(&mut self, fonts: &Fonts, text: &str, style: &TextStyle, room: f32) -> Option<Cut> {
+        let bits = room.to_bits();
+        if let Some(&(_, cut)) = self.rooms.iter().flatten().find(|(kept, _)| *kept == bits) {
+            return cut;
+        }
+        let cut = self.line.cut(fonts, text, style, room);
+        self.rooms.rotate_right(1);
+        self.rooms[0] = Some((bits, cut));
+        cut
+    }
 }
 
 /// Lines laid out from their text and style, kept while they are used ([module](self)).
@@ -124,6 +146,10 @@ impl LineCache {
     /// `text` laid out in `style` on one line, cut with an ellipsis to `max_width` when given
     /// ([`TextLine::layout_truncated`]): from the cache, or laid out and kept. A line that fits
     /// is the whole line, whatever `max_width`; a cut one is kept by its cut ([module](self)).
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the whole line's entry is looked up or made just before it is read back"
+    )]
     pub fn line(
         &mut self,
         fonts: &Fonts,
@@ -132,16 +158,39 @@ impl LineCache {
         max_width: Option<f32>,
     ) -> &TextLine {
         let whole = Key::new(text, style);
-        let cut = max_width.and_then(|width| {
-            self.entry(fonts, text, style, whole)
-                .cut(fonts, text, style, width)
-        });
-        self.entry(fonts, text, style, Key { cut, ..whole })
+        let Some(room) = max_width else {
+            return self.entry(fonts, text, style, whole);
+        };
+        let Some(cut) = self
+            .slot(fonts, text, style, whole)
+            .cut(fonts, text, style, room)
+        else {
+            // The whole line fits: it was just looked up, its text compared.
+            return &self
+                .lines
+                .get(&whole)
+                .expect("the whole line was just cached")
+                .line;
+        };
+        self.entry(
+            fonts,
+            text,
+            style,
+            Key {
+                cut: Some(cut),
+                ..whole
+            },
+        )
     }
 
-    /// The line of `key`, laid out first when it is not cached: the whole line, then cut where
-    /// the key says.
+    /// The line of `key`, laid out first when it is not cached ([`Self::slot`]).
     fn entry(&mut self, fonts: &Fonts, text: &str, style: &TextStyle, key: Key) -> &TextLine {
+        &self.slot(fonts, text, style, key).line
+    }
+
+    /// The entry of `key`, its line laid out first when it is not cached: the whole line, then
+    /// cut where the key says.
+    fn slot(&mut self, fonts: &Fonts, text: &str, style: &TextStyle, key: Key) -> &mut Entry {
         let frame = self.frame;
         let hit = matches!(self.lines.get(&key), Some(entry) if &*entry.text == text);
         if !hit && !self.lines.contains_key(&key) && self.lines.len() >= MAX_LINES {
@@ -151,18 +200,20 @@ impl LineCache {
             text: Box::from(""),
             line: TextLine::new(),
             used: frame,
+            rooms: [None; ROOMS],
         });
         if !hit {
             // A new line, or a hash collision replacing the other text: rare, it only costs a
             // layout.
             entry.text = text.into();
+            entry.rooms = [None; ROOMS];
             entry.line.layout(fonts, text, style);
             if let Some(cut) = key.cut {
                 entry.line.apply_cut(fonts, style, cut);
             }
         }
         entry.used = frame;
-        &entry.line
+        entry
     }
 
     /// Ends a frame: lines unused for [`KEEP_FRAMES`] frames go.
@@ -285,6 +336,27 @@ mod tests {
         let glyphs = text.chars().count();
         assert!(cache.len() <= glyphs + 2, "{} lines", cache.len());
         assert!(steps > 4 * cache.len(), "{steps} rooms");
+    }
+
+    #[test]
+    fn a_room_given_lately_is_not_measured_again() {
+        // #496: a steady frame found each cut label's cut by measuring the whole line again.
+        let fonts = Fonts::with_embedded();
+        let style = style(&fonts);
+        let mut cache = LineCache::new();
+        let text = "A label far too long for its room";
+        let cut = cache.line(&fonts, text, &style, Some(60.0)).clone();
+        assert!(cut.width() <= 60.0);
+        // Make the room remembered as cutting nothing: the cache trusts what it remembers.
+        let whole = Key::new(text, &style);
+        cache.lines.get_mut(&whole).unwrap().rooms[0] = Some((60.0_f32.to_bits(), None));
+        let full = cache.line(&fonts, text, &style, None).width();
+        assert_eq!(cache.line(&fonts, text, &style, Some(60.0)).width(), full);
+        // Newer rooms push it out: measured again, it is cut as before.
+        for room in [61.0, 62.0, 63.0, 64.0] {
+            cache.line(&fonts, text, &style, Some(room));
+        }
+        assert_eq!(cache.line(&fonts, text, &style, Some(60.0)), &cut);
     }
 
     #[test]

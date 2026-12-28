@@ -1,7 +1,12 @@
 //! [`Layout::line`] grows a run along a line without allocating; here it is checked against the
-//! plain definition of a run, by whole interval lists, on generated layouts.
+//! plain definition of a run, by whole interval lists, on generated layouts and on a pinwheel.
 
-use koebi_workspace::{AreaId, GRID, Layout, Line, Orientation, Side};
+mod common;
+
+use common::Noise;
+use koebi_workspace::{AreaId, GRID, GridRect, Layout, Line, Orientation, Side};
+
+const SIDES: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
 
 /// Sorts intervals and merges those that touch or overlap.
 fn merge(mut spans: Vec<(u32, u32)>) -> Vec<(u32, u32)> {
@@ -84,44 +89,71 @@ fn intervals_merge_and_intersect() {
     assert_eq!(intersect(&[(0, 4)], &[(4, 8)]), []);
 }
 
-/// A small linear congruential generator: the same layouts on every run.
-fn noise(state: &mut u64) -> u32 {
-    *state = state
-        .wrapping_mul(6_364_136_223_846_793_005)
-        .wrapping_add(1_442_695_040_888_963_407);
-    u32::try_from(*state >> 33).expect("33 bits shifted out of 64 leave 31")
+/// Compares every line of `layout` with its reference; returns how many were compared.
+fn check_lines(layout: &Layout) -> usize {
+    let mut checked = 0;
+    for (area, _) in layout.areas() {
+        for side in SIDES {
+            assert_eq!(
+                layout.line(area, side),
+                reference_line(layout, area, side),
+                "{area:?} {side:?} in {layout:?}"
+            );
+            checked += 1;
+        }
+    }
+    checked
 }
 
 #[test]
 fn lines_grow_to_the_same_runs_as_whole_interval_lists() {
-    let sides = [Side::Left, Side::Right, Side::Top, Side::Bottom];
-    let mut state = 7;
+    let mut noise = Noise(0x2545_F491_4F6C_DD1D);
     let mut checked = 0;
     for _ in 0..40 {
         let mut layout = Layout::new();
         for _ in 0..14 {
             let ids: Vec<AreaId> = layout.areas().map(|(id, _)| id).collect();
-            let area = ids[noise(&mut state) as usize % ids.len()];
-            let orientation = if noise(&mut state).is_multiple_of(2) {
-                Orientation::Vertical
-            } else {
-                Orientation::Horizontal
-            };
+            let area = noise.pick(&ids);
+            let orientation = noise.pick(&[Orientation::Vertical, Orientation::Horizontal]);
             // Positions on a coarse grid line up edges, making T and cross junctions.
-            let position = noise(&mut state) % 9 * (GRID / 8);
+            let position = u32::try_from(noise.below(9)).expect("below 9") * (GRID / 8);
             // A split refused (too small a part) leaves the layout as it was.
             layout.split(area, orientation, position, 1).ok();
         }
-        for (area, _) in layout.areas() {
-            for side in sides {
-                assert_eq!(
-                    layout.line(area, side),
-                    reference_line(&layout, area, side),
-                    "{area:?} {side:?} in {layout:?}"
-                );
-                checked += 1;
-            }
-        }
+        checked += check_lines(&layout);
     }
     assert!(checked > 1000, "{checked} lines compared");
+}
+
+/// Five areas turning around a middle one: no line crosses the grid, and every run ends in a
+/// T junction at both ends, which splits alone never make.
+fn pinwheel() -> Layout {
+    let u = GRID / 4;
+    Layout::from_areas(&[
+        (0, GridRect::new(0, 0, 3 * u, u)),
+        (1, GridRect::new(3 * u, 0, GRID, 3 * u)),
+        (2, GridRect::new(u, 3 * u, GRID, GRID)),
+        (3, GridRect::new(0, u, u, GRID)),
+        (4, GridRect::new(u, u, 3 * u, 3 * u)),
+    ])
+    .expect("a pinwheel tiles the grid")
+}
+
+#[test]
+fn a_pinwheel_has_the_same_runs_as_whole_interval_lists_while_its_lines_move() {
+    let mut layout = pinwheel();
+    check_lines(&layout);
+    let mut noise = Noise(0x9E37_79B9_7F4A_7C15);
+    let mut moved = 0;
+    for _ in 0..30 {
+        let areas: Vec<AreaId> = layout.areas().map(|(id, _)| id).collect();
+        let Some(line) = layout.line(noise.pick(&areas), noise.pick(&SIDES)) else {
+            continue;
+        };
+        let target = u32::try_from(noise.below(16)).expect("below 16") * (GRID / 16);
+        layout.move_line(&line, target, GRID / 32);
+        check_lines(&layout);
+        moved += 1;
+    }
+    assert!(moved >= 15, "{moved} lines moved");
 }

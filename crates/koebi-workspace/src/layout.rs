@@ -92,8 +92,10 @@ impl Clone for Layout {
     /// Copies `source` into the areas' buffer already held: a view that follows a layout
     /// every frame of a resize allocates nothing.
     fn clone_from(&mut self, source: &Self) {
-        self.areas.clone_from(&source.areas);
-        self.next = source.next;
+        // Destructured: a field added later cannot be forgotten here.
+        let Self { areas, next } = source;
+        self.areas.clone_from(areas);
+        self.next = *next;
     }
 }
 
@@ -264,31 +266,23 @@ impl Layout {
             Orientation::Vertical => (Side::Right, Side::Left),
             Orientation::Horizontal => (Side::Bottom, Side::Top),
         };
-        let covering = |side: Side, is_covered: &dyn Fn(u32, u32) -> bool| {
-            self.areas
-                .iter()
-                .filter(|(_, other)| other.edge(side) == position)
-                .map(|(_, other)| other.span(orientation))
-                .find(|&(start, end)| is_covered(start, end))
+        // The spans of the areas on both sides that cover the unit at `at`.
+        let covered = |at: u32| {
+            Some((
+                self.covering(end_side, position, at)?,
+                self.covering(start_side, position, at)?,
+            ))
         };
         let (own_start, _) = rect.span(orientation);
         let mut end = own_start;
-        // Both sides cover the point just after `end`.
-        while let (Some(before), Some(after)) = (
-            covering(end_side, &|start, stop| start <= end && end < stop),
-            covering(start_side, &|start, stop| start <= end && end < stop),
-        ) {
+        while let Some((before, after)) = covered(end) {
             end = before.1.min(after.1);
         }
         if end == own_start {
             return None;
         }
         let mut start = own_start;
-        // Both sides cover the point just before `start`.
-        while let (Some(before), Some(after)) = (
-            covering(end_side, &|first, stop| first < start && start <= stop),
-            covering(start_side, &|first, stop| first < start && start <= stop),
-        ) {
+        while let Some((before, after)) = start.checked_sub(1).and_then(covered) {
             start = before.0.max(after.0);
         }
         Some(Line {
@@ -297,6 +291,17 @@ impl Layout {
             start,
             end,
         })
+    }
+
+    /// The span along the line of the area whose `side` lies at `position` and covers the unit
+    /// at `at` (`start <= at < end`): at most one, since areas do not overlap.
+    fn covering(&self, side: Side, position: u32, at: u32) -> Option<(u32, u32)> {
+        let orientation = side.orientation();
+        self.areas
+            .iter()
+            .filter(|(_, other)| other.edge(side) == position)
+            .map(|(_, other)| other.span(orientation))
+            .find(|&(start, end)| start <= at && at < end)
     }
 
     /// The areas on both sides of `line`: those ending on it, then those starting on it.

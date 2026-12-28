@@ -169,7 +169,8 @@ impl TextLine {
 
     /// Where this line, laid out from `text` in `style` and not cut yet, must be cut to fit
     /// `max_width`, or `None` when it fits. Allocates nothing: a [`crate::LineCache`] asks it
-    /// of every label whose room changes, to lay a label out again only when its cut moves.
+    /// of each room a label has not been given lately, to lay the label out again only when its
+    /// cut moves.
     pub(crate) fn cut(
         &self,
         fonts: &Fonts,

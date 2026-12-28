@@ -1,5 +1,8 @@
 //! Workspace operations: editors in stacks, docking, and a long run of random operations.
 
+mod common;
+
+use common::Noise;
 use koebi_workspace::{
     AreaId, EditorId, GRID, GridRect, Layout, LayoutError, Orientation, Side, Workspace,
     WorkspaceError,
@@ -217,27 +220,6 @@ fn swapping_exchanges_editors_and_joining_returns_the_removed_ones() {
         workspace.close(only),
         Err(WorkspaceError::Layout(LayoutError::LastArea))
     );
-}
-
-/// A deterministic pseudo-random sequence (xorshift).
-struct Noise(u64);
-
-impl Noise {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-
-    fn below(&mut self, bound: usize) -> usize {
-        let bound = u64::try_from(bound.max(1)).expect("a small bound");
-        usize::try_from(self.next() % bound).expect("below a usize bound")
-    }
-
-    fn pick<T: Copy>(&mut self, items: &[T]) -> T {
-        items[self.below(items.len())]
-    }
 }
 
 #[test]
