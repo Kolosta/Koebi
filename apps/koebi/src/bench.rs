@@ -272,6 +272,8 @@ fn baseline() {
     // The Node Graph over 200 nodes: still, laid out anew, up close and moving them.
     let (scene, extent) = crate::editors::node_graph::tests::large::bench();
     scenes.push(("Node Graph, 200 nodes", scene, extent));
+    // Over 2 000 nodes, at their size and far out.
+    crate::editors::node_graph::tests::far::bench();
 
     // Text laid out in paragraphs, Latin and Japanese.
     let fonts = Fonts::with_embedded();

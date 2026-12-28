@@ -44,6 +44,7 @@ mod cutting;
 mod deleting;
 mod detail;
 mod edit;
+pub(crate) mod far;
 mod groups;
 mod inside;
 pub(crate) mod large;

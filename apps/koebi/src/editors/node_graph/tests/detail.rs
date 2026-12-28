@@ -50,7 +50,7 @@ pub(super) fn fill_of(document: &Document, rectangle: NodeId) -> NodeId {
 }
 
 /// Shows every node of the harness's document, `zoom` times their size.
-fn all_at(harness: &mut Harness, zoom: f64) {
+pub(super) fn all_at(harness: &mut Harness, zoom: f64) {
     let center = harness.view.shapes.bounds().expect("nodes").center();
     harness.view.camera.zoom = zoom;
     harness.view.camera.center = Point::new(f64::from(center.x), f64::from(center.y));
