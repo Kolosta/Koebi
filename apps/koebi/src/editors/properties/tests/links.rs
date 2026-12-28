@@ -1,14 +1,16 @@
 //! Rows of inputs a link drives: below the dimmed field, across the columns, where the value
 //! comes from on a button selecting the object holding it, and a square unlinking the input,
 //! keeping the value, in one step; a source no object holds, dimmed; the Object tab's driven
-//! location and opacity; steady frames, labels in every language, and the image.
+//! location and opacity, and the space a link gives above them, cleared keeping the object in
+//! place; steady frames, labels in every language, and the image.
 
 use koebi_doc::Value;
-use koebi_doc::kinds::{fill, float, path_object, vector};
+use koebi_doc::kinds::{fill, float, path_object, transform, vector};
 
 use super::super::Panel;
 use super::settings::{setting, tall};
 use super::*;
+use crate::editors::placement::PARENT_ROW;
 
 const TEAL: Color = Color::from_hex(0x00_80_80);
 const RED: Color = Color::from_hex(0xD0_30_20);
@@ -69,6 +71,21 @@ fn placed() -> (Harness, NodeId) {
         let to = SocketRef::new(square, input);
         document.link(SocketRef::new(node, 0), to).unwrap();
     }
+    let mut harness = Harness::sized(document, 480.0);
+    harness.frame();
+    (harness, square)
+}
+
+/// The square of [`document`] in the Object tab, its space a Transform node moving by
+/// (50, 50): the editor and the square.
+fn in_space() -> (Harness, NodeId) {
+    let (mut document, [square, _]) = document(0);
+    let space = document.add_node(transform::KIND).unwrap();
+    let by = Value::Vector(Vector::new(50.0, 50.0));
+    ops::set_property(&mut document, space, transform::LOCATION.index(), by).unwrap();
+    let from = SocketRef::new(space, transform::TRANSFORM.index());
+    let to = SocketRef::new(square, path_object::PARENT.index());
+    document.link(from, to).unwrap();
     let mut harness = Harness::sized(document, 480.0);
     harness.frame();
     (harness, square)
@@ -160,6 +177,33 @@ fn the_object_tab_shows_where_its_location_and_opacity_come_from() {
 }
 
 #[test]
+fn the_object_tab_shows_the_space_its_placement_applies_in_above_it() {
+    let (mut harness, square) = in_space();
+    let parent = field(PARENT_ROW);
+    let (row, location) = (harness.rect_of(source(parent)), harness.rect_of(field(0)));
+    assert!(row.max.y <= location.min.y, "{row:?} above {location:?}");
+    // The fields show the square's own placement, which applies in that space (#515).
+    assert_eq!(harness.local(square).location, Vector::new(40.0, 30.0));
+    let world = transforms::world(harness.document().graph(), square);
+    assert_eq!(world.translation(), Vector::new(90.0, 80.0));
+    // Cleared, the square keeps its place in the world, its location now the world's, in one
+    // step; and no space to show.
+    let steps = harness.steps();
+    harness.click(unlink(parent));
+    harness.frame();
+    assert_eq!(transforms::world(harness.document().graph(), square), world);
+    assert_eq!(harness.local(square).location, Vector::new(90.0, 80.0));
+    assert_eq!(
+        (harness.steps(), harness.last_step()),
+        (steps + 1, Some("Clear and Keep Transformation"))
+    );
+    assert!(harness.state.widget_rect(source(parent)).is_none());
+    // An object whose space no link gives shows none.
+    let (harness, _) = placed();
+    assert!(harness.state.widget_rect(source(parent)).is_none());
+}
+
+#[test]
 fn a_driven_row_waits_while_a_gesture_runs() {
     let (mut harness, paint, _, color) = driven();
     let selection = harness.session.selection().clone();
@@ -196,6 +240,13 @@ fn steady_frames_of_driven_rows_allocate_nothing() {
         count, 0,
         "a steady frame of driven placement rows allocates nothing"
     );
+    let (mut harness, _) = in_space();
+    harness.frame();
+    let (count, ()) = koebi_testkit::allocations(|| harness.frame());
+    assert_eq!(
+        count, 0,
+        "a steady frame of a space's row allocates nothing"
+    );
 }
 
 #[test]
@@ -206,10 +257,12 @@ fn driven_rows_cut_no_label_in_any_language() {
             harness.frame();
             let cut: Vec<_> = harness.state.truncated_labels().collect();
             assert!(cut.is_empty(), "{}: {cut:?}", language.code());
-            let (mut harness, _) = placed();
-            harness.frame();
-            let cut: Vec<_> = harness.state.truncated_labels().collect();
-            assert!(cut.is_empty(), "{}: {cut:?}", language.code());
+            for made in [placed, in_space] {
+                let (mut harness, _) = made();
+                harness.frame();
+                let cut: Vec<_> = harness.state.truncated_labels().collect();
+                assert!(cut.is_empty(), "{}: {cut:?}", language.code());
+            }
         });
     }
 }

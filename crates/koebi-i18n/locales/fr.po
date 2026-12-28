@@ -811,16 +811,30 @@ msgid "Unlink"
 msgstr "Délier"
 
 #: apps/koebi/src/editors/inputs/link.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear and Keep Transformation"
+msgstr "Effacer et garder la transformation"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Unlink, keeping the value"
+msgstr "Délier, en gardant la valeur"
+
+#. TRANSLATORS: {source} is the parent object's name, or the path of the node giving the object's space ("Transform").
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Parent: {source}"
+msgstr "Parent : {source}"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Clear the parent, keeping the object where it is"
+msgstr "Effacer le parent, en gardant l’objet à sa place"
+
+#: apps/koebi/src/editors/inputs/link.rs
 msgid "Select the object the value comes from"
 msgstr "Sélectionner l’objet d’où vient la valeur"
 
 #: apps/koebi/src/editors/inputs/link.rs
 msgid "The value comes from a node no object holds"
 msgstr "La valeur vient d’un nœud qu’aucun objet ne contient"
-
-#: apps/koebi/src/editors/inputs/link.rs
-msgid "Unlink, keeping the value"
-msgstr "Délier, en gardant la valeur"
 
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
@@ -5309,10 +5323,6 @@ msgid ""
 msgstr ""
 "Efface les parents des objets sélectionnés : chacun prend sa "
 "propre transformation dans l’espace de son groupe."
-
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Clear and Keep Transformation"
-msgstr "Effacer et garder la transformation"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""

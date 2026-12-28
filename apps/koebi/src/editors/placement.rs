@@ -13,6 +13,8 @@
 //! - **A part a link drives** shows the value the link gives, as evaluation draws it, and is
 //!   held as a locked part is ([`transforms::driven`]); its padlock stays the user's. A row
 //!   below its fields says where the value comes from and unlinks it ([`link`]).
+//! - **A space a link gives** (a parent, or any transform linked into the object's Parent input)
+//!   shows on a *Parent* row above the fields, which apply in it ([`link::parent_row`]).
 
 use koebi_core::expr::DEGREE;
 use koebi_doc::session::Owner;
@@ -33,6 +35,9 @@ pub(crate) const FIELDS: usize = 5;
 
 /// The id of the first padlock under the placement's; the rotation's and the scale's follow.
 const PADLOCK: u64 = 20;
+
+/// The key of the row of the object's space, when a link gives it.
+pub(crate) const PARENT_ROW: u64 = 25;
 
 /// The undo step of each field.
 const STEPS: [&str; FIELDS] = [
@@ -89,7 +94,8 @@ pub(crate) struct Editing<'a> {
 
 /// Shows the placement of `object`, whose local transform is `local`, in the rows of `group`
 /// (decorated, for the padlocks), its lengths counted in `lengths`, editing it through
-/// `editing`. The fields' ids are `0` to `4` under `id`, the padlocks' `20` to `22`.
+/// `editing`. The fields' ids are `0` to `4` under `id`, the padlocks' `20` to `22`, the row of
+/// its space `25`.
 pub(crate) fn show(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -119,6 +125,11 @@ pub(crate) fn show(
     let locked = [locks.location, locks.rotation, locks.scale];
     let held = locks.union(driven);
     let held = [held.location, held.rotation, held.scale];
+    // The space they apply in, when a link gives it (#515): in equal spaces, with equal parent
+    // inverses, two objects differ by their own placements.
+    group.set_enabled(true);
+    let space = inputs.map(|inputs| inputs.parent);
+    link::parent_row(ui, group, editing, (id.with(PARENT_ROW), object, space));
     // Each part's rows, then the row of where a link drives it from.
     let mut source = |ui: &mut Ui<'_>, group: &mut PropertyGroup<'_>, part: usize| {
         group.set_enabled(true);

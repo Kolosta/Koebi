@@ -292,12 +292,21 @@ menus. With no active object, it says so, but in the Document tab.
   node's location, a group's opacity), a row across the labels' and the inputs' columns names
   where the value comes from, as *object › node › output*: the object that holds the node (the
   node left out when it is the object itself), the node by its kind's translated name unless
-  renamed, then its output ([`inputs/link.rs`](../../apps/koebi/src/editors/inputs/link.rs),
+  renamed, then its output unless named as the node
+  ([`inputs/link.rs`](../../apps/koebi/src/editors/inputs/link.rs),
   [`ops::link_source`](../../crates/koebi-doc/src/ops/links.rs)). A click selects that object,
   disabled for a node no object holds; the square at the row's end, where a swatch's is, unlinks
   the input, which keeps the value it showed as its own, in one *Unlink* step
   ([`ops::unlink_input`](../../crates/koebi-doc/src/ops/links.rs)). The Viewport's Item tab
   shows the same rows under a driven location, rotation or scale.
+- **An object's space**: when a link gives the object's Parent input (a parent object's world
+  transform, or a Transform node), a row above its location says so, *Parent: Frame*, a parent
+  by its name alone, in the Properties' Object tab and the Viewport's Item tab. Its location,
+  rotation and scale apply in that space, after the parent inverse parenting keeps (where the
+  parent was then): two objects in equal spaces with equal parent inverses lie apart by their
+  own placements, and equal ones coincide exactly. The square clears the parent, the object
+  keeping its place in the world, in one *Clear and Keep Transformation* step
+  ([`ops::clear_parent`](../../crates/koebi-doc/src/ops.rs)).
 - **Paint Order**, folded at first, lists every paint: a drag moves one among all of them, a
   stroke under a fill as well.
 - **The Modifiers tab**

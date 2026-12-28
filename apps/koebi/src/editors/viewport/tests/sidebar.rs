@@ -54,6 +54,20 @@ fn padlocks(harness: &Harness) -> [Rect; 3] {
 /// The Item tab's fields and padlocks as the open sidebar lays them out, a row below the
 /// location naming its source when `is_location_driven`.
 fn laid_out(harness: &Harness, is_location_driven: bool) -> ([Rect; 7], [Rect; 3]) {
+    laid_out_in(harness, false, is_location_driven)
+}
+
+/// The Item tab's fields while a link gives the object's space: its row above them.
+fn spaced_fields(harness: &Harness) -> [Rect; 7] {
+    laid_out_in(harness, true, false).0
+}
+
+/// [`laid_out`], the row of the object's space above the fields when `has_space`.
+fn laid_out_in(
+    harness: &Harness,
+    has_space: bool,
+    is_location_driven: bool,
+) -> ([Rect; 7], [Rect; 3]) {
     let panel = harness.view.sidebar.covered().panel;
     let style = harness.styles.sidebar;
     let content = Rect::from_min_max(
@@ -67,6 +81,9 @@ fn laid_out(harness: &Harness, is_location_driven: bool) -> ([Rect; 7], [Rect; 3
     state.set_fonts(Fonts::with_embedded());
     let mut ui = Ui::new(&mut scene, &harness.styles, &input, &mut state);
     let mut group = PropertyGroup::new(&ui, content).decorated();
+    if has_space {
+        group.spanning_row();
+    }
     let [x, y] = group.vector(&mut ui, "Location", ["X", "Y"]);
     if is_location_driven {
         group.spanning_row();
@@ -84,6 +101,20 @@ fn item_tab() -> (Harness, NodeId) {
     toggle(&mut harness);
     assert_eq!(harness.view.sidebar.stage(), SidebarStage::Open);
     (harness, rectangle)
+}
+
+/// Gives `object`'s Parent input a Transform node, its space, as a link from the Node Graph.
+fn in_space(harness: &mut Harness, object: NodeId) {
+    use koebi_doc::SocketRef;
+    use koebi_doc::kinds::{path_object, transform};
+
+    let document = harness.session.document_mut().expect("no gesture runs");
+    let space = document.add_node(transform::KIND).expect("a transform");
+    let from = SocketRef::new(space, transform::TRANSFORM.index());
+    let to = SocketRef::new(object, path_object::PARENT.index());
+    document.link(from, to).expect("a link");
+    harness.frame();
+    harness.frame();
 }
 
 /// Clicks the field `index`, types `text` and confirms it with Enter.
@@ -483,11 +514,28 @@ fn a_drag_the_field_loses_ends_kept_and_one_ended_elsewhere_is_forgotten() {
 }
 
 #[test]
+fn the_item_tab_names_the_space_a_link_gives_above_the_placement() {
+    let (mut harness, rectangle) = item_tab();
+    in_space(&mut harness, rectangle);
+    // The location's fields lie a row lower: the first moves the rectangle along X.
+    let location = spaced_fields(&harness)[0];
+    type_at(&mut harness, location, "120");
+    assert_eq!(
+        local_of(&harness, rectangle).location,
+        Vector::new(120.0, 80.0)
+    );
+}
+
+#[test]
 fn the_item_tab_cuts_no_label_in_any_language() {
     for language in koebi_i18n::languages() {
         koebi_i18n::with_language(language, || {
-            let (mut harness, _) = item_tab();
+            let (mut harness, rectangle) = item_tab();
             harness.frame();
+            let cut: Vec<_> = harness.state.truncated_labels().collect();
+            assert!(cut.is_empty(), "{}: {cut:?}", language.code());
+            // In the space of a Transform node, which a row above its placement names.
+            in_space(&mut harness, rectangle);
             let cut: Vec<_> = harness.state.truncated_labels().collect();
             assert!(cut.is_empty(), "{}: {cut:?}", language.code());
             // Without an active object, its sentence wraps.

@@ -1,26 +1,33 @@
 //! The row under an input a link drives (ADR 0028: a linked input shows its source, with a
 //! button to follow or unlink it), across the label and input columns below the input's own
-//! row: room for the names it shows.
+//! row: room for the names it shows; and the row of an object's space above its placement.
 //!
 //! - **The source** shows on a button whose link icon says the value comes from there:
 //!   "*Shape 2* › Fill › Color", the object holding the node the link comes from, that node (its
 //!   kind's name, translated, unless it was renamed) and its output. An object's own output
 //!   leaves the node out ("*Shape 2* › World transform"); a node no object holds shows alone
-//!   ("Vector › Vector"). The text is written in place each frame, never allocated, and a name
-//!   too long for the button is cut.
+//!   ("Offset › Vector"), and an output named as its node is not named again ("Vector"). The
+//!   text is written in place each frame, never allocated, and a name too long for the button
+//!   is cut.
 //! - **Following** the source, a click on it, selects that object alone and makes it active, as
 //!   a step of the history. A node no object holds has nothing to follow: its button is dimmed,
 //!   and its tooltip says so.
 //! - **Unlinking**, the square button at the row's end after the columns' gap, gives the input
 //!   the value it showed as its own, in one step ([`ops::unlink_input`]); across the selection,
 //!   every paint's input a link drives at the place ([`ops::unlink_inputs_at`]).
-//! - While a gesture runs, both wait for it.
+//! - **An object's space** a link gives (its Parent input: a parent's world transform, or any
+//!   transform) shows on a row of its own above its placement, "Parent: *Shape 2*"
+//!   ([`parent_row`]): its location, rotation and scale apply in that space, after the parent
+//!   inverse parenting keeps, so two objects in equal spaces with equal parent inverses differ
+//!   by their own placements (#515). Its square clears the parent, the object keeping its place
+//!   in the world.
+//! - While a gesture runs, the buttons wait for it.
 
 use core::fmt::{self, Display, Write as _};
 
 use koebi_core::{Rect, Vec2};
-use koebi_doc::ops::{self, LinkSource, OpError};
-use koebi_doc::{Document, KindRef, Node, SocketRef};
+use koebi_doc::ops::{self, ClearParent, LinkSource, OpError};
+use koebi_doc::{Document, KindRef, Node, NodeId, SocketRef};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{Align, Button, PropertyGroup, Ui, WidgetId};
 
@@ -30,6 +37,9 @@ use crate::editors::placement::Editing;
 
 /// The undo step unlinking an input.
 const UNLINK: &str = n_!("Unlink");
+
+/// The undo step clearing an object's parent, the object keeping its place: the Object menu's.
+const CLEAR_KEEPING: &str = n_!("Clear and Keep Transformation");
 
 /// The key of the source's button under the input's field.
 const SOURCE_KEY: u64 = 40;
@@ -75,22 +85,67 @@ pub(super) fn source_row_with<R>(
     let mut text = Line::new();
     // A text past the buffer keeps what fits, which the button cuts anyway.
     let _ = write!(text, "{}", Path::of(document, source));
-    let (path, square) = split(ui, rows.spanning_row());
+    let row = (rows.spanning_row(), text.as_str());
+    let unlinking = (tr("Unlink, keeping the value"), UNLINK);
+    show_source(ui, editing, (key, source), row, unlinking, unlink);
+}
+
+/// Shows the row of `object`'s space when a link gives its Parent input `input`, as
+/// [`source_row`] shows a source:
+/// "Parent: *Shape 2*", a parent object by its name alone, any other source by its path; and a
+/// square clearing the parent, the object keeping its place in the world. Nothing for an
+/// object whose space no link gives.
+pub(crate) fn parent_row(
+    ui: &mut Ui<'_>,
+    rows: &mut PropertyGroup<'_>,
+    editing: &mut Editing<'_>,
+    (key, object, input): (WidgetId, NodeId, Option<SocketRef>),
+) {
+    let document = editing.session.document();
+    let Some(source) = input.and_then(|input| ops::link_source(document, input)) else {
+        return;
+    };
+    let path = Path::of_space(document, source);
+    let mut text = Line::new();
+    // TRANSLATORS: {source} is the parent object's name, or the path of the node giving the
+    // object's space ("Transform").
+    let _ = koebi_i18n::write_filled(&mut text, tr("Parent: {source}"), &[("source", &path)]);
+    let row = (rows.spanning_row(), text.as_str());
+    let clearing = (
+        tr("Clear the parent, keeping the object where it is"),
+        CLEAR_KEEPING,
+    );
+    let clear =
+        |document: &mut Document| ops::clear_parent(document, object, ClearParent::KeepTransform);
+    show_source(ui, editing, (key, source), row, clearing, clear);
+}
+
+/// Shows `source` in `row`, as `text`: on a button following it, then a square undoing the
+/// link with `unlink` as the step `step`, its tooltip `hint`.
+fn show_source<R>(
+    ui: &mut Ui<'_>,
+    editing: &mut Editing<'_>,
+    (key, source): (WidgetId, LinkSource),
+    (row, text): (Rect, &str),
+    (hint, step): (&str, &'static str),
+    unlink: impl FnOnce(&mut Document) -> Result<R, OpError>,
+) {
+    let (path, square) = split(ui, row);
     let is_idle = editing.session.owner().is_none();
     let follow = key.with(SOURCE_KEY);
     let clicked = Button::new(follow)
         .leading_icon(koebi_icons::actions::LINK)
-        .label(text.as_str())
+        .label(text)
         .align(Align::Start)
         .enabled(is_idle && source.object.is_some())
         .show(ui, path)
         .clicked;
-    let hint = if source.object.is_some() {
+    let follows = if source.object.is_some() {
         tr("Select the object the value comes from")
     } else {
         tr("The value comes from a node no object holds")
     };
-    ui.tooltip(follow, hint, path);
+    ui.tooltip(follow, follows, path);
     if clicked && let Some(object) = source.object {
         let mut selection = editing.session.selection().clone();
         selection.clear();
@@ -104,9 +159,9 @@ pub(super) fn source_row_with<R>(
         .enabled(is_idle)
         .show(ui, square)
         .clicked;
-    ui.tooltip(button, tr("Unlink, keeping the value"), square);
+    ui.tooltip(button, hint, square);
     if clicked {
-        Edits::once(editing.session, UNLINK, unlink);
+        Edits::once(editing.session, step, unlink);
     }
 }
 
@@ -123,13 +178,25 @@ impl<'a> Path<'a> {
         let node = graph.node(source.output.node);
         let object = source.object.and_then(|object| graph.node(object));
         let is_object = source.object == Some(source.output.node);
+        let label = node.filter(|_| !is_object).map(node_label);
+        let output = node.and_then(|node| output_label(node, source.output.index));
         Self {
             parts: [
                 object.map(|object| object.name.as_str()),
-                node.filter(|_| !is_object).map(node_label),
-                node.and_then(|node| output_label(node, source.output.index)),
+                label,
+                output.filter(|&output| label != Some(output)),
             ],
         }
+    }
+
+    /// The path of `source` giving an object's space: a parent object by its name alone, its
+    /// world transform being what a parent gives.
+    fn of_space(document: &'a Document, source: LinkSource) -> Self {
+        let mut path = Self::of(document, source);
+        if source.object == Some(source.output.node) {
+            path.parts[2] = None;
+        }
+        path
     }
 }
 
@@ -245,11 +312,37 @@ mod tests {
         )
         .unwrap();
         assert_eq!(path_into(&doc, transform), "Shape 2 › World transform");
-        // A node no object holds shows alone.
+        // A node no object holds shows alone, its output named as it is not named again.
         let free = doc.add_node(vector::KIND).unwrap();
         let location = SocketRef::new(first, path_object::LOCATION.index());
         doc.link(SocketRef::new(free, 0), location).unwrap();
-        assert_eq!(path_into(&doc, location), "Vector › Vector");
+        assert_eq!(path_into(&doc, location), "Vector");
+        ops::rename(&mut doc, free, "Offset").unwrap();
+        assert_eq!(path_into(&doc, location), "Offset › Vector");
+    }
+
+    #[test]
+    fn a_space_names_a_parent_alone_and_any_other_source_by_its_path() {
+        use koebi_doc::kinds::{path_object, transform};
+        use koebi_geom::Vector;
+
+        let (mut doc, page) = ops::new_document().unwrap();
+        let shape = || ops::Shape::Rectangle(Vector::new(20.0, 20.0));
+        let [child, parent] =
+            [0, 1].map(|_| ops::add_shape(&mut doc, page.stack, shape()).unwrap());
+        ops::rename(&mut doc, parent, "Frame").unwrap();
+        ops::parent(&mut doc, child, parent).unwrap();
+        let space = |doc: &Document| {
+            let input = ops::placement_inputs(doc, child).unwrap().parent;
+            Path::of_space(doc, ops::link_source(doc, input).unwrap()).to_string()
+        };
+        assert_eq!(space(&doc), "Frame");
+        ops::clear_parent(&mut doc, child, ClearParent::Clear).unwrap();
+        let node = doc.add_node(transform::KIND).unwrap();
+        let to = SocketRef::new(child, path_object::PARENT.index());
+        doc.link(SocketRef::new(node, transform::TRANSFORM.index()), to)
+            .unwrap();
+        assert_eq!(space(&doc), "Transform");
     }
 
     #[test]
@@ -264,8 +357,8 @@ mod tests {
             "Shape 2 › World transform"
         );
         assert_eq!(
-            path([None, Some("Transform"), Some("Transform")]),
-            "Transform › Transform"
+            path([None, Some("Offset"), Some("Vector")]),
+            "Offset › Vector"
         );
     }
 }

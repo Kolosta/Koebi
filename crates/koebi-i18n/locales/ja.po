@@ -796,16 +796,30 @@ msgid "Unlink"
 msgstr "リンクを解除"
 
 #: apps/koebi/src/editors/inputs/link.rs
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid "Clear and Keep Transformation"
+msgstr "クリアしてトランスフォームを維持"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Unlink, keeping the value"
+msgstr "値を保ったままリンクを解除"
+
+#. TRANSLATORS: {source} is the parent object's name, or the path of the node giving the object's space ("Transform").
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Parent: {source}"
+msgstr "親：{source}"
+
+#: apps/koebi/src/editors/inputs/link.rs
+msgid "Clear the parent, keeping the object where it is"
+msgstr "オブジェクトの位置を保ったまま親子関係をクリア"
+
+#: apps/koebi/src/editors/inputs/link.rs
 msgid "Select the object the value comes from"
 msgstr "値の取得元のオブジェクトを選択"
 
 #: apps/koebi/src/editors/inputs/link.rs
 msgid "The value comes from a node no object holds"
 msgstr "値の取得元のノードはどのオブジェクトにも属していません"
-
-#: apps/koebi/src/editors/inputs/link.rs
-msgid "Unlink, keeping the value"
-msgstr "値を保ったままリンクを解除"
 
 #: apps/koebi/src/editors/inputs/transform.rs
 #: apps/koebi/src/editors/placement.rs
@@ -5060,10 +5074,6 @@ msgid ""
 "Clears the parents of the selected objects: each takes its own "
 "transform in its group's space."
 msgstr "選択したオブジェクトの親子関係をクリアします。それぞれグループの空間で自身のトランスフォームを取ります。"
-
-#: apps/koebi/src/operations/object/hierarchy.rs
-msgid "Clear and Keep Transformation"
-msgstr "クリアしてトランスフォームを維持"
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""

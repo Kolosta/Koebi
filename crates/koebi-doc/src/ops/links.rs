@@ -99,6 +99,8 @@ pub struct PlacementInputs {
     pub rotation: SocketRef,
     /// Its scale.
     pub scale: SocketRef,
+    /// Its space: a parent's world transform, or any transform a link gives.
+    pub parent: SocketRef,
     /// Its own opacity.
     pub opacity: SocketRef,
     /// Whether it shows.
@@ -115,6 +117,7 @@ pub fn placement_inputs(doc: &Document, object: NodeId) -> Option<PlacementInput
         location: input(sockets.location),
         rotation: input(sockets.rotation),
         scale: input(sockets.scale),
+        parent: input(sockets.parent),
         opacity: input(sockets.opacity),
         visible: input(sockets.visible),
     })
