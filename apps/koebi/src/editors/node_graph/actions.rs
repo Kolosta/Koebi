@@ -1,5 +1,5 @@
 //! The Node Graph's own actions: framing, zooming and panning its canvas, and the switch
-//! showing every node's unused sockets; with the actions of its parts and of its operations,
+//! hiding every node's unused sockets; with the actions of its parts and of its operations,
 //! the group the keymap lists ([`ACTIONS`]).
 
 use koebi_core::input::{Key, ModifierKey, MouseButton};
@@ -137,7 +137,7 @@ pub(crate) static PAN_DOWN: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::View, 3)),
 };
 
-/// Shows every node's unused sockets in the editor, or hides them again, without editing the
+/// Hides every node's unused sockets in the editor, or shows them again, without editing the
 /// document.
 pub(crate) static TOGGLE_UNUSED: ActionDef = ActionDef {
     id: "node-graph.toggle-unused-sockets",

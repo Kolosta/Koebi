@@ -32,6 +32,52 @@ const FLAGS: [Flag; 2] = [
     },
 ];
 
+/// `document` with every node hiding its unused sockets, a node group's included: what a file
+/// of a format before 10 holding no `unused-shown` reads as.
+pub(super) fn hiding_unused(document: &Document) -> Document {
+    let (graph, collections, swatches, setup) = document.content();
+    let mut graph = graph.clone();
+    let hide = |graph: &mut Graph| {
+        let nodes: Vec<NodeId> = graph.nodes().map(Node::id).collect();
+        for node in nodes {
+            graph.node_mut(node).expect("a node").is_hiding_unused = true;
+        }
+    };
+    hide(&mut graph);
+    let groups: Vec<_> = graph.groups().map(|(id, _)| id).collect();
+    for group in groups {
+        hide(&mut graph.group_mut(group).expect("a group").graph);
+    }
+    Document::restored(graph, collections.clone(), swatches.clone(), setup)
+}
+
+/// The file `bytes` with its graph's format said to be `format`.
+fn of_format(bytes: &[u8], format: u64) -> Vec<u8> {
+    with_graph(bytes, |record| {
+        copy(record, &|writer, field| {
+            if field.name == "format" {
+                writer.uint("format", format);
+            } else {
+                keep(writer, field);
+            }
+        })
+    })
+}
+
+/// How many nodes of the top graph of the file `bytes` hold the field `name`.
+fn written(bytes: &[u8], name: &str) -> usize {
+    let written = Cell::new(0);
+    with_graph(bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            copy(node, &|writer, field| {
+                written.set(written.get() + usize::from(field.name == name));
+                keep(writer, field);
+            })
+        })
+    });
+    written.get()
+}
+
 /// Each node whose `flag` is set, a node group's included, by graph.
 fn flagged(doc: &Document, flag: &Flag) -> Vec<Vec<NodeId>> {
     let of = |graph: &Graph| {
@@ -72,17 +118,13 @@ fn what_a_node_shows_is_kept_and_written_only_when_set() {
             .find(|other| other.field != flag.field)
             .expect("two");
         assert!(flagged(&file.document, other).iter().all(Vec::is_empty));
-        // At the top level, one field, the shown node's: none for the others.
-        let written = Cell::new(0);
-        with_graph(&bytes, |record| {
-            each_of(record, "nodes", &|_, node| {
-                copy(node, &|writer, field| {
-                    written.set(written.get() + usize::from(field.name == flag.field));
-                    keep(writer, field);
-                })
-            })
-        });
-        assert_eq!(written.get(), 1, "{}: the top level's", flag.field);
+        // At the top level, one field, the flagged node's: none for the others.
+        assert_eq!(
+            written(&bytes, flag.field),
+            1,
+            "{}: the top level's",
+            flag.field
+        );
     }
 }
 
@@ -144,16 +186,7 @@ fn a_node_of_an_older_format_hides_its_unused_sockets_unless_it_showed_them() {
             writer
         })
     });
-    let old = with_graph(&shown, |record| {
-        copy(record, &|writer, field| {
-            if field.name == "format" {
-                writer.uint("format", 9);
-            } else {
-                keep(writer, field);
-            }
-        })
-    });
-    let (file, issues) = read(&old).expect("a document");
+    let (file, issues) = read(&of_format(&shown, 9)).expect("a document");
     assert_eq!(issues, [], "{issues:?}");
     let graph = file.document.content().0;
     let every = |graph: &Graph| graph.nodes().map(Node::id).collect::<Vec<_>>();
@@ -168,4 +201,47 @@ fn a_node_of_an_older_format_hides_its_unused_sockets_unless_it_showed_them() {
         .collect();
     assert_ne!(inner, []);
     assert_eq!(hiding.flatten().collect::<Vec<_>>(), inner);
+}
+
+#[test]
+fn a_node_of_an_unknown_kind_and_an_older_format_hides_its_unused_sockets_unless_it_showed_them() {
+    let rich = rich();
+    let fills: Vec<NodeId> = (rich.content().0.nodes())
+        .filter(|node| node.kind().id() == fill::KIND.id)
+        .map(Node::id)
+        .collect();
+    assert!(fills.len() >= 2, "{fills:?}");
+    let shown = fills[0];
+    // Format 9: every fill a kind from the future, the first showing its unused sockets.
+    let future = with_graph(&write(&file_of(rich)), |record| {
+        each_of(record, "nodes", &|_, node| {
+            let fill = node.text("kind").unwrap() == Some(fill::KIND.id);
+            let mut writer = copy(node, &|writer, field| {
+                if fill && field.name == "kind" {
+                    writer.text("kind", "koebi.future.glow");
+                } else {
+                    keep(writer, field);
+                }
+            });
+            if node.uint("id").unwrap() == Some(shown.0) {
+                writer.bool("unused-shown", true);
+            }
+            writer
+        })
+    });
+    let (file, _) = read(&of_format(&future, 9)).expect("a document");
+    let graph = file.document.content().0;
+    let is_hiding = |node: NodeId| graph.node(node).expect("a node").is_hiding_unused;
+    assert!(
+        fills
+            .iter()
+            .all(|&node| { graph.node(node).expect("a node").kind().id() == "koebi.future.glow" })
+    );
+    assert!(!is_hiding(shown));
+    assert!(fills[1..].iter().all(|&node| is_hiding(node)));
+    // Written again: `unused-hidden` for every node but the one showing them, and
+    // `unused-shown` nowhere, not even in the data an unknown kind keeps.
+    let again = write(&file);
+    assert_eq!(written(&again, "unused-shown"), 0);
+    assert_eq!(written(&again, "unused-hidden"), graph.nodes().count() - 1);
 }

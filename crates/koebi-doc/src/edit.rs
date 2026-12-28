@@ -187,7 +187,8 @@ impl Edit {
     /// Whether the edit changes the document's outline: the nodes and links that exist, their
     /// names, the collections. Values, settings (but the count of a stroke's marks,
     /// [`Edit::stroke_mark_count`]), places in the Node Graph, the unused sockets it hides and
-    /// the live previews it shows, mutes, the setup, the swatches, the selection and the mode leave it.
+    /// the live previews it shows, mutes, the setup, the swatches, the selection and the mode
+    /// leave it.
     pub(crate) const fn outlines(&self) -> bool {
         match self {
             Self::AddNode(_)

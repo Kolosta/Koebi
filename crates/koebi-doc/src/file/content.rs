@@ -68,9 +68,9 @@ pub(super) const GRAPH_FORMAT: u64 = 10;
 /// lay there unplaced.
 const UNPLACED: u64 = 7;
 
-/// The first graph format whose nodes show every socket unless they hide their unused ones:
-/// before it, a node hid them unless it showed them (ADR 0035).
-const UNUSED_SHOWN: u64 = 10;
+/// The first graph format writing `unused-hidden`, whose nodes show every socket unless they
+/// hide their unused ones: before it, a node hid them unless it showed them (ADR 0035).
+const UNUSED_HIDDEN: u64 = 10;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -644,7 +644,7 @@ fn read_graph_into(
             // Before format 7, every node lay at the origin, no one having placed it.
             .filter(|&at| reading.format >= UNPLACED || at != Point::ORIGIN);
         // Before format 10, a node hid its unused sockets unless it showed them.
-        let is_hiding_unused = if reading.format >= UNUSED_SHOWN {
+        let is_hiding_unused = if reading.format >= UNUSED_HIDDEN {
             node.bool("unused-hidden")? == Some(true)
         } else {
             node.bool("unused-shown")? != Some(true)

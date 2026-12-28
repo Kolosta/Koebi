@@ -320,7 +320,6 @@ fn typed_values_are_read_as_their_inputs_quantities() {
     let mut copies = NodeId(0);
     harness.edit(|document| copies = document.add_node(array::KIND).expect("a node"));
     harness.frame();
-    harness.frame();
     let steps = harness.steps().len();
     // An angle typed in degrees, kept in radians.
     let spin = array::SPIN.index();

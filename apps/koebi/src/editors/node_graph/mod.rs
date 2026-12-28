@@ -6,9 +6,9 @@
 //!   socket ([`rows`]), each socket in its type's color; an input no link enters shows its value
 //!   in a field ([`fields`]) that edits it, as the Properties editor's do. Far out, labels and
 //!   fields too small to read are left out; farther, each node is a block of its header's tint.
-//! - **Unused sockets**, those no link uses and no field shows, are left out unless the node
-//!   shows them, as Ctrl+H sets for the selected nodes in the document (ADR 0035), or the bar's
-//!   switch, or its action, shows every node's: each editor keeps its own switch.
+//! - **Unused sockets**, those no link uses and no field shows, show like the others unless
+//!   the node hides them, as Ctrl+H sets for the selected nodes in the document (ADR 0040), or
+//!   the bar's switch, or its action, hides every node's: each editor keeps its own switch.
 //! - **Previews** ([`preview`], ADR 0037): a Preview node shows what enters it, a picture or a
 //!   value; a node showing its live preview, as Shift+H sets for the selected nodes in the
 //!   document, shows what its first output of a picture gives. Both read it in the scope of the

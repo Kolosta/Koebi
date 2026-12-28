@@ -1,6 +1,6 @@
 //! What the Node Graph's nodes show (#405): the fields of the inputs no link enters, as wide
-//! whatever their values; the unused sockets, hidden until the action or the bar's
-//! switch shows them; detail by scale, from labels and fields to boxes and sockets, then
+//! whatever their values; the unused sockets, shown until the action or the bar's
+//! switch hides them; detail by scale, from labels and fields to boxes and sockets, then
 //! blocks; the fields right of their labels in one column; steady frames of each; labels in
 //! every language; and the editor's images.
 
@@ -192,7 +192,7 @@ fn steady_frames_allocate_nothing() {
         "an invalid link's tooltip",
         "fields up close",
         "a color field and dropdowns",
-        "the unused sockets shown",
+        "the unused sockets hidden",
         "blocks far out",
     ];
     for screen in screens {

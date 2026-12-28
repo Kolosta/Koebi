@@ -580,21 +580,7 @@ fn records_of_older_formats_are_migrated_by_kind() {
     let (migrated, issues) = read_with(&old, MIGRATIONS).expect("a document");
     assert_eq!(issues, [], "{issues:?}");
     // Its nodes hid their unused sockets then, none showing them (ADR 0040).
-    let rich = rich();
-    let (graph, collections, swatches, setup) = rich.content();
-    let mut graph = graph.clone();
-    let groups: Vec<crate::GroupId> = graph.groups().map(|(id, _)| id).collect();
-    let hide = |graph: &mut Graph| {
-        let nodes: Vec<NodeId> = graph.nodes().map(crate::Node::id).collect();
-        for node in nodes {
-            graph.node_mut(node).expect("a node").is_hiding_unused = true;
-        }
-    };
-    hide(&mut graph);
-    for group in groups {
-        hide(&mut graph.group_mut(group).expect("a group").graph);
-    }
-    let hidden = Document::restored(graph, collections.clone(), swatches.clone(), setup);
+    let hidden = shown::hiding_unused(&rich());
     assert_eq!(migrated.document.content(), hidden.content());
 }
 

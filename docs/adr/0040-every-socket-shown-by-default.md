@@ -50,7 +50,8 @@ the document and its file; only its default changes.**
   more room; Ctrl+H or the bar's switch makes it compact again.
 - Graph format 10 needs a new kept sample (`tests/files/version-14.koebi`). An older version
   opens a file of this version with an `Issue::NewerGraph` and a skipped `unused-hidden` field
-  for each node hiding them; its own default then hides every node's.
+  for each node of a kind it knows that hides them; its own default then hides every node's.
+  A node of a kind it does not know keeps the field in its own data.
 
 ## Alternatives considered
 

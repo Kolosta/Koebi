@@ -8,7 +8,7 @@
 //!   *Delete*, *Arrange* (the selected nodes) and *Frame All*.
 //! - **No node selected:** the *Node Graph* menu: *Add* ▸, the Add menu's sections
 //!   ([`super::adding`]), *Select All*, *Arrange* (every node), *Frame All*, and the bar's
-//!   switch, *Show All Unused Sockets*, checked while it shows them.
+//!   switch, *Hide All Unused Sockets*, checked while it hides them.
 //!
 //! The menu opens through its action ([`CONTEXT_MENU`]), so that the keymap tells it from Cut
 //! Links, Ctrl and the right button dragged ([`super::cutting`]), whatever they are bound to.
