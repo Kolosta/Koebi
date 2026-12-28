@@ -340,6 +340,7 @@ impl Canvas {
         // Pixels map to the whole texture, which may hold more than the view: the view lies in
         // its top-left corner.
         let extent = target.texture.extent();
+        let shown = target.extent;
         #[allow(clippy::cast_precision_loss, reason = "a target's size")]
         let constants = LayerConstants {
             target_px: [extent.width as f32, extent.height as f32],
@@ -357,6 +358,7 @@ impl Canvas {
             compositor: &self.compositor,
             groups,
             view: texture,
+            extent: shown,
             layers: Layers {
                 pipeline: &self.pipeline,
                 records,

@@ -14,7 +14,7 @@
 //!   around a step does not make one on each crossing.
 
 use koebi_core::Extent;
-use koebi_gpu::{BufferUsage, Device, Result, Texture, TextureDesc, TextureUsage};
+use koebi_gpu::{BufferUsage, Device, Error, Result, Texture, TextureDesc, TextureUsage};
 
 use crate::canvas::{Stream, TARGET_FORMAT};
 use crate::compose::Groups;
@@ -28,7 +28,7 @@ pub struct ViewTarget {
     /// The texture: at least the view's size, the view in its top-left corner.
     pub(crate) texture: Texture,
     /// The size of the view it holds, in physical pixels.
-    extent: Extent,
+    pub(crate) extent: Extent,
     /// The layers and instances of the last render.
     pub(crate) frame: Frame,
     pub(crate) instances: Stream,
@@ -69,7 +69,8 @@ impl ViewTarget {
                 .saturating_mul(Self::STEP)
                 .max(Self::STEP)
         };
-        let keeps = |kept: u32, side: u32| side <= kept && kept <= rounded(side) + Self::STEP;
+        let keeps =
+            |kept: u32, side: u32| side <= kept && kept <= rounded(side).saturating_add(Self::STEP);
         if keeps(capacity.width, extent.width) && keeps(capacity.height, extent.height) {
             capacity
         } else {
@@ -87,6 +88,9 @@ impl ViewTarget {
     /// Fails for an empty extent or when the device cannot create the texture. The target
     /// then keeps its texture and its size.
     pub fn set_extent(&mut self, device: &Device, extent: Extent) -> Result<bool> {
+        if extent.is_empty() {
+            return Err(Error::InvalidArgument("a view target of no pixels".into()));
+        }
         if extent == self.extent {
             return Ok(false);
         }
@@ -103,7 +107,8 @@ impl ViewTarget {
     }
 
     /// The texture: in [`koebi_gpu::TextureState::ShaderRead`] once [`crate::Canvas::render`]
-    /// has drawn it. The view lies in its top-left [`Self::extent`]; the rest is transparent.
+    /// has drawn it. The view lies in its top-left [`Self::extent`]; nothing shows the rest,
+    /// transparent in a new texture, else what a larger view drew there before it shrank.
     pub fn texture(&self) -> &Texture {
         &self.texture
     }

@@ -10,7 +10,8 @@ pub struct View {
     pub center: Point,
     /// Physical pixels per document unit; positive and finite.
     pub zoom: f64,
-    /// The target's size, in physical pixels.
+    /// The view's size, in physical pixels: the top-left part of its target's texture, which
+    /// may be larger ([`crate::ViewTarget`]).
     pub extent: Extent,
 }
 

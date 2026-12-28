@@ -1,7 +1,7 @@
 //! A view that changes size keeps its target while the new size fits (#496): the view is drawn
 //! in the top-left corner of the texture as the CPU reference draws it, blends and their group
-//! targets included, the rest of the texture transparent; a target made larger or smaller does
-//! the same.
+//! targets included; a target made larger or smaller does the same. Its passes cover the view
+//! alone: the rest of a new texture stays transparent, and what a larger view drew stays there.
 
 mod common;
 
@@ -78,6 +78,8 @@ fn a_resized_view_draws_in_its_corner_of_the_texture_as_the_reference() {
         })
         .expect("a readback buffer");
     // Each size, whether the texture is made anew for it, and the texture's size then.
+    // `reached` is the largest view the texture held: drawn over, the rest never.
+    let mut reached = target.extent();
     let sizes = [
         (200, 120, false, (200, 120)),
         (230, 140, true, (256, 256)),
@@ -94,6 +96,11 @@ fn a_resized_view_draws_in_its_corner_of_the_texture_as_the_reference() {
             "{extent:?}"
         );
         assert_eq!(target.extent(), extent);
+        reached = if made {
+            extent
+        } else {
+            Extent::new(reached.width.max(width), reached.height.max(height))
+        };
         let capacity = target.capacity();
         assert_eq!(capacity, Extent::new(cap_width, cap_height), "{extent:?}");
         let view = View {
@@ -110,23 +117,43 @@ fn a_resized_view_draws_in_its_corner_of_the_texture_as_the_reference() {
             .expect("recorded");
         let texels = pixels_of(&readback, capacity);
         let row = capacity.width as usize;
+        let within =
+            |at: usize, of: Extent| at % row < of.width as usize && at / row < of.height as usize;
         let (shown, around): (Vec<_>, Vec<_>) = texels
             .iter()
             .enumerate()
-            .partition(|(at, _)| at % row < width as usize && at / row < height as usize);
+            .partition(|&(at, _)| within(at, extent));
         let shown: Vec<[f32; 4]> = shown.into_iter().map(|(_, texel)| *texel).collect();
         assert_matches(&shown, &reference::render(&program, &view), &view);
+        let (left, never): (Vec<_>, Vec<_>) =
+            around.into_iter().partition(|&(at, _)| within(at, reached));
         assert!(
-            around
+            never
                 .iter()
                 .all(|(_, texel)| texel.iter().all(|channel| channel.to_bits() == 0)),
-            "the texture around a view of {extent:?} is not transparent"
+            "the texture beyond every view of {extent:?}'s texture is not transparent"
         );
+        assert!(
+            left.iter()
+                .all(|(_, texel)| texel.iter().all(|channel| channel.is_finite())),
+            "what a larger view left beside {extent:?} is not finite"
+        );
+        if !left.is_empty() {
+            assert!(
+                left.iter().any(|(_, texel)| texel[3] > 0.0),
+                "a pass over {extent:?} cleared beyond the view"
+            );
+        }
         assert_eq!(
             target.shown_part(),
             ViewTarget::part(capacity, extent),
             "{extent:?}"
         );
     }
+    // A view of no pixels is refused, whatever the texture could hold, and changes nothing.
+    let held = target.extent();
+    assert!(target.set_extent(&gpu.device, Extent::new(0, 50)).is_err());
+    assert!(target.set_extent(&gpu.device, Extent::new(50, 0)).is_err());
+    assert_eq!(target.extent(), held);
     gpu.assert_no_validation_errors();
 }

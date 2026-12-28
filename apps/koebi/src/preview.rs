@@ -14,7 +14,8 @@ use koebi_core::{Extent, LinearRgba};
 use koebi_doc::eval::Program;
 use koebi_geom::Rect;
 use koebi_gpu::{
-    Buffer, BufferDesc, BufferUsage, CommandEncoder, Device, MemoryLocation, TextureState,
+    Buffer, BufferDesc, BufferUsage, CommandEncoder, Device, MemoryLocation, TextureRegion,
+    TextureState,
 };
 
 /// The longest side of a preview, in pixels.
@@ -138,7 +139,11 @@ impl Readback {
             TextureState::ShaderRead,
             TextureState::TransferSrc,
         );
-        encoder.copy_texture_to_buffer(target.texture(), &buffer)?;
+        encoder.copy_texture_region_to_buffer(
+            target.texture(),
+            TextureRegion::whole(target.extent()),
+            &buffer,
+        )?;
         // The target goes back to where the canvas leaves it, for its next drawing.
         encoder.texture_barrier(
             target.texture(),

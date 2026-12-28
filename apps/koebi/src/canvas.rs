@@ -155,6 +155,8 @@ struct Shown {
     editor: EditorId,
     target: ViewTarget,
     image: ImageId,
+    /// Whether the image still shows a texture the target dropped: replaced until it is.
+    stale: bool,
 }
 
 impl std::fmt::Debug for CanvasTargets {
@@ -230,13 +232,15 @@ impl CanvasTargets {
             let at = self.targets.iter().position(|shown| shown.editor == editor);
             let shown = if let Some(at) = at {
                 let shown = &mut self.targets[at];
-                if shown.target.set_extent(device, view.extent)? {
+                shown.stale |= shown.target.set_extent(device, view.extent)?;
+                if shown.stale {
                     // The same image, showing the target's new texture.
                     renderer.replace_image(
                         shown.image,
                         shown.target.texture(),
                         ImageContent::Linear,
                     )?;
+                    shown.stale = false;
                 }
                 shown
             } else {
@@ -246,6 +250,7 @@ impl CanvasTargets {
                     editor,
                     target,
                     image,
+                    stale: false,
                 });
                 self.targets.last_mut().expect("just pushed")
             };

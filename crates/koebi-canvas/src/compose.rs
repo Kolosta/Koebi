@@ -1,13 +1,14 @@
 //! Running a view's script on the GPU (ADR 0029): layers drawn over the current target, groups
 //! in targets of their own, composited onto the target below.
 //!
-//! - **Targets:** the view's own at the bottom; above it, group targets of the view's size,
+//! - **Targets:** the view's own at the bottom; above it, group targets of its texture's size,
 //!   `Rgba16Float`, linear and premultiplied, pooled by the view ([`Groups`]): taken at a
 //!   group's start, given back at its end, kept from frame to frame. A frame of a program it
 //!   drew before makes no target and no bind group.
 //! - **Areas:** a group renders, clears and composites only the pixels it may draw (the bounds
 //!   of its layers and of its groups, [`crate::frame`]): a small group costs its size, not the
-//!   view's.
+//!   view's. The view's passes cover the view alone, not the room its texture keeps to spare
+//!   ([`crate::ViewTarget`]): a new texture is cleared whole once, then only the view is.
 //! - **Compositing:** Normal and Erase by fixed-function blending (over, destination-out) onto
 //!   the target below. The other modes by `shaders/composite.frag`: the backdrop's pixels under
 //!   the group are copied aside, and the result, read from the copy and the group, is written
@@ -191,6 +192,9 @@ pub(crate) struct Groups {
     view_started: bool,
     /// What the view's target went through last this frame.
     view_tracked: Tracked,
+    /// Whether the view's texture was cleared whole since it was made. A new one is, once:
+    /// later passes cover the view alone, and what lies beyond it is never undefined.
+    view_cleared: bool,
 }
 
 /// The most groups a view nests: more than any document's depth, against corrupt programs.
@@ -288,6 +292,8 @@ pub(crate) struct Run<'a, 'e> {
     pub(crate) compositor: &'a Compositor,
     pub(crate) groups: &'a mut Groups,
     pub(crate) view: &'a Texture,
+    /// The view's size: the top-left part of `view` it draws, which may be smaller.
+    pub(crate) extent: Extent,
     pub(crate) layers: Layers<'a>,
 }
 
@@ -348,15 +354,11 @@ impl Run<'_, '_> {
                 self.groups.give_back(slot);
             }
         }
-        let whole = TextureRegion::whole(self.view.extent());
         if !self.groups.view_started {
-            let mut view = Target {
-                texture: self.view,
-                started: &mut self.groups.view_started,
-                tracked: &mut self.groups.view_tracked,
-                own: whole,
-            };
-            drop(begin(self.encoder, &mut view, whole)?);
+            let own = self.own_area(Slot::View);
+            let clears = self.clears(Slot::View, own);
+            let mut view = target(self.view, self.groups, Slot::View, own, clears);
+            drop(begin(self.encoder, &mut view, own)?);
         }
         transition(
             self.encoder,
@@ -364,6 +366,7 @@ impl Run<'_, '_> {
             &mut self.groups.view_tracked,
             TextureState::ShaderRead,
         );
+        self.groups.view_cleared = true;
         Ok(())
     }
 
@@ -374,8 +377,17 @@ impl Run<'_, '_> {
     /// The pixels `slot` may hold: the whole view, or its group's area.
     fn own_area(&self, slot: Slot) -> TextureRegion {
         match slot {
-            Slot::View => TextureRegion::whole(self.view.extent()),
+            Slot::View => TextureRegion::whole(self.extent),
             Slot::Group(group) => self.groups.area(group),
+        }
+    }
+
+    /// What the first pass on `slot` this frame clears: `own`, or the whole of a view's
+    /// texture never cleared, so nothing beyond the view is ever undefined.
+    fn clears(&self, slot: Slot, own: TextureRegion) -> TextureRegion {
+        match slot {
+            Slot::View if !self.groups.view_cleared => TextureRegion::whole(self.view.extent()),
+            _ => own,
         }
     }
 
@@ -409,7 +421,8 @@ impl Run<'_, '_> {
         let Some((buffer, offset)) = buffer else {
             return Ok(());
         };
-        let mut target = target(self.view, self.groups, slot, area);
+        let clears = self.clears(slot, area);
+        let mut target = target(self.view, self.groups, slot, area, clears);
         let Some(mut pass) = begin(self.encoder, &mut target, area)? else {
             return Ok(());
         };
@@ -434,6 +447,7 @@ impl Run<'_, '_> {
         self.groups
             .ensure_bind_group(self.device, self.compositor, reads)?;
         let own = self.own_area(slot);
+        let clears = self.clears(slot, own);
         let pipeline = match pipeline {
             Which::Over => &self.compositor.over,
             Which::Erase => &self.compositor.erase,
@@ -457,6 +471,7 @@ impl Run<'_, '_> {
                 started: view_started,
                 tracked: view_tracked,
                 own,
+                clears,
             },
             Slot::Group(group) => {
                 let at = usize::from(group);
@@ -465,6 +480,7 @@ impl Run<'_, '_> {
                     started: &mut started[at],
                     tracked: &mut tracked[at],
                     own,
+                    clears,
                 }
             }
         };
@@ -619,20 +635,22 @@ impl Run<'_, '_> {
 }
 
 /// A target a pass draws into: its texture, whether it was drawn this frame, what it went
-/// through last, and the pixels it may hold.
+/// through last, the pixels it may hold, and those its first pass this frame clears.
 struct Target<'a> {
     texture: &'a Texture,
     started: &'a mut bool,
     tracked: &'a mut Tracked,
     own: TextureRegion,
+    clears: TextureRegion,
 }
 
-/// The target of `slot`, which may hold `own`.
+/// The target of `slot`, which may hold `own` and is first cleared over `clears`.
 fn target<'a>(
     view: &'a Texture,
     groups: &'a mut Groups,
     slot: Slot,
     own: TextureRegion,
+    clears: TextureRegion,
 ) -> Target<'a> {
     match slot {
         Slot::View => Target {
@@ -640,6 +658,7 @@ fn target<'a>(
             started: &mut groups.view_started,
             tracked: &mut groups.view_tracked,
             own,
+            clears,
         },
         Slot::Group(group) => {
             let at = usize::from(group);
@@ -648,14 +667,16 @@ fn target<'a>(
                 started: &mut groups.started[at],
                 tracked: &mut groups.tracked[at],
                 own,
+                clears,
             }
         }
     }
 }
 
 /// Begins a pass on `target` drawing within `area` of it. The first pass of the frame clears
-/// all the target may hold and draws within `area`; later ones load and store `area` alone,
-/// which tiled GPUs pay for by the pixel. `None` when there is nothing to draw.
+/// what the target clears (all it may hold, or the whole of a new view texture) and draws
+/// within `area`; later ones load and store `area` alone, which tiled GPUs pay for by the
+/// pixel. `None` when there is nothing to draw.
 fn begin<'e>(
     encoder: &'e mut CommandEncoder<'_>,
     target: &mut Target<'_>,
@@ -674,7 +695,7 @@ fn begin<'e>(
         if !target.tracked.written {
             target.tracked.state = TextureState::Undefined;
         }
-        (LoadOp::Clear([0.0; 4]), target.own)
+        (LoadOp::Clear([0.0; 4]), target.clears)
     };
     transition(
         encoder,
