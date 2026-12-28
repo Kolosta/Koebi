@@ -75,10 +75,26 @@ pub struct Line {
 }
 
 /// Areas tiling the grid: no overlap, no gap, no empty area.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Layout {
     areas: Vec<(AreaId, GridRect)>,
     next: u32,
+}
+
+impl Clone for Layout {
+    fn clone(&self) -> Self {
+        Self {
+            areas: self.areas.clone(),
+            next: self.next,
+        }
+    }
+
+    /// Copies `source` into the areas' buffer already held: a view that follows a layout
+    /// every frame of a resize allocates nothing.
+    fn clone_from(&mut self, source: &Self) {
+        self.areas.clone_from(&source.areas);
+        self.next = source.next;
+    }
 }
 
 impl Default for Layout {
@@ -240,68 +256,78 @@ impl Layout {
         if position == 0 || position == GRID {
             return None;
         }
-        // Where areas end on the line, and where areas start on it.
+        // The run is where areas end on the line and others start on it, without a break:
+        // it grows from `area` in both directions while both sides stay covered. Areas do
+        // not overlap, so at most one area per side covers a point. Allocates nothing: the
+        // workspace finds its gutters again every frame of a resize.
         let (end_side, start_side) = match orientation {
             Orientation::Vertical => (Side::Right, Side::Left),
             Orientation::Horizontal => (Side::Bottom, Side::Top),
         };
-        let spans = |edge_side: Side| {
-            merge(
-                self.areas
-                    .iter()
-                    .filter(|(_, other)| other.edge(edge_side) == position)
-                    .map(|(_, other)| other.span(orientation))
-                    .collect(),
-            )
+        let covering = |side: Side, is_covered: &dyn Fn(u32, u32) -> bool| {
+            self.areas
+                .iter()
+                .filter(|(_, other)| other.edge(side) == position)
+                .map(|(_, other)| other.span(orientation))
+                .find(|&(start, end)| is_covered(start, end))
         };
-        let boundary = intersect(&spans(end_side), &spans(start_side));
         let (own_start, _) = rect.span(orientation);
-        boundary
-            .into_iter()
-            .find(|(start, end)| *start <= own_start && own_start < *end)
-            .map(|(start, end)| Line {
-                orientation,
-                position,
-                start,
-                end,
-            })
+        let mut end = own_start;
+        // Both sides cover the point just after `end`.
+        while let (Some(before), Some(after)) = (
+            covering(end_side, &|start, stop| start <= end && end < stop),
+            covering(start_side, &|start, stop| start <= end && end < stop),
+        ) {
+            end = before.1.min(after.1);
+        }
+        if end == own_start {
+            return None;
+        }
+        let mut start = own_start;
+        // Both sides cover the point just before `start`.
+        while let (Some(before), Some(after)) = (
+            covering(end_side, &|first, stop| first < start && start <= stop),
+            covering(start_side, &|first, stop| first < start && start <= stop),
+        ) {
+            start = before.0.max(after.0);
+        }
+        Some(Line {
+            orientation,
+            position,
+            start,
+            end,
+        })
     }
 
     /// The areas on both sides of `line`: those ending on it, then those starting on it.
     pub fn line_areas(&self, line: &Line) -> (Vec<AreaId>, Vec<AreaId>) {
-        let on = |side: Side| {
+        let (end_side, start_side) = line_sides(line);
+        let on = |side| {
             self.areas
                 .iter()
-                .filter(|(_, rect)| {
-                    let (start, end) = rect.span(line.orientation);
-                    rect.edge(side) == line.position && line.start <= start && end <= line.end
-                })
+                .filter(|(_, rect)| touches(rect, line, side))
                 .map(|(id, _)| *id)
                 .collect::<Vec<_>>()
         };
-        match line.orientation {
-            Orientation::Vertical => (on(Side::Right), on(Side::Left)),
-            Orientation::Horizontal => (on(Side::Bottom), on(Side::Top)),
-        }
+        (on(end_side), on(start_side))
     }
 
     /// How far `line` can move while every area it touches stays at least `min` across.
     pub fn line_limits(&self, line: &Line, min: u32) -> (u32, u32) {
-        let (before, after) = self.line_areas(line);
-        let (start_side, end_side) = match line.orientation {
-            Orientation::Vertical => (Side::Left, Side::Right),
-            Orientation::Horizontal => (Side::Top, Side::Bottom),
-        };
-        let low = before
+        let (end_side, start_side) = line_sides(line);
+        // The areas before the line keep their start, those after it their end.
+        let low = self
+            .areas
             .iter()
-            .filter_map(|area| self.rect(*area))
-            .map(|rect| rect.edge(start_side).saturating_add(min))
+            .filter(|(_, rect)| touches(rect, line, end_side))
+            .map(|(_, rect)| rect.edge(start_side).saturating_add(min))
             .max()
             .unwrap_or(0);
-        let high = after
+        let high = self
+            .areas
             .iter()
-            .filter_map(|area| self.rect(*area))
-            .map(|rect| rect.edge(end_side).saturating_sub(min))
+            .filter(|(_, rect)| touches(rect, line, start_side))
+            .map(|(_, rect)| rect.edge(end_side).saturating_sub(min))
             .min()
             .unwrap_or(GRID);
         if low <= high {
@@ -313,20 +339,21 @@ impl Layout {
     }
 
     /// Moves `line` towards `position`, within its limits for `min`, and returns where it
-    /// landed. Every edge on the line moves.
+    /// landed. Every edge on the line moves. Allocates nothing: it runs every frame of a
+    /// resize.
     pub fn move_line(&mut self, line: &Line, position: u32, min: u32) -> u32 {
         let (low, high) = self.line_limits(line, min);
         let position = position.clamp(low, high);
-        let (before, after) = self.line_areas(line);
-        let (end_side, start_side) = match line.orientation {
-            Orientation::Vertical => (Side::Right, Side::Left),
-            Orientation::Horizontal => (Side::Bottom, Side::Top),
-        };
-        for (areas, side) in [(before, end_side), (after, start_side)] {
-            for area in areas {
-                if let Some(rect) = self.rect(area) {
-                    self.set_rect(area, rect.with_edge(side, position));
-                }
+        let (end_side, start_side) = line_sides(line);
+        for (_, rect) in &mut self.areas {
+            // Both sides are read from the rectangle as it was, before either edge moves.
+            let is_before = touches(rect, line, end_side);
+            let is_after = touches(rect, line, start_side);
+            if is_before {
+                *rect = rect.with_edge(end_side, position);
+            }
+            if is_after {
+                *rect = rect.with_edge(start_side, position);
             }
         }
         position
@@ -432,54 +459,16 @@ impl Layout {
     }
 }
 
-/// Sorts intervals and merges those that touch or overlap.
-fn merge(mut spans: Vec<(u32, u32)>) -> Vec<(u32, u32)> {
-    spans.sort_unstable();
-    let mut merged: Vec<(u32, u32)> = Vec::with_capacity(spans.len());
-    for (start, end) in spans {
-        match merged.last_mut() {
-            Some(last) if start <= last.1 => last.1 = last.1.max(end),
-            _ => merged.push((start, end)),
-        }
+/// The sides of the areas on `line`: the end of those before it, the start of those after.
+fn line_sides(line: &Line) -> (Side, Side) {
+    match line.orientation {
+        Orientation::Vertical => (Side::Right, Side::Left),
+        Orientation::Horizontal => (Side::Bottom, Side::Top),
     }
-    merged
 }
 
-/// The intersection of two sorted lists of disjoint intervals, merged.
-fn intersect(a: &[(u32, u32)], b: &[(u32, u32)]) -> Vec<(u32, u32)> {
-    let mut out = Vec::new();
-    let (mut i, mut j) = (0, 0);
-    while i < a.len() && j < b.len() {
-        let start = a[i].0.max(b[j].0);
-        let end = a[i].1.min(b[j].1);
-        if start < end {
-            out.push((start, end));
-        }
-        if a[i].1 < b[j].1 {
-            i += 1;
-        } else {
-            j += 1;
-        }
-    }
-    merge(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn intervals_merge_and_intersect() {
-        assert_eq!(
-            merge(vec![(5, 8), (0, 2), (2, 4), (7, 9)]),
-            [(0, 4), (5, 9)]
-        );
-        assert_eq!(
-            intersect(&[(0, 4), (5, 9)], &[(1, 6), (8, 12)]),
-            [(1, 4), (5, 6), (8, 9)]
-        );
-        // Touching pieces of an intersection form one run.
-        assert_eq!(intersect(&[(0, 10)], &[(0, 5), (5, 10)]), [(0, 10)]);
-        assert_eq!(intersect(&[(0, 4)], &[(4, 8)]), []);
-    }
+/// `true` when `rect`'s `side` lies on `line`, within its run.
+fn touches(rect: &GridRect, line: &Line, side: Side) -> bool {
+    let (start, end) = rect.span(line.orientation);
+    rect.edge(side) == line.position && line.start <= start && end <= line.end
 }

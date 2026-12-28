@@ -80,16 +80,13 @@ impl Ui<'_> {
                     before: Box::new(workspace.clone()),
                 });
             }
-            // The same two areas: the line itself moves while it is dragged.
+            // The same two areas: the line itself moved with the pointer, before the areas
+            // were laid out ([`Ui::workspace`]), including the last movement of a release.
             let resizing = matches!(
                 &view.operation,
                 Some(Operation::Resize { segment: held, .. })
                     if held.before == segment.before && held.after == segment.after
             );
-            // The release may come with a last movement.
-            if resizing && (response.held || response.released) {
-                self.resize(view, workspace, frame, style);
-            }
             if resizing && response.released {
                 view.operation = None;
             }
@@ -129,7 +126,7 @@ impl Ui<'_> {
 
     /// Moves the line of the resize in progress with the pointer: ten times slower with Shift,
     /// snapped with Ctrl, within the minimum sizes.
-    fn resize(
+    pub(super) fn resize(
         &mut self,
         view: &mut WorkspaceView,
         workspace: &mut Workspace,

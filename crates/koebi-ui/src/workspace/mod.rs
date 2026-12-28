@@ -339,7 +339,11 @@ impl WorkspaceView {
             segments(layout, &mut self.segments);
             self.areas.clear();
             self.areas.extend(layout.areas());
-            self.layout = Some(layout.clone());
+            // The kept copy's buffer is reused: a resize changes the layout every frame.
+            match &mut self.layout {
+                Some(kept) => kept.clone_from(layout),
+                None => self.layout = Some(layout.clone()),
+            }
         }
     }
 
@@ -397,8 +401,6 @@ impl Ui<'_> {
     ) {
         let style = self.styles().workspace;
         let frame = Frame::new(area, style.gap);
-        view.refresh(workspace.layout());
-        view.tick(self.input().time());
         // The operation's keys while it lasts; its confirm applies what is previewed, below.
         if view.operation.is_some() {
             self.grab(OPERATION);
@@ -406,6 +408,13 @@ impl Ui<'_> {
                 view.cancel(workspace);
             }
         }
+        // A resize moves its line before anything is laid out, so that the editors, the
+        // gutters and the band all show it where the pointer is in this frame.
+        if matches!(view.operation, Some(Operation::Resize { .. })) {
+            self.resize(view, workspace, frame, &style);
+        }
+        view.refresh(workspace.layout());
+        view.tick(self.input().time());
         self.zone(area, WORKSPACE, |ui| {
             ui.workspace_docking(view, workspace, frame, &style);
             ui.workspace_areas(view, workspace, frame, &style, host, area);

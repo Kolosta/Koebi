@@ -109,8 +109,15 @@ impl Harness {
 
     fn frame(&mut self) -> Scene {
         let mut scene = Scene::new();
+        self.frame_into(&mut scene);
+        scene
+    }
+
+    /// A frame drawn into `scene`, cleared first: steady frames allocate nothing.
+    fn frame_into(&mut self, scene: &mut Scene) {
+        scene.clear();
         {
-            let mut ui = Ui::new(&mut scene, &self.styles, &self.input, &mut self.state);
+            let mut ui = Ui::new(scene, &self.styles, &self.input, &mut self.state);
             ui.workspace(
                 &mut self.view,
                 &mut self.workspace,
@@ -119,7 +126,6 @@ impl Harness {
             );
         }
         self.input.end_frame();
-        scene
     }
 
     fn areas(&self) -> Vec<GridRect> {
@@ -217,6 +223,63 @@ fn dragging_a_gutter_moves_its_line_and_escape_restores_it() {
         .primary_button(false, GUTTER_AT + Vec2::new(160.0, 0.0));
     harness.frame();
     assert_eq!(harness.areas(), before);
+}
+
+/// Where the left half's content ends for the left area's right edge at `x1`, in pixels: the
+/// grid spans 800 pixels from 2, and half a gap lies between the line and each panel.
+fn left_content_end(harness: &Harness) -> f32 {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "grid positions are far below f32's exact range"
+    )]
+    let line = 2.0 + harness.left().x1 as f32 / GRID as f32 * 800.0;
+    line - harness.styles.workspace.gap * 0.5
+}
+
+#[test]
+fn editors_follow_the_line_in_the_frame_it_moves() {
+    let mut harness = Harness::halves();
+    harness.input.pointer_moved(GUTTER_AT);
+    harness.frame();
+    harness.input.primary_button(true, GUTTER_AT);
+    harness.frame();
+    for step in 1..=3_u8 {
+        harness.host.drawn.clear();
+        harness
+            .input
+            .pointer_moved(GUTTER_AT + Vec2::new(40.0 * f32::from(step), 0.0));
+        harness.frame();
+        // The editors were laid out at the line the band is drawn on in this very frame.
+        let (_, left) = harness.host.drawn[0];
+        assert!(
+            (left.max.x - left_content_end(&harness)).abs() < 0.5,
+            "step {step}: {left:?} ends away from the line at {}",
+            left_content_end(&harness)
+        );
+    }
+}
+
+#[test]
+fn dragging_a_gutter_allocates_nothing_in_steady_frames() {
+    let mut harness = Harness::halves();
+    let mut scene = Scene::new();
+    harness.input.pointer_moved(GUTTER_AT);
+    harness.frame_into(&mut scene);
+    harness.input.primary_button(true, GUTTER_AT);
+    harness.frame_into(&mut scene);
+    let mut x = GUTTER_AT.x;
+    let mut step = |harness: &mut Harness, scene: &mut Scene| {
+        x += 3.0;
+        harness.host.drawn.clear();
+        harness.input.pointer_moved(Vec2::new(x, GUTTER_AT.y));
+        harness.frame_into(scene);
+    };
+    for _ in 0..4 {
+        step(&mut harness, &mut scene);
+    }
+    let (count, ()) = koebi_testkit::allocations(|| step(&mut harness, &mut scene));
+    assert!(harness.view.is_operating());
+    assert_eq!(count, 0, "a frame of a gutter drag allocated");
 }
 
 #[test]

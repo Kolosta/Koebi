@@ -2,7 +2,7 @@
 
 use koebi_core::Rect;
 
-use crate::font::GlyphId;
+use crate::font::{Font, GlyphId};
 use crate::fonts::{FontId, Fonts};
 
 /// The typographic features a style uses.
@@ -66,6 +66,55 @@ pub struct PlacedGlyph {
     pub ink: Option<Rect>,
 }
 
+/// Where a line too wide for its room is cut ([`TextLine::cut`]): the same cut gives the same
+/// line, whatever the exact room.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Cut {
+    /// The line's first glyphs, this many, then the ellipsis.
+    Keep(u32),
+    /// Not even the ellipsis fits: the line is empty.
+    Empty,
+}
+
+/// The ellipsis that ends a cut line: the font's "…", or three dots when it has none.
+struct Ellipsis {
+    glyph: GlyphId,
+    /// How many times the glyph is drawn.
+    dots: u8,
+    /// The advance of one glyph, in the style's pixels.
+    advance: f32,
+    /// The style's tracking, in pixels, between two glyphs.
+    spacing: f32,
+    /// The whole ellipsis, tracking between its dots included.
+    width: f32,
+}
+
+impl Ellipsis {
+    fn of(font: &Font, style: &TextStyle) -> Self {
+        let scale = style.size / f32::from(font.units_per_em());
+        let spacing = style.tracking * style.size;
+        let advance = |glyph| f32::from(font.advance(glyph)) * scale;
+        if let Some(glyph) = font.glyph_index('\u{2026}') {
+            Self {
+                glyph,
+                dots: 1,
+                advance: advance(glyph),
+                spacing,
+                width: advance(glyph),
+            }
+        } else {
+            let dot = font.glyph_index('.').unwrap_or(GlyphId::NOTDEF);
+            Self {
+                glyph: dot,
+                dots: 3,
+                advance: advance(dot),
+                spacing,
+                width: advance(dot) * 3.0 + spacing * 2.0,
+            }
+        }
+    }
+}
+
 /// One line of laid-out text. Reuse one across frames: layout keeps its storage.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextLine {
@@ -113,28 +162,36 @@ impl TextLine {
         max_width: f32,
     ) {
         self.layout(fonts, text, style);
+        if let Some(cut) = self.cut(fonts, text, style, max_width) {
+            self.apply_cut(fonts, style, cut);
+        }
+    }
+
+    /// Where this line, laid out from `text` in `style` and not cut yet, must be cut to fit
+    /// `max_width`, or `None` when it fits. Allocates nothing: a [`crate::LineCache`] asks it
+    /// of every label whose room changes, to lay a label out again only when its cut moves.
+    pub(crate) fn cut(
+        &self,
+        fonts: &Fonts,
+        text: &str,
+        style: &TextStyle,
+        max_width: f32,
+    ) -> Option<Cut> {
         // Rounding must not cut text that measures exactly the available width.
         if self.width <= max_width + 1e-3 {
-            return;
+            return None;
         }
-        self.truncated = true;
         let Some(font) = fonts.get(style.font) else {
-            return;
+            return Some(Cut::Empty);
         };
-        let scale = style.size / f32::from(font.units_per_em());
-        let spacing = style.tracking * style.size;
-        let advance = |glyph| f32::from(font.advance(glyph)) * scale;
+        let ellipsis = Ellipsis::of(font, style);
+        if ellipsis.width > max_width {
+            return Some(Cut::Empty);
+        }
         // Where each glyph's advance ends, in its own font.
         let end =
             |placed: &PlacedGlyph| placed.x + crate::shape::advance(fonts, placed, style.size);
-        let ellipsis = font.glyph_index('\u{2026}');
-        let (ellipsis, dots, ellipsis_width) = if let Some(glyph) = ellipsis {
-            (glyph, 1, advance(glyph))
-        } else {
-            let dot = font.glyph_index('.').unwrap_or(GlyphId::NOTDEF);
-            (dot, 3, advance(dot) * 3.0 + spacing * 2.0)
-        };
-        let fits = |end: f32| end + spacing + ellipsis_width <= max_width;
+        let fits = |end: f32| end + ellipsis.spacing + ellipsis.width <= max_width;
         let mut kept = self
             .glyphs
             .iter()
@@ -150,29 +207,44 @@ impl TextLine {
         while kept > 0 && is_space(&self.glyphs[kept - 1]) {
             kept -= 1;
         }
-        let cluster = self.glyphs.get(kept).map_or(0, |placed| placed.cluster);
-        let mut x = match kept.checked_sub(1).map(|last| self.glyphs[last]) {
-            Some(last) => end(&last) + spacing,
-            None => 0.0,
-        };
-        self.glyphs.truncate(kept);
-        if ellipsis_width > max_width {
+        Some(Cut::Keep(
+            u32::try_from(kept).expect("a line holds fewer than 2^32 glyphs"),
+        ))
+    }
+
+    /// Cuts this line, laid out and not cut yet, where [`TextLine::cut`] said: its first
+    /// glyphs, then the ellipsis.
+    pub(crate) fn apply_cut(&mut self, fonts: &Fonts, style: &TextStyle, cut: Cut) {
+        self.truncated = true;
+        let (Cut::Keep(kept), Some(font)) = (cut, fonts.get(style.font)) else {
             self.glyphs.clear();
             self.width = 0.0;
             return;
-        }
-        for dot in 0..dots {
+        };
+        let kept = usize::try_from(kept)
+            .expect("a glyph count fits in usize")
+            .min(self.glyphs.len());
+        let ellipsis = Ellipsis::of(font, style);
+        let cluster = self.glyphs.get(kept).map_or(0, |placed| placed.cluster);
+        let mut x = match kept.checked_sub(1).map(|last| self.glyphs[last]) {
+            Some(last) => {
+                last.x + crate::shape::advance(fonts, &last, style.size) + ellipsis.spacing
+            }
+            None => 0.0,
+        };
+        self.glyphs.truncate(kept);
+        for dot in 0..ellipsis.dots {
             if dot > 0 {
-                x += spacing;
+                x += ellipsis.spacing;
             }
             self.glyphs.push(PlacedGlyph {
                 font: style.font,
-                glyph: ellipsis,
+                glyph: ellipsis.glyph,
                 x,
                 cluster,
-                ink: font.ink(ellipsis, style.size),
+                ink: font.ink(ellipsis.glyph, style.size),
             });
-            x += advance(ellipsis);
+            x += ellipsis.advance;
         }
         self.width = x;
     }
