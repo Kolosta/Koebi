@@ -616,7 +616,7 @@ fn instances_follow_a_moved_origin_and_their_source_is_not_applied() {
     set_origin(&mut doc, object, SetOrigin::ToGeometry).expect("set");
     assert!(same_look(&look(&doc, instance), &theirs));
     assert!(close(world(&doc, child), child_world, 1e-9));
-    // Applied, its instances would change: refused, as Blender refuses data others use.
+    // Applied, its instances would change: refused.
     let before = content(&doc);
     let applied = ops::apply_transform(&mut doc, object, Apply::Scale);
     assert_eq!(applied, Err(OpError::Shared));

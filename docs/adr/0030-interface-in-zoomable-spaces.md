@@ -6,8 +6,8 @@
 
 ## Context
 
-The Node Graph editor (ADR 0028) shows nodes on an infinite canvas that pans and zooms, as in
-Blender. A node is an interface component holding other components:
+The Node Graph editor (ADR 0028) shows nodes on an infinite canvas that pans and zooms. A node
+is an interface component holding other components:
 - sockets, labels, number fields, color fields, dropdowns, checkboxes;
 - previews of what the node outputs.
 
@@ -71,7 +71,7 @@ by `Ui` to everything drawn and tested inside it.
 - **Popups:**
   - Menus, dropdown lists, tooltips and color pickers open *outside* the space, at the window's
     scale. They are anchored to their control's rect mapped to the window: a dropdown in a node
-    at zoom 0.3 opens a readable list next to it, as Blender does.
+    at zoom 0.3 opens a readable list next to it.
   - A component asks for this with the existing floating layers. `Ui` lifts the space for
     `Layer::FLOATING` and above.
 - **Text input:** caret, selection and IME position map through the space like everything else.

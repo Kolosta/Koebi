@@ -1,4 +1,4 @@
-//! The Add menu, as Blender's: shapes and curves added at the 2D cursor. Shift+A opens it over
+//! The Add menu: shapes and curves added at the 2D cursor. Shift+A opens it over
 //! the canvas in Object mode; the canvas's context menu holds it as *Add ▸*.
 //!
 //! - **Shapes:** a rectangle, an ellipse or a triangle, 160 × 160 px as a click of the Shape

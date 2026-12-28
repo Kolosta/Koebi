@@ -35,7 +35,7 @@ The interface needs icons that are:
   (offset curves, pie-wedge round joins, half-disc caps), shapes and arcs become curves, cubic
   curves become quadratics within 10⁻⁴ of the icon's side. Every distinct color is a zone (eight
   at most); its role (primary, secondary, tertiary, accent) comes from the classes of what it
-  colors (`ds-primary`, ...), as in the files of the previous application. The crate also packs
+  colors (`ds-primary`, ...). The crate also packs
   icons for the GPU and rasterizes them on the CPU with exactly the shader's coverage.
 - **`koebi-icons`** holds the SVG files (`icons/<category>/<name>.svg`). Its build script
   compiles them all: a file outside the subset, a name that is not kebab-case, a view box that is

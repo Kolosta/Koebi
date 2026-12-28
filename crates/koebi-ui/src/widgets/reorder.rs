@@ -1,5 +1,5 @@
-//! Blocks reordered by dragging their grip, as Blender's modifier panels are: blocks stacked
-//! down a column (panels, cards), each with a grip the caller draws ([`ReorderState::grip`]).
+//! Blocks reordered by dragging their grip: blocks stacked down a column (panels, cards), each with
+//! a grip the caller draws ([`ReorderState::grip`]).
 //!
 //! - **Pressing a grip lifts its block**, which follows the pointer up and down the column,
 //!   drawn over the others (the caller draws it last, at [`ReorderState::lifted_top`]).

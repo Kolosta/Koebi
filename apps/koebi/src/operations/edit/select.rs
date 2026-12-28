@@ -8,7 +8,7 @@
 //!   a point left loses every part. The active element stays while it is chosen.
 //! - **Selecting is a step of the history**, as in Object mode. **Hiding and revealing** change
 //!   the paths, whose anchors keep whether they are hidden (in the file too): one undo step each.
-//!   Hiding deselects what it hides; revealing selects what it shows again, as Blender does.
+//!   Hiding deselects what it hides; revealing selects what it shows again.
 //!
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 

@@ -134,7 +134,7 @@ color)`, the socket an `eval::Inspected` (an input or an output, by index):
 
 ## Alternatives considered
 
-- **A Viewer node that takes over the Viewport,** as Blender's geometry viewer does. It shows one
+- **A Viewer node that takes over the Viewport.** It shows one
   value at a time, and only pictures. A Preview node can stand anywhere, as many times as needed,
   and shows numbers too.
 - **Live previews in each editor's view.** They would be lost when the document closes, and

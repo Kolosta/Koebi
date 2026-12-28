@@ -175,7 +175,7 @@ pub fn hide_points(path: &mut Path, selected: &dyn Fn(usize, usize) -> bool, oth
 }
 
 /// Shows every hidden anchor of `path` again; returns the points that were hidden, for Edit
-/// mode to select them, as Blender does.
+/// mode to select them.
 pub fn reveal_points(path: &mut Path) -> Vec<At> {
     let leads = Leads::new(path);
     let mut revealed = Vec::new();

@@ -285,7 +285,7 @@ Nothing changes in the format: groups, their interfaces and their graphs are alr
   inside a group would inline its uses again. Scopes reuse the evaluator as it is.
 - **One cache per group shared by its uses, keyed by their inputs.** Hashing layers and
   geometry costs more than evaluating most groups, and uses with equal inputs are rare.
-- **Groups holding anything, objects included**, as Blender's do. An object used twice through
+- **Groups holding anything, objects included.** An object used twice through
   a group would have two places and one id: the selection, the Outliner, picking and
   collections would all need to tell its copies apart. Instances already do that.
 - **Swatch references inside groups**, recolored with the document's. The group would then

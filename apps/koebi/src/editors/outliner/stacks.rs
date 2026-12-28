@@ -1,6 +1,6 @@
-//! Dragging rows in Layers mode: objects move in and between the graph's stacks, as Affinity's
-//! Layers panel moves layers ([`ops::move_to_stack`]), and clip inside and mask other objects
-//! ([ADR 0028], *Masks and clips*). Each drop is one undo step.
+//! Dragging rows in Layers mode: objects move in and between the graph's stacks
+//! ([`ops::move_to_stack`]), and clip inside and mask other objects ([ADR 0028], *Masks and
+//! clips*). Each drop is one undo step.
 //!
 //! - **At a row's edges**, the objects dragged go into the stack that row lies in, above it or
 //!   below it: their own stack, another group's, another page's, what another object clips.

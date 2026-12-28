@@ -1,5 +1,5 @@
-//! [`DotGrid`]: the dots under a canvas that pans and zooms, as in Blender's node editor: two
-//! levels drawn by one fill ([`Fill::Dots`]), their spacing chosen by zoom (ADR 0029).
+//! [`DotGrid`]: the dots under a canvas that pans and zooms: two levels drawn by one fill
+//! ([`Fill::Dots`]), their spacing chosen by zoom (ADR 0029).
 //!
 //! Dots lie every `step` canvas units times a power of `subdivisions`: the power that keeps the
 //! coarse dots at least `min_distance` apart on screen, and less than `subdivisions` times that.

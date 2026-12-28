@@ -3,9 +3,8 @@
 //! A palette step is not a fixed color but a contrast: step 900 of a hue is the color of that
 //! hue with 4.81:1 contrast against the theme's background, whatever the theme. On a light
 //! background it is a dark color, on a dark background a light one, and every token aliasing
-//! step 900 keeps its legibility from one theme to the next. This is how Adobe Spectrum's
-//! palettes are built (with its Leonardo tool); [`HUE_CONTRASTS`] are the ratios Spectrum's light
-//! palettes have against white, measured.
+//! step 900 keeps its legibility from one theme to the next. [`HUE_CONTRASTS`] are the ratios
+//! Adobe Spectrum's light palettes have against white, measured.
 //!
 //! A [`ColorScale`] is the path a hue takes from black to white through key colors, in OKLCH:
 //! lightness from 0 to 1, chroma and hue interpolated between the keys, out-of-gamut colors

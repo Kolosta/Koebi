@@ -1,5 +1,5 @@
-//! What the status bar of a window shows: the shortcuts that apply where the pointer is, as
-//! Blender does, the document's module ([`ModuleBadge`]) and the version.
+//! What the status bar of a window shows: the shortcuts that apply where the pointer is, the
+//! document's module ([`ModuleBadge`]) and the version.
 //!
 //! - **Which**: the actions of the contexts under the pointer (an action in progress's alone,
 //!   [`koebi_ui::UiState::chain_at`]) that have a hint ([`koebi_input::ActionDef::hint`]),

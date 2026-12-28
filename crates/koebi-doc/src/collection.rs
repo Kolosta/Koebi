@@ -12,7 +12,7 @@ use crate::graph::NodeId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CollectionId(pub u64);
 
-/// The colors a collection can be tagged with, as in Blender.
+/// The colors a collection can be tagged with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ColorTag {
     /// No color.

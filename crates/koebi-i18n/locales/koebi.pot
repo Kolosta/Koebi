@@ -6771,8 +6771,7 @@ msgstr ""
 #: apps/koebi/src/tools/curve.rs
 msgid ""
 "A drag pulls the handle ahead; the one behind keeps its line, "
-"a third of the way back to the previous point, as OpenOrienteering "
-"Mapper draws."
+"a third of the way back to the previous point."
 msgstr ""
 
 #: apps/koebi/src/tools/freehand.rs

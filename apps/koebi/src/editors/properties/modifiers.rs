@@ -1,7 +1,6 @@
 //! The Modifiers tab of a Properties editor ([`super`]): the modifiers of the active path
-//! object, a panel each, top first in the order they apply ([`ops::modifiers_into`]), as
-//! Blender's modifier stack shows them: those that shape its geometry, then those that copy
-//! what it draws.
+//! object, a panel each, top first in the order they apply ([`ops::modifiers_into`]): those
+//! that shape its geometry, then those that copy what it draws.
 //!
 //! - **Add Modifier**, above them, adds one of the kind chosen ([`ops::add_modifier`]):
 //!   Transform, Boolean or Offset, applied after the other shaping ones, or Array or Along

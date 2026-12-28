@@ -16,19 +16,17 @@ Documents need a file that:
 The maintainer's decisions:
 - a binary versioned format, not text;
 - the extension `.koebi`, with Koebi's icon;
-- a preview built into the file, shown at large icon sizes, of a zone the user can choose, as
-  Carto's legacy *Define Thumbnail ▸ Whole Page / Zone…* did;
+- a preview built into the file, shown at large icon sizes, of a zone the user can choose: the
+  whole page or a rectangle;
 - extension and preview on every system: on macOS and iOS, the icon only for now, since a
-  Quick Look extension needs native code outside Rust;
-- no import of Carto's `.acu` files.
+  Quick Look extension needs native code outside Rust.
 
-What Carto taught:
-- Its container (tagged sections, unknown ones skipped) worked.
-- Its document payload was positional, version 26 with 25 migrations, and its graph overrides
-  were never saved.
-- Windows thumbnails came from a COM DLL, registered per user at each launch. But no `open`
-  verb was registered and `main()` ignored its arguments: double-clicking a file did not open
-  it.
+What such a file needs:
+- A container of tagged sections, unknown ones skipped, lets the format grow.
+- A positional payload turns every change into a migration, and whatever lives outside it is
+  easily never saved.
+- On Windows, thumbnails come from a COM DLL. Double-clicking a file opens it only if an `open`
+  verb is registered and `main()` reads its arguments.
 
 Koebi's design state (ADR 0009) already settled the rules this file follows:
 - a signature, a version, a length and a CRC-32;
@@ -100,7 +98,7 @@ Numbers are little-endian; strings are a `u32` length followed by UTF-8.
   - *Define Preview ▸ Whole Page* comes from a page's context menu in the Viewport and the
     Outliner.
   - *Define Preview ▸ Zone…* comes from the same menus: an interactive rectangle with move and
-    resize handles, Enter to confirm and Esc to cancel. It is seeded with Carto's 60 % of the
+    resize handles, Enter to confirm and Esc to cancel. It starts as the middle 60 % of the
     page.
 
 ### Saving and opening
@@ -122,7 +120,7 @@ Numbers are little-endian; strings are a `u32` length followed by UTF-8.
   undone by *Settings › General › Forget file association*):
   - extension `.koebi` → ProgID `Kolosta.Koebi.Document` ("Koebi Document");
   - `DefaultIcon` → a document icon in the executable's resources (Koebi's icon on a page);
-  - `shell\open\command` → `"koebi.exe" "%1"`, which Carto lacked;
+  - `shell\open\command` → `"koebi.exe" "%1"`;
   - `ShellEx\{e357fccd-a995-4576-b01f-234630154e96}` → the thumbnail provider.
     - It is a new crate, `koebi-thumbnails`: a Windows-only `cdylib` COM in-process server
       implementing `IInitializeWithStream` and `IThumbnailProvider`.
@@ -174,7 +172,7 @@ Numbers are little-endian; strings are a `u32` length followed by UTF-8.
 
 - **Text inside a container:** readable and diffable, but larger and slower to load. The
   maintainer chose binary.
-- **Positional records (Carto):** compact, but every change is a migration, and an older reader
+- **Positional records:** compact, but every change is a migration, and an older reader
   cannot keep what it does not know.
 - **A zip archive:** a dependency or a zip implementation of our own, for no benefit over a
   section table: Koebi has no separate assets yet. Images can become sections when they come.

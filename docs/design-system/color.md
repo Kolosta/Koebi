@@ -15,9 +15,8 @@ that contrast against its own background. The semantic and component tiers are t
 theme; a theme changes the values of its palettes, and only the few aliases where its scheme
 needs another step ([below](#what-a-theme-changes)).
 
-This is how Adobe Spectrum builds its palettes (with its Leonardo tool). Koebi's hue palettes
-start from Spectrum's light palettes: measured against white, every hue's step has the same
-contrast within 1 %, and those ratios are the light table below.
+Koebi's hue palettes start from Adobe Spectrum's light palettes: measured against white, every hue's
+step has the same contrast within 1 %, and those ratios are the light table below.
 
 ### Hue palettes (18 hues, steps 100 to 1600)
 
@@ -115,7 +114,7 @@ theme is checked without a new test.
 
 ### Accepted exceptions
 
-Koebi is a dense tool, like Blender: the base theme does not reach everything WCAG asks for
+Koebi is a dense tool: the base theme does not reach everything WCAG asks for
 non-text content, and says where.
 
 - **Controls without outlines.** The dark themes without outlines (Dark, Dark pink) tell
@@ -309,8 +308,8 @@ one: the contrast test fails for it.
 
 **Variants for other surfaces.** When the same component must sit on a colored fill (a button
 on an accent banner, a field on an image), it gets a variant aliasing static colors
-(`semantic.static.*`, the same in every theme) rather than the surface steps, as Spectrum's
-"static white" and "static black" variants do.
+(`semantic.static.*`, the same in every theme) rather than the surface steps: a static white
+or a static black variant.
 
 **New colors.** A component never holds a color literal for something a role or a surface
 step expresses; a new use takes the step of the table above, or a new semantic token that names

@@ -74,7 +74,7 @@ impl Harness {
 }
 
 #[test]
-fn items_lie_around_the_center_in_blenders_order() {
+fn items_lie_around_the_center_in_slot_order() {
     let size = Vec2::new(60.0, 20.0);
     let rect = |slot: usize| item_rect(CENTER, SLOTS[slot], 100.0, size);
     // Left and right: beside the points at the radius, away from the center.

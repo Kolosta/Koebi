@@ -6,13 +6,12 @@
 
 ## Context
 
-Koebi's workspace works like Blender's: rectangular areas tile the window, each area shows a
+Koebi's workspace is made of rectangular areas that tile the window; each area shows a
 stack of editors (tabs), and the user resizes, splits, joins, swaps and closes areas and
 docks editors by dragging. Resizing moves every edge aligned with the dragged one (the band
 drawn over a gutter shows them), and joining two areas of different lengths must keep every
-area rectangular by handing the leftovers to neighbours. The previous application drew these
-previews but computed some results wrongly; the model must be exact and testable without
-drawing.
+area rectangular by handing the leftovers to neighbours. The model must compute these results
+exactly, and be testable without drawing.
 
 ## Decision
 
@@ -50,9 +49,9 @@ A new crate, `koebi-workspace`, holds the model (pure Rust, depends on `koebi-co
 
 ## Alternatives considered
 
-- **Binary split tree** (VS Code, Graphite): simple resizing of one split, but lines spanning
+- **Binary split tree**: simple resizing of one split, but lines spanning
   several splits, joins of unaligned areas and pinwheel layouts cannot be expressed.
-- **Blender's vertices and edges**: the same expressiveness, with more bookkeeping (shared
+- **A graph of vertices and edges**: the same expressiveness, with more bookkeeping (shared
   vertices, edge flags) and floating-point positions scaled at every resize.
 - **Coordinates in pixels**: exact only at one window size; scaling accumulates rounding
   errors.

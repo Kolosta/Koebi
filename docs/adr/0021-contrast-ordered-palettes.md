@@ -6,7 +6,7 @@
 
 ## Context
 
-The palettes came from the previous application: Spectrum's light palettes, with gray steps
+The palettes were Adobe Spectrum's light palettes (their values), with gray steps
 added for the dark interface (740, 760, 780, 850, 875). Their values were the same in every
 theme; a theme changed which step a semantic token aliased (the light theme moved 27 aliases,
 high contrast 27). Three problems followed:
@@ -20,7 +20,7 @@ high contrast 27). Three problems followed:
 
 ## Decision
 
-Palette steps are contrasts with the window's background, as in Adobe Spectrum: step 900 of a
+Palette steps are contrasts with the window's background: step 900 of a
 hue is the color of that hue at a given contrast against the theme's background. Semantic tokens
 name steps for uses, identically in every theme; each theme gives its palettes the values that
 keep each step's contrast against its own background. Built-in themes hold those values as

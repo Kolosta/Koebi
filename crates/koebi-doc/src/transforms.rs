@@ -11,7 +11,7 @@
 //! ([`local`]).
 //!
 //! Each of those three parts can be locked ([`Locks`], in the object's settings): the editors'
-//! transforms and fields leave a locked part as it is, as Blender's transform locks do. The
+//! transforms and fields leave a locked part as it is. The
 //! operations of [`crate::ops`] still set them: a lock is the editors' policy, not a constraint.
 //! A part a link drives ([`driven`]) is left as a locked one, and setting a placement keeps its
 //! own value: what shows is the link's.

@@ -1,5 +1,5 @@
-//! The Node Graph's context menu (the right button), as Blender's: what it lists follows what
-//! lies under the pointer and the selection.
+//! The Node Graph's context menu (the right button): what it lists follows what lies under the
+//! pointer and the selection.
 //!
 //! - **On a link**, beside the nodes (its sockets' ends included): the *Link* menu: *Remove
 //!   Link*.

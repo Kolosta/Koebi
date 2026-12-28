@@ -1,4 +1,4 @@
-//! The snap pie (Shift+S), as Blender's: the selection to the 2D cursor, the active object or the
+//! The snap pie (Shift+S): the selection to the 2D cursor, the active object or the
 //! grid; the 2D cursor to the active object, the selection, the world's or the page's origin, or
 //! the grid.
 //!
@@ -9,7 +9,7 @@
 //! - **In Edit mode** the selection is the selected points and handles' ends, each moved on its
 //!   own (*Selection to Cursor* gathers them at the cursor without merging them), and the
 //!   active element stands for the active object.
-//! - **The items lie as in Blender** ([`PIE`]): left *Cursor to Grid*, right *Selection to
+//! - **Where the items lie** ([`PIE`]): left *Cursor to Grid*, right *Selection to
 //!   Grid*, bottom *Cursor to Selected*, top *Selection to Cursor*, top left *Cursor to Page
 //!   Origin*, top right *Selection to Active*, bottom left *Cursor to World Origin*, bottom
 //!   right *Cursor to Active*. Those that cannot run are dimmed.

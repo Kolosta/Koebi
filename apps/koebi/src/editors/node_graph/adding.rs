@@ -1,5 +1,5 @@
-//! The Node Graph's Add menu (#421), as Blender's: Shift+A ([`ADD`]), or *Add* in the Node Graph
-//! menu ([`super::context`]), opens it where the pointer is.
+//! The Node Graph's Add menu (#421): Shift+A ([`ADD`]), or *Add* in the Node Graph menu
+//! ([`super::context`]), opens it where the pointer is.
 //!
 //! - **What it lists:** every kind of node the application knows, by section ([`listed`]):
 //!   objects, geometry, modifiers, instancing, paints, composition, values and inspection, each

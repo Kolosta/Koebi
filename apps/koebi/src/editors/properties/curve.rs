@@ -1,5 +1,5 @@
 //! The Curve panel of a Properties editor's Object tab ([`super`]): the subpaths of a path
-//! object of its own points, as Blender's Active Spline panel shows a curve's.
+//! object of its own points.
 //!
 //! - **What it acts on:** every subpath in Object mode. In Edit mode, the subpaths of the
 //!   selected points; with no point selected, its rows dim.

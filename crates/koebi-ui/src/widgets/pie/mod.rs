@@ -1,10 +1,10 @@
 //! Pie menus: up to eight items around a center, chosen by the direction the pointer takes from
-//! it or by a click, as Blender's pies.
+//! it or by a click.
 //!
 //! - **Opening** ([`PieState::open`]): about a point, the pointer usually, by a shortcut whose
 //!   key is still down. Released once the pointer points at an item, the key chooses it;
 //!   released before, the pie stays open for a click.
-//! - **Slots:** items take them in Blender's order ([`SLOTS`]): left, right, bottom, top, top
+//! - **Slots:** items take them in this order ([`SLOTS`]): left, right, bottom, top, top
 //!   left, top right, bottom left, bottom right. Items that would leave the window move the
 //!   whole pie inside it.
 //! - **Pointing:** over an item, that item; elsewhere past `pie.dead-zone` from the center, the

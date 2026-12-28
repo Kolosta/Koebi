@@ -25,8 +25,8 @@ first components where every token edit shows in the same frame. Text and layout
 
 ## Design
 
-- **One rendering layer for everything**, like Blender's GPU module, but Vulkan-only and with
-  zero-cost static dispatch ([why](docs/architecture/gpu-abstraction.md)).
+- **One rendering layer for everything**, Vulkan-only, with zero-cost static dispatch
+  ([why](docs/architecture/gpu-abstraction.md)).
 - **Two runtime dependencies**: `ash` (Vulkan bindings) and `sdl3-sys` (SDL3 bindings).
   Everything else is written in-house ([ADR 0003](docs/adr/0003-minimal-dependencies.md)).
 - **Colors as designers expect them**: sRGB values, gamma-space blending, OKLCH design tokens,

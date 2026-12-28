@@ -125,4 +125,8 @@ stderr directly (clippy `print_stdout`/`print_stderr`).
 
 - Doc examples must compile (doctests run in CI).
 - Comments explain intent and invariants, not what the next line does.
+- Koebi is explained on its own terms: a comment, a test name or a document says what Koebi
+  does and why, never that it works like, or unlike, another application. Other software is
+  named only for interoperability (file formats, imports, keymap presets), development tools
+  and attribution (licences, data and icon sources).
 - Architecture changes come with an ADR; behaviour changes update `docs/`.

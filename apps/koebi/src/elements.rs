@@ -7,8 +7,8 @@
 //!   changes (its revision counts the selection and the mode), so a steady frame allocates
 //!   nothing.
 //! - **What shows:** every point but the hidden ones ([`koebi_geom::hide_points`]), and the
-//!   handles of the Bézier anchors touched (one of their parts selected), in their kind's color
-//!   as Blender shows them; the control lines of NURBS curves, broken at hidden points. A
+//!   handles of the Bézier anchors touched (one of their parts selected), in their kind's
+//!   color; the control lines of NURBS curves, broken at hidden points. A
 //!   selected point or handle end takes the selection's color, the active element the active
 //!   object's. A junction shows one point, its lead's: the other members show their handles
 //!   when the lead is touched, and no point of their own.

@@ -6786,11 +6786,8 @@ msgstr "非対称ハンドル"
 #: apps/koebi/src/tools/curve.rs
 msgid ""
 "A drag pulls the handle ahead; the one behind keeps its line, "
-"a third of the way back to the previous point, as OpenOrienteering "
-"Mapper draws."
-msgstr ""
-"ドラッグで前のハンドルを引き出します。後ろのハンドルは同じ線上に、前の点までの3分の1の長さで付きます（OpenOrienteering "
-"Mapper と同じ描き方）。"
+"a third of the way back to the previous point."
+msgstr "ドラッグで前のハンドルを引き出します。後ろのハンドルは同じ線上に、前の点までの3分の1の長さで付きます。"
 
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"

@@ -6,20 +6,16 @@
 
 ## Context
 
-Koebi edits vector documents: pages, shapes, paints, modifiers, and how they combine. The
-previous C++ application (Carto) kept a **layer tree** as its truth and regenerated a
-compositing graph from it on every compile. Its own documentation calls layers "a view of the
-graph", but the graph could not hold anything the tree could not express:
+Koebi edits vector documents: pages, shapes, paints, modifiers, and how they combine. A
+document kept as a **layer tree**, with a compositing graph generated from it, cannot hold
+anything the tree cannot express:
 
-- **Layers as the truth.** Each node had a parent, a z-order, an opacity and a blend mode. A
-  blend applied to the siblings below it, and nothing else could be routed.
-- **Patched edits.** Hand-wired inputs (`compInputs`) were a per-group patch over the
-  generated graph. They were not saved, and their mute flag did nothing.
-- **The compositor was known broken.** A Multiply leaked onto the siblings above it, an Erase
-  wiped its whole group, and nested clips escaped. A redesign was specified but never verified
-  on screen.
-- **No sharing.** One object's color could not drive another's, and one object's shape could
-  not mask an unrelated object.
+- **Layers as the truth.** Each layer has a parent, a z-order, an opacity and a blend mode. A
+  blend applies to the siblings below it, and nothing else can be routed.
+- **Patched edits.** Hand-wired inputs become a patch over the generated graph, which every
+  regeneration must preserve and every file must save.
+- **No sharing.** One object's color cannot drive another's, and one object's shape cannot
+  mask an unrelated object.
 
 The maintainer's requirements for Koebi:
 
@@ -30,7 +26,7 @@ The maintainer's requirements for Koebi:
   - One object's shape, transformed on the way, can restrict a blend mode on an unrelated
     object.
 - **Strict links.** Rust types decide what may connect. An incompatible link is never deleted
-  but shown as invalid, as in Blender.
+  but shown as invalid.
 - **Usable without the graph.** The Viewport, the Outliner (Collections and Layers modes) and
   the property editors edit the document with familiar actions, and the graph follows them.
 - **Layers mode is an abstraction** for users who come from layer-based tools, backed by the
@@ -131,7 +127,7 @@ feed it.
   through one of the Merge's inputs, which carries its blend mode and opacity. A group object
   holds a Merge of its children (see *Transforms, parents and groups* below).
 - **Parenting** is a link from the parent's world transform to the child's `Parent` input. It
-  is independent of the stacks, as in Carto. Any other transform can drive that input, such as
+  is independent of the stacks. Any other transform can drive that input, such as
   a Transform node's: the object then lies in that transform's space, under no object,
   whatever holds it. Operations place it as evaluation draws it (`transforms::space`).
 - **Instances** (linked duplicates) take another object's `Local layer`, with their own
@@ -216,8 +212,8 @@ source clips and masks it with, those objects included, into the collections the
 
 ### Masks and clips
 
-Affinity nests a layer in another in two ways, clipped inside it or masking it, and Carto's
-groups could clip to their first child. In Koebi all three are inputs of the object nodes.
+A layer nests in another in two ways, clipped inside it or masking it, and a group can clip
+its layers to its first child. In Koebi all three are inputs of the object nodes.
 Stacks keep holding objects alone, so an object's place, blend mode and opacity stay one link
 into its stack whatever masks or clips it. Mask nodes inserted between objects and their stacks
 were the alternative: every operation that moves, groups or blends an object would have to
@@ -226,14 +222,14 @@ walk through them, and the views would have to recognize patterns of several nod
 - **Clipped content.** A path or instance object has a `Clipped` input. It takes a layer:
   canonically a stack (a Merge) of objects, the object's *clip stack*.
   - That content is drawn over the object, only where the object's own drawing covers: the
-    coverage of its paints, before its opacity, as Affinity clips to a parent's pixels.
+    coverage of its paints, before its opacity.
   - Dropping objects on the middle of a row clips them there, on top.
 - **Masks.** Every object has a `Masks` multi-input of coverages, applied in order to what it
   draws and clips.
   - Canonically, each is a *Layer coverage* of another object's layer: that object no longer
     draws, and its opacity says where the masked object shows.
-  - A mask that draws nothing, hidden by its eye or a collection or empty, masks nothing, as
-    Affinity turns a hidden mask off.
+  - A mask that draws nothing, hidden by its eye or a collection or empty, masks nothing: hiding
+    a mask turns it off.
   - Dropping objects on a row's preview makes them its masks.
 - **Clip to first child.** A group's `Clip` input: the bottom layer of its stack clips the
   layers above it, by its coverage. Since it is a setting of the group, objects added to it
@@ -263,18 +259,14 @@ walk through them, and the views would have to recognize patterns of several nod
 
 ### Transforms, parents and groups
 
-The maintainer's rule is Blender's. Carto's parent transforms had translation bugs and are not
-ported.
-
 - **Local transform.** Every object has its geometry in its own space, and a local transform:
   location, rotation and scale. Its world transform is an affine in f64:
   `world = space × parent_inverse × local`.
   - Its *space* is its parent's world transform if it has a parent. Otherwise it is the world
     transform of the object that holds it, if one does: its group, the object it is clipped
     in, or the object it masks. Otherwise it is the identity.
-  - A non-uniform scale under a rotation shears in world space, as in Blender. Local values
-    stay exact.
-- **Parenting (Ctrl+P)**, as in Blender:
+  - A non-uniform scale under a rotation shears in world space. Local values stay exact.
+- **Parenting (Ctrl+P):**
   - The child keeps its place: parenting stores the inverse of the parent's world transform at
     that moment (`parent_inverse`). The child's own location, rotation and scale do not change.
   - Scaling, rotating or moving a parent carries its children along, while their own scale
@@ -284,7 +276,7 @@ ported.
     - *Clear and Keep Transformation*: its world transform is baked into its local one, and a
       skew its location, rotation and scale cannot tell stays in its parent inverse;
     - *Clear Parent Inverse*.
-- **Apply (Ctrl+A)**, as in Blender: Location, Rotation, Scale, or All bakes those parts into
+- **Apply (Ctrl+A):** Location, Rotation, Scale, or All bakes those parts into
   the geometry and resets them. The object keeps its look: its *original* scale becomes the
   applied one, and its children compensate so that they keep their world placement. A geometry
   chain whose modifiers read the object's space (a Boolean's) takes it at its source, its
@@ -313,10 +305,8 @@ ported.
     unit.
   - It has an origin (the center of its bounds when created, movable like any origin) and a
     transform: the space of its children that have no parent of their own. Moving, rotating
-    or scaling a group carries them, their own transforms unchanged, like an empty parent in
-    Blender.
-  - A child with an explicit parent follows its parent, not its group: parenting wins, as in
-    Blender where a parent wins over a collection.
+    or scaling a group carries them, their own transforms unchanged, like an empty parent.
+  - A child with an explicit parent follows its parent, not its group: parenting wins.
   - Applying a group's transform bakes it into its children's local transforms and resets it.
 - **Correctness:**
   - World transforms are computed from the chain each evaluation, never stored and patched.
@@ -342,7 +332,7 @@ ported.
   - They form a tree, and membership is many to many.
   - Each has a name, a color tag, and visible and selectable flags.
   - Evaluation skips an object hidden by any collection, including through a parent
-    collection: Carto checked only direct membership.
+    collection.
   - Parented objects nest under their parent.
 - **The Properties, Fill, Stroke and Strokes & Fills editors** read the active object's
   cluster.
@@ -367,7 +357,7 @@ its geometry and its paints, and nobody chose where they go in the graph.
   none. Before graph format 7 every node lay at the origin, unplaced: a node there reads as
   unplaced.
 - **Selected nodes** are part of the selection, apart from the objects, so that every Node
-  Graph editor shows them (ADR 0032). As in Blender, deselecting the objects keeps them: only
+  Graph editor shows them (ADR 0032). Deselecting the objects keeps them: only
   the Node Graph's own deselection clears them.
 - These are nodes of the top level of the graph, the only one the Node Graph shows for now; a
   node group's nodes have ids of their own graph, and will be placed and selected with it.
@@ -406,8 +396,8 @@ cluster, an operation edits only what it owns; when it cannot, it reports why.
 - **Continuous gestures** (a drag, a slider) keep one transaction open while the document
   shows its edits. They commit or revert at the end (ADR 0032).
 - **The history** is a bounded list of transactions. Selection and mode changes are steps too,
-  as in Carto and Blender, without marking the document as changed.
-- **Every collection edit is undoable.** Carto's were not.
+  without marking the document as changed.
+- **Every collection edit is undoable.**
 - **Evaluation** pulls from the outputs a view needs, in topological order.
   - Every node keeps a revision. An output is cached with the revisions of its inputs, so a
     color change re-evaluates its paint and nothing upstream.
@@ -439,7 +429,7 @@ cluster, an operation edits only what it owns; when it cannot, it reports why.
 
 ## Alternatives considered
 
-- **Layer tree with a generated graph (Carto):** what the requirements rule out. Routing
+- **Layer tree with a generated graph:** what the requirements rule out. Routing
   across objects needs patches that the tree cannot hold.
 - **Dynamically typed sockets checked at run time only:** simpler node code. But a node
   reading the wrong type would fail in users' hands instead of at compile time.

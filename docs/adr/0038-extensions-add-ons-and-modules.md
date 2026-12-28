@@ -8,18 +8,16 @@
 
 ## Context
 
-ADR 0033 followed Carto's modules. A module was compiled into the application. The document
-stored the module's id, and its capabilities switched core features on or off for that
-document. Its hooks were Carto's list. Part of it landed:
+In ADR 0033, a module was compiled into the application. The document stored the module's
+id, and its capabilities switched core features on or off for that document. Part of it landed:
 - the `Module` trait, its identity, workspace and new documents (#444);
 - the IOF and Typographie shells (#444);
 - the capabilities: pinned unit system and color mode (#444), pages, the Add menu's core items,
   modes and tools (#445).
 
-The maintainer's review of December 2026 asks for another design, not Carto's:
+The maintainer's review of December 2026 asks for another design:
 - **Add-ons** made by anyone add features: tools, buttons, editors, nodes. A list in the settings
-  enables and disables them. A `.zip` or a link dropped on the window installs one, as in
-  Blender.
+  enables and disables them. A `.zip` or a link dropped on the window installs one.
 - **Modules** specialize the whole application:
   - IOF for orienteering maps and course setting;
   - Typographie for type design;
@@ -36,7 +34,7 @@ The maintainer's review of December 2026 asks for another design, not Carto's:
   lock part of it, or all of it, while it is active. Nothing is locked in Classic.
 - **One module alone** must also serve its own use: making and exporting a font, or a map, its
   courses and their print.
-- **Scripts** as in Blender's Python, and AI agents through MCP and a headless mode.
+- **Scripts** in Python, and AI agents through MCP and a headless mode.
 
 Constraints:
 - Rust has no stable ABI.
@@ -82,7 +80,7 @@ Extensions*.
 ### Built-in modules
 
 IOF and Typographie are Rust crates of this repository, built into the application:
-- they are off by default and enabled in *Settings › Extensions*, as Blender's core add-ons are;
+- they are off by default and enabled in *Settings › Extensions*;
 - they are versioned and released with Koebi: one repository, one release;
 - a Cargo feature leaves them out of a build;
 - they reach the application only through the extension API, never its internals.
@@ -93,7 +91,7 @@ managed data, locks and lifecycle. Its services are:
 - placing an object under the pointer, drawing with the core pen;
 - previews and the info log.
 
-It is designed with the command API (ADR to come, #534), not from Carto's hook list.
+It is designed with the command API (ADR to come, #534).
 
 ### Community extensions in Python
 

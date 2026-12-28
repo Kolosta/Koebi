@@ -23,7 +23,7 @@ The maintainer's requirements:
 - **What is not in the document shows only in the editor that has the pointer:** shortcuts
   hints, tool visuals, handles, hover highlights.
 - **It is done cleanly**, without workarounds.
-- **Every tool of Carto returns, with its visuals, behavior and shortcuts:**
+- **The editing tools, with their visuals, behavior and shortcuts:**
   - modes (Object, Edit, Line Mark);
   - selection, 2D cursor, shapes, curves (Bézier, NURBS, poly, circles, free), follow curve;
   - modal move, rotate and scale with axis constraints, pivots and orientations;
@@ -34,17 +34,16 @@ The maintainer's requirements:
   - the N panel;
   - the cursor that wraps at the editor's edges during a drag.
 
-What Carto taught (inventory in `docs/development/feature-parity.md`):
+What the design must get right:
 
-- **Its sharing worked:** one edit context shared by all editors, per-viewport cameras and
-  overlays, gesture ownership by the viewport that started it.
-- **Previews leaked:** shape and pen previews were temporary document nodes, and blanking the
-  pen's stroke was document-wide, so other viewports lost that stroke. A frame-scoped style
-  rewrote the document during rendering.
-- **Ownership was incomplete.** Every viewport drained the modal motion accumulator with *its
-  own* zoom, and confirm keys were polled in every viewport.
-- **The wrapped cursor**, once rebuilt on SDL's relative mouse mode with a virtual cursor, had
-  no drift by construction.
+- **Sharing:** one edit context shared by all editors, per-viewport cameras and overlays,
+  gesture ownership by the viewport that started it.
+- **Previews that stay in their view:** previews made of temporary document nodes, or a style
+  rewritten for one frame, change the document every other view draws.
+- **Complete ownership:** if every viewport read the modal motion with *its own* zoom, or polled
+  the confirm keys, one gesture would answer in several places.
+- **The wrapped cursor**, built on SDL's relative mouse mode with a virtual cursor, has no drift
+  by construction.
 
 ## Decision
 
@@ -86,7 +85,7 @@ Two Outliners never share a filter.
 
 ### Operations and transactions
 
-- **Every change goes through an operation** (Blender's *operator*): a named type with an
+- **Every change goes through an operation:** a named type with an
   action id for the keymap (ADR 0012), a poll (can it run here), and either a one-shot `run` or
   a *modal* lifecycle.
 - **A modal operation opens a transaction** on the session's document. Every update applies
@@ -101,20 +100,20 @@ Two Outliners never share a filter.
   - integrates the motion, with its own camera and snapping radius;
   - draws its tool visuals.
 
-  Another editor's hover or keys cannot reach it. This fixes Carto's accumulator and
-  confirm-key bugs by construction.
+  Another editor's hover or keys cannot reach it: motion and confirm keys are read once, by
+  the owner, by construction.
 
 ### What draws where
 
 | What | Where |
 |---|---|
 | The document, including an open transaction's edits | every editor |
-| The selection: object outlines, origin dots, Edit mode's points and handles of selected anchors, selected marks, the 2D cursor; selected rows in Outliners; selected nodes in Node Graphs | **every editor**, as in Blender and Carto: session state, not tool visuals |
+| The selection: object outlines, origin dots, Edit mode's points and handles of selected anchors, selected marks, the 2D cursor; selected rows in Outliners; selected nodes in Node Graphs | **every editor**: session state, not tool visuals |
 | Previews of the action in progress: a modal operation's pivot cross, axis line and dashed guides (scale, rotate); the transform cursor; snapping candidates and the engaged marker; construction lines; the pen's rubber band; the line mark ghost; box selection | **the editor the action runs from**, only |
 | Hover highlights; a tool's cursor and glyph | the hovered editor's |
 | Status-bar shortcut hints, tooltips | the hovered editor's |
 
-This is the maintainer's rule, from Blender and Carto: what the session holds shows everywhere,
+This is the maintainer's rule: what the session holds shows everywhere,
 what an action in progress shows only where the action runs.
 
 ### Tools and modes
@@ -130,14 +129,14 @@ what an action in progress shows only where the action runs.
   tools below the core ones (ADR 0033).
 - **Modes** decide the tools, keymap contexts (ADR 0012's context chain:
   window → editor → region → mode → tool) and what clicking selects.
-- **Carto's tool set returns**, listed in `feature-parity.md` with each tool's shortcuts and
+- **The tool set** is designed tool by tool in its issues, each with its shortcuts and
   visuals.
-- **Carto's missing behaviors are added:**
+- **Every tool supports:**
   - click-drag to move objects and Edit mode points;
   - Shift and Alt constraints on shape drags;
   - snapping while drawing;
   - typed numeric input during modal operations;
-  - the operator redo panel of the legacy build.
+  - a redo panel for the last operation.
 
 ### The wrapped cursor
 
@@ -174,12 +173,12 @@ lasts the user still scrolls, pans and zooms to find the object.
   - operations are unit-tested headless: run, modal updates, commit, cancel, undo;
   - multi-editor tests open two Viewports and an Outliner in one harness, drive a gesture in
     one, and check what each draws.
-- **Every tool is a separate type** with its tests, so the Carto parity list becomes a checklist
-  of types.
+- **Every tool is a separate type** with its tests, so the tool list becomes a checklist of
+  types.
 
 ## Alternatives considered
 
-- **Preview nodes and overlays for in-progress edits (Carto):** previews must then be added to
+- **Preview nodes and overlays for in-progress edits:** previews must then be added to
   every editor separately, leak into other views, and need cleanup paths.
 - **Copy-on-write document per gesture**, swapped in on commit: other editors would not see the
   gesture live, which the requirement asks for.

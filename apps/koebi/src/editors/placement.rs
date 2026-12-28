@@ -8,9 +8,8 @@
 //!   they wait for it.
 //! - **A padlock** beside the location, the rotation and the scale locks that part of the
 //!   object's placement ([`Locks`], one undo step): G, R, S and the snap pie leave it as it is
-//!   ([`crate::transform`]), and its fields turn read-only. Blender's locks hold its transforms
-//!   only; here a lock holds the value by hand too, as the locks a module forces will
-//!   (ADR 0033).
+//!   ([`crate::transform`]), and its fields turn read-only: a lock holds the value against
+//!   transforms and by hand, as the locks a module forces will (ADR 0033).
 //! - **A part a link drives** shows the value the link gives, as evaluation draws it, and is
 //!   held as a locked part is ([`transforms::driven`]); its padlock stays the user's. A row
 //!   below its fields says where the value comes from and unlinks it ([`link`]).

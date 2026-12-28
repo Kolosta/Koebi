@@ -458,7 +458,7 @@ const fn mix(value: u64) -> u64 {
 }
 
 /// `a` before `b` by name, case left out, then by id: an alphabetical order that is the same
-/// every time, as in Blender.
+/// every time.
 pub(crate) fn by_name(doc: &Document, a: NodeId, b: NodeId) -> Ordering {
     let name = |id: NodeId| doc.graph().node(id).map_or("", |node| node.name.as_str());
     let (first, second) = (name(a), name(b));

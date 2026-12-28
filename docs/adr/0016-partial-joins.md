@@ -10,9 +10,8 @@
 ADR 0015 lets a kept area absorb a neighbour only when the kept area's side along their
 shared edge lies within the neighbour's: two areas whose edges only partly meet, or a kept
 area longer than the neighbour, could not be joined, neither from a corner drag nor from the
-area menu (the item was disabled). Users expect, as in recent Blender versions, to join any
-two areas that touch: the joined area takes the stretch they share, and the neighbours close
-the gaps.
+area menu (the item was disabled). Users expect to join any two areas that touch: the joined
+area takes the stretch they share, and the neighbours close the gaps.
 
 ## Decision
 
@@ -41,7 +40,7 @@ the gaps.
 
 ## Alternatives considered
 
-- **Keep the 0015 rule**: simple, but it refuses joins users perform every day in Blender.
+- **Keep the 0015 rule**: simple, but it refuses joins users expect every day.
 - **Grow the kept area to the union and push neighbours away**: neighbours would have to move
   lines they do not share, changing areas far from the join.
 - **Split leftovers among several sides**: more joins would succeed, but the result would be

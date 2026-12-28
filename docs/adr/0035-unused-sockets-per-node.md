@@ -16,8 +16,8 @@ Some work needs one node's unused sockets, not every node's:
 - linking from an output nothing reads yet;
 - seeing what a node could take before wiring it.
 
-Blender's Ctrl+H shows or hides the unused sockets of the selected nodes, and its files keep
-that for each node. Koebi has to choose where this setting lives:
+Ctrl+H shows or hides the unused sockets of the selected nodes. Koebi has to choose where this
+setting lives:
 
 - in each editor's view, lost when the document closes and different in two Node Graph editors;
 - in the document, with the node, like its place (ADR 0028, *Placement in the Node Graph*).
@@ -69,6 +69,6 @@ shows every node's.**
   from one Node Graph editor to the next. It would also need cleaning when nodes go.
 - **Only the bar's switch.** It is all or nothing: showing one node's unused sockets would crowd
   every node.
-- **Always showing every socket**, as Blender does by default. Koebi's nodes are built by
+- **Always showing every socket** by default. Koebi's nodes are built by
   operations, not by hand, and most of their inputs stay unused. Hidden by default keeps the
   graph readable.

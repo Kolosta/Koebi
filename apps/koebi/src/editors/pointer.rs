@@ -1,7 +1,6 @@
-//! The pointer a gesture follows across frames, as Blender's modal operators do: wrapped in its
-//! canvas, so that it never stops at an edge (#299), and slowed to a tenth under Shift for
-//! precision. A Viewport's modal transforms ([`super::viewport`]) and the Node Graph's moves
-//! ([`super::node_graph`]) follow it alike.
+//! The pointer a gesture follows across frames: wrapped in its canvas, so that it never stops at an
+//! edge (#299), and slowed to a tenth under Shift for precision. A Viewport's modal transforms
+//! ([`super::viewport`]) and the Node Graph's moves ([`super::node_graph`]) follow it alike.
 
 use koebi_core::{Rect, Vec2};
 use koebi_ui::{Ui, VirtualCursor};

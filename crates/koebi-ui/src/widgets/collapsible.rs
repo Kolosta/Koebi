@@ -1,4 +1,4 @@
-//! Collapsible panels: boxes holding trees of sections that fold, as in Blender's properties.
+//! Collapsible panels: boxes holding trees of sections that fold.
 //!
 //! - A [`CollapsiblePanel`] is a header (a chevron turning as the panel opens, an optional
 //!   icon, a title, room for the caller's buttons) above content the caller draws in the

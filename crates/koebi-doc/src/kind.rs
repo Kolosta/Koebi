@@ -450,7 +450,7 @@ impl NodeKind {
     }
 
     /// The input whose value declared output `output` gives while the node is muted: its first
-    /// input of the output's type, as Blender passes a muted node's input through. None when
+    /// input of the output's type, passed through (ADR 0034). None when
     /// it has none, and then the output gives nothing: a muted fill paints nothing.
     pub fn muted_input(&self, output: usize) -> Option<usize> {
         let ty = self.outputs.get(output)?.ty;

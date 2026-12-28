@@ -204,12 +204,12 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   another gesture runs, a curve the pen draws or a transform, the fields are dimmed and wait. A
   padlock beside the location, the rotation and the scale, in the property group's column of
   decorators, locks that part ([Transforms](#transforms)) as one undo step of its own (*Lock
-  Location*, *Unlock Location*): the group's fields turn read-only, where Blender's locks hold its
-  transforms only, as the locks modules force do. The locks are the
+  Location*, *Unlock Location*): the group's fields turn read-only, as the locks modules force
+  do. The locks are the
   document's, kept in the `.koebi` file. A part a link of the node graph drives shows the link's
   value, dimmed like a locked one, and keeps its own value. The dimensions, read-only, are the size of the geometry the object
-  draws, without its strokes' widths, along its own axes at its scale in the world, as Blender's
-  are. An editor closed or turned into another kind ends the gestures of all its owners. In Line
+  draws, without its strokes' widths, along its own axes at its scale in the world. An editor
+  closed or turned into another kind ends the gestures of all its owners. In Line
   Mark mode a *Marks* tab joins it (`sidebar/marks.rs`); the tab shown comes back with the mode,
   kept by its id. It shows the first selected mark's position along its subpath (in percent),
   side and distance, what it makes of the dashes (*Neutral*, *Dash*, *Gap*) and the length of the
@@ -286,7 +286,7 @@ what they took of nodes left out, an instance's source or a pattern's motif, in 
 Select All passes them over, and they go with the last object using them. Node groups do not go
 to another document yet.
 
-**Groups and parents** keep every object where it lies in the world, Blender's way (ADR 0028).
+**Groups and parents** keep every object where it lies in the world (ADR 0028).
 A group takes the objects of any stacks into the stack of the topmost of them, in their order;
 those a group among them holds go with that group. Its origin is the center of what they show
 (`koebi_doc::eval::Evaluator::bounds`), and moving it carries the members that have no parent of
@@ -298,7 +298,7 @@ the group it goes in), a parent lying under its child, as under a parent or a gr
 it. Parent to Active parents the others still, and says how many it could not. Ungrouping selects
 the members Select All would take: neither hidden nor locked.
 
-**Origins and Apply** leave each object where it looks, Blender's way, each a step for all the
+**Origins and Apply** leave each object where it looks, each a step for all the
 selected paths and groups; nothing to do makes no step. *Origin to Geometry* and *Origin to 2D
 Cursor* move the origin alone: the object's location changes, what it holds moves the other
 way, and its children, its instances and the patterns showing it stay where they lie. The
@@ -317,8 +317,8 @@ pixels or pinned to the document need nothing.
 What cannot follow is said in the Info editor, as a warning when it leaves every object as it
 was. An object stays as it was when a scale of zero flattens it, when links drive its location,
 rotation or scale, or, for *Apply*, when other objects show it, through instances, patterns or
-its geometry, or links drive the modifiers its geometry is baked under (Blender refuses to apply
-to data others use). An object changes, and is counted, when strokes or patterns other objects
+its geometry, or links drive the modifiers its geometry is baked under (baking would change
+them). An object changes, and is counted, when strokes or patterns other objects
 share or links drive keep their own lengths, when instanced fills pinned to it are laid out
 anew from its origin, when *Apply* turns it: patterns and instanced fills fill the bounds of
 its own geometry, which a turn changes, or when *Apply* stretches or skews a geometry an Offset
@@ -348,7 +348,7 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
   center, the 2D cursor, each object's own origin, the active object), **along the axes** of
   its orientation (global by default, local, view, cursor, parent).
 - **Locks** (`koebi_doc::transforms::Locks`, the Item tab's padlocks) keep an object's
-  location, rotation or scale as it was, as Blender's do: an object whose location is locked
+  location, rotation or scale as it was: an object whose location is locked
   stays, one whose rotation is locked goes round the pivot without turning. The snap pie's moves
   of the selection leave a locked location too. A part a link drives
   (`koebi_doc::transforms::driven`) is held as a locked one: what shows is the link's.
@@ -363,7 +363,7 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
 - **Guides:** a cross at the pivot, the axis across the canvas, a dashed line to the pointer
   for rotations and scales, outlined to show on light pages; the pointer wraps and shows the
   move, rotate or scale glyph.
-- **Typed values** replace the pointer's (Blender's numeric input): digits, operators and units
+- **Typed values** replace the pointer's: digits, operators and units
   read by `koebi_core::expr`, a move's in millimeters, a turn's in degrees, a scale's as
   factors; Tab goes from x to y, Backspace takes a character back; a label at the canvas's
   bottom left shows them. Letters are units once a value is started, but x and y, which stay
@@ -460,14 +460,14 @@ is a step of the history, as in Object mode.
 | Ctrl+L | Select Linked | every point of the subpaths of the selected points, and of the subpaths joined to them through junctions |
 | H | Hide | the selected points: their curves draw as before, but Edit mode neither shows nor picks them |
 | Shift+H | Hide Unselected | every point shown not selected |
-| Alt+H | Reveal Hidden | the hidden points shown again, selected, as Blender does |
+| Alt+H | Reveal Hidden | the hidden points shown again, selected |
 
 Hiding is kept by the anchors (`Anchor::hidden`, in the `.koebi` file too, a junction's members
 sharing their lead's): hiding and revealing are undo steps of the paths, and every edit carries
 the hidden points along. A NURBS control polygon breaks where a point is hidden.
 
 The element modes (`operations/edit/element_mode.rs`, `koebi_doc::session::ElementMode`) choose
-what clicks and boxes pick, as Blender's vertex, edge and face modes do; three buttons after the
+what clicks and boxes pick: points, segments or faces; three buttons after the
 mode dropdown choose them too. The selection stays one of points: a segment is selected when its
 two points are, a face (a closed subpath) when all its points are, and every operation of points
 works in each mode. The mode is the session's edit context, as the pivot point is.
@@ -610,7 +610,7 @@ and whether it was placed. It is where things are added, a pivot point and an or
 Shift+S over the canvas opens the snap pie (`editors/viewport/snap_pie.rs`, the pie menu of
 `koebi-ui`) where the pointer is. In Edit mode the selection is the selected points and
 handles' ends, each moved on its own (*Selection to Cursor* gathers them without merging), and
-the active element stands for the active object. Its items lie as in Blender:
+the active element stands for the active object. Its items lie as follows:
 
 | Slot | Item | Does |
 |---|---|---|
@@ -753,7 +753,7 @@ duration or a distance of interaction.
 
 ## Conventions to come
 
-Blender conventions Koebi will adopt with the components that need them:
+Conventions Koebi will adopt with the components that need them:
 
 - typing a number during a modal operation enters the value; X, Y or Z (or the middle
   button) constrains a move to an axis;

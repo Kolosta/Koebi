@@ -11,12 +11,12 @@
 //! - **Moves** set locations alone, exactly.
 //! - **Locks** ([`Locks`]): a part of an object's placement locked keeps the value it had. An
 //!   object whose location is locked does not move; one whose rotation is locked goes round the
-//!   pivot without turning, as in Blender.
+//!   pivot without turning.
 //! - **Rotations and scales** turn and scale each object's world placement about the pivot (the
 //!   session's pivot point, or each object's own origin), scales along the axes of the
 //!   session's orientation; the new placement is brought back into each object's space and
 //!   held as its location, rotation and scale. A non-uniform scale of a turned object through
-//!   a parent would shear: the shear is left out, as Blender does.
+//!   a parent would shear: the shear is left out.
 //! - **Points and handles** are mapped in their path's space by the change brought there
 //!   ([`map_parts`]): a point carries its handles, a handle alone keeps its anchor's kind.
 //!   Individual origins turn and scale each anchor about its own point; the bounding box is the

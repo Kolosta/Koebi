@@ -1,4 +1,4 @@
-//! Number fields: Blender's number button, rebuilt.
+//! Number fields: a value dragged, stepped, scrolled or typed.
 //!
 //! - **Showing**: one control high, the value rounded to its decimals with its unit, centred
 //!   (or after its label); a bounded field can fill a bar to where its value lies
@@ -344,8 +344,8 @@ impl<'a, N: Numeric> NumberField<'a, N> {
     }
 
     /// How much finer Shift makes a drag, the wheel and the step buttons, from 0 to 1. By default,
-    /// `number-field.drag.bar-fine-factor` on a field showing a bar (1/20, as Blender's sliders)
-    /// and `number-field.drag.fine-factor` on others (1/10, as its number buttons).
+    /// `number-field.drag.bar-fine-factor` on a field showing a bar (1/20) and
+    /// `number-field.drag.fine-factor` on others (1/10).
     #[must_use]
     pub fn fine_factor(mut self, factor: impl Into<Prop<kind::Number>>) -> Self {
         self.fine_factor = Some(factor.into());

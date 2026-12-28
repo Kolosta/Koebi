@@ -551,7 +551,7 @@ fn the_wheel_over_a_field_with_a_bar_counts_shift_from_the_start() {
 }
 
 #[test]
-fn shift_on_a_bar_is_blenders_twentieth_or_what_the_call_asks() {
+fn shift_on_a_bar_is_a_twentieth_or_what_the_call_asks() {
     let mut harness = Harness::new();
     let style = harness.styles.number_field;
     assert!((style.bar_fine_factor - 0.05).abs() < 1e-6);

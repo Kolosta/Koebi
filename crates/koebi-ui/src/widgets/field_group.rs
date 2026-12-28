@@ -1,5 +1,5 @@
-//! [`FieldGroup`]: fields side by side or stacked as one control, as Blender groups the
-//! components of a vector or a color: they share their borders, and only the group's outer
+//! [`FieldGroup`]: fields side by side or stacked as one control, such as the components of a
+//! vector or a color: they share their borders, and only the group's outer
 //! corners are rounded.
 
 use koebi_core::{Rect, Vec2};

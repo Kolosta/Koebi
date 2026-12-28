@@ -1,7 +1,6 @@
-//! The pen ([ADR 0032]): curves drawn point by point over a Viewport's canvas, as in
-//! OpenOrienteering Mapper. The Curve tool's Bézier, NURBS Path and Poly Line draw with it, and
-//! the Shape tool's Free: a Bézier area, closed from its second point on and filled as new
-//! objects are.
+//! The pen ([ADR 0032]): curves drawn point by point over a Viewport's canvas. The Curve tool's
+//! Bézier, NURBS Path and Poly Line draw with it, and the Shape tool's Free: a Bézier area, closed
+//! from its second point on and filled as new objects are.
 //!
 //! - **The curve is the document's geometry** from the first press on: a path object on the
 //!   active page in Object mode, the path edited in Edit mode ([`Host`]), changed within the
@@ -11,8 +10,8 @@
 //!   placed, the handles pulled, the snapping marks.
 //! - **A click places a point** where the pointer is, snapped as the session says, Ctrl
 //!   inverting the magnet. On a Bézier curve, a drag from the press pulls the point's handles:
-//!   symmetric, or, with the Curve tool's *Asymmetric Handles*, as OpenOrienteering Mapper
-//!   pulls them ([`pull_handles`]).
+//!   symmetric, or, with the Curve tool's *Asymmetric Handles*, the one behind a third of the
+//!   way back ([`pull_handles`]).
 //! - **Backspace** takes the last point away, and the curve once none is left. **Enter** or a
 //!   **double click** keeps the curve. A click within reach of the first point
 //!   (`component.viewport.pen.close-reach`), on a curve of three points or more and without
@@ -242,7 +241,7 @@ pub(crate) struct Pen {
     place: &'static ActionDef,
     /// What it draws.
     line: Line,
-    /// Whether handles are pulled as OpenOrienteering Mapper pulls them.
+    /// Whether handles are pulled asymmetrically ([`pull_handles`]).
     asymmetric: bool,
     /// Where the curve goes: a new object, or the path edited.
     host: Host,
@@ -802,7 +801,7 @@ fn snap(snapper: &mut Snapper, canvas: &CanvasInput<'_>, point: Point, invert: b
 }
 
 /// Gives `anchor` the outgoing handle `out` and the incoming one: opposite and as long; or,
-/// when `asymmetric`, as OpenOrienteering Mapper pulls them: on the same line, a third of the
+/// when `asymmetric`: on the same line, a third of the
 /// way back to `previous`, which takes a handle a third of the way toward `anchor` if it had
 /// none. A handle of no length leaves `anchor` a corner without handles.
 pub(crate) fn pull_handles(

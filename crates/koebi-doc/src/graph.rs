@@ -3,7 +3,7 @@
 //! Links are never refused for their types or for a cycle: an invalid link stays, with the
 //! reason [`Graph::statuses`] gives, and evaluation uses the input's own value instead. Only
 //! the structure is checked when linking: both nodes and sockets must exist. A single input
-//! takes one link (a new one replaces it, as in Blender); a multi-input takes an ordered list.
+//! takes one link (a new one replaces it); a multi-input takes an ordered list.
 
 use core::marker::PhantomData;
 use std::collections::{BTreeMap, BTreeSet};

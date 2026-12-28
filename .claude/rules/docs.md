@@ -14,3 +14,6 @@ paths:
 - Keep CLAUDE.md short (< 150 lines). Area-specific guidance belongs in `.claude/rules/`,
   procedures in `.claude/skills/`, rationale in `docs/`.
 - English, present tense, short sentences, no marketing language. Commands in fenced blocks.
+- Explain Koebi on its own terms: never "as in", "like" or "unlike" another application. Name
+  other software only for interoperability (formats, imports, keymap presets), development
+  tools and attribution (`docs/development/coding-standards.md`).

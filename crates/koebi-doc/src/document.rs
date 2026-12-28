@@ -278,7 +278,7 @@ impl Document {
     }
 
     /// Opens a transaction that does not mark the document as changed: a selection or a mode
-    /// step, which the history keeps as Blender does.
+    /// step, which the history keeps.
     pub fn begin_view(&mut self, label: impl Into<String>) {
         self.begin(label);
         if let Some(open) = &mut self.open {

@@ -1,6 +1,6 @@
-//! The Properties editor (#380): the document's active object, edited in panels, as Blender's
-//! Properties editor edits the active object. Every field edits the graph through
-//! `koebi_doc::ops`, as the Outliner does: the editor keeps nothing of the document besides.
+//! The Properties editor (#380): the document's active object, edited in panels. Every field edits
+//! the graph through `koebi_doc::ops`, as the Outliner does: the editor keeps nothing of the
+//! document besides.
 //!
 //! - **The tabs** in its top bar ([`tabs`]) choose what it shows: the Object tab, or for a
 //!   path object the Modifiers or the Paint tab; or the Document tab, whatever is active.

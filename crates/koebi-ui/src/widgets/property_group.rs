@@ -1,5 +1,4 @@
-//! Property groups: labeled inputs in two columns, as in Blender's properties, and a third for
-//! decorators.
+//! Property groups: labeled inputs in two columns, and a third for decorators.
 //!
 //! A [`PropertyGroup`] lays rows out from the top of an area: each row's label is
 //! right-aligned in the first column (`property-group.label.width-ratio` of the width, 35 % by

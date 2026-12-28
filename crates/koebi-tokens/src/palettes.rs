@@ -1,7 +1,7 @@
 //! The palettes of the built-in themes, as data: the key colors each palette passes through,
 //! the contrast each step keeps with its theme's background, and what each theme changes.
 //!
-//! Palettes are ordered by contrast, as in Adobe Spectrum: a step is a contrast with the
+//! Palettes are ordered by contrast: a step is a contrast with the
 //! background, not a color ([`koebi_core::palette`]). Semantic tokens name steps (primary text
 //! is `gray.900`, an accent fill `blue.900`), and every theme gives each step the color that
 //! keeps that contrast against its own background. The token tables and the theme modules

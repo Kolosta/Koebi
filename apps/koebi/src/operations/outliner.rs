@@ -2,8 +2,8 @@
 //!
 //! - **Delete** (X, Delete): the selected objects, with what only they use, and the selected
 //!   collections, in one step. The collections and objects inside a collection deleted move
-//!   up to its parent; at the top, its objects stay in the document (Blender's *Delete*, not
-//!   *Delete Hierarchy*, which its context menu offers).
+//!   up to its parent; at the top, its objects stay in the document (*Delete*, not *Delete
+//!   Hierarchy*, which its context menu offers).
 
 use koebi_core::input::Key;
 use koebi_doc::Session;

@@ -1,6 +1,6 @@
 //! What a modal transform reads, for the selection's and the marks' alike, besides the pointer it
 //! follows ([`crate::editors::pointer::Follow`]): a turn and a scale about the pivot; the values
-//! typed, read as Blender's numeric input; the session's increments.
+//! typed; the session's increments.
 
 use koebi_core::Vec2;
 use koebi_core::expr::{self, Unit};
@@ -13,7 +13,7 @@ use crate::editors::lengths::Lengths;
 use crate::snap;
 use crate::transform::Change;
 
-/// Values typed during a transform, as Blender's numeric input: x then y (a turn has one); and
+/// Values typed during a transform: x then y (a turn has one); and
 /// the label that shows them, kept to be drawn without allocating.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Typed {

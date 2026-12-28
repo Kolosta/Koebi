@@ -332,8 +332,8 @@ impl Path {
         }
     }
 
-    /// An ellipse made of four cubic quarters with symmetric handles: editable like Blender's
-    /// Bézier circle, within 0.03 % of the true ellipse. [`Self::exact_ellipse`] is exact.
+    /// An ellipse made of four cubic quarters with symmetric handles: four points to edit,
+    /// within 0.03 % of the true ellipse. [`Self::exact_ellipse`] is exact.
     pub fn ellipse(center: Point, radii: Vector) -> Self {
         let (rx, ry) = (radii.x, radii.y);
         let anchors = vec![

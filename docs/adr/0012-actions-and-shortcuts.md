@@ -6,8 +6,8 @@
 
 ## Context
 
-Koebi's interface is driven like Blender's: most work happens with shortcuts, and they act on
-what is under the pointer. The keymap must support several shortcuts per action, remapping
+Koebi's interface is driven by shortcuts: most work happens with them, and they act on what
+is under the pointer. The keymap must support several shortcuts per action, remapping
 and restoring them, conflicts that are impossible within a zone but allowed across zones,
 keyboard and mouse triggers (press, release, click, double click, repeat, drags in a
 direction from a distance, wheel, pinch), and modifiers that tell left and right apart. No
@@ -60,5 +60,4 @@ grows to hundreds of actions.
 - **One keymap file for the whole application**: hard to edit and to review, far from the
   code it serves.
 - **Event handlers in components**: no remapping, no conflict detection, no shortcut editor.
-- **Modifiers without sides** (Blender's): simpler, but cannot express left and right keys,
-  which the previous application supported.
+- **Modifiers without sides**: simpler, but cannot express left and right keys.

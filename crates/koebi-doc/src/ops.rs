@@ -1889,7 +1889,7 @@ fn keep_world(
 
 /// Ungroups `group`: its members take its place in its stack, their world placements kept,
 /// and the group goes. Its children, members or not, keep theirs, their parent cleared
-/// (Blender's *Keep Transform*). Returns the members, bottom first.
+/// (*Keep Transform*). Returns the members, bottom first.
 ///
 /// # Errors
 ///
@@ -1959,7 +1959,7 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
     })
 }
 
-/// Parents `child` to `parent`, as Blender's Ctrl+P: the child keeps its place, its own
+/// Parents `child` to `parent` (Ctrl+P): the child keeps its place, its own
 /// location, rotation and scale unchanged, through its parent inverse.
 ///
 /// # Errors
@@ -2010,7 +2010,7 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
     })
 }
 
-/// The ways of clearing a parent, as Blender's Alt+P.
+/// The ways of clearing a parent (Alt+P).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClearParent {
     /// The child takes its local transform in its new space (its group's, or none).
@@ -2078,7 +2078,7 @@ pub struct Unkept {
     pub copies: usize,
 }
 
-/// Bakes `what` of `object`'s transform into what it holds and resets it, as Blender's Ctrl+A:
+/// Bakes `what` of `object`'s transform into what it holds and resets it (Ctrl+A):
 /// the object looks the same, and its children keep their world placements ([`set_transform`]
 /// would move them). A mirror stays in the transform, a scale of -1 on its axis: baked, it would
 /// swap the sides of the object's strokes and marks. Nothing changes, and no step is made, when
@@ -2103,7 +2103,7 @@ pub struct Unkept {
 /// location, rotation or scale, or the transforms or distances of a geometry chain baked at its
 /// source; [`OpError::Degenerate`] when what it would bake flattens it (a scale of zero);
 /// [`OpError::Shared`] when instances or patterns show what it holds, or other objects read a
-/// geometry chain baked at its source, as Blender refuses to apply to data other objects use; or
+/// geometry chain baked at its source: baking would change them; or
 /// when an edit fails.
 pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Result<Unkept, OpError> {
     let local = holder(doc, object)?;
@@ -2167,13 +2167,13 @@ impl SetOrigin {
     }
 }
 
-/// Moves `object`'s origin, or its geometry onto its origin, as Blender's Set Origin. Its
+/// Moves `object`'s origin, or its geometry onto its origin (*Set Origin*). Its
 /// geometry is a path object's own, in its own space (its bounds before its transform, strokes
 /// left out); a group's, what its members show, as [`group`] centers it. `evaluator` measures
 /// it: one for many objects evaluates the document once.
 ///
 /// Moving the origin keeps the object and its children where they lie, and the instances and
-/// patterns that show it, as Blender moves the other users of shared data: each motif stays
+/// patterns that show it: each motif stays
 /// where it lay, though at the edges of a pattern's region, which the motifs' points decide,
 /// some may come or go. Moving the geometry moves the object alone, and what shows it. Nothing
 /// changes, and no step is made, when the object shows nothing to center or the origin lies
@@ -2697,7 +2697,7 @@ fn follow_lattice(
 
 /// Deletes `object` (X, Delete), with what only it uses: its geometry chain, its paints and the
 /// values that feed only them, and for a group its stack and every member, deleted the same
-/// way. Its children stay where they are, their parent cleared (Blender's *Keep Transform*);
+/// way. Its children stay where they are, their parent cleared (*Keep Transform*);
 /// instances of it lose their source; it leaves its stacks and collections. Objects kept aside
 /// in no page that only it uses go with it: the source of an instance pasted without its own.
 ///
@@ -2828,8 +2828,8 @@ pub fn add_collection(
     })
 }
 
-/// Removes collection `id`: the collections and objects inside it move up to its parent, as
-/// in Blender; at the top, its objects stay in the document, in the collections they are in
+/// Removes collection `id`: the collections and objects inside it move up to its parent; at
+/// the top, its objects stay in the document, in the collections they are in
 /// besides.
 ///
 /// # Errors
@@ -2854,7 +2854,7 @@ pub fn remove_collection(doc: &mut Document, id: CollectionId) -> Result<(), OpE
     })
 }
 
-/// Deletes collection `id` with what it holds, as Blender's *Delete Hierarchy*: the
+/// Deletes collection `id` with what it holds (*Delete Hierarchy*): the
 /// collections inside it, and the objects in them that no collection outside it holds
 /// ([`delete`]); the others only leave them, and so do the groups holding one of them (a
 /// group deleted takes its members). An instance's source kept aside in no page goes with
@@ -2929,8 +2929,8 @@ fn depth_below(
     depth
 }
 
-/// The first of *Collection 1*, *Collection 2*… no collection of `doc` is named, as Blender
-/// numbers new collections.
+/// The first of *Collection 1*, *Collection 2*… no collection of `doc` is named: the name of a
+/// new collection.
 pub fn new_collection_name(doc: &Document) -> String {
     let collections = doc.collections();
     let taken = |name: &str| collections.iter().any(|collection| collection.name == name);
@@ -2941,8 +2941,8 @@ pub fn new_collection_name(doc: &Document) -> String {
         .unwrap_or_default()
 }
 
-/// Moves `object` to collection `to`, out of every other, as Blender's *Move to Collection*
-/// (`None`: out of every collection). Where it is already alone, nothing changes.
+/// Moves `object` to collection `to`, out of every other (*Move to Collection*; `None`: out of
+/// every collection). Where it is already alone, nothing changes.
 ///
 /// # Errors
 ///

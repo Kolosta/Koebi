@@ -1,9 +1,9 @@
 //! Koebi GPU: a thin, explicit render hardware interface (RHI) over Vulkan.
 //!
-//! Like Blender's `gpu` module, every pixel Koebi shows goes through this layer. Unlike it,
-//! Koebi targets a single API (Vulkan, MoltenVK on Apple platforms), so there is no backend
-//! trait and no dynamic dispatch: the abstraction exists for **safety and ergonomics**, not
-//! portability between graphics APIs. See `docs/architecture/gpu-abstraction.md`.
+//! Every pixel Koebi shows goes through this layer. Koebi targets a single API (Vulkan, MoltenVK on
+//! Apple platforms), so there is no backend trait and no dynamic dispatch: the abstraction exists
+//! for **safety and ergonomics**, not portability between graphics APIs. See
+//! `docs/architecture/gpu-abstraction.md`.
 //!
 //! # Design rules
 //!

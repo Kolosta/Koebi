@@ -109,7 +109,7 @@ if save.show(ui, Rect::from_origin_size(origin, size)).clicked {
   and `button.shade.pressed.lightness` to the OKLCH lightness (a selected filled variant,
   hovered, is shaded the same way); disabled ones keep `button.hue.disabled.tint` of the
   family over the disabled colors. A toggle of the default tone has the look of toggles
-  (`toggle.*`: colors, corner radius and border width), like Blender's toggle theme.
+  (`toggle.*`: colors, corner radius and border width).
 - **States** (`ControlState`): normal, hovered, pressed, selected (a toggle switched on, the
   current choice), selected and hovered, selected and pressed (darker than selected, as
   pressed is darker than at rest: a toggle switched on never turns gray while pressed),
@@ -180,7 +180,8 @@ an icon: the application's menu, under its logo at the start of the bar.
 
 ## Number fields
 
-Blender's number button. `NumberField::new(id, &mut value)` edits any `Numeric`: `f32`,
+A value dragged, stepped, scrolled or typed. `NumberField::new(id, &mut value)` edits any
+`Numeric`: `f32`,
 `f64`, or integers (no decimals, whole steps). Options: `.range(min, max)` (or `.min`,
 `.max`), `.step(step)` (1 for integers; for floats, about a hundredth of a bounded range, or 0.1), `.decimals(count)` (2 for floats),
 `.unit(&unit)` (from `koebi_core::expr`, shown after the value and used for typed
@@ -249,7 +250,7 @@ colors per state as tokens or values.
 
 ## Property groups
 
-Labeled inputs in two columns, as in Blender's properties. `PropertyGroup::new(ui, area)`
+Labeled inputs in two columns. `PropertyGroup::new(ui, area)`
 lays rows out from the top of `area`; each call draws a label and returns the rectangle the
 caller shows its input in:
 
@@ -324,7 +325,7 @@ caller shows its input in:
 
 ## Collapsible panels
 
-Boxes holding trees of sections that fold, as in Blender's properties.
+Boxes holding trees of sections that fold.
 `CollapsiblePanel::new(id, &mut state, title)` keeps its fold in a `CollapsiblePanelState` the caller
 owns (open or closed, the openness animating between, and the height of the content measured
 on the last frame).
@@ -549,13 +550,13 @@ One component draws every list of the application (outliner, layers, color usage
 
 ## Pie menus
 
-Blender's pies: up to eight items around a center, chosen by direction (`widgets/pie`).
+Up to eight items around a center, chosen by direction (`widgets/pie`).
 
 - **Opening**: `PieState::open(center, held)`, usually at the pointer from a shortcut, `held`
   being the shortcut's key while it is down. `Ui::pie` draws the pie on the floating layer,
   kept inside the window (the whole pie moves), and returns the index of the item chosen this
   frame.
-- **Slots**: items take them in Blender's order (`PIE_SLOTS`): left, right, bottom, top, top
+- **Slots**: items take them in this order (`PIE_SLOTS`): left, right, bottom, top, top
   left, top right, bottom left, bottom right. An item lies beside the point at `pie.radius` in
   its direction, away from the center, in a pill with the menu items' colors and metrics.
 - **Pointing**: over an item, that item; elsewhere past `pie.dead-zone`, the item of the slot
@@ -571,13 +572,13 @@ Blender's pies: up to eight items around a center, chosen by direction (`widgets
 ## Tooltips
 
 `Ui::tooltip(id, text, anchor)`, called after the widget `id` with its rectangle, follows
-Blender's rules:
+these rules:
 
 - **When**: once the pointer has rested on the widget for `semantic.input.tooltip.delay`
-  (500 ms, Blender's `UI_TOOLTIP_DELAY`); a move past the drag threshold before then starts the
+  (500 ms); a move past the drag threshold before then starts the
   wait again. Right after another tooltip closed (along a row of controls), the next comes after
   `semantic.input.tooltip.delay-short`.
-- **Where**: below the control, `tooltip.offset` (6 px, Blender's half popup margin) from it,
+- **Where**: below the control, `tooltip.offset` (6 px) from it,
   never over it, its text starting at the pointer; kept inside the window (`tooltip.margin`
   from its edges, `UiState::set_window`): shifted left near the right edge, above the control
   near the bottom. Placed once when it appears, it never moves while it shows.

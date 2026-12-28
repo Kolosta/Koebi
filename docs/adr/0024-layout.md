@@ -26,28 +26,24 @@ has taken another shape:
   instance a search field and a capture field sharing a row with a square button. That is
   where widths go wrong and pixels get lost.
 
-The question asked: is a layout engine needed, how does Blender do it, what does it cost, and
-what helps developers?
+The question asked: is a layout engine needed, what does it cost, and what helps developers?
 
-### How Blender lays out its interface
+### How a deferred layout engine works
 
-- **Built and solved every redraw.** Blender's `uiLayout` is built anew at each redraw of a
-  region, by C or Python code that reads as immediate (`layout.row()`, `col.prop(...)`). Each
-  call appends a layout item or a button to the region's `uiBlock`, a tree kept only until the
-  block is drawn.
-- **Two passes.** `UI_block_layout_resolve`:
-  1. estimates sizes bottom-up (`ui_item_size`, `ui_layout_estimate`);
-  2. hands out positions top-down (`ui_item_layout`). A row splits its width among its items
-     in proportion to their estimates, with `scale_x`, `ui_units_x`, `alignment` and fixed
-     sizes, then the buttons receive their rectangles.
+- **Built and solved every redraw.** Code that reads as immediate (`row()`, `prop(...)`)
+  appends layout items and widgets to a tree kept only until the region is drawn.
+- **Two passes:**
+  1. sizes are estimated bottom-up;
+  2. positions are handed out top-down. A row splits its width among its items in proportion
+     to their estimates, with scales, fixed sizes and alignment, then the widgets receive
+     their rectangles.
 - **Panels** take the height their layout resolved to; regions scroll on the total.
-- **State is matched back.** Buttons are matched with those of the previous block
-  (`ui_but_update_from_old_block`) to keep what the user is doing: an active button, an edit
-  under way.
+- **State is matched back.** Widgets are matched with those of the previous redraw to keep what
+  the user is doing: an active widget, an edit under way.
 
-So Blender has a layout engine, but not a retained tree: it rebuilds the tree on each redraw,
-which costs an allocation per item, and matches it with the previous one. It needs the two
-passes because its buttons cannot measure themselves before they are placed in a block.
+Such an engine is not a retained tree: it rebuilds the tree on each redraw, which costs an
+allocation per item, and matches it with the previous one. It needs the two passes when widgets
+cannot measure themselves before they are placed.
 
 ## Decision
 
@@ -95,7 +91,7 @@ in a form any code can call.
     and 0017;
   - invalidation and diffing must be written and kept right;
   - every component would be rewritten. All for layouts the current code already expresses.
-- **Blender's deferred two-pass layout:**
+- **A deferred two-pass layout:**
   - each frame records items and closures, resolves, then draws;
   - in Rust the deferred drawing closures borrow application state mutably while the layout
     resolves, and the recorded items allocate;

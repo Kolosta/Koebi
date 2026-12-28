@@ -1,5 +1,5 @@
 //! The selection drawn in every viewport (ADR 0032): the contour of each selected object, the
-//! active one wider and lighter, as Blender shows them.
+//! active one wider and lighter.
 //!
 //! Beside the contours, the viewports mark each selected object's origin, a dashed line from it
 //! to its parent's, and the bounds of selected groups and instances ([`SelectionMarks`]),
@@ -200,7 +200,7 @@ fn drawn_bounds(document: &Document, pages: &[Arc<Program>], object: NodeId) -> 
         .reduce(Rect::union)
 }
 
-/// `object`'s dimensions, as Blender gives them: the size of the geometry `pages` draw for it
+/// `object`'s dimensions: the size of the geometry `pages` draw for it
 /// ([`drawn`], without its strokes' widths) along its own axes, at its scale in the world.
 /// `None` when it draws nothing, or when a scale of zero leaves it no axes.
 pub(crate) fn dimensions(
@@ -557,7 +557,7 @@ mod tests {
         // The stroke's width is not the object's size.
         let got = size(&document, &mut evaluator, object);
         assert!(near(got, Vector::new(40.0, 30.0)), "{got:?}");
-        // Under a parent twice as large, it is twice as large in the world, as in Blender.
+        // Under a parent twice as large, it is twice as large in the world.
         let parent = ops::add_shape(&mut document, page.stack, square).unwrap();
         ops::parent(&mut document, object, parent).unwrap();
         let doubled = koebi_geom::Transform {

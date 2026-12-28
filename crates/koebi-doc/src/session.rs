@@ -1,8 +1,8 @@
 //! What editing a document shares across editors ([ADR 0032]).
 //!
 //! - **The mode and the selection** ([`Mode`], [`Selection`]) live in the [`Document`]: the
-//!   history keeps their changes as steps that do not mark the document as changed, as
-//!   Blender does ([ADR 0028]). Their revision ([`Document::focus_revision`]) tells caches
+//!   history keeps their changes as steps that do not mark the document as changed
+//!   ([ADR 0028]). Their revision ([`Document::focus_revision`]) tells caches
 //!   when to refresh.
 //! - **The edit context** ([`EditContext`]): pivot point, transform orientation, snapping, the
 //!   2D cursor, the default style of new objects, the tools last used, and what Edit mode picks
@@ -213,7 +213,7 @@ impl Selection {
     }
 
     /// Selects `object`, or deselects it when it is selected (Shift+click). A selected object
-    /// that is not active becomes active instead, as Blender does.
+    /// that is not active becomes active instead.
     pub fn toggle(&mut self, object: NodeId) {
         if !self.contains(object) {
             self.select(object);
@@ -234,8 +234,8 @@ impl Selection {
     }
 
     /// Deselects every object, element, mark and collection; the last active object, the
-    /// active page and the selected nodes are kept: the Node Graph's selection is its own, as
-    /// in Blender ([`Self::clear_nodes`]).
+    /// active page and the selected nodes are kept: the Node Graph's selection is its own
+    /// ([`Self::clear_nodes`]).
     pub fn clear(&mut self) {
         self.objects.clear();
         self.active = None;

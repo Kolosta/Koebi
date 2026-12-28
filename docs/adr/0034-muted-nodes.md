@@ -10,17 +10,16 @@ Several editors switch off one piece of an object without removing it:
 
 - the Properties editor's Paint tab shows a disabled fill or stroke crossed out in its rail;
 - its Modifiers tab gives each modifier an *enabled* toggle;
-- the Node Graph mutes nodes, as Blender does (`document-and-canvas.md`, phase 4).
+- the Node Graph mutes nodes (`document-and-canvas.md`, phase 4).
 
-The graph of ADR 0028 has no such state. Carto kept an `enabled` flag on each fill and stroke
-of its style, and a mute flag on hand-wired inputs that did nothing. Removing a paint and adding
-it back would lose its links and its place, and an *Enabled* input on every paint kind would not
-serve modifiers, whose links into a chain are single.
+The graph of ADR 0028 has no such state. Removing a paint and adding it back would lose its
+links and its place, and an *Enabled* input on every paint kind would not serve modifiers, whose
+links into a chain are single.
 
 ## Decision
 
 **A node can be muted. A muted node's declared outputs give what its first input of the same
-socket type takes, or nothing when it has none.** This is Blender's rule.
+socket type takes, or nothing when it has none.**
 
 - **Its pass-through outputs** still carry their inputs: they are values the node passes, not
   values it computes.

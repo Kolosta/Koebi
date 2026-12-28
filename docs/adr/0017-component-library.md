@@ -7,8 +7,8 @@
 
 ## Context
 
-`koebi-ui` must become a real component library, the way Blender's interface toolkit sits on
-its GPU module: the same base could serve applications with very different needs. Developers
+`koebi-ui` must become a real component library sitting on the GPU layer: the same base could
+serve applications with very different needs. Developers
 must be able to configure every component on every point (sizes, colors, borders, content,
 when an action fires and what each event does), while Koebi itself styles everything from its
 design tokens and lets users edit them.
@@ -49,7 +49,7 @@ control borders, but not container borders).
   (blue, cyan, green, yellow, orange, red, magenta, purple). Families derive their hovered,
   pressed and disabled colors from three base colors per family and three shading tokens, so
   that every variant has every family without a token per combination. Toggle buttons of the
-  default role have a look of their own (`component.toggle.*`), as in Blender's theme.
+  default role have a look of their own (`component.toggle.*`).
 - **States.** Colors vary with the state: normal, hovered, pressed, selected, selected and
   hovered, disabled. Components are tested in every state, and with every numeric token at
   both ends of its range, not only with the current theme.

@@ -29,7 +29,7 @@ contrast with the theme's background. Using it showed four limits:
 
 The settings should offer levels of automation: choose the background only, the background and
 the accent, or every palette. Choosing a color must change the whole theme coherently, by
-written rules, as Spectrum's are.
+written rules.
 
 ## Decision
 
@@ -99,8 +99,8 @@ palette.
   their own values, which leave no override.
 - Snow's and Arctic's shared aliases become data (`generate::LIGHT`), and their states offsets,
   both checked against the two theme files.
-- Dark backgrounds lighter than about #363636 and light ones darker than #C4C4C4 move: Blender's
-  #303030 stays.
+- Dark backgrounds lighter than about #363636 and light ones darker than #C4C4C4 move: #303030
+  stays.
 - Overrides saved by the former seeding stay valid, read as chosen sources and generated again
   on the next change.
 
@@ -114,6 +114,6 @@ palette.
 - **Infer the mode from what is overridden**: no token to save, but a palette edited by hand in
   the token editor would read as derived, and switching modes would rewrite choices. An explicit
   token is simpler and exported with the theme.
-- **Material's dynamic color (HCT tones)**: tones are absolute lightness, not contrast with the
+- **Dynamic color from HCT tones**: tones are absolute lightness, not contrast with the
   background, so a tone's legibility changes with the background. Koebi's steps are contrasts
   already.

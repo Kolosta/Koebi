@@ -7225,12 +7225,10 @@ msgstr "Poignées asymétriques"
 #: apps/koebi/src/tools/curve.rs
 msgid ""
 "A drag pulls the handle ahead; the one behind keeps its line, "
-"a third of the way back to the previous point, as OpenOrienteering "
-"Mapper draws."
+"a third of the way back to the previous point."
 msgstr ""
 "Un glisser tire la poignée de devant ; celle de derrière garde "
-"sa ligne, au tiers du chemin vers le point précédent, comme "
-"dans OpenOrienteering Mapper."
+"sa ligne, au tiers du chemin vers le point précédent."
 
 #: apps/koebi/src/tools/freehand.rs
 msgid "Draw free curve"

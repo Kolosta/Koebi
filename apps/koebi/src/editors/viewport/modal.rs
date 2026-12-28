@@ -1,5 +1,5 @@
-//! G, R and S over a Viewport's canvas: modal Move, Rotate and Scale of the selection, as in
-//! Blender ([ADR 0032]).
+//! G, R and S over a Viewport's canvas: modal Move, Rotate and Scale of the selection
+//! ([ADR 0032]).
 //!
 //! - **G, R, S** start the operation where the pointer is, over the selected objects or, in
 //!   Edit mode, the selected points and handles; the selection follows the pointer live, in
@@ -17,7 +17,7 @@
 //!   Shift+D means nothing more until it is released.
 //! - **The left button or Enter** confirm, as one undo step; **Escape or the right button**
 //!   cancel, everything back exactly.
-//! - **Typed values** replace the pointer's, as Blender's numeric input: digits, signs,
+//! - **Typed values** replace the pointer's: digits, signs,
 //!   operators and units (`koebi_core::expr`), a move's in millimeters and a turn's in degrees;
 //!   Tab goes from x to y; Backspace takes a character back. A label at the canvas's bottom
 //!   left shows what is typed.

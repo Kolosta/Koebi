@@ -11,16 +11,14 @@ isolate steps over prepared geometry, in f64 document coordinates. The canvas re
 program and a view (camera, size) into pixels. It serves the Viewport, the Node Graph's
 previews, the Outliner's vignettes and the file preview.
 
-Carto's experience, and its documented failures:
+The usual way, tessellation, fails in known ways:
 
-- **Tessellation tiers.** It flattened and triangulated paths with a tolerance per zoom tier.
-  - A tier change cost a 120 ms re-tessellation.
-  - Meshes were stored in node-local f32, so large shapes lost precision at deep zoom: the
-    "badly rendered when very zoomed" objects.
-  - The tolerance ignored the object's scale, and the tiers stopped at 2^±24.
-- **MSAA ×4 only.** Blended group edges were aliased, since isolation targets were not
-  multisampled.
-- **The compositor** leaked blends onto siblings and let Erase wipe the parent (ADR 0028).
+- **Tessellation tiers.** Paths are flattened and triangulated with a tolerance per zoom tier.
+  - A tier change costs a re-tessellation of everything shown: a spike of frames.
+  - Meshes stored in local f32 lose precision on large shapes at deep zoom.
+  - A tolerance that ignores the object's scale is wrong for scaled objects, and tiers stop at
+    some zoom.
+- **MSAA only.** Blended group edges are aliased unless isolation targets are multisampled too.
 
 Koebi already draws icons (ADR 0020) and glyphs (ADR 0022) from **quadratic curves**:
 - coverage is computed in the fragment shader by two rays per pixel, over curves filed in
@@ -48,8 +46,7 @@ in f64, with no GPU:
   - Joins: miter with a limit, round, bevel.
   - Dashes with offset and fit, real caps on every dash, marks and repeats placed by arc
     length.
-  - Overlaps of one stroke are united, so a translucent stroke never darkens itself: Carto's
-    known v1 defect.
+  - Overlaps of one stroke are united, so a translucent stroke never darkens itself.
 - **Booleans** on curves: union, subtract, intersect, xor, robust to collinear and coincident
   edges. Results are curves again, not polygons.
 - **Curve preparation for the GPU:** cubic and conic segments become quadratics within a
@@ -90,8 +87,8 @@ glyphs, with the non-zero or even-odd rule.
 
 - **Solid paint:** a constant color, linear and premultiplied in the shader.
 - **Pattern fill:** a motif drawn as instances on a lattice (spacing, phase, angles, scale),
-  clipped to the bounds, the contour, or the stroke's inner or outer edge (Carto's clip
-  options), anchored to the object or to the document.
+  clipped to the bounds, the contour, or the stroke's inner or outer edge, anchored to the
+  object or to the document.
 - **Instanced fill:** grid or scatter layouts of primitives and line sets, generated on the
   CPU and drawn as instances.
 - **Repeats and marks** along strokes are geometry from `koebi-geom`. Each mark object is fused
@@ -163,7 +160,7 @@ glyphs, with the non-zero or even-odd rule.
 
 ### The background grid
 
-The Viewport's dot grid (Blender's node-editor dots) is a fill primitive of `koebi-render`:
+The Viewport's dot grid is a fill primitive of `koebi-render`:
 - one quad;
 - dots computed in the shader;
 - two levels, the finer one fading in as zoom grows;
@@ -189,20 +186,20 @@ It is interface, drawn under the canvas image, with colors and sizes from tokens
 
 - **The canvas is exact at any zoom and on any driver.** It shares the shader model of icons
   and text, so the Node Graph's text and the canvas's shapes look alike when scaled.
-- **An edit prepares one object's curves, a zoom prepares nothing.** Carto's tier spikes and
-  precision losses have no equivalent.
+- **An edit prepares one object's curves, a zoom prepares nothing.** Tessellation's tier spikes
+  and precision losses have no equivalent.
 - **Two new crates** with clear layers:
   - `koebi-geom`: pure maths, usable by the document, the tools and the tests;
   - `koebi-canvas`: GPU.
 - **Fragment cost grows with curve density per pixel.** Very dense paths need finer bands.
   This is measured by the benchmarks; tiling large outlines into cells bounds it.
 - **Isolated steps cost targets.** Pooling and scissoring to visible bounds bound that cost,
-  and merges without blends cost none. Carto measured 49 ms for 500 groups with full-screen
-  targets: the benchmark sets the target to beat.
+  and merges without blends cost none. The benchmarks measure many groups with full-screen
+  targets.
 
 ## Alternatives considered
 
-- **Tessellation with MSAA (Carto):** zoom tiers, re-tessellation spikes, aliased isolated
+- **Tessellation with MSAA:** zoom tiers, re-tessellation spikes, aliased isolated
   edges, f32 precision limits. These are exactly the failures to avoid.
 - **Stencil-then-cover:** exact but needs two passes per path and MSAA for edges. Analytic
   coverage gives better edges in one pass, already proven in this renderer.

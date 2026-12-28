@@ -2,8 +2,8 @@
 //!
 //! # Color spaces
 //!
-//! - [`Color`]: **gamma-encoded sRGB with straight alpha**. This is what designers pick in
-//!   Figma or CSS (`#3366FF`) and what every public API accepts. Koebi blends UI in this space
+//! - [`Color`]: **gamma-encoded sRGB with straight alpha**. This is what designers pick in design
+//!   tools and CSS (`#3366FF`) and what every public API accepts. Koebi blends UI in this space
 //!   (UNORM render targets) so that on-screen results match design tools; see
 //!   `docs/adr/0004-color-pipeline.md`.
 //! - [`LinearRgba`]: linear-light sRGB primaries, for physically meaningful math (lighting,

@@ -10,8 +10,8 @@
 //!   its center, a click adds it at its preset size.
 //! - **Free** draws by hand ([`super::freehand`]): the pointer's path while the button is down,
 //!   fitted with a few Bézier cubics, closed when released where it started.
-//! - **Asymmetric Handles**, an option of the tool, pulls a Bézier point's handles as
-//!   OpenOrienteering Mapper does.
+//! - **Asymmetric Handles**, an option of the tool, pulls a Bézier point's handle ahead while
+//!   the one behind keeps its line, a third of the way back to the previous point.
 //! - **Curves are stroked**, with the stroke new objects take (the default one when they take
 //!   none), and not filled; points and corners snap as the session says, except by hand.
 //! - **In Edit mode** every variant draws into the paths edited ([`super::host`]): the pen,
@@ -173,13 +173,13 @@ static VARIANTS: [Variant; 6] = [
 /// The variant drawing by hand, as the Add menu chooses it.
 pub(crate) const FREE: usize = 5;
 
-/// Pulls a Bézier point's handles as OpenOrienteering Mapper does.
+/// Pulls a Bézier point's handle ahead, the one behind a third of the way back on its line.
 pub(crate) static ASYMMETRIC: ToolOption = ToolOption {
     id: "curve.asymmetric",
     name: n_!("Asymmetric Handles"),
     description: n_!(
         "A drag pulls the handle ahead; the one behind keeps its line, a third of the way back \
-        to the previous point, as OpenOrienteering Mapper draws."
+        to the previous point."
     ),
 };
 

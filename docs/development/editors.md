@@ -88,8 +88,8 @@ built again only when the document changes (its revision):
 - **What objects hold** lists under them, before their children: an instance's linked data
   (named after the object it shows), then a path object's paints top first (*Fill*, *Pattern
   Fill*, *Instanced Fill*, *Stroke*), each stroke's marks under it, named and drawn by their
-  first shape (*Empty Mark* without one). An object holding rows starts folded, as Blender's
-  do, the first time each list meets it. These rows are never found by a search, list with
+  first shape (*Empty Mark* without one). An object holding rows starts folded, the first time
+  each list meets it. These rows are never found by a search, list with
   their object, have no toggles, are not renamed and do not drag (a drop on one goes where a
   drop on its object goes).
 - **Folded rows** show after their label what lies right under them, by kind, in a fixed
@@ -112,7 +112,7 @@ built again only when the document changes (its revision):
 - **Context menus** ([`menu.rs`](../../apps/koebi/src/editors/outliner/menu.rs)): the right
   button opens the menu of what lies under the pointer, and selects nothing. A collection's:
   *Add Collection* inside it, *Rename*, *Icon Color ▸* (the tags, each folder in its color),
-  *Delete* (what it holds moves up to its parent, as in Blender), *Delete Hierarchy* (the
+  *Delete* (what it holds moves up to its parent), *Delete Hierarchy* (the
   collections inside it go too, and the objects no collection outside holds). An object's:
   *Select*, *Deselect*; *Cut*, *Copy*, *Paste*, *Duplicate*, *Delete*, run as their keys; *Move
   to Collection ▸* (the collections depth first, indented, out of every other), *Remove from
@@ -147,7 +147,7 @@ built again only when the document changes (its revision):
   not. A drop anywhere on a collection's row goes into it, on any other row into the
   collection that row lies in, among the objects in none into the project; that row is
   highlighted. An object moves out of the collection its dragged row lies in, its other
-  collections, its parent and its group keeping it, as in Blender: a selected object, dragged
+  collections, its parent and its group keeping it: a selected object, dragged
   through each of its rows, leaves each of their collections. With Ctrl (Command on Apple
   platforms) held at the drop, it is linked and stays where it was too. Into the project, it
   leaves the collection it was dragged from (linked there, it goes nowhere). A collection
@@ -158,7 +158,7 @@ built again only when the document changes (its revision):
   collections by id then the objects by name; several travel as a pill counting
   collections, shapes, groups and instances, an object once.
 - **Dragging** (Layers mode, [`stacks.rs`](../../apps/koebi/src/editors/outliner/stacks.rs)):
-  objects drag, and move as Affinity's layers do through `ops::move_to_stack`, which only
+  objects drag, and move through `ops::move_to_stack`, which only
   relinks the Merges' inputs. At a row's edges (its top and bottom quarters) they go into the
   stack that row lies in, above or below it: their own, another group's, another page's, what
   another object clips; masks among them are released first. On the middle of a page's, a

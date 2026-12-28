@@ -158,7 +158,7 @@ impl Mul<Point> for Affine {
     }
 }
 
-/// An object's own placement: a scale, then a rotation, then a location, as in Blender.
+/// An object's own placement: a scale, then a rotation, then a location.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transform {
     /// Where the object's origin lies.

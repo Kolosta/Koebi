@@ -152,7 +152,7 @@ inside a phase can overlap.
 
 1. Outliner, Collections mode:
    - rows, guides, collapsed summaries;
-   - search with Blender's colors;
+   - search, its matches highlighted;
    - filters (Objects, Groups, Pages, Collections) and states (All, Visible, Selected, Active,
      Selectable) with invert;
    - eye, lock and selectable toggles;
@@ -179,7 +179,7 @@ inside a phase can overlap.
 
 1. Nodes as components in a zoomed space:
    - sockets colored by type;
-   - links with Blender's grab rules, compatibility colors, and invalid links kept;
+   - links dragged from either end, compatibility colors, and invalid links kept;
    - box selection, moving, collapsing, muting.
 2. Add menu with search; node groups; the Preview node; live previews; automatic layout of
    canonical clusters; breadcrumb; *Reset to automatic*.

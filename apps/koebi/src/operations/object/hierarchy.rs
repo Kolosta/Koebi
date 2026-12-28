@@ -1,4 +1,4 @@
-//! Groups and parents of the selected objects, by Blender's rules ([ADR 0028]): each keeps its
+//! Groups and parents of the selected objects, by the rules of [ADR 0028]: each keeps its
 //! place in the world, each operation is one undo step.
 //!
 //! - **Group** (Ctrl+G) puts the selected objects in a new group where the topmost of them lay,

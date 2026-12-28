@@ -1,19 +1,16 @@
 # GPU abstraction (koebi-gpu)
 
-## The question: a Blender-style layer?
+## One layer, one backend
 
-Blender renders its entire interface and viewport through its own `gpu` module, a C++ layer
-with OpenGL, Vulkan and Metal backends behind a common interface (`GPUBatch`, `GPUShader`,
-`GPUTexture`, immediate mode...). Koebi takes the same stance — *one in-house rendering layer
-draws every pixel* — but deliberately changes three things.
+*One in-house rendering layer draws every pixel* Koebi shows: the interface and the canvas.
+Such layers often put several graphics APIs behind a common interface. Koebi's does not:
 
-| | Blender `gpu` module | Koebi `koebi-gpu` |
-|---|---|---|
-| Graphics APIs | OpenGL, Vulkan, Metal behind virtual backends | Vulkan only; MoltenVK on Apple |
-| Why the layer exists | Portability between APIs, shared drawing utilities | Safety (RAII, deferred destruction) and ergonomics |
-| Dispatch | Virtual calls per backend | Static, zero-cost (no trait objects) |
-| Legacy | Immediate-mode heritage from OpenGL | Vulkan 1.3-era model: dynamic rendering, synchronization2 |
-| UI drawing | Immediate mode plus small cached widget batches | Retained scene of instanced SDF primitives, few draws per frame |
+- **Graphics APIs:** Vulkan only; MoltenVK on Apple platforms.
+- **Why the layer exists:** safety (RAII, deferred destruction) and ergonomics, not portability
+  between APIs.
+- **Dispatch:** static and zero-cost, no trait objects.
+- **Model:** Vulkan 1.3's: dynamic rendering, synchronization2.
+- **Interface drawing:** a retained scene of instanced SDF primitives, few draws per frame.
 
 **Why not multiple backends?** Vulkan runs natively on Windows, Linux and Android, and on macOS
 and iOS through MoltenVK, which implements everything the baseline below needs on top of Metal.

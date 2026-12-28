@@ -1,5 +1,5 @@
-//! The canvas's menus: its context menu (the right button), as Blender's, what it lists
-//! following the mode and the selection; and the menus keys open ([`MENUS`]).
+//! The canvas's menus: its context menu (the right button), what it lists following the mode
+//! and the selection; and the menus keys open ([`MENUS`]).
 //!
 //! - **Object mode, something selected:** the *Object* menu: *Add ▸*, *Select All*,
 //!   *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Cut*, *Copy*, *Paste*,

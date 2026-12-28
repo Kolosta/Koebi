@@ -1,5 +1,5 @@
-//! Dragging rows in Collections mode: objects into collections, collections into collections,
-//! as Blender's Outliner does. Each drop is one undo step.
+//! Dragging rows in Collections mode: objects into collections, collections into collections.
+//! Each drop is one undo step.
 //!
 //! - **Where rows go** is a collection or the project ([`place`]): a drop anywhere on a
 //!   collection's row goes into it, a drop on any other row into the collection that row lies

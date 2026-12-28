@@ -6,7 +6,7 @@
 //!   pages; objects under their parents and groups. In Layers mode: each page and the layers of
 //!   its stack, top first, groups nesting theirs, as the graph's Merges hold them. Under each
 //!   object what it holds (its linked data, its paints and their marks). An object holding rows
-//!   starts folded, as Blender's do. Hidden rows are dimmed, and what lies inside them; the
+//!   starts folded. Hidden rows are dimmed, and what lies inside them; the
 //!   active object's rows carry a dot. Layers rows are taller: those of objects and groups show
 //!   a preview of what they draw, live, drawn by the canvas for the rows in sight
 //!   ([`crate::canvas::Previews`]).

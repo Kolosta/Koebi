@@ -147,4 +147,4 @@ resolve tokens on demand by walking their aliases.
   proportional to what it affects.
 - **Component values through semantic tokens**: one primitive and one semantic token per
   component-specific value, named after the component. That is noise without a shared intent;
-  component tokens hold such values directly, like the component tokens of Material Design.
+  component tokens hold such values directly.

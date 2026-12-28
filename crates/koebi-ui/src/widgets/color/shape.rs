@@ -21,22 +21,22 @@ pub const RING_INNER: f32 = 0.8;
 /// when the area does not hold it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PickerShape {
-    /// Saturation across and value up in a square, hue in a strip: Photoshop's and
-    /// `DaVinci Resolve`'s. The square is exactly the HSV slice of a hue.
+    /// Saturation across and value up in a square, hue in a strip. The square is exactly the
+    /// HSV slice of a hue.
     #[default]
     SquareSv,
-    /// Hue across and saturation up in a square, value in a strip: Blender's "HS + V".
+    /// Hue across and saturation up in a square, value in a strip.
     SquareHs,
-    /// Hue around and saturation outward in a disc, value in a strip: Blender's HSV circle.
-    /// Its secondary colors look brighter than its primaries: they show as spokes.
+    /// Hue around and saturation outward in a disc, value in a strip. Its secondary colors look
+    /// brighter than its primaries: they show as spokes.
     WheelHsv,
-    /// The same disc in HSL, lightness in a strip: Blender's HSL circle, the pure hues
-    /// halfway between black and white.
+    /// The same disc in HSL, lightness in a strip: the pure hues halfway between black and
+    /// white.
     WheelHsl,
     /// Hue around and chroma outward at one OKLCH lightness, lightness in a strip: every hue
     /// as light as the others, a disc without spokes, made for the eye.
     WheelOklch,
-    /// Hue on a ring, saturation and value in the triangle it holds: GIMP's and Krita's.
+    /// Hue on a ring, saturation and value in the triangle it holds.
     RingTriangle,
     /// Hue on a ring, saturation and value in the square it holds.
     RingSquare,

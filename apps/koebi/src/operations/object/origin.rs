@@ -1,4 +1,4 @@
-//! Origins and transforms baked into what objects hold, by Blender's rules ([ADR 0028]): each
+//! Origins and transforms baked into what objects hold, by the rules of [ADR 0028]: each
 //! runs over the selected path objects and groups, in one undo step, and each object looks the
 //! same after, but for Geometry to Origin, which moves it.
 //!

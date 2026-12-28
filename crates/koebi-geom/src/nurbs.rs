@@ -9,7 +9,7 @@
 use crate::segment::{MAX_DEGREE, RationalBez};
 use crate::{Point, Segment};
 
-/// How the knots of a NURBS subpath are laid out, as in Blender.
+/// How the knots of a NURBS subpath are laid out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NurbsKnots {
     /// The curve reaches its first and last control points (clamped knots).

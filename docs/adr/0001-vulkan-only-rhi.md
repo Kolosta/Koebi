@@ -10,9 +10,8 @@ Koebi draws its whole interface itself: widgets, canvases, compositing. It needs
 control over memory, synchronization, color handling and frame pacing, on Windows, Linux,
 macOS, Android and iOS, with as few dependencies as possible.
 
-Blender solves a similar problem with its `gpu` module: one in-house layer, with OpenGL, Vulkan
-and Metal backends behind virtual interfaces. That design exists mainly to support several
-graphics APIs.
+A common answer to this problem is one in-house layer with OpenGL, Vulkan and Metal backends
+behind virtual interfaces. That design exists mainly to support several graphics APIs.
 
 ## Decision
 
@@ -39,7 +38,7 @@ through the `ash` bindings, with no backend abstraction.
 
 ## Alternatives considered
 
-- **Several backends like Blender (Vulkan, Metal, Direct3D 12)**: triples the code and the test
+- **Several backends (Vulkan, Metal, Direct3D 12)**: triples the code and the test
   matrix for no platform gain, and forces a lowest-common-denominator API.
 - **wgpu**: excellent and portable, but a large dependency tree, its own shading language and
   abstraction, and less control over memory and synchronization.

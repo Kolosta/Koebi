@@ -1,5 +1,4 @@
-//! The Select tool (W): clicks pick objects, drags move them or draw a selection box, as Blender
-//! does.
+//! The Select tool (W): clicks pick objects, drags move them or draw a selection box.
 //!
 //! - **A click** on an object selects it alone, active; on an object already selected, it makes
 //!   it active and keeps the others, so that the active object of a selection can be

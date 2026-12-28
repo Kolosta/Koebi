@@ -50,8 +50,8 @@ impl Folds {
     }
 }
 
-/// The rows of objects a list has met: those holding others start folded, as Blender's
-/// objects do, then keep the folds asked of them. One met holding nothing stays open as it
+/// The rows of objects a list has met: those holding others start folded, then keep the folds
+/// asked of them. One met holding nothing stays open as it
 /// comes to hold rows: what is put under it shows.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Met {

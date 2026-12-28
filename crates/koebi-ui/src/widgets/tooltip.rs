@@ -1,12 +1,11 @@
-//! Tooltips: help shown below a control once the pointer rests on it, above everything,
-//! inspired by Blender's.
+//! Tooltips: help shown below a control once the pointer rests on it, above everything.
 //!
 //! - **When**: once the pointer rested on the control for the input settings' tooltip delay
 //!   (`input.tooltip.delay`); moving more than the drag threshold before then starts the wait
 //!   again. Right after another tooltip closed (moving along a row of controls), the next one
 //!   comes after the short delay (`input.tooltip.delay-short`).
 //! - **Where**: below the control, `tooltip.offset` from it, never over it; its text starts at
-//!   the pointer, as Blender's does. Kept inside the window (`tooltip.margin` from its edges):
+//!   the pointer. Kept inside the window (`tooltip.margin` from its edges):
 //!   shifted left near the right edge, above the control near the bottom. Placed once when it
 //!   appears, it never moves while it shows.
 //! - **Until**: the pointer leaves the control, or a press or the wheel: it then stays hidden

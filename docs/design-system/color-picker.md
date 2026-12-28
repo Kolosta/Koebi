@@ -52,15 +52,15 @@ written on every frame something moves it.
 
 ## Shapes
 
-| Shape | Area | Strip | Seen in |
-| --- | --- | --- | --- |
-| `SquareSv` (default) | saturation across, value up | hue | Photoshop, DaVinci Resolve |
-| `SquareHs` | hue across, saturation up | value | Blender's "HS + V" |
-| `WheelHsv` | hue around, saturation outward | value | Blender's HSV circle |
-| `WheelHsl` | hue around, saturation outward | lightness | Blender's HSL circle |
-| `WheelOklch` | hue around, chroma outward, at one OKLCH lightness | lightness | perceptual pickers |
-| `RingTriangle` | hue on a ring, saturation and value in the triangle | none | GIMP, Krita |
-| `RingSquare` | hue on a ring, saturation and value in the square | none | Krita |
+| Shape | Area | Strip |
+| --- | --- | --- |
+| `SquareSv` (default) | saturation across, value up | hue |
+| `SquareHs` | hue across, saturation up | value |
+| `WheelHsv` | hue around, saturation outward | value |
+| `WheelHsl` | hue around, saturation outward | lightness |
+| `WheelOklch` | hue around, chroma outward, at one OKLCH lightness | lightness |
+| `RingTriangle` | hue on a ring, saturation and value in the triangle | none |
+| `RingSquare` | hue on a ring, saturation and value in the square | none |
 
 Hue 0 (red) lies at the top of wheels and rings, growing clockwise.
 

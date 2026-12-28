@@ -30,8 +30,8 @@ you work on.
 - [Rectangles and the pixel grid](architecture/pixel-grid.md): why straight edges snap to pixels
   and curves stay smooth.
 - [Windows](architecture/windows.md): the application bar, several windows and the settings.
-- [GPU abstraction](architecture/gpu-abstraction.md): the Vulkan RHI, and why it differs from
-  Blender's GPU module.
+- [GPU abstraction](architecture/gpu-abstraction.md): the Vulkan RHI, and why it has a single
+  backend.
 - [Architecture decision records](adr/README.md): the reasons behind every structural choice.
 
 ## Design system

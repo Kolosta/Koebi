@@ -14,20 +14,20 @@ The maintainer wants *modules* back.
 - Two modules start empty: **IOF** (orienteering maps after the International Orienteering
   Federation's ISOM) and **Typographie** (type design).
 
-Carto's modules (`src/Modules/ModuleAPI.h`) were compiled into the application. A module:
-- declared an id, name, description, icon and version;
-- built its workspace layout and restricted which editors a zone may show;
-- switched core features on or off (*capabilities*: the core Add menu, pages, Edit mode, the
+A module is compiled into the application. It needs to:
+- declare an id, name, description, icon and version;
+- build its workspace layout and restrict which editors a zone may show;
+- switch core features on or off (*capabilities*: the core Add menu, pages, Edit mode, the
   curve tool, forced locks, a locked Outliner tree, the document unit, the color mode, a symbol
   scale);
-- set the default page size and seeded new documents;
-- replaced the Add menu, added N-panel tabs, tools and editors, and drew on the canvas;
-- vetoed Outliner reparenting;
-- received Shift + numpad digit sequences;
-- ran per frame.
+- set the default page size and seed new documents;
+- replace the Add menu, add N-panel tabs, tools and editors, and draw on the canvas;
+- veto Outliner reparenting;
+- receive Shift + numpad digit sequences;
+- run per frame.
 
-A document stored its module id, and opening the file activated the module again. External
-plugin DLLs were planned, never built.
+A document stores its module id, and opening the file activates the module again. External
+plugins are out of scope.
 
 The splash screen started everything:
 - *New File* presets (General, Layout, Data) built a workspace;
@@ -97,9 +97,8 @@ its identity:
   - the capabilities that frame them: the CMYK color mode pinned for IOF; for Typographie,
     its one page, the em square, managed by the module.
 
-  Their real content comes in their own issues. Carto's symbol catalogue (124 ISOM elements,
-  30 print layers with their CMYK values), its theme tools and its symbol viewer are recorded
-  in `docs/development/feature-parity.md` for then.
+  Their real content comes in their own issues. IOF's symbols, colours and printing follow
+  the IOF's own specifications (epic #454).
 
 ### Workspaces and new documents
 
