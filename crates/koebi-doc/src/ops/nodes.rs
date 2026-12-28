@@ -1,8 +1,8 @@
 //! What the Node Graph editor does to nodes themselves, each as one step like any other
 //! operation: their places ([`crate::Node::position`]), set where a user puts them or left to
 //! the editor's automatic layout ([`place_nodes`]), removing them alone or with what only they
-//! use ([`remove_nodes`], [`Reach`]), muting them ([`mute_nodes`]), showing their unused sockets
-//! or hiding them ([`show_unused`]) and showing their live previews or hiding them
+//! use ([`remove_nodes`], [`Reach`]), muting them ([`mute_nodes`]), hiding their unused sockets
+//! or showing them ([`hide_unused`]) and showing their live previews or hiding them
 //! ([`show_previews`]).
 //!
 //! Each acts in the graph at an address (ADR 0036): the document's top graph for an empty one,
@@ -193,9 +193,9 @@ pub fn mute_nodes(
     })
 }
 
-/// Shows the unused sockets of `nodes`, nodes of the graph at `at`, in the Node Graph editor,
-/// or hides them, as one step (*Show Unused Sockets* or *Hide Unused Sockets*): the editor's
-/// Ctrl+H ([ADR 0035]). Those already so are passed over, a node listed twice counting once.
+/// Hides the unused sockets of `nodes`, nodes of the graph at `at`, in the Node Graph editor,
+/// or shows them, as one step (*Hide Unused Sockets* or *Show Unused Sockets*): the editor's
+/// Ctrl+H ([ADR 0040]). Those already so are passed over, a node listed twice counting once.
 /// How many changed; nothing changes, and no step, when none does.
 ///
 /// # Errors
@@ -203,32 +203,32 @@ pub fn mute_nodes(
 /// When a node of `nodes` is not in the graph at `at` ([`OpError::NoNode`]), a group of the
 /// address is missing, or an edit fails; nothing changes then.
 ///
-/// [ADR 0035]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0035-unused-sockets-per-node.md
-pub fn show_unused(
+/// [ADR 0040]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0040-every-socket-shown-by-default.md
+pub fn hide_unused(
     doc: &mut Document,
     at: &[GroupId],
     nodes: &[NodeId],
-    is_shown: bool,
+    is_hidden: bool,
 ) -> Result<usize, OpError> {
     let graph = graph_at(doc, at)?;
     let mut changing = BTreeSet::new();
     for &node in nodes {
         let found = graph.node(node).ok_or(OpError::NoNode(node))?;
-        if found.is_showing_unused != is_shown {
+        if found.is_hiding_unused != is_hidden {
             changing.insert(node);
         }
     }
     if changing.is_empty() {
         return Ok(0);
     }
-    let label = if is_shown {
-        "Show Unused Sockets"
-    } else {
+    let label = if is_hidden {
         "Hide Unused Sockets"
+    } else {
+        "Show Unused Sockets"
     };
     transaction(doc, label, |doc| {
         for &node in &changing {
-            doc.apply(Edit::within(at, Edit::ShowUnused { node, is_shown }))?;
+            doc.apply(Edit::within(at, Edit::HideUnused { node, is_hidden }))?;
         }
         Ok(changing.len())
     })

@@ -144,11 +144,17 @@ impl Harness {
             .expect("a node in sight")
     }
 
-    /// Up close on the middle of the graph, where fields and labels show, the pictures of the
-    /// previews in sight given and drawn.
+    /// Up close on the live preview nearest the middle of the graph, where fields and labels
+    /// show, the pictures of the previews in sight given and drawn.
     fn up_close_on_the_middle(&mut self) {
         let zoom = self.styles.zoom.readable_size / self.style().header_height * 1.5;
-        let center = self.view.shapes.bounds().expect("nodes").center();
+        let middle = self.view.shapes.bounds().expect("nodes").center();
+        let shapes = &self.view.shapes;
+        let center = (self.session.document().graph().nodes())
+            .filter(|node| node.is_showing_preview)
+            .filter_map(|node| Some(shapes.rect(node.id())?.center()))
+            .min_by(|a, b| (*a - middle).length().total_cmp(&(*b - middle).length()))
+            .expect("a live preview");
         self.view.camera.zoom = f64::from(zoom);
         self.view.camera.center = Point::new(f64::from(center.x), f64::from(center.y));
         self.frame();

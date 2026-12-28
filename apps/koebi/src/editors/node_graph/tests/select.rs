@@ -148,7 +148,8 @@ fn fields_and_another_editor_s_gesture_keep_the_nodes_as_they_are() {
     harness.drag_to(header, header + MOTION);
     harness.button(MouseButton::Left, false);
     // No box either: it could select nothing.
-    harness.drag_to(harness.nowhere(0), harness.nowhere(3));
+    let across = harness.graph_rect().inset(6.0).max;
+    harness.drag_to(harness.nowhere(0), across);
     assert_eq!(harness.view.selecting.selection_box(), None);
     harness.button(MouseButton::Left, false);
     harness.move_to(header);

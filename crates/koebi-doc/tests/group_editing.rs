@@ -20,13 +20,13 @@ fn inside(doc: &Document, id: GroupId) -> &koebi_doc::Graph {
     doc.graph_at(&[id]).expect("the group's graph")
 }
 
-/// What the top graph's nodes are: their ids, names, places, mutes and unused sockets shown.
+/// What the top graph's nodes are: their ids, names, places, mutes and unused sockets hidden.
 fn top_nodes(doc: &Document) -> Vec<(NodeId, String, Option<Point>, bool, bool)> {
     (doc.graph().nodes())
         .map(|node| {
             let name = node.name.clone();
-            let shown = node.is_showing_unused;
-            (node.id(), name, node.position, node.is_muted(), shown)
+            let hidden = node.is_hiding_unused;
+            (node.id(), name, node.position, node.is_muted(), hidden)
         })
         .collect()
 }
@@ -45,7 +45,7 @@ fn undone(doc: &mut Document, step: impl FnOnce(&mut Document)) {
 }
 
 #[test]
-fn nodes_inside_a_group_are_placed_muted_shown_and_renamed_in_its_graph() {
+fn nodes_inside_a_group_are_placed_muted_hidden_and_renamed_in_its_graph() {
     let (mut doc, _, _) = square();
     let (group, inner) = tint(&mut doc);
     let at = [group];
@@ -68,7 +68,7 @@ fn nodes_inside_a_group_are_placed_muted_shown_and_renamed_in_its_graph() {
             .is_muted()
     );
     undone(&mut doc, |doc| {
-        assert_eq!(ops::show_unused(doc, &at, &[inner], true), Ok(1));
+        assert_eq!(ops::hide_unused(doc, &at, &[inner], true), Ok(1));
     });
     undone(&mut doc, |doc| {
         ops::rename_in(doc, &at, inner, "Shade").expect("renamed");
@@ -245,11 +245,11 @@ fn only_what_evaluation_reads_inside_a_group_advances_the_top_graph_s_clock() {
     let (group, inner) = tint(&mut doc);
     let at = [group];
     let clock = doc.graph().clock();
-    // Places, names and unused sockets shown change no output, as in the top graph.
+    // Places, names and unused sockets hidden change no output, as in the top graph.
     let here = Some(Point::new(40.0, 20.0));
     ops::place_nodes(&mut doc, &at, &[(inner, here)]).expect("placed");
     ops::rename_in(&mut doc, &at, inner, "Shade").expect("renamed");
-    ops::show_unused(&mut doc, &at, &[inner], true).expect("shown");
+    ops::hide_unused(&mut doc, &at, &[inner], true).expect("hidden");
     assert_eq!(doc.graph().clock(), clock);
     let opacity = Value::Float(0.5);
     ops::set_property_in(&mut doc, &at, inner, fill::OPACITY.index(), opacity).expect("set");

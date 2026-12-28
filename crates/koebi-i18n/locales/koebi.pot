@@ -1459,8 +1459,8 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/actions.rs
 msgid ""
-"Shows every node's sockets no link uses and no field shows in "
-"this editor, or hides them again, without changing the document."
+"Hides every node's sockets no link uses and no field shows in "
+"this editor, or shows them again, without changing the document."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/adding/groups.rs
@@ -1549,7 +1549,7 @@ msgid "Search"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/context.rs
-msgid "Show All Unused Sockets"
+msgid "Hide All Unused Sockets"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/context.rs
@@ -5618,17 +5618,17 @@ msgstr ""
 
 #: apps/koebi/src/operations/node_graph/showing.rs
 msgid ""
-"Shows the unused sockets of the selected nodes, those no link "
-"uses and no field shows, or hides them again when every one "
-"shows them. The document keeps it for each node."
-msgstr ""
-
-#: apps/koebi/src/operations/node_graph/showing.rs
-msgid "Show Unused Sockets"
+"Hides the unused sockets of the selected nodes, those no link "
+"uses and no field shows, or shows them again when every one "
+"hides them. The document keeps it for each node."
 msgstr ""
 
 #: apps/koebi/src/operations/node_graph/showing.rs
 msgid "Hide Unused Sockets"
+msgstr ""
+
+#: apps/koebi/src/operations/node_graph/showing.rs
+msgid "Show Unused Sockets"
 msgstr ""
 
 #: apps/koebi/src/operations/node_graph/showing.rs

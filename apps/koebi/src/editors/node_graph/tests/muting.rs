@@ -149,7 +149,7 @@ fn what_a_muted_node_passes_is_drawn_where_both_its_sockets_show() {
     let unmuted = harness.scene.line_count();
     assert!(muted > unmuted, "{muted} lines muted, {unmuted} not");
     // Unused sockets hidden, its output shows none: nothing drawn across it.
-    harness.view.is_showing_unused = false;
+    harness.view.is_hiding_unused = true;
     harness.frame();
     let unmuted = harness.scene.line_count();
     harness.edit(|document| ops::set_muted(document, node, true).expect("muted"));
@@ -172,7 +172,6 @@ fn the_node_graph_muted_golden() {
     // The Transform geometry node muted: its header untinted, its text dimmed, and the geometry
     // it passes drawn across it from its input to its output, under its sockets and labels.
     let mut harness = Harness::new(passing());
-    harness.view.is_showing_unused = true;
     harness.view.is_framed = false;
     harness.frame();
     assert_golden(&mut harness, "node_graph_muted");

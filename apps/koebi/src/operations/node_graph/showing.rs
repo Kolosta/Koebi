@@ -2,8 +2,8 @@
 //! ([`super`]):
 //!
 //! - **Toggle Hidden Sockets** (Ctrl+H): their unused sockets, in one step
-//!   ([`ops::show_unused`], ADR 0035): shown unless every one already shows them, then hidden;
-//!   apart from the bar's switch showing every node's.
+//!   ([`ops::hide_unused`], ADR 0040): hidden unless every one already hides them, then shown;
+//!   apart from the bar's switch hiding every node's.
 //! - **Toggle Node Previews** (Shift+H): their live previews, in one step
 //!   ([`ops::show_previews`], ADR 0037): what the first output of a picture of each gives (a
 //!   layer, a geometry, a paint, a coverage), shown unless every one of them that can show one
@@ -18,13 +18,13 @@ use koebi_input::{ActionDef, ActionKind, Hint, Shortcut};
 use super::{Operation, Outcome, at, graph, is_editing, selected};
 use crate::editors::node_graph::NODE_GRAPH;
 
-/// Shows the unused sockets of the selected nodes, or hides them.
-pub(crate) static SHOW_UNUSED: ActionDef = ActionDef {
+/// Hides the unused sockets of the selected nodes, or shows them.
+pub(crate) static HIDE_UNUSED: ActionDef = ActionDef {
     id: "node-graph.toggle-hidden-sockets",
     label: n_!("Toggle Hidden Sockets"),
     description: n_!(
-        "Shows the unused sockets of the selected nodes, those no link uses and no field shows, \
-        or hides them again when every one shows them. The document keeps it for each node."
+        "Hides the unused sockets of the selected nodes, those no link uses and no field shows, \
+        or shows them again when every one hides them. The document keeps it for each node."
     ),
     context: NODE_GRAPH,
     defaults: &[Shortcut::key(Key::H).with(ModifierKey::Ctrl)],
@@ -33,13 +33,13 @@ pub(crate) static SHOW_UNUSED: ActionDef = ActionDef {
     hint: Some(Hint::new(ActionKind::Edit, 5)),
 };
 
-/// Shows the unused sockets of the selected nodes, or hides them, in one step.
+/// Hides the unused sockets of the selected nodes, or shows them, in one step.
 #[derive(Debug)]
-pub(crate) struct ShowUnused;
+pub(crate) struct HideUnused;
 
-impl Operation for ShowUnused {
+impl Operation for HideUnused {
     fn action(&self) -> &'static ActionDef {
-        &SHOW_UNUSED
+        &HIDE_UNUSED
     }
 
     fn poll(&self, session: &Session) -> bool {
@@ -51,23 +51,23 @@ impl Operation for ShowUnused {
             return Outcome::Nothing;
         };
         let nodes: Vec<_> = selected(session).collect();
-        // Shown, unless every one already shows them.
-        let is_shown = (nodes.iter())
-            .any(|&node| graph.node(node).is_some_and(|node| !node.is_showing_unused));
-        let label = if is_shown {
-            n_!("Show Unused Sockets")
-        } else {
+        // Hidden, unless every one already hides them.
+        let is_hidden =
+            (nodes.iter()).any(|&node| graph.node(node).is_some_and(|node| !node.is_hiding_unused));
+        let label = if is_hidden {
             n_!("Hide Unused Sockets")
+        } else {
+            n_!("Show Unused Sockets")
         };
         let at = at(session).to_vec();
         match session.run(label, |document| {
-            ops::show_unused(document, &at, &nodes, is_shown)
+            ops::hide_unused(document, &at, &nodes, is_hidden)
         }) {
             Ok(0) => Outcome::Nothing,
             Ok(_) => Outcome::Done(None),
             Err(error) => {
                 koebi_core::warn!(
-                    "the node graph's selection could not show or hide its sockets: {error:?}"
+                    "the node graph's selection could not hide or show its sockets: {error:?}"
                 );
                 Outcome::Nothing
             }

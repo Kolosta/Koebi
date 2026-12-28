@@ -58,13 +58,25 @@ fn all_at(harness: &mut Harness, zoom: f64) {
 }
 
 #[test]
-fn unused_sockets_show_from_the_action_and_the_bar_switch() {
+fn unused_sockets_hide_from_the_action_and_the_bar_switch() {
     let (document, rectangle, ..) = document();
     let mut harness = Harness::with_bar(document);
     let shown = |harness: &Harness| harness.view.shapes.rows_shown(rectangle).to_vec();
-    // Hidden: its parent, what it clips, its masks and what it arranges (no link enters them,
-    // they have no field) and the outputs nothing reads. Its location has a field, its paints
-    // take links.
+    let height = |harness: &Harness| {
+        let shapes = &harness.view.shapes;
+        shapes.rect(rectangle).expect("laid out").height()
+    };
+    // Every socket, as a node starts.
+    let all = shown(&harness);
+    let kind = path_object::KIND;
+    assert_eq!(all.len(), kind.outputs.len() + kind.inputs.len());
+    let tall = height(&harness);
+    // The action hides the unused ones, the node shorter: its parent, what it clips, its masks
+    // and what it arranges (no link enters them, they have no field) and the outputs nothing
+    // reads. Its location has a field, its paints take links.
+    harness.input.pointer_moved(harness.graph_rect().center());
+    harness.input.trigger(&TOGGLE_UNUSED);
+    harness.frame();
     let hidden = shown(&harness);
     let unused = [
         path_object::PARENT.index(),
@@ -77,34 +89,14 @@ fn unused_sockets_show_from_the_action_and_the_bar_switch() {
     }
     assert!(inputs(&hidden).contains(&path_object::LOCATION.index()));
     assert!(inputs(&hidden).contains(&path_object::PAINTS.index()));
-    let kind = path_object::KIND;
-    assert!(hidden.len() < kind.outputs.len() + kind.inputs.len());
-    let height = harness
-        .view
-        .shapes
-        .rect(rectangle)
-        .expect("laid out")
-        .height();
-    // The action shows every socket, the node taller.
-    harness.input.pointer_moved(harness.graph_rect().center());
-    harness.input.trigger(&TOGGLE_UNUSED);
-    harness.frame();
-    assert_eq!(
-        shown(&harness).len(),
-        kind.outputs.len() + kind.inputs.len()
-    );
-    let taller = harness
-        .view
-        .shapes
-        .rect(rectangle)
-        .expect("laid out")
-        .height();
-    assert!(taller > height, "{taller} > {height}");
-    // The bar's switch, pressed, hides them again.
+    assert!(hidden.len() < all.len());
+    let short = height(&harness);
+    assert!(short < tall, "{short} < {tall}");
+    // The bar's switch, pressed, shows them again.
     let button = BarLayout::new(harness.bar.expect("a bar"), BAR.1).right(BAR.0);
     harness.click(button.center());
     harness.frame();
-    assert_eq!(shown(&harness), hidden);
+    assert_eq!(shown(&harness), all);
 }
 
 #[test]
@@ -216,11 +208,11 @@ fn steady_frames_allocate_nothing() {
                 let width = harness.width(fill);
                 harness.up_close(fill, Vec2::new(width * 0.5, 100.0));
             }
-            "the unused sockets shown" => {
+            "the unused sockets hidden" => {
                 harness.input.pointer_moved(harness.graph_rect().center());
                 harness.input.trigger(&TOGGLE_UNUSED);
                 harness.frame();
-                assert!(harness.view.is_showing_unused);
+                assert!(harness.view.is_hiding_unused);
             }
             "blocks far out" => all_at(&mut harness, ZOOM_RANGE.0),
             _ => {}
@@ -235,11 +227,10 @@ fn steady_frames_allocate_nothing() {
 
 #[test]
 fn nodes_cut_no_label_in_any_language() {
-    // One editor large enough for every node at its size, through every language in turn, the
-    // unused sockets shown: every label and field.
+    // One editor large enough for every node at its size, through every language in turn, every
+    // socket shown: every label and field.
     let (document, ..) = document();
     let mut harness = Harness::sized(document, Vec2::new(2400.0, 1600.0));
-    harness.view.is_showing_unused = true;
     for language in koebi_i18n::languages() {
         koebi_i18n::with_language(language, || {
             harness.frame();

@@ -7,9 +7,9 @@
 //!   that takes several links shows their ends one below the other, in their order.
 //! - **Fields:** an input no link enters shows its value in the field of its type
 //!   ([`super::fields`]), which may take more than a line (a vector).
-//! - **Unused sockets** are left out until the editor shows them (ADR 0028): an output nothing
-//!   reads, a pass-through output nothing reads, and an input nothing enters that has no field
-//!   and passes nothing read through.
+//! - **Unused sockets** are shown unless the node hides them or the editor's switch hides
+//!   every node's (ADR 0040): an output nothing reads, a pass-through output nothing reads, and
+//!   an input nothing enters that has no field and passes nothing read through.
 //! - **Types** (ADR 0039, [`super::data_type`]): a node whose kind belongs to a family of kinds
 //!   shows its data type in a dropdown, on a row below its outputs.
 //! - **Previews** (ADR 0037, [`super::preview`]): a Preview node shows what enters it, in a
@@ -102,11 +102,11 @@ pub(super) struct Detail<'a> {
     pub(super) bounds: Rect,
 }
 
-/// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out unless the node
-/// shows them ([`Node::is_showing_unused`], ADR 0035) or the editor's switch shows every node's,
-/// `is_showing_all`.
-pub(super) fn rows_of(graph: &Graph, node: &Node, is_showing_all: bool, rows: &mut Vec<Row>) {
-    let is_showing_unused = is_showing_all || node.is_showing_unused;
+/// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out when the node
+/// hides them ([`Node::is_hiding_unused`], ADR 0040) or the editor's switch hides every node's,
+/// `is_hiding_all`.
+pub(super) fn rows_of(graph: &Graph, node: &Node, is_hiding_all: bool, rows: &mut Vec<Row>) {
+    let is_showing_unused = !is_hiding_all && !node.is_hiding_unused;
     let id = node.id();
     let kind = node.kind();
     let is_read = |output: usize| {

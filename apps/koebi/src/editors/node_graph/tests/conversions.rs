@@ -85,7 +85,6 @@ fn with_conversions() -> Conversions {
             document.link(from, to).expect("a link");
         }
     });
-    harness.view.is_showing_unused = true;
     harness.frame();
     Conversions {
         harness,

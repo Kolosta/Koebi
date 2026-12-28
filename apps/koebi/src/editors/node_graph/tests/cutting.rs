@@ -232,7 +232,6 @@ fn the_node_graph_cutting_golden() {
     )
     .expect("placed");
     let mut harness = Harness::new(document);
-    harness.view.is_showing_unused = true;
     harness.view.is_framed = false;
     harness.frame();
     // Down the room between the numbers and the Merge, zigzagging.

@@ -143,7 +143,7 @@ pub(crate) static TOGGLE_UNUSED: ActionDef = ActionDef {
     id: "node-graph.toggle-unused-sockets",
     label: n_!("Toggle All Unused Sockets"),
     description: n_!(
-        "Shows every node's sockets no link uses and no field shows in this editor, or hides them \
+        "Hides every node's sockets no link uses and no field shows in this editor, or shows them \
         again, without changing the document."
     ),
     context: NODE_GRAPH,
@@ -178,7 +178,7 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &crate::operations::node_graph::DELETE,
         &crate::operations::node_graph::DELETE_WITH_INPUTS,
         &crate::operations::node_graph::MUTE,
-        &crate::operations::node_graph::SHOW_UNUSED,
+        &crate::operations::node_graph::HIDE_UNUSED,
         &crate::operations::node_graph::SHOW_PREVIEWS,
         &crate::operations::node_graph::GROUP,
         &crate::operations::node_graph::UNGROUP,

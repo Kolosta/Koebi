@@ -1,7 +1,7 @@
 //! The graph and the collections as keyed records (ADR 0031).
 //!
 //! - **Nodes** are their id, their kind's id, their name, their place in the Node Graph when
-//!   placed and whether it shows their unused sockets when it does, their sockets (names and
+//!   placed and whether it hides their unused sockets when it does, their sockets (names and
 //!   types, so that a reader that does not know the kind keeps it opaque), their input values
 //!   by socket name, their settings, and whether they are muted when they are.
 //! - **Links** are their id, the node and output name they leave, the node and input name they
@@ -59,11 +59,18 @@ use crate::{Graph, kinds};
 /// - **9:** a node may show a live preview in the Node Graph editor (`preview-shown`, written
 ///   only when set; ADR 0037). A node of an older format shows none, which is what it meant: no
 ///   migration.
-pub(super) const GRAPH_FORMAT: u64 = 9;
+/// - **10:** a node shows every socket unless it hides its unused ones (`unused-hidden`,
+///   written only when set; ADR 0040), in place of `unused-shown`. A node of an older format
+///   hides them unless it has `unused-shown`, which is what it meant.
+pub(super) const GRAPH_FORMAT: u64 = 10;
 
 /// The first graph format whose nodes at the origin were placed there: before it, every node
 /// lay there unplaced.
 const UNPLACED: u64 = 7;
+
+/// The first graph format whose nodes show every socket unless they hide their unused ones:
+/// before it, a node hid them unless it showed them (ADR 0035).
+const UNUSED_SHOWN: u64 = 10;
 
 /// A change of one kind's node records from a graph format to the next: renamed or split
 /// fields, new meanings. Applied in order to records older than [`GRAPH_FORMAT`].
@@ -77,7 +84,8 @@ pub(super) struct Migration {
 }
 
 /// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
-/// 5, 8 and 9 a node field, 6 an input and an output, 7 made a field optional.
+/// 5, 8 and 9 a node field, 6 an input and an output; 7 made a field optional and 10 flipped
+/// one, which reading a node takes care of.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by
@@ -116,14 +124,15 @@ const MAX_DEPTH: usize = 32;
 /// times over, is hostile.
 const MAX_REACH: usize = 1 << 20;
 
-/// The fields of a node record that every kind has or may have: what is left is an opaque
-/// node's data.
-const NODE_FIELDS: [&str; 7] = [
+/// The fields of a node record that every kind has or may have, `unused-shown` in older
+/// formats: what is left is an opaque node's data.
+const NODE_FIELDS: [&str; 8] = [
     "id",
     "kind",
     "name",
     "position",
     "unused-shown",
+    "unused-hidden",
     "preview-shown",
     "sockets",
 ];
@@ -292,8 +301,8 @@ pub(super) fn write_graph(graph: &Graph) -> RecordWriter {
             if let Some(position) = node.position {
                 record.floats("position", &[position.x, position.y]);
             }
-            if node.is_showing_unused {
-                record.bool("unused-shown", true);
+            if node.is_hiding_unused {
+                record.bool("unused-hidden", true);
             }
             if node.is_showing_preview {
                 record.bool("preview-shown", true);
@@ -634,13 +643,18 @@ fn read_graph_into(
             .filter(|at| at.x.is_finite() && at.y.is_finite())
             // Before format 7, every node lay at the origin, no one having placed it.
             .filter(|&at| reading.format >= UNPLACED || at != Point::ORIGIN);
-        let is_showing_unused = node.bool("unused-shown")? == Some(true);
+        // Before format 10, a node hid its unused sockets unless it showed them.
+        let is_hiding_unused = if reading.format >= UNUSED_SHOWN {
+            node.bool("unused-hidden")? == Some(true)
+        } else {
+            node.bool("unused-shown")? != Some(true)
+        };
         let is_showing_preview = node.bool("preview-shown")? == Some(true);
         let _sockets = node.record("sockets")?;
         if opaque {
             if let Some(made) = graph.node_mut(id) {
                 made.position = position;
-                made.is_showing_unused = is_showing_unused;
+                made.is_hiding_unused = is_hiding_unused;
                 made.is_showing_preview = is_showing_preview;
             }
             continue;
@@ -668,7 +682,7 @@ fn read_graph_into(
         };
         if let Some(made) = graph.node_mut(id) {
             made.position = position;
-            made.is_showing_unused = is_showing_unused;
+            made.is_hiding_unused = is_hiding_unused;
             made.is_showing_preview = is_showing_preview;
             if let Some(settings) = settings {
                 made.settings = settings;

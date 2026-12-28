@@ -320,7 +320,6 @@ fn typed_values_are_read_as_their_inputs_quantities() {
     let mut copies = NodeId(0);
     harness.edit(|document| copies = document.add_node(array::KIND).expect("a node"));
     harness.frame();
-    harness.view.is_showing_unused = true;
     harness.frame();
     let steps = harness.steps().len();
     // An angle typed in degrees, kept in radians.
@@ -393,20 +392,20 @@ fn a_press_on_another_dropdown_closes_the_open_menu_and_chooses_nothing() {
     let mut copies = NodeId(0);
     harness.edit(|document| copies = document.add_node(array::KIND).expect("a node"));
     harness.frame();
-    let mode = field(copies, array::MODE.index());
-    harness.centered(copies, array::MODE.index());
-    let other = harness.rect_of(field(copies, array::LINE.index())).center();
+    let line = field(copies, array::LINE.index());
+    harness.centered(copies, array::LINE.index());
+    let other = harness.rect_of(field(copies, array::MODE.index())).center();
     let steps = harness.steps().len();
-    harness.click_widget(mode);
-    assert_eq!(harness.view.fields.open(), Some(mode));
-    // On the other dropdown, under the open menu or not: the menu closes, nothing else opens.
+    harness.click_widget(line);
+    assert_eq!(harness.view.fields.open(), Some(line));
+    // On the other dropdown, above the open menu: the menu closes, nothing else opens.
     harness.click_on(other);
     harness.frame();
     assert_eq!(harness.view.fields.open(), None);
     assert_eq!(harness.steps().len(), steps);
     // A menu whose field is no longer drawn closes: its node removed elsewhere.
-    harness.click_widget(mode);
-    assert_eq!(harness.view.fields.open(), Some(mode));
+    harness.click_widget(line);
+    assert_eq!(harness.view.fields.open(), Some(line));
     harness.edit(|document| {
         document
             .apply(Edit::RemoveNode(copies))

@@ -52,12 +52,9 @@ pub(super) fn numbers() -> (Document, [NodeId; 3], NodeId, [LinkId; 2]) {
 }
 
 impl Harness {
-    /// A Node Graph of `document` showing every socket, wide enough for its nodes at their size.
+    /// A Node Graph of `document`, wide enough for its nodes at their size.
     pub(super) fn wiring(document: Document) -> Self {
-        let mut harness = Self::sized(document, Vec2::new(800.0, 440.0));
-        harness.view.is_showing_unused = true;
-        harness.frame();
-        harness
+        Self::sized(document, Vec2::new(800.0, 440.0))
     }
 
     /// Where output `output` of `node` lies, on screen.
@@ -422,7 +419,6 @@ fn the_node_graph_linking_golden() {
     )
     .expect("placed");
     let mut harness = Harness::new(document);
-    harness.view.is_showing_unused = true;
     harness.view.is_framed = false;
     harness.frame();
     let from = harness.input_at(merge, LAYERS, 1);
