@@ -88,11 +88,11 @@ impl IconPrimitive {
 #[repr(C)]
 pub(crate) struct IconInstance {
     /// x, y, width, height (logical px).
-    rect: [f32; 4],
+    pub(crate) rect: [f32; 4],
     /// The icon's number, the mask of the zones recolored, the opacity, the rotation.
-    params: [f32; 4],
+    pub(crate) params: [f32; 4],
     /// Each zone's color, gamma-encoded with straight alpha.
-    colors: [[f32; 4]; ICON_ZONES],
+    pub(crate) colors: [[f32; 4]; ICON_ZONES],
 }
 
 // SAFETY: `repr(C)` struct of ten `[f32; 4]` arrays: 160 bytes with no padding, and every bit

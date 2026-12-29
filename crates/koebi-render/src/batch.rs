@@ -1,16 +1,28 @@
 //! Batching: the primitives of a scene gathered into instanced draws, one pipeline each.
 //!
-//! A primitive joins the latest batch of its type on its layer unless a batch drawn after that
-//! one painted where it paints: what overlaps keeps its painter's order, what does not draws
+//! A primitive joins the earliest batch of its type on its layer that draws after every batch
+//! that painted where it paints: what overlaps keeps its painter's order, what does not draws
 //! together, in whatever order it was pushed. A label and the background of the next control
 //! overlap nothing of each other's, so a whole interface draws in a few batches per layer:
-//! backgrounds, then labels, then icons, then what lies over them.
+//! backgrounds, then labels, then icons, then what lies over them. Boxes drawn alike, each a
+//! background with labels, fields and text over it, take the batches of the first box, however
+//! many boxes there are.
 //!
-//! Overlaps are found in a grid of [`CELL`]-pixel cells kept for the frame: each cell holds,
-//! for each batch that painted in it, the box of what it painted there. Finding the batch to
-//! join costs the cells a primitive covers, whatever the number of batches; a box shared by
-//! two primitives of a batch in one cell may only see an overlap where there is none, which
-//! costs a batch, never the order. Clips never split a batch: each instance carries its own.
+//! Overlaps are those of what the primitives draw, the fringe of their anti-aliased edges left
+//! out: the geometry of each, with what a pixel grid adds to it (a side thinner than two pixels
+//! drawn a pixel thick, a baseline on a whole pixel, a hairline a pixel wide). Two shapes that
+//! only share the pixel their edges cross may draw in either order, which blends that pixel
+//! from the same two coverages a little differently, and an edge snapped to the nearest pixel
+//! may move half a pixel over its neighbour's. Far out, where the boxes of a graph lie within a
+//! pixel of each other, their fringes would chain the boxes one after the other, in batches as
+//! many as their primitives.
+//!
+//! Overlaps are found in a grid of [`CELL`]-pixel cells kept for the frame: each cell holds the
+//! boxes around what each batch painted in it, a box growing to take what touches it. Finding
+//! the batch to join costs the cells a primitive covers and the boxes they hold; past [`MARKS`]
+//! boxes in a cell, those of a batch merge, and a box shared by primitives apart may see an
+//! overlap where there is none, which costs a batch, never the order. Clips never split a
+//! batch: each instance carries its own.
 
 use koebi_core::{Rect, Vec2};
 
@@ -27,7 +39,7 @@ pub(crate) struct Batch {
     /// The layer it draws on.
     layer: u8,
     /// How many primitives it holds.
-    count: u32,
+    pub(crate) count: u32,
 }
 
 /// The side of a cell of the grid, in logical pixels: about a line of text, so that the boxes a
@@ -37,6 +49,14 @@ const CELL: f32 = 32.0;
 const COLUMNS: usize = 256;
 /// Rows the grid may grow to, as primitives reach them; what lies past falls in the last row.
 const MAX_ROWS: usize = 256;
+/// The boxes a cell keeps apart before those of a batch merge: enough for the boxes of a graph
+/// seen from far out that lie in one cell.
+const MARKS: usize = 24;
+
+/// `true` when `a` and `b` overlap or share an edge.
+fn touches(a: Rect, b: Rect) -> bool {
+    a.min.x <= b.max.x && b.min.x <= a.max.x && a.min.y <= b.max.y && b.min.y <= a.max.y
+}
 
 /// What a batch painted in a cell.
 #[derive(Clone, Copy, Debug)]
@@ -49,7 +69,7 @@ struct Mark {
 
 /// The grid of what each batch painted where, for the frame.
 #[derive(Clone, Debug, Default)]
-struct Grid {
+pub(crate) struct Grid {
     /// The marks of each cell, row after row: their storage stays from frame to frame.
     cells: Vec<Vec<Mark>>,
     /// The cells marked this frame: only they need clearing.
@@ -57,7 +77,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         for &cell in &self.marked {
             self.cells[cell as usize].clear();
         }
@@ -131,9 +151,19 @@ impl Grid {
                     #[allow(clippy::cast_possible_truncation, reason = "below 65536")]
                     self.marked.push(index as u32);
                 }
-                match cell.last_mut() {
-                    Some(last) if last.batch == batch => last.area = last.area.union(&area),
-                    _ => cell.push(Mark { batch, layer, area }),
+                // A box of the batch it touches grows; past the cell's room, its latest one.
+                let touched = cell
+                    .iter_mut()
+                    .rev()
+                    .find(|mark| mark.batch == batch && touches(mark.area, area));
+                if let Some(mark) = touched {
+                    mark.area = mark.area.union(&area);
+                } else if cell.len() < MARKS {
+                    cell.push(Mark { batch, layer, area });
+                } else if let Some(mark) = cell.iter_mut().rev().find(|mark| mark.batch == batch) {
+                    mark.area = mark.area.union(&area);
+                } else {
+                    cell.push(Mark { batch, layer, area });
                 }
             }
         }
@@ -148,9 +178,11 @@ pub(crate) struct Batches {
     all: Vec<Batch>,
     /// The batches of each layer, by layer number.
     layers: Vec<Vec<u32>>,
-    /// The latest batch of each type, by layer number.
-    latest: Vec<[Option<u32>; PrimitiveKind::COUNT]>,
+    /// The batches of each type, by layer number, in the order they were made.
+    of_kind: Vec<[Vec<u32>; PrimitiveKind::COUNT]>,
     grid: Grid,
+    /// What every primitive filed covers together, if any.
+    covered: Option<Rect>,
 }
 
 impl Batches {
@@ -159,47 +191,99 @@ impl Batches {
         for layer in &mut self.layers {
             layer.clear();
         }
-        self.latest.fill([None; PrimitiveKind::COUNT]);
+        for kinds in &mut self.of_kind {
+            kinds.iter_mut().for_each(Vec::clear);
+        }
         self.grid.clear();
+        self.covered = None;
     }
 
     /// Files a primitive of `kind` on `layer`, painting inside `bounds` (logical pixels, its
-    /// clip applied): in the latest batch of its type on the layer when no batch drawn after
-    /// that one painted where it paints, else in a new batch. Returns its batch.
+    /// clip applied): in the earliest batch of its type on the layer drawn after every batch
+    /// that painted where it paints, or the one that did if of its type, else in a new batch.
+    /// Returns its batch.
     ///
     /// Primitives join only a batch of their `key`: what they share besides their type, which
     /// a draw binds (an image's texture, 0 for the types without one). A primitive of another
     /// key starts a batch.
     pub(crate) fn join(&mut self, kind: PrimitiveKind, key: u32, layer: u8, bounds: Rect) -> u32 {
+        let under = self.under(bounds, layer);
+        let id = self.place(kind, key, layer, under, 1);
+        self.mark(bounds, id, layer);
+        id
+    }
+
+    /// The latest batch of `layer` that painted something `bounds` overlaps.
+    pub(crate) fn under(&self, bounds: Rect, layer: u8) -> Option<u32> {
+        self.grid.latest_under(bounds, layer)
+    }
+
+    /// Files `count` primitives of `kind` and `key` on `layer`, drawn after batch `after`: in
+    /// the earliest batch of their type and key from `after` on, `after` itself if it is one,
+    /// else in a new batch. Returns their batch; what they painted is marked apart
+    /// ([`Batches::mark`]).
+    pub(crate) fn place(
+        &mut self,
+        kind: PrimitiveKind,
+        key: u32,
+        layer: u8,
+        after: Option<u32>,
+        count: u32,
+    ) -> u32 {
         let index = usize::from(layer);
         if self.layers.len() <= index {
             // A new layer number: grows once, then reused frame after frame.
             self.layers.resize_with(index + 1, Vec::new);
-            self.latest.resize(index + 1, [None; PrimitiveKind::COUNT]);
+            self.of_kind.resize_with(index + 1, Default::default);
         }
-        let under = self.grid.latest_under(bounds, layer);
         // In a layer, batches are numbered in the order they draw.
-        let joined = self.latest[index][kind as usize].filter(|&latest| {
-            under.is_none_or(|under| latest >= under) && self.all[latest as usize].key == key
+        let of_kind = &self.of_kind[index][kind as usize];
+        let from = after.map_or(0, |after| of_kind.partition_point(|&id| id < after));
+        let joined = of_kind[from..]
+            .iter()
+            .copied()
+            .find(|&id| self.all[id as usize].key == key);
+        if let Some(id) = joined {
+            self.all[id as usize].count += count;
+            return id;
+        }
+        // More than 4 billion batches cannot be drawn anyway: saturate.
+        let id = u32::try_from(self.all.len()).unwrap_or(u32::MAX);
+        self.all.push(Batch {
+            kind,
+            key,
+            layer,
+            count,
         });
-        let id = if let Some(id) = joined {
-            self.all[id as usize].count += 1;
-            id
-        } else {
-            // More than 4 billion batches cannot be drawn anyway: saturate.
-            let id = u32::try_from(self.all.len()).unwrap_or(u32::MAX);
-            self.all.push(Batch {
-                kind,
-                key,
-                layer,
-                count: 1,
-            });
-            self.layers[index].push(id);
-            self.latest[index][kind as usize] = Some(id);
-            id
-        };
-        self.grid.mark(bounds, id, layer);
+        self.layers[index].push(id);
+        self.of_kind[index][kind as usize].push(id);
         id
+    }
+
+    /// Records that `batch`, of `layer`, painted inside `bounds`.
+    pub(crate) fn mark(&mut self, bounds: Rect, batch: u32, layer: u8) {
+        self.grid.mark(bounds, batch, layer);
+        self.covered = Some(
+            self.covered
+                .map_or(bounds, |covered| covered.union(&bounds)),
+        );
+    }
+
+    /// What every primitive filed covers together, if any were.
+    pub(crate) fn covered(&self) -> Option<Rect> {
+        self.covered
+    }
+
+    /// Exchanges the grid of what each batch painted where with `grid`: a picture keeps its
+    /// batches, not the grid it was recorded with, which its recorder lends each recording.
+    pub(crate) fn swap_grid(&mut self, grid: &mut Grid) {
+        core::mem::swap(&mut self.grid, grid);
+    }
+
+    /// How many cells the grid holds room for, for the tests of what pictures keep.
+    #[cfg(test)]
+    pub(crate) fn grid_cells(&self) -> usize {
+        self.grid.cells.capacity()
     }
 
     pub(crate) fn len(&self) -> usize {
@@ -329,17 +413,57 @@ mod tests {
         batches.join(PrimitiveKind::Glyph, 0, 0, label);
         // A highlight over the label: after it.
         batches.join(PrimitiveKind::Rect, 0, 0, rect(20.0, 8.0, 10.0, 16.0));
-        // Text over the highlight, then text beside everything: the latest glyphs take both.
+        // Text over the highlight, after it; text beside everything, with the first label.
         batches.join(PrimitiveKind::Glyph, 0, 0, rect(20.0, 10.0, 8.0, 12.0));
         batches.join(PrimitiveKind::Glyph, 0, 0, rect(500.0, 10.0, 8.0, 12.0));
         assert_eq!(
             kinds(&batches),
             [
                 (PrimitiveKind::Rect, 1),
-                (PrimitiveKind::Glyph, 1),
-                (PrimitiveKind::Rect, 1),
                 (PrimitiveKind::Glyph, 2),
+                (PrimitiveKind::Rect, 1),
+                (PrimitiveKind::Glyph, 1),
             ]
+        );
+    }
+
+    #[test]
+    fn boxes_drawn_alike_take_the_batches_of_the_first() {
+        let mut batches = Batches::default();
+        // Boxes a pixel apart, each a background, a label, a highlight over it and text over
+        // the highlight: four batches whatever their number.
+        for at in 0..100_u8 {
+            let y = f32::from(at) * 11.0;
+            batches.join(PrimitiveKind::Rect, 0, 0, rect(0.0, y, 40.0, 10.0));
+            batches.join(PrimitiveKind::Glyph, 0, 0, rect(2.0, y + 2.0, 20.0, 6.0));
+            batches.join(PrimitiveKind::Rect, 0, 0, rect(4.0, y + 1.0, 4.0, 8.0));
+            batches.join(PrimitiveKind::Glyph, 0, 0, rect(5.0, y + 2.0, 2.0, 6.0));
+        }
+        assert_eq!(
+            kinds(&batches),
+            [
+                (PrimitiveKind::Rect, 100),
+                (PrimitiveKind::Glyph, 100),
+                (PrimitiveKind::Rect, 100),
+                (PrimitiveKind::Glyph, 100),
+            ]
+        );
+        // A cell keeps the boxes of each batch apart: four boxes reach into one, a batch's
+        // primitives in each touching.
+        let most = batches.grid.cells.iter().map(Vec::len).max();
+        assert_eq!(most, Some(16));
+    }
+
+    #[test]
+    fn shapes_sharing_an_edge_only_draw_together() {
+        let mut batches = Batches::default();
+        batches.join(PrimitiveKind::Rect, 0, 0, rect(0.0, 0.0, 10.0, 10.0));
+        batches.join(PrimitiveKind::Glyph, 0, 0, rect(2.0, 2.0, 6.0, 6.0));
+        // Their edges meet: the fringes of both blend into one column of pixels, either way.
+        batches.join(PrimitiveKind::Rect, 0, 0, rect(10.0, 0.0, 10.0, 10.0));
+        assert_eq!(
+            kinds(&batches),
+            [(PrimitiveKind::Rect, 2), (PrimitiveKind::Glyph, 1)]
         );
     }
 
@@ -405,15 +529,16 @@ mod tests {
         ];
         let mut order = DrawOrder::default();
         order.compute(&batches);
-        // The rectangles' own owners: 0, 2 (over the glyph), 2 (beside it, latest of its type).
+        // The rectangles' own owners: 0, 2 (over the glyph), 0 (beside both, the earliest).
         let rect_owners = [owners[0], owners[2], owners[3]];
+        assert_eq!(rect_owners, [0, 2, 0]);
         let mut gathered = Vec::new();
         order.gather(&['a', 'b', 'c'], &rect_owners, &mut gathered);
-        assert_eq!(gathered, ['a', 'b', 'c']);
+        assert_eq!(gathered, ['a', 'c', 'b']);
         let windows: Vec<_> = batches
             .in_order()
             .map(|(id, batch)| order.window(id, *batch, 16))
             .collect();
-        assert_eq!(windows, [(0, 1), (0, 1), (16, 2)]);
+        assert_eq!(windows, [(0, 2), (0, 1), (32, 1)]);
     }
 }

@@ -21,6 +21,10 @@
 //!   space (a uniform scale and a translation, nested ones composed) and maps it to logical
 //!   pixels as it is pushed; edges then snap after the space, and hairlines thinner than a
 //!   pixel keep one and fade (ADR 0030).
+//! - **Pictures**: what a scene was given between [`Scene::begin_picture`] and
+//!   [`Scene::end_picture`] is kept in a [`Picture`], given again in later frames moved and
+//!   scaled ([`Scene::push_picture`]) at the cost of a copy, its batches joining the scene's
+//!   as a whole (ADR 0041).
 //! - **Icons**: vector icons compiled by `koebi-svg` are drawn from their curves in the fragment
 //!   shader, sharp at every size and recolored zone by zone per instance; the set lives in a
 //!   data texture uploaded once (`docs/adr/0020-vector-icons.md`).
@@ -51,6 +55,6 @@ pub use icon::{ICON_ZONES, IconColors, IconPrimitive};
 pub use image::{ImageContent, ImageId, ImagePrimitive};
 pub use renderer::{Renderer2D, Viewport};
 pub use scene::{
-    Corners, Edges, GlyphPrimitive, LinePrimitive, RectPrimitive, Scene, Sides, TIE_TOLERANCE,
-    pixel_edge,
+    Corners, Edges, GlyphPrimitive, LEAST_TEXT_SIZE, LinePrimitive, Picture, RectPrimitive, Scene,
+    Sides, TIE_TOLERANCE, pixel_edge,
 };

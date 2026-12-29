@@ -9,7 +9,7 @@
 //! [`koebi_core::Oklch`]). Angles follow one convention: hue 0 (red) at the top, growing
 //! clockwise.
 
-use koebi_core::{Color, Rect, Vec2};
+use koebi_core::{Color, Rect, Space, Vec2};
 use koebi_gpu::Pod;
 
 use crate::scene::{Corners, Edges};
@@ -241,6 +241,12 @@ pub(crate) struct FillInstance {
 unsafe impl Pod for FillInstance {}
 const _: () = assert!(size_of::<FillInstance>() == 128);
 
+/// The codes of the kinds of fill that hold lengths besides their box (`shaders/fill.frag`):
+/// what [`FillInstance::moved`] maps.
+const CHECKER: f32 = 1.0;
+const ARROW: f32 = 7.0;
+const DOTS: f32 = 8.0;
+
 impl FillInstance {
     pub(crate) const STRIDE: u32 = 128;
 
@@ -261,7 +267,7 @@ impl FillInstance {
             ),
             Fill::Checker { size, light, dark } => (
                 [straight(light), straight(dark), none, none],
-                [1.0, size.max(1.0), 0.0, 0.0],
+                [CHECKER, size.max(1.0), 0.0, 0.0],
                 0.0,
             ),
             Fill::Hues {
@@ -298,7 +304,7 @@ impl FillInstance {
                 outline_width,
             } => (
                 [straight(color), straight(outline), none, none],
-                [7.0, pointing.code(), outline_width.max(0.0), 0.0],
+                [ARROW, pointing.code(), outline_width.max(0.0), 0.0],
                 0.0,
             ),
             Fill::Dots {
@@ -311,7 +317,7 @@ impl FillInstance {
             } => (
                 [straight(color), none, [origin.x, origin.y, 0.0, 0.0], none],
                 [
-                    8.0,
+                    DOTS,
                     spacing.max(0.0),
                     size.max(0.0),
                     subdivisions.max(2) as f32,
@@ -339,5 +345,35 @@ impl FillInstance {
                 0.0,
             ],
         }
+    }
+
+    /// The instance where it lies through `space`, as a picture gives it again (ADR 0041): its
+    /// box and corners mapped, and the lengths its kind holds besides.
+    pub(crate) fn moved(&self, space: Space) -> Self {
+        let [x, y, width, height] = self.rect;
+        let origin = space.map_point(Vec2::new(x, y));
+        let length = |length: f32| space.map_length(length);
+        let mut moved = Self {
+            rect: [origin.x, origin.y, length(width), length(height)],
+            radii: self.radii.map(length),
+            ..*self
+        };
+        let is = |code: f32| (self.params[0] - code).abs() < 0.5;
+        if is(CHECKER) {
+            // Its squares, a pixel at least as built.
+            moved.params[1] = length(self.params[1]).max(1.0);
+        } else if is(ARROW) {
+            // Its outline.
+            moved.params[2] = length(self.params[2]);
+        } else if is(DOTS) {
+            // Their origin, spacing and size.
+            let [x, y, ..] = self.colors[2];
+            let origin = space.map_point(Vec2::new(x, y));
+            moved.colors[2][0] = origin.x;
+            moved.colors[2][1] = origin.y;
+            moved.params[1] = length(self.params[1]);
+            moved.params[2] = length(self.params[2]);
+        }
+        moved
     }
 }

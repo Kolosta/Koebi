@@ -9,6 +9,10 @@ use crate::fill::{Fill, FillInstance, FillPrimitive};
 use crate::icon::{IconInstance, IconPrimitive};
 use crate::image::{ImageInstance, ImagePrimitive};
 
+mod picture;
+
+pub use picture::Picture;
+
 /// Per-corner values of a rectangle: top-left, top-right, bottom-right, bottom-left.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Corners {
@@ -99,6 +103,27 @@ impl Sides {
 /// without this margin, two edges meant to be 3 pixels apart could come out 2 or 4. The
 /// rectangle shader uses the same value.
 pub const TIE_TOLERANCE: f32 = 1.0 / 256.0;
+
+/// The least size of text a scene draws, in physical pixels ([`Scene::set_scale_factor`]): the
+/// em of its glyphs once mapped out of the spaces in force. A smaller glyph draws as nothing,
+/// its ink covering a few hundredths of a pixel at most, so the scene skips it, a line of text
+/// whole before looking at its glyphs: a graph seen from far out holds thousands of them
+/// (ADR 0041).
+pub const LEAST_TEXT_SIZE: f32 = 0.25;
+
+/// A side of a rectangle thinner than this, in physical pixels, keeps one pixel from its
+/// snapped near edge (`shaders/rect.vert`): it may draw up to a pixel past its far edge.
+const THIN: f32 = 2.0;
+
+/// Physical pixels per logical pixel of the target: 1 until told ([`Scene::set_scale_factor`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ScaleFactor(f32);
+
+impl Default for ScaleFactor {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
 
 /// The physical pixel edge nearest `physical` (a position in physical pixels), ties and
 /// positions within [`TIE_TOLERANCE`] below them going up: where the renderer puts a snapped
@@ -412,6 +437,9 @@ pub(crate) struct Clip {
 /// - **Batches**: primitives of a type draw together in one instanced draw unless something
 ///   drawn between them overlaps them (ADR 0025): pushing in painter's order is all a
 ///   caller does.
+/// - **Pictures**: what is pushed between [`Scene::begin_picture`] and [`Scene::end_picture`]
+///   is kept in a [`Picture`], which [`Scene::push_picture`] gives again in later frames,
+///   moved and scaled, without drawing it anew (ADR 0041).
 ///
 /// Reuse one scene across frames with [`Scene::clear`]: storage is kept, so steady-state
 /// frames do not allocate.
@@ -445,12 +473,31 @@ pub struct Scene {
     /// pushed in.
     space: Space,
     spaces: Vec<Space>,
+    /// What pictures need from frame to frame ([`Scene::begin_picture`]).
+    recorder: picture::Recorder,
+    /// Physical pixels per logical pixel of the target, kept from frame to frame.
+    scale_factor: ScaleFactor,
 }
 
 impl Scene {
     /// An empty scene cleared to transparent black.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Tells the scene the physical pixels per logical pixel of the target it is drawn to (1 until
+    /// told): the least size of text it draws ([`LEAST_TEXT_SIZE`]) and how far a thin shape
+    /// reaches once snapped to pixels follow. Kept across [`Scene::clear`]; a scale that is not
+    /// positive and finite is ignored.
+    pub fn set_scale_factor(&mut self, scale_factor: f32) {
+        if scale_factor > 0.0 && scale_factor.is_finite() {
+            self.scale_factor = ScaleFactor(scale_factor);
+        }
+    }
+
+    /// The physical pixels per logical pixel of the target ([`Scene::set_scale_factor`]).
+    pub fn scale_factor(&self) -> f32 {
+        self.scale_factor.0
     }
 
     /// Removes every primitive, keeping allocated storage.
@@ -475,6 +522,7 @@ impl Scene {
         self.layer_stack.clear();
         self.space = Space::IDENTITY;
         self.spaces.clear();
+        self.recorder.clear();
     }
 
     /// Takes the primitives pushed from now on in the local units of `space`, opened in the
@@ -509,10 +557,13 @@ impl Scene {
     }
 
     /// Pushes the primitives that follow to `layer`, without the clips in force, until the
-    /// matching [`Scene::pop_layer`]. Layers draw in increasing order: 0 is the base.
+    /// matching [`Scene::pop_layer`]. Layers draw in increasing order: 0 is the base. While a
+    /// picture records ([`Scene::begin_picture`]), they stay on its layer: a picture holds one.
     pub fn push_layer(&mut self, layer: u8) {
         self.layer_stack.push((self.layer, self.clip_base));
-        self.layer = layer;
+        if !self.is_recording() {
+            self.layer = layer;
+        }
         self.clip_base = self.clips.len();
     }
 
@@ -631,8 +682,8 @@ impl Scene {
             return;
         }
         self.rects.push(RectInstance::from_primitive(primitive));
-        // A pixel around for the coverage of the edges.
-        self.join_batch(PrimitiveKind::Rect, primitive.rect.inset(-1.0));
+        let drawn = self.drawn_rect(primitive.rect);
+        self.join_batch(PrimitiveKind::Rect, drawn);
     }
 
     /// Appends a fill ([`FillPrimitive`]). Empty fills are culled.
@@ -682,7 +733,7 @@ impl Scene {
             return;
         }
         self.fills.push(FillInstance::from_primitive(primitive));
-        self.join_batch(PrimitiveKind::Fill, primitive.rect.inset(-1.0));
+        self.join_batch(PrimitiveKind::Fill, primitive.rect);
     }
 
     /// Appends an icon ([`IconPrimitive`]). Icons without size or opacity, or with a
@@ -702,8 +753,8 @@ impl Scene {
             return;
         }
         self.icons.push(IconInstance::from_primitive(primitive));
-        // A turned icon reaches past its square: the circle around it.
-        let reach = rect.width().max(rect.height()) * 0.5 + 1.0;
+        // A turned icon reaches past its square: the circle through its corners.
+        let reach = rect.size().length() * 0.5;
         self.join_batch(
             PrimitiveKind::Icon,
             Rect::from_center_size(rect.center(), Vec2::splat(2.0 * reach)),
@@ -729,12 +780,7 @@ impl Scene {
             return;
         }
         self.images.push(ImageInstance::from_primitive(primitive));
-        // A pixel around for the coverage of the edges.
-        self.join_keyed_batch(
-            PrimitiveKind::Image,
-            primitive.image.key(),
-            rect.inset(-1.0),
-        );
+        self.join_keyed_batch(PrimitiveKind::Image, primitive.image.key(), rect);
     }
 
     /// Appends a segment, or two joined. Strokes without width or color are culled, and so are
@@ -756,7 +802,8 @@ impl Scene {
         if !finite || width <= 0.0 || primitive.color.a <= 0.0 {
             return;
         }
-        let reach = Vec2::splat(width * 0.5);
+        // A line thinner than a pixel is drawn one pixel wide, faded (`shaders/line.vert`).
+        let reach = Vec2::splat((width * 0.5).max(0.5 / self.scale_factor.0));
         let (low, high) = primitive
             .points()
             .fold((primitive.from, primitive.from), |(low, high), point| {
@@ -767,12 +814,13 @@ impl Scene {
             return;
         }
         self.lines.push(LineInstance::from_primitive(primitive));
-        self.join_batch(PrimitiveKind::Line, bounds.inset(-1.0));
+        self.join_batch(PrimitiveKind::Line, bounds);
     }
 
-    /// Appends a glyph. Glyphs without size or color, or with a non-finite position, are
-    /// culled. Its outline unknown here, it is taken to cover two ems around its pen, whatever
-    /// its turn: text pushed with [`Scene::push_text`] and the like gives each glyph its own box.
+    /// Appends a glyph. Glyphs without color, smaller than [`LEAST_TEXT_SIZE`] once drawn, or
+    /// with a non-finite position, are culled. Its outline unknown here, it is taken to cover two
+    /// ems around its pen, whatever its turn: text pushed with [`Scene::push_text`] and the like
+    /// gives each glyph its own box.
     pub fn push_glyph(&mut self, glyph: &GlyphPrimitive) {
         let bounds = Rect::from_center_size(glyph.origin, Vec2::splat(4.0 * glyph.size));
         self.push_glyph_covering(glyph, bounds);
@@ -789,21 +837,33 @@ impl Scene {
         let finite = [glyph.origin.x, glyph.origin.y, glyph.size, glyph.rotation]
             .iter()
             .all(|v| v.is_finite());
-        if !finite || glyph.size <= 0.0 || glyph.color.a <= 0.0 {
+        // A picture keeps text however small: it may be given again larger.
+        let least = if self.is_recording() {
+            f32::MIN_POSITIVE
+        } else {
+            LEAST_TEXT_SIZE / self.scale_factor.0
+        };
+        if !finite || glyph.size < least || glyph.color.a <= 0.0 {
             return;
         }
         // A pixel around for the coverage of the edges.
-        let bounds = bounds.inset(-1.0);
-        if !self.visible(bounds) {
+        if !self.visible(bounds.inset(-1.0)) {
             return;
         }
         self.glyphs.push(*glyph);
-        self.join_batch(PrimitiveKind::Glyph, bounds);
+        // An upright glyph's baseline goes to a whole physical pixel: its ink up to half a
+        // pixel up or down.
+        let half = Vec2::new(0.0, 0.5 / self.scale_factor.0);
+        let drawn = Rect::from_min_max(bounds.min - half, bounds.max + half);
+        self.join_batch(PrimitiveKind::Glyph, drawn);
     }
 
     /// Appends the glyphs of `line`, its baseline starting at `origin` (in the space in force), at
-    /// the size it was laid out at.
+    /// the size it was laid out at: none when they would be smaller than [`LEAST_TEXT_SIZE`].
     pub fn push_text(&mut self, line: &TextLine, origin: Vec2, color: Color) {
+        if self.is_too_small(line.size()) {
+            return;
+        }
         for placed in line.glyphs() {
             // Without an outline, a glyph draws nothing.
             let Some(ink) = placed.ink else { continue };
@@ -821,7 +881,8 @@ impl Scene {
     }
 
     /// Appends the glyphs of `line` turned clockwise by `rotation` radians about `origin`, the
-    /// start of its baseline (in the space in force).
+    /// start of its baseline (in the space in force): none when they would be smaller than
+    /// [`LEAST_TEXT_SIZE`].
     pub fn push_text_rotated(
         &mut self,
         line: &TextLine,
@@ -829,6 +890,9 @@ impl Scene {
         color: Color,
         rotation: f32,
     ) {
+        if self.is_too_small(line.size()) {
+            return;
+        }
         let (sin, cos) = rotation.sin_cos();
         for placed in line.glyphs() {
             let Some(ink) = placed.ink else { continue };
@@ -846,8 +910,12 @@ impl Scene {
     }
 
     /// Appends the glyphs of a laid-out block whose top-left corner is `origin` (in the space
-    /// in force), turned clockwise by `rotation` radians about it.
+    /// in force), turned clockwise by `rotation` radians about it: none when they would be
+    /// smaller than [`LEAST_TEXT_SIZE`].
     pub fn push_block(&mut self, block: &TextBlock, origin: Vec2, color: Color, rotation: f32) {
+        if self.is_too_small(block.size()) {
+            return;
+        }
         let (sin, cos) = rotation.sin_cos();
         for line in block.lines() {
             for placed in &block.glyphs()[line.glyphs.clone()] {
@@ -867,8 +935,29 @@ impl Scene {
         }
     }
 
-    /// Files the primitive just pushed, of `kind`, painting inside `bounds`, in a batch
-    /// ([`Batches::join`]), with the clip in force.
+    /// Whether glyphs `size` large in the space in force would be smaller than
+    /// [`LEAST_TEXT_SIZE`] once drawn.
+    fn is_too_small(&self, size: f32) -> bool {
+        !self.is_recording() && self.space.map_length(size) * self.scale_factor.0 < LEAST_TEXT_SIZE
+    }
+
+    /// What `rect`, in logical pixels, covers once drawn: a side thinner than [`THIN`] pixels
+    /// may reach a pixel past its far edge.
+    fn drawn_rect(&self, rect: Rect) -> Rect {
+        let pixel = 1.0 / self.scale_factor.0;
+        let reach = |size: f32| {
+            if size * self.scale_factor.0 < THIN {
+                pixel
+            } else {
+                0.0
+            }
+        };
+        let far = Vec2::new(reach(rect.width()), reach(rect.height()));
+        Rect::from_min_max(rect.min, rect.max + far)
+    }
+
+    /// Files the primitive just pushed, of `kind`, its geometry inside `bounds` (the fringe of
+    /// its anti-aliased edges left out), in a batch ([`Batches::join`]), with the clip in force.
     fn join_batch(&mut self, kind: PrimitiveKind, bounds: Rect) {
         self.join_keyed_batch(kind, 0, bounds);
     }
@@ -928,8 +1017,14 @@ impl Scene {
         self.glyphs.len()
     }
 
-    /// Number of draw calls the scene needs: one per run of consecutive primitives of the
-    /// same type and clip on one layer.
+    /// The glyphs, in logical pixels, in the order pushed: what the tests of a component check
+    /// it drew.
+    pub fn glyphs(&self) -> &[GlyphPrimitive] {
+        &self.glyphs
+    }
+
+    /// Number of draw calls the scene needs: one per batch, primitives of one type (and image)
+    /// on one layer drawn together, what overlaps keeping its painter's order.
     pub fn draw_count(&self) -> usize {
         self.batches.len()
     }
@@ -957,10 +1052,6 @@ impl Scene {
 
     pub(crate) fn image_instances(&self) -> &[ImageInstance] {
         &self.images
-    }
-
-    pub(crate) fn glyphs(&self) -> &[GlyphPrimitive] {
-        &self.glyphs
     }
 
     /// The batch of each instance of `kind`, in push order.
@@ -1674,12 +1765,15 @@ mod tests {
         scene.push_image(&ImagePrimitive::new(image(1), at(20.0)));
         scene.push_image(&ImagePrimitive::new(image(2), at(40.0)));
         scene.push_image(&ImagePrimitive::new(image(1), at(60.0)));
-        assert_eq!(scene.image_count(), 4);
+        // Over the second texture's image: after it.
+        scene.push_image(&ImagePrimitive::new(image(1), at(45.0)));
+        assert_eq!(scene.image_count(), 5);
         let batches: Vec<_> = scene
             .batches()
             .map(|(_, batch)| (batch.kind, batch.key))
             .collect();
-        // The fourth one cannot join the first batch: the second texture's batch came between.
+        // The fourth one joins the first batch, the second texture's lying elsewhere; the fifth
+        // cannot.
         assert_eq!(
             batches,
             [
@@ -1740,5 +1834,36 @@ mod tests {
         scene.pop_clip();
         scene.pop_layer();
         assert_eq!(scene.clip(), Some(area));
+    }
+
+    #[test]
+    fn a_side_thinner_than_two_pixels_is_filed_as_far_as_it_draws() {
+        // At 1.5 physical pixels per logical one, a rectangle 1 tall draws a whole pixel down
+        // from its snapped top: past its bottom edge, over the fill just under it.
+        let bar = |y: f32, height: f32| {
+            RectPrimitive::new(
+                Rect::from_origin_size(Vec2::new(0.0, y), Vec2::new(10.0, height)),
+                Color::WHITE,
+            )
+        };
+        let under = FillPrimitive::new(
+            Rect::from_origin_size(Vec2::new(0.0, 12.0), Vec2::new(10.0, 10.0)),
+            Fill::Triangle { hue: 0.0 },
+        );
+        let kinds = |height: f32| {
+            let mut scene = Scene::new();
+            scene.set_scale_factor(1.5);
+            scene.push_rect(&bar(100.0, 4.0));
+            scene.push_fill(&under);
+            scene.push_rect(&bar(12.0 - height, height));
+            scene
+                .batches()
+                .map(|(_, batch)| batch.kind)
+                .collect::<Vec<_>>()
+        };
+        let (rects, fills) = (PrimitiveKind::Rect, PrimitiveKind::Fill);
+        assert_eq!(kinds(1.0), [rects, fills, rects]);
+        // Six pixels tall, it stops at its edge: it draws with the first rectangle.
+        assert_eq!(kinds(4.0), [rects, fills]);
     }
 }
