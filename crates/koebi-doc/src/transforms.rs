@@ -469,7 +469,7 @@ pub fn close(a: Affine, b: Affine, tolerance: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kinds::{ALL, transform};
+    use crate::kinds::{ALL, object_info, transform};
     use crate::value::SocketType;
 
     /// Every declared output a placement input can take (a number, a vector, a transform, or
@@ -487,6 +487,10 @@ mod tests {
                 crate::kinds::swatch::KIND.id,
                 crate::kinds::swatch::COLOR.index(),
             ),
+            (object_info::KIND.id, object_info::TRANSFORM.index()),
+            (object_info::KIND.id, object_info::LOCATION.index()),
+            (object_info::KIND.id, object_info::ROTATION.index()),
+            (object_info::KIND.id, object_info::SCALE.index()),
         ];
         for kind in ALL {
             for output in kind.outputs {

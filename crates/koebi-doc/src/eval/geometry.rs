@@ -61,6 +61,11 @@ impl Evaluator {
             )));
         }
         if id == path_data::KIND.id {
+            // The object it refers to gives its path, in its own space (ADR 0042).
+            if let Out::Object(referred) = self.input(context, node, path_data::OBJECT.index()) {
+                let local = referred.geometry(crate::value::ObjectSpace::Local);
+                return Some(Out::Geometry(Arc::clone(local)));
+            }
             return Some(Out::Geometry(Arc::new(match &current.settings {
                 Settings::Path(path) => path.contours(),
                 _ => Contours::default(),

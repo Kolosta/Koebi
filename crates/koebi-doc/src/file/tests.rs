@@ -8,7 +8,7 @@ use koebi_geom::{Point, Rect, Vector};
 use super::*;
 use crate::graph::{Graph, GroupSocket, Interface, KindRef};
 use crate::instanced::{InstancedElement, InstancedSettings, InstancedShape, StampMode};
-use crate::kinds::{fill, merge, path_object, stroke};
+use crate::kinds::{fill, merge, object_info, path_object, stroke};
 use crate::marks::{MarkObject, MarkShape, StrokeMark, StrokeRepeat, StrokeSettings};
 use crate::ops::{self, Shape};
 use crate::value::{BlendMode, Quantity, SocketType, Value};
@@ -57,6 +57,14 @@ pub(super) fn rich() -> Document {
     );
     let stroked = ops::add_stroke(&mut doc, square).expect("a stroke");
     set(&mut doc, stroked, stroke::WIDTH.index(), Value::Float(2.5));
+    // An Object Info referring to the circle (ADR 0042).
+    let info = doc.add_node(object_info::KIND).expect("an Object Info");
+    set(
+        &mut doc,
+        info,
+        object_info::OBJECT.index(),
+        Value::Object(Some(circle)),
+    );
     // The stroke's color is the fill's, passed through (#384).
     let passed = fill::KIND
         .pass_through_of(fill::COLOR.index())
@@ -364,6 +372,131 @@ fn fields_of_newer_versions_are_skipped_and_reported() {
     assert!(issues.iter().all(|issue| matches!(
         issue,
         Issue::SkippedField { field, .. } if field == "sparkle"
+    )));
+}
+
+/// `bytes` with the Object Info's `Object` input given to `node` kinds' records as `value`.
+fn with_reference(bytes: &[u8], kind: &'static str, value: u64) -> Vec<u8> {
+    with_graph(bytes, |record| {
+        each_of(record, "nodes", &|_, node| {
+            if node.text("kind").unwrap() != Some(kind) {
+                return copy(node, &keep);
+            }
+            let mut writer = copy(node, &|writer, field| {
+                if field.name != "inputs" {
+                    keep(writer, field);
+                }
+            });
+            let mut changed = match node.record("inputs").unwrap() {
+                Some(inputs) => copy(&inputs, &|writer, field| {
+                    if field.name != "Object" {
+                        keep(writer, field);
+                    }
+                }),
+                None => RecordWriter::new(),
+            };
+            changed.uint("Object", value);
+            writer.record("inputs", changed);
+            writer
+        })
+    })
+}
+
+#[test]
+fn references_read_back_and_one_to_what_is_no_object_refers_to_nothing() {
+    let rich = rich();
+    let info = (rich.graph().nodes())
+        .find(|node| node.kind().id() == object_info::KIND.id)
+        .map(crate::Node::id)
+        .expect("an Object Info");
+    let input = SocketRef::new(info, object_info::OBJECT.index());
+    let referred = rich.graph().reference(input).expect("a reference");
+    let bytes = write(&file_of(rich));
+    let (file, issues) = read(&bytes).expect("a document");
+    assert_eq!(issues, []);
+    assert_eq!(file.document.graph().reference(input), Some(referred));
+    // To a node that is gone, or that is no object: emptied, and reported.
+    for missing in [999_999, info.0] {
+        let damaged = with_reference(&bytes, object_info::KIND.id, missing);
+        let (file, issues) = read(&damaged).expect("a document");
+        assert_eq!(
+            issues,
+            [Issue::DroppedReference {
+                node: info.0,
+                object: missing,
+            }]
+        );
+        let node = file.document.graph().node(info).expect("the node");
+        assert_eq!(node.input(input.index), Some(&Value::Object(None)));
+    }
+}
+
+#[test]
+fn a_use_holding_a_reference_reads_back_and_one_inside_a_group_refers_to_nothing() {
+    let (mut doc, page) = ops::new_document().expect("a document");
+    let square = Shape::Rectangle(Vector::new(4.0, 4.0));
+    let object = ops::add_shape(&mut doc, page.stack, square).expect("a square");
+    let socket = |name: &str, ty| GroupSocket {
+        name: name.into(),
+        ty,
+        quantity: Quantity::Scalar,
+    };
+    let interface = Interface {
+        inputs: vec![socket("Object", SocketType::Object)],
+        outputs: vec![socket("Transform", SocketType::Transform)],
+    };
+    let group = doc.add_group("Where", interface).expect("a group");
+    let user = doc.use_group(group).expect("a use");
+    ops::refer(&mut doc, &[], user, 0, Some(object)).expect("referred");
+    // Inside, an object and a node referring to it, as a file may hold them: put back, the
+    // object is not checked.
+    let object_inside = (doc.graph_mut()).new_node(KindRef::Static(path_object::KIND), "Inside");
+    let inner = object_inside.id();
+    let restored = Edit::RestoreNode {
+        node: Box::new(object_inside),
+        links: Vec::new(),
+        references: Vec::new(),
+    };
+    doc.apply(Edit::within(&[group], restored))
+        .expect("an object inside");
+    let info = doc
+        .add_node_in(&[group], KindRef::Static(object_info::KIND))
+        .expect("an Object Info inside");
+    let held = Edit::SetInput {
+        node: info,
+        index: object_info::OBJECT.index(),
+        value: Value::Object(Some(inner)),
+    };
+    doc.apply(Edit::within(&[group], held)).expect("held");
+    let (file, issues) = read(&write(&file_of(doc))).expect("a document");
+    assert_eq!(
+        issues,
+        [Issue::DroppedReference {
+            node: info.0,
+            object: inner.0,
+        }]
+    );
+    let graph = file.document.graph();
+    assert_eq!(graph.reference(SocketRef::new(user, 0)), Some(object));
+    let inside = &graph.group(group).expect("the group").graph;
+    let node = inside.node(info).expect("the node");
+    assert_eq!(
+        node.input(object_info::OBJECT.index()),
+        Some(&Value::Object(None))
+    );
+}
+
+#[test]
+fn a_reference_on_a_kind_without_the_input_is_skipped_and_reported() {
+    // As a version before object inputs reads a Path Data's: a field of no input it knows.
+    let bytes = write(&file_of(rich()));
+    let older = with_reference(&bytes, fill::KIND.id, 1);
+    let (file, issues) = read(&older).expect("a document");
+    assert_eq!(file.document.content(), rich().content());
+    assert_ne!(issues, []);
+    assert!(issues.iter().all(|issue| matches!(
+        issue,
+        Issue::SkippedField { field, .. } if field == "Object"
     )));
 }
 

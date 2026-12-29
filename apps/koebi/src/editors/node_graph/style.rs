@@ -50,7 +50,7 @@ pub(super) struct Style {
     /// What a node shows of a socket (ADR 0037).
     pub(super) preview: Preview,
     /// Each socket type's color, in the order of [`type_index`].
-    sockets: [Color; 13],
+    sockets: [Color; 14],
     pub(super) socket_size: f32,
     pub(super) socket_border: Color,
     pub(super) socket_border_width: f32,
@@ -150,6 +150,7 @@ impl Style {
             c::NODE_PORT_TYPE_COLOR_TEXT,
             c::NODE_PORT_TYPE_COLOR_ENUM,
             c::NODE_PORT_TYPE_COLOR_ANY,
+            c::NODE_PORT_TYPE_COLOR_OBJECT,
         ];
         Self {
             canvas: design.get(c::NODE_GRAPH_BACKGROUND_COLOR_DEFAULT),
@@ -274,6 +275,7 @@ const fn type_index(ty: SocketType) -> usize {
         SocketType::Text => 10,
         SocketType::Enum(_) => 11,
         SocketType::Any => 12,
+        SocketType::Object => 13,
     }
 }
 

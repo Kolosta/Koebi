@@ -92,6 +92,7 @@ impl Field {
             SocketType::Vector => Some(Self::Vector(quantity)),
             SocketType::Text => Some(Self::Text),
             SocketType::Transform
+            | SocketType::Object
             | SocketType::Geometry
             | SocketType::Paint
             | SocketType::Layer

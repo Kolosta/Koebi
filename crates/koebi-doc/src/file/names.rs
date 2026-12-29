@@ -5,7 +5,7 @@
 use crate::value::{EnumKind, Quantity, SocketType};
 
 /// The enumerations, their ids, and their variants' ids in index order.
-const ENUMS: [(EnumKind, &str, &[&str]); 25] = [
+const ENUMS: [(EnumKind, &str, &[&str]); 26] = [
     (
         EnumKind::BlendMode,
         "blend-mode",
@@ -208,6 +208,7 @@ const ENUMS: [(EnumKind, &str, &[&str]); 25] = [
         "rounding",
         &["round", "floor", "ceil", "truncate"],
     ),
+    (EnumKind::ObjectSpace, "object-space", &["local", "world"]),
 ];
 
 /// The id of the enumeration `kind`.
@@ -232,7 +233,7 @@ pub(super) fn variant_index(kind: EnumKind, id: &str) -> Option<u32> {
 }
 
 /// The types that are not enumerations, and their ids.
-const TYPES: [(SocketType, &str); 12] = [
+const TYPES: [(SocketType, &str); 13] = [
     (SocketType::Bool, "bool"),
     (SocketType::Int, "int"),
     (SocketType::Float, "float"),
@@ -244,6 +245,7 @@ const TYPES: [(SocketType, &str); 12] = [
     (SocketType::Layer, "layer"),
     (SocketType::Coverage, "coverage"),
     (SocketType::Text, "text"),
+    (SocketType::Object, "object"),
     (SocketType::Any, "any"),
 ];
 
@@ -313,9 +315,9 @@ mod tests {
     use super::*;
     use crate::value::{
         AlongDistribution, AlongSide, ArrayLine, ArrayMode, ArraySpread, BlendMode, BooleanMathOp,
-        ClampMode, ColorCompareOp, CompareOp, InstancedLayout, MapRangeMode, MathOp, PatternAnchor,
-        PatternClip, Rounding, ScatterMode, SocketEnum, StrokeAlign, StrokeCap, StrokeJoin,
-        StrokeUnits, VectorCompareMode, VectorMathOp,
+        ClampMode, ColorCompareOp, CompareOp, InstancedLayout, MapRangeMode, MathOp, ObjectSpace,
+        PatternAnchor, PatternClip, Rounding, ScatterMode, SocketEnum, StrokeAlign, StrokeCap,
+        StrokeJoin, StrokeUnits, VectorCompareMode, VectorMathOp,
     };
 
     #[test]
@@ -352,6 +354,7 @@ mod tests {
             (EnumKind::MapRangeMode, MapRangeMode::ALL.len()),
             (EnumKind::ClampMode, ClampMode::ALL.len()),
             (EnumKind::Rounding, Rounding::ALL.len()),
+            (EnumKind::ObjectSpace, ObjectSpace::ALL.len()),
         ];
         // Every enumeration a socket can hold, listed once.
         assert_eq!(counts.len(), ENUMS.len());
@@ -428,5 +431,6 @@ mod tests {
         stored_by_name::<MapRangeMode>();
         stored_by_name::<ClampMode>();
         stored_by_name::<Rounding>();
+        stored_by_name::<ObjectSpace>();
     }
 }

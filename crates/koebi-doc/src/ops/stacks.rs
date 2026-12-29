@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use koebi_geom::Affine;
 
-use super::copies::upstream;
+use super::copies::upstream_through;
 use super::{
     Document, Edit, EditError, Graph, LinkId, LinkStatus, MergeEntry, NodeId, OpError, SocketRef,
     group_object, is_kind, keep_world, link_as, merge, page, placement, stack_entry, transaction,
@@ -68,9 +68,9 @@ pub fn stack_in(doc: &Document, holder: NodeId) -> Option<NodeId> {
 }
 
 /// The nodes `objects` draw from, sorted, themselves among them: those upstream of them along
-/// valid links, the stacks of the groups among them as what an instance among them shows, what
-/// they clip and their masks. None of `objects` may go into a stack among them
-/// ([`move_to_stack`]), nor clip inside or mask an object among them
+/// valid links and the objects referred to (ADR 0042), the stacks of the groups among them as
+/// what an instance among them shows, what they clip and their masks. None of `objects` may go
+/// into a stack among them ([`move_to_stack`]), nor clip inside or mask an object among them
 /// ([`super::clip_inside`], [`super::use_as_mask`]): it would feed itself. Worked out once for
 /// objects that ask often where they may go, as a drag does.
 #[must_use]
@@ -78,7 +78,9 @@ pub fn feeding(doc: &Document, objects: &[NodeId]) -> Vec<NodeId> {
     let graph = doc.graph();
     let statuses = graph.statuses();
     let valid = |link: &crate::Link| matches!(statuses.get(&link.id), Some(LinkStatus::Valid(_)));
-    upstream(graph, objects, valid).into_iter().collect()
+    upstream_through(graph, objects, valid, true)
+        .into_iter()
+        .collect()
 }
 
 /// How `object` composites in its stack: its entry there (blend mode, opacity, visibility).

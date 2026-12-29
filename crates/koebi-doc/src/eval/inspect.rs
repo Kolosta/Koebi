@@ -70,7 +70,7 @@ fn is_filled(out: &Out) -> bool {
     match out {
         Out::Geometry(_) => true,
         Out::Coverage(coverage) => matches!(**coverage, CoverageValue::Outline { .. }),
-        Out::None | Out::Value(_) | Out::Paint(_) | Out::Layer(_) => false,
+        Out::None | Out::Value(_) | Out::Paint(_) | Out::Layer(_) | Out::Object(_) => false,
     }
 }
 
@@ -141,6 +141,7 @@ impl Evaluator {
         match out {
             Out::None | Out::Value(Value::None | Value::Geometry(_)) => Inspection::Nothing,
             Out::Value(value) => Inspection::Value(value),
+            Out::Object(referred) => Inspection::Value(Value::Object(Some(referred.object))),
             out => self.picture((node, socket), out, color),
         }
     }
@@ -200,7 +201,7 @@ impl Evaluator {
                 }
                 CoverageValue::Layer(layer) => self.fitted(page, layer),
             },
-            Out::None | Out::Value(_) => None,
+            Out::None | Out::Value(_) | Out::Object(_) => None,
         };
         let program = kept(self.pictures.get(&key).map(|last| &last.program), program);
         let shown = program

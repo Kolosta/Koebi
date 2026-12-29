@@ -104,6 +104,10 @@ reference` (or `cargo xtask bless`) and commit the page.
 
 ### Path data (`koebi.geometry.path`)
 
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Object | `object` | no object |  |
+
 | Output | Type |
 | --- | --- |
 | Geometry | `geometry` |
@@ -414,6 +418,22 @@ reference` (or `cargo xtask bless`) and commit the page.
 | Output | Type |
 | --- | --- |
 | Transform | `transform` |
+
+### Object Info (`koebi.value.object_info`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Object | `object` | no object |  |
+| Space | `enum:object-space` | `local` |  |
+
+| Output | Type |
+| --- | --- |
+| Geometry | `geometry` |
+| Transform | `transform` |
+| Location | `vector` |
+| Rotation | `float` |
+| Scale | `vector` |
+| Layer | `layer` |
 
 ### Integer (`koebi.value.int`)
 

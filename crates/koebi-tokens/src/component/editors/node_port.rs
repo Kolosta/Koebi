@@ -68,4 +68,7 @@ koebi_design::tokens! {
     /// Node port: the color of sockets of values of a type this version does not know.
     NODE_PORT_TYPE_COLOR_ANY = "node-port.type.color.any": Color ->
         semantic::BACKGROUND_BROWN_VISUAL_DEFAULT;
+    /// Node port: the color of sockets of objects (ADR 0042).
+    NODE_PORT_TYPE_COLOR_OBJECT = "node-port.type.color.object": Color ->
+        semantic::BACKGROUND_MAGENTA_VISUAL_DEFAULT;
 }

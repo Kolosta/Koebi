@@ -17,6 +17,7 @@ use crate::value::{
 };
 
 mod groups;
+mod references;
 
 pub use groups::InterfaceChange;
 
@@ -359,6 +360,17 @@ impl Node {
         self.muted
     }
 
+    /// The node, input `index` holding `value`: a copy being made, in no graph yet, which the
+    /// graph it enters indexes then. Taking the node whole keeps it from reaching one in a
+    /// graph, whose index would miss the change.
+    #[must_use]
+    pub(crate) fn with_held(mut self, index: usize, value: Value) -> Self {
+        if let Some(input) = self.inputs.get_mut(index) {
+            *input = value;
+        }
+        self
+    }
+
     /// The node as one of `kind`: its id, name, settings, place, unused sockets hidden or not and
     /// mute (when `kind` can be muted), and the values of its inputs that `moved` pairs with
     /// inputs of `kind` of the same type; the others as `kind` starts them.
@@ -507,6 +519,8 @@ pub struct Removed {
     pub node: Node,
     /// Its links, in and out.
     pub links: Vec<Link>,
+    /// The inputs that referred to it, emptied (ADR 0042).
+    pub references: Vec<SocketRef>,
 }
 
 /// A node group: a subgraph behind its own sockets, a reusable component.
@@ -529,6 +543,8 @@ pub struct Graph {
     into: BTreeMap<SocketRef, Vec<LinkId>>,
     /// The links out of each output.
     out_of: BTreeMap<SocketRef, Vec<LinkId>>,
+    /// The inputs that refer to each node (ADR 0042), from the nodes' values.
+    referrers: BTreeMap<NodeId, BTreeSet<SocketRef>>,
     groups: BTreeMap<GroupId, NodeGroup>,
     /// The next id, for nodes, links and groups alike: never reused.
     next: u64,
@@ -722,6 +738,7 @@ impl Graph {
         self.typed::<K>(id)?;
         let node = self.nodes.get_mut(&id)?;
         let old = core::mem::replace(&mut node.inputs[socket.index()], value.into_value());
+        self.referred(SocketRef::new(id, socket.index()), &old);
         self.touch(id);
         Some(old)
     }
@@ -737,12 +754,28 @@ impl Graph {
             None => matches!(zero(ty), Value::None),
         };
         let old = fits.then(|| core::mem::replace(&mut node.inputs[index], value))?;
+        self.referred(SocketRef::new(id, index), &old);
         self.touch(id);
         Some(old)
     }
 
-    /// Removes node `id` and its links.
+    /// Removes node `id` and its links, and empties the references to it (ADR 0042).
     pub fn remove(&mut self, id: NodeId) -> Option<Removed> {
+        if !self.nodes.contains_key(&id) {
+            return None;
+        }
+        // What it refers to stops being referred to by it; what refers to it, to nothing.
+        self.index_references(id, false);
+        let references: Vec<SocketRef> = self.referrers(id).collect();
+        for &input in &references {
+            if let Some(holder) = self.nodes.get_mut(&input.node)
+                && let Some(value) = holder.inputs.get_mut(input.index)
+            {
+                *value = Value::Object(None);
+                self.touch(input.node);
+            }
+        }
+        self.referrers.remove(&id);
         let node = self.nodes.remove(&id)?;
         self.restructured();
         let touching: Vec<LinkId> = self
@@ -758,7 +791,11 @@ impl Graph {
             .into_iter()
             .filter_map(|link| self.unlink(link))
             .collect();
-        Some(Removed { node, links })
+        Some(Removed {
+            node,
+            links,
+            references,
+        })
     }
 
     /// Links output `from` to input `to`: appended to a multi-input, replacing the link of a
@@ -897,6 +934,8 @@ impl Graph {
         let mut statuses = BTreeMap::new();
         // The inputs each output enters through the valid links so far.
         let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
+        // References come before every link: of a cycle through one, a link is the invalid one.
+        self.reference_edges(&mut downstream);
         for link in self.links.values() {
             let status = self.typed_status(link).unwrap_or_else(|| {
                 let from = (link.from.node, link.from.index);
@@ -951,6 +990,7 @@ impl Graph {
     pub fn reached_from(&self, input: SocketRef) -> BTreeSet<(NodeId, usize)> {
         let statuses = self.statuses();
         let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
+        self.reference_edges(&mut downstream);
         for link in self.links.values() {
             if matches!(statuses.get(&link.id), Some(LinkStatus::Valid(_))) {
                 (downstream
@@ -1051,6 +1091,7 @@ impl Graph {
         self.next = self.next.max(node.id.0);
         let id = node.id;
         self.nodes.insert(id, node);
+        self.index_references(id, true);
         self.touch(id);
         self.restructured();
         true
@@ -1162,6 +1203,7 @@ fn zero(ty: SocketType) -> Value {
         SocketType::Color => Value::Color(LinearRgba::new(0.0, 0.0, 0.0, 1.0)),
         SocketType::Transform => Value::Transform(Affine::IDENTITY),
         SocketType::Enum(kind) => Value::Enum(kind, 0),
+        SocketType::Object => Value::Object(None),
         SocketType::Geometry
         | SocketType::Paint
         | SocketType::Layer

@@ -62,6 +62,7 @@ pub fn set_data_type(
         }
         Some(link)
     });
+    let references = graph.referrers(node).collect();
     transaction(doc, "Type", |doc| {
         doc.apply(Edit::within(at, Edit::RemoveNode(node)))?;
         doc.apply(Edit::within(
@@ -69,6 +70,7 @@ pub fn set_data_type(
             Edit::RestoreNode {
                 node: Box::new(retyped),
                 links,
+                references,
             },
         ))?;
         Ok(true)

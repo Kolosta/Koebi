@@ -1,5 +1,6 @@
 //! Grouping nodes ([`group_nodes`]): the nodes copied into a new group's graph with the links
-//! among them, and a use of the group in their place, linked as they were.
+//! among them, and a use of the group in their place, linked as they were. A reference a node
+//! held (ADR 0042) is the use's: the group takes its object through an input of its own.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use crate::graph::{
     Node, NodeGroup, NodeId, SocketRef,
 };
 use crate::ops::{OpError, transaction};
-use crate::value::{Conversion, Quantity, SocketType};
+use crate::value::{Conversion, Quantity, SocketType, Value};
 
 /// How far a group's input and output stand from its nodes, in the Node Graph's units.
 const END_GAP: f64 = 240.0;
@@ -38,8 +39,9 @@ type Placed = (Link, usize, Option<MergeEntry>);
 /// `nodes` is not in the graph ([`OpError::NoNode`]), when none can go into a group
 /// ([`OpError::NothingToGroup`]), when the document would not draw the same
 /// ([`OpError::Inexact`]: a cycle runs across the nodes' edge, or would run through the use, as
-/// a use reads all of its inputs for each of its outputs), or when an edit fails; nothing
-/// changes then.
+/// a use reads all of its inputs for each of its outputs; or an input reads a reference beside
+/// a link that is not valid, which the link bringing the object in would replace), or when an
+/// edit fails; nothing changes then.
 pub fn group_nodes(
     doc: &mut Document,
     at: &[GroupId],
@@ -97,6 +99,14 @@ pub fn group_nodes(
             let same = Some(LinkStatus::Valid(Conversion::Same));
             expected.add(place, made, same);
         }
+        for (at, &(object, _)) in crossing.referred.iter().enumerate() {
+            let set = Edit::SetInput {
+                node: user_id,
+                index: crossing.sources.len() + at,
+                value: Value::Object(Some(object)),
+            };
+            place.apply(doc, set)?;
+        }
         for &(link, position, entry) in &crossing.out_by_place() {
             let made = place.graph_mut(doc)?.new_link_id();
             let from = SocketRef::new(user_id, crossing.output_of(link.from)?);
@@ -131,6 +141,12 @@ struct Crossing {
     sources: Vec<Source>,
     /// Each source's index among [`Self::sources`].
     source_index: BTreeMap<SocketRef, usize>,
+    /// The objects grouped inputs refer to, each once, with the first input referring to it,
+    /// in the order of the nodes: the group's inputs after the sources' (ADR 0042).
+    referred: Vec<(NodeId, SocketRef)>,
+    /// The grouped inputs reading a reference, with their object's index among
+    /// [`Self::referred`].
+    holders: Vec<(SocketRef, usize)>,
     /// The grouped outputs feeding nodes outside, each once, in the order of their nodes and
     /// indices: the group's outputs.
     ends: Vec<SocketRef>,
@@ -149,6 +165,8 @@ impl Crossing {
         let mut crossing = Self {
             sources: Vec::new(),
             source_index: BTreeMap::new(),
+            referred: Vec::new(),
+            holders: Vec::new(),
             ends: Vec::new(),
             end_index: BTreeMap::new(),
             out: Vec::new(),
@@ -158,6 +176,18 @@ impl Crossing {
             let count = graph.node(node).map_or(0, |n| n.kind().input_count());
             for index in 0..count {
                 let to = SocketRef::new(node, index);
+                let is_driven = (graph.links_into(to).iter())
+                    .any(|&id| matches!(graph.status(id), Some(LinkStatus::Valid(_))));
+                // A reference no valid link hides: evaluation reads it.
+                if !is_driven && let Some(object) = graph.reference(to) {
+                    let at = (crossing.referred.iter())
+                        .position(|&(referred, _)| referred == object)
+                        .unwrap_or_else(|| {
+                            crossing.referred.push((object, to));
+                            crossing.referred.len() - 1
+                        });
+                    crossing.holders.push((to, at));
+                }
                 for link in graph.links_into(to) {
                     let Some(link) = graph.link_of(*link) else {
                         continue;
@@ -205,8 +235,20 @@ impl Crossing {
     }
 
     /// The group's interface: an input for each source, of its type, named after the first
-    /// grouped input it feeds; an output for each end, of its type and name.
+    /// grouped input it feeds, then one for each object referred to, named after the first input
+    /// referring to it; an output for each end, of its type and name.
     fn interface(&self, graph: &Graph) -> Interface {
+        let referred = self.referred.iter().map(|&(_, first)| {
+            let (name, quantity) = graph.node(first.node).map_or_else(
+                || (String::new(), Quantity::Scalar),
+                |node| input_socket(node.kind(), first.index),
+            );
+            GroupSocket {
+                name,
+                ty: SocketType::Object,
+                quantity,
+            }
+        });
         let inputs = (self.sources.iter())
             .map(|source| {
                 let target = graph.node(source.first.node);
@@ -220,6 +262,7 @@ impl Crossing {
                     .unwrap_or(SocketType::Any);
                 GroupSocket { name, ty, quantity }
             })
+            .chain(referred)
             .collect();
         let outputs = (self.ends.iter())
             .map(|&from| {
@@ -297,6 +340,12 @@ fn made_group(
     let mut copies = BTreeMap::new();
     for node in &originals {
         let mut copy = inner.copy_node(node);
+        // A group's graph holds no reference: what a copy reads enters by the group's input.
+        for index in 0..copy.kind().input_count() {
+            if matches!(copy.input(index), Some(Value::Object(Some(_)))) {
+                copy = copy.with_held(index, Value::Object(None));
+            }
+        }
         copy.position = node.position;
         copies.insert(node.id(), copy.id());
         if !inner.insert_node(copy) {
@@ -365,6 +414,16 @@ fn made_group(
             let same = Some(LinkStatus::Valid(Conversion::Same));
             expected.add(Place(Some(id)), made.id, same);
         }
+    }
+    // What a grouped node referred to enters by the group's input for it.
+    for &(holder, at) in &crossing.holders {
+        let Some(to) = inside(holder) else {
+            continue;
+        };
+        let from = SocketRef::new(input, crossing.sources.len() + at);
+        let made = inner.link(from, to).map_err(|_| OpError::Inexact)?;
+        let same = Some(LinkStatus::Valid(Conversion::Same));
+        expected.add(Place(Some(id)), made.id, same);
     }
     // The input and output beside the nodes, when they have places.
     let places: Vec<Point> = originals.iter().filter_map(|node| node.position).collect();

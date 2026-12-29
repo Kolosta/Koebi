@@ -49,6 +49,7 @@ pub const ALL: &[&NodeKind] = &[
     float::KIND,
     vector::KIND,
     transform::KIND,
+    object_info::KIND,
     constant::integer::KIND,
     constant::boolean::KIND,
     constant::angle::KIND,
@@ -382,7 +383,11 @@ pub mod instance_object {
 /// Path data: the subpaths the user draws, held in the node's settings.
 pub mod path_data {
     use super::*;
+    use crate::value::ObjectRef;
     kind!(PathData);
+    /// The object whose path it gives, in that object's own space, in place of its own points
+    /// (ADR 0042): none by default.
+    pub const OBJECT: In<PathData, ObjectRef> = In::new(0);
     /// The path.
     pub const GEOMETRY: Out<PathData, Geometry> = Out::new(0);
     /// Its definition.
@@ -390,7 +395,7 @@ pub mod path_data {
         id: "koebi.geometry.path",
         name: "Path data",
         family: Family::Geometry,
-        inputs: &[],
+        inputs: &[OBJECT.decl("Object").initial(Initial::NoObject)],
         outputs: &[GEOMETRY.decl("Geometry")],
     };
 }
@@ -597,6 +602,7 @@ pub mod float_to_int;
 pub mod map_range;
 pub mod math;
 pub mod mix;
+pub mod object_info;
 pub mod random_value;
 pub mod separate_color;
 pub mod separate_xy;

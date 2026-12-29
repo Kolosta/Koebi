@@ -29,7 +29,7 @@ use crate::graph::{
     OpaqueSocket, Settings, SocketRef,
 };
 use crate::transforms::Locks;
-use crate::value::{BlendMode, Socket, SocketType, SocketValue};
+use crate::value::{BlendMode, Socket, SocketType, SocketValue, Value};
 use crate::{Graph, kinds};
 
 /// The version of the graph's records this code writes. Older records are migrated as they are
@@ -62,7 +62,10 @@ use crate::{Graph, kinds};
 /// - **10:** a node shows every socket unless it hides its unused ones (`unused-hidden`,
 ///   written only when set; ADR 0040), in place of `unused-shown`. A node of an older format
 ///   hides them unless it has `unused-shown`, which is what it meant.
-pub(super) const GRAPH_FORMAT: u64 = 10;
+/// - **11:** an object input holds a reference, the id of an object of its graph (ADR 0042):
+///   Object Info's, and Path Data's new `Object` input. A Path Data of an older format lacks it
+///   and gives its own points, which is what it meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 11;
 
 /// The first graph format whose nodes at the origin were placed there: before it, every node
 /// lay there unplaced.
@@ -83,9 +86,9 @@ pub(super) struct Migration {
     pub(super) apply: fn(&Record<'_>) -> RecordWriter,
 }
 
-/// Every migration, in format order. None yet: formats 2 and 4 only added inputs, 3 settings,
-/// 5, 8 and 9 a node field, 6 an input and an output; 7 made a field optional and 10 flipped
-/// one, which reading a node takes care of.
+/// Every migration, in format order. None yet: formats 2, 4 and 11 only added inputs, 3
+/// settings, 5, 8 and 9 a node field, 6 an input and an output; 7 made a field optional and 10
+/// flipped one, which reading a node takes care of.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by
@@ -736,6 +739,28 @@ fn read_graph_into(
         };
         if !placed {
             issues.push(Issue::DroppedLink(link.id.0));
+        }
+    }
+    // References to what is no object of the graph refer to nothing, and so does every one
+    // inside a node group, whose graph holds none (ADR 0042).
+    let held: Vec<(SocketRef, NodeId)> = graph
+        .nodes()
+        .flat_map(|node| {
+            (0..node.kind().input_count()).filter_map(move |index| match node.input(index) {
+                Some(Value::Object(Some(object))) => {
+                    Some((SocketRef::new(node.id(), index), *object))
+                }
+                _ => None,
+            })
+        })
+        .collect();
+    for (input, object) in held {
+        if depth > 0 || graph.reference(input).is_none() {
+            graph.set_input(input.node, input.index, Value::Object(None));
+            issues.push(Issue::DroppedReference {
+                node: input.node.0,
+                object: object.0,
+            });
         }
     }
     // Merge entries of links that did not come back go with them.

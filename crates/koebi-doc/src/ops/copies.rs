@@ -42,7 +42,7 @@ use crate::collection::CollectionId;
 use crate::graph::{Graph, KindRef, Link, Node};
 use crate::kinds::layer_coverage;
 use crate::swatch::Swatch;
-use crate::value::SocketType;
+use crate::value::{SocketType, Value};
 
 mod swatches;
 
@@ -400,6 +400,7 @@ impl Copied {
         let copied = self.inserted(doc.graph(), at_home);
         let swatches = self.place_swatches(doc, at_home, &copied)?;
         let mut copies = BTreeMap::new();
+        let mut made = Vec::new();
         for CopiedNode { node, .. } in &self.nodes {
             if !copied.contains(&node.id()) {
                 continue;
@@ -412,6 +413,10 @@ impl Copied {
             let mut copy = doc.graph_mut().copy_node(node);
             swatches::rename(&mut copy, &swatches, doc, at_home);
             copies.insert(node.id(), copy.id());
+            made.push(copy);
+        }
+        for copy in made {
+            let copy = refer_among(copy, &copies, at_home.then(|| doc.graph()));
             doc.apply(Edit::AddNode(Box::new(copy)))?;
         }
         // Each link from its source's copy, else from the source still there.
@@ -607,11 +612,41 @@ fn move_by(doc: &mut Document, object: NodeId, shift: Vector) -> Result<(), OpEr
     set_input(doc, object, sockets.location, moved.into_value())
 }
 
+/// Brings the references `copy` holds to `copies` (ADR 0042): one to a copied object follows
+/// its copy; one to an object left out keeps it while `home`, the graph it was copied in,
+/// holds it; else it refers to nothing.
+pub(super) fn refer_among(
+    mut copy: Node,
+    copies: &BTreeMap<NodeId, NodeId>,
+    home: Option<&Graph>,
+) -> Node {
+    for index in 0..copy.kind().input_count() {
+        let Some(&Value::Object(Some(object))) = copy.input(index) else {
+            continue;
+        };
+        let kept = home.is_some_and(|graph| placement(graph, object).is_some());
+        let referred = copies.get(&object).copied().or(kept.then_some(object));
+        copy = copy.with_held(index, Value::Object(referred));
+    }
+    copy
+}
+
 /// The nodes of `from`, and those upstream of them along the links that `follow`.
 pub(super) fn upstream(
     graph: &Graph,
     from: &[NodeId],
     follow: impl Fn(&Link) -> bool,
+) -> BTreeSet<NodeId> {
+    upstream_through(graph, from, follow, false)
+}
+
+/// [`upstream`], and when `referred`, through the objects nodes refer to as well (ADR 0042):
+/// what feeds them, as far as cycles go.
+pub(super) fn upstream_through(
+    graph: &Graph,
+    from: &[NodeId],
+    follow: impl Fn(&Link) -> bool,
+    referred: bool,
 ) -> BTreeSet<NodeId> {
     let mut found: BTreeSet<NodeId> = from.iter().copied().collect();
     let mut next = from.to_vec();
@@ -619,6 +654,18 @@ pub(super) fn upstream(
         for link in incoming(graph, node) {
             if follow(link) && found.insert(link.from.node) {
                 next.push(link.from.node);
+            }
+        }
+        let inputs = if referred {
+            graph.node(node).map_or(0, |node| node.kind().input_count())
+        } else {
+            0
+        };
+        for index in 0..inputs {
+            if let Some(object) = graph.reference(SocketRef::new(node, index))
+                && found.insert(object)
+            {
+                next.push(object);
             }
         }
     }
