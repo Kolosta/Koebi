@@ -52,6 +52,30 @@ fn enter_keeps_the_text_and_escape_restores_it() {
 }
 
 #[test]
+fn an_inert_field_keeps_editing_from_the_keyboard_and_a_press_on_it_keeps_the_text() {
+    let mut harness = Harness::new();
+    let mut text = String::from("Cube");
+    let inert = |harness: &mut Harness, text: &mut String| {
+        harness
+            .frame(|ui| ui.inert(|ui| TextField::new(NAME, text).show(ui, field())))
+            .0
+    };
+    harness.start(&mut text);
+    harness.input.typed("Plane");
+    assert!(inert(&mut harness, &mut text).editing);
+    assert_eq!(text, "Plane");
+    // A press on it is for what lies beneath: the edit ends, keeping the text.
+    harness.click(field().center());
+    let pressed = inert(&mut harness, &mut text);
+    assert!(pressed.confirmed() && !pressed.editing);
+    assert_eq!(text, "Plane");
+    // And no press starts another.
+    harness.click(field().center());
+    let again = inert(&mut harness, &mut text);
+    assert!(!again.started && !again.editing && !again.response.pressed);
+}
+
+#[test]
 fn a_press_outside_keeps_the_text_or_restores_it() {
     let mut harness = Harness::new();
     let mut text = String::from("Cube");

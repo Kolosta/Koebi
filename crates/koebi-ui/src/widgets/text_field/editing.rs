@@ -1,4 +1,5 @@
-//! What a field does with a frame's input while it edits: a press outside ends the edit; the
+//! What a field does with a frame's input while it edits: a press outside ends the edit, and so
+//! does any press while the field is inert ([`Ui::inert`]), which reaches what lies beneath; the
 //! pointer places the caret and selects; keys and typed text apply in the order they came;
 //! pasted text arrives; the text is written back as it changes.
 //!
@@ -85,6 +86,8 @@ impl TextField<'_> {
             session.edit.set_text(self.text);
         }
         let before = (session.edit.caret(), session.edit.selection());
+        // Inert, the field takes no press: wherever it is, a press is for what lies beneath.
+        let inert = ui.is_inert();
         let outside = [
             PointerButton::Primary,
             PointerButton::Secondary,
@@ -92,7 +95,7 @@ impl TextField<'_> {
         ]
         .into_iter()
         .filter_map(|button| ui.button_press_position(button))
-        .any(|at| !rect.contains(at));
+        .any(|at| inert || !rect.contains(at));
         if outside {
             match self.outside_press {
                 OutsidePress::Confirm => out.ended = Some(EditEnd::Confirmed),

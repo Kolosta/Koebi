@@ -504,12 +504,14 @@ pub struct Ui<'a> {
     /// The innermost zone being drawn, by region index.
     zone: Option<u32>,
     /// Regions are clipped to this rectangle, in the window's logical pixels.
-    clip: Option<Rect>,
+    pub(crate) clip: Option<Rect>,
     /// How many collapsible panels hold what is being drawn: the level a panel shown now takes.
     pub(crate) panel_depth: u8,
     /// Where the backgrounds of the panel holding what is being drawn start and end: a panel
     /// nested in it spans them, whatever its indent.
     pub(crate) panel_span: Option<(f32, f32)>,
+    /// Whether what is being drawn takes no press ([`Ui::inert`]).
+    pub(crate) inert: bool,
 }
 
 impl<'a> Ui<'a> {
@@ -572,6 +574,9 @@ impl<'a> Ui<'a> {
         state.consumed.clear();
         state.text.begin_frame();
         state.number.begin_frame();
+        // What the scene draws thinner than a pixel, or too small to see, is judged in the
+        // window's pixels.
+        scene.set_scale_factor(state.scale_factor());
         Self {
             scene,
             styles,
@@ -582,6 +587,7 @@ impl<'a> Ui<'a> {
             clip: None,
             panel_depth: 0,
             panel_span: None,
+            inert: false,
         }
     }
 
@@ -719,6 +725,8 @@ impl<'a> Ui<'a> {
         let clip = self.clip.take();
         let zone = self.zone.take();
         let lifted = layer >= Layer::FLOATING;
+        // An open menu or picker takes presses, whatever opened it.
+        let inert = lifted && core::mem::take(&mut self.inert);
         // Nor is it nested in the panel that opened it.
         let panels = lifted.then(|| {
             (
@@ -742,6 +750,7 @@ impl<'a> Ui<'a> {
         self.zone = zone;
         self.clip = clip;
         self.layer = previous;
+        self.inert |= inert;
         result
     }
 
@@ -847,8 +856,12 @@ impl<'a> Ui<'a> {
 
     /// A zone: a part of the interface where the shortcuts of `context` apply, and that
     /// receives the pointer where no component of `add` does. Zones nest: the chain of zones
-    /// under the pointer is the chain of contexts the keymap resolves, innermost first.
+    /// under the pointer is the chain of contexts the keymap resolves, innermost first. An
+    /// inert zone ([`Ui::inert`]) is none: the pointer reaches what lies beneath.
     pub fn zone<R>(&mut self, rect: Rect, context: Context, add: impl FnOnce(&mut Self) -> R) -> R {
+        if self.inert {
+            return add(self);
+        }
         let index = self.register(rect, None, Some(context), None);
         let outer = self.zone.replace(index);
         let result = add(self);
@@ -865,6 +878,9 @@ impl<'a> Ui<'a> {
         cursor: CursorShape,
         add: impl FnOnce(&mut Self) -> R,
     ) -> R {
+        if self.inert {
+            return add(self);
+        }
         let index = self.register(rect, None, Some(context), Some(cursor));
         let outer = self.zone.replace(index);
         let result = add(self);
@@ -881,6 +897,9 @@ impl<'a> Ui<'a> {
         id: WidgetId,
         add: impl FnOnce(&mut Self) -> R,
     ) -> R {
+        if self.inert {
+            return add(self);
+        }
         let index = self.register(rect, Some(id), Some(context), None);
         let outer = self.zone.replace(index);
         let result = add(self);
@@ -941,16 +960,21 @@ impl<'a> Ui<'a> {
     }
 
     /// Takes the pointer over `rect` without reacting to it: the background of a floating
-    /// panel, so that what lies under the panel receives nothing.
+    /// panel, so that what lies under the panel receives nothing. Inert ([`Ui::inert`]), it
+    /// takes nothing.
     pub fn block(&mut self, rect: Rect) {
-        self.register(rect, None, None, None);
+        if !self.inert {
+            self.register(rect, None, None, None);
+        }
     }
 
     /// Shows `cursor` over `rect` where nothing drawn after it lies: a canvas's tool cursor,
     /// which the components over the canvas do not show. Like [`Self::block`], it takes the
     /// pointer from what lies under it, and the zones it lies in keep their keys.
     pub fn cursor_over(&mut self, rect: Rect, cursor: CursorShape) {
-        self.register(rect, None, None, Some(cursor));
+        if !self.inert {
+            self.register(rect, None, None, Some(cursor));
+        }
     }
 
     /// Hit-tests `rect` for the widget `id` and tracks which widget holds the pointer: the
@@ -976,6 +1000,10 @@ impl<'a> Ui<'a> {
         rect: Rect,
         cursor: Option<CursorShape>,
     ) -> Response {
+        // Inert, it takes nothing, unless it holds a press already.
+        if self.inert && self.state.active != Some(id) {
+            return Response::default();
+        }
         self.register(rect, Some(id), None, cursor);
         let mut response = Response::default();
         if self.state.active.is_none()

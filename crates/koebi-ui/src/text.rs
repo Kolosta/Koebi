@@ -279,9 +279,12 @@ impl Ui<'_> {
     }
 
     /// Records that the label `text` in `rect` was cut short, and shows its whole text in a
-    /// tooltip while the pointer rests on it.
+    /// tooltip while the pointer rests on it, unless it is inert ([`Ui::inert`]).
     fn cut_label(&mut self, text: &str, rect: Rect) {
         const CUT: WidgetId = WidgetId::new("cut-label");
+        if self.is_inert() {
+            return;
+        }
         let visible = match self.clip_rect() {
             Some(clip) => clip.intersection(&rect),
             None => Some(rect),
