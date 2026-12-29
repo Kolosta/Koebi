@@ -1,6 +1,7 @@
 # 0025. Batching across clips: each instance carries its clip, overlaps found in a grid
 
-- Status: Accepted
+- Status: Accepted, the batch a primitive joins superseded by
+  [0041](0041-nodes-drawn-whole-at-any-scale.md)
 - Date: 2026-11-11
 - Deciders: @Kolosta
 

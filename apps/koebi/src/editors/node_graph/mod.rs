@@ -4,8 +4,9 @@
 //!
 //! - **Nodes** ([`node`]): a header with the node's name tinted by its family, and a row per
 //!   socket ([`rows`]), each socket in its type's color; an input no link enters shows its value
-//!   in a field ([`fields`]) that edits it, as the Properties editor's do. Far out, labels and
-//!   fields too small to read are left out; farther, each node is a block of its header's tint.
+//!   in a field ([`fields`]) that edits it, as the Properties editor's do. Nodes are drawn whole
+//!   at any scale (ADR 0041); where their labels are too small to read, a press on a field
+//!   selects or moves its node instead of editing it.
 //! - **Unused sockets**, those no link uses and no field shows, show like the others unless
 //!   the node hides them, as Ctrl+H sets for the selected nodes in the document (ADR 0040), or
 //!   the bar's switch, or its action, hides every node's: each editor keeps its own switch.
@@ -64,7 +65,7 @@ use koebi_workspace::EditorId;
 use super::lengths::Lengths;
 use super::navigation::{Camera, Navigation, Steps, ZoomRange};
 use crate::canvas::Previews;
-use node::Shapes;
+use node::{Pictures, Shapes, pictures};
 use style::Style;
 
 mod actions;
@@ -119,8 +120,8 @@ pub(crate) fn fields_owner(editor: EditorId) -> Owner {
     Owner((7 << 32) | u64::from(editor.get()))
 }
 
-/// From a hundredth, where a node is a block a pixel or two high and a graph of hundreds of nodes
-/// in tall columns is framed whole, to four times the nodes' size.
+/// From a hundredth, where a node is a pixel or two high and a graph of hundreds of nodes in tall
+/// columns is framed whole, to four times the nodes' size.
 const ZOOM_RANGE: ZoomRange = (0.01, 4.0);
 
 /// What a Node Graph shows: its camera, what moves it, and the nodes laid out.
@@ -134,6 +135,8 @@ pub(crate) struct View {
     /// The document it shows: another one is framed anew.
     generation: u64,
     shapes: Shapes,
+    /// Its nodes' pictures, drawn again where they are too small to edit (ADR 0041).
+    pictures: Pictures,
     /// Whether it hides every node's sockets no link uses and no field shows, for a look.
     is_hiding_unused: bool,
     /// What its nodes' fields keep between frames.
@@ -180,6 +183,7 @@ impl Default for View {
             is_framed: false,
             generation: 0,
             shapes: Shapes::default(),
+            pictures: Pictures::default(),
             is_hiding_unused: false,
             fields: fields::States::default(),
             selecting: select::Selecting::default(),
@@ -304,6 +308,13 @@ pub(crate) fn show(
         // answered is applied once they are.
         let fields = fields_owner(editor);
         view.fields.begin(session, (fields, owner));
+        let context = pictures::Context {
+            basis: view.shapes.basis(),
+            design: design.revision(),
+            editability: view.fields.editability(),
+            scale_factor: ui.scale_factor(),
+        };
+        view.pictures.keep_for(context, &view.shapes);
         ui.clipped(rect, |ui| {
             draw(ui, id, rect, view, &style, (session, previews));
         });
@@ -411,6 +422,9 @@ fn draw(
     let seen = Rect::from_min_max(corners.0.min(corners.1), corners.0.max(corners.1));
     let is_own_drag = view.selecting.is_dragging() || view.cutting.is_cutting();
     let is_culling = is_own_drag || !(view.fields.is_holding() || ui.is_widget_holding_input());
+    // The nodes too small to edit are drawn as they were last unless a field of theirs may own
+    // the input, whatever else holds it.
+    let is_picturing = !view.fields.may_own_input();
     ui.space(space, |ui| {
         let wiring = view.selecting.wiring();
         let detached = wiring.and_then(linking::Wiring::detached);
@@ -418,6 +432,7 @@ fn draw(
         let fields = (Lengths::of_document(document), &mut view.fields, rect);
         let in_sight = is_culling.then_some(seen);
         let shown = (id.with(NODES), graph, selection, in_sight);
+        let pictures = is_picturing.then_some(&mut view.pictures);
         // The scope of the graph shown: the uses entered, outermost first.
         view.uses.clear();
         view.uses.extend(view.trail.iter().map(|level| level.user));
@@ -425,7 +440,8 @@ fn draw(
             previews,
             uses: &view.uses,
         };
-        view.shapes.draw(ui, shown, style, fields, inspecting);
+        view.shapes
+            .draw(ui, shown, style, fields, inspecting, pictures);
         // The link being dragged and the line cutting links, over the nodes.
         if let Some(wiring) = view.selecting.wiring() {
             linking::draw(ui, wiring, &view.shapes, style);

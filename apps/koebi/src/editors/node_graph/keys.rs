@@ -6,9 +6,11 @@
 use core::hash::{Hash, Hasher};
 use std::hash::DefaultHasher;
 
-use koebi_doc::{Graph, KindRef};
+use koebi_core::Vec2;
+use koebi_doc::{Graph, KindRef, Node};
 use koebi_ui::{FontStyle, Ui};
 
+use super::rows::Row;
 use super::style::Style;
 use crate::editors::lengths::Lengths;
 
@@ -67,7 +69,7 @@ fn font_key(font: &FontStyle, hasher: &mut DefaultHasher) {
 }
 
 /// What, besides its graph, decides the sizes of a document's nodes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Basis {
     /// The language, the fonts and the metrics ([`context`]).
     pub(super) context: u64,
@@ -104,6 +106,24 @@ pub(super) fn sizes(graph: &Graph, basis: Basis) -> u64 {
             for socket in interface.inputs.iter().chain(&interface.outputs) {
                 (&socket.name, socket.ty, socket.quantity).hash(&mut hasher);
             }
+        }
+    }
+    hasher.finish()
+}
+
+/// What a node's picture lays out ([`super::node::Pictures`]), besides the basis its graph was
+/// measured on, its revision and its title: its rows, its size, the column its fields start
+/// at, and the names a node group gives its sockets, which its rows' labels show.
+pub(super) fn shape(node: &Node, rows: &[Row], (size, column): (Vec2, f32)) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    rows.hash(&mut hasher);
+    (size.x.to_bits(), size.y.to_bits(), column.to_bits()).hash(&mut hasher);
+    if let KindRef::Group { interface, .. }
+    | KindRef::GroupInput(interface)
+    | KindRef::GroupOutput(interface) = node.kind()
+    {
+        for socket in interface.inputs.iter().chain(&interface.outputs) {
+            socket.name.hash(&mut hasher);
         }
     }
     hasher.finish()

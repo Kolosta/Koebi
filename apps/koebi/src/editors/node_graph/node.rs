@@ -1,10 +1,9 @@
 //! The nodes as the Node Graph draws them: a header with the node's name, tinted by its
 //! family, then its rows ([`super::rows`]): outputs, inputs with their sockets on the node's
 //! edges, and the fields of the inputs no link enters. A muted node's header is untinted, its
-//! text dimmed, and what it passes through runs across it under its rows (ADR 0034). Detail
-//! follows the scale (ADR 0030, *Detail by scale*): where labels can no longer be read, nodes
-//! keep their boxes and sockets; farther out, where even a header is too small to read, each
-//! node is a block of its header's tint.
+//! text dimmed, and what it passes through runs across it under its rows (ADR 0034). A node is
+//! drawn whole at any scale, smaller as the view zooms out (ADR 0041): where its labels are too
+//! small to read, its fields are inert, a press on them reaching the node.
 //!
 //! A node may show what one of its sockets gives ([`super::preview`]): a Preview node, and a
 //! node showing its live preview.
@@ -30,8 +29,10 @@ use super::style::Style;
 use crate::editors::lengths::Lengths;
 
 mod draw;
+pub(super) mod pictures;
 mod sockets;
 
+pub(super) use pictures::Pictures;
 pub(super) use sockets::{Aim, Side, Socket, Target};
 
 /// A node measured: its rows, from `rows.0` to `rows.1` in [`Shapes::rows`], its size and its
@@ -44,6 +45,8 @@ struct Shape {
     family: Option<Family>,
     /// The widest label of a field right of it: where those fields start, past the label gap.
     column: f32,
+    /// What its picture lays out ([`keys::shape`]).
+    key: u64,
 }
 
 /// A link laid out: the curve from its output to its input, in graph units.
@@ -77,6 +80,9 @@ pub(super) struct Shapes {
     measured: Option<u64>,
     /// What they were laid out from, besides: the nodes' places.
     placed: Option<u64>,
+    /// What, besides the graph, they were measured on, which their pictures follow
+    /// ([`Pictures`]).
+    basis: Option<keys::Basis>,
     /// By node.
     nodes: Vec<Shape>,
     rows: Vec<Row>,
@@ -134,9 +140,16 @@ impl Shapes {
         if !is_measured {
             self.measure(ui, graph, (is_hiding_unused, lengths), style);
             self.measured = Some(measured);
+            self.basis = Some(basis);
         }
         self.lay_out(graph, style);
         self.placed = Some(placed);
+    }
+
+    /// What, besides the graph, the nodes were measured on: what their pictures follow
+    /// ([`Pictures::keep_for`]).
+    pub(super) fn basis(&self) -> Option<keys::Basis> {
+        self.basis
     }
 
     /// Each node's rows and size: wide enough for its name and every row, whole pixels.
@@ -174,12 +187,14 @@ impl Shapes {
                 widest = widest.max(column + style.label_gap + field);
             }
             let width = (widest + 2.0 * style.padding).ceil().max(style.min_width);
+            let size = Vec2::new(width, height.ceil());
             self.nodes.push(Shape {
                 node: node.id(),
                 rows: (start, self.rows.len()),
-                size: Vec2::new(width, height.ceil()),
+                size,
                 family: rows::family_of(node.kind()),
                 column,
+                key: keys::shape(node, &self.rows[start..], (size, column)),
             });
         }
         self.nodes.sort_unstable_by_key(|shape| shape.node);

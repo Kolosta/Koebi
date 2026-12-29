@@ -1,9 +1,9 @@
 //! Value and conversion nodes in the Node Graph (#521): an Integer, a Boolean, an Angle, a
 //! Length and a String, and Combine XY, Separate XY and Float to Integer. Nothing is cut in any
 //! language, the rounding menu opens; a String's text field keeps a typed text as one step
-//! named as its input, Escape gives it up, a press on another's or Tab keeps it, and so does
-//! the field no longer drawn; one with no text shows empty; steady frames allocate nothing, one
-//! editing included; and how they look.
+//! named as its input, Escape gives it up, a press on another's or Tab keeps it; an edit
+//! zoomed far out goes on, and a press on its field, too small to edit, keeps it; one with no
+//! text shows empty; steady frames allocate nothing, one editing included; and how they look.
 
 use std::sync::Arc;
 
@@ -228,7 +228,7 @@ fn a_string_s_field_keeps_a_typed_text_as_one_step_and_escape_gives_it_up() {
 }
 
 #[test]
-fn an_edit_whose_field_is_no_longer_drawn_ends_kept() {
+fn an_edit_zoomed_far_out_goes_on_and_a_press_on_its_field_keeps_it() {
     let Conversions {
         mut harness,
         string,
@@ -237,22 +237,33 @@ fn an_edit_whose_field_is_no_longer_drawn_ends_kept() {
     let its = field(string, 0);
     let steps = harness.steps().len();
     harness.centered(string, 0);
+    let on_field = harness.on_graph(its);
     harness.click_widget(its);
-    harness.input.typed("Hidden");
+    harness.input.typed("Hid");
     harness.frame();
-    // Too small to read: the nodes draw no field.
-    harness.view.camera.zoom = 0.05;
-    for _ in 0..3 {
-        harness.frame();
-    }
-    harness.centered(string, 0);
+    // Too small to edit: the field takes no press, but the edit goes on from the keyboard.
+    harness.centered_at(string, 0, 0.05);
+    harness.input.typed("den");
     harness.frame();
+    assert!(harness.state.is_editing_text());
+    assert_eq!(harness.steps().len(), steps);
+    // A press on the field ends the edit, kept as one step, as one outside it does.
+    let on_field = harness.screen(on_field);
+    harness.click_on(on_field);
+    harness.frame();
+    assert!(!harness.state.is_editing_text());
     assert_eq!(text_of(&harness, string), "Hidden");
     assert_eq!(harness.steps().len(), steps + 1);
-    // Edited again from what the document holds, and kept once.
+    // The next reaches the node, which the field does not take.
+    harness.click_on(on_field);
+    assert!(!harness.state.is_editing_text());
+    assert_eq!(harness.selection().nodes(), [string]);
+    // Edited again up close from what the document holds, and kept once.
+    harness.centered(string, 0);
+    let steps = harness.steps().len();
     harness.type_into(its, "Shown");
     assert_eq!(text_of(&harness, string), "Shown");
-    assert_eq!(harness.steps().len(), steps + 2);
+    assert_eq!(harness.steps()[steps..], ["String"]);
 }
 
 #[test]

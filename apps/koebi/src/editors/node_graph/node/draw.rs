@@ -1,28 +1,30 @@
-//! Drawing the nodes ([`super`]): each node's box, header and rows over the graph, the
-//! selected ones over the others, what is outside the clip or out of sight skipped, and what is
-//! too small to read left out.
+//! Drawing the nodes ([`super`]): each node's box, header and rows over the graph, whole at any
+//! scale (ADR 0041), the selected ones over the others, what is outside the clip or out of sight
+//! skipped.
 
 use koebi_core::{Rect, Vec2};
+use koebi_doc::eval::Inspected;
 use koebi_doc::{Graph, Node, Selection};
-use koebi_render::RectPrimitive;
 use koebi_ui::{Align, Ui, WidgetId};
 
 use super::super::fields::States;
 use super::super::links;
 use super::super::preview::{self, Inspecting};
-use super::super::rows::{self, Detail, Row};
+use super::super::rows::{self, Detail, Look, Row};
 use super::super::style::Style;
-use super::{Layer, Shapes};
+use super::{Layer, Pictures, Shapes};
 use crate::editors::lengths::Lengths;
 
 impl Shapes {
     /// Draws every node over `graph`, in graph units, under `id`, the selected nodes of
     /// `selection` over the others and its active node on top: what lies outside the clip in
     /// force is skipped, and outside `in_sight` (the graph the editor shows) as well when it is
-    /// given, which holding the input does not keep; what is too small to read is left out.
-    /// Lengths read as `lengths`; the fields keep their states in `states` and their menus and
-    /// pickers inside `bounds` (the editor, in the window); what the nodes show of their
-    /// sockets is asked for through `inspecting`.
+    /// given, which no field of theirs owning the input does not keep. Each node is drawn whole
+    /// at any scale; where the labels are too small to read, its fields are inert (ADR 0041),
+    /// and when `pictures` are given it is drawn again from its own among them. Lengths
+    /// read as `lengths`; the fields keep their states in `states` and their menus and pickers
+    /// inside `bounds` (the editor, in the window); what the nodes show of their sockets is
+    /// asked for through `inspecting`.
     pub(in crate::editors::node_graph) fn draw(
         &self,
         ui: &mut Ui<'_>,
@@ -30,11 +32,13 @@ impl Shapes {
         style: &Style,
         (lengths, states, bounds): (Lengths, &mut States, Rect),
         mut inspecting: Inspecting<'_>,
+        pictures: Option<&mut Pictures>,
     ) {
         let font = &ui.styles().text.label;
-        let is_readable = ui.readable(font.size);
-        // Farther out, a header is too small to read as well: each node is a block of its tint.
-        let is_block = !ui.readable(style.header_height);
+        // Too small to edit: a press on a field reaches the node, which is drawn as it was last
+        // when given its pictures.
+        let is_inert = !ui.readable(font.size);
+        let mut pictures = pictures.filter(|_| is_inert);
         for layer in [Layer::Other, Layer::Selected, Layer::Active] {
             for at in 0..self.nodes.len() {
                 if Layer::of(selection, self.nodes[at].node) != layer
@@ -43,39 +47,83 @@ impl Shapes {
                 {
                     continue;
                 }
-                let detail = is_readable.then_some(Detail {
+                let detail = Detail {
                     font,
                     lengths,
                     states: &mut *states,
                     bounds,
-                });
-                let drawn = (layer, is_block);
-                self.draw_node(ui, (id, graph, at), style, drawn, (detail, &mut inspecting));
+                    is_inert,
+                };
+                let drawn = (detail, &mut inspecting, pictures.as_deref_mut());
+                self.draw_node(ui, (id, graph, at), style, layer, drawn);
             }
         }
     }
 
-    /// Draws the node at `at` of `graph` under `id`, in `layer`: a block of its header's tint
-    /// when `is_block`, else its box and its rows, with their labels and fields when `detail`
-    /// says how, and what it shows of a socket asked for through `inspecting`.
+    /// Draws the node at `at` of `graph` under `id`, in `layer`: its box and its rows, with
+    /// their labels and fields as `detail` says, then what it shows of its sockets, asked for
+    /// through `inspecting`; both from their pictures in `pictures` when they are given.
     fn draw_node(
         &self,
         ui: &mut Ui<'_>,
         (id, graph, at): (WidgetId, &Graph, usize),
         style: &Style,
-        (layer, is_block): (Layer, bool),
-        (detail, inspecting): (Option<Detail<'_>>, &mut Inspecting<'_>),
+        layer: Layer,
+        (detail, inspecting, pictures): (Detail<'_>, &mut Inspecting<'_>, Option<&mut Pictures>),
     ) {
-        let (shape, place) = (&self.nodes[at], self.places[at]);
-        let rect = Rect::from_origin_size(place, shape.size);
         if ui.is_hidden(self.reach(at, style)) {
             return;
         }
         #[cfg(test)]
         self.count_drawn(true);
-        let Some(node) = graph.node(shape.node) else {
+        let Some(node) = graph.node(self.nodes[at].node) else {
             return;
         };
+        let (read, mut detail) = ((detail.font, detail.lengths), detail);
+        let mut body =
+            |ui: &mut Ui<'_>| self.draw_body(ui, (id, node, at), style, layer, &mut detail);
+        let Some(pictures) = pictures else {
+            body(ui);
+            for (socket, look, rect) in self.previews(at, style) {
+                let shown = preview::ask(ui, (node, socket, look), rect, style, inspecting);
+                preview::show(ui, (node, look, &shown), rect, style, read);
+            }
+            return;
+        };
+        let place = self.places[at];
+        let look = (layer, self.nodes[at].key);
+        pictures.give(ui, (at, node, place), look, body);
+        let asked = pictures.asking();
+        for (socket, look, rect) in self.previews(at, style) {
+            asked.push(preview::ask(
+                ui,
+                (node, socket, look),
+                rect,
+                style,
+                inspecting,
+            ));
+        }
+        if !asked.is_empty() {
+            pictures.give_previews(ui, (at, place), |ui, shown| {
+                for ((_, look, rect), shown) in self.previews(at, style).zip(shown) {
+                    preview::show(ui, (node, look, shown), rect, style, read);
+                }
+            });
+        }
+    }
+
+    /// Draws `node`, at `at`, under `id` in `layer`: its box, its title and its rows but what it
+    /// shows of its sockets, with their labels and fields as `detail` says.
+    fn draw_body(
+        &self,
+        ui: &mut Ui<'_>,
+        (id, node, at): (WidgetId, &Node, usize),
+        style: &Style,
+        layer: Layer,
+        detail: &mut Detail<'_>,
+    ) {
+        let (shape, place) = (&self.nodes[at], self.places[at]);
+        let rect = Rect::from_origin_size(place, shape.size);
         // A muted node loses its family's tint and dims its text.
         let header = if node.is_muted() {
             style.header_muted
@@ -87,59 +135,63 @@ impl Shapes {
             Layer::Selected => (style.border_selected, style.border_width_selected),
             Layer::Active => (style.border_active, style.border_width_selected),
         };
-        if is_block {
-            let mut block = RectPrimitive::new(rect, header).with_corner_radius(style.radius);
-            if layer != Layer::Other && border.1 > 0.0 {
-                block = block.with_border(border.1, border.0);
-            }
-            ui.scene().push_rect(&block);
-            return;
-        }
         rows::draw_box(ui, rect, style, (header, border));
         // What a muted node passes through, under its rows: its sockets and labels over it.
         if node.is_muted() {
             self.draw_passed(ui, node, style);
         }
         let id = id.with(shape.node.0);
-        let font = detail.as_ref().map(|detail| detail.font);
-        if let Some(font) = font {
-            let title = Rect::from_min_max(
-                Vec2::new(rect.min.x + style.padding, rect.min.y),
-                Vec2::new(rect.max.x - style.padding, rect.min.y + style.header_height),
-            );
-            ui.label(
-                rows::title(node),
-                title,
-                font,
-                style.text_of(node),
-                Align::Start,
-            );
-        }
-        let mut detail = detail;
+        let title = Rect::from_min_max(
+            Vec2::new(rect.min.x + style.padding, rect.min.y),
+            Vec2::new(rect.max.x - style.padding, rect.min.y + style.header_height),
+        );
+        ui.label(
+            rows::title(node),
+            title,
+            detail.font,
+            style.text_of(node),
+            Align::Start,
+        );
         for (row, top, height) in self.laid_rows(at, style) {
+            if matches!(row, Row::Preview { .. }) {
+                continue;
+            }
             let row_rect = Rect::from_min_max(
                 Vec2::new(rect.min.x, top),
                 Vec2::new(rect.max.x, top + height),
             );
-            if let Row::Preview { socket, look } = row {
-                let inner = Rect::from_min_max(
-                    Vec2::new(row_rect.min.x + style.padding, row_rect.min.y),
-                    Vec2::new(row_rect.max.x - style.padding, row_rect.max.y),
-                );
-                let read = detail.as_ref().map(|detail| (detail.font, detail.lengths));
-                let shown = (node, socket, look);
-                preview::draw(ui, shown, inner, style, inspecting, read);
-                continue;
-            }
-            let row_detail = detail.as_mut().map(|detail| Detail {
+            let row_detail = Detail {
                 font: detail.font,
                 lengths: detail.lengths,
                 states: &mut *detail.states,
                 bounds: detail.bounds,
-            });
+                is_inert: detail.is_inert,
+            };
             let at = (row_rect, shape.column);
             rows::draw_row(ui, id, (node, &row), at, style, row_detail);
         }
+    }
+
+    /// What the node at `at` shows of its sockets, in the order of its rows: each socket, as
+    /// what, and where, inside the node's padding.
+    fn previews<'a>(
+        &'a self,
+        at: usize,
+        style: &'a Style,
+    ) -> impl Iterator<Item = (Inspected, Look, Rect)> + 'a {
+        let rect = Rect::from_origin_size(self.places[at], self.nodes[at].size);
+        let padding = style.padding;
+        self.laid_rows(at, style)
+            .filter_map(move |(row, top, height)| match row {
+                Row::Preview { socket, look } => {
+                    let inner = Rect::from_min_max(
+                        Vec2::new(rect.min.x + padding, top),
+                        Vec2::new(rect.max.x - padding, top + height),
+                    );
+                    Some((socket, look, inner))
+                }
+                _ => None,
+            })
     }
 
     /// Draws across muted `node` what it passes through ([ADR 0034]): from the input each of

@@ -40,7 +40,7 @@ pub(super) use widths::Widths;
 pub(super) const TYPE_ROW: u64 = u64::MAX;
 
 /// A row of a node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Row {
     /// Declared output `index`: its label at the right, its socket on the right edge.
     Output(usize),
@@ -63,7 +63,7 @@ pub(super) enum Row {
 
 /// How a node shows what a socket gives: as its type does, which the link entering it says
 /// for a Preview node.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Look {
     /// In a square: a layer, a geometry, a paint, a coverage.
     Picture,
@@ -72,7 +72,7 @@ pub(super) enum Look {
 }
 
 /// The lines a value shows on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Lines {
     /// One: a boolean, a whole number, a number, a color, a text, a choice, or nothing.
     One,
@@ -93,13 +93,15 @@ impl Lines {
     }
 }
 
-/// What a row draws besides its sockets, when it is read: the labels' font, how lengths read,
-/// the fields' states, and where their menus and pickers stay (the editor, in the window).
+/// What a row draws besides its sockets: the labels' font, how lengths read, the fields'
+/// states, where their menus and pickers stay (the editor, in the window), and whether the
+/// fields are inert, too small to edit (ADR 0041).
 pub(super) struct Detail<'a> {
     pub(super) font: &'a FontStyle,
     pub(super) lengths: Lengths,
     pub(super) states: &'a mut States,
     pub(super) bounds: Rect,
+    pub(super) is_inert: bool,
 }
 
 /// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out when the node
@@ -327,15 +329,15 @@ pub(super) fn draw_box(
 }
 
 /// Draws `row` of `node` in `rect` (the whole row, from the node's left edge to its right): its
-/// sockets on the edges, and its label or field when it is read (`detail`), under `id`; a field
-/// right of its label in the node's `column` ([`Width::Beside`]).
+/// sockets on the edges, and its label or field as `detail` says, under `id`; a field right of
+/// its label in the node's `column` ([`Width::Beside`]), inert when `detail` says so.
 pub(super) fn draw_row(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (node, row): (&Node, &Row),
     (rect, column): (Rect, f32),
     style: &Style,
-    detail: Option<Detail<'_>>,
+    detail: Detail<'_>,
 ) {
     let line = Rect::from_min_max(
         rect.min,
@@ -352,10 +354,8 @@ pub(super) fn draw_row(
     let text = style.text_of(node);
     match *row {
         Row::Output(index) => {
-            if let Some(detail) = detail {
-                let name = output_name(kind, index).unwrap_or_default();
-                ui.label(name, inner(line), detail.font, text, Align::End);
-            }
+            let name = output_name(kind, index).unwrap_or_default();
+            ui.label(name, inner(line), detail.font, text, Align::End);
             if let Some(ty) = kind.output(index) {
                 socket(ui, Vec2::new(line.max.x, line.center().y), ty, 1, style);
             }
@@ -366,25 +366,31 @@ pub(super) fn draw_row(
             ends,
             field,
         } => {
-            if let Some(detail) = detail {
-                let name = input_name(kind, input).unwrap_or_default();
-                match field {
-                    Some(field) => {
-                        let shown = (node, input, field);
-                        let Detail {
-                            lengths,
-                            states,
-                            bounds,
-                            ..
-                        } = detail;
-                        let id = id.with(input as u64);
-                        let at = (inner(rect), bounds);
-                        let label = (name, column);
+            let name = input_name(kind, input).unwrap_or_default();
+            match field {
+                Some(field) => {
+                    let shown = (node, input, field);
+                    let Detail {
+                        lengths,
+                        states,
+                        bounds,
+                        is_inert,
+                        ..
+                    } = detail;
+                    let id = id.with(input as u64);
+                    let at = (inner(rect), bounds);
+                    let label = (name, column);
+                    let mut draw = |ui: &mut Ui<'_>| {
                         fields::draw(ui, id, shown, label, at, style, (lengths, states));
+                    };
+                    if is_inert {
+                        ui.inert(draw);
+                    } else {
+                        draw(ui);
                     }
-                    None => {
-                        ui.label(name, inner(line), detail.font, text, Align::Start);
-                    }
+                }
+                None => {
+                    ui.label(name, inner(line), detail.font, text, Align::Start);
                 }
             }
             if let Some((ty, multi)) = kind.input(input) {
@@ -402,9 +408,16 @@ pub(super) fn draw_row(
             }
         }
         Row::Type => {
-            if let (Some(detail), Some(family)) = (detail, data_type::family_of(kind)) {
+            if let Some(family) = data_type::family_of(kind) {
                 let at = (inner(line), detail.bounds);
-                data_type::draw(ui, id.with(TYPE_ROW), (node, family), at, detail.states);
+                let mut draw = |ui: &mut Ui<'_>| {
+                    data_type::draw(ui, id.with(TYPE_ROW), (node, family), at, detail.states);
+                };
+                if detail.is_inert {
+                    ui.inert(draw);
+                } else {
+                    draw(ui);
+                }
             }
         }
         // Drawn with what the socket gives ([`super::preview`]).

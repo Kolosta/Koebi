@@ -1,6 +1,7 @@
 # 0030. The interface in zoomable spaces: every component scales with the space it lies in
 
-- Status: Accepted
+- Status: Accepted, its detail by scale superseded by [0041](0041-nodes-drawn-whole-at-any-scale.md)
+  for the Node Graph
 - Date: 2026-11-17
 - Deciders: @Kolosta
 

@@ -1,8 +1,8 @@
 //! What the Node Graph's nodes show (#405): the fields of the inputs no link enters, as wide
 //! whatever their values; the unused sockets, shown until the action or the bar's
-//! switch hides them; detail by scale, from labels and fields to boxes and sockets, then
-//! blocks; the fields right of their labels in one column; steady frames of each; labels in
-//! every language; and the editor's images.
+//! switch hides them; the nodes drawn whole at any scale, their fields inert where too small to
+//! edit (ADR 0041); the fields right of their labels in one column; steady frames of each;
+//! labels in every language; and the editor's images.
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::kinds::{fill, float, path_object};
@@ -156,30 +156,33 @@ fn a_node_keeps_its_width_as_its_values_change() {
 }
 
 #[test]
-fn detail_follows_the_scale_labels_then_sockets_then_blocks() {
+fn nodes_are_drawn_whole_at_any_scale() {
     let (document, ..) = document();
     let nodes = document.graph().nodes().count();
     let mut harness = Harness::sized(document, Vec2::new(2400.0, 1600.0));
-    let style = harness.style();
     let (readable, label) = (
         harness.styles.zoom.readable_size,
         harness.styles.text.label.size,
     );
-    // At their size: labels and fields.
-    all_at(&mut harness, 1.0);
-    assert!(harness.scene.glyph_count() > 0);
-    // Where labels are too small to read but headers are not: boxes and sockets, no text.
-    let boxes = f64::from(readable / style.header_height) * 1.2;
-    assert!(boxes * f64::from(label) < f64::from(readable), "{boxes}");
-    all_at(&mut harness, boxes);
-    assert_eq!(harness.scene.glyph_count(), 0);
-    // The canvas, then a body, a header and sockets for each node.
-    assert!(harness.scene.rect_count() > 1 + 3 * nodes, "{nodes}");
-    // Farther: a block for each node over the canvas.
-    all_at(&mut harness, ZOOM_RANGE.0);
-    assert!(f64::from(style.header_height) * ZOOM_RANGE.0 < f64::from(readable));
-    assert_eq!(harness.scene.glyph_count(), 0);
-    assert_eq!(harness.scene.rect_count(), 1 + nodes);
+    let drawn = |harness: &mut Harness, zoom: f64| {
+        all_at(harness, zoom);
+        (harness.scene.rect_count(), harness.scene.glyph_count())
+    };
+    // At their size, every label and field.
+    let (rects, glyphs) = drawn(&mut harness, 1.0);
+    assert!(glyphs > 0);
+    // Labels too small to read, then a twentieth of their size: the same boxes and text, the
+    // fields inert.
+    for zoom in [f64::from(readable / label) * 0.9, 0.05] {
+        assert_eq!(drawn(&mut harness, zoom), (rects, glyphs), "at {zoom}");
+    }
+    // As far as the editor goes, a body and a header for each node at least over the canvas;
+    // text smaller than the scene keeps is left out.
+    let least = f64::from(koebi_render::LEAST_TEXT_SIZE);
+    assert!(ZOOM_RANGE.0 * f64::from(label) < least);
+    let (far, none) = drawn(&mut harness, ZOOM_RANGE.0);
+    assert!(far > 1 + 2 * nodes, "{far} for {nodes} nodes");
+    assert_eq!(none, 0);
 }
 
 #[test]
@@ -193,7 +196,7 @@ fn steady_frames_allocate_nothing() {
         "fields up close",
         "a color field and dropdowns",
         "the unused sockets hidden",
-        "blocks far out",
+        "the nodes far out",
     ];
     for screen in screens {
         match screen {
@@ -214,7 +217,7 @@ fn steady_frames_allocate_nothing() {
                 harness.frame();
                 assert!(harness.view.is_hiding_unused);
             }
-            "blocks far out" => all_at(&mut harness, ZOOM_RANGE.0),
+            "the nodes far out" => all_at(&mut harness, ZOOM_RANGE.0),
             _ => {}
         }
         for _ in 0..3 {
@@ -283,13 +286,14 @@ fn the_node_graph_editor_golden() {
 }
 
 #[test]
-fn the_node_graph_boxes_golden() {
-    // Where labels are too small to read but headers are not: boxes and sockets.
+fn the_node_graph_small_and_far_goldens() {
+    // Drawn whole at half their size, the labels too small to read, then at a tenth.
     let (document, ..) = document();
     let mut harness = Harness::new(document);
-    let zoom = harness.styles.zoom.readable_size / harness.style().header_height * 1.2;
-    all_at(&mut harness, f64::from(zoom));
-    assert_golden(&mut harness, "node_graph_boxes");
+    all_at(&mut harness, 0.5);
+    assert_golden(&mut harness, "node_graph_small");
+    all_at(&mut harness, 0.1);
+    assert_golden(&mut harness, "node_graph_far");
 }
 
 #[test]

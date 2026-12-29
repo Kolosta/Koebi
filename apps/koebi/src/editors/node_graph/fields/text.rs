@@ -50,6 +50,11 @@ impl Texts {
         if self.is_drawn { None } else { self.end() }
     }
 
+    /// Whether a field edits.
+    pub(super) const fn is_active(&self) -> bool {
+        self.editing.is_some()
+    }
+
     /// Whether field `id` is the one editing.
     fn is_editing(&self, id: WidgetId) -> bool {
         self.editing.is_some_and(|(field, _)| field == id)
