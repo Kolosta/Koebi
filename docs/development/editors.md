@@ -27,7 +27,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (spline, NURBS order, weights, cyclic and knots, for a path of its own points), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (for a path object made by a path node: the object it takes its path from, then for its own points their spline, NURBS order, weights, cyclic and knots), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
@@ -236,11 +236,16 @@ menus. With no active object, it says so, but in the Document tab.
   shows the link's value, dimmed, and is not edited, its source below it (see *A linked input's
   source*). *Apply Scale* runs
   the operation of the Apply menu (Ctrl+A).
-- **Curve**, for a path object of its own points, shows its subpaths' spline (Bézier,
-  polyline, NURBS), a NURBS's order and, in Edit mode, the selected points' weight; then the
-  toggles: cyclic, and a NURBS's endpoint and Bézier knots. It acts on every subpath in Object
-  mode, on the subpaths of the selected points in Edit mode, and shows the active point's
-  subpath (else the first): a toggle they disagree on shows mixed, and a click sets it on all.
+- **Curve**, for a path object made by a path node, shows first the object it takes its path
+  from (ADR 0042), in an object's row (see *Objects a node reads* below): with one, the path
+  object draws its path, its own points kept, unused, and the rows below give way; Edit mode
+  leaves the path object, whose points are the other object's, edited there. A link driving
+  the input shows what it gives, dimmed, and its source below (see *A linked input's source*).
+  For a path object of its own points, it shows their subpaths' spline (Bézier, polyline,
+  NURBS), a NURBS's order and, in Edit mode, the selected points' weight; then the toggles:
+  cyclic, and a NURBS's endpoint and Bézier knots. It acts on every subpath in Object mode, on
+  the subpaths of the selected points in Edit mode, and shows the active point's subpath (else
+  the first): a toggle they disagree on shows mixed, and a click sets it on all.
   The selection follows the points as Edit mode's edits keep it.
 - **Instance**, for an instance, shows its source in an object's row (see *Objects a node
   reads* below), what it copied of the former source's placement then copied of the new one's,
@@ -347,15 +352,20 @@ menus. With no active object, it says so, but in the Document tab.
   (`10mm` in a document in inches) is converted, to the nanometre; a field not edited keeps
   its length exactly.
 - **Objects a node reads** (a Boolean's operand, an Along Path's content, an instance's
-  source) show in a row ([`picker.rs`](../../apps/koebi/src/editors/properties/picker.rs)): the
-  object by its kind's icon and its name in a dropdown whose menu lists, by name whatever their
-  case, the path objects that may take its place: those whose link there would close no loop,
-  socket by socket, so that a child placed by the modified object may still be its operand
-  ([`ops::operands`, `ops::contents`, `ops::sources`](../../crates/koebi-doc/src/ops/pickable.rs);
-  an instance's source must also let it copy what it copies of its placement). The menu
-  searches as the person types ([`Ui::search_menu`](../../crates/koebi-ui/src/widgets/menu/search.rs):
-  Up and Down move, Enter chooses, Escape closes); the eyedropper picks it; a cross clears it
-  where nothing may stand for it. Each choice is one undo step.
+  source, the object a path object takes its path from) show in a row
+  ([`picker.rs`](../../apps/koebi/src/editors/properties/picker.rs)) holding the object field
+  ([`object_field.rs`](../../apps/koebi/src/editors/object_field.rs)), which the Node Graph's
+  nodes show too: the object by its kind's icon and its name in a dropdown (*None* without one)
+  whose menu lists, by name whatever their case, the objects that may take its place: those
+  whose link or reference there would close no loop, socket by socket, so that a child placed by
+  the modified object may still be its operand
+  ([`ops::operands`, `ops::contents`, `ops::sources`](../../crates/koebi-doc/src/ops/pickable.rs),
+  [`ops::referable`](../../crates/koebi-doc/src/ops/references.rs); an instance's source must
+  also let it copy what it copies of its placement). The menu searches as the person types
+  ([`Ui::search_menu`](../../crates/koebi-ui/src/widgets/menu/search.rs): Up and Down move,
+  Enter chooses, Escape closes); the eyedropper picks it; the select button selects it alone,
+  active; a cross clears it where nothing may stand for it. Each choice is one undo step, and so
+  is the selection. What a link drives shows dimmed.
 - **The eyedropper** ([`picking.rs`](../../apps/koebi/src/editors/picking.rs), ADR 0032)
   starts a session the window's content keeps, so every window picks for it: over each
   viewport's canvas and each Outliner's rows the cursor is a crosshair, a click on a canvas
@@ -461,10 +471,16 @@ cuts their links, deletes, mutes them or hides their unused sockets, or edits th
   in a color field, a dropdown and a text field right of their label
   (`component.node-box.label.gap`, at least `component.node-box.field.size.width.min` wide), lined
   up in one column past the node's widest of those labels; a vector in two number fields, X and Y,
-  on the lines below its label. Geometry, paints, layers, coverage and transforms have no field:
-  their sockets take links. A node is as wide as its widest label or field, and its width does not
-  follow its values: a number field takes room for the widest value its quantity expects
-  (`NumberField::width_for`), a dropdown for its widest choice. None is cut, in any language. A long
+  on the lines below its label; an object in the object field right of its label (see *Objects a
+  node reads* in [Properties](#properties); its dropdown at least
+  `component.node-box.object-field.size.width.min` wide, then its eyedropper, select button and
+  cross), one step named as the input. Inside a node group an object input shows no field: it
+  refers to nothing, the group taking an object through its interface (ADR 0042). Geometry,
+  paints, layers, coverage and transforms have no field: their sockets take links. A node is as
+  wide as its widest label or field, and its width does not follow its values: a number field
+  takes room for the widest value its quantity expects (`NumberField::width_for`), a dropdown
+  for its widest choice, an object field for its narrowest dropdown and its buttons. None is
+  cut, in any language. A long
   list of choices is grouped under headings that choose nothing: a Math node's operations under
   *Functions*, *Comparison*, *Rounding*, *Trigonometric* and *Conversion*, a Vector Math node's
   under *Functions*, *Rounding*, *Measures* and *Directions*, names translated in a `choice heading`

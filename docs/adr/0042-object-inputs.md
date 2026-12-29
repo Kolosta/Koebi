@@ -158,6 +158,22 @@ group's interface.**
     through a link. The points shown are the other object's, edited there. Baking a transform
     into such a Path Data changes nothing.
 
+### The field
+
+- **One field, in the Node Graph and in Properties** (`editors::object_field`): the object's
+  kind icon and name in a dropdown, *None* without one; its menu lists the objects
+  `ops::referable` gives, by name, and searches them. Beside it come an eyedropper (ADR 0032), a
+  button that selects the object, and a cross that clears the reference.
+- **Each change is one undo step**: a choice, a pick, a clear. Selecting is a step of the
+  history, as any selection is.
+- **Inside a node group, an object input shows no field**: it refers to nothing there. Its
+  socket takes the object from the group's interface.
+- **Properties shows Path Data's Object input** in the Curve panel of the path object it makes.
+  With an object set, the rows of the path object's own points give way. A link driving the
+  input shows the object it gives, dimmed, and the link's source, as other driven inputs do.
+- **The list follows the document's outline and structure**: a link or a reference set
+  anywhere may let an object stand in a field, or no longer.
+
 ## Consequences
 
 - An object is named by a field in the node that reads it, not by a link across the graph.

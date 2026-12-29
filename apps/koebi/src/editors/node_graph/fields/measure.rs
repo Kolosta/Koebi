@@ -1,7 +1,8 @@
 //! How much room a node's field asks for. Widths do not follow the values, so that a node keeps
 //! its width as they change: a number field takes room for the widest value its quantity
-//! expects ([`widest`]), a dropdown for its widest choice, and fields right of their labels line
-//! up in one column ([`Width::Beside`]).
+//! expects ([`widest`]), a dropdown for its widest choice, an object field for its narrowest
+//! dropdown and its buttons, and fields right of their labels line up in one column
+//! ([`Width::Beside`]).
 
 use koebi_doc::Quantity;
 use koebi_i18n::trc;
@@ -12,6 +13,7 @@ use crate::editors::choices;
 use crate::editors::inputs::as_quantity;
 use crate::editors::lengths::Lengths;
 use crate::editors::node_graph::style::Style;
+use crate::editors::object_field;
 
 /// The widest value a number field of `quantity` expects, as it shows it (in the document's
 /// unit, in degrees): what its room is measured with.
@@ -26,6 +28,9 @@ pub(in super::super) const fn widest(quantity: Quantity) -> f64 {
 
 /// The whole number a whole number field expects at widest.
 const WHOLE_SAMPLE: f64 = -1000.0;
+
+/// How many buttons an object field shows after its dropdown: it clears.
+const OBJECT_BUTTONS: usize = object_field::buttons(true);
 
 /// The room a row asks for inside a node's padding.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,6 +81,13 @@ pub(in super::super) fn width(
             return Width::Beside {
                 label: ui.text_width(label, font),
                 field: style.field_min_width,
+            };
+        }
+        // Its buttons, squares as high as the row, after the dropdown.
+        Field::Object => {
+            return Width::Beside {
+                label: ui.text_width(label, font),
+                field: style.object_min_width + OBJECT_BUTTONS as f32 * style.row_height,
             };
         }
         Field::Choice(kind) => {

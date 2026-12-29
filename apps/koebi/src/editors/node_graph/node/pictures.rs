@@ -8,7 +8,8 @@
 //! always is, an edge lies less than half a pixel from where drawing it anew would put it.
 //!
 //! A picture is recorded again when its node changes (its revision: its inputs, settings and
-//! the links into it), when its title, its muting or its selection does, or what it lays out
+//! the links into it), when its title, its muting or its selection does, the objects its
+//! object fields show are renamed or change kind, or what it lays out
 //! (its rows, its size, the names of a node group's sockets); they all are when what the nodes
 //! are measured on changes (the document, its unit, the language, the fonts and the metrics),
 //! the design does (another theme, another token) or the fields may edit or not (a gesture
@@ -37,6 +38,9 @@ struct Shown {
     layer: Layer,
     /// What it lays out ([`super::super::keys::shape`]).
     shape: u64,
+    /// A fingerprint of the objects its object fields show, their names and kinds; 0 without
+    /// such a field.
+    objects: u64,
 }
 
 /// A node's picture, and that of what it shows of its sockets.
@@ -128,13 +132,14 @@ impl Pictures {
     }
 
     /// Gives the picture of `node`, the node at `at` drawn at `place` in `layer`, laid out as
-    /// `shape` says ([`super::super::keys::shape`]), recording it first with `draw` when it
-    /// shows something else or nothing yet.
+    /// `shape` says ([`super::super::keys::shape`]), its object fields showing what `objects`
+    /// fingerprints, recording it first with `draw` when it shows something else or nothing
+    /// yet.
     pub(super) fn give(
         &mut self,
         ui: &mut Ui<'_>,
         (at, node, place): (usize, &Node, Vec2),
-        (layer, shape): (Layer, u64),
+        (layer, shape, objects): (Layer, u64, u64),
         draw: impl FnOnce(&mut Ui<'_>),
     ) {
         let Some(entry) = self.entries.get_mut(at) else {
@@ -147,6 +152,7 @@ impl Pictures {
             is_muted: node.is_muted(),
             layer,
             shape,
+            objects,
         };
         let title = rows::title(node);
         if entry.shown != Some(shown) || entry.title != title {

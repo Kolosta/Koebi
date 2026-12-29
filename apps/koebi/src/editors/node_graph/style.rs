@@ -47,6 +47,8 @@ pub(super) struct Style {
     pub(super) label_gap: f32,
     /// The narrowest a field right of its label is.
     pub(super) field_min_width: f32,
+    /// The narrowest an object field's dropdown is, its buttons after it.
+    pub(super) object_min_width: f32,
     /// What a node shows of a socket (ADR 0037).
     pub(super) preview: Preview,
     /// Each socket type's color, in the order of [`type_index`].
@@ -191,6 +193,7 @@ impl Style {
             min_width: design.get(c::NODE_BOX_SIZE_WIDTH_MIN).max(1.0),
             label_gap: design.get(c::NODE_BOX_LABEL_GAP).max(0.0),
             field_min_width: design.get(c::NODE_BOX_FIELD_SIZE_WIDTH_MIN).max(1.0),
+            object_min_width: design.get(c::NODE_BOX_OBJECT_FIELD_SIZE_WIDTH_MIN).max(1.0),
             preview: Preview::resolve(design),
             sockets: sockets.map(|token| design.get(token)),
             socket_size: design.get(c::NODE_PORT_SIZE_DEFAULT).max(1.0),

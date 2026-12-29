@@ -2,18 +2,36 @@
 //! scale (ADR 0041), the selected ones over the others, what is outside the clip or out of sight
 //! skipped.
 
+use core::hash::{Hash, Hasher};
+use std::hash::DefaultHasher;
+
 use koebi_core::{Rect, Vec2};
 use koebi_doc::eval::Inspected;
-use koebi_doc::{Graph, Node, Selection};
+use koebi_doc::{Document, Graph, Node, Selection, SocketRef};
 use koebi_ui::{Align, Ui, WidgetId};
 
-use super::super::fields::States;
+use super::super::fields::{Objects, States};
 use super::super::links;
 use super::super::preview::{self, Inspecting};
 use super::super::rows::{self, Detail, Look, Row};
 use super::super::style::Style;
 use super::{Layer, Pictures, Shapes};
 use crate::editors::lengths::Lengths;
+use crate::editors::object_field;
+
+/// A fingerprint of the objects `node`'s inputs refer to as its object fields show them from
+/// `document`, their names and kinds: what its picture follows besides the node. Names are typed
+/// by the user: the standard hasher takes them.
+fn objects_shown(node: &Node, document: &Document) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    let graph = document.graph();
+    for index in (0..).take_while(|&index| node.input(index).is_some()) {
+        if let Some(object) = graph.reference(SocketRef::new(node.id(), index)) {
+            object_field::shown(document, object).hash(&mut hasher);
+        }
+    }
+    hasher.finish()
+}
 
 impl Shapes {
     /// Draws every node over `graph`, in graph units, under `id`, the selected nodes of
@@ -22,15 +40,15 @@ impl Shapes {
     /// given, which no field of theirs owning the input does not keep. Each node is drawn whole
     /// at any scale; where the labels are too small to read, its fields are inert (ADR 0041),
     /// and when `pictures` are given it is drawn again from its own among them. Lengths
-    /// read as `lengths`; the fields keep their states in `states` and their menus and pickers
-    /// inside `bounds` (the editor, in the window); what the nodes show of their sockets is
-    /// asked for through `inspecting`.
+    /// read as `lengths`; the fields keep their states in `states`, list and pick objects through
+    /// `objects` and keep their menus and pickers inside `bounds` (the editor, in the window);
+    /// what the nodes show of their sockets is asked for through `inspecting`.
     pub(in crate::editors::node_graph) fn draw(
         &self,
         ui: &mut Ui<'_>,
         (id, graph, selection, in_sight): (WidgetId, &Graph, &Selection, Option<Rect>),
         style: &Style,
-        (lengths, states, bounds): (Lengths, &mut States, Rect),
+        (lengths, states, mut objects, bounds): (Lengths, &mut States, Objects<'_>, Rect),
         mut inspecting: Inspecting<'_>,
         pictures: Option<&mut Pictures>,
     ) {
@@ -51,6 +69,7 @@ impl Shapes {
                     font,
                     lengths,
                     states: &mut *states,
+                    objects: objects.reborrow(),
                     bounds,
                     is_inert,
                 };
@@ -79,6 +98,11 @@ impl Shapes {
         let Some(node) = graph.node(self.nodes[at].node) else {
             return;
         };
+        let objects = if pictures.is_some() && self.nodes[at].shows_objects {
+            objects_shown(node, detail.objects.document)
+        } else {
+            0
+        };
         let (read, mut detail) = ((detail.font, detail.lengths), detail);
         let mut body =
             |ui: &mut Ui<'_>| self.draw_body(ui, (id, node, at), style, layer, &mut detail);
@@ -91,7 +115,7 @@ impl Shapes {
             return;
         };
         let place = self.places[at];
-        let look = (layer, self.nodes[at].key);
+        let look = (layer, self.nodes[at].key, objects);
         pictures.give(ui, (at, node, place), look, body);
         let asked = pictures.asking();
         for (socket, look, rect) in self.previews(at, style) {
@@ -164,6 +188,7 @@ impl Shapes {
                 font: detail.font,
                 lengths: detail.lengths,
                 states: &mut *detail.states,
+                objects: detail.objects.reborrow(),
                 bounds: detail.bounds,
                 is_inert: detail.is_inert,
             };

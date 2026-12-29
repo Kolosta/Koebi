@@ -79,7 +79,7 @@ impl Harness {
     /// A Node Graph of `document` showing every socket, inside the group `user` uses, entered
     /// with Tab.
     #[track_caller]
-    fn entered(document: Document, user: NodeId) -> Self {
+    pub(super) fn entered(document: Document, user: NodeId) -> Self {
         let mut harness = Self::wiring(document);
         harness.click_on(harness.header(user));
         harness.tab(Modifiers::NONE);

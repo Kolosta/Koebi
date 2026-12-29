@@ -138,7 +138,7 @@ mod tests {
                 let mut widths = Widths::default();
                 for node in graph.nodes() {
                     rows.clear();
-                    rows_of(&graph, node, true, &mut rows);
+                    rows_of((&graph, true), node, true, &mut rows);
                     for row in &rows {
                         let once = widths.of(&mut ui, (node, row), lengths, &style);
                         let each = width(&mut ui, node, row, lengths, &style);

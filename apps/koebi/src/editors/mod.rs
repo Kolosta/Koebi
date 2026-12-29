@@ -25,6 +25,7 @@ mod mark_shapes;
 pub(crate) mod navigation;
 pub(crate) mod node_graph;
 pub(crate) mod node_names;
+mod object_field;
 pub(crate) mod objects;
 pub(crate) mod outliner;
 mod paint;

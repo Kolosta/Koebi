@@ -75,6 +75,12 @@ impl View {
             .unwrap_or_else(|| document.graph())
     }
 
+    /// Whether the graph it shows of `document` is the top graph ([`View::graph`]), whose
+    /// object inputs refer to objects (ADR 0042).
+    pub(super) fn is_top(&self, document: &Document) -> bool {
+        self.path.is_empty() || document.graph_at(&self.path).is_none()
+    }
+
     /// What it shows selected of `session`: the selection when its nodes lie in the graph it
     /// shows, else none.
     pub(super) fn selection<'a>(&self, session: &'a Session) -> &'a Selection {

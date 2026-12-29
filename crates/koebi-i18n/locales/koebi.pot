@@ -1552,8 +1552,8 @@ msgid ""
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/object_field.rs
 #: apps/koebi/src/editors/outliner/bar.rs
-#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr ""
@@ -1638,6 +1638,14 @@ msgstr ""
 #: apps/koebi/src/editors/node_graph/data_type.rs
 msgctxt "data type"
 msgid "Coverage"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/fields/object.rs
+msgid "The object the node reads"
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/fields/object.rs
+msgid "Reads no object"
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/fields.rs
@@ -2695,6 +2703,19 @@ msgctxt "socket type"
 msgid "unknown"
 msgstr ""
 
+#: apps/koebi/src/editors/object_field.rs
+msgid "Picks the object in a viewport or an outliner"
+msgstr ""
+
+#: apps/koebi/src/editors/object_field.rs
+msgid "Selects the object"
+msgstr ""
+
+#: apps/koebi/src/editors/object_field.rs
+msgctxt "object"
+msgid "None"
+msgstr ""
+
 #: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Group"
@@ -2947,6 +2968,7 @@ msgid "Collection"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
+#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -3670,10 +3692,6 @@ msgid "Paint Order"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgid "Picks the object in a viewport or an outliner"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/picker.rs
 msgid "Operand"
 msgstr ""
 
@@ -3718,8 +3736,17 @@ msgid "The object the instance shows"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgctxt "object"
-msgid "None"
+msgid "Set Object"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid ""
+"The object whose path the path object draws: its own points "
+"are kept, unused, while one is set"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Draws the path object's own points"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/tabs.rs

@@ -1,4 +1,5 @@
-//! The Curve panel: shown for a path object of its own points only, acting on every subpath in
+//! The Curve panel: shown for a path object made by a path node, its subpaths' rows for one of
+//! its own points (its object's row: [`super::references`]), acting on every subpath in
 //! Object mode and on those of the selected points in Edit mode, in one undo step each, the
 //! selection following the points; its steady frames, its labels and its image.
 
@@ -75,7 +76,8 @@ fn edit_point(harness: &mut Harness, object: NodeId, subpath: u32, anchor: u32) 
 }
 
 #[test]
-fn the_curve_panel_shows_for_a_path_of_its_own_points_only() {
+fn the_curve_panel_shows_for_a_path_node_and_its_subpaths_for_points_of_its_own() {
+    // A rectangle: no path node, no panel.
     let (document, _) = document(0);
     let harness = Harness::new(document);
     assert!(
@@ -84,6 +86,8 @@ fn the_curve_panel_shows_for_a_path_of_its_own_points_only() {
             .widget_rect(curve(curve_ids::SPLINE))
             .is_none()
     );
+    let object = curve(curve_ids::OBJECT).with(0);
+    assert!(harness.state.widget_rect(object).is_none());
     let (document, _) = lines();
     let harness = Harness::new(document);
     assert!(

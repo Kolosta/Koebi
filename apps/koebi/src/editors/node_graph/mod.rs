@@ -64,6 +64,7 @@ use koebi_workspace::EditorId;
 
 use super::lengths::Lengths;
 use super::navigation::{Camera, Navigation, Steps, ZoomRange};
+use super::picking::Picking;
 use crate::canvas::Previews;
 use node::{Pictures, Shapes, pictures};
 use style::Style;
@@ -212,6 +213,8 @@ pub(crate) struct Shown<'a> {
     pub(crate) window: Rect,
     /// The window's previews, which show what the nodes' sockets give.
     pub(crate) previews: &'a mut Previews,
+    /// The eyedropper's session, which the nodes' object fields start and read.
+    pub(crate) picking: &'a mut Picking,
 }
 
 /// Shows the Node Graph of `shown` in `rect`. Returns the operation its context menu chose,
@@ -230,6 +233,7 @@ pub(crate) fn show(
         generation,
         window,
         previews,
+        picking,
     } = shown;
     let owner = owner(editor);
     let style = Style::resolve(design);
@@ -248,7 +252,11 @@ pub(crate) fn show(
     let document = session.document();
     view.shapes.update(
         ui,
-        (document, view.graph(document), generation),
+        (
+            document,
+            (view.graph(document), view.is_top(document)),
+            generation,
+        ),
         view.is_hiding_unused,
         &style,
     );
@@ -298,7 +306,11 @@ pub(crate) fn show(
         let document = session.document();
         view.shapes.update(
             ui,
-            (document, view.graph(document), generation),
+            (
+                document,
+                (view.graph(document), view.is_top(document)),
+                generation,
+            ),
             view.is_hiding_unused,
             &style,
         );
@@ -316,7 +328,7 @@ pub(crate) fn show(
         };
         view.pictures.keep_for(context, &view.shapes);
         ui.clipped(rect, |ui| {
-            draw(ui, id, rect, view, &style, (session, previews));
+            draw(ui, id, rect, view, &style, (session, previews, picking));
         });
         view.fields.apply(session, fields, &view.path);
         context::open(ui, view, rect, &style);
@@ -387,15 +399,15 @@ fn framing(rect: Rect, shapes: &Shapes) -> Option<Camera> {
 }
 
 /// The canvas, its dots, over them the links and the nodes of `session`'s document in the
-/// graph's space, what they show of their sockets asked from `previews`, and the selection box
-/// being drawn.
+/// graph's space, what they show of their sockets asked from `previews`, their object fields'
+/// eyedropper picking in `picking`, and the selection box being drawn.
 fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
     rect: Rect,
     view: &mut View,
     style: &Style,
-    (session, previews): (&Session, &mut Previews),
+    (session, previews, picking): (&Session, &mut Previews, &mut Picking),
 ) {
     let camera = view.camera;
     let scene = ui.scene();
@@ -414,22 +426,32 @@ fn draw(
     // The graph the editor shows. The nodes outside it are skipped as well, whatever holds the
     // input, when no field of theirs can own it: a drag of the editor's own holds it, or no
     // field's menu or picker is open, none holds a gesture and no widget is pressed or edits
-    // text (a menu, another editor's operation).
+    // text (a menu, another editor's operation). While the eyedropper picks, and until its
+    // field reads what it picked, every node is drawn, live: its session lasts while the field
+    // that started it is drawn.
     let corners = (
         select::to_graph(view, rect, rect.min),
         select::to_graph(view, rect, rect.max),
     );
     let seen = Rect::from_min_max(corners.0.min(corners.1), corners.0.max(corners.1));
     let is_own_drag = view.selecting.is_dragging() || view.cutting.is_cutting();
-    let is_culling = is_own_drag || !(view.fields.is_holding() || ui.is_widget_holding_input());
+    let is_picking = picking.is_busy();
+    let is_culling =
+        !is_picking && (is_own_drag || !(view.fields.is_holding() || ui.is_widget_holding_input()));
     // The nodes too small to edit are drawn as they were last unless a field of theirs may own
     // the input, whatever else holds it.
-    let is_picturing = !view.fields.may_own_input();
+    let is_picturing = !is_picking && !view.fields.may_own_input();
     ui.space(space, |ui| {
         let wiring = view.selecting.wiring();
         let detached = wiring.and_then(linking::Wiring::detached);
         let hovered = links::draw(ui, (graph, &view.shapes), style, (detached, seen));
-        let fields = (Lengths::of_document(document), &mut view.fields, rect);
+        let objects = fields::Objects { document, picking };
+        let fields = (
+            Lengths::of_document(document),
+            &mut view.fields,
+            objects,
+            rect,
+        );
         let in_sight = is_culling.then_some(seen);
         let shown = (id.with(NODES), graph, selection, in_sight);
         let pictures = is_picturing.then_some(&mut view.pictures);

@@ -1,6 +1,11 @@
-//! The Curve panel of a Properties editor's Object tab ([`super`]): the subpaths of a path
-//! object of its own points.
+//! The Curve panel of a Properties editor's Object tab ([`super`]): for a path object made by a
+//! path node, the object it takes its path from, then the subpaths of its own points.
 //!
+//! - **The object** ([`picker::PATH`], ADR 0042): with one, the path object draws its path, and
+//!   its own points are kept, unused: their rows give way, and Edit mode leaves the path object,
+//!   whose points are the other object's, edited there. Choosing it, picking it with the
+//!   eyedropper or clearing it is one undo step. A link driving it shows its source below, on a
+//!   row whose square unlinks it ([`link::source_row`]).
 //! - **What it acts on:** every subpath in Object mode. In Edit mode, the subpaths of the
 //!   selected points; with no point selected, its rows dim.
 //! - **What it shows:** the settings of the subpath of the active point in Edit mode, else of
@@ -14,15 +19,19 @@
 //!   selection follows the points as Edit mode's edits keep it ([`paths`]).
 
 use koebi_core::Rect;
+use koebi_doc::kinds::path_data;
 use koebi_doc::ops::{self, OpError};
 use koebi_doc::session::Element;
-use koebi_doc::{Document, Mode, NodeId};
+use koebi_doc::{Document, Mode, NodeId, SocketRef, transforms};
 use koebi_geom::{MAX_ORDER, Path, Remap, Spline, SplineKind};
 use koebi_i18n::{n_, tr};
 use koebi_ui::{Checkbox, Dropdown, MenuItem, MenuState, NumberField, Ui, WidgetId};
 
+use super::picker::{self, PickerState};
 use crate::editors::fields::Edits;
+use crate::editors::inputs::link;
 use crate::editors::panels::group;
+use crate::editors::picking::Picking;
 use crate::editors::placement::Editing;
 use crate::operations::edit::paths::{self, touched};
 
@@ -40,6 +49,8 @@ pub(super) mod ids {
     pub(in super::super) const ENDPOINT: u64 = 4;
     /// A NURBS's Bézier knots.
     pub(in super::super) const BEZIER: u64 = 5;
+    /// The object it takes its path from.
+    pub(in super::super) const OBJECT: u64 = 6;
 }
 
 /// The splines the dropdown lists, with their names.
@@ -205,21 +216,42 @@ fn reshaped(
     paths::reshape(document, object, path, remap.as_ref())
 }
 
-/// The content of the Curve panel in `rect` for the path object `object`, its spline menu
-/// `spline` opening inside `window`, editing it through `editing`: its height. Nothing shows
-/// for an object of no path data.
+/// The content of the Curve panel in `rect` for the path object `object`, its menus opening
+/// inside `window` (the spline's kept in `spline`, the object's in `picker`, beside the
+/// eyedropper's session), editing it through `editing`: its height. Nothing shows for an
+/// object of no path node, and only the object's row for one taking another object's path.
 pub(super) fn curve(
     ui: &mut Ui<'_>,
     (id, rect, window): (WidgetId, Rect, Rect),
     editing: &mut Editing<'_>,
-    spline: &mut MenuState,
+    (spline, picker, picking): (&mut MenuState, &mut PickerState, &mut Picking),
     object: NodeId,
 ) -> f32 {
     let mut rows = group(ui, rect);
+    if ops::path_data_of(editing.session.document(), object).is_none() {
+        return rows.height();
+    }
+    // The object it takes its path from.
+    let row = (id.with(ids::OBJECT), &mut rows, window);
+    let read = (object, &picker::PATH);
+    if let Some(chosen) = picker::row(ui, row, editing, read, (picker, picking)) {
+        Edits::once(editing.session, picker::PATH.step, |document| {
+            (picker::PATH.set)(document, object, chosen.object())
+        });
+    }
+    // Where a link driving it comes from.
+    let document = editing.session.document();
+    if let Some(node) = ops::path_data_of(document, object) {
+        let input = SocketRef::new(node, path_data::OBJECT.index());
+        if transforms::is_driven(document.graph(), input) {
+            link::source_row(ui, &mut rows, editing, (id.with(ids::OBJECT), input));
+        }
+    }
     let document = editing.session.document();
     let Some(path) = ops::path_of(document, object) else {
         return rows.height();
     };
+    rows.start_group();
     let scope = Scope::of(document, object);
     let selection = document.selection();
     let active = (selection.active_element()).filter(|element| element.object == object);
