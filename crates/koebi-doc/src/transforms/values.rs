@@ -192,6 +192,10 @@ const MAX_NESTED: u32 = 32;
 
 std::thread_local! {
     /// How many reads lie under way on this thread.
+    #[allow(
+        clippy::missing_const_for_thread_local,
+        reason = "the initializer is const: clippy misreads the macro's expansion on Android"
+    )]
     static NESTED: Cell<u32> = const { Cell::new(0) };
 }
 
