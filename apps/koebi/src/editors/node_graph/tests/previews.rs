@@ -2,7 +2,7 @@
 //! it, a value on its lines or a picture in a square, from the frame after it is asked for; a
 //! node showing its live preview, as Shift+H sets for the selected nodes through the
 //! application's keymap; inside a node group, in the scope of the uses entered; what is asked
-//! for as the nodes grow small; steady frames.
+//! for at any zoom; steady frames.
 
 use koebi_core::input::{Key, Modifiers};
 use koebi_core::{Extent, Vec2};
@@ -75,7 +75,7 @@ impl Harness {
 
 /// A new document with a rectangle, a number set to 2.5 and a Preview the number is linked
 /// into: the rectangle, the number, the Preview and the link.
-fn previewed_number() -> (Document, NodeId, NodeId, NodeId, LinkId) {
+pub(super) fn previewed_number() -> (Document, NodeId, NodeId, NodeId, LinkId) {
     let (mut document, rectangle, number, _) = document();
     let value = Value::Float(2.5);
     (document.apply(Edit::SetInput {
@@ -289,27 +289,33 @@ fn inside_a_group_what_a_socket_gives_is_read_in_the_scope_of_the_uses_entered()
 }
 
 #[test]
-fn small_nodes_ask_for_their_pictures_only_and_blocks_for_nothing() {
+fn nodes_ask_for_what_they_show_at_any_zoom() {
     let (document, rectangle, _, shown, _) = previewed_number();
     let mut harness = Harness::wiring(document);
     harness.edit(|document| {
         ops::show_previews(document, &[], &[rectangle], true).expect("shown");
     });
     harness.frame();
-    assert_eq!(harness.asked().len(), 2);
-    // Labels too small to read: the picture still, not the value.
+    let nodes = |harness: &Harness| {
+        let asked = harness.asked().into_iter();
+        let mut nodes: Vec<_> = asked.map(|(_, node, ..)| node).collect();
+        nodes.sort_unstable();
+        nodes
+    };
+    let mut both = vec![rectangle, shown];
+    both.sort_unstable();
+    assert_eq!(nodes(&harness), both);
+    // Labels too small to read, then as far as the editor goes: the value and the picture still.
     let readable = harness.styles.zoom.readable_size / harness.styles.text.label.size;
-    harness.view.camera.zoom = f64::from(readable * 0.9);
+    for zoom in [f64::from(readable * 0.9), ZOOM_RANGE.0] {
+        harness.view.camera.zoom = zoom;
+        harness.frame();
+        assert_eq!(nodes(&harness), both, "at {zoom}");
+    }
+    harness.give();
     harness.frame();
-    let asked: Vec<_> = (harness.asked().into_iter())
-        .map(|(_, node, _, extent)| (node, extent.width >= 16))
-        .collect();
-    assert_eq!(asked, [(rectangle, true)]);
-    assert!(harness.inspection(shown).is_none());
-    // Blocks far out: nothing.
-    harness.view.camera.zoom = ZOOM_RANGE.0;
-    harness.frame();
-    assert_eq!(harness.asked(), []);
+    let value = Some(Inspection::Value(Value::Float(2.5)));
+    assert_eq!(harness.inspection(shown), value);
 }
 
 #[test]

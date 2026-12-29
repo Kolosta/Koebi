@@ -34,12 +34,12 @@ one and link both.
 | [0022](0022-text-on-the-gpu.md) | Text on the GPU from glyph curves, shaping and paragraphs | Accepted |
 | [0023](0023-translations.md) | Translations: gettext catalogs compiled into the binary | Accepted |
 | [0024](0024-layout.md) | Layout: rectangles handed out in immediate mode, no retained tree | Accepted |
-| [0025](0025-batching-across-clips.md) | Batching across clips: each instance carries its clip, overlaps found in a grid | Accepted |
+| [0025](0025-batching-across-clips.md) | Batching across clips: each instance carries its clip, overlaps found in a grid | Accepted, the batch joined superseded by 0041 |
 | [0026](0026-counting-allocations-in-tests.md) | Counting allocations in tests with a global allocator of the test binaries | Accepted |
 | [0027](0027-themes-generated-from-chosen-colors.md) | Themes generated from chosen colors, by contrast rules | Accepted |
 | [0028](0028-document-as-a-typed-node-graph.md) | The document is a typed node graph; layers and collections are views of it | Accepted |
 | [0029](0029-canvas-rendering-from-curves.md) | Canvas rendering: paths from their curves, compositing as a program, exact at any zoom | Accepted |
-| [0030](0030-interface-in-zoomable-spaces.md) | The interface in zoomable spaces: every component scales with the space it lies in | Accepted |
+| [0030](0030-interface-in-zoomable-spaces.md) | The interface in zoomable spaces: every component scales with the space it lies in | Accepted, detail by scale superseded by 0041 |
 | [0031](0031-koebi-document-file.md) | The `.koebi` document: a versioned binary container with its preview, known to each system | Accepted |
 | [0032](0032-editing-across-editors.md) | Editing across editors: one session, operations as live transactions, tool visuals where the pointer is | Accepted |
 | [0033](0033-modules-and-splash-screen.md) | Modules specialize the application; the splash screen starts documents and modules | Accepted, modules superseded by 0038 |
@@ -50,3 +50,4 @@ one and link both.
 | [0038](0038-extensions-add-ons-and-modules.md) | Extensions: add-ons add to Koebi, modules specialize it, and every document opens in every module | Accepted |
 | [0039](0039-nodes-of-several-data-types.md) | Nodes of several data types are families of kinds, one kind per type | Accepted |
 | [0040](0040-every-socket-shown-by-default.md) | A node shows every socket unless it hides its unused ones | Accepted |
+| [0041](0041-nodes-drawn-whole-at-any-scale.md) | The Node Graph draws its nodes whole at any scale | Accepted |

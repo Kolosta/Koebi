@@ -19,28 +19,58 @@ use super::Harness;
 use super::routed::MOTION;
 use crate::bench::{FRAMES, WARM_UP, row};
 
-/// The nodes of [`large`].
-const COUNT: usize = 200;
-/// The numbers among them, each linked into a rectangle's corner radius.
-const NUMBERS: usize = 20;
-/// The numbers among them grouped each alone: a use of a node group of its own in its place.
-const GROUPED: usize = 5;
-/// The objects among them showing their live previews.
-const PREVIEWED: usize = 10;
-/// The Preview nodes among them, each showing an object's layer.
-const PREVIEWS: usize = 5;
-/// The editor's size: a window's.
-const SIZE: Vec2 = Vec2::new(1280.0, 720.0);
+/// How many nodes of each sort a large graph holds ([`graph_of`]).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Mix {
+    /// Every node.
+    count: usize,
+    /// The numbers among them, each linked into a rectangle's corner radius.
+    numbers: usize,
+    /// The numbers among them grouped each alone: a use of a node group of its own in its place.
+    grouped: usize,
+    /// The objects among them showing their live previews.
+    previewed: usize,
+    /// The Preview nodes among them, each showing an object's layer.
+    previews: usize,
+}
 
-/// A document of [`COUNT`] nodes: rectangles on one page, each a path object with its
-/// geometry and its fill, their layers merged by the page's stack, [`NUMBERS`] numbers linked
-/// into the corner radius of as many rectangles, [`GROUPED`] of them each in a node group of its
-/// own, [`PREVIEWED`] objects showing their live previews and [`PREVIEWS`] Preview nodes each
-/// showing an object's layer.
+/// The graph of [`large`] and of the baseline's rows of 200 nodes.
+const TWO_HUNDRED: Mix = Mix {
+    count: 200,
+    numbers: 20,
+    grouped: 5,
+    previewed: 10,
+    previews: 5,
+};
+
+/// Ten times as many of each: the far zooms' graph ([`super::far`]).
+pub(super) const TWO_THOUSAND: Mix = Mix {
+    count: 2_000,
+    numbers: 200,
+    grouped: 50,
+    previewed: 100,
+    previews: 50,
+};
+
+/// The nodes of [`large`].
+const COUNT: usize = TWO_HUNDRED.count;
+/// The editor's size: a window's.
+pub(super) const SIZE: Vec2 = Vec2::new(1280.0, 720.0);
+
+/// A document of [`TWO_HUNDRED`] nodes.
 fn large() -> Document {
+    graph_of(TWO_HUNDRED)
+}
+
+/// A document of `mix.count` nodes: rectangles on one page, each a path object with its
+/// geometry and its fill, their layers merged by the page's stack, `mix.numbers` numbers linked
+/// into the corner radius of as many rectangles, `mix.grouped` of them each in a node group of
+/// its own, `mix.previewed` objects showing their live previews and `mix.previews` Preview nodes
+/// each showing an object's layer.
+pub(super) fn graph_of(mix: Mix) -> Document {
     let (mut document, page) = ops::new_document().expect("a document");
     let count = |document: &Document| document.graph().nodes().count();
-    while count(&document) + 3 <= COUNT - NUMBERS - PREVIEWS {
+    while count(&document) + 3 <= mix.count - mix.numbers - mix.previews {
         ops::add_shape(
             &mut document,
             page.stack,
@@ -52,18 +82,18 @@ fn large() -> Document {
         .filter(|node| node.kind().id() == rectangle::KIND.id)
         .map(koebi_doc::Node::id)
         .collect();
-    let mut numbers = Vec::with_capacity(NUMBERS);
+    let mut numbers = Vec::with_capacity(mix.numbers);
     for &geometry in rectangles
         .iter()
         .cycle()
-        .take(COUNT - PREVIEWS - count(&document))
+        .take(mix.count - mix.previews - count(&document))
     {
         let number = document.add_node(float::KIND).expect("a node");
         let radius = SocketRef::new(geometry, rectangle::CORNER_RADIUS.index());
         (document.link(SocketRef::new(number, 0), radius)).expect("a link");
         numbers.push(number);
     }
-    for (index, &number) in numbers.iter().take(GROUPED).enumerate() {
+    for (index, &number) in numbers.iter().take(mix.grouped).enumerate() {
         let name = format!("Radius {index}");
         ops::group_nodes(&mut document, &[], &[number], &name).expect("a group");
     }
@@ -73,15 +103,15 @@ fn large() -> Document {
         .collect();
     // Spread over the objects, as the numbers are over the rectangles.
     let previewed: Vec<NodeId> = (objects.iter().copied())
-        .step_by(objects.len() / PREVIEWED)
-        .take(PREVIEWED)
+        .step_by(objects.len() / mix.previewed)
+        .take(mix.previewed)
         .collect();
     ops::show_previews(&mut document, &[], &previewed, true).expect("shown");
     for &object in objects
         .iter()
         .skip(1)
-        .step_by(objects.len() / PREVIEWS)
-        .take(PREVIEWS)
+        .step_by(objects.len() / mix.previews)
+        .take(mix.previews)
     {
         let shown = document.add_node(preview::KIND).expect("a node");
         let layer = document.graph().node(object);
@@ -91,8 +121,8 @@ fn large() -> Document {
         ops::link_into(&mut document, &[], from, to, usize::MAX).expect("a link");
     }
     document.select(Selection::default(), "Deselect All");
-    assert_eq!(count(&document), COUNT);
-    assert_eq!(document.graph().groups().count(), GROUPED);
+    assert_eq!(count(&document), mix.count);
+    assert_eq!(document.graph().groups().count(), mix.grouped);
     document.reset_history();
     document
 }

@@ -58,7 +58,7 @@ use text::Texts;
 const SET_INPUT: &str = n_!("Set Input");
 
 /// The field an input with no link shows its value in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Field {
     /// A number in a number field, its label inside, read as `quantity`.
     Number(Quantity),
@@ -234,10 +234,22 @@ impl States {
         self.color.settle();
     }
 
+    /// Whether number fields and colors may edit this frame, and whether the other fields may:
+    /// what the fields show besides their values.
+    pub(super) fn editability(&self) -> (bool, bool) {
+        (self.is_editable, self.is_idle)
+    }
+
     /// Whether a field may own the input: its menu or its picker is open, or it holds a
     /// gesture.
     pub(super) fn is_holding(&self) -> bool {
         self.menu.state.is_open() || self.color.state.is_open() || self.edits.is_holding()
+    }
+
+    /// Whether a field may own the input however small it is drawn: it holds it
+    /// ([`States::is_holding`]) or edits its text, which goes on from the keyboard.
+    pub(super) fn may_own_input(&self) -> bool {
+        self.is_holding() || self.texts.is_active()
     }
 
     /// Forgets what was open or held: another document took the last one's place in the

@@ -84,7 +84,8 @@ pub(crate) fn run(save: bool) -> Result<()> {
          previews and five Preview nodes: still, laid out anew (another document each frame), \
          up close where fields and the previews' pictures show, then also giving the previews \
          what the document gives as the window does each frame, and every node moving with G; \
-         see issues #405 and #421.\n"
+         see issues #405 and #421. Then ten times as many nodes of each sort, shown at 100 %, \
+         25 % and 5 %, every node drawn whole (ADR 0041); see issue #519.\n"
     );
     for line in &table {
         let _ = writeln!(report, "{line}");

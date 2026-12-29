@@ -59,77 +59,77 @@ pub(super) struct Inspecting<'a> {
     pub(super) uses: &'a [NodeId],
 }
 
-/// Draws in `rect`, the row inside the node's padding, what `socket` of `node` gives, as `look`
-/// says: a value in `detail` (the labels' font, how lengths read) when text can be read.
-pub(super) fn draw(
-    ui: &mut Ui<'_>,
+/// Asks for what `socket` of `node` gives, shown in `rect` (the row inside the node's padding)
+/// as `look` says: what to show of it ([`show`]). Asked every frame a node shows it, which
+/// keeps it.
+pub(super) fn ask(
+    ui: &Ui<'_>,
     (node, socket, look): (&Node, Inspected, Look),
     rect: Rect,
     style: &Style,
     inspecting: &mut Inspecting<'_>,
-    detail: Option<(&FontStyle, Lengths)>,
+) -> Showing {
+    let asked = (inspecting.uses, node.id(), socket);
+    let extent = match look {
+        Look::Picture => extent_of(ui, rect.width().min(rect.height())),
+        Look::Value { .. } => VALUE,
+    };
+    inspecting
+        .previews
+        .inspect(asked, extent, style.preview.fill)
+}
+
+/// Draws in `rect`, the row inside the node's padding, `shown`, what a socket of `node` gives
+/// ([`ask`]), as `look` says: a value in the labels' font, its lengths read as `lengths`.
+pub(super) fn show(
+    ui: &mut Ui<'_>,
+    (node, look, shown): (&Node, Look, &Showing),
+    rect: Rect,
+    style: &Style,
+    (font, lengths): (&FontStyle, Lengths),
 ) {
     let preview = &style.preview;
-    let asked = (inspecting.uses, node.id(), socket);
     let text = style.text_of(node);
     match look {
-        Look::Picture => {
-            let side = rect.width().min(rect.height());
-            let extent = extent_of(ui, side);
-            match inspecting.previews.inspect(asked, extent, preview.fill) {
-                Showing::Picture(picture) => {
-                    checker(ui, rect, style);
-                    // The picture's corners rounded as the checkerboard's when it spans it.
-                    let corner = if rect.width() - side < 0.5 {
-                        preview.radius
-                    } else {
-                        0.0
-                    };
-                    let square = Rect::from_center_size(rect.center(), Vec2::splat(side));
-                    ui.scene().push_image(&ImagePrimitive {
-                        uv: picture.uv,
-                        corner_radii: Corners::all(corner),
-                        ..ImagePrimitive::new(picture.image, square)
-                    });
-                }
-                Showing::Blank | Showing::Pending => checker(ui, rect, style),
-                Showing::Nothing => {
-                    background(ui, rect, style);
-                    if let Some((font, _)) = detail {
-                        ui.label(NOTHING, rect, font, style.text_muted, Align::Center);
-                    }
-                }
-                // A value where a picture was awaited, as a link just changed: on a line.
-                Showing::Value(value) => {
-                    background(ui, rect, style);
-                    if let Some((font, lengths)) = detail {
-                        let read = (Quantity::Scalar, lengths);
-                        draw_value(ui, Some(&value), rect, style, (font, text), read);
-                    }
-                }
+        Look::Picture => match shown {
+            Showing::Picture(picture) => {
+                checker(ui, rect, style);
+                let side = rect.width().min(rect.height());
+                // The picture's corners rounded as the checkerboard's when it spans it.
+                let corner = if rect.width() - side < 0.5 {
+                    preview.radius
+                } else {
+                    0.0
+                };
+                let square = Rect::from_center_size(rect.center(), Vec2::splat(side));
+                ui.scene().push_image(&ImagePrimitive {
+                    uv: picture.uv,
+                    corner_radii: Corners::all(corner),
+                    ..ImagePrimitive::new(picture.image, square)
+                });
             }
-        }
+            Showing::Blank | Showing::Pending => checker(ui, rect, style),
+            Showing::Nothing => {
+                background(ui, rect, style);
+                ui.label(NOTHING, rect, font, style.text_muted, Align::Center);
+            }
+            // A value where a picture was awaited, as a link just changed: on a line.
+            Showing::Value(value) => {
+                background(ui, rect, style);
+                let read = (Quantity::Scalar, lengths);
+                draw_value(ui, Some(value), rect, style, (font, text), read);
+            }
+        },
         Look::Value { quantity, .. } => {
             background(ui, rect, style);
-            // Too small to read: its background alone, nothing asked for.
-            let Some((font, lengths)) = detail else {
-                return;
-            };
-            let value = match inspecting.previews.inspect(asked, VALUE, preview.fill) {
+            let value = match shown {
                 Showing::Value(value) => Some(value),
                 Showing::Nothing => None,
                 // Not known yet, or a picture where a value was awaited, as a link just
                 // changed: its background alone.
                 Showing::Picture(_) | Showing::Blank | Showing::Pending => return,
             };
-            draw_value(
-                ui,
-                value.as_ref(),
-                rect,
-                style,
-                (font, text),
-                (quantity, lengths),
-            );
+            draw_value(ui, value, rect, style, (font, text), (quantity, lengths));
         }
     }
 }

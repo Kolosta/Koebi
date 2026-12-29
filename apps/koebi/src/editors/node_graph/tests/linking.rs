@@ -279,7 +279,7 @@ fn the_node_a_link_leaves_far_out_and_another_editor_s_gesture_take_none() {
     harness.release();
     harness.session.cancel(Owner(1));
     assert_eq!(harness.sources(c, VALUE), []);
-    // Far out, where nodes are blocks: sockets take no press.
+    // Far out, where headers are too small to read: sockets take no press.
     harness.view.camera.zoom = 0.05;
     harness.frame();
     harness.drag_to(harness.output_at(a, 0), harness.row_of(c, VALUE));

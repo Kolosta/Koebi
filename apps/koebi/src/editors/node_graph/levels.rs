@@ -98,6 +98,7 @@ impl View {
     /// last one ends, as for another document.
     pub(super) fn reset_level(&mut self, session: &mut Session, owner: Owner) {
         self.shapes = Shapes::default();
+        self.pictures.forget();
         self.navigation.stop();
         self.selecting.stop(session, owner);
         self.cutting.stop();

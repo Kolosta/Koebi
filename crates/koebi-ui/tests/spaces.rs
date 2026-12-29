@@ -1,19 +1,21 @@
 //! Components in zoomable spaces (ADR 0030): drawn as they would be at the matching scale
 //! factor, hit where they show, dragged at the speed of the hand, typed into, clipped in their
 //! own units, their menus open at the window's scale, in spaces zoomed in, zoomed out and
-//! nested, with no code of their own.
+//! nested, with no code of their own; inert, drawn alike and taking no press, and recorded
+//! whole to be given again elsewhere (ADR 0041).
 
 mod common;
 
 use common::render_scaled;
-use koebi_core::{Extent, Rect, Space, Vec2};
+use koebi_core::{Color, Extent, Rect, Space, Vec2};
 use koebi_design::{DesignSystem, Scope};
-use koebi_render::Scene;
+use koebi_input::Context;
+use koebi_render::{Picture, Scene};
 use koebi_testkit::{Image, gpu_or_skip};
 use koebi_text::Fonts;
 use koebi_tokens::{KOEBI, semantic};
 use koebi_ui::{
-    Button, Checkbox, Dropdown, Input, Layer, MenuChoice, MenuItem, MenuState, NumberField,
+    Align, Button, Checkbox, Dropdown, Input, Layer, MenuChoice, MenuItem, MenuState, NumberField,
     Response, Styles, TextField, Ui, UiState, WidgetId,
 };
 
@@ -454,4 +456,151 @@ fn components_in_a_space_draw_as_they_would_at_its_scale() {
     let mean = mean_difference(&small, &reference);
     assert!(mean < 8.0, "mean difference {mean:.2} out of 255");
     gpu.assert_no_validation_errors();
+}
+
+const BENEATH: WidgetId = WidgetId::new("beneath");
+
+/// A widget under the button, wider, and the button over it, inert or not.
+fn button_over_beneath(ui: &mut Ui<'_>, is_inert: bool) -> (Response, Response) {
+    let beneath = ui.interact(BENEATH, rect(0.0, 0.0, 120.0, 60.0));
+    let button = if is_inert {
+        ui.inert(show_button)
+    } else {
+        show_button(ui)
+    };
+    (beneath, button)
+}
+
+#[test]
+fn inert_components_draw_alike_and_take_no_press_which_reaches_beneath() {
+    for pair in spaces() {
+        let space = pair.0.then(pair.1);
+        let shown = space.map_point(button().center());
+        let mut drawn = [0; 2];
+        for is_inert in [false, true] {
+            let mut harness = Harness::new();
+            harness.frame(pair, |ui| button_over_beneath(ui, is_inert));
+            harness.input.pointer_moved(shown);
+            let (beneath, button) = harness.frame(pair, |ui| button_over_beneath(ui, is_inert));
+            assert_eq!(button.hovered, !is_inert, "{space:?}");
+            assert_eq!(beneath.hovered, is_inert, "{space:?}");
+            harness.click(shown);
+            let (beneath, button) = harness.frame(pair, |ui| button_over_beneath(ui, is_inert));
+            assert_eq!(button.clicked, !is_inert, "{space:?}");
+            assert_eq!(beneath.clicked, is_inert, "{space:?}");
+            drawn[usize::from(is_inert)] = harness.scene.rect_count() + harness.scene.glyph_count();
+        }
+        // The same look, inert or not.
+        assert_eq!(drawn[0], drawn[1], "{space:?}");
+    }
+}
+
+#[test]
+fn a_held_component_keeps_its_press_once_inert_and_floating_layers_take_presses() {
+    let pair = spaces()[0];
+    let mut harness = Harness::new();
+    let grip = |ui: &mut Ui<'_>, is_inert: bool| {
+        if is_inert {
+            ui.inert(|ui| ui.interact(BUTTON, button()))
+        } else {
+            ui.interact(BUTTON, button())
+        }
+    };
+    harness.frame(pair, |ui| grip(ui, false));
+    let start = pair.0.then(pair.1).map_point(button().center());
+    harness.input.pointer_moved(start);
+    harness.input.primary_button(true, start);
+    assert!(harness.frame(pair, |ui| grip(ui, false)).pressed);
+    // Turned inert while held: the drag goes on until released.
+    harness.input.pointer_moved(start + Vec2::new(10.0, 0.0));
+    assert!(harness.frame(pair, |ui| grip(ui, true)).held);
+    harness.input.primary_button(false, start);
+    harness.frame(pair, |ui| grip(ui, true));
+    harness.input.primary_button(true, start);
+    assert!(!harness.frame(pair, |ui| grip(ui, true)).pressed);
+    harness.input.primary_button(false, start);
+    // What an inert component opens on a floating layer takes presses.
+    let floating = |ui: &mut Ui<'_>| ui.inert(|ui| ui.on_layer(Layer::FLOATING, show_button));
+    let mut harness = Harness::new();
+    harness.frame(pair, floating);
+    let at = button().center();
+    harness.input.pointer_moved(at);
+    assert!(harness.frame(pair, floating).hovered);
+}
+
+#[test]
+fn inert_zones_and_cut_labels_leave_the_pointer_to_what_lies_beneath() {
+    let pair = (Space::IDENTITY, Space::IDENTITY);
+    let show = |ui: &mut Ui<'_>, is_inert: bool| {
+        let beneath = ui.interact(BENEATH, rect(0.0, 0.0, 120.0, 60.0));
+        let inside = |ui: &mut Ui<'_>| {
+            ui.zone(button(), Context::new("zone"), |ui| {
+                let font = &ui.styles().text.label;
+                let text = "A label far too long for its place";
+                ui.label(text, button(), font, Color::WHITE, Align::Start);
+            });
+        };
+        if is_inert {
+            ui.inert(inside);
+        } else {
+            inside(ui);
+        }
+        beneath
+    };
+    for is_inert in [false, true] {
+        let mut harness = Harness::new();
+        harness.frame(pair, |ui| show(ui, is_inert));
+        harness.input.pointer_moved(button().center());
+        let beneath = harness.frame(pair, |ui| show(ui, is_inert));
+        assert_eq!(beneath.hovered, is_inert);
+        let cut = harness.state.truncated_labels().count();
+        assert_eq!(cut, usize::from(!is_inert), "its whole text shown on rest");
+    }
+}
+
+#[test]
+fn recorded_components_are_given_again_whole_wherever_they_go() {
+    for pair in spaces() {
+        let mut harness = Harness::new();
+        harness.frame(pair, |ui| ui.inert(show_button));
+        let drawn = (harness.scene.rect_count(), harness.scene.glyph_count());
+        assert!(drawn.0 > 0 && drawn.1 > 0);
+        // Recorded clipped out of sight: whole all the same, given again elsewhere.
+        let mut picture = Picture::new();
+        harness.frame(pair, |ui| {
+            ui.clipped(rect(-100.0, -100.0, 1.0, 1.0), |ui| {
+                ui.record(&mut picture, ui.window_space(), show_button);
+            });
+            assert!(!ui.scene().is_recording());
+            ui.scene().push_picture(&picture, Vec2::new(5.0, 5.0));
+        });
+        let given = (harness.scene.rect_count(), harness.scene.glyph_count());
+        assert_eq!(given, drawn, "{pair:?}");
+    }
+}
+
+#[test]
+fn a_picture_recorded_in_a_space_of_its_own_holds_the_same_whatever_space_is_in_force() {
+    // A number field snaps its edges to the pixels of the space it is recorded in, not to
+    // those of the space around.
+    let own = Space::new(1.0, Vec2::new(0.3, 0.7));
+    let draw = |ui: &mut Ui<'_>| {
+        let mut value = 0.5;
+        ui.inert(|ui| NumberField::new(WidgetId::new("number"), &mut value).show(ui, button()));
+    };
+    let mut harness = Harness::new();
+    let mut outside = Picture::new();
+    harness.frame((Space::IDENTITY, Space::IDENTITY), |ui| {
+        ui.record(&mut outside, own, draw);
+    });
+    let bounds = outside.bounds().expect("a field recorded");
+    let corner = own.map_point(button().min);
+    assert_near(bounds.min, Vec2::new(corner.x.round(), corner.y.round()));
+    for pair in spaces() {
+        let mut inside = Picture::new();
+        harness.frame(pair, |ui| {
+            ui.record(&mut inside, own, draw);
+        });
+        assert_eq!(inside.bounds(), Some(bounds), "{pair:?}");
+    }
 }

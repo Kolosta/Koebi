@@ -511,11 +511,21 @@ cuts their links, deletes, mutes them or hides their unused sockets, or edits th
   does; the document and its file keep it. Inside a node group both read the socket in the scope
   of the uses entered. The nodes in sight ask the window's previews for them while they are
   drawn, and they show from the frame after: a picture at the next power of two of its size on
-  screen, the last one showing until it is drawn; values only where labels can be read,
-  pictures until the nodes are blocks.
-- **Detail follows the scale** (`Ui::readable`): where labels are too small to read, nodes keep
-  their boxes and sockets, without labels or fields; farther, where even a header is too small
-  to read, each node is a block of its header's tint.
+  screen, the last one showing until it is drawn; values and pictures at any zoom.
+- **The same nodes at any scale** (ADR 0041): a node is drawn whole however far the view zooms
+  out, its labels, fields, values and previews only smaller. Where labels are too small to read
+  (`Ui::readable`), its fields are inert (`Ui::inert`): drawn as they are, they take no press,
+  which selects or moves the node; a field held or editing keeps working until it ends. The
+  scene leaves out text smaller than a quarter of a physical pixel (`LEAST_TEXT_SIZE`).
+- **Pictures of the nodes**
+  ([`node/pictures.rs`](../../apps/koebi/src/editors/node_graph/node/pictures.rs), ADR 0041):
+  where its fields are inert and none of the graph's fields may own the input, a node is
+  recorded once at 100 % (`Ui::record`) and given again where it lies, scaled with the view
+  (`Scene::push_picture`). It is recorded again when its revision, title, muting, selection or
+  layout (`keys::shape`) changes, and every node is when what the nodes are measured on, the
+  design, the fields' editability or the window's scale factor does; a node that comes or goes
+  leaves the others' pictures as they were. What it shows of its sockets has a picture of its
+  own, recorded again when what the previews give changes.
 - **Links** are curves under the nodes, leaving their output to the right and entering their
   input from the left. An invalid link, kept in the document, is drawn in
   `component.node-cable.color.incompatible`; the pointer resting on it, beside the nodes, shows
@@ -586,9 +596,9 @@ cuts their links, deletes, mutes them or hides their unused sockets, or edits th
   ([`node/sockets.rs`](../../apps/koebi/src/editors/node_graph/node/sockets.rs)) within half its
   size around it plus half its size on screen, inside its node no farther than the padding, short
   of the labels and fields; sockets come before their node and before an invalid link's
-  tooltip. A click there still selects the node. Far out, where nodes are blocks, sockets take
-  no press. The link being moved is drawn following the pointer, over the nodes, not where it
-  lies.
+  tooltip. A click there still selects the node. Far out, where headers are too small to read,
+  sockets take no press. The link being moved is drawn following the pointer, over the nodes,
+  not where it lies.
 - **Cutting** ([`cutting.rs`](../../apps/koebi/src/editors/node_graph/cutting.rs)): Ctrl with
   the right button dragged draws a line where the pointer goes, kept within the editor, thin
   and dashed (`component.node-graph.cut.color`, `.cut.width` and `.cut.dash`, on screen whatever

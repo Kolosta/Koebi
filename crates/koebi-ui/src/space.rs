@@ -22,15 +22,21 @@
 //!   the space like the rest.
 //! - **Detail by scale:** [`Ui::scale`] gives the scale on screen and [`Ui::readable`] tells
 //!   whether text of a size can still be read there (`component.zoom.readable-size`), so that
-//!   every component drops its labels at the same point.
+//!   every space draws components too small to read the same way from the same point.
+//! - **Too small to edit** (ADR 0041): [`Ui::inert`] draws components that take no press, and
+//!   [`Ui::record`] records them in a picture of their own, given again moved and scaled in later
+//!   frames ([`Scene::push_picture`]) as long as they show the same.
 //!
 //! [`Scene::push_space`]: koebi_render::Scene::push_space
+//! [`Scene::begin_picture`]: koebi_render::Scene::begin_picture
+//! [`Scene::push_picture`]: koebi_render::Scene::push_picture
 //! [`Response::drag_delta`]: crate::Response::drag_delta
 //! [`Input`]: crate::Input
 //! [`Layer::FLOATING`]: crate::Layer::FLOATING
 
 use koebi_core::{Rect, Space, Vec2};
 use koebi_design::Resolve;
+use koebi_render::Picture;
 use koebi_tokens::component;
 
 use crate::input::PointerButton;
@@ -88,8 +94,8 @@ impl Ui<'_> {
     }
 
     /// `true` when text `size` local units high is still read on screen at the scale in force
-    /// (`component.zoom.readable-size`): below it, components drop their labels and details,
-    /// all at the same point.
+    /// (`component.zoom.readable-size`): below it, a space drawing components too small to read
+    /// may draw them inert ([`Ui::inert`], ADR 0041), all at the same point.
     pub fn readable(&self, size: f32) -> bool {
         size * self.scale() >= self.styles().zoom.readable_size
     }
@@ -158,6 +164,63 @@ impl Ui<'_> {
     /// what goes to the platform (the window's system menu).
     pub(crate) fn window_press_position(&self, button: PointerButton) -> Option<Vec2> {
         self.input().button_pressed_at(button)
+    }
+}
+
+impl Ui<'_> {
+    /// Draws with `add` components that take no press, drawn as they are: the pointer reaches
+    /// what lies beneath them, as if they were pictures of themselves. A space showing
+    /// components too small to edit draws them so (ADR 0041): a press meant for what holds them
+    /// does not edit one by chance. A component already held keeps its press until released,
+    /// and what opens on a floating layer ([`Layer::FLOATING`]) takes presses again.
+    ///
+    /// [`Layer::FLOATING`]: crate::Layer::FLOATING
+    pub fn inert<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
+        let outer = core::mem::replace(&mut self.inert, true);
+        let result = add(self);
+        self.inert = outer;
+        result
+    }
+
+    /// `true` while drawing inside [`Ui::inert`]: what is drawn takes no press.
+    pub(crate) fn is_inert(&self) -> bool {
+        self.inert
+    }
+
+    /// Draws with `add` into `picture` instead of the scene ([`Scene::begin_picture`]), whole,
+    /// in `space` (from its local units to the window's logical pixels) whatever space is in
+    /// force: nothing is skipped for lying outside the clip in force, which the picture does
+    /// not keep, nor text for being too small. [`Scene::push_picture`] gives it again in later
+    /// frames, moved and scaled, as long as what it shows stays the same: a space showing many
+    /// components too small to edit draws them so at the cost of a copy (ADR 0041).
+    ///
+    /// What snaps to the pixel grid (the edges of components, their lines) snaps to the grid of
+    /// `space`: recorded in a space of its own, a picture holds the same wherever it was
+    /// recorded from, and given at a smaller scale an edge lies less than half a pixel from
+    /// where drawing it anew would put it. A picture takes no input: what `add` draws is inert
+    /// ([`Ui::inert`]), but what it opens on a floating layer, which a picture should not hold.
+    /// Inside another recording, what `add` draws goes to that one and `picture` stays as it
+    /// was.
+    ///
+    /// [`Scene::begin_picture`]: koebi_render::Scene::begin_picture
+    /// [`Scene::push_picture`]: koebi_render::Scene::push_picture
+    pub fn record<R>(
+        &mut self,
+        picture: &mut Picture,
+        space: Space,
+        add: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let clip = self.clip.take();
+        self.scene.push_root_space();
+        let result = self.space(space, |ui| {
+            ui.scene.begin_picture();
+            let result = ui.inert(add);
+            ui.scene.end_picture(picture);
+            result
+        });
+        self.scene.pop_space();
+        self.clip = clip;
+        result
     }
 }
 

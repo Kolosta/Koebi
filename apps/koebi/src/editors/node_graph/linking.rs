@@ -16,7 +16,7 @@
 //!
 //! A press finds a socket within a reach of it ([`socket_at`]), before the node it lies on and an
 //! invalid link's tooltip: a click there still selects the node, a drag links. Far out, where
-//! nodes are blocks of their tint, sockets take no press.
+//! the headers are too small to read, sockets take no press (ADR 0041).
 
 use koebi_core::{Rect, Vec2};
 use koebi_doc::session::RunError;
@@ -85,7 +85,7 @@ pub(super) fn reach(style: &Style, zoom: f64) -> f32 {
 }
 
 /// The socket of `session`'s graph a press at `point`, in graph units, would find in `view`:
-/// none far out, where the nodes are blocks without sockets.
+/// none far out, where the headers are too small to read.
 pub(super) fn socket_at(
     ui: &Ui<'_>,
     view: &View,
@@ -95,7 +95,8 @@ pub(super) fn socket_at(
 ) -> Option<Socket> {
     #[allow(clippy::cast_possible_truncation, reason = "a zoom within its range")]
     let zoom = view.camera.zoom as f32;
-    // As the nodes are drawn: where a header is too small to read, a block.
+    // Where a header is too small to read, a socket is a target no one aims at: a press there
+    // selects or moves its node (ADR 0041).
     if style.header_height * zoom < ui.styles().zoom.readable_size {
         return None;
     }

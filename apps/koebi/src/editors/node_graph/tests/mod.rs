@@ -2,15 +2,16 @@
 //! its bar or not; the first framing and Frame All, the wheel and the middle button, the layout
 //! beside what each node feeds and around placed nodes, links between their sockets, what lays the
 //! nodes out again (another document, names, fonts, metrics) and an invalid link's tooltip. What
-//! the nodes show ([`detail`]): fields, unused sockets, detail by scale, steady frames, labels in
-//! every language and the editor's images. Editing their fields ([`edit`]), selecting ([`select`],
-//! [`select_all`]), moving ([`moving`]), linking ([`linking`]), deleting ([`deleting`]), muting
-//! ([`muting`]) them, hiding their unused sockets ([`sockets`]), showing what their sockets give
-//! ([`previews`]), cutting their links ([`cutting`]), the context menu ([`menus`]), adding nodes
-//! ([`adding`]) and uses of the document's groups ([`adding_groups`]), arranging them
-//! ([`arranging`]), node groups ([`groups`]) and editing inside one ([`inside`]), through the
-//! application's keymap ([`routed`]). A large graph of 200 nodes and the editor's rows of the
-//! performance baseline ([`large`]).
+//! the nodes show ([`detail`]): fields, unused sockets, the same drawing at any scale, steady
+//! frames, labels in every language and the editor's images. Editing their fields ([`edit`]),
+//! selecting ([`select`], [`select_all`]), moving ([`moving`]), linking ([`linking`]), deleting
+//! ([`deleting`]), muting ([`muting`]) them, hiding their unused sockets ([`sockets`]), showing
+//! what their sockets give ([`previews`]), recording the nodes too small to edit ([`pictures`]),
+//! cutting their links ([`cutting`]), the context menu ([`menus`]), adding nodes ([`adding`])
+//! and uses of the document's groups ([`adding_groups`]), arranging them ([`arranging`]), node
+//! groups ([`groups`]) and editing inside one ([`inside`]), through the application's keymap
+//! ([`routed`]). A large graph of 200 nodes and the editor's
+//! rows of the performance baseline ([`large`]), and 2 000 nodes at three zooms ([`far`]).
 
 use std::time::Duration;
 
@@ -44,6 +45,7 @@ mod cutting;
 mod deleting;
 mod detail;
 mod edit;
+pub(crate) mod far;
 mod groups;
 mod inside;
 pub(crate) mod large;
@@ -52,6 +54,7 @@ mod math;
 mod menus;
 mod moving;
 mod muting;
+mod pictures;
 mod previews;
 mod ranges;
 mod routed;

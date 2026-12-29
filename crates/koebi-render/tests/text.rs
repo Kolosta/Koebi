@@ -7,9 +7,9 @@
 mod common;
 
 use common::assert_pixel;
-use koebi_core::{Color, Extent, Rect, Vec2};
+use koebi_core::{Color, Extent, Rect, Space, Vec2};
 use koebi_gpu::TextureFormat;
-use koebi_render::{GlyphPrimitive, RectPrimitive, Renderer2D, Scene};
+use koebi_render::{GlyphPrimitive, LEAST_TEXT_SIZE, RectPrimitive, Renderer2D, Scene};
 use koebi_svg::raster::coverage;
 use koebi_svg::{FillRule, Layer, Paint, Point, Rgba, Stop};
 use koebi_testkit::{HeadlessGpu, Image, gpu_or_skip};
@@ -395,6 +395,54 @@ fn glyphs_without_fonts_or_ink_draw_nothing() {
     );
     assert!((0..16).all(|y| (0..16).all(|x| image.pixel(x, y) == [0, 0, 0, 255])));
     gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn text_smaller_than_the_least_size_pushes_no_glyph() {
+    let (fonts, regular) = fonts();
+    let mut line = TextLine::new();
+    line.layout(&fonts, "Corner radius", &TextStyle::new(regular, 13.0));
+    let glyphs_at = |scale: f32| glyphs_drawn(&line, scale, 1.0);
+    // At its size and a twentieth of it, every glyph; once its em maps below the least size,
+    // none.
+    let all = glyphs_at(1.0);
+    assert!(all > 10, "{all} glyphs");
+    assert_eq!(glyphs_at(0.05), all);
+    assert_eq!(glyphs_at(LEAST_TEXT_SIZE / 13.0 * 1.01), all);
+    assert_eq!(glyphs_at(LEAST_TEXT_SIZE / 13.0 * 0.99), 0);
+    // A glyph pushed alone, as small: culled too.
+    let mut scene = Scene::new();
+    scene.push_glyph(&glyph(
+        regular,
+        GlyphId(36),
+        LEAST_TEXT_SIZE * 0.5,
+        4.0,
+        4.0,
+    ));
+    assert_eq!(scene.glyph_count(), 0);
+}
+
+#[test]
+fn the_least_size_of_text_is_in_the_window_s_pixels() {
+    let (fonts, regular) = fonts();
+    let mut line = TextLine::new();
+    line.layout(&fonts, "Corner radius", &TextStyle::new(regular, 13.0));
+    let all = glyphs_drawn(&line, 1.0, 1.0);
+    // Three physical pixels per logical one: text a third as large still shows.
+    let least = LEAST_TEXT_SIZE / 13.0 / 3.0;
+    assert_eq!(glyphs_drawn(&line, least * 1.01, 3.0), all);
+    assert_eq!(glyphs_drawn(&line, least * 0.99, 3.0), 0);
+    assert_eq!(glyphs_drawn(&line, least * 1.01, 1.0), 0);
+}
+
+/// How many glyphs of `line` a scene drawn at `scale_factor` pushes in a space of `scale`.
+fn glyphs_drawn(line: &TextLine, scale: f32, scale_factor: f32) -> usize {
+    let mut scene = Scene::new();
+    scene.set_scale_factor(scale_factor);
+    scene.push_space(Space::new(scale, Vec2::ZERO));
+    scene.push_text(line, Vec2::new(4.0, 20.0), Color::WHITE);
+    scene.pop_space();
+    scene.glyph_count()
 }
 
 /// A font identifier the two embedded fonts do not cover.

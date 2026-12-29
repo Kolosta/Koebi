@@ -12,8 +12,10 @@
 //!   typed text apply in the order they came, even between two frames.
 //! - **Ending**: Enter keeps the text, Escape restores the text the edit started with, Tab and
 //!   Shift+Tab keep it and edit the next or previous enabled field, and a press outside keeps
-//!   it (or restores it, see [`OutsidePress`]). The text changes as the user types:
-//!   [`TextFieldResponse`] says when it changed and how the edit ended.
+//!   it (or restores it, see [`OutsidePress`]). Drawn inert ([`Ui::inert`]), the field keeps
+//!   editing from the keyboard, and any press ends the edit as one outside does. The text
+//!   changes as the user types: [`TextFieldResponse`] says when it changed and how the edit
+//!   ended.
 //! - **Clipboard**: the interface does not reach the platform; it asks the application, which
 //!   copies [`UiState::copied_text`](crate::UiState::copied_text) to the clipboard and answers
 //!   [`UiState::paste_requested`](crate::UiState::paste_requested) with

@@ -3,7 +3,8 @@
 //! choice are one step each, named as the input, typed values read as their quantities; Ctrl
 //! and the wheel step a number field, not the view; a picker's changes are one step; the fields
 //! wait for another editor's gesture; one menu or picker is open at a time, closed with its
-//! field; steady frames with one open allocate nothing.
+//! field; fields too small to edit take no press, which selects or moves their node (ADR
+//! 0041); steady frames with one open allocate nothing.
 
 use core::f64::consts::FRAC_PI_2;
 use std::time::Duration;
@@ -38,6 +39,18 @@ impl Harness {
         self.state.widget_rect(id).expect("a widget shown")
     }
 
+    /// Where the middle of widget `id` lay on the last frame, in graph units: there whatever
+    /// the zoom, as long as its node stays.
+    #[track_caller]
+    pub(super) fn on_graph(&self, id: WidgetId) -> Vec2 {
+        let point = self.graph(self.rect_of(id).center());
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "a point of the graph shown on screen"
+        )]
+        Vec2::new(point.x as f32, point.y as f32)
+    }
+
     /// Shows the row of input `input` of `node` in the middle of the graph, at the nodes' size.
     #[track_caller]
     pub(super) fn centered(&mut self, node: NodeId, input: usize) {
@@ -47,7 +60,7 @@ impl Harness {
     /// Shows the row of input `input` of `node` in the middle of the graph, `zoom` times the
     /// nodes' size.
     #[track_caller]
-    fn centered_at(&mut self, node: NodeId, input: usize, zoom: f64) {
+    pub(super) fn centered_at(&mut self, node: NodeId, input: usize, zoom: f64) {
         let style = self.style();
         let socket = self.view.shapes.input(node, input, 0, &style);
         let socket = socket.expect("its input shows");
@@ -208,6 +221,38 @@ fn fields_edit_at_every_scale_their_menus_at_the_window_s() {
     harness.input.trigger(&MENU_CHOOSE);
     harness.frame();
     assert_ne!(harness.value(fill, fill::RULE.index()), before);
+}
+
+#[test]
+fn fields_too_small_to_edit_take_no_press_which_selects_or_moves_their_node() {
+    let (document, rectangle, number, _) = document();
+    let fill = fill_of(&document, rectangle);
+    let mut harness = Harness::new(document);
+    let styles = &harness.styles;
+    let small = f64::from(styles.zoom.readable_size / styles.text.label.size) * 0.9;
+    let (value, rule) = (field(number, 0), field(fill, fill::RULE.index()));
+    harness.centered(number, 0);
+    let on_value = harness.on_graph(value);
+    harness.centered(fill, fill::RULE.index());
+    let on_rule = harness.on_graph(rule);
+    // A click on a number field selects its node, and nothing edits.
+    harness.centered_at(number, 0, small);
+    harness.click_on(harness.screen(on_value));
+    assert_eq!(harness.selection().nodes(), [number]);
+    assert!(!harness.state.is_editing_text());
+    // A click on a dropdown opens no menu.
+    harness.centered_at(fill, fill::RULE.index(), small);
+    harness.click_on(harness.screen(on_rule));
+    assert_eq!(harness.view.fields.open(), None);
+    assert_eq!(harness.selection().nodes(), [fill]);
+    // A drag from a number field moves its node, the value as it was.
+    harness.centered_at(number, 0, small);
+    let from = harness.screen(on_value);
+    harness.drag_to(from, from + Vec2::new(0.0, -60.0));
+    harness.release();
+    assert_eq!(harness.value(number, 0), Value::Float(0.0));
+    assert!(harness.placed(number).is_some());
+    assert_eq!(harness.session.owner(), None);
 }
 
 #[test]
