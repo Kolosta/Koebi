@@ -633,17 +633,25 @@ pub fn reshape(doc: &mut Document, object: NodeId, shape: Shape) -> Result<(), O
 /// object's is edited.
 #[must_use]
 pub fn path_of(doc: &Document, object: NodeId) -> Option<&Arc<Path>> {
-    if !is_kind(doc.graph(), object, path_object::KIND.id) {
-        return None;
-    }
-    let source = geometry_of(doc, object)?;
+    let source = path_data_of(doc, object)?;
     if references::reads_another(doc.graph(), source) {
         return None;
     }
     match &doc.graph().node(source)?.settings {
-        Settings::Path(path) if is_kind(doc.graph(), source, path_data::KIND.id) => Some(path),
+        Settings::Path(path) => Some(path),
         _ => None,
     }
+}
+
+/// The path node making path object `object`'s geometry, whatever points it gives: its own, or
+/// those of an object it refers to (ADR 0042). `None` for another object or another kind of
+/// geometry.
+#[must_use]
+pub fn path_data_of(doc: &Document, object: NodeId) -> Option<NodeId> {
+    if !is_kind(doc.graph(), object, path_object::KIND.id) {
+        return None;
+    }
+    geometry_of(doc, object).filter(|&source| is_kind(doc.graph(), source, path_data::KIND.id))
 }
 
 /// The objects Edit mode edits: the selected path objects whose geometry is a path

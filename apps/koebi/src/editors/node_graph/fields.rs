@@ -6,18 +6,24 @@
 //!   in the document's unit, an angle in degrees, a share on a bar from 0 to 1); a whole number;
 //!   a switch in a checkbox beside its label; a color in a color field, a choice in a dropdown
 //!   and a text in a text field ([`text`]), each right of its label; a vector in two number
-//!   fields, X and Y, on the lines below its label. Other types (geometry, paints, layers,
-//!   coverage, transforms) have no field in a node: their sockets take links.
+//!   fields, X and Y, on the lines below its label; an object in the object field
+//!   ([`crate::editors::object_field`]), right of its label: the object in a dropdown of those that
+//!   may stand there, its eyedropper, its select button and a cross clearing it. Inside a node group an
+//!   object input shows none: it refers to nothing, the group taking an object through its
+//!   interface (ADR 0042). Other types (geometry, paints, layers, coverage, transforms) have no
+//!   field in a node: their sockets take links.
 //! - **Widths** do not follow the values, so that a node keeps its width as they change: a number
 //!   field takes room for the widest value its quantity expects ([`widest`]), a dropdown for its
-//!   widest choice. The fields right of their labels line up in one column in their node, past
-//!   the widest of those labels ([`Width::Beside`]).
+//!   widest choice, an object field for its narrowest dropdown and its buttons. The fields right
+//!   of their labels line up in one column in their node, past the widest of those labels
+//!   ([`Width::Beside`]).
 //! - **Editing** ([`super::super::fields::Edits`]): a drag of a number field is one gesture of the
 //!   fields' own owner ([`super::fields_owner`]), kept as one undo step that Escape or a right
 //!   click puts back; a color picker's changes are one too, kept as it closes, given up by bringing
 //!   back the color it opened with (a graph's picker has no palette); a typed value, a step, a
 //!   notch of the wheel with Ctrl, a switch or a choice is one step of its own, named as the input,
-//!   and so is a text once its edit ends. Drawing the nodes reads the document only: what the
+//!   and so is a text once its edit ends, an object chosen, picked or cleared ([`object`]), and
+//!   the object selected by its field's button. Drawing the nodes reads the document only: what the
 //!   fields answered is applied once they are drawn ([`States::apply`]). While another gesture
 //!   runs, the fields wait for it, switches, choices and text fields for the fields' own too; the
 //!   editor's move holds the pointer, so nothing reaches them and they need not dim for it. The
@@ -44,13 +50,16 @@ use super::style::Style;
 use crate::editors::fields::Edits;
 use crate::editors::inputs::{as_quantity, per_shown};
 use crate::editors::lengths::Lengths;
+use crate::editors::object_field::{self, Listed};
 use crate::editors::{choices, node_names};
 
 mod measure;
+mod object;
 mod shared;
 mod text;
 
 pub(super) use measure::{Width, widest, width};
+pub(super) use object::Objects;
 use shared::Shared;
 use text::Texts;
 
@@ -74,6 +83,8 @@ pub(super) enum Field {
     Vector(Quantity),
     /// A text in a text field, right of its label.
     Text,
+    /// An object in an object field, right of its label.
+    Object,
 }
 
 impl Field {
@@ -91,8 +102,8 @@ impl Field {
             SocketType::Enum(kind) => Some(Self::Choice(kind)),
             SocketType::Vector => Some(Self::Vector(quantity)),
             SocketType::Text => Some(Self::Text),
+            SocketType::Object => Some(Self::Object),
             SocketType::Transform
-            | SocketType::Object
             | SocketType::Geometry
             | SocketType::Paint
             | SocketType::Layer
@@ -133,6 +144,10 @@ pub(super) struct States {
     edits: Edits,
     /// The text fields' edit.
     texts: Texts,
+    /// The objects that may stand in the object field whose menu is open.
+    listed: Listed,
+    /// The object an object field's button selects this frame, applied likewise.
+    selected: Option<NodeId>,
 }
 
 /// What a field of input `input` of `node` answered this frame.
@@ -159,6 +174,8 @@ enum Answered {
     },
     /// A switch or a choice: a step of its own.
     Once(Value),
+    /// An object field: the object it refers to now, a step of its own.
+    Refer(Option<NodeId>),
 }
 
 impl States {
@@ -170,6 +187,7 @@ impl States {
         self.is_editable = self.is_idle || holder == Some(owner);
         self.answers.clear();
         self.retyped = None;
+        self.selected = None;
         self.edits.begin_frame(session, owner);
         self.texts.begin();
     }
@@ -222,7 +240,15 @@ impl States {
                 Answered::Once(value) => {
                     Edits::once(session, step, set(value));
                 }
+                Answered::Refer(object) => {
+                    Edits::once(session, step, |document| {
+                        ops::refer(document, graph, node, input, object)
+                    });
+                }
             }
+        }
+        if let Some(object) = self.selected.take() {
+            object_field::select(session, owner, object);
         }
         if let Some((node, ty)) = self.retyped.take() {
             node_names::input_step(node_names::TYPE, &mut self.step);
@@ -260,12 +286,19 @@ impl States {
         self.color = Shared::default();
         self.edits = Edits::default();
         self.texts = Texts::default();
+        self.listed = Listed::default();
     }
 
     /// The field whose menu or picker is open, if any.
     #[cfg(test)]
     pub(super) fn open(&self) -> Option<WidgetId> {
         self.menu.open().or(self.color.open())
+    }
+
+    /// The objects the open object field's menu lists this frame.
+    #[cfg(test)]
+    pub(super) fn found(&self) -> Vec<NodeId> {
+        self.listed.found()
     }
 
     /// Records that the Type row of `node` chose type `ty`.
@@ -304,10 +337,10 @@ const PARTS: [&str; 2] = ["X", "Y"];
 
 /// Draws the field of input `input` of `node`, `label` its label, in `rect` (its row inside the
 /// node's padding, its lines [`Style::row_height`] high and a row gap apart), its menu or picker
-/// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`. A field right
-/// of its label starts `column` plus the label gap past the row's left, `column` being the
-/// node's widest label of such fields. What it answers goes to `states`, applied once the nodes
-/// are drawn.
+/// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`, objects listed
+/// and picked through `objects`. A field right of its label starts `column` plus the label gap
+/// past the row's left, `column` being the node's widest label of such fields. What it answers
+/// goes to `states`, applied once the nodes are drawn.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
@@ -315,7 +348,7 @@ pub(super) fn draw(
     (label, column): (&str, f32),
     (rect, bounds): (Rect, Rect),
     style: &Style,
-    (lengths, states): (Lengths, &mut States),
+    (lengths, states, objects): (Lengths, &mut States, Objects<'_>),
 ) {
     let line = |at: usize| {
         #[allow(clippy::cast_precision_loss, reason = "three lines at most")]
@@ -397,6 +430,11 @@ pub(super) fn draw(
                 _ => "",
             };
             text::text(ui, id, (at, stored), place, states);
+        }
+        (Field::Object, Some(Value::Object(_))) => {
+            let (text, place) = beside(line(0), column, style);
+            ui.label(label, text, font, style.text_of(node), Align::Start);
+            object::field(ui, id, at, (place, bounds), (states, objects));
         }
         // A value of another type than its socket's (a node of a newer version): no field.
         _ => {}
@@ -533,6 +571,7 @@ mod tests {
             Some(Field::Choice(EnumKind::BlendMode))
         );
         assert_eq!(field(SocketType::Int), Some(Field::Whole));
+        assert_eq!(field(SocketType::Object), Some(Field::Object));
     }
 
     #[test]

@@ -36,6 +36,7 @@ pub(super) fn context(ui: &Ui<'_>, style: &Style) -> u64 {
         style.label_gap,
         style.min_width,
         style.field_min_width,
+        style.object_min_width,
         style.preview.size,
         style.preview.padding,
         style.socket_size,

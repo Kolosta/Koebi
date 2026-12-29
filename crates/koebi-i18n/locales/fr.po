@@ -1576,8 +1576,8 @@ msgstr ""
 "par leur nom."
 
 #: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/object_field.rs
 #: apps/koebi/src/editors/outliner/bar.rs
-#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "Rechercher"
@@ -1667,6 +1667,14 @@ msgstr "Calque"
 msgctxt "data type"
 msgid "Coverage"
 msgstr "Couverture"
+
+#: apps/koebi/src/editors/node_graph/fields/object.rs
+msgid "The object the node reads"
+msgstr "L’objet que le nœud lit"
+
+#: apps/koebi/src/editors/node_graph/fields/object.rs
+msgid "Reads no object"
+msgstr "Ne lit aucun objet"
 
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
@@ -2743,6 +2751,19 @@ msgctxt "socket type"
 msgid "unknown"
 msgstr "inconnu"
 
+#: apps/koebi/src/editors/object_field.rs
+msgid "Picks the object in a viewport or an outliner"
+msgstr "Désigne l’objet dans une vue ou une arborescence"
+
+#: apps/koebi/src/editors/object_field.rs
+msgid "Selects the object"
+msgstr "Sélectionne l’objet"
+
+#: apps/koebi/src/editors/object_field.rs
+msgctxt "object"
+msgid "None"
+msgstr "Aucun"
+
 #: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Group"
@@ -2995,6 +3016,7 @@ msgid "Collection"
 msgstr "Collection"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
+#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -3734,10 +3756,6 @@ msgid "Paint Order"
 msgstr "Ordre de peinture"
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgid "Picks the object in a viewport or an outliner"
-msgstr "Désigne l’objet dans une vue ou une arborescence"
-
-#: apps/koebi/src/editors/properties/picker.rs
 msgid "Operand"
 msgstr "Opérande"
 
@@ -3782,9 +3800,20 @@ msgid "The object the instance shows"
 msgstr "L’objet que l’instance montre"
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgctxt "object"
-msgid "None"
-msgstr "Aucun"
+msgid "Set Object"
+msgstr "Définir l’objet"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid ""
+"The object whose path the path object draws: its own points "
+"are kept, unused, while one is set"
+msgstr ""
+"L’objet dont l’objet tracé dessine le tracé : ses propres points "
+"sont gardés, inutilisés, tant qu’il y en a un"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Draws the path object's own points"
+msgstr "Dessine les points propres de l’objet tracé"
 
 #: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/settings/icons.rs

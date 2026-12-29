@@ -9,8 +9,9 @@
 //!   nothing.
 //! - **The Object tab** ([`object`]) shows its *Transform*: the placement's fields that a
 //!   Viewport's Item tab shows too ([`placement`](super::placement)), then *Apply Scale*. For
-//!   a path object of its own points, its *Curve* ([`curve`]): its subpaths' spline, order,
-//!   weights and toggles. For an instance, its *Instance* ([`instance`]): its source, the parts
+//!   a path object made by a path node, its *Curve* ([`curve`]): the object it takes its path
+//!   from, then for its own points their subpaths' spline, order, weights and toggles. For an
+//!   instance, its *Instance* ([`instance`]): its source, the parts
 //!   of its placement it copies of the source's, and *Make Single*. Then its *Compositing*: its
 //!   eye, its own opacity, its blend mode in its stack, and *Clip to First Child* for a group.
 //! - **The Modifiers tab** ([`modifiers`]) shows its geometry modifiers, a panel each in the
@@ -238,6 +239,8 @@ pub(crate) struct View {
     setup: [MenuState; 2],
     /// The Instance panel's source.
     source: picker::PickerState,
+    /// The Curve panel's object.
+    path: picker::PickerState,
     edits: Edits,
     name: Name,
 }
@@ -255,6 +258,7 @@ impl Default for View {
             blend: MenuState::new(),
             setup: [MenuState::new(), MenuState::new()],
             source: picker::PickerState::default(),
+            path: picker::PickerState::default(),
             edits: Edits::default(),
             name: Name::default(),
         };
@@ -357,9 +361,7 @@ pub(crate) fn show(
     };
     let mut chosen = None;
     let document = session.document();
-    let has_path = active.is_some_and(|(object, _)| {
-        ops::path_of(document, object).is_some_and(|path| !path.subpaths.is_empty())
-    });
+    let has_path = active.is_some_and(|(object, _)| ops::path_data_of(document, object).is_some());
     let has_source = active.is_some_and(|(object, _)| ops::source_of(document, object).is_some());
     let style = rail::Style::resolve(design);
     let View {
@@ -385,6 +387,7 @@ pub(crate) fn show(
         blend,
         setup: [unit_menu, print_menu],
         source,
+        path,
         edits,
         name,
         ..
@@ -443,7 +446,8 @@ pub(crate) fn show(
                         CollapsiblePanel::new(id.with(ids::CURVE), curve, tr("Curve")),
                         |ui, rect| {
                             let at = (id.with(ids::CURVE), rect, window);
-                            curve::curve(ui, at, &mut editing, spline, active.0)
+                            let menus = (&mut *spline, &mut *path, &mut *picking);
+                            curve::curve(ui, at, &mut editing, menus, active.0)
                         },
                     );
                 }

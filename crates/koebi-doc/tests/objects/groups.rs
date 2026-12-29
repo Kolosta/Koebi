@@ -283,6 +283,9 @@ fn a_path_whose_points_a_group_gives_from_an_object_is_not_edited_as_its_own() {
     .expect("a path");
     assert!(ops::path_of(&doc, shown).is_some());
     let data = super::source(&doc, shown, koebi_doc::kinds::path_object::GEOMETRY.index());
+    assert_eq!(ops::path_data_of(&doc, shown), Some(data));
+    // An object of another geometry has no path node.
+    assert_eq!(ops::path_data_of(&doc, object), None);
     ops::link_into(
         &mut doc,
         &[],
@@ -291,8 +294,9 @@ fn a_path_whose_points_a_group_gives_from_an_object_is_not_edited_as_its_own() {
         0,
     )
     .expect("linked");
-    // Its points are the object's, edited there.
+    // Its points are the object's, edited there; its path node is still the one making it.
     assert!(ops::path_of(&doc, shown).is_none());
+    assert_eq!(ops::path_data_of(&doc, shown), Some(data));
     let mut evaluator = Evaluator::new();
     let own = super::geometry_bounds(&mut evaluator, &doc, object);
     assert!(super::close(

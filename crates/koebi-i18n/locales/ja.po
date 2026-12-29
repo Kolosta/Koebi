@@ -1552,8 +1552,8 @@ msgstr ""
 "ポインターの位置に追加メニューを開きます：すべての種類のノードとドキュメントのノードグループをセクションごとに、または名前で検索して追加します。"
 
 #: apps/koebi/src/editors/node_graph/adding.rs
+#: apps/koebi/src/editors/object_field.rs
 #: apps/koebi/src/editors/outliner/bar.rs
-#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/gallery/fields.rs
 msgid "Search"
 msgstr "検索"
@@ -1639,6 +1639,14 @@ msgstr "レイヤー"
 msgctxt "data type"
 msgid "Coverage"
 msgstr "カバレッジ"
+
+#: apps/koebi/src/editors/node_graph/fields/object.rs
+msgid "The object the node reads"
+msgstr "ノードが読み取るオブジェクト"
+
+#: apps/koebi/src/editors/node_graph/fields/object.rs
+msgid "Reads no object"
+msgstr "オブジェクトを読み取りません"
 
 #: apps/koebi/src/editors/node_graph/fields.rs
 msgid "Set Input"
@@ -2696,6 +2704,19 @@ msgctxt "socket type"
 msgid "unknown"
 msgstr "不明"
 
+#: apps/koebi/src/editors/object_field.rs
+msgid "Picks the object in a viewport or an outliner"
+msgstr "ビューポートまたはアウトライナーでオブジェクトを選び取ります"
+
+#: apps/koebi/src/editors/object_field.rs
+msgid "Selects the object"
+msgstr "オブジェクトを選択します"
+
+#: apps/koebi/src/editors/object_field.rs
+msgctxt "object"
+msgid "None"
+msgstr "なし"
+
 #: apps/koebi/src/editors/objects.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid "Group"
@@ -2948,6 +2969,7 @@ msgid "Collection"
 msgstr "コレクション"
 
 #: apps/koebi/src/editors/outliner/menu/entries.rs
+#: apps/koebi/src/editors/properties/picker.rs
 #: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/editors/viewport/context.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -3671,10 +3693,6 @@ msgid "Paint Order"
 msgstr "ペイント順"
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgid "Picks the object in a viewport or an outliner"
-msgstr "ビューポートまたはアウトライナーでオブジェクトを選び取ります"
-
-#: apps/koebi/src/editors/properties/picker.rs
 msgid "Operand"
 msgstr "オペランド"
 
@@ -3719,9 +3737,18 @@ msgid "The object the instance shows"
 msgstr "インスタンスが表示するオブジェクト"
 
 #: apps/koebi/src/editors/properties/picker.rs
-msgctxt "object"
-msgid "None"
-msgstr "なし"
+msgid "Set Object"
+msgstr "オブジェクトを設定"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid ""
+"The object whose path the path object draws: its own points "
+"are kept, unused, while one is set"
+msgstr "パスオブジェクトがそのパスを描くオブジェクト：設定されている間、自身の点は使われずに保持されます"
+
+#: apps/koebi/src/editors/properties/picker.rs
+msgid "Draws the path object's own points"
+msgstr "パスオブジェクト自身の点を描きます"
 
 #: apps/koebi/src/editors/properties/tabs.rs
 #: apps/koebi/src/settings/icons.rs

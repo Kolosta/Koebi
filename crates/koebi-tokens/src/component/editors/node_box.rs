@@ -72,6 +72,10 @@ koebi_design::tokens! {
     /// Node box: the narrowest a field beside its label is (a color, a choice).
     NODE_BOX_FIELD_SIZE_WIDTH_MIN = "node-box.field.size.width.min": Dimension ->
         crate::component::NUMBER_FIELD_MIN_WIDTH_DEFAULT;
+    /// Node box: the narrowest an object field's dropdown is, room for the object's icon and a
+    /// short name; its buttons come after it (ADR 0042).
+    NODE_BOX_OBJECT_FIELD_SIZE_WIDTH_MIN = "node-box.object-field.size.width.min": Dimension =
+        px(96.0), range(32.0, 400.0);
     /// Node box: the narrowest a node is, whatever its labels.
     NODE_BOX_SIZE_WIDTH_MIN = "node-box.size.width.min": Dimension = px(140.0), range(40.0, 600.0);
     /// Node box: border width.

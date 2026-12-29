@@ -262,6 +262,7 @@ impl EditorHost for Host<'_> {
                     generation,
                     window: self.window,
                     previews: &mut self.views.previews,
+                    picking: &mut content.picking,
                 };
                 if let Some(operation) =
                     node_graph::show(ui, id, rect, self.design, &mut entry.node_graph, shown)

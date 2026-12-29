@@ -1,6 +1,6 @@
-//! Picking an object with the eyedropper (ADR 0032): a row of the Properties editor that reads
-//! an object starts a session ([`Picking::start`]); while it lasts, every viewport and Outliner of
-//! every window picks.
+//! Picking an object with the eyedropper (ADR 0032): an object field that reads an object (a
+//! row of the Properties editor, a field of a Node Graph's node) starts a session
+//! ([`Picking::start`]); while it lasts, every viewport and Outliner of every window picks.
 //!
 //! - **Picking**: the viewports' canvases ([`canvas`]) and the Outliners' rows (their lists'
 //!   [`koebi_ui::ListOptions::picking`]) take the clicks, the cursor a crosshair. A click on a
@@ -180,6 +180,11 @@ impl Picking {
     /// Whether a session lasts.
     pub(crate) const fn is_picking(&self) -> bool {
         self.asker.is_some()
+    }
+
+    /// Whether a session lasts or an object it picked waits for its row to read it.
+    pub(crate) const fn is_busy(&self) -> bool {
+        self.asker.is_some() || self.picked.is_some()
     }
 
     /// Whether `asker` started the session that lasts.

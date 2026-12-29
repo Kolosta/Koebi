@@ -27,7 +27,7 @@ use koebi_render::{Corners, RectPrimitive};
 use koebi_ui::{Align, FontStyle, Ui, WidgetId};
 
 use super::data_type;
-use super::fields::{self, Field, States};
+use super::fields::{self, Field, Objects, States};
 use super::style::Style;
 use crate::editors::lengths::Lengths;
 use crate::editors::node_names;
@@ -100,14 +100,22 @@ pub(super) struct Detail<'a> {
     pub(super) font: &'a FontStyle,
     pub(super) lengths: Lengths,
     pub(super) states: &'a mut States,
+    /// What the object fields list and pick with.
+    pub(super) objects: Objects<'a>,
     pub(super) bounds: Rect,
     pub(super) is_inert: bool,
 }
 
 /// Pushes the rows of `node` of `graph` on `rows`, the unused sockets left out when the node
 /// hides them ([`Node::is_hiding_unused`], ADR 0040) or the editor's switch hides every node's,
-/// `is_hiding_all`.
-pub(super) fn rows_of(graph: &Graph, node: &Node, is_hiding_all: bool, rows: &mut Vec<Row>) {
+/// `is_hiding_all`. Inside a node group (`is_top` false), an object input shows no field: it
+/// refers to nothing, the group taking an object through its interface (ADR 0042).
+pub(super) fn rows_of(
+    (graph, is_top): (&Graph, bool),
+    node: &Node,
+    is_hiding_all: bool,
+    rows: &mut Vec<Row>,
+) {
     let is_showing_unused = !is_hiding_all && !node.is_hiding_unused;
     let id = node.id();
     let kind = node.kind();
@@ -133,7 +141,8 @@ pub(super) fn rows_of(graph: &Graph, node: &Node, is_hiding_all: bool, rows: &mu
         let field = kind
             .input(input)
             .filter(|_| ends == 0)
-            .and_then(|(ty, multi)| Field::of(ty, multi, quantity_of(kind, input)));
+            .and_then(|(ty, multi)| Field::of(ty, multi, quantity_of(kind, input)))
+            .filter(|&field| is_top || field != Field::Object);
         let through = match kind {
             KindRef::Static(kind) => kind
                 .pass_through_of(input)
@@ -373,6 +382,7 @@ pub(super) fn draw_row(
                     let Detail {
                         lengths,
                         states,
+                        mut objects,
                         bounds,
                         is_inert,
                         ..
@@ -381,7 +391,8 @@ pub(super) fn draw_row(
                     let at = (inner(rect), bounds);
                     let label = (name, column);
                     let mut draw = |ui: &mut Ui<'_>| {
-                        fields::draw(ui, id, shown, label, at, style, (lengths, states));
+                        let read = (lengths, &mut *states, objects.reborrow());
+                        fields::draw(ui, id, shown, label, at, style, read);
                     };
                     if is_inert {
                         ui.inert(draw);

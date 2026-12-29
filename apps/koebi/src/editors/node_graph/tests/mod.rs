@@ -35,6 +35,7 @@ use super::{FRAME_ALL, LINKS, Shown, View, links, show, style::Style, top_bar};
 use crate::actions;
 use crate::canvas::Previews;
 use crate::editors::golden::Framed;
+use crate::editors::picking::Picking;
 
 mod adding;
 mod adding_groups;
@@ -54,6 +55,7 @@ mod math;
 mod menus;
 mod moving;
 mod muting;
+mod objects;
 mod pictures;
 mod previews;
 mod ranges;
@@ -97,6 +99,8 @@ struct Harness {
     /// ([`select`]).
     keymap: Keymap,
     chain: Vec<Context>,
+    /// The eyedropper's session, which the object fields start and read.
+    picking: Picking,
     /// Where the pointer is, and the modifiers held, as the keymap was told.
     pointer: Vec2,
     modifiers: Modifiers,
@@ -133,6 +137,7 @@ impl Harness {
             evaluator: Evaluator::new(),
             keymap: Keymap::new(&actions::GROUPS).expect("the default shortcuts do not conflict"),
             chain: Vec::new(),
+            picking: Picking::default(),
             pointer: Vec2::ZERO,
             modifiers: Modifiers::NONE,
             chosen: None,
@@ -164,6 +169,7 @@ impl Harness {
                 generation: self.generation,
                 window: self.rect,
                 previews: &mut self.previews,
+                picking: &mut self.picking,
             };
             self.chosen = show(&mut ui, ID, graph, &self.design, &mut self.view, shown);
             // As the window draws them: the bar after the editor.

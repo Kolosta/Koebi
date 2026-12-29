@@ -310,5 +310,6 @@ mod links;
 mod modifiers;
 mod object;
 mod paint;
+mod references;
 mod settings;
 mod swatches;

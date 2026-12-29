@@ -20,7 +20,7 @@ use koebi_doc::{Document, Family, Graph, LinkId, NodeId, Selection, SocketRef};
 use koebi_geom::Point;
 use koebi_ui::Ui;
 
-use super::fields::Width;
+use super::fields::{Field, Width};
 use super::keys;
 use super::layout::{self, Feed, Item, Scratch};
 use super::links;
@@ -47,6 +47,8 @@ struct Shape {
     column: f32,
     /// What its picture lays out ([`keys::shape`]).
     key: u64,
+    /// Whether it shows an object field, whose object's name and kind its picture follows.
+    shows_objects: bool,
 }
 
 /// A link laid out: the curve from its output to its input, in graph units.
@@ -102,15 +104,16 @@ pub(super) struct Shapes {
 }
 
 impl Shapes {
-    /// Measures and lays out the nodes of `graph`, a graph of `document`, the document of
-    /// `generation`, again when what decides it changed; the unused sockets left out when the
-    /// node hides them or the editor's switch hides every node's, `is_hiding_unused`. They do
-    /// not know which graph they were made from: showing another graph of the document starts
-    /// from new shapes (`View::reset_level`).
+    /// Measures and lays out the nodes of `graph`, a graph of `document` (its top graph when
+    /// `is_top`, whose object inputs show fields), the document of `generation`, again when what
+    /// decides it changed; the unused sockets left out when the node hides them or the editor's
+    /// switch hides every node's, `is_hiding_unused`. They do not know which graph they were
+    /// made from: showing another graph of the document starts from new shapes
+    /// (`View::reset_level`).
     pub(super) fn update(
         &mut self,
         ui: &mut Ui<'_>,
-        (document, graph, generation): (&Document, &Graph, u64),
+        (document, (graph, is_top), generation): (&Document, (&Graph, bool), u64),
         is_hiding_unused: bool,
         style: &Style,
     ) {
@@ -138,7 +141,7 @@ impl Shapes {
         }
         koebi_core::profile_scope!("node_graph.layout");
         if !is_measured {
-            self.measure(ui, graph, (is_hiding_unused, lengths), style);
+            self.measure(ui, (graph, is_top), (is_hiding_unused, lengths), style);
             self.measured = Some(measured);
             self.basis = Some(basis);
         }
@@ -156,7 +159,7 @@ impl Shapes {
     fn measure(
         &mut self,
         ui: &mut Ui<'_>,
-        graph: &Graph,
+        (graph, is_top): (&Graph, bool),
         (is_hiding_unused, lengths): (bool, Lengths),
         style: &Style,
     ) {
@@ -165,7 +168,7 @@ impl Shapes {
         self.widths.clear();
         for node in graph.nodes() {
             let start = self.rows.len();
-            rows::rows_of(graph, node, is_hiding_unused, &mut self.rows);
+            rows::rows_of((graph, is_top), node, is_hiding_unused, &mut self.rows);
             let font = &ui.styles().text.label;
             let mut widest = ui.text_width(rows::title(node), font);
             let mut height = style.header_height + 2.0 * style.padding_vertical;
@@ -195,6 +198,15 @@ impl Shapes {
                 family: rows::family_of(node.kind()),
                 column,
                 key: keys::shape(node, &self.rows[start..], (size, column)),
+                shows_objects: self.rows[start..].iter().any(|row| {
+                    matches!(
+                        row,
+                        Row::Input {
+                            field: Some(Field::Object),
+                            ..
+                        }
+                    )
+                }),
             });
         }
         self.nodes.sort_unstable_by_key(|shape| shape.node);
