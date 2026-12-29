@@ -45,7 +45,9 @@ pub(super) fn name(ty: SocketType) -> &'static str {
         SocketType::Layer => trc("data type", "Layer"),
         SocketType::Coverage => trc("data type", "Coverage"),
         // No family has these types: their names as sockets'.
-        SocketType::Text | SocketType::Enum(_) | SocketType::Any => node_names::type_name(ty),
+        SocketType::Text | SocketType::Enum(_) | SocketType::Object | SocketType::Any => {
+            node_names::type_name(ty)
+        }
     }
 }
 

@@ -918,6 +918,16 @@ msgid "Range"
 msgstr ""
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object space"
+msgid "Local"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object space"
+msgid "World"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr ""
@@ -2022,6 +2032,11 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Object Info"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr ""
 
@@ -2318,6 +2333,11 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Source"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -2663,6 +2683,11 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "socket type"
 msgid "choice"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "object"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs

@@ -932,6 +932,16 @@ msgid "Range"
 msgstr "Intervalle"
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object space"
+msgid "Local"
+msgstr "Local"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object space"
+msgid "World"
+msgstr "Global"
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr "Au plus proche"
@@ -2070,6 +2080,11 @@ msgstr "Séparer OKLCH"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Object Info"
+msgstr "Infos d'objet"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2367,6 +2382,11 @@ msgstr "Disposé"
 msgctxt "node"
 msgid "Source"
 msgstr "Source"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object"
+msgstr "Objet"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -2712,6 +2732,11 @@ msgstr "texte"
 msgctxt "socket type"
 msgid "choice"
 msgstr "choix"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "object"
+msgstr "objet"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "socket type"

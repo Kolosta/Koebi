@@ -13,6 +13,7 @@ use koebi_geom::{
 use super::names::{id_in, of_id, variant_id, variant_index};
 use super::record::{Record, RecordWriter};
 use super::{FileError, Issue};
+use crate::graph::NodeId;
 use crate::instanced::{
     InstancedElement, InstancedSettings, InstancedShape, LineSet, LineSpacing, StampMode,
 };
@@ -48,7 +49,8 @@ pub(super) fn write_value(writer: &mut RecordWriter, name: &str, value: &Value) 
                 writer.text(name, id);
             }
         }
-        Value::None => {}
+        Value::Object(Some(object)) => writer.uint(name, object.0),
+        Value::Object(None) | Value::None => {}
     }
 }
 
@@ -94,6 +96,10 @@ pub(super) fn read_value(
             }
             None => None,
         },
+        // Checked once every node is read ([`super::content`]).
+        SocketType::Object => record
+            .uint(name)?
+            .map(|object| Value::Object(Some(NodeId(object)))),
         SocketType::Paint | SocketType::Layer | SocketType::Coverage | SocketType::Any => None,
     })
 }

@@ -2,15 +2,17 @@
 //!
 //! [`SocketType`] is a closed set. Each socket type has a Rust type implementing [`Socket`]:
 //! values ([`SocketValue`]: `bool`, `i64`, `f64`, [`Vector`], [`LinearRgba`], [`Affine`],
-//! [`Geometry`], [`Text`] and the enums) that an unlinked input holds, and the evaluated kinds
-//! of data ([`Paint`], [`Layer`], [`Coverage`]) that only links carry. Typed socket handles
-//! (`In<K, T>`, `Out<K, T>`, see [`crate::kind`]) are built on them, so that a node kind reading
-//! a socket with the wrong type does not compile.
+//! [`Geometry`], [`Text`], [`ObjectRef`] and the enums) that an unlinked input holds, and the
+//! evaluated kinds of data ([`Paint`], [`Layer`], [`Coverage`]) that only links carry. Typed
+//! socket handles (`In<K, T>`, `Out<K, T>`, see [`crate::kind`]) are built on them, so that a
+//! node kind reading a socket with the wrong type does not compile.
 
 use std::sync::Arc;
 
 use koebi_core::LinearRgba;
 use koebi_geom::{Affine, BooleanOp, FillRule, Path, Vector};
+
+use crate::graph::NodeId;
 
 /// The type of a socket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -39,6 +41,8 @@ pub enum SocketType {
     Text,
     /// One value of an enumeration.
     Enum(EnumKind),
+    /// An object of the document, by reference (ADR 0042).
+    Object,
     /// Anything: the input of an inspection node (Preview), which never feeds another.
     Any,
 }
@@ -69,6 +73,7 @@ impl SocketType {
             Self::Text => 10,
             Self::Enum(_) => 11,
             Self::Any => 12,
+            Self::Object => 13,
         }
     }
 
@@ -193,6 +198,8 @@ pub enum EnumKind {
     ClampMode,
     /// [`Rounding`].
     Rounding,
+    /// [`ObjectSpace`].
+    ObjectSpace,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -230,6 +237,8 @@ pub enum Value {
     Text(Text),
     /// [`SocketType::Enum`]: the kind and the variant's index.
     Enum(EnumKind, u32),
+    /// [`SocketType::Object`]: the object referred to, of the document's top graph, or none.
+    Object(Option<NodeId>),
     /// Nothing: an unlinked input of data that only links carry (paint, layer, coverage).
     None,
 }
@@ -247,6 +256,7 @@ impl Value {
             Self::Geometry(_) => SocketType::Geometry,
             Self::Text(_) => SocketType::Text,
             Self::Enum(kind, _) => SocketType::Enum(*kind),
+            Self::Object(_) => SocketType::Object,
             Self::None => return None,
         })
     }
@@ -672,12 +682,14 @@ mod blend;
 mod conversions;
 mod logic;
 mod math;
+mod objects;
 mod ranges;
 pub use along::{AlongDistribution, AlongSide};
 pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
 pub use conversions::Rounding;
 pub use logic::{BooleanMathOp, ColorCompareOp, CompareOp, VectorCompareMode};
 pub use math::{MathOp, VectorMathOp};
+pub use objects::{ObjectRef, ObjectSpace};
 pub use ranges::{ClampMode, MapRangeMode};
 
 #[cfg(test)]

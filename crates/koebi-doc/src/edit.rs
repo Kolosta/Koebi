@@ -13,7 +13,7 @@ use koebi_geom::Point;
 use crate::collection::{Collection, CollectionId, Collections};
 use crate::graph::{
     Graph, GroupId, InterfaceChange, KindRef, Link, LinkId, MergeEntry, Node, NodeGroup, NodeId,
-    Settings,
+    Settings, SocketRef,
 };
 use crate::session::{Focus, Mode, Selection};
 use crate::setup::Setup;
@@ -52,6 +52,9 @@ pub enum Edit {
         node: Box<Node>,
         /// Its links, in and out.
         links: Vec<PlacedLink>,
+        /// The inputs that referred to it, emptied when it went (ADR 0042): each refers to it
+        /// again while it still refers to nothing.
+        references: Vec<SocketRef>,
     },
     /// Adds a link at its place, with its Merge entry.
     Link(PlacedLink),
@@ -437,9 +440,14 @@ fn apply_to_graph(graph: &mut Graph, edit: Edit) -> Result<Edit, EditError> {
             Ok(Edit::RestoreNode {
                 node: Box::new(removed.node),
                 links,
+                references: removed.references,
             })
         }
-        Edit::RestoreNode { node, links } => {
+        Edit::RestoreNode {
+            node,
+            links,
+            references,
+        } => {
             let id = node.id();
             if !graph.insert_node(*node) {
                 return Err(EditError::NodeTaken(id));
@@ -448,6 +456,16 @@ fn apply_to_graph(graph: &mut Graph, edit: Edit) -> Result<Edit, EditError> {
                 place(graph, &placed).inspect_err(|_| {
                     graph.remove(id);
                 })?;
+            }
+            // Each input that referred to it does again: those still there, emptied by its
+            // removal. One that holds another value since keeps it.
+            for input in references {
+                let held = graph
+                    .node(input.node)
+                    .and_then(|node| node.input(input.index));
+                if held == Some(&Value::Object(None)) {
+                    graph.set_input(input.node, input.index, Value::Object(Some(id)));
+                }
             }
             Ok(Edit::RemoveNode(id))
         }

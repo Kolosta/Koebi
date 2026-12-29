@@ -175,6 +175,7 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
         EnumKind::MapRangeMode => ("map range mode", nodes::MAP_RANGE),
         EnumKind::ClampMode => ("clamp mode", nodes::CLAMP),
         EnumKind::Rounding => ("rounding", nodes::ROUNDING),
+        EnumKind::ObjectSpace => ("object space", nodes::OBJECT_SPACE),
     }
 }
 

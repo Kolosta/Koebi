@@ -1,19 +1,22 @@
 //! The values the graph alone decides, read as evaluation reads them: through valid links and
 //! their conversions, pass-through outputs, muted nodes, Transform and Swatch nodes, what Math,
 //! Vector Math, Boolean Math and Compare nodes compute and the value a Switch chooses
-//! ([`crate::kinds::computed`]), objects' world transforms, and
-//! uses of node groups, read through their groups as evaluation reads them in a scope of their
-//! own (ADR 0036). A read works out each output once ([`Memo`]), and gives up past a budget.
+//! ([`crate::kinds::computed`]), objects' world transforms, the transform of the object an
+//! Object Info node refers to (ADR 0042), and uses of node groups, read through their groups
+//! as evaluation reads them in a scope of their own (ADR 0036). A read works out each output
+//! once ([`Memo`]), and gives up past a budget; reads lie inside one another as far as
+//! [`MAX_NESTED`].
 
-use core::cell::RefCell;
+use core::cell::{Cell, RefCell};
 
 use koebi_geom::{Affine, Transform, Vector};
 
-use super::{placement, world};
+use super::{local, parent_inverse, placement, world};
 use crate::Value;
 use crate::eval::scopes::MAX_NESTING;
 use crate::graph::{Graph, GroupId, KindRef, LinkStatus, NodeGroup, NodeId, Settings, SocketRef};
-use crate::kinds::{swatch, transform};
+use crate::kinds::{object_info, swatch, transform};
+use crate::value::{ObjectSpace, SocketValue};
 
 /// How many outputs a read keeps ([`Memo`]).
 const KEPT: usize = 32;
@@ -126,6 +129,14 @@ impl<'a> Scope<'a> {
         }
     }
 
+    /// The document's graph, around every scope.
+    fn top_graph(&self) -> &'a Graph {
+        match self.outer {
+            Some((outer, ..)) => outer.top_graph(),
+            None => self.graph,
+        }
+    }
+
     /// Whether this scope reads `group` already: a use of it inside itself gives nothing, as
     /// in evaluation.
     fn is_reading(&self, group: &NodeGroup) -> bool {
@@ -155,18 +166,56 @@ pub(super) fn valid_source(
 /// node group gives what its group gives. What a property editor shows of an input a link
 /// drives.
 pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
-    let memo = RefCell::new(Memo::new());
-    input_in(&Scope::top(graph, &memo), input)
+    nested(|| {
+        let memo = RefCell::new(Memo::new());
+        input_in(&Scope::top(graph, &memo), input)
+    })
 }
 
 /// The space a Parent input reading `from` gives ([`super::parent_source`]): the transform it
 /// reads, or the identity when it reads none, as evaluation takes it.
 pub(super) fn space_from(graph: &Graph, from: SocketRef) -> Affine {
-    let memo = RefCell::new(Memo::new());
-    match output_in(&Scope::top(graph, &memo), from) {
+    let space = nested(|| {
+        let memo = RefCell::new(Memo::new());
+        output_in(&Scope::top(graph, &memo), from)
+    });
+    match space {
         Some(Value::Transform(space)) => space,
         _ => Affine::IDENTITY,
     }
+}
+
+/// How many reads may lie inside one another: an object placed by the world transform of an
+/// object placed so in turn, and so on. Past it a read gives nothing, so that a loop escaping
+/// the links' statuses would end there instead of running out of stack.
+const MAX_NESTED: u32 = 32;
+
+std::thread_local! {
+    /// How many reads lie under way on this thread.
+    #[allow(
+        clippy::missing_const_for_thread_local,
+        reason = "the initializer is const: clippy misreads the macro's expansion on Android"
+    )]
+    static NESTED: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Runs `read` inside the reads under way on this thread, or gives nothing past
+/// [`MAX_NESTED`].
+fn nested<T>(read: impl FnOnce() -> Option<T>) -> Option<T> {
+    /// Leaves the read, unwinding or not.
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            NESTED.with(|nested| nested.set(nested.get().saturating_sub(1)));
+        }
+    }
+    let depth = NESTED.with(Cell::get);
+    if depth >= MAX_NESTED {
+        return None;
+    }
+    NESTED.with(|nested| nested.set(depth + 1));
+    let _leave = Leave;
+    read()
 }
 
 /// The value `input` takes in `scope`.
@@ -231,6 +280,9 @@ fn work_out(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
         let read = |index: usize| input_in(scope, SocketRef::new(output.node, index));
         return crate::kinds::computed(kind, output.index, read);
     }
+    if kind.id == object_info::KIND.id {
+        return object_info_in(scope, output);
+    }
     if kind.id == transform::KIND.id {
         let read = |index: usize| input_in(scope, SocketRef::new(output.node, index));
         let vector = |index: usize, default: Vector| match read(index) {
@@ -260,6 +312,39 @@ fn work_out(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
     placement(scope.graph, output.node)
         .filter(|sockets| sockets.world == output.index)
         .map(|_| Value::Transform(world(scope.graph, output.node)))
+}
+
+/// What output `output` of Object Info gives in `scope`, as evaluation gives it: the transform
+/// of the object it refers to, in the space it asks for, or a part of it: one held refers to
+/// an object of its graph, so to nothing inside a group; one a link brings, to an object of
+/// the document's graph. `None` for its geometry and layer.
+fn object_info_in(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
+    let input = SocketRef::new(output.node, object_info::OBJECT.index());
+    let top = scope.top_graph();
+    let object = if valid_source(scope.graph, input).is_some() {
+        match input_in(scope, input) {
+            Some(Value::Object(Some(object))) => Some(object),
+            _ => None,
+        }
+        .filter(|&object| placement(top, object).is_some())
+    } else {
+        scope.graph.reference(input)
+    };
+    let space = input_in(
+        scope,
+        SocketRef::new(output.node, object_info::SPACE.index()),
+    )
+    .as_ref()
+    .and_then(ObjectSpace::from_value)
+    .unwrap_or_default();
+    let transform = match (object, space) {
+        (None, _) => Affine::IDENTITY,
+        (Some(object), ObjectSpace::World) => world(top, object),
+        (Some(object), ObjectSpace::Local) => {
+            parent_inverse(top, object) * local(top, object)?.to_affine()
+        }
+    };
+    object_info::transformed(transform, output.index)
 }
 
 /// What output `output` of a use of node group `id` gives in `scope`: what its group's first
@@ -331,6 +416,16 @@ mod tests {
             .set_input(node, float::VALUE.index(), Value::Float(value))
             .unwrap();
         node
+    }
+
+    #[test]
+    fn reads_lie_inside_one_another_as_far_as_they_may() {
+        fn depth() -> u32 {
+            super::nested(|| Some(depth() + 1)).unwrap_or(0)
+        }
+        assert_eq!(depth(), super::MAX_NESTED);
+        // Each read left, the next starts from the top again.
+        assert_eq!(depth(), super::MAX_NESTED);
     }
 
     #[test]

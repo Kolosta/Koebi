@@ -18,6 +18,7 @@ mod modifiers;
 mod nodes;
 mod pickable;
 mod places;
+mod references;
 mod setup;
 mod stacks;
 mod swatches;
@@ -77,6 +78,7 @@ pub use places::{
     family_len, follow_swatch_at, free_colors_at, input_of, move_paints_at, mute_paints_at,
     paint_at, paints_at, place_of, remove_paints_at, set_input_at,
 };
+pub use references::{may_refer, refer, referable};
 pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
@@ -627,13 +629,17 @@ pub fn reshape(doc: &mut Document, object: NodeId, shape: Shape) -> Result<(), O
 
 /// The path of path object `object`, when its geometry is a path node: what the pen draws and
 /// Edit mode edits, shared with the node. `None` for another object or another kind of
-/// geometry.
+/// geometry, and for a path node giving the path of an object it refers to (ADR 0042): that
+/// object's is edited.
 #[must_use]
 pub fn path_of(doc: &Document, object: NodeId) -> Option<&Arc<Path>> {
     if !is_kind(doc.graph(), object, path_object::KIND.id) {
         return None;
     }
     let source = geometry_of(doc, object)?;
+    if references::reads_another(doc.graph(), source) {
+        return None;
+    }
     match &doc.graph().node(source)?.settings {
         Settings::Path(path) if is_kind(doc.graph(), source, path_data::KIND.id) => Some(path),
         _ => None,
@@ -1450,7 +1456,9 @@ pub fn set_property(
 /// # Errors
 ///
 /// When a group of the address is missing, the input does not exist or the value is not of its
-/// type.
+/// type. For an object input, as [`refer`] refuses it: an object inside a node group
+/// ([`OpError::Customized`]), what is no object ([`OpError::WrongKind`]), one that would close a
+/// cycle ([`OpError::Cycle`]).
 pub fn set_property_in(
     doc: &mut Document,
     at: &[GroupId],
@@ -1459,6 +1467,10 @@ pub fn set_property_in(
     value: Value,
 ) -> Result<(), OpError> {
     graph_at(doc, at)?;
+    // A reference is checked as one (ADR 0042).
+    if let Value::Object(object) = value {
+        return refer(doc, at, node, index, object);
+    }
     transaction(doc, "Set property", |doc| {
         let set = Edit::SetInput { node, index, value };
         Ok(doc.apply(Edit::within(at, set))?)
@@ -2477,6 +2489,10 @@ fn bake_into(doc: &mut Document, node: NodeId, baked: Affine) -> Result<bool, Op
         let Settings::Path(path) = &current.settings else {
             return Ok(false);
         };
+        // Points another object's path stands in for take nothing (ADR 0042).
+        if references::reads_another(graph, node) {
+            return Ok(false);
+        }
         Edit::SetSettings {
             node,
             settings: Box::new(Settings::Path(Arc::new(path.transformed(baked)))),

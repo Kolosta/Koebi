@@ -918,6 +918,16 @@ msgid "Range"
 msgstr "範囲"
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object space"
+msgid "Local"
+msgstr "ローカル"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object space"
+msgid "World"
+msgstr "ワールド"
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr "四捨五入"
@@ -2023,6 +2033,11 @@ msgstr "OKLCH分解"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Object Info"
+msgstr "オブジェクト情報"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2320,6 +2335,11 @@ msgstr "整列"
 msgctxt "node"
 msgid "Source"
 msgstr "ソース"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object"
+msgstr "オブジェクト"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -2665,6 +2685,11 @@ msgstr "テキスト"
 msgctxt "socket type"
 msgid "choice"
 msgstr "選択肢"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "socket type"
+msgid "object"
+msgstr "オブジェクト"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "socket type"

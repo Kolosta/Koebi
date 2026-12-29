@@ -6,12 +6,15 @@ use std::path::{Path, PathBuf};
 
 use koebi_core::LinearRgba;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{array, document, fill, group_object, merge, path_object, swatch, vector};
+use koebi_doc::kinds::{
+    array, document, fill, group_object, merge, object_info, path_data, path_object, swatch, vector,
+};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
 use koebi_doc::{
-    BlendMode, ColorMode, ColorTag, Document, Edit, EnumKind, Link, MergeEntry, NodeId, PlacedLink,
-    PrintTechnique, Settings, Setup, SocketRef, UnitSystem, Value,
+    BlendMode, ColorMode, ColorTag, Document, Edit, EnumKind, Link, MergeEntry, NodeId,
+    ObjectSpace, PlacedLink, PrintTechnique, Settings, Setup, SocketEnum, SocketRef, UnitSystem,
+    Value,
 };
 use koebi_geom::{Point, Vector};
 
@@ -497,8 +500,29 @@ fn version_14() -> DocumentFile {
     sample
 }
 
+/// The document of the version 15 sample, of graph format 11, whose object inputs refer to
+/// objects (ADR 0042): version 14's, with an Object Info giving its first path object in the
+/// world's space and a Path Data giving that object's path.
+fn version_15() -> DocumentFile {
+    let mut sample = version_14();
+    let doc = &mut sample.document;
+    let object = (doc.graph().nodes())
+        .find(|node| node.kind().id() == path_object::KIND.id)
+        .expect("a path object")
+        .id();
+    let info = doc.add_node(object_info::KIND).expect("an Object Info");
+    ops::refer(doc, &[], info, object_info::OBJECT.index(), Some(object)).expect("referred");
+    let world = Value::Enum(ObjectSpace::KIND, ObjectSpace::World.index());
+    set(doc, info, object_info::SPACE.index(), world);
+    let data = doc.add_node(path_data::KIND).expect("a Path Data");
+    ops::refer(doc, &[], data, path_data::OBJECT.index(), Some(object)).expect("referred");
+    doc.reset_history();
+    sample.meta.name = "Version 15".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 14] {
+fn kept() -> [(&'static str, DocumentFile, bool); 15] {
     [
         ("version-1.koebi", hiding_unused(version_1()), false),
         ("version-2.koebi", hiding_unused(version_2()), false),
@@ -513,7 +537,8 @@ fn kept() -> [(&'static str, DocumentFile, bool); 14] {
         ("version-11.koebi", hiding_unused(version_11()), false),
         ("version-12.koebi", version_12(), false),
         ("version-13.koebi", version_13(), false),
-        ("version-14.koebi", version_14(), true),
+        ("version-14.koebi", version_14(), false),
+        ("version-15.koebi", version_15(), true),
     ]
 }
 

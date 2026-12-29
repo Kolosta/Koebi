@@ -362,7 +362,7 @@ fn lines_of(value: &Value, (quantity, lengths): (Quantity, Lengths)) -> [Option<
         &Value::Float(float) => alone(number(float, quantity)),
         Value::Text(text) => alone(Said::Borrowed(&text.0)),
         &Value::Enum(kind, variant) => alone(Said::Borrowed(choices::name(kind, variant))),
-        Value::Color(_) | Value::Geometry(_) | Value::None => [None; 3],
+        Value::Color(_) | Value::Geometry(_) | Value::Object(_) | Value::None => [None; 3],
     }
 }
 

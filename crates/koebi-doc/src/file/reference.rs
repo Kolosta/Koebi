@@ -108,6 +108,7 @@ fn initial(initial: Initial) -> String {
             format!("`{}`", variant_id(kind, index).unwrap_or("?"))
         }
         Initial::Text(text) => format!("`{text:?}`"),
+        Initial::NoObject => "no object".to_owned(),
     }
 }
 

@@ -24,7 +24,8 @@
 use std::collections::BTreeMap;
 
 use super::copies::{
-    comes_along, copy_of, draws, ids_in_order, incoming, instance_input, is_path, upstream,
+    comes_along, copy_of, draws, ids_in_order, incoming, instance_input, is_path, refer_among,
+    upstream,
 };
 use super::set_input;
 use super::{
@@ -342,19 +343,29 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         .filter(|link| link.to.node != source || draws(graph, link.to))
         .map(|link| (*link, graph.merge_entry(link.id)))
         .collect();
+    // What refers to the instance refers to the path object in its place.
+    let references = graph.referrers(instance).collect();
     transaction(doc, "Make Single", |doc| {
         doc.apply(Edit::RemoveNode(instance))?;
         doc.apply(Edit::RestoreNode {
             node: Box::new(single),
             links,
+            references,
         })?;
         for (input, value) in copied {
             set_input(doc, instance, input, value)?;
         }
         let mut copies = BTreeMap::from([(source, instance)]);
-        for node in &nodes {
-            let copy = doc.graph_mut().copy_node(node);
-            copies.insert(node.id(), copy.id());
+        let made: Vec<Node> = (nodes.iter())
+            .map(|node| {
+                let copy = doc.graph_mut().copy_node(node);
+                copies.insert(node.id(), copy.id());
+                copy
+            })
+            .collect();
+        // A reference among them follows its object's copy (ADR 0042).
+        for copy in made {
+            let copy = refer_among(copy, &copies, Some(doc.graph()));
             doc.apply(Edit::AddNode(Box::new(copy)))?;
         }
         // Ids given in the originals' order; then links made in each input's.

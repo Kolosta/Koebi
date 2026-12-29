@@ -166,6 +166,13 @@ pub enum Issue {
         /// The missing node.
         node: u64,
     },
+    /// A reference to what is no object of its graph (ADR 0042), emptied.
+    DroppedReference {
+        /// The node holding it.
+        node: u64,
+        /// What it referred to.
+        object: u64,
+    },
     /// A graph written in a newer format: what this version knows of it is read.
     NewerGraph(u64),
     /// Swatch nodes naming this swatch, which the document does not hold: they keep their
@@ -191,6 +198,10 @@ impl fmt::Display for Issue {
             Self::DroppedMember { collection, node } => write!(
                 f,
                 "the missing node {node} was dropped from the collection {collection}"
+            ),
+            Self::DroppedReference { node, object } => write!(
+                f,
+                "the node {node} referred to {object}, which is no object of its graph: it refers to nothing"
             ),
             Self::NewerGraph(format) => {
                 write!(f, "the graph was written in the newer format {format}")

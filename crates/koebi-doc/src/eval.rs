@@ -64,6 +64,7 @@ mod along;
 mod arrays;
 mod geometry;
 mod inspect;
+mod objects;
 mod paints;
 pub(crate) mod scopes;
 mod sync;
@@ -501,6 +502,8 @@ enum Out {
     Paint(Arc<PaintValue>),
     Layer(Arc<LayerValue>),
     Coverage(Arc<CoverageValue>),
+    /// An object input's object, resolved (ADR 0042).
+    Object(Arc<objects::Referred>),
 }
 
 impl Out {
@@ -515,6 +518,7 @@ impl Out {
             (Self::Paint(a), Self::Paint(b)) => Arc::ptr_eq(a, b),
             (Self::Layer(a), Self::Layer(b)) => Arc::ptr_eq(a, b),
             (Self::Coverage(a), Self::Coverage(b)) => Arc::ptr_eq(a, b),
+            (Self::Object(a), Self::Object(b)) => Arc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -610,6 +614,8 @@ pub struct Evaluator {
     pictures: IdMap<inspect::PictureKey, inspect::Pictured>,
     /// The scope of each use of a node group: its group's graph evaluated with what enters it.
     scopes: IdMap<NodeId, Scope>,
+    /// Each object referred to as last resolved ([`objects`]), the same while it stays.
+    resolved: IdMap<NodeId, objects::Resolved>,
     /// The steps the last page flattened: what the next one reserves.
     steps_hint: usize,
     /// The tolerance of stroke outlines, in document units.
@@ -644,6 +650,7 @@ impl Default for Evaluator {
             vignettes: IdMap::default(),
             pictures: IdMap::default(),
             scopes: IdMap::default(),
+            resolved: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
             stats: Stats::default(),
@@ -770,6 +777,8 @@ impl Evaluator {
             .retain(|object, _| transforms::placement(graph, *object).is_some());
         self.vignettes
             .retain(|paint, _| paints::is_paint(graph, *paint));
+        self.resolved
+            .retain(|object, _| transforms::placement(graph, *object).is_some());
     }
 
     fn evaluate(&mut self, context: &Context<'_>) {
@@ -887,14 +896,25 @@ impl Evaluator {
         let structure = context.graph().structure();
         if self.registered.get(&key) != Some(&structure) {
             let reads = dependencies(context, node, output);
-            for index in reads.inputs {
-                for (_, from) in
-                    valid_links(context, SocketRef::new(node, index)).collect::<Vec<_>>()
-                {
+            for &index in &reads.inputs {
+                let input = SocketRef::new(node, index);
+                let sources: Vec<SocketRef> =
+                    valid_links(context, input).map(|(_, from)| from).collect();
+                for from in &sources {
                     self.consumers
                         .entry((from.node, from.index))
                         .or_default()
                         .insert(key);
+                }
+                // An object referred to is read as its outputs are (ADR 0042).
+                if sources.is_empty()
+                    && let Some(object) = context.graph().reference(input)
+                {
+                    let mut reads = Vec::new();
+                    objects::referred_keys(context, object, &mut reads);
+                    for read in reads {
+                        self.consumers.entry(read).or_default().insert(key);
+                    }
                 }
             }
             let graph = context.graph();
@@ -944,6 +964,7 @@ impl Evaluator {
         match context.graph().node(node).and_then(|n| n.input(index)) {
             Some(Value::None) | None => Out::None,
             Some(Value::Geometry(path)) => Out::Geometry(Arc::new(path.0.contours())),
+            Some(Value::Object(_)) => self.referred(context, node, index),
             Some(value) => Out::Value(value.clone()),
         }
     }
@@ -1041,6 +1062,9 @@ impl Evaluator {
             KindRef::GroupOutput(_) | KindRef::Opaque(_) => return Out::None,
         };
         let id = kind.id;
+        if id == crate::kinds::object_info::KIND.id {
+            return self.object_info(context, node, output);
+        }
         let float = |this: &mut Self, index: usize, default: f64| {
             this.value::<f64>(context, node, index).unwrap_or(default)
         };
@@ -1382,15 +1406,7 @@ impl Evaluator {
         let Some(sockets) = transforms::placement(graph, node) else {
             return Affine::IDENTITY;
         };
-        let local = Transform {
-            location: self
-                .value(context, node, sockets.location)
-                .unwrap_or(Vector::ZERO),
-            rotation: self.value(context, node, sockets.rotation).unwrap_or(0.0),
-            scale: self
-                .value(context, node, sockets.scale)
-                .unwrap_or(Vector::new(1.0, 1.0)),
-        };
+        let placement = self.placement(context, node);
         let parented = valid_links(context, SocketRef::new(node, sockets.parent))
             .next()
             .is_some();
@@ -1407,7 +1423,7 @@ impl Evaluator {
         } else {
             Affine::IDENTITY
         };
-        space * transforms::parent_inverse(graph, node) * local.to_affine()
+        space * placement
     }
 }
 

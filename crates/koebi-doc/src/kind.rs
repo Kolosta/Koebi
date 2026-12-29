@@ -138,6 +138,8 @@ pub enum Initial {
     Enum(EnumKind, u32),
     /// A string.
     Text(&'static str),
+    /// No object (ADR 0042).
+    NoObject,
 }
 
 impl Initial {
@@ -154,6 +156,7 @@ impl Initial {
             Self::Translation(x, y) => Value::Transform(Affine::translate(Vector::new(x, y))),
             Self::Enum(kind, index) => Value::Enum(kind, index),
             Self::Text(text) => Value::Text(Text(text.into())),
+            Self::NoObject => Value::Object(None),
         }
     }
 
@@ -177,6 +180,7 @@ impl Initial {
             Self::Identity | Self::Translation(..) => ty.same(SocketType::Transform),
             Self::Enum(kind, _) => ty.same(SocketType::Enum(kind)),
             Self::Text(_) => ty.same(SocketType::Text),
+            Self::NoObject => ty.same(SocketType::Object),
         }
     }
 }

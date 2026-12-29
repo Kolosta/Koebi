@@ -369,6 +369,7 @@ impl Graph {
         inputs: &[Option<usize>],
         outputs: &[Option<usize>],
     ) {
+        self.index_references(id, false);
         let Some(node) = self.nodes.get_mut(&id) else {
             return;
         };
@@ -421,6 +422,7 @@ impl Graph {
             }
             self.out_of.insert(super::SocketRef::new(id, index), links);
         }
+        self.index_references(id, true);
         self.touch(id);
         // Links' statuses read the sockets' types.
         self.restructured();

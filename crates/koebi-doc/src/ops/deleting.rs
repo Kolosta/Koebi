@@ -2,9 +2,10 @@
 //! the Outliner's X), or alone ([`remove_object`], the Node Graph's X), and the nodes up the
 //! inputs of what goes that feed nothing else ([`take_upstream`]).
 //!
-//! What only a node uses is found up the links into it: a node whose outputs all feed what
-//! goes goes too, and so on up its own inputs. Objects on a page stay, whatever they feed:
-//! deleting what they feed never deletes what the document shows elsewhere.
+//! What only a node uses is found up the links into it and the objects it refers to (ADR
+//! 0042): a node whose outputs all feed what goes, and that only what goes refers to, goes
+//! too, and so on up its own inputs. Objects on a page stay, whatever they feed: deleting what
+//! they feed never deletes what the document shows elsewhere.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -99,10 +100,11 @@ fn coverages(graph: &Graph, object: NodeId) -> impl Iterator<Item = NodeId> + '_
         .filter(|&node| transforms::masked(graph, node).is_some())
 }
 
-/// Adds to `doomed` every node of `graph` whose outputs all feed what is doomed, found up the
-/// links into the nodes of `from` and then into each node added: what only they use. A node
-/// that `stays` is never added, and what lies up it is not reached through it. A node feeding
-/// two that go is met again when the second goes.
+/// Adds to `doomed` every node of `graph` whose outputs all feed what is doomed, and that only
+/// what is doomed refers to, found up the links into the nodes of `from` and the objects they
+/// refer to, then likewise from each node added: what only they use. A node that `stays` is
+/// never added, and what lies up it is not reached through it. A node feeding two that go is
+/// met again when the second goes.
 pub(super) fn take_upstream(
     graph: &Graph,
     doomed: &mut BTreeSet<NodeId>,
@@ -110,14 +112,17 @@ pub(super) fn take_upstream(
     stays: impl Fn(NodeId) -> bool,
 ) {
     while let Some(node) = from.pop() {
-        let sources = graph.links_of(node).filter(|link| link.to.node == node);
-        for source in sources.map(|link| link.from.node) {
+        let linked = graph.links_of(node).filter(|link| link.to.node == node);
+        let referred = graph.references_held(node).map(|(_, object)| object);
+        let sources: Vec<NodeId> = linked.map(|link| link.from.node).chain(referred).collect();
+        for source in sources {
             let feeds_what_goes = |doomed: &BTreeSet<NodeId>| {
                 let consumers = graph
                     .links_of(source)
                     .filter(|link| link.from.node == source);
                 consumers
                     .map(|link| link.to.node)
+                    .chain(graph.referrers(source).map(|input| input.node))
                     .all(|to| doomed.contains(&to))
             };
             if !doomed.contains(&source) && !stays(source) && feeds_what_goes(doomed) {

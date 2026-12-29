@@ -69,6 +69,7 @@ const NAMES: &[&str] = &[
     nc_!("node", "Separate HSV"),
     nc_!("node", "Combine OKLCH"),
     nc_!("node", "Separate OKLCH"),
+    nc_!("node", "Object Info"),
     // Outputs, and the inputs pass-through outputs give, and the other inputs.
     nc_!("node", "A"),
     nc_!("node", "B"),
@@ -132,6 +133,7 @@ const NAMES: &[&str] = &[
     nc_!("node", "Masks"),
     nc_!("node", "Arranged"),
     nc_!("node", "Source"),
+    nc_!("node", "Object"),
     nc_!("node", "Exact"),
     nc_!("node", "Operand"),
     nc_!("node", "Operation"),
@@ -258,6 +260,7 @@ pub(crate) fn type_name(ty: SocketType) -> &'static str {
         SocketType::Coverage => trc("socket type", "coverage"),
         SocketType::Text => trc("socket type", "text"),
         SocketType::Enum(_) => trc("socket type", "choice"),
+        SocketType::Object => trc("socket type", "object"),
         SocketType::Any => trc("socket type", "unknown"),
     }
 }
