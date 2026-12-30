@@ -2,14 +2,14 @@
 //! members and a hidden instance's source, an instance's source placed by the instance; and
 //! a group placed by what its member gives closes a cycle, the link or the reference refused.
 
-use koebi_doc::eval::Evaluator;
-use koebi_doc::kinds::{group_object, object_info, path_data, path_object};
+use koebi_doc::eval::{Evaluator, Inspection};
+use koebi_doc::kinds::{group_object, merge, object_info, path_data, path_object};
 use koebi_doc::ops::{self, OpError, Shape};
 use koebi_doc::transforms;
 use koebi_doc::{Document, Edit, Invalid, LinkStatus, NodeId, ObjectSpace, SocketRef, Value};
 use koebi_geom::{Path, Point, Rect, Transform, Vector};
 
-use super::{close, geometry_bounds, info_of, rectangle, refer, source};
+use super::{close, geometry_bounds, info_of, output, rectangle, refer, source};
 
 /// Gives the rectangle of path object `object` the size `size`.
 fn resize(doc: &mut Document, object: NodeId, size: Vector) {
@@ -211,4 +211,31 @@ fn a_group_placed_by_what_its_member_gives_closes_a_cycle() {
             Err(OpError::Cycle)
         );
     }
+}
+
+#[test]
+fn an_object_whose_layer_moves_to_another_stack_by_its_link_lies_there() {
+    // Its link dragged from its group's Merge to its page's touches neither its node nor its
+    // group's: it lies in the page's space all the same.
+    let (mut doc, stack, object) = rectangle();
+    let group = ops::group(&mut doc, &[object]).expect("a group");
+    ops::set_location(&mut doc, group, Vector::new(100.0, 0.0)).expect("moved");
+    let mut evaluator = Evaluator::new();
+    let world = path_object::WORLD.index();
+    let mut agree = |doc: &Document| {
+        let read = transforms::world(doc.graph(), object);
+        let drawn = output(&mut evaluator, doc, object, world);
+        assert_eq!(drawn, Inspection::Value(Value::Transform(read)));
+        read
+    };
+    let before = agree(&doc);
+    let layer = SocketRef::new(object, path_object::LAYER.index());
+    let link = (doc.graph().links_from(layer).next())
+        .expect("in its stack")
+        .id;
+    let to = SocketRef::new(stack, merge::LAYERS.index());
+    assert_eq!(ops::move_link(&mut doc, &[], link, to, 0), Ok(true));
+    assert_ne!(agree(&doc), before);
+    assert!(doc.undo());
+    assert_eq!(agree(&doc), before);
 }

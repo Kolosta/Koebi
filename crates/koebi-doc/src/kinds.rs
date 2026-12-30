@@ -274,6 +274,9 @@ pub mod path_object {
     const PLACEMENT: [crate::kind::InputDecl; 6] = placement_decls!();
     /// What its drawing reads.
     const DRAWN: [usize; 2] = [GEOMETRY.index(), PAINTS.index()];
+    /// What its layer in its own space reads while it holds nothing: what it draws, or what its
+    /// instancing chain makes of it.
+    pub(crate) const ARRANGING: [usize; 3] = [GEOMETRY.index(), PAINTS.index(), ARRANGED.index()];
     /// What its geometry reads, in its own space.
     const SHAPED: [usize; 1] = [GEOMETRY.index()];
     /// What its geometry reads, placed in the world.

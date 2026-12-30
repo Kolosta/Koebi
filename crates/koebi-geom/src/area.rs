@@ -2,7 +2,7 @@
 //! and [`Contours::area`], of the region a fill rule covers.
 
 use crate::contour::{Contour, Contours, FillRule};
-use crate::{Point, Segment, simplify, solve};
+use crate::{Affine, Segment, simplify, solve};
 
 impl Contour {
     /// The area it goes round, closed by a line if it is open: positive one way round, negative
@@ -13,23 +13,23 @@ impl Contour {
         let Some(first) = self.segments().first() else {
             return 0.0;
         };
-        // Seen from its start: what lies far from the origin keeps its precision, and the line
-        // closing an open contour, which ends there, sweeps nothing.
-        let from = first.start();
+        // Brought to its start before anything is computed: what lies far from the origin keeps
+        // its precision, and the line closing an open contour, which ends there, sweeps nothing.
+        let home = Affine::translate(-first.start().to_vector());
         (self.segments().iter())
-            .map(|segment| swept(segment, from))
+            .map(|segment| swept(&segment.transformed(home)))
             .sum()
     }
 }
 
-/// The area `segment` sweeps, seen from `from`.
-fn swept(segment: &Segment, from: Point) -> f64 {
+/// The area `segment` sweeps, seen from the origin.
+fn swept(segment: &Segment) -> f64 {
     if let Segment::Line([start, end]) = segment {
-        return 0.5 * (*start - from).cross(*end - from);
+        return 0.5 * start.to_vector().cross(end.to_vector());
     }
     let accuracy = segment.hull_length().powi(2) * 1e-9;
     solve::integrate(
-        &|t| 0.5 * (segment.eval(t) - from).cross(segment.derivative(t)),
+        &|t| 0.5 * segment.eval(t).to_vector().cross(segment.derivative(t)),
         0.0,
         1.0,
         accuracy,
@@ -52,7 +52,7 @@ impl Contours {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Path, Rect, Vector};
+    use crate::{Path, Point, Rect, Vector};
     use core::f64::consts::PI;
 
     fn square(from: f64, to: f64) -> Contours {
@@ -66,6 +66,18 @@ mod tests {
             let area = ellipse.area(FillRule::NonZero);
             assert!((area - 6.0 * PI).abs() < 1e-6, "{area}");
         }
+    }
+
+    #[test]
+    fn a_small_curve_far_from_the_origin_is_measured_at_once() {
+        // Its points keep seven digits of its size there: measured from the origin, the noise
+        // of the others would be integrated for a minute.
+        let radii = Vector::new(0.003, 0.003);
+        let ellipse = Path::exact_ellipse(Point::new(1e6, -3e6), radii).contours();
+        let started = std::time::Instant::now();
+        let area = ellipse.contours()[0].signed_area().abs();
+        assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
+        assert!((area / (0.003 * 0.003 * PI) - 1.0).abs() < 1e-6, "{area}");
     }
 
     #[test]

@@ -2,13 +2,17 @@
 //! come or go, undone and redone included; read again by evaluation when they change; and
 //! objects' places up chains that loop, as evaluation draws them.
 
-use koebi_doc::eval::{Evaluator, Step};
-
-use koebi_doc::kinds::{fill, float, group_object as g, merge, path_object as o};
-use koebi_doc::ops::{self, Shape};
+use koebi_doc::eval::{Evaluator, Inspected, Inspection, Step};
+use koebi_doc::kinds::{
+    fill, float, group_object as g, instance_object, merge, object_info, path_object as o,
+};
+use koebi_doc::ops::{self, OpError, Shape, StackPlace};
 use koebi_doc::transforms::{self, close};
-use koebi_doc::{Document, Edit, Invalid, LinkId, LinkStatus, NodeId, SocketRef, Value};
-use koebi_geom::{Affine, Vector};
+use koebi_doc::{
+    Document, Edit, EnumKind, Graph, Invalid, LinkId, LinkStatus, NodeId, ObjectSpace, SocketEnum,
+    SocketRef, Value,
+};
+use koebi_geom::{Affine, Point, Vector};
 
 fn valid(doc: &Document, link: LinkId) -> bool {
     matches!(doc.graph().status(link), Some(LinkStatus::Valid(_)))
@@ -208,4 +212,96 @@ fn an_object_whose_parent_link_is_invalid_lies_in_its_groups_space_for_cycles_to
         .graph()
         .reached_from(SocketRef::new(group, g::LOCATION.index()));
     assert!(reached.contains(&(member, o::WORLD.index())));
+}
+
+fn is_kind(graph: &Graph, node: NodeId, id: &str) -> bool {
+    graph.node(node).is_some_and(|node| node.kind().id() == id)
+}
+
+/// Links the location of `object` to that of `referred` in the world, by an Object Info; the
+/// link.
+fn follow(doc: &mut Document, object: NodeId, referred: NodeId) -> LinkId {
+    let info = doc.add_node(object_info::KIND).expect("an Object Info");
+    let space = Value::Enum(EnumKind::ObjectSpace, ObjectSpace::World.index());
+    doc.apply(Edit::SetInput {
+        node: info,
+        index: object_info::SPACE.index(),
+        value: space,
+    })
+    .expect("in the world");
+    let input = object_info::OBJECT.index();
+    ops::refer(doc, &[], info, input, Some(referred)).expect("referred");
+    let is_group = is_kind(doc.graph(), object, g::KIND.id);
+    let location = if is_group {
+        g::LOCATION.index()
+    } else {
+        o::LOCATION.index()
+    };
+    doc.link(
+        SocketRef::new(info, object_info::LOCATION.index()),
+        SocketRef::new(object, location),
+    )
+    .expect("a link")
+}
+
+/// Asserts that `object` lies at x = `x`, for the editors as drawn.
+#[track_caller]
+fn lies_at(doc: &Document, object: NodeId, x: f64) {
+    let world = transforms::world(doc.graph(), object);
+    let at = world.apply(Point::ORIGIN).x;
+    assert!((at - x).abs() < 1e-9, "{at}");
+    let outputs = [
+        (o::KIND.id, o::WORLD.index()),
+        (g::KIND.id, g::WORLD.index()),
+        (instance_object::KIND.id, instance_object::WORLD.index()),
+    ];
+    let output = (outputs.into_iter())
+        .find_map(|(kind, output)| is_kind(doc.graph(), object, kind).then_some(output))
+        .expect("an object");
+    let gray = koebi_core::LinearRgba::new(0.5, 0.5, 0.5, 1.0);
+    let mut evaluator = Evaluator::new();
+    let asked = Inspected::Output(output);
+    let drawn = (evaluator.previewer(doc)).inspect(&[], object, asked, gray);
+    assert_eq!(drawn, Inspection::Value(Value::Transform(world)));
+}
+
+#[test]
+fn an_object_shown_elsewhere_in_its_own_space_does_not_read_where_it_lies() {
+    // An instance of the member of a group shows what the member draws in its own space: the
+    // group may lie where the instance does.
+    let (mut doc, group, member, other) = held();
+    let shift = Vector::new(40.0, 0.0);
+    let instance = ops::duplicate_linked(&mut doc, &[member], shift).expect("an instance")[0].copy;
+    let stack = transforms::stack_of(doc.graph(), other).expect("the page's stack");
+    ops::move_to_stack(&mut doc, &[instance], StackPlace::Top(stack)).expect("on the page");
+    lies_at(&doc, instance, 140.0);
+    let link = follow(&mut doc, group, instance);
+    assert!(valid(&doc, link));
+    lies_at(&doc, group, 140.0);
+    lies_at(&doc, member, 140.0);
+    // Holding something, the member gathers it in the world: it lies where the group does.
+    let masking = Shape::Rectangle(Vector::new(1.0, 1.0));
+    let mask = ops::add_shape(&mut doc, stack, masking).expect("a mask");
+    assert_eq!(
+        ops::use_as_mask(&mut doc, &[mask], member),
+        Err(OpError::Cycle)
+    );
+    assert!(valid(&doc, link));
+
+    // So may an object that clips another, where an instance of the other is.
+    let (mut doc, _, clipped, base) = held();
+    ops::clip_inside(&mut doc, &[clipped], base).expect("clipped");
+    let instance = ops::duplicate_linked(&mut doc, &[clipped], shift).expect("an instance")[0].copy;
+    let stack = transforms::stack_of(doc.graph(), base).expect("the page's stack");
+    ops::move_to_stack(&mut doc, &[instance], StackPlace::Top(stack)).expect("on the page");
+    let link = follow(&mut doc, base, instance);
+    assert!(valid(&doc, link));
+    lies_at(&doc, base, 140.0);
+
+    // And a group where an object patterned with its member is.
+    let (mut doc, group, motif, patterned) = held();
+    ops::add_pattern_fill(&mut doc, patterned, motif).expect("a pattern");
+    let link = follow(&mut doc, group, patterned);
+    assert!(valid(&doc, link));
+    lies_at(&doc, group, 30.0);
 }

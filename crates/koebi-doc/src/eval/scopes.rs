@@ -345,4 +345,5 @@ fn absorb(stats: &mut Stats, inner: &mut Stats) {
         *stats.evaluated.entry(kind).or_default() += count;
     }
     stats.outlines += core::mem::take(&mut inner.outlines);
+    stats.regions += core::mem::take(&mut inner.regions);
 }

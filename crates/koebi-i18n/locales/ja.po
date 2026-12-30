@@ -6091,12 +6091,30 @@ msgstr[0] "{count} 個のグループを解除できませんでした：イン�
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: an object would lie in "
+"a group that it places, which would close a loop."
+msgid_plural ""
+"{count} groups could not be ungrouped: objects would lie in "
+"groups that they place, which would close a loop."
+msgstr[0] "{count} 個のグループを解除できませんでした：オブジェクトが、自分が位置を決めるグループの中に入り、ループができてしまいます。"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""
 "{count} objects could not be parented to the active one: each "
 "would close a loop."
 msgstr[0] "{count} 個のオブジェクトをアクティブに親子付けできませんでした：ループができてしまいます。"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object kept its parent: it would lie in a group that "
+"it places, which would close a loop."
+msgid_plural ""
+"{count} objects kept their parents: each would lie in a group "
+"that it places, which would close a loop."
+msgstr[0] "{count} 個のオブジェクトは親をそのまま残しました：自分が位置を決めるグループの中に入り、ループができてしまいます。"
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Origin to Geometry"

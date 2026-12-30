@@ -10,8 +10,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    ClearParent, CollectionId, Document, Edit, NodeId, OpError, SocketRef, clear_parent,
-    edit_collection, masks, transaction,
+    CollectionId, Document, Edit, NodeId, OpError, SocketRef, edit_collection, masks,
+    release_children, transaction,
 };
 use crate::graph::Graph;
 use crate::transforms::{self, placement};
@@ -21,6 +21,9 @@ use crate::transforms::{self, placement};
 /// way. Its children stay where they are, their parent cleared (*Keep Transform*);
 /// instances of it lose their source; it leaves its stacks and collections. Objects kept aside
 /// in no page that only it uses go with it: the source of an instance pasted without its own.
+///
+/// No cycle refuses it. A child without its parent lies in the space of the group holding it: a
+/// link placing that group by a measure of the child closes a cycle then, and stays, invalid.
 ///
 /// # Errors
 ///
@@ -136,14 +139,6 @@ pub(super) fn take_upstream(
 /// Whether `node` is an object on a page, which deleting what it feeds never deletes.
 pub(super) fn is_shown_object(graph: &Graph, node: NodeId) -> bool {
     placement(graph, node).is_some() && transforms::page_of(graph, node).is_some()
-}
-
-/// Clears the parent of `object`'s children, which keep their place in the world.
-fn release_children(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
-    for child in transforms::children(doc.graph(), object) {
-        clear_parent(doc, child, ClearParent::KeepTransform)?;
-    }
-    Ok(())
 }
 
 /// Makes the collections holding nodes of `going` forget them, one edit for each collection.

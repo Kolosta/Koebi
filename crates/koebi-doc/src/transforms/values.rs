@@ -203,10 +203,6 @@ fn read(graph: &Graph, asked: Asked) -> Option<Value> {
     if !memo.borrow().measured {
         return value;
     }
-    let is_group = |node: &crate::Node| matches!(node.kind(), KindRef::GroupInput(_));
-    if graph.nodes().any(is_group) {
-        return None;
-    }
     graph.reader().read(graph, asked)
 }
 

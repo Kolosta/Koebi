@@ -11,6 +11,7 @@ use koebi_doc::{
 };
 use koebi_geom::{Affine, Rect, Transform, Vector};
 
+mod cycles;
 mod edits;
 mod groups;
 mod measures;

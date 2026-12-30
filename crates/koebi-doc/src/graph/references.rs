@@ -8,7 +8,8 @@
 
 use std::collections::BTreeMap;
 
-use super::{Graph, NodeId, SocketRef};
+use super::{Graph, Node, NodeId, SocketRef};
+use crate::kinds::path_object;
 use crate::transforms::{holder, placement};
 use crate::value::Value;
 
@@ -134,6 +135,25 @@ impl Graph {
             }
         }
         downstream
+    }
+
+    /// Whether output `output` of `node` reads its input `input`: as its kind declares
+    /// ([`KindRef::reads`]), but for the layer of a path object in its own space. Holding
+    /// nothing, neither what it clips nor masks, it does not read where the object lies, as in
+    /// evaluation: an instance or a pattern of the object may place what holds it.
+    pub(super) fn reads(&self, node: &Node, output: usize, input: usize) -> bool {
+        node.kind.reads(output, input)
+            && (output != path_object::LOCAL_LAYER.index()
+                || node.kind.id() != path_object::KIND.id
+                || path_object::ARRANGING.contains(&input)
+                || self.holds_objects(node.id))
+    }
+
+    /// Whether a link, valid or not, enters what path object `object` clips or its masks.
+    fn holds_objects(&self, object: NodeId) -> bool {
+        [path_object::CLIPPED.index(), path_object::MASKS.index()]
+            .into_iter()
+            .any(|index| !self.links_into(SocketRef::new(object, index)).is_empty())
     }
 
     /// Whether `input` is the Parent input of an object.

@@ -24,11 +24,11 @@ use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{group_object, path_object};
 use koebi_doc::ops::{self, Apply, OpError, SetOrigin, Unkept};
 use koebi_doc::{Mode, NodeId, Session};
-use koebi_i18n::{fill, n_, trn};
+use koebi_i18n::{n_, trn};
 use koebi_input::{ActionDef, Shortcut};
 
 use super::super::{Menu, Operation, Outcome};
-use super::{action, selected};
+use super::{action, counted, selected};
 
 /// Moves the origins of the selected objects to the center of their geometry.
 pub(crate) static ORIGIN_TO_GEOMETRY: ActionDef = action(
@@ -278,7 +278,7 @@ impl Left {
     /// What the Info editor says: nothing when every object was done in full, a warning when
     /// none was.
     fn outcome(self) -> Outcome {
-        let said: Vec<String> = [
+        let said = counted([
             (
                 self.flat,
                 trn(
@@ -335,17 +335,10 @@ impl Left {
                     self.copies,
                 ),
             ),
-        ]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, text)| fill(text, &[("count", &count)]))
-        .collect();
-        if said.is_empty() {
-            Outcome::Done(None)
-        } else if self.done == 0 {
-            Outcome::Refused(said.join(" "))
-        } else {
-            Outcome::Done(Some(said.join(" ")))
+        ]);
+        match said {
+            Some(said) if self.done == 0 => Outcome::Refused(said),
+            said => Outcome::Done(said),
         }
     }
 }

@@ -26,7 +26,9 @@ impl Evaluator {
         // Group edits advance the document's clock: when it stood, no group changed.
         let is_ticked = graph.clock() > self.seen;
         let within = Within::top(graph);
+        let before = self.statuses.clone();
         let statuses = self.sync_graph(&within, is_ticked);
+        let is_restructured = before.is_some_and(|before| !Arc::ptr_eq(&before, &statuses));
         // Collections change apart from the clock: compared with those the caches hold.
         if self.collections.as_ref() != Some(collections) {
             if self.collections.is_some() {
@@ -41,12 +43,37 @@ impl Evaluator {
             }
             self.collections = Some(collections.clone());
         }
-        Context {
+        let context = Context {
             collections,
             within,
             statuses,
             arguments: &[],
             owners: &[],
+        };
+        if is_restructured {
+            self.follow_objects(&context);
+        }
+        context
+    }
+
+    /// Marks to compute again what depends on the graph's structure through no link that its
+    /// node reads: the place of an object that another holds now, and what refers to an object
+    /// that no longer shows the same ones (a member come or gone, an instance's other source),
+    /// which nothing says when the object is hidden.
+    fn follow_objects(&mut self, context: &Context<'_>) {
+        let graph = context.graph();
+        let mut stale: Vec<NodeId> = (self.held.iter())
+            .filter(|&(&object, &holder)| transforms::holder(graph, object) != holder)
+            .map(|(&object, _)| object)
+            .collect();
+        self.held.retain(|&object, _| graph.node(object).is_some());
+        for (&object, resolved) in &self.resolved {
+            if !resolved.reads_alike(context, object) {
+                stale.extend(graph.referrers(object).map(|input| input.node));
+            }
+        }
+        for node in stale {
+            self.invalidate_node(node);
         }
     }
 
@@ -100,10 +127,13 @@ impl Evaluator {
     }
 
     /// Forgets what no output holds any more: outlines of geometry gone, placements of outlines
-    /// gone, layers generated for layers gone, pictures of values gone. `graph` names the Arrays
-    /// and the nodes still there.
+    /// gone, layers generated for layers gone, pictures of values and regions of nodes gone,
+    /// objects nothing refers to any more. `graph` names the Arrays and the nodes still there.
     pub(super) fn forget_dead(&mut self, graph: &Graph) {
         self.forget_pictures(graph);
+        self.covered.retain(|node, _| graph.node(*node).is_some());
+        self.resolved
+            .retain(|object, _| graph.referrers(*object).next().is_some());
         self.outlines
             .forget(|_, (geometry, _)| Arc::strong_count(geometry) == 1);
         self.placed.forget(graph);

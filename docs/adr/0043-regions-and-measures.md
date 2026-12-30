@@ -64,6 +64,14 @@ same, and its tooltip says why it gives nothing (`ops::uncovered`).
   worked out again with that edge, until none is missing.
 - So a link that would place a group by what its members give in the world is invalid, and so is
   the parent of a group that lies under it. By what they give in their own space it is valid.
+- The layer an object gives in its own space reads its placement for what it clips and its masks
+  alone, which lie in the world. With neither, showing it elsewhere reads nothing of where it lies:
+  the holder's edge, counted for every object, closes no cycle there.
+- **An operation that would leave a link closing a cycle that closed none is refused**, whichever
+  link that is: moving an object in a group, clearing its parent, releasing or ungrouping it, when
+  a measure of it places the group it would lie in. **What takes something away is never
+  refused**: deleting a parent, or removing its link in the Node Graph. The link that closes the
+  cycle then stays, invalid and shown so.
 
 ### Values measured on geometry
 
@@ -73,6 +81,12 @@ same, and its tooltip says why it gives nothing (`ops::uncovered`).
   copied with the graph nor compared.
 - A graph where no place is measured keeps none, and its reads cost what they did.
 - Asked again while nothing changed, such a value allocates nothing.
+- What evaluation keeps of an object it refers to (its place, its regions) follows the links: an
+  object going to another holder, by an operation or by a link moved in the Node Graph, and what a
+  hidden group holds are read again when the structure changes.
+- **A region is worked out once**, in its object's own space, for as long as its geometry and what
+  of its paint covers it stay the same. A paint's color, its opacity or the object's place change
+  no region, and moving an object computes none again.
 - The graph of a node group read by itself does not know what enters the group: what it measures
   is nothing there.
 

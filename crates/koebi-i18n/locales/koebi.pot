@@ -6082,11 +6082,31 @@ msgstr[1] ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: an object would lie in "
+"a group that it places, which would close a loop."
+msgid_plural ""
+"{count} groups could not be ungrouped: objects would lie in "
+"groups that they place, which would close a loop."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""
 "{count} objects could not be parented to the active one: each "
 "would close a loop."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object kept its parent: it would lie in a group that "
+"it places, which would close a loop."
+msgid_plural ""
+"{count} objects kept their parents: each would lie in a group "
+"that it places, which would close a loop."
 msgstr[0] ""
 msgstr[1] ""
 

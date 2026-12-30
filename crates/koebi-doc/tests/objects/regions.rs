@@ -10,8 +10,8 @@ use koebi_doc::kinds::{
 };
 use koebi_doc::ops::{self, Shape, Uncovered};
 use koebi_doc::{
-    Document, Edit, LinkStatus, NodeId, ObjectPaints, ObjectSpace, Settings, SocketEnum, SocketRef,
-    SocketValue, StrokeUnits, Value, transforms,
+    Document, Edit, Invalid, LinkStatus, NodeId, ObjectPaints, ObjectSpace, Settings, SocketEnum,
+    SocketRef, SocketValue, StrokeUnits, Value, transforms,
 };
 use koebi_geom::{Anchor, FillRule, Path, Point, Rect, Spline, Subpath, Transform, Vector};
 
@@ -225,7 +225,7 @@ fn paints_whose_region_the_document_does_not_decide_give_none() {
 #[test]
 fn a_paint_covering_no_region_says_why() {
     let (mut doc, stack, object, line) = stroked();
-    let (region, _) = covered(&mut doc, object, line);
+    let (region, info) = covered(&mut doc, object, line);
     let paint = SocketRef::new(region, paint_to_geometry::PAINT.index());
     let entering = |doc: &Document, input: SocketRef| doc.graph().links_into(input)[0];
     let why = |doc: &Document| ops::uncovered(doc.graph(), entering(doc, paint));
@@ -278,6 +278,13 @@ fn a_paint_covering_no_region_says_why() {
     link(&mut doc, (number, 0), (region, paint.index));
     let status = doc.graph().status(entering(&doc, paint));
     assert!(matches!(status, Some(LinkStatus::Invalid(_))));
+    assert_eq!(why(&doc), None);
+    // So does one closing a cycle: a stroke as wide as the area it covers.
+    let width = (line, stroke::WIDTH.index());
+    link(&mut doc, (info, geometry_info::AREA.index()), width);
+    link(&mut doc, (line, 0), (region, paint.index));
+    let status = doc.graph().status(entering(&doc, paint));
+    assert_eq!(status, Some(LinkStatus::Invalid(Invalid::Cycle)));
     assert_eq!(why(&doc), None);
 }
 
@@ -363,6 +370,50 @@ fn an_objects_region_follows_its_paints_muted_changed_and_reordered() {
     // Hidden, it is read all the same, as its path is.
     ops::set_visible(&mut doc, object, false).expect("hidden");
     near(area(&mut evaluator, &doc, info), 24.0 * 14.0 - 16.0 * 6.0);
+}
+
+#[test]
+fn what_changes_no_region_computes_none_again() {
+    // Two stroked squares in a group: a color, an opacity, the group moved, turned or hidden.
+    let (mut doc, stack, first, line) = stroked();
+    let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+    let second = ops::add_shape(&mut doc, stack, square).expect("another");
+    ops::set_location(&mut doc, second, Vector::new(5.0, 3.0)).expect("moved");
+    let group = ops::group(&mut doc, &[first, second]).expect("a group");
+    let turned = |turn: f64, x: f64| Transform {
+        location: Vector::new(x, 7.0),
+        rotation: turn,
+        scale: Vector::new(1.3, 0.7),
+    };
+    ops::set_transform(&mut doc, group, turned(0.3, 11.0)).expect("turned");
+    let mut evaluator = Evaluator::new();
+    let of = [ObjectSpace::Local, ObjectSpace::World]
+        .map(|space| region_of(&mut doc, group, ObjectPaints::All, space).1);
+    let areas =
+        |evaluator: &mut Evaluator, doc: &Document| of.map(|info| area(evaluator, doc, info));
+    let before = areas(&mut evaluator, &doc);
+    near(before[0] * 1.3 * 0.7, before[1]);
+    evaluator.reset_stats();
+    set(&mut doc, line, stroke::OPACITY.index(), Value::Float(0.5));
+    let red = koebi_core::LinearRgba::new(1.0, 0.0, 0.0, 1.0);
+    set(&mut doc, line, stroke::COLOR.index(), Value::Color(red));
+    ops::set_transform(&mut doc, group, turned(1.1, -4.0)).expect("turned");
+    let after = areas(&mut evaluator, &doc);
+    for (after, before) in after.into_iter().zip(before) {
+        near(after, before);
+    }
+    ops::set_visible(&mut doc, group, false).expect("hidden");
+    areas(&mut evaluator, &doc);
+    assert_eq!(evaluator.stats.regions, 0);
+    // A member moved in it: united again, no region of a paint computed again.
+    ops::set_location(&mut doc, second, Vector::new(50.0, 3.0)).expect("moved");
+    near(areas(&mut evaluator, &doc)[0], 144.0 + 100.0 - 64.0);
+    assert_eq!(evaluator.stats.regions, 2);
+    // Another width: that stroke's alone, and the whole, for each of the two.
+    set(&mut doc, line, stroke::WIDTH.index(), Value::Float(4.0));
+    evaluator.reset_stats();
+    areas(&mut evaluator, &doc);
+    assert_eq!(evaluator.stats.regions, 4);
 }
 
 #[test]

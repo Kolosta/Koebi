@@ -943,6 +943,11 @@ impl Graph {
     fn work_out_statuses(&self) -> BTreeMap<LinkId, LinkStatus> {
         // The Parent inputs whose link proved invalid: their object lies in its holder's space
         // after all, so the statuses are worked out again with that edge. Mostly none.
+        //
+        // An edge added stays, so that this ends: should a link become valid again once another
+        // one, invalid with it, is kept out by such an edge, its object keeps the edge as well.
+        // A link closing a cycle through that edge alone is then invalid, though nothing loops:
+        // one refused too many, where several cycles run through one another, never one let in.
         let mut orphans = BTreeSet::new();
         loop {
             let statuses = self.statuses_beside(self.unlinked_edges(|input| {
@@ -999,7 +1004,7 @@ impl Graph {
                 continue;
             };
             for output in 0..node.kind.output_count() {
-                if !node.kind.reads(output, input.index) {
+                if !self.reads(node, output, input.index) {
                     continue;
                 }
                 let at = (input.node, output);
@@ -1041,7 +1046,7 @@ impl Graph {
             };
             for output in 0..node.kind.output_count() {
                 let at = (input.node, output);
-                if node.kind.reads(output, input.index)
+                if self.reads(node, output, input.index)
                     && reached.insert(at)
                     && let Some(next) = downstream.get(&at)
                 {

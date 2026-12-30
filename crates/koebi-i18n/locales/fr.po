@@ -6362,6 +6362,21 @@ msgstr[1] ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: an object would lie in "
+"a group that it places, which would close a loop."
+msgid_plural ""
+"{count} groups could not be ungrouped: objects would lie in "
+"groups that they place, which would close a loop."
+msgstr[0] ""
+"{count} groupe n’a pas pu être dégroupé : un objet se trouverait "
+"dans un groupe qu’il place, ce qui fermerait une boucle."
+msgstr[1] ""
+"{count} groupes n’ont pas pu être dégroupés : des objets se "
+"trouveraient dans des groupes qu’ils placent, ce qui fermerait "
+"une boucle."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""
@@ -6373,6 +6388,20 @@ msgstr[0] ""
 msgstr[1] ""
 "{count} objets n’ont pas pu être parentés à l’actif : chacun "
 "fermerait une boucle."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object kept its parent: it would lie in a group that "
+"it places, which would close a loop."
+msgid_plural ""
+"{count} objects kept their parents: each would lie in a group "
+"that it places, which would close a loop."
+msgstr[0] ""
+"{count} objet garde son parent : il se trouverait dans un groupe "
+"qu’il place, ce qui fermerait une boucle."
+msgstr[1] ""
+"{count} objets gardent leur parent : chacun se trouverait dans "
+"un groupe qu’il place, ce qui fermerait une boucle."
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Origin to Geometry"

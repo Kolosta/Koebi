@@ -7,8 +7,8 @@ use koebi_doc::kinds::{
 };
 use koebi_doc::ops::{self, OpError, Shape};
 use koebi_doc::{
-    Document, Invalid, LinkStatus, NodeId, ObjectPaints, ObjectSpace, SocketRef, SocketValue,
-    Value, transforms,
+    Document, Invalid, KindRef, LinkStatus, NodeId, ObjectPaints, ObjectSpace, SocketRef,
+    SocketValue, Value, transforms,
 };
 use koebi_geom::{Affine, FillRule, Path, Point, Rect, Vector};
 
@@ -151,9 +151,81 @@ fn an_object_placed_by_a_measure_is_read_where_it_is_drawn() {
     let read = transforms::input_value(doc.graph(), input);
     ops::group_nodes(&mut doc, &[], &[info], "Corner").expect("grouped");
     assert_eq!(transforms::input_value(doc.graph(), input), read);
+    // The graph of a node group read alone does not know what enters it: nothing measured.
+    let turned = SocketRef::new(follower, path_object::ROTATION.index());
+    let read_turn = transforms::input_value(doc.graph(), turned);
+    let halved = source(&doc, follower, turned.index);
+    let measuring = source(&doc, halved, math::A.index());
+    let user = ops::group_nodes(&mut doc, &[], &[measuring, halved], "Turn").expect("grouped");
+    assert_eq!(transforms::input_value(doc.graph(), turned), read_turn);
+    let Some(KindRef::Group { group, .. }) = doc.graph().node(user).map(koebi_doc::Node::kind)
+    else {
+        unreachable!("a use of the group");
+    };
+    let inside = &doc.graph().group(*group).expect("the group").graph;
+    let halving = (inside.nodes())
+        .find(|node| node.kind().id() == math::KIND.id)
+        .expect("the Math node");
+    let measure = SocketRef::new(halving.id(), math::A.index());
+    assert_eq!(transforms::input_value(inside, measure), None);
     // The link removed, the object keeps the place it was shown at.
     ops::unlink_input(&mut doc, follower, input.index).expect("unlinked");
     assert_eq!(transforms::input_value(doc.graph(), input), read);
+}
+
+#[test]
+fn a_hidden_group_is_measured_with_the_members_it_gains_and_loses() {
+    // Hidden, it draws nothing: what it holds coming or going changes no layer that is read.
+    type Hide = fn(&mut Document, NodeId) -> NodeId;
+    let hides: [(&str, Hide); 3] = [
+        ("itself", |doc, group| {
+            ops::set_visible(doc, group, false).expect("hidden");
+            group
+        }),
+        ("by its collection", |doc, group| {
+            let collection = ops::add_collection(doc, "Aside", None).expect("a collection");
+            ops::move_to_collection(doc, group, Some(collection)).expect("moved");
+            ops::set_collection_visible(doc, collection, false).expect("hidden");
+            group
+        }),
+        ("seen through a hidden instance", |doc, group| {
+            let shift = Vector::new(0.0, 50.0);
+            let copies = ops::duplicate_linked(doc, &[group], shift).expect("an instance");
+            ops::set_visible(doc, copies[0].copy, false).expect("hidden");
+            copies[0].copy
+        }),
+    ];
+    for (how, hide) in hides {
+        let (mut doc, stack, object, _) = stroked();
+        let group = ops::group(&mut doc, &[object]).expect("a group");
+        let measured = hide(&mut doc, group);
+        let (_, info) = region_of(&mut doc, measured, ObjectPaints::All, ObjectSpace::World);
+        let small = Shape::Rectangle(Vector::new(1.0, 1.0));
+        let follower = ops::add_shape(&mut doc, stack, small).expect("a follower");
+        let location = (follower, path_object::LOCATION.index());
+        link(&mut doc, (info, geometry_info::SIZE.index()), location);
+        let mut evaluator = Evaluator::new();
+        let mut lies = |doc: &Document, wide: f64, when: &str| {
+            let drawn = vector(&mut evaluator, doc, info, geometry_info::SIZE.index());
+            assert!((drawn.x - wide).abs() < 1e-6, "{how}, {when}: {drawn:?}");
+            let read = transforms::local(doc.graph(), follower).expect("an object");
+            assert!(
+                (read.location - drawn).length() < 1e-6,
+                "{how}, {when}: {read:?}"
+            );
+        };
+        lies(&doc, 12.0, "one member");
+        let inside = ops::stack_in(&doc, group).expect("its stack");
+        let square = Shape::Rectangle(Vector::new(4.0, 4.0));
+        let added = ops::add_shape(&mut doc, inside, square).expect("another member");
+        lies(&doc, 12.0, "another inside the first");
+        ops::set_location(&mut doc, added, Vector::new(20.0, 0.0)).expect("moved");
+        lies(&doc, 28.0, "the other moved");
+        ops::delete(&mut doc, added).expect("deleted");
+        lies(&doc, 12.0, "the other gone");
+        assert!(doc.undo());
+        lies(&doc, 28.0, "the other back");
+    }
 }
 
 #[test]

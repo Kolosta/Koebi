@@ -558,6 +558,8 @@ pub struct Stats {
     pub evaluated: HashMap<String, u64>,
     /// Stroke outlines computed.
     pub outlines: u64,
+    /// What paints cover, computed or united.
+    pub regions: u64,
 }
 
 impl Stats {
@@ -621,6 +623,10 @@ pub struct Evaluator {
     scopes: IdMap<NodeId, Scope>,
     /// Each object referred to as last resolved ([`objects`]), the same while it stays.
     resolved: IdMap<NodeId, objects::Resolved>,
+    /// The object holding each object whose place was read, as it was then ([`Self::sync`]).
+    held: IdMap<NodeId, Option<NodeId>>,
+    /// What each node giving a region last gave, and what it was made of.
+    covered: IdMap<NodeId, regions::Covered>,
     /// The steps the last page flattened: what the next one reserves.
     steps_hint: usize,
     /// The tolerance of stroke outlines, in document units.
@@ -656,6 +662,8 @@ impl Default for Evaluator {
             pictures: IdMap::default(),
             scopes: IdMap::default(),
             resolved: IdMap::default(),
+            held: IdMap::default(),
+            covered: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
             stats: Stats::default(),
@@ -782,8 +790,6 @@ impl Evaluator {
             .retain(|object, _| transforms::placement(graph, *object).is_some());
         self.vignettes
             .retain(|paint, _| paints::is_paint(graph, *paint));
-        self.resolved
-            .retain(|object, _| transforms::placement(graph, *object).is_some());
     }
 
     fn evaluate(&mut self, context: &Context<'_>) {
@@ -920,12 +926,15 @@ impl Evaluator {
                 }
             }
             let graph = context.graph();
-            if reads.world
-                && let Some(holder) = transforms::holder(graph, node)
-                && let Some(sockets) = transforms::placement(graph, holder)
-            {
-                let world = (holder, sockets.world);
-                self.consumers.entry(world).or_default().insert(key);
+            if reads.world {
+                let holder = transforms::holder(graph, node);
+                self.held.insert(node, holder);
+                if let Some(holder) = holder
+                    && let Some(sockets) = transforms::placement(graph, holder)
+                {
+                    let world = (holder, sockets.world);
+                    self.consumers.entry(world).or_default().insert(key);
+                }
             }
             self.registered.insert(key, structure);
         }
@@ -1516,11 +1525,7 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
     } else if is_path && output == path_object::LOCAL_LAYER.index() {
         // What it draws, or what its arrays make of it.
         Reads {
-            inputs: vec![
-                path_object::GEOMETRY.index(),
-                path_object::PAINTS.index(),
-                path_object::ARRANGED.index(),
-            ],
+            inputs: path_object::ARRANGING.to_vec(),
             world: false,
         }
     } else if is_path
