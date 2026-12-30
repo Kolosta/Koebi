@@ -660,14 +660,34 @@ pub(crate) fn intersection(a: TextureRegion, b: TextureRegion) -> TextureRegion 
     }
 }
 
-/// The premultiplied linear color of `color` at `opacity`.
+/// The most light a paint's channel gives, half of what the targets' half floats hold: nodes
+/// and colors mixed past 1 have no bound, and an infinity in a target would spread as NaN. Half,
+/// as what compositing rounds up must stay finite too. A pixel holds as much in proportion to its
+/// alpha, so that what lies over it never adds up past that: `composite.frag` bounds what blend
+/// modes make of it alike.
+pub(crate) const MOST_LIGHT: f32 = 32_768.0;
+
+/// The premultiplied linear color of `color` at `opacity`, each channel bounded
+/// ([`MOST_LIGHT`]) before the opacity; what is no finite number is 0.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "an opacity between 0 and 1"
 )]
 fn premultiplied(color: koebi_core::LinearRgba, opacity: f64) -> [f32; 4] {
-    let alpha = (f64::from(color.a) * opacity).clamp(0.0, 1.0) as f32;
-    [color.r * alpha, color.g * alpha, color.b * alpha, alpha]
+    let alpha = f64::from(color.a) * opacity;
+    let alpha = if alpha.is_nan() {
+        0.0
+    } else {
+        alpha.clamp(0.0, 1.0) as f32
+    };
+    let bounded = |channel: f32| {
+        if channel.is_finite() {
+            channel.clamp(-MOST_LIGHT, MOST_LIGHT) * alpha
+        } else {
+            0.0
+        }
+    };
+    [bounded(color.r), bounded(color.g), bounded(color.b), alpha]
 }
 
 /// One layer of a frame, its paint linear and premultiplied.
@@ -873,7 +893,8 @@ impl Walk<'_> {
     /// and opaque, by its color when a single draw at an opacity, else in a group of its own
     /// (always when `isolated`).
     fn input(&mut self, id: StepId, mode: BlendMode, opacity: f64, isolated: bool, depth: usize) {
-        if opacity <= 0.0 || depth > MAX_DEPTH {
+        // One that is no number would turn the whole target into NaN: it shows nothing.
+        if opacity.is_nan() || opacity <= 0.0 || depth > MAX_DEPTH {
             return;
         }
         let normal = mode == BlendMode::Normal;
@@ -910,7 +931,7 @@ impl Walk<'_> {
         let Some(step) = self.program.steps().get(id.0) else {
             return;
         };
-        if depth > MAX_DEPTH || opacity <= 0.0 {
+        if depth > MAX_DEPTH || opacity.is_nan() || opacity <= 0.0 {
             return;
         }
         match step {
@@ -1009,6 +1030,33 @@ mod tests {
         })
     }
 
+    /// #596: past what a half float holds, a channel turned the target's pixels into infinities,
+    /// then into NaN where something lay over them.
+    #[test]
+    fn a_paint_s_channels_are_bounded_whatever_gives_them() {
+        let wild = [
+            1e6,
+            -1e6,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+            2.0,
+            0.25,
+        ];
+        let bounded = [MOST_LIGHT, -MOST_LIGHT, 0.0, 0.0, 0.0, 2.0, 0.25];
+        for (given, kept) in wild.into_iter().zip(bounded) {
+            let color = LinearRgba::new(given, 0.5, given, 1.0);
+            assert_eq!(premultiplied(color, 1.0), [kept, 0.5, kept, 1.0], "{given}");
+            // Bounded before its opacity: what compositing adds up stays as bounded.
+            let half = [kept * 0.5, 0.25, kept * 0.5, 0.5];
+            assert_eq!(premultiplied(color, 0.5), half, "{given} at half opacity");
+        }
+        let color = |alpha: f32| LinearRgba::new(1.0, 0.5, 0.25, alpha);
+        assert_eq!(premultiplied(color(1.0), f64::NAN), [0.0; 4]);
+        assert_eq!(premultiplied(color(f32::NAN), 1.0), [0.0; 4]);
+        assert_eq!(premultiplied(color(7.0), 1.0), [1.0, 0.5, 0.25, 1.0]);
+    }
+
     fn script_of(program: &Program) -> (Vec<Op>, Vec<f32>) {
         let mut frame = Frame::default();
         frame.gather(core::slice::from_ref(program));
@@ -1037,6 +1085,19 @@ mod tests {
             steps,
             Some(StepId(root)),
         )
+    }
+
+    #[test]
+    fn a_layer_whose_opacity_is_no_number_shows_nothing() {
+        // A damaged file can hold one: composited, it would turn the whole target into NaN.
+        for blend in [BlendMode::Normal, BlendMode::Multiply] {
+            let steps = vec![
+                draw(1.0),
+                merge(&[(0, blend, 1.0)]),
+                merge(&[(1, blend, f64::NAN)]),
+            ];
+            assert_eq!(script_of(&program(steps, 2)), (Vec::new(), Vec::new()));
+        }
     }
 
     #[test]

@@ -32,7 +32,11 @@ The decisions are ADRs 0028 to 0038. The features still to come are issues, orde
   Mix of colors mixes by the blend modes the canvas composites with (`BlendMode::blend` and
   `BlendMode::composite`); color channels are RGB in linear light, HSV over gamma-encoded sRGB
   as the color picker reads them, and OKLCH perceptual, brought into sRGB by less chroma; and a
-  Random Value draws from its seed alone, the same on every platform.
+  Random Value draws from its seed alone, the same on every platform. Channels of colors are
+  not bounded there: the canvas bounds them where it takes a paint, and what blend modes make of
+  them, to ±32,768 for an opaque pixel (half of what its `Rgba16Float` targets hold) and in
+  proportion to its alpha for another. However many layers lie over one another, no pixel of a
+  view turns infinite, then NaN. A channel that is no finite number gives 0.
 - **Nodes of several data types** (ADR 0039) are families of kinds, one kind per type
   (`kinds::FAMILIES`): a Switch of numbers and a Switch of layers are two kinds, each declaring
   its sockets statically. A node takes another type of its family in one step

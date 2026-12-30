@@ -222,6 +222,14 @@ fn draw(
     }
 }
 
+/// The premultiplied `pixel`, its light bounded in proportion to its alpha, as `composite.frag`
+/// bounds what blend modes make ([`crate::frame::MOST_LIGHT`]).
+fn bounded([r, g, b, alpha]: [f32; 4]) -> [f32; 4] {
+    let most = crate::frame::MOST_LIGHT * alpha;
+    let light = |channel: f32| channel.max(-most).min(most);
+    [light(r), light(g), light(b), alpha]
+}
+
 /// What [`crate::Canvas::render`] draws for `program` seen by `view`, as [`render_pages`] does
 /// for one page.
 pub fn render(program: &koebi_doc::eval::Program, view: &crate::View) -> Vec<[f32; 4]> {
@@ -267,7 +275,7 @@ pub fn render_pages<P: std::borrow::Borrow<koebi_doc::eval::Program>>(
                 };
                 for (backdrop, source) in below.iter_mut().zip(source) {
                     let source = source.map(|channel| channel * opacity);
-                    *backdrop = mode.composite(*backdrop, source).map(half);
+                    *backdrop = bounded(mode.composite(*backdrop, source)).map(half);
                 }
             }
             Op::PopMask { invert } => {
