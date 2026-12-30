@@ -312,14 +312,18 @@ pub mod group_object {
     /// Its children's stack, a Merge.
     pub const CONTENT: In<GroupObject, Layer> = In::new(0);
     placement!(GroupObject, 1);
-    /// Whether the bottom layer of its stack clips those above it: clip to first child.
-    pub const CLIP: In<GroupObject, bool> = In::new(7);
-    /// Its masks, applied in order to what it draws.
+    /// What it clips: a stack of objects drawn over it, inside what its own stack draws.
+    pub const CLIPPED: In<GroupObject, Layer> = In::new(7);
+    /// Its masks, applied in order to what it draws and clips.
     pub const MASKS: In<GroupObject, Coverage> = In::new(8);
+    /// Whether the bottom layer of its stack clips those above it: clip to first child.
+    pub const CLIP: In<GroupObject, bool> = In::new(9);
     /// Its layer, placed in the world.
     pub const LAYER: Out<GroupObject, Layer> = Out::new(0);
+    /// Its layer in its own space, what it clips and its masks with it, for instances.
+    pub const LOCAL_LAYER: Out<GroupObject, Layer> = Out::new(1);
     /// Its world transform: the space of its children without a parent of their own.
-    pub const WORLD: Out<GroupObject, Affine> = Out::new(1);
+    pub const WORLD: Out<GroupObject, Affine> = Out::new(2);
     const PLACEMENT: [crate::kind::InputDecl; 6] = placement_decls!();
     /// Its definition.
     pub const KIND: &NodeKind = &NodeKind {
@@ -334,11 +338,13 @@ pub mod group_object {
             PLACEMENT[3],
             PLACEMENT[4],
             PLACEMENT[5],
-            CLIP.decl("Clip").initial(Initial::Bool(false)),
+            CLIPPED.decl("Clipped"),
             MASKS.decl("Masks").multi(),
+            CLIP.decl("Clip").initial(Initial::Bool(false)),
         ],
         outputs: &[
             LAYER.decl("Layer"),
+            LOCAL_LAYER.decl("Local layer"),
             WORLD.decl("World transform").reads(&PLACED),
         ],
     };

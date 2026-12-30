@@ -130,8 +130,10 @@ feed it.
   is independent of the stacks. Any other transform can drive that input, such as
   a Transform node's: the object then lies in that transform's space, under no object,
   whatever holds it. Operations place it as evaluation draws it (`transforms::space`).
-- **Instances** (linked duplicates) take another object's `Local layer`, with their own
-  transform. Copying the original's location, rotation or scale is a link.
+- **Instances** (linked duplicates) take another object's `Local layer`, a path object's or a
+  group's, with their own transform. Copying the original's location, rotation or scale is a
+  link. A linked duplicate of a group is one instance, not a group of linked copies: it shows
+  what enters and leaves the group too.
 - **Modifiers:**
   - Boolean, Offset, and what moves geometry (Transform, Translate, Rotate and Scale), are
     geometry nodes in the object's geometry chain. A Boolean
@@ -148,9 +150,10 @@ feed it.
     (its outlines' segments), so that Arrays of Arrays stay within what evaluation can hold.
     An Along path adds, over what its chain gives, copies of its content spread along its path:
     the object's own `Local geometry` (its geometry in its space, which reads no layer: no
-    cycle), and another path object's `Local layer`, as an instance shows it. Its content is
-    an object rather than shapes of its own, so that anything a path object draws, modified and
-    painted, can be copied, and a shape made for it stays editable as any other. Its groups
+    cycle), and another object's `Local layer`, a path object's or a group's, as an instance
+    shows it. Its content is an object rather than shapes of its own, so that anything an
+    object draws, modified and painted, can be copied, and a shape made for it stays editable
+    as any other. Its groups
     spread as a stroke's repeats do (a count, a spacing, a gap or a density; or one on each
     point), round a closed subpath it is not trimmed of from the phase, their pitch fitted to
     the lap; each copy turns with the path or keeps the object's axes, lies on it or beside it,
@@ -176,7 +179,7 @@ An object's cluster is canonical when each of its inputs is wired as operations 
   alone.
 - **Arranged** (a path object): nothing, or an instancing chain of its own from its `Drawing`,
   each node feeding the next alone; an Along path's path its own `Local geometry`, its content
-  nothing or a path object's `Local layer`.
+  nothing or another object's `Local layer`.
 - **Content** (a group) and **what it clips**, when it clips something: a Merge of its own.
 - **Masks:** Layer coverages of its own, each of another object's layer.
 - **Source** (an instance): an object's local layer, which any number of instances may show.
@@ -220,11 +223,12 @@ into its stack whatever masks or clips it. Mask nodes inserted between objects a
 were the alternative: every operation that moves, groups or blends an object would have to
 walk through them, and the views would have to recognize patterns of several nodes.
 
-- **Clipped content.** A path or instance object has a `Clipped` input. It takes a layer:
-  canonically a stack (a Merge) of objects, the object's *clip stack*.
+- **Clipped content.** Every object has a `Clipped` input. It takes a layer: canonically a
+  stack (a Merge) of objects, the object's *clip stack*.
   - That content is drawn over the object, only where the object's own drawing covers: the
-    coverage of its paints, before its opacity.
-  - Dropping objects on the middle of a row clips them there, on top.
+    coverage of its paints, before its opacity. A group's is the coverage of its stack.
+  - Dropping objects on the middle of a row clips them there, on top. On a group's, they go
+    into its own stack; with Alt held, they clip inside it.
 - **Masks.** Every object has a `Masks` multi-input of coverages, applied in order to what it
   draws and clips.
   - Canonically, each is a *Layer coverage* of another object's layer: that object no longer
@@ -236,7 +240,8 @@ walk through them, and the views would have to recognize patterns of several nod
   layers above it, by its coverage. Since it is a setting of the group, objects added to it
   later are clipped too. Hidden in the stack, the bottom layer hides them with it.
 - **An object's layer** is evaluated in its own space, then placed by its world transform:
-  1. its own drawing;
+  1. its own drawing: a path's paints, what an instance shows, a group's stack (clipped to its
+     first child when it clips so);
   2. what it clips, over it, inside the coverage of that drawing;
   3. its masks, in order;
   4. its opacity;
@@ -253,6 +258,7 @@ walk through them, and the views would have to recognize patterns of several nod
     it that lies in a stack. Those released together keep the order they drew in, as the
     Outliner lists them: masks above what was clipped. A holder released with what it holds
     leaves first, and what it held goes above it. A clip stack left empty is removed.
+  - Ungrouping releases what the group clips and its masks first: they go above its members.
   - Moving a mask in a stack, or grouping it without the object it masks, releases it first.
 - **Picking** in the Viewport finds what a mask masks, never the mask: masks are selected in
   the Outliner. An object is found only where it shows: what an object clips, inside it, and
@@ -310,6 +316,10 @@ walk through them, and the views would have to recognize patterns of several nod
     or scaling a group carries them, their own transforms unchanged, like an empty parent.
   - A child with an explicit parent follows its parent, not its group: parenting wins.
   - Applying a group's transform bakes it into its children's local transforms and resets it.
+    It is refused while an instance, a pattern or an Along path shows the group, as a path
+    object's is: what they show would move. Moving its origin moves them the other way.
+  - It is an object everywhere one is expected: it blends, masks and is masked, clips and is
+    clipped, is an instance's source, a pattern's motif and what an Along path copies.
 - **Correctness:**
   - World transforms are computed from the chain each evaluation, never stored and patched.
   - Tests cover chains of parents and groups:
@@ -324,7 +334,7 @@ walk through them, and the views would have to recognize patterns of several nod
 - **Layers mode** (Outliner):
   - For each page, the page stack's inputs from top to bottom, groups nesting their own
     stacks. Under each object come its masks, then its clip stack from top to bottom, then
-    its paints.
+    its paints or, for a group, its own stack.
   - Badges mark clipped objects (the layers above a group's first child too, when it clips to
     it) and masks.
   - An object whose layer also feeds something else, such as a stack and another object's

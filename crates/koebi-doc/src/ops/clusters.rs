@@ -8,9 +8,9 @@
 //!   alone.
 //! - **Arranged** (a path object): nothing, or an instancing chain of its own, Arrays and Along
 //!   Paths each feeding the next alone, the first copying what the object draws; an Along
-//!   Path following the object's own geometry, copying nothing or a path object's own layer.
-//! - **Content** (a group), **what it clips** (a path or instance object, when it clips
-//!   something): a Merge of its own, its stack.
+//!   Path following the object's own geometry, copying nothing or another object's own layer.
+//! - **Content** (a group) and **what it clips**, when it clips something: a Merge of its own,
+//!   its stack.
 //! - **Masks**: Layer coverages of its own, each of another object's layer.
 //! - **Source** (an instance): an object's local layer, which any number of instances show.
 //! - **Its layer** enters one holder at most, a stack, a coverage among another object's masks
@@ -310,7 +310,7 @@ fn reached(graph: &Graph, node: NodeId) -> Option<Way> {
             if is_kind(graph, to.node, merge::KIND.id) && to.index == merge::LAYERS.index() {
                 return Some(Way::Stack(to.node, link.id));
             }
-            if transforms::holds_stack(graph, to.node, to.index) || is_page_content(graph, to) {
+            if transforms::holds_stack(graph, to) || is_page_content(graph, to) {
                 return Some(Way::Input(link.id));
             }
             if placement(graph, to.node).is_none() && seen.insert(to.node) {

@@ -41,16 +41,12 @@ pub(super) fn walk(
         graph,
         SocketRef::new(object, instance_object::SOURCE.index()),
     ) {
-        let local = placement(graph, link.from.node).is_some()
-            && link.from.index == path_object::LOCAL_LAYER.index()
-            && is_kind(graph, link.from.node, path_object::KIND.id);
+        let local = transforms::of_local_layer(graph, link.from).is_some();
         if !local || !valid(graph, link) {
             found(Deviation::Foreign(link.id))?;
         }
     }
-    if let Some(clipped) = sockets.clipped {
-        stack(graph, SocketRef::new(object, clipped), found)?;
-    }
+    stack(graph, SocketRef::new(object, sockets.clipped), found)?;
     masks(graph, SocketRef::new(object, sockets.masks), found)
 }
 
@@ -140,7 +136,7 @@ fn geometry(
 
 /// The instancing chain into path object `object`'s Arranged input: Arrays and Along Paths,
 /// each feeding the next alone, the first copying the object's own drawing, an Along Path
-/// following the object's own geometry and copying a path object's own layer, or nothing.
+/// following the object's own geometry and copying an object's own layer, or nothing.
 /// Empty, the object shows its drawing, which a link straight into it shows too: no operation
 /// makes that link.
 fn arranged(
@@ -209,8 +205,7 @@ fn along(
     }
     let content = SocketRef::new(node, along_path::CONTENT.index());
     if let Some(link) = first_into(graph, content) {
-        let is_own_layer = link.from.index == path_object::LOCAL_LAYER.index()
-            && is_kind(graph, link.from.node, path_object::KIND.id);
+        let is_own_layer = transforms::of_local_layer(graph, link.from).is_some();
         if !is_own_layer || !valid(graph, link) {
             found(Deviation::Foreign(link.id))?;
         }
@@ -299,7 +294,7 @@ pub(super) fn holds(graph: &Graph, to: SocketRef) -> bool {
     (is_kind(graph, to.node, merge::KIND.id) && to.index == merge::LAYERS.index())
         || (to.index == layer_coverage::LAYER.index()
             && transforms::masked(graph, to.node).is_some())
-        || transforms::holds_stack(graph, to.node, to.index)
+        || transforms::holds_stack(graph, to)
 }
 
 /// Whether output `from` feeds one input alone. What a node's other outputs give (the values

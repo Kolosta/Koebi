@@ -7,7 +7,7 @@ use koebi_doc::kinds::{group_object, object_info, path_data, path_object};
 use koebi_doc::ops::{self, OpError, Shape};
 use koebi_doc::transforms;
 use koebi_doc::{Document, Edit, Invalid, LinkStatus, NodeId, ObjectSpace, SocketRef, Value};
-use koebi_geom::{Path, Point, Rect, Vector};
+use koebi_geom::{Path, Point, Rect, Transform, Vector};
 
 use super::{close, geometry_bounds, info_of, rectangle, refer, source};
 
@@ -46,6 +46,71 @@ fn a_hidden_group_gives_its_members_paths_as_they_change() {
         geometry_bounds(&mut Evaluator::new(), &doc, shown)
     ));
     assert_eq!(evaluator.programs(&doc), Evaluator::new().programs(&doc));
+}
+
+#[test]
+fn an_instance_of_a_group_gives_its_members_paths_each_time_it_is_shown() {
+    let (mut doc, stack, object) = rectangle();
+    let group = ops::group(&mut doc, &[object]).expect("a group");
+    let linked = |doc: &mut Document, x: f64| {
+        ops::duplicate_linked(doc, &[group], Vector::new(x, 0.0)).expect("an instance")[0].copy
+    };
+    let twice = [linked(&mut doc, 100.0), linked(&mut doc, 200.0)];
+    let both = ops::group(&mut doc, &twice).expect("a group of instances");
+    let shown_again =
+        ops::duplicate_linked(&mut doc, &[both], Vector::new(0.0, 500.0)).expect("an instance");
+    // The path object draws, in the world, the paths Object Info gives of `object`.
+    let placed = |doc: &mut Document, object: NodeId| {
+        let info = info_of(doc, object, ObjectSpace::World);
+        let (shown, _) = empty_path(doc, stack);
+        let geometry = SocketRef::new(info, object_info::GEOMETRY.index());
+        let into = SocketRef::new(shown, path_object::GEOMETRY.index());
+        ops::link_into(doc, &[], geometry, into, 0).expect("linked");
+        shown
+    };
+    let member = placed(&mut doc, object);
+    let one = placed(&mut doc, twice[0]);
+    let two = placed(&mut doc, both);
+    let again = placed(&mut doc, shown_again[0].copy);
+    let moved = |bounds: Rect, x: f64, y: f64| {
+        Rect::new(
+            bounds.min + Vector::new(x, y),
+            bounds.max + Vector::new(x, y),
+        )
+    };
+    let mut evaluator = Evaluator::new();
+    let own = geometry_bounds(&mut evaluator, &doc, member);
+    let spread = |bounds: Rect| moved(bounds, 100.0, 0.0).union(moved(bounds, 200.0, 0.0));
+    assert!(close(
+        geometry_bounds(&mut evaluator, &doc, one),
+        moved(own, 100.0, 0.0)
+    ));
+    // The group shown twice counts twice, and so through an instance of what holds both.
+    assert!(close(
+        geometry_bounds(&mut evaluator, &doc, two),
+        spread(own)
+    ));
+    let further = moved(spread(own), 0.0, 500.0);
+    assert!(close(geometry_bounds(&mut evaluator, &doc, again), further));
+    // What becomes of the member reaches them all, the group hidden or not.
+    ops::set_visible(&mut doc, group, false).expect("hidden");
+    evaluator.programs(&doc);
+    resize(&mut doc, object, Vector::new(6.0, 6.0));
+    for shown in [one, two, again] {
+        let after = geometry_bounds(&mut evaluator, &doc, shown);
+        assert!(close(
+            after,
+            geometry_bounds(&mut Evaluator::new(), &doc, shown)
+        ));
+        assert!((after.height() - 6.0).abs() < 1e-9, "{after:?}");
+    }
+    // A group in no space shows nothing through its instances.
+    let flat = Transform {
+        scale: Vector::new(0.0, 1.0),
+        ..Transform::IDENTITY
+    };
+    ops::set_transform(&mut doc, group, flat).expect("flattened");
+    assert_eq!(evaluator.geometry_bounds(&doc, again), None);
 }
 
 #[test]

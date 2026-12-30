@@ -11,7 +11,7 @@ use koebi_ui::DropPlace;
 use super::super::look::{badge_icon, items};
 use super::super::rows::Badge;
 use super::super::stacks::{self, Moving};
-use super::layers::{layers, layers_of, page_stack};
+use super::layers::{item, layers, layers_of, page_stack};
 use super::*;
 
 /// The sample with Moon, shown, clipped inside Sun across its edge, Hill masking Sun's lower
@@ -67,13 +67,13 @@ fn place_of(
         .iter()
         .map(|&object| key(rows, Target::Object(object)))
         .collect();
-    stacks::place(rows, document, &mut Moving::default(), &keys, at)
+    stacks::place((rows, document), &mut Moving::default(), &keys, at, false)
 }
 
 impl Harness {
     /// A point on the preview of the first row showing `target`, `depth` deep: past the column
     /// of dots and the fold arrow's slot.
-    fn preview(&self, target: Target, depth: u16) -> Vec2 {
+    pub(super) fn preview(&self, target: Target, depth: u16) -> Vec2 {
         let list = self.styles.list;
         let start = self.rect.min.x + list.padding + list.dot_slot;
         let x = start + list.indent * (f32::from(depth) + 1.0) + 8.0;
@@ -293,7 +293,7 @@ fn release_and_clip_to_first_child_from_the_layers_menu_in_one_step_each() {
     harness.unfold(Target::Object(sun));
     // Release on Moon: back above Sun.
     let steps = harness.steps();
-    harness.context(Some(Target::Object(moon)), &[8]);
+    harness.context(Some(Target::Object(moon)), &[item::RELEASE]);
     assert_eq!(ops::held(harness.document(), moon), None);
     let order = layers(harness.document(), stack);
     assert_eq!(order[order.len() - 2..], [sun, moon]);
@@ -301,9 +301,9 @@ fn release_and_clip_to_first_child_from_the_layers_menu_in_one_step_each() {
     // Clip to First Child on Clouds, off then on again.
     assert!(ops::clips_to_first(harness.document(), clouds));
     let steps = harness.steps();
-    harness.context(Some(Target::Object(clouds)), &[9]);
+    harness.context(Some(Target::Object(clouds)), &[item::CLIP_TO_FIRST]);
     assert!(!ops::clips_to_first(harness.document(), clouds));
-    harness.context(Some(Target::Object(clouds)), &[9]);
+    harness.context(Some(Target::Object(clouds)), &[item::CLIP_TO_FIRST]);
     assert!(ops::clips_to_first(harness.document(), clouds));
     assert_eq!(
         harness.steps_since(steps),

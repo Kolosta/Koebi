@@ -11,8 +11,8 @@
 //! - **Resolved once for each change:** while none of those outputs changed, the object
 //!   resolved is the same as last time, so that what it passes into a node group's use is seen
 //!   unchanged there and evaluates nothing again.
-//! - **Geometry:** a path object's path; an instance's source's, placed by the instance; a
-//!   group's members', nested groups included, side by side.
+//! - **Geometry:** a path object's path; an instance's source's, a path or a group, placed by
+//!   the instance; a group's members', nested groups included, side by side.
 
 use std::sync::Arc;
 
@@ -52,14 +52,43 @@ impl Referred {
     }
 }
 
-/// A part of an object's geometry placed in the world: a path object's, or an instance's
-/// source's placed by the instance.
+/// A part of an object's geometry placed in the world: a path object's, seen through the
+/// instances showing it, or showing a group holding it.
+struct Placed {
+    /// The path object.
+    path: NodeId,
+    /// The instances it is seen through, innermost first.
+    through: Vec<Shown>,
+}
+
+/// An instance, and the object it shows.
 #[derive(Clone, Copy)]
-enum Placed {
-    /// A path object, its world geometry.
-    Path(NodeId),
-    /// An instance, and the path object it shows, whose own geometry it places.
-    Instance { instance: NodeId, source: NodeId },
+struct Shown {
+    instance: NodeId,
+    source: NodeId,
+}
+
+impl Placed {
+    /// Whether an instance shows the path object itself, so its own geometry; else it is seen
+    /// where it lies in the world.
+    fn is_shown(&self) -> bool {
+        (self.through.first()).is_some_and(|shown| shown.source == self.path)
+    }
+
+    /// The geometry output it starts from.
+    fn output(&self) -> usize {
+        if self.is_shown() {
+            path_object::LOCAL_GEOMETRY.index()
+        } else {
+            path_object::WORLD_GEOMETRY.index()
+        }
+    }
+
+    /// Whether it is path object `source`'s own geometry, placed by `object`, an instance
+    /// showing it.
+    fn is_source_of(&self, object: NodeId) -> bool {
+        self.is_shown() && matches!(self.through[..], [shown] if shown.instance == object)
+    }
 }
 
 /// What resolving `object` reads ([`Evaluator::referred`]), into `reads`: its world transform
@@ -76,22 +105,23 @@ pub(super) fn referred_keys(context: &Context<'_>, object: NodeId, reads: &mut V
     }
     let mut parts = Vec::new();
     placed_parts(context, object, &mut parts, &mut Vec::new());
+    let world = |object: NodeId| {
+        transforms::placement(graph, object).map(|sockets| (object, sockets.world))
+    };
     for part in parts {
-        match part {
-            Placed::Path(path) => reads.push((path, path_object::WORLD_GEOMETRY.index())),
-            Placed::Instance { instance, source } => {
-                reads.push((source, path_object::LOCAL_GEOMETRY.index()));
-                if let Some(sockets) = transforms::placement(graph, instance) {
-                    reads.push((instance, sockets.world));
-                }
-            }
+        reads.push((part.path, part.output()));
+        for shown in &part.through {
+            // A group's members are brought into its space before the instance places them.
+            let group = Some(shown.source).filter(|&source| source != part.path);
+            reads.extend(group.and_then(world));
+            reads.extend(world(shown.instance));
         }
     }
 }
 
-/// The parts of `object`'s geometry placed in the world, into `parts`: a path object, an
-/// instance showing a path object, a group's members', nested groups included. `seen` keeps a
-/// loop of groups from going round.
+/// The parts of `object`'s geometry placed in the world, into `parts`: a path object, what an
+/// instance shows, a group's members', nested groups included. `seen`, the objects around it,
+/// keeps a loop from going round.
 fn placed_parts(
     context: &Context<'_>,
     object: NodeId,
@@ -104,25 +134,34 @@ fn placed_parts(
     seen.push(object);
     let graph = context.graph();
     if transforms::is_kind(graph, object, path_object::KIND.id) {
-        parts.push(Placed::Path(object));
+        parts.push(Placed {
+            path: object,
+            through: Vec::new(),
+        });
     } else if transforms::is_kind(graph, object, instance_object::KIND.id) {
         let shown = SocketRef::new(object, instance_object::SOURCE.index());
         let source = valid_links(context, shown)
             .next()
             .map(|(_, from)| from.node);
+        // One of an instance's layer, wired by hand, shows no object's own geometry.
         if let Some(source) = source
-            && transforms::is_kind(graph, source, path_object::KIND.id)
+            && transforms::local_layer(graph, source).is_some()
         {
-            parts.push(Placed::Instance {
-                instance: object,
-                source,
-            });
+            let before = parts.len();
+            placed_parts(context, source, parts, seen);
+            for part in &mut parts[before..] {
+                part.through.push(Shown {
+                    instance: object,
+                    source,
+                });
+            }
         }
     } else if transforms::is_kind(graph, object, group_object::KIND.id) {
         for member in members(context, object) {
             placed_parts(context, member, parts, seen);
         }
     }
+    seen.pop();
 }
 
 /// An object as it was last resolved: what it read, and the versions they had then.
@@ -169,10 +208,7 @@ impl Evaluator {
     fn resolve(&mut self, context: &Context<'_>, object: NodeId) -> Referred {
         let graph = context.graph();
         let sockets = transforms::placement(graph, object);
-        let world = match sockets.map(|sockets| self.pull(context, object, sockets.world).0) {
-            Some(Out::Value(Value::Transform(world))) => world,
-            _ => Affine::IDENTITY,
-        };
+        let world = self.world_of(context, object);
         let layer = match sockets.map(|sockets| self.pull(context, object, sockets.layer).0) {
             Some(Out::Layer(layer)) => layer,
             _ => Arc::new(LayerValue::Empty),
@@ -181,21 +217,19 @@ impl Evaluator {
         let mut parts = Vec::new();
         placed_parts(context, object, &mut parts, &mut Vec::new());
         // One path object's own geometry, or an instance's source's, kept as it is.
-        let placed = if let [Placed::Path(path)] = parts[..] {
-            self.geometry(context, path, path_object::WORLD_GEOMETRY.index())
-        } else {
-            let mut placed = Contours::default();
-            for part in &parts {
-                self.place(context, *part, &mut placed);
+        let placed = match &parts[..] {
+            [part] if part.through.is_empty() => self.geometry(context, part.path, part.output()),
+            _ => {
+                let mut placed = Contours::default();
+                for part in &parts {
+                    self.place(context, part, &mut placed);
+                }
+                Arc::new(placed)
             }
-            Arc::new(placed)
         };
-        let local = match parts[..] {
-            [Placed::Path(path)] if path == object => {
-                self.geometry(context, path, path_object::LOCAL_GEOMETRY.index())
-            }
-            [Placed::Instance { instance, source }] if instance == object => {
-                self.geometry(context, source, path_object::LOCAL_GEOMETRY.index())
+        let local = match &parts[..] {
+            [part] if part.path == object || part.is_source_of(object) => {
+                self.geometry(context, part.path, path_object::LOCAL_GEOMETRY.index())
             }
             // Brought back into its own space, when its transform has an inverse.
             _ => Arc::new(
@@ -222,23 +256,34 @@ impl Evaluator {
         }
     }
 
-    /// Adds the geometry of `part` placed in the world to `into`.
-    fn place(&mut self, context: &Context<'_>, part: Placed, into: &mut Contours) {
-        match part {
-            Placed::Path(path) => {
-                let placed = self.geometry(context, path, path_object::WORLD_GEOMETRY.index());
-                into.append((*placed).clone());
-            }
-            Placed::Instance { instance, source } => {
-                let local = self.geometry(context, source, path_object::LOCAL_GEOMETRY.index());
-                let world = transforms::placement(context.graph(), instance)
-                    .map(|sockets| self.pull(context, instance, sockets.world).0);
-                let world = match world {
-                    Some(Out::Value(Value::Transform(world))) => world,
-                    _ => Affine::IDENTITY,
+    /// Adds the geometry of `part` placed in the world to `into`: nothing seen through an
+    /// instance of a group whose world transform has no inverse, which shows nothing.
+    fn place(&mut self, context: &Context<'_>, part: &Placed, into: &mut Contours) {
+        let geometry = self.geometry(context, part.path, part.output());
+        if part.through.is_empty() {
+            into.append((*geometry).clone());
+            return;
+        }
+        let mut placed = Affine::IDENTITY;
+        for shown in &part.through {
+            if shown.source != part.path {
+                let Some(inward) = self.world_of(context, shown.source).inverse() else {
+                    return;
                 };
-                into.append(local.transformed(world));
+                placed = inward * placed;
             }
+            placed = self.world_of(context, shown.instance) * placed;
+        }
+        into.append(geometry.transformed(placed));
+    }
+
+    /// The world transform object `object` gives; the identity for anything else.
+    fn world_of(&mut self, context: &Context<'_>, object: NodeId) -> Affine {
+        let world = transforms::placement(context.graph(), object)
+            .map(|sockets| self.pull(context, object, sockets.world).0);
+        match world {
+            Some(Out::Value(Value::Transform(world))) => world,
+            _ => Affine::IDENTITY,
         }
     }
 

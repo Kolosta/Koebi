@@ -25,6 +25,19 @@ impl Harness {
     }
 }
 
+/// The places of the choices in an object's menu.
+pub(super) mod item {
+    pub(in super::super) const GROUP: usize = 4;
+    pub(in super::super) const UNGROUP: usize = 5;
+    pub(in super::super) const BLEND_MODE: usize = 6;
+    pub(in super::super) const OPACITY: usize = 7;
+    pub(in super::super) const RELEASE: usize = 9;
+    pub(in super::super) const CLIP_TO_FIRST: usize = 10;
+    pub(in super::super) const RESET: usize = 11;
+    pub(in super::super) const RENAME: usize = 13;
+    pub(in super::super) const DELETE: usize = 15;
+}
+
 /// The rows of `document` in Layers mode.
 pub(super) fn layers_of(document: &Document) -> Rows {
     let mut rows = Rows::default();
@@ -283,14 +296,14 @@ fn the_layers_menu_groups_blends_renames_and_deletes_in_one_step_each() {
     assert!(!harness.view.menu.is_open());
     // Blend Mode ▸ Multiply, on Sun alone.
     let steps = harness.steps();
-    harness.context(Some(Target::Object(sun)), &[6, 1]);
+    harness.context(Some(Target::Object(sun)), &[item::BLEND_MODE, 1]);
     let entry = ops::entry_of(harness.document(), sun).unwrap();
     assert_eq!(entry.blend, BlendMode::Multiply);
     assert_eq!(harness.steps_since(steps), ["Blend Mode"]);
     // Group, on Sun and Moon selected.
     harness.select_elsewhere(&[sun, moon]);
     let steps = harness.steps();
-    harness.context(Some(Target::Object(sun)), &[4]);
+    harness.context(Some(Target::Object(sun)), &[item::GROUP]);
     let top = *layers(harness.document(), stack).last().unwrap();
     assert_ne!(top, moon);
     assert_eq!(
@@ -303,22 +316,51 @@ fn the_layers_menu_groups_blends_renames_and_deletes_in_one_step_each() {
     assert_eq!(harness.steps_since(steps), ["Group"]);
     // Ungroup on the group, Sun keeping its blend mode.
     harness.select_elsewhere(&[top]);
-    harness.context(Some(Target::Object(top)), &[5]);
+    harness.context(Some(Target::Object(top)), &[item::UNGROUP]);
     assert_eq!(layers(harness.document(), stack).last(), Some(&moon));
     assert_eq!(
         ops::entry_of(harness.document(), sun).map(|entry| entry.blend),
         Some(BlendMode::Multiply)
     );
     // Rename starts renaming the row; Delete deletes the object.
-    harness.context(Some(Target::Object(clouds)), &[12]);
+    harness.context(Some(Target::Object(clouds)), &[item::RENAME]);
     assert_eq!(harness.renaming(), Some((Target::Object(clouds), "Clouds")));
     harness.input.trigger(&koebi_ui::TEXT_CANCEL);
     harness.frame();
     // Moon, not selected, is selected alone first, a step of its own.
     let steps = harness.steps();
-    harness.context(Some(Target::Object(moon)), &[14]);
+    harness.context(Some(Target::Object(moon)), &[item::DELETE]);
     assert!(harness.document().graph().node(moon).is_none());
     assert_eq!(harness.steps_since(steps).len(), 2);
+}
+
+#[test]
+fn the_layers_menu_sets_the_opacity_of_the_selected_objects_no_link_drives() {
+    let mut sample = sample();
+    let (sun, moon, tree) = (sample.sun, sample.moon, sample.tree);
+    let doc = &mut sample.document;
+    let float = doc.add_node(koebi_doc::kinds::float::KIND).unwrap();
+    let driven = SocketRef::new(tree, path_object::OPACITY.index());
+    doc.link(SocketRef::new(float, 0), driven).unwrap();
+    let mut harness = Harness::new(sample.document).in_layers();
+    harness.select_elsewhere(&[sun, moon, tree]);
+    let steps = harness.steps();
+    harness.context(Some(Target::Object(sun)), &[item::OPACITY, 3]);
+    let shown = |harness: &Harness, object| {
+        ops::opacity(harness.document(), object).map(|opacity| opacity.value)
+    };
+    assert_eq!(shown(&harness, sun), Some(0.25));
+    assert_eq!(shown(&harness, moon), Some(0.25));
+    assert_eq!(shown(&harness, tree), Some(0.0), "the link's");
+    assert_eq!(harness.steps_since(steps), ["Opacity"]);
+    // A link driving it, the object right-clicked alone has none to set.
+    harness.select_elsewhere(&[]);
+    harness.right_click(harness.row(Target::Object(tree), 0));
+    for _ in 0..24 {
+        harness.input.trigger(&MENU_NEXT);
+        harness.frame();
+        assert_ne!(harness.view.menu.highlighted(), Some(item::OPACITY));
+    }
 }
 
 #[test]
@@ -347,7 +389,7 @@ fn rename_in_the_menu_of_what_an_object_holds_renames_the_object() {
         object: square,
         paint: fill,
     };
-    harness.context(Some(paint), &[12]);
+    harness.context(Some(paint), &[item::RENAME]);
     assert_eq!(harness.renaming(), Some((Target::Object(square), "Square")));
 }
 
@@ -379,7 +421,7 @@ fn the_mode_s_dropdown_the_layers_menu_and_the_filter_cut_no_label_in_any_langua
             let mut harness = Harness::new(sample_document()).with_bar().in_layers();
             harness.right_click(harness.row(Target::Object(sun), 0));
             for _ in 0..24 {
-                if harness.view.menu.highlighted() == Some(6) {
+                if harness.view.menu.highlighted() == Some(item::BLEND_MODE) {
                     break;
                 }
                 harness.input.trigger(&MENU_NEXT);

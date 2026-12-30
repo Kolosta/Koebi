@@ -276,8 +276,8 @@ once leaves those hidden or locked by their collections (`ops::selectable`):
 **Copies** (`koebi_doc::ops::copies`) come with the nodes that draw them: geometry, paints, and
 for a group every member; links among them are their own, so that a child copied with its parent
 follows the copy of its parent. What an object took of one left out (its parent, an instance's
-source, a color two paints share), its copy still takes. Linked copies are instances, which show
-what becomes of their source. The copies become the selection, the active object's active.
+source, a color two paints share), its copy still takes. Linked copies are instances, a group's
+one instance of the whole group, which show what becomes of their source. The copies become the selection, the active object's active.
 
 **A paste** puts each copy where its object lay on its own page, all a step (5 mm) further for
 each copy of the first still lying there: after a cut, exactly where they were. An object whose
@@ -292,12 +292,13 @@ A group takes the objects of any stacks into the stack of the topmost of them, i
 those a group among them holds go with that group. Its origin is the center of what they show
 (`koebi_doc::eval::Evaluator::bounds`), and moving it carries the members that have no parent of
 their own. Ungrouping clears the parent of the group's children (*Keep Transformation*), members
-or not. Parenting keeps the child's own location, rotation and scale through its parent inverse.
+or not, and puts what the group clips and its masks above them, objects of the stack again.
+Parenting keeps the child's own location, rotation and scale through its parent inverse.
 What would close a loop is refused and the Info editor says so: a group lying in what one of its
 members shows (an instance of the group holding it) or under one of them (through the parent of
 the group it goes in), a parent lying under its child, as under a parent or a group, or showing
 it. Parent to Active parents the others still, and says how many it could not. Ungrouping selects
-the members Select All would take: neither hidden nor locked.
+the objects it gives back that Select All would take: neither hidden nor locked.
 
 **Origins and Apply** leave each object where it looks, each a step for all the
 selected paths and groups; nothing to do makes no step. *Origin to Geometry* and *Origin to 2D

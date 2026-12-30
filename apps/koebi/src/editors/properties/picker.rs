@@ -2,7 +2,7 @@
 //! an instance's source, the object a path object takes its path from. It shows the object
 //! field ([`object_field`]): the object in a dropdown listing those that may take its place,
 //! those whose link or reference there would close no loop (path objects for [`ops::operands`],
-//! [`ops::contents`] and [`ops::sources`]; any object for [`ops::referable`]), its eyedropper,
+//! groups too for [`ops::contents`] and [`ops::sources`]; any object for [`ops::referable`]), its eyedropper,
 //! its select button and, where nothing may stand for it, its cross.
 //!
 //! - **Each choice is one undo step**, run by the panel showing the row; selecting the object is

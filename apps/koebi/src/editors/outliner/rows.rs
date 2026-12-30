@@ -25,7 +25,7 @@ use koebi_doc::{CollectionId, ColorTag, Document, NodeId, ops};
 use crate::editors::objects::ObjectKind;
 
 mod collections;
-mod layers;
+pub(super) mod layers;
 
 /// How rows are built.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

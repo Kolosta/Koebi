@@ -10,7 +10,7 @@ use koebi_i18n::n_;
 use koebi_workspace::EditorId;
 
 use super::super::{View, edit, owner};
-use super::{Entry, On, TAGS, collections, is_group, objects, page_of};
+use super::{Entry, OPACITIES, On, TAGS, collections, is_group, objects, page_of};
 use crate::document::PAGE_SIZES as SIZES;
 use crate::editors::blend_modes::BLENDS;
 use crate::editors::viewport::Chosen;
@@ -149,6 +149,20 @@ pub(super) fn choose(
             run(session, n_!("Blend Mode"), |document| {
                 for &target in &targets {
                     ops::set_blend(document, target, mode)?;
+                }
+                Ok(())
+            });
+        }
+        (Entry::Opacity, Some(index), On::Layer(object, _)) => {
+            let &(value, _) = OPACITIES.get(index)?;
+            let document = session.document();
+            // Those a link drives stay the link's.
+            let targets: Vec<NodeId> = objects(session, object)
+                .filter(|&target| ops::opacity(document, target).is_some_and(|now| !now.linked))
+                .collect();
+            run(session, n_!("Opacity"), |document| {
+                for &target in &targets {
+                    ops::set_opacity(document, target, value)?;
                 }
                 Ok(())
             });

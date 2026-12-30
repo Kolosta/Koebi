@@ -3002,6 +3002,17 @@ msgid "Blend Mode"
 msgstr "Fusion"
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Opacity"
+msgstr "Opacité"
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
 msgid "Release Layers"
 msgstr "Libérer les calques"
 
@@ -3132,6 +3143,22 @@ msgstr "Rose"
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Brown"
 msgstr "Brun"
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "100 %"
+msgstr "100 %"
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "75 %"
+msgstr "75 %"
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "50 %"
+msgstr "50 %"
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "25 %"
+msgstr "25 %"
 
 #: apps/koebi/src/editors/outliner/menu.rs
 #: apps/koebi/src/gallery/menus.rs
@@ -3304,15 +3331,6 @@ msgstr "Masquer la peinture"
 #: apps/koebi/src/editors/paint/rail/mod.rs
 msgid "Move Paint"
 msgstr "Déplacer la peinture"
-
-#: apps/koebi/src/editors/paint/settings.rs
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/object.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Opacity"
-msgstr "Opacité"
 
 #: apps/koebi/src/editors/paint/settings.rs
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs

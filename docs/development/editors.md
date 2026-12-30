@@ -119,8 +119,8 @@ built again only when the document changes (its revision):
   Collections*, *New Collection from Selection* (inside the collection the row lies in),
   *Unparent* (each keeping its place); a paint's or a mark's row opens its object's. An
   instance's linked data: *Select Original*, *Select Linked* (the original and every instance
-  showing it), *Make Single* (the instance becomes a path object drawing its own copy of what
-  the original draws, what it clips and its masks included, keeping its name, place, parent,
+  showing it), *Make Single* (the instance becomes a path object, or a group, drawing its own
+  copy of what the original draws, what it clips and its masks included, keeping its name, place, parent,
   collections and blend; every selected instance when it is one; only an instance showing its
   original as a linked duplicate does). A page's: *Define Preview ▸ Whole Page* (*Zone…* is
   drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The project's and the
@@ -133,7 +133,8 @@ built again only when the document changes (its revision):
   item it chose last, never over another kind's. In Layers mode, an object's menu (and its
   paints' and marks') holds *Select*, *Deselect*, *Group*, *Ungroup*, *Blend Mode ▸* (how it
   composites in its stack, its Merge entry; every selected object when it is one, those blended
-  so already left out of the step), *Release* (the objects clipped or masking out, each back in
+  so already left out of the step), *Opacity ▸* (a quarter apart; an opacity a link drives stays
+  the link's), *Release* (the objects clipped or masking out, each back in
   the stack of what held it, just above it; *Release Layers* in the history), *Clip to First
   Child* (checked as the group right-clicked is, every selected group made the other way),
   *Reset to Automatic* (the selected objects' customized clusters made canonical again,
@@ -163,7 +164,8 @@ built again only when the document changes (its revision):
   stack that row lies in, above or below it: their own, another group's, another page's, what
   another object clips; masks among them are released first. On the middle of a page's, a
   group's or a stack's row, they go on top of its stack; on the middle of another object's,
-  they clip inside it, on top of what it clips (`ops::clip_inside`, *Clip Inside*). Onto an
+  or of a group's with Alt held, they clip inside it, on top of what it clips
+  (`ops::clip_inside`, *Clip Inside*). A group lists what it clips above its own stack. Onto an
   object's preview, in the middle half of its row, they mask it, after its masks
   (`ops::use_as_mask`, *Use as Mask*): only the preview's well takes the drop's fill
   (`DropPlace::OnPreview`); at the edges of a mask's row too, onto what it masks (masks
@@ -335,7 +337,7 @@ menus. With no active object, it says so, but in the Document tab.
   transform, on a line its spacing (shares of the object's size, an offset or an endpoint) and how
   much more each copy turns and scales, round a circle its radius, its spread (the full circle, an
   arc and its sweep, or an angle apart) and whether the copies face out; an Along Path its content
-  (an object's row: another path object, which it copies as an instance shows it), how its groups
+  (an object's row: another shape or a group, which it copies as an instance shows it), how its groups
   spread (a count, a spacing, a gap, a density, or one on each point), whether each copy turns
   with the path, its rotation and scale, its side and, off the path, its offset, its groups'
   copies and their spacing, the phase and the trims, then the copies' blend mode and opacity.

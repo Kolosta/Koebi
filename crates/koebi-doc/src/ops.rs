@@ -72,7 +72,7 @@ pub use modifiers::{
 pub use nodes::{
     Reach, Removal, hide_unused, mute_nodes, place_nodes, remove_nodes, show_previews,
 };
-pub use pickable::{contents, may_feed, operands, sources};
+pub use pickable::{contents, operands, sources};
 pub use places::{
     NewPaint, PaintFamily, PaintPlace, PaintTargets, SharedInput, add_paints, edit_input_at,
     family_len, follow_swatch_at, free_colors_at, input_of, move_paints_at, mute_paints_at,
@@ -822,24 +822,38 @@ pub fn add_stroke(doc: &mut Document, object: NodeId) -> Result<NodeId, OpError>
     )
 }
 
+/// The layer in its own space of `object`, a path or group object: what an instance of it
+/// shows.
+///
+/// # Errors
+///
+/// When `object` is not in the document, or is not one of those.
+fn own_layer(doc: &Document, object: NodeId) -> Result<SocketRef, OpError> {
+    let graph = doc.graph();
+    if graph.node(object).is_none() {
+        return Err(OpError::NoNode(object));
+    }
+    transforms::local_layer(graph, object).ok_or(OpError::WrongKind(object))
+}
+
 /// Adds a pattern fill to `object` whose motif is `motif`'s own layer, on top of its paints.
 /// Returns the fill.
 ///
 /// # Errors
 ///
-/// When either is not a path object, or an edit fails.
+/// When `object` is not a path object or `motif` not a path or group object, or an edit fails.
 pub fn add_pattern_fill(
     doc: &mut Document,
     object: NodeId,
     motif: NodeId,
 ) -> Result<NodeId, OpError> {
     check_path_object(doc, object)?;
-    check_path_object(doc, motif)?;
+    let motif = own_layer(doc, motif)?;
     transaction(doc, "Add pattern fill", |doc| {
         let paint = add(doc, pattern_fill::KIND)?;
         link(
             doc,
-            SocketRef::new(motif, path_object::LOCAL_LAYER.index()),
+            motif,
             SocketRef::new(paint, pattern_fill::MOTIF.index()),
             None,
             None,
@@ -1853,27 +1867,29 @@ impl Member {
     }
 }
 
+/// Where `object` draws among all ([`place_in`]): a place in a stack for each object it lies
+/// in, whether that is a clip stack first, which draws over a group's own.
+type Place = Vec<(bool, usize)>;
+
 /// Where `object` draws among all: its page's place in `pages`, then those of the groups that
 /// hold it in their stacks, from the outermost, then its own. Ordered so, objects go bottom
 /// first.
-fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Vec<usize> {
-    let mut places: Vec<usize> = core::iter::once(object)
+fn place_in(graph: &Graph, pages: &[NodeId], object: NodeId) -> Place {
+    let mut places: Place = core::iter::once(object)
         .chain(transforms::holders(graph, object))
         .filter_map(|held| {
             let sockets = placement(graph, held)?;
-            graph
+            let link = graph
                 .links_from(SocketRef::new(held, sockets.layer))
-                .find(|link| is_kind(graph, link.to.node, merge::KIND.id))
-                .and_then(|link| graph.position_of(link.id))
+                .find(|link| is_kind(graph, link.to.node, merge::KIND.id))?;
+            let clips = transforms::held_by(graph, link.to.node)
+                .is_some_and(|entered| transforms::clips(graph, entered));
+            Some((clips, graph.position_of(link.id)?))
         })
         .collect();
     let page = transforms::page_of(graph, object);
-    places.push(
-        pages
-            .iter()
-            .position(|&held| Some(held) == page)
-            .unwrap_or(pages.len()),
-    );
+    let page = pages.iter().position(|&held| Some(held) == page);
+    places.push((false, page.unwrap_or(pages.len())));
     places.reverse();
     places
 }
@@ -1918,9 +1934,10 @@ fn keep_world(
     set_parent_inverse(doc, object, inverse)
 }
 
-/// Ungroups `group`: its members take its place in its stack, their world placements kept,
-/// and the group goes. Its children, members or not, keep theirs, their parent cleared
-/// (*Keep Transform*). Returns the members, bottom first.
+/// Ungroups `group`: its members take its place in its stack, their world placements kept, and
+/// the group goes. What it clips and its masks are released first ([`release`]), just above
+/// them: nothing it held is lost. Its children, members or not, keep their places, their parent
+/// cleared (*Keep Transform*). Returns the members, then what was released, bottom first.
 ///
 /// # Errors
 ///
@@ -1945,6 +1962,9 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
         for child in transforms::children(doc.graph(), group) {
             clear_parent(doc, child, ClearParent::KeepTransform)?;
         }
+        let mut released = holds(doc, group);
+        released.retain(|&object| !matches!(held(doc, object), Some(Held::Member(_))));
+        release(doc, &released)?;
         let position = doc.graph().position_of(entry_id).unwrap_or(0);
         let members_links = doc
             .graph()
@@ -1986,6 +2006,11 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
         }
         doc.apply(Edit::RemoveNode(group))?;
         doc.apply(Edit::RemoveNode(content))?;
+        members.extend(
+            layers(doc, stack)
+                .map(|(_, layer)| layer)
+                .filter(|layer| released.contains(layer)),
+        );
         Ok(members)
     })
 }
@@ -2303,7 +2328,7 @@ fn placed_freely(graph: &Graph, object: NodeId) -> bool {
     placement(graph, object).is_some() && transforms::driven(graph, object) == Locks::default()
 }
 
-/// What shows a path object's own layer or geometry elsewhere.
+/// What shows an object's own layer or geometry elsewhere.
 #[derive(Debug, Default)]
 struct Users {
     /// Its instances placed by no link: they can follow a move of its origin.
@@ -2323,19 +2348,18 @@ impl Users {
     }
 }
 
-/// What shows `object`'s own layer or geometry elsewhere: nothing for a group, which has none.
+/// What shows `object`'s own layer or geometry elsewhere: a path or a group object's layer, a
+/// path object's geometry and drawing.
 fn users(graph: &Graph, object: NodeId) -> Users {
     let mut users = Users::default();
-    if !is_kind(graph, object, path_object::KIND.id) {
-        return users;
-    }
     let lattice = [
         pattern_fill::PHASE.index(),
         pattern_fill::ROTATION.index(),
         pattern_fill::MOTIF_ROTATION.index(),
         pattern_fill::SCALE.index(),
     ];
-    for link in graph.links_from(SocketRef::new(object, path_object::LOCAL_LAYER.index())) {
+    let layer = transforms::local_layer(graph, object);
+    for link in layer.into_iter().flat_map(|layer| graph.links_from(layer)) {
         let user = link.to.node;
         let free = |index: usize| graph.links_into(SocketRef::new(user, index)).is_empty();
         if is_kind(graph, user, instance_object::KIND.id) && placed_freely(graph, user) {
@@ -2345,6 +2369,9 @@ fn users(graph: &Graph, object: NodeId) -> Users {
         } else {
             users.others = true;
         }
+    }
+    if !is_kind(graph, object, path_object::KIND.id) {
+        return users;
     }
     // Its own Along Paths follow its geometry, and its own Arrays copy its drawing, in its
     // space: they follow it ([`modifiers::bake_copies`]).

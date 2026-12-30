@@ -73,12 +73,14 @@ reference` (or `cargo xtask bless`) and commit the page.
 | Parent | `transform` | identity |  |
 | Opacity | `float` | `1` | percent |
 | Visible | `bool` | `true` |  |
-| Clip | `bool` | `false` |  |
+| Clipped | `layer` | none (links only) |  |
 | Masks | `coverage` | none (links only) | several links |
+| Clip | `bool` | `false` |  |
 
 | Output | Type |
 | --- | --- |
 | Layer | `layer` |
+| Local layer | `layer` |
 | World transform | `transform` |
 
 ### Instance object (`koebi.object.instance`)

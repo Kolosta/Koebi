@@ -41,6 +41,8 @@ pub(super) struct Ends<'a> {
     pub(super) layout: Layout,
     /// Whether dropped objects are linked instead of moved.
     pub(super) link: bool,
+    /// Whether objects dropped on a group clip inside it instead of going in its stack.
+    pub(super) inside: bool,
     /// Scratch space for the pill's count, kept from frame to frame.
     pub(super) carried: &'a mut drag::Carried,
     /// What the rows dragged in Layers mode move, kept from frame to frame.
@@ -115,13 +117,19 @@ impl ListDelegate for Ends<'_> {
         match self.layout {
             Layout::Collections => drag::place(self.rows, self.document, self.link, dragged, place),
             Layout::Objects => None,
-            Layout::Layers => stacks::place(self.rows, self.document, self.moving, dragged, place),
+            Layout::Layers => stacks::place(
+                (self.rows, self.document),
+                self.moving,
+                dragged,
+                place,
+                self.inside,
+            ),
         }
     }
 
     fn lands(&self, dragged: u64, place: DropPlace) -> Landing {
         match self.layout {
-            Layout::Layers => stacks::landing(self.rows, place),
+            Layout::Layers => stacks::landing(self.rows, self.document, place, self.inside),
             Layout::Collections | Layout::Objects => {
                 drag::landing(self.rows, self.document, self.link, dragged, place)
             }

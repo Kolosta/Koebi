@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use koebi_doc::eval::Evaluator;
 use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
-use koebi_doc::kinds::{along_path, float, group_object, path_object};
+use koebi_doc::kinds::{along_path, float, path_object};
 use koebi_doc::ops::{self, Apply, Deviation, OpError, SetOrigin};
 use koebi_doc::{AlongDistribution, AlongSide, SocketRef, SocketValue, Value};
 use koebi_geom::{Point, Vector};
@@ -33,19 +33,19 @@ fn content_is_another_path_object_whose_layer_does_not_show_the_copies() {
         ops::set_copied(&mut doc, back, Some(object)),
         Err(OpError::Cycle)
     );
-    // A group shows no own layer of a path.
-    let group = ops::group(&mut doc, &[content]).expect("grouped");
-    assert!(matches!(
-        ops::set_copied(&mut doc, copies, Some(group)),
-        Err(OpError::WrongKind(_))
-    ));
+    // An instance has no own layer to copy, and only an Along Path copies.
+    let shift = Vector::new(0.0, 80.0);
+    let instance = ops::duplicate_linked(&mut doc, &[content], shift).expect("linked")[0].copy;
+    assert_eq!(
+        ops::set_copied(&mut doc, copies, Some(instance)),
+        Err(OpError::WrongKind(instance))
+    );
     assert!(matches!(
         ops::set_copied(&mut doc, object, Some(content)),
         Err(OpError::WrongKind(_))
     ));
     assert_eq!(ops::copied_by(&doc, copies), Some(content));
     assert_eq!(doc.undo_labels().count(), labels + 2);
-    assert_eq!(ops::type_of(&doc, group), Some(group_object::KIND.id));
 }
 
 #[test]

@@ -7,7 +7,8 @@
 //!   Rows show top first: before a row is above it. Masks among them are released first.
 //! - **On the middle of a page's, a group's or a stack's row**, they go into its stack, at the
 //!   top; on the middle of another object's row, they clip inside it, at the top of what it
-//!   clips ([`ops::clip_inside`]).
+//!   clips ([`ops::clip_inside`]). With Alt held, they clip inside a group too
+//!   ([`clips_inside`]).
 //! - **Onto an object's preview**, they mask it, after its masks ([`ops::use_as_mask`]); at the
 //!   edges of one of its masks' rows too: masks multiply, their order changes nothing.
 //! - **Beside what an object holds** (its paints, its marks, its linked data), they go below
@@ -26,13 +27,20 @@
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 
+use koebi_core::input::Modifiers;
 use koebi_doc::ops::{Held, StackPlace};
 use koebi_doc::{Document, NodeId, Session, ops, transforms};
 use koebi_i18n::n_;
 use koebi_ui::{DropPlace, Landing};
 
-use super::rows::{Badge, Kind, Rows, Target};
+use super::rows::{Badge, Kind, Rows, Target, layers};
 use crate::editors::objects::ObjectKind;
+
+/// Whether `modifiers` clip what is dropped on the middle of a group inside it, rather than
+/// put it in its stack: Alt is held.
+pub(super) const fn clips_inside(modifiers: Modifiers) -> bool {
+    modifiers.alt()
+}
 
 /// What the rows dragged move, worked out once a drag: again when the rows dragged or the
 /// document change, or once the rows are built again ([`Moving::forget`]).
@@ -164,8 +172,9 @@ pub(super) fn can_drag(rows: &Rows, key: u64) -> bool {
         .is_some_and(|row| matches!(row.target, Target::Object(_)))
 }
 
-/// The stack the row at `index` holds: a page's, a group's, what an object clips, or the Merge
-/// it shows; `None` for another row, or a content that is no Merge.
+/// The stack a drop on the middle of the row at `index` goes into: a page's, a group's, what
+/// another object clips, or the Merge the row shows; `None` for another row, or a content that
+/// is no Merge.
 fn held_stack(rows: &Rows, document: &Document, index: usize) -> Option<NodeId> {
     let row = rows.rows().get(index)?;
     match (row.target, row.kind) {
@@ -176,6 +185,26 @@ fn held_stack(rows: &Rows, document: &Document, index: usize) -> Option<NodeId> 
         (Target::Layer(stack), Kind::Stack) => Some(stack),
         _ => None,
     }
+}
+
+/// The stack the row at `index` lies in: of a group, what it clips when the row is one of those
+/// objects', else its own.
+fn stack_around(rows: &Rows, document: &Document, index: usize) -> Option<NodeId> {
+    let row = rows.rows().get(index)?;
+    let container = row.container as usize;
+    match rows.rows().get(container)?.target {
+        Target::Object(holder) if is_clipped(document, holder, row.key) => {
+            ops::clip_stack(document, holder)
+        }
+        _ => held_stack(rows, document, container),
+    }
+}
+
+/// Whether the row of key `key` shows an object that `holder` clips.
+fn is_clipped(document: &Document, holder: NodeId, key: u64) -> bool {
+    ops::clip_stack(document, holder).is_some_and(|stack| {
+        ops::layers(document, stack).any(|(link, _)| layers::entered(link) == key)
+    })
 }
 
 /// The node the row at `index` shows in its stack: an object's, a layer's.
@@ -207,8 +236,9 @@ fn settled(rows: &Rows, place: DropPlace) -> Option<DropPlace> {
     None
 }
 
-/// What a drop at `place` (settled) does.
-fn action(rows: &Rows, document: &Document, place: DropPlace) -> Option<Drop> {
+/// What a drop at `place` (settled) does; on the middle of a group, clips inside it when
+/// `inside`.
+fn action(rows: &Rows, document: &Document, place: DropPlace, inside: bool) -> Option<Drop> {
     let index = rows.index_of(place.row())?;
     let row = rows.rows()[index];
     match place {
@@ -217,14 +247,14 @@ fn action(rows: &Rows, document: &Document, place: DropPlace) -> Option<Drop> {
             _ => None,
         },
         DropPlace::Into(_) => match (row.target, row.kind) {
-            (Target::Object(host), kind) if kind != Kind::Object(ObjectKind::Group) => {
+            (Target::Object(host), kind) if inside || kind != Kind::Object(ObjectKind::Group) => {
                 Some(Drop::Clip(host))
             }
             _ => held_stack(rows, document, index).map(|stack| Drop::Stack(StackPlace::Top(stack))),
         },
         DropPlace::Before(_) | DropPlace::After(_) => {
             let layer = layer_of(rows, index)?;
-            let stack = held_stack(rows, document, row.container as usize)?;
+            let stack = stack_around(rows, document, index)?;
             Some(Drop::Stack(match place {
                 DropPlace::Before(_) => StackPlace::Above { stack, layer },
                 _ => StackPlace::Below { stack, layer },
@@ -235,20 +265,21 @@ fn action(rows: &Rows, document: &Document, place: DropPlace) -> Option<Drop> {
 
 /// Where the rows `dragged` go when the pointer points at `place`: there, onto what a mask
 /// masks beside it, below an object beside what it holds, or `None` where the drop is refused.
-/// `moving` keeps what they move from frame to frame.
+/// `moving` keeps what they move from frame to frame; `inside`, they clip inside a group
+/// ([`clips_inside`]).
 pub(super) fn place(
-    rows: &Rows,
-    document: &Document,
+    (rows, document): (&Rows, &Document),
     moving: &mut Moving,
     dragged: &[u64],
     place: DropPlace,
+    inside: bool,
 ) -> Option<DropPlace> {
     moving.update(rows, document, dragged);
     if moving.objects.is_empty() || moving.stray {
         return None;
     }
     let place = settled(rows, place)?;
-    let allowed = match action(rows, document, place)? {
+    let allowed = match action(rows, document, place, inside)? {
         Drop::Stack(asked) => {
             let beside = match asked {
                 StackPlace::Above { layer, .. } | StackPlace::Below { layer, .. } => Some(layer),
@@ -262,9 +293,10 @@ pub(super) fn place(
     allowed.then_some(place)
 }
 
-/// Where the single row `dragged` shows once dropped at `place` (a place [`place`] gave): into
-/// a stack or what an object clips, at the top; onto a preview, after the masks there.
-pub(super) fn landing(rows: &Rows, place: DropPlace) -> Landing {
+/// Where the single row dragged shows once dropped at `place` (a place [`place`] gave): into
+/// a stack or what an object clips, at the top; onto a preview, after the masks there. A group
+/// shows what it clips above its own stack.
+pub(super) fn landing(rows: &Rows, document: &Document, place: DropPlace, inside: bool) -> Landing {
     let (DropPlace::Into(key) | DropPlace::OnPreview(key)) = place else {
         return Landing::moved(place);
     };
@@ -272,28 +304,36 @@ pub(super) fn landing(rows: &Rows, place: DropPlace) -> Landing {
         return Landing::moved(place);
     };
     // Above its first row under it that is no mask: the top layer, else what it draws itself.
+    // Into a group's stack, below what the group clips too.
     let all = rows.rows();
     let depth = all[at].depth;
+    let group = match (place, all[at].target, all[at].kind) {
+        (DropPlace::Into(_), Target::Object(group), Kind::Object(ObjectKind::Group)) if !inside => {
+            Some(group)
+        }
+        _ => None,
+    };
     let first = all[at + 1..]
         .iter()
         .take_while(|row| row.depth > depth)
-        .find(|row| row.depth == depth + 1 && row.badge != Some(Badge::Mask));
+        .filter(|row| row.depth == depth + 1 && row.badge != Some(Badge::Mask))
+        .find(|row| !group.is_some_and(|group| is_clipped(document, group, row.key)));
     Landing::moved(first.map_or(DropPlace::Into(key), |row| DropPlace::Before(row.key)))
 }
 
 /// Drops the rows `dragged` at `place` (a place [`place`] gave), in one undo step: their
-/// objects go there together, in the order their rows show. A drop leaving every layer where
-/// it lies takes no step.
+/// objects go there together, in the order their rows show; `inside`, inside a group rather
+/// than in its stack. A drop leaving every layer where it lies takes no step.
 pub(super) fn apply(
     session: &mut Session,
     rows: &Rows,
     moving: &mut Moving,
     dragged: &[u64],
-    place: DropPlace,
+    (place, inside): (DropPlace, bool),
 ) {
     let document = session.document();
     moving.update(rows, document, dragged);
-    let Some(drop) = action(rows, document, place) else {
+    let Some(drop) = action(rows, document, place, inside) else {
         return;
     };
     let home = matches!(drop, Drop::Mask(target) if moving.all_mask(document, target));
