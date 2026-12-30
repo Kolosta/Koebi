@@ -7,8 +7,9 @@ use ash::vk;
 
 use crate::device::DeviceShared;
 
-/// Counters shared with the debug messenger callback: what the validation layers say of how
-/// Koebi uses Vulkan. What the loader and the drivers say of the machine is only logged.
+/// Counters shared with the debug messenger callback: the messages of type validation or
+/// performance, about how Koebi uses Vulkan. Those of type general alone, about the machine, are
+/// only logged.
 #[derive(Debug, Default)]
 pub(crate) struct DebugState {
     pub(crate) errors: AtomicU32,
@@ -36,8 +37,9 @@ pub(crate) fn messenger_create_info(
 }
 
 /// Logs a message, and counts it in the [`DebugState`] of `user_data` when it is about how Koebi
-/// uses Vulkan. A general one is about the machine (a layer registered whose manifest is gone):
-/// nothing Koebi does would mend it, so an error among them is logged as a warning.
+/// uses Vulkan. One of type general alone is about the machine (a layer the loader finds
+/// registered though its manifest is gone): nothing Koebi does would mend it, so an error among
+/// them is logged as a warning.
 ///
 /// # Safety
 ///

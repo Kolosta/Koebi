@@ -48,9 +48,9 @@ fn clear_color_fills_the_target() {
 - Without a Vulkan driver the test prints a skip notice and passes, except when
   `KOEBI_REQUIRE_GPU=1` (CI), where it fails.
 - Validation layers are enabled when available; `KOEBI_VALIDATION=required` makes their absence
-  an error. Any validation error fails `assert_no_validation_errors`. What the Vulkan loader or a
-  driver says of the machine (a layer registered whose manifest is gone) is logged as a warning
-  and fails nothing.
+  an error. Any validation error fails `assert_no_validation_errors`. A message of type general
+  alone (the loader's, for example, about a layer registered whose manifest is gone) is logged as
+  a warning and fails nothing.
 - On Android and iOS, GPU tests skip unless `KOEBI_REQUIRE_GPU=1` is forwarded.
 - Use `KOEBI_ADAPTER=llvmpipe` (or another name) to force a specific GPU.
 
