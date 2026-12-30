@@ -212,7 +212,9 @@ placed back once the repairs are done, after what it lies under:
 Others may become customized by a reset: the objects a copied stack or mask holds then enter
 two holders, and their own reset leaves them in the first. Those reset together are repaired in
 turn, in the same step. *Make Single* keeps clusters canonical: it copies what the instance's
-source clips and masks it with, those objects included, into the collections theirs are in.
+source clips and masks it with, those objects included, into the collections theirs are in. Each
+copy lies where the instance showed the original, even when it follows an object that is not
+copied. What the source clips goes below what the instance clips itself, in one stack.
 
 ### Masks and clips
 
@@ -258,7 +260,9 @@ walk through them, and the views would have to recognize patterns of several nod
     it that lies in a stack. Those released together keep the order they drew in, as the
     Outliner lists them: masks above what was clipped. A holder released with what it holds
     leaves first, and what it held goes above it. A clip stack left empty is removed.
-  - Ungrouping releases what the group clips and its masks first: they go above its members.
+  - Ungrouping releases what the group clips and its masks first: they go above its members. It
+    is refused while something shows the group elsewhere (an instance, an Along path, a pattern)
+    or a node refers to it: they would be left with nothing. *Make Single* frees an instance.
   - Moving a mask in a stack, or grouping it without the object it masks, releases it first.
 - **Picking** in the Viewport finds what a mask masks, never the mask: masks are selected in
   the Outliner. An object is found only where it shows: what an object clips, inside it, and
@@ -317,7 +321,9 @@ walk through them, and the views would have to recognize patterns of several nod
   - A child with an explicit parent follows its parent, not its group: parenting wins.
   - Applying a group's transform bakes it into its children's local transforms and resets it.
     It is refused while an instance, a pattern or an Along path shows the group, as a path
-    object's is: what they show would move. Moving its origin moves them the other way.
+    object's is: what they show would move. Moving its origin moves its instances and the
+    lattices of the patterns showing it the other way; it is refused when one of them cannot
+    follow, placed by links, or when an Along path copies the group.
   - It is an object everywhere one is expected: it blends, masks and is masked, clips and is
     clipped, is an instance's source, a pattern's motif and what an Along path copies.
 - **Correctness:**

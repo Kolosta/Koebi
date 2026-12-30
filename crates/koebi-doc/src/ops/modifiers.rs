@@ -444,13 +444,14 @@ pub fn operand_of(doc: &Document, modifier: NodeId) -> Option<NodeId> {
 }
 
 /// Sets the object Along Path `modifier` copies: the own layer of `content`, a path or group
-/// object, as an instance shows it, or nothing (`None`), which leaves what its chain gives as it is. One undo step.
+/// object, as an instance shows it, or nothing (`None`), which leaves what its chain gives as it
+/// is. One undo step.
 ///
 /// # Errors
 ///
-/// When `modifier` is no Along Path, `content` is no path or group object, the link would close a cycle
-/// (the content made from the Along Path's own result: its object, or an object showing it,
-/// [`OpError::Cycle`]), or an edit fails.
+/// When `modifier` is no Along Path, `content` is no path or group object, the link would close
+/// a cycle (the content made from the Along Path's own result: its object, or an object showing
+/// it, [`OpError::Cycle`]), or an edit fails.
 pub fn set_copied(
     doc: &mut Document,
     modifier: NodeId,

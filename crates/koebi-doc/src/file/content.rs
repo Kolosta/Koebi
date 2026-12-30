@@ -94,8 +94,8 @@ pub(super) struct Migration {
 }
 
 /// Every migration, in format order. None yet: formats 2, 4, 11 and 12 only added inputs, 3
-/// settings, 5, 8 and 9 a node field, 6 and 13 an input and an output; 7 made a field optional and 10
-/// flipped one, which reading a node takes care of.
+/// settings, 5, 8 and 9 a node field, 6 and 13 an input and an output; 7 made a field optional
+/// and 10 flipped one, which reading a node takes care of.
 pub(super) const MIGRATIONS: &[Migration] = &[];
 
 /// The bytes of `node`, a record of graph format `format`, brought to [`GRAPH_FORMAT`] by

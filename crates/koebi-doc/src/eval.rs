@@ -62,6 +62,7 @@ use crate::value::{BlendMode, PatternAnchor, PatternClip, SocketValue, StrokeUni
 
 mod along;
 mod arrays;
+mod extent;
 mod geometry;
 mod inspect;
 mod objects;
@@ -70,6 +71,7 @@ pub(crate) mod scopes;
 mod sync;
 mod vignettes;
 
+use extent::layer_bounds;
 pub use inspect::{Inspected, Inspection};
 use scopes::{Scope, Within};
 
@@ -1849,43 +1851,6 @@ struct PageProgram {
     position: Vector,
     clip: bool,
     program: Arc<Program>,
-}
-
-/// The bounds of what `layer` shows, in the world ([`Evaluator::bounds`]); `None` when it shows
-/// nothing.
-fn layer_bounds(layer: &LayerValue) -> Option<Rect> {
-    let shown = |bounds: Rect| (!bounds.is_empty()).then_some(bounds);
-    match layer {
-        LayerValue::Empty => None,
-        LayerValue::Draw(draw) => shown(draw.outline.bounds()),
-        LayerValue::ViewStroke(stroke) => shown(stroke.geometry.bounds()),
-        LayerValue::Pattern(pattern) => shown(pattern.bounds),
-        LayerValue::Instanced(instanced) => shown(instanced.bounds.transformed(instanced.frame)),
-        LayerValue::Merge(layers) => layers
-            .iter()
-            .filter_map(|(layer, _)| layer_bounds(layer))
-            .reduce(Rect::union),
-        LayerValue::Blend {
-            backdrop, source, ..
-        } => [backdrop, source]
-            .into_iter()
-            .filter_map(|layer| layer_bounds(layer))
-            .reduce(Rect::union),
-        LayerValue::Mask {
-            content,
-            coverage,
-            invert,
-        } => {
-            let content = layer_bounds(content)?;
-            match &**coverage {
-                // Shown only inside an outline: where both are.
-                CoverageValue::Outline { outline, .. } if !invert => {
-                    shown(content.intersection(outline.bounds()))
-                }
-                _ => Some(content),
-            }
-        }
-    }
 }
 
 /// A page of `size` whose top left corner is at `position`.

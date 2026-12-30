@@ -1,5 +1,6 @@
 //! The selection drawn in every viewport (ADR 0032): the contour of each selected object, the
-//! active one wider and lighter.
+//! active one wider and lighter. A group has none, nor an instance of one: what it draws are
+//! its members, its bounds mark it.
 //!
 //! Beside the contours, the viewports mark each selected object's origin, a dashed line from it
 //! to its parent's, and the bounds of selected groups and instances ([`SelectionMarks`]),
@@ -19,7 +20,7 @@ use koebi_design::DesignSystem;
 use koebi_doc::eval::{MergeInput, Program, Step, StepId, ViewStroke};
 use koebi_doc::kinds::{group_object, instance_object};
 use koebi_doc::value::BlendMode;
-use koebi_doc::{Document, NodeId, Selection, transforms};
+use koebi_doc::{Document, NodeId, Selection, ops, transforms};
 use koebi_geom::{Contours, Point, Rect, StrokeStyle, Vector};
 use koebi_tokens::component;
 
@@ -64,10 +65,11 @@ pub(crate) struct SelectionOverlay {
 impl SelectionOverlay {
     /// The programs the viewports show: each of `pages` with the contours of the objects of
     /// `selection` (whose revision is `revision`) it draws on top, in `style`; a page that draws
-    /// none of them as it is.
+    /// none of them as it is. `document` tells the instances of groups.
     pub(crate) fn pages(
         &mut self,
         pages: &[Arc<Program>],
+        document: &Document,
         selection: &Selection,
         revision: u64,
         style: SelectionStyle,
@@ -84,8 +86,8 @@ impl SelectionOverlay {
             let program = if let Some((_, program)) = kept {
                 Arc::clone(program)
             } else {
-                let program =
-                    overlaid(page, selection, style).map_or_else(|| Arc::clone(page), Arc::new);
+                let program = overlaid(page, document, selection, style)
+                    .map_or_else(|| Arc::clone(page), Arc::new);
                 made.push((key, Arc::clone(&program)));
                 program
             };
@@ -238,9 +240,24 @@ fn contour(program: &Program, object: NodeId) -> Option<Arc<Contours>> {
 
 /// `program` with the contours of the objects of `selection` it draws merged over its root;
 /// `None` when it draws none of them.
-fn overlaid(program: &Program, selection: &Selection, style: SelectionStyle) -> Option<Program> {
-    let drawn = |object: &NodeId| contour(program, *object).is_some();
-    if !selection.objects().iter().any(drawn) {
+fn overlaid(
+    program: &Program,
+    document: &Document,
+    selection: &Selection,
+    style: SelectionStyle,
+) -> Option<Program> {
+    let shows_group = |object: NodeId| {
+        ops::source_of(document, object).is_some_and(|source| {
+            let source = document.graph().node(source);
+            source.is_some_and(|source| source.kind().id() == group_object::KIND.id)
+        })
+    };
+    let contour = |object: NodeId| {
+        (!shows_group(object))
+            .then(|| contour(program, object))
+            .flatten()
+    };
+    if !(selection.objects().iter()).any(|&object| contour(object).is_some()) {
         return None;
     }
     let mut steps = program.steps().to_vec();
@@ -263,7 +280,7 @@ fn overlaid(program: &Program, selection: &Selection, style: SelectionStyle) -> 
         .filter(|&&object| Some(object) != active)
         .chain(active.as_ref());
     for &object in order {
-        let Some(geometry) = contour(program, object) else {
+        let Some(geometry) = contour(object) else {
             continue;
         };
         let is_active = Some(object) == active;
@@ -310,7 +327,7 @@ const fn normal(step: StepId) -> MergeInput {
 #[cfg(test)]
 mod tests {
     use koebi_doc::eval::Evaluator;
-    use koebi_doc::ops::{self, Shape};
+    use koebi_doc::ops::Shape;
     use koebi_geom::Vector;
 
     use super::*;
@@ -363,7 +380,8 @@ mod tests {
         revision: u64,
         style: SelectionStyle,
     ) -> Arc<Program> {
-        let pages = overlay.pages(core::slice::from_ref(program), selection, revision, style);
+        let (pages, document) = (core::slice::from_ref(program), Document::new());
+        let pages = overlay.pages(pages, &document, selection, revision, style);
         Arc::clone(&pages[0])
     }
 
@@ -567,6 +585,37 @@ mod tests {
         ops::set_transform(&mut document, parent, doubled).unwrap();
         let got = size(&document, &mut evaluator, object);
         assert!(near(got, Vector::new(80.0, 60.0)), "{got:?}");
+    }
+
+    /// Review of #517: the contour of the lowest member alone, for the whole group.
+    #[test]
+    fn an_instance_of_a_group_shows_its_bounds_and_no_member_s_contour() {
+        let (mut document, page) = ops::new_document().unwrap();
+        let square = Shape::Rectangle(Vector::new(10.0, 10.0));
+        let add = |document: &mut Document, x: f64| {
+            let object = ops::add_shape(document, page.stack, square.clone()).unwrap();
+            ops::set_location(document, object, Vector::new(x, 0.0)).unwrap();
+            object
+        };
+        let [low, high, alone] = [0.0, 30.0, 60.0].map(|x| add(&mut document, x));
+        let group = ops::group(&mut document, &[low, high]).unwrap();
+        let far = Vector::new(100.0, 0.0);
+        let [of_group, of_path] = [group, alone]
+            .map(|object| ops::duplicate_linked(&mut document, &[object], far).unwrap()[0].copy);
+        let program = Arc::clone(&Evaluator::new().programs(&document)[0]);
+        for (object, contours) in [(of_group, 0), (of_path, 1)] {
+            let mut selection = Selection::default();
+            selection.select(object);
+            document.select(selection.clone(), "Select");
+            let mut overlay = SelectionOverlay::default();
+            let pages = core::slice::from_ref(&program);
+            let shown = Arc::clone(&overlay.pages(pages, &document, &selection, 1, style())[0]);
+            assert_eq!(strokes(&shown).len(), contours);
+            let marks = SelectionMarks::default().of(&document, pages).to_vec();
+            let bounds = marks[0].bounds.expect("an instance's bounds");
+            let width = if object == of_group { 40.0 } else { 10.0 };
+            assert!((bounds.width() - width).abs() < 1e-9, "{bounds:?}");
+        }
     }
 
     #[test]

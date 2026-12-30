@@ -841,7 +841,9 @@ fn own_layer(doc: &Document, object: NodeId) -> Result<SocketRef, OpError> {
 ///
 /// # Errors
 ///
-/// When `object` is not a path object or `motif` not a path or group object, or an edit fails.
+/// When `object` is not a path object or `motif` not a path or group object;
+/// [`OpError::Cycle`] when `motif` draws `object`, as a group holding it does; or when an edit
+/// fails.
 pub fn add_pattern_fill(
     doc: &mut Document,
     object: NodeId,
@@ -858,14 +860,17 @@ pub fn add_pattern_fill(
             None,
             None,
         )?;
-        link(
+        let painted = link(
             doc,
             SocketRef::new(paint, pattern_fill::PAINT.index()),
             SocketRef::new(object, path_object::PAINTS.index()),
             None,
             None,
         )?;
-        Ok(paint)
+        match doc.graph().status(painted) {
+            Some(LinkStatus::Valid(_)) => Ok(paint),
+            _ => Err(OpError::Cycle),
+        }
     })
 }
 
@@ -1939,9 +1944,13 @@ fn keep_world(
 /// them: nothing it held is lost. Its children, members or not, keep their places, their parent
 /// cleared (*Keep Transform*). Returns the members, then what was released, bottom first.
 ///
+/// A group shown or read elsewhere stays: its instances, the Along Paths and the patterns
+/// repeating it, and the nodes referring to it would be left with nothing.
+///
 /// # Errors
 ///
-/// When `group` is not a group object with a stack of its own, or an edit fails.
+/// [`OpError::Shared`] when something else shows `group` or refers to it; when it is not a group
+/// object with a stack of its own, or an edit fails.
 pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError> {
     if !is_kind(doc.graph(), group, group_object::KIND.id) {
         return Err(OpError::WrongKind(group));
@@ -1957,6 +1966,9 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
         .map(|link| link.from.node)
         .filter(|node| is_kind(doc.graph(), *node, merge::KIND.id))
         .ok_or(OpError::Customized("the group's content is not a stack"))?;
+    if users(doc.graph(), group).any() || doc.graph().referrers(group).next().is_some() {
+        return Err(OpError::Shared);
+    }
     transaction(doc, "Ungroup", |doc| {
         // Its children keep their place in the world, members among them.
         for child in transforms::children(doc.graph(), group) {
@@ -2240,9 +2252,10 @@ impl SetOrigin {
 ///
 /// When `object` is not a path or group object; [`OpError::Driven`] when links drive its
 /// location, rotation or scale, or, where they have to change, the inputs of its modifiers;
-/// [`OpError::Degenerate`] when the point, or a group's center, cannot be told in its own space (a scale of zero up its chain); [`OpError::Shared`] when what
-/// shows it elsewhere cannot follow its origin (an instance placed by links, its geometry linked
-/// out); or when an edit fails.
+/// [`OpError::Degenerate`] when the point, or a group's center, cannot be told in its own space
+/// (a scale of zero up its chain); [`OpError::Shared`] when what shows it elsewhere cannot follow
+/// its origin (an instance placed by links, an Along Path copying it, its geometry linked out);
+/// or when an edit fails.
 pub fn set_origin(
     doc: &mut Document,
     evaluator: &mut Evaluator,

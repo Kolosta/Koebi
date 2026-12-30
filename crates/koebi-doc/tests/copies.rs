@@ -813,7 +813,7 @@ fn a_node_the_instance_feeds_takes_the_same_output_of_it_made_single() {
 }
 
 #[test]
-fn only_an_instance_showing_a_path_object_s_local_layer_is_made_single() {
+fn only_an_instance_showing_an_object_s_local_layer_is_made_single() {
     let Scene { mut doc, up, .. } = scene();
     let before = doc.clone();
     assert!(!ops::can_make_single(&doc, up));

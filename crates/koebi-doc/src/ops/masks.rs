@@ -175,15 +175,16 @@ pub fn set_clip_to_first(doc: &mut Document, group: NodeId, clip: bool) -> Resul
 }
 
 /// Clips `objects` inside object `host`: at the top of its clip stack, made when it has none,
-/// bottom first in the order given; inside a group, over what its own stack draws. They keep how they composite and
-/// their places in the world, and lie under `host` from then on: they move with it. Masks among
-/// them are released first ([`move_to_stack`]). One undo step, none for no objects.
+/// bottom first in the order given; inside a group, over what its own stack draws. They keep how
+/// they composite and their places in the world, and lie under `host` from then on: they move
+/// with it. Masks among them are released first ([`move_to_stack`]). One undo step, none for no
+/// objects.
 ///
 /// # Errors
 ///
 /// [`OpError::WrongKind`] when `host` is no object or is among `objects`; as [`move_to_stack`]
-/// otherwise: an object in no stack, or one
-/// that would clip itself ([`OpError::Cycle`]); or when an edit fails.
+/// otherwise: an object in no stack, or one that would clip itself ([`OpError::Cycle`]); or
+/// when an edit fails.
 pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Result<(), OpError> {
     let graph = doc.graph();
     let clipped = placement(graph, host)

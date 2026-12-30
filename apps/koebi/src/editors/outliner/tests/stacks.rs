@@ -14,7 +14,7 @@ use super::*;
 
 impl Harness {
     /// Presses the row at `from` and drags it to `to`.
-    fn drag_from(&mut self, from: Vec2, to: Vec2) {
+    pub(super) fn drag_from(&mut self, from: Vec2, to: Vec2) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.input.pointer_moved(from);

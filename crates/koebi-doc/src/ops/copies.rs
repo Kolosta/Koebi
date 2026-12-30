@@ -199,7 +199,7 @@ impl CopiedObjects {
 }
 
 /// Whether two objects' worlds are one, to what a page can show.
-fn same_place(a: Affine, b: Affine) -> bool {
+pub(super) fn same_place(a: Affine, b: Affine) -> bool {
     transforms::close(a, b, 1e-6)
 }
 

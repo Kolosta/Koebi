@@ -33,7 +33,7 @@ use koebi_doc::{Document, NodeId, Session, ops, transforms};
 use koebi_i18n::n_;
 use koebi_ui::{DropPlace, Landing};
 
-use super::rows::{Badge, Kind, Rows, Target, layers};
+use super::rows::{Badge, Kind, Rows, Target};
 use crate::editors::objects::ObjectKind;
 
 /// Whether `modifiers` clip what is dropped on the middle of a group inside it, rather than
@@ -193,18 +193,11 @@ fn stack_around(rows: &Rows, document: &Document, index: usize) -> Option<NodeId
     let row = rows.rows().get(index)?;
     let container = row.container as usize;
     match rows.rows().get(container)?.target {
-        Target::Object(holder) if is_clipped(document, holder, row.key) => {
+        Target::Object(holder) if row.badge == Some(Badge::Clipped) => {
             ops::clip_stack(document, holder)
         }
         _ => held_stack(rows, document, container),
     }
-}
-
-/// Whether the row of key `key` shows an object that `holder` clips.
-fn is_clipped(document: &Document, holder: NodeId, key: u64) -> bool {
-    ops::clip_stack(document, holder).is_some_and(|stack| {
-        ops::layers(document, stack).any(|(link, _)| layers::entered(link) == key)
-    })
 }
 
 /// The node the row at `index` shows in its stack: an object's, a layer's.
@@ -296,7 +289,7 @@ pub(super) fn place(
 /// Where the single row dragged shows once dropped at `place` (a place [`place`] gave): into
 /// a stack or what an object clips, at the top; onto a preview, after the masks there. A group
 /// shows what it clips above its own stack.
-pub(super) fn landing(rows: &Rows, document: &Document, place: DropPlace, inside: bool) -> Landing {
+pub(super) fn landing(rows: &Rows, place: DropPlace, inside: bool) -> Landing {
     let (DropPlace::Into(key) | DropPlace::OnPreview(key)) = place else {
         return Landing::moved(place);
     };
@@ -307,17 +300,13 @@ pub(super) fn landing(rows: &Rows, document: &Document, place: DropPlace, inside
     // Into a group's stack, below what the group clips too.
     let all = rows.rows();
     let depth = all[at].depth;
-    let group = match (place, all[at].target, all[at].kind) {
-        (DropPlace::Into(_), Target::Object(group), Kind::Object(ObjectKind::Group)) if !inside => {
-            Some(group)
-        }
-        _ => None,
-    };
+    let is_group = all[at].kind == Kind::Object(ObjectKind::Group);
+    let in_stack = is_group && !inside && matches!(place, DropPlace::Into(_));
     let first = all[at + 1..]
         .iter()
         .take_while(|row| row.depth > depth)
         .filter(|row| row.depth == depth + 1 && row.badge != Some(Badge::Mask))
-        .find(|row| !group.is_some_and(|group| is_clipped(document, group, row.key)));
+        .find(|row| !(in_stack && row.badge == Some(Badge::Clipped)));
     Landing::moved(first.map_or(DropPlace::Into(key), |row| DropPlace::Before(row.key)))
 }
 

@@ -107,7 +107,7 @@ fn masks_and_what_objects_clip_show_under_them_badged() {
     let badge = |name: &str| shown.iter().find(|(shown, _)| *shown == name).unwrap().1;
     assert_eq!(badge("Hill"), Some(Badge::Mask));
     assert_eq!(badge("Moon"), Some(Badge::Clipped));
-    assert_eq!(badge("Cloud B"), Some(Badge::Clipped));
+    assert_eq!(badge("Cloud B"), Some(Badge::ClippedToFirst));
     for name in ["Sun", "Clouds", "Cloud A", "Tree", "Sky"] {
         assert_eq!(badge(name), None, "{name}");
     }

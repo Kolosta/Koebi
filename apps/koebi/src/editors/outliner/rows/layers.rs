@@ -30,7 +30,7 @@ use crate::editors::objects::ObjectKind;
 
 /// The key of the row of what enters by `link`: a layer of a stack, a holder's content, a
 /// mask.
-pub(in super::super) fn entered(link: LinkId) -> u64 {
+fn entered(link: LinkId) -> u64 {
     mix((9 << 56) ^ link.0)
 }
 
@@ -89,12 +89,11 @@ impl Rows {
         }
         let first = ops::layers(doc, stack).next().map(|(link, _)| link);
         for (link, layer) in ops::layers(doc, stack).rev() {
-            let clipped = match clipping {
-                Clipping::None => false,
-                Clipping::All => true,
-                Clipping::AboveFirst => Some(link) != first,
+            let badge = match clipping {
+                Clipping::None => None,
+                Clipping::All => Some(Badge::Clipped),
+                Clipping::AboveFirst => (Some(link) != first).then_some(Badge::ClippedToFirst),
             };
-            let badge = clipped.then_some(Badge::Clipped);
             self.layer(doc, (link, layer), (depth, badge), met);
         }
     }

@@ -1488,6 +1488,7 @@ fn a_click_selects_the_object_under_the_pointer_and_every_viewport_shows_it() {
     offscreen.pages = overlay
         .pages(
             core::slice::from_ref(&program),
+            harness.session.document(),
             harness.session.selection(),
             harness.session.document().focus_revision(),
             crate::selection::SelectionStyle::resolve(&harness.design),
@@ -1624,6 +1625,7 @@ fn a_drag_from_an_object_moves_it_and_one_from_nothing_draws_a_box() {
     offscreen.pages = crate::selection::SelectionOverlay::default()
         .pages(
             core::slice::from_ref(&shown),
+            harness.session.document(),
             harness.session.selection(),
             harness.session.document().focus_revision(),
             crate::selection::SelectionStyle::resolve(&harness.design),

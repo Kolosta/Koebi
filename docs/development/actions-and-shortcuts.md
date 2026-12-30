@@ -267,7 +267,7 @@ once leaves those hidden or locked by their collections (`ops::selectable`):
 | Shift+D, Alt+D | Duplicate & Move, Duplicate Linked & Move | copies them, whole or linked, and moves the copies as G does ([Transforms](#transforms)) |
 | X, Delete | Delete | the selected objects with what only they use (`koebi_doc::ops::delete`); their children stay where they are |
 | Ctrl+G | Group | the selected objects in a new group where the topmost of them lay, the group selected (`koebi_doc::ops::group`, below) |
-| Ctrl+Alt+G | Ungroup | the members of the selected groups in their place, selected in their stead (`koebi_doc::ops::ungroup`) |
+| Ctrl+Alt+G | Ungroup | the members of the selected groups in their place, what the groups clip and their masks above them, all selected in their stead; a group an instance, an Along Path, a pattern or a node uses stays, and the Info editor says so (`koebi_doc::ops::ungroup`) |
 | Ctrl+P | Parent to Active | the other selected objects parented to the active one, each keeping its place and its own location, rotation and scale (`koebi_doc::ops::parent`) |
 | Alt+P | Clear Parent ▸ | *Clear Parent*, *Clear and Keep Transformation*, *Clear Parent Inverse* for the selected objects that have a parent (`koebi_doc::ops::clear_parent`) |
 | (context menu) | Set Origin ▸ | *Origin to Geometry*, *Geometry to Origin*, *Origin to 2D Cursor* for the selected paths and groups (`koebi_doc::ops::set_origin`, below) |

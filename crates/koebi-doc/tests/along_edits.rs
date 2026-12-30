@@ -12,7 +12,7 @@ use koebi_doc::{AlongDistribution, AlongSide, SocketRef, SocketValue, Value};
 use koebi_geom::{Point, Vector};
 
 #[test]
-fn content_is_another_path_object_whose_layer_does_not_show_the_copies() {
+fn content_is_another_object_whose_layer_does_not_show_the_copies() {
     let (mut doc, stack) = document();
     let object = path_through(&mut doc, stack, &[(0.0, 0.0), (40.0, 0.0)]);
     let content = motif(

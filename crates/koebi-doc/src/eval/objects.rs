@@ -84,8 +84,8 @@ impl Placed {
         }
     }
 
-    /// Whether it is path object `source`'s own geometry, placed by `object`, an instance
-    /// showing it.
+    /// Whether it is the own geometry of the path object that `object`, an instance, shows
+    /// itself: the instance places it alone.
     fn is_source_of(&self, object: NodeId) -> bool {
         self.is_shown() && matches!(self.through[..], [shown] if shown.instance == object)
     }

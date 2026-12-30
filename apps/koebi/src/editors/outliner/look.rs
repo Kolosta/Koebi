@@ -87,7 +87,7 @@ pub(super) fn icon_of(kind: Kind, style: &Style) -> (koebi_icons::IconId, Option
 /// The icon of a row's `badge`.
 pub(super) const fn badge_icon(badge: Badge) -> koebi_icons::IconId {
     match badge {
-        Badge::Clipped => koebi_icons::objects::CLIP,
+        Badge::Clipped | Badge::ClippedToFirst => koebi_icons::objects::CLIP,
         Badge::Mask => koebi_icons::objects::MASK,
     }
 }

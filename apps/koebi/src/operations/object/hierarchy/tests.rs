@@ -217,3 +217,36 @@ fn ungrouping_nested_groups_selects_their_objects_whichever_comes_first() {
         assert_eq!(steps(&session), ["Ungroup", "Select"]);
     }
 }
+
+/// Review of #517: ungrouped, a group shown elsewhere left its instances empty, unsaid.
+#[test]
+fn a_group_shown_elsewhere_stays_grouped_and_it_is_said() {
+    let (mut document, page) = ops::new_document().unwrap();
+    let [a, b] = [20.0, 60.0].map(|x| square(&mut document, page.stack, (x, 20.0)));
+    let [shown, alone] = [a, b].map(|object| ops::group(&mut document, &[object]).unwrap());
+    let far = Vector::new(0.0, 50.0);
+    let copy = ops::duplicate_linked(&mut document, &[shown], far).unwrap()[0].copy;
+    document.reset_history();
+    let mut session = Session::new(document);
+    // Alone, refused, with no step.
+    select(&mut session, &[shown]);
+    let one = "1 group could not be ungrouped: instances, copies, patterns or nodes use it.";
+    let refused = Some(Outcome::Refused(one.to_owned()));
+    assert_eq!(run(UNGROUP.id, &mut session), refused);
+    assert_eq!(steps(&session), ["Select"]);
+    // With another, which is ungrouped.
+    select(&mut session, &[shown, alone]);
+    let done = Some(Outcome::Done(Some(one.to_owned())));
+    assert_eq!(run(UNGROUP.id, &mut session), done);
+    assert_eq!(session.selection().objects(), [shown, b]);
+    assert_eq!(steps(&session)[0], "Ungroup");
+    let document = session.document();
+    assert!(document.graph().node(alone).is_none());
+    assert_eq!(ops::source_of(document, copy), Some(shown));
+    // Its instance made single, it is.
+    let single = session.run("Make Single", |document| ops::make_single(document, copy));
+    assert!(single.is_ok());
+    select(&mut session, &[shown]);
+    assert_eq!(run(UNGROUP.id, &mut session), Some(Outcome::Done(None)));
+    assert_eq!(session.selection().objects(), [a]);
+}

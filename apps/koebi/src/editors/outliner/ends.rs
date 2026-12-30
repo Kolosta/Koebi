@@ -129,7 +129,7 @@ impl ListDelegate for Ends<'_> {
 
     fn lands(&self, dragged: u64, place: DropPlace) -> Landing {
         match self.layout {
-            Layout::Layers => stacks::landing(self.rows, self.document, place, self.inside),
+            Layout::Layers => stacks::landing(self.rows, place, self.inside),
             Layout::Collections | Layout::Objects => {
                 drag::landing(self.rows, self.document, self.link, dragged, place)
             }

@@ -57,10 +57,10 @@ built again only when the document changes (its revision):
   holds the layers of its stack (the Merge linked into its content) top first, as they enter the
   Merge's Layers input; a group holds its own stack's the same way. Parenting does not structure
   this view, the stacks do. Under an object comes what it holds, top first as it draws: its
-  masks, in the order they apply, badged as masks (a rectangle with a hole); then what it draws
-  over itself: a group's stack, or what a path or an instance clips (its clip stack), top first,
-  badged as clipped (a frame with a quarter disk), as are the layers above the first child of a
-  group clipping to it; then what it draws itself (its linked data, its paints). An object whose
+  masks, in the order they apply, badged as masks (a rectangle with a hole); then what it clips
+  (its clip stack), top first, badged as clipped (a frame with a quarter disk), as are the
+  layers above the first child of a group clipping to it; then what it draws itself: a group's
+  own stack, or the linked data and the paints of another object. An object whose
   cluster is customized (ADR 0028, *Customized clusters*) carries a second badge, two nodes and
   their link. Badges lie between the row's preview and its label, in the label's color. A node
   entering a stack that is no object shows as it is: a Merge as a stack of its own with its
@@ -120,8 +120,8 @@ built again only when the document changes (its revision):
   *Unparent* (each keeping its place); a paint's or a mark's row opens its object's. An
   instance's linked data: *Select Original*, *Select Linked* (the original and every instance
   showing it), *Make Single* (the instance becomes a path object, or a group, drawing its own
-  copy of what the original draws, what it clips and its masks included, keeping its name, place, parent,
-  collections and blend; every selected instance when it is one; only an instance showing its
+  copy of what the original draws, what it clips and its masks included, keeping its name,
+  place, parent, collections and blend; every selected instance when it is one; only an instance showing its
   original as a linked duplicate does). A page's: *Define Preview ▸ Whole Page* (*Zone…* is
   drawn in a viewport), *Rename*, *Resize ▸*, *Clip Contents to Page*. The project's and the
   empty space's: *Add Collection* at the top (dimmed while the rows list no collections). A

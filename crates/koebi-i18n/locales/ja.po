@@ -6020,6 +6020,15 @@ msgstr "グループ化しませんでした：グループがループを作っ
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: instances, copies, patterns "
+"or nodes use it."
+msgid_plural ""
+"{count} groups could not be ungrouped: instances, copies, patterns "
+"or nodes use them."
+msgstr[0] "{count} 個のグループを解除できませんでした：インスタンス、コピー、パターン、またはノードが使っています。"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""

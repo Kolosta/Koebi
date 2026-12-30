@@ -3,15 +3,17 @@
 //!
 //! Their groups spread over each subpath as a stroke's repeats do ([`crate::marks`]): round a
 //! closed subpath they are not trimmed of, from the phase, the pitch fitted to the lap, so that
-//! no seam shows where it starts. A group on each point is laid out here. Like an Array's, their copies weigh
-//! [`MOST_WEIGHT`](super::arrays::MOST_WEIGHT) at most: past it, the last ones are left out.
+//! no seam shows where it starts. A group on each point is laid out here. Like an Array's, their
+//! copies weigh [`MOST_WEIGHT`](super::arrays::MOST_WEIGHT) at most: past it, the last ones are
+//! left out.
 
 use std::sync::Arc;
 
 use koebi_geom::{Affine, Contour, Point, Rect, Segment, Vector};
 
-use super::arrays::{MOST, MOST_WEIGHT, weight};
-use super::{Context, Evaluator, LayerValue, Out, layer_bounds, transformed};
+use super::arrays::{MOST, MOST_WEIGHT};
+use super::extent::{layer_bounds, weight};
+use super::{Context, Evaluator, LayerValue, Out, transformed};
 use crate::graph::{MergeEntry, NodeId, SocketRef};
 use crate::kinds::along_path;
 use crate::marks::{Distribute, StrokeRepeat, TrimMeasure, repeat_positions};

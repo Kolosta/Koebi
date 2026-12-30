@@ -19,9 +19,8 @@ use std::sync::Arc;
 
 use koebi_geom::{Anchor, Path, Point, Rect, Spacing, Spline, Subpath, Vector};
 
-use super::{
-    Evaluator, LayerValue, Out, PaintValue, Previewer, Program, UNMUTED, kept, layer_bounds, paints,
-};
+use super::extent::layer_bounds;
+use super::{Evaluator, LayerValue, Out, PaintValue, Previewer, Program, UNMUTED, kept, paints};
 use crate::graph::{MergeEntry, NodeId};
 use crate::instanced::{InstancedRecipe, Layout, radius};
 use crate::value::{BlendMode, StrokeUnits};

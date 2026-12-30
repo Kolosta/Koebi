@@ -44,7 +44,7 @@ fn drop_of(
 ) -> Option<(DropPlace, DropPlace)> {
     let keys = [key(rows, Target::Object(dragged))];
     let place = stacks::place((rows, document), &mut Moving::default(), &keys, at, inside)?;
-    let shows = stacks::landing(rows, document, place, inside).at?;
+    let shows = stacks::landing(rows, place, inside).at?;
     Some((place, shows))
 }
 
@@ -112,13 +112,14 @@ fn a_drop_beside_what_a_group_clips_or_holds_goes_in_the_stack_it_lies_in() {
         // Tall enough for every row.
         let mut harness = Harness::sized(sample.document, 640.0).in_layers();
         harness.unfold(Target::Object(clouds));
-        // On the bottom edge of Moon, clipped, or of the group's topmost member. Alt changes
-        // nothing there.
+        // On the bottom edge of Moon, clipped, or of the group's topmost member. Alt, held,
+        // changes nothing there.
         let beside = if beside_clipped { moon } else { members[1] };
         let (from, to) = (
             harness.row(Target::Object(sky), 0),
             harness.edge(Target::Object(beside), true),
         );
+        harness.input.set_modifiers(ALT);
         harness.drag_to(from, to);
         let doc = harness.document();
         let clip = ops::clip_stack(doc, clouds).unwrap();
@@ -146,12 +147,44 @@ fn a_drop_on_a_group_shows_where_it_lands() {
     assert_eq!(landing(false), Some((into, DropPlace::Before(row(top)))));
     let first = DropPlace::Before(row(sample.moon));
     assert_eq!(landing(true), Some((into, first)));
+    // Its stack empty, after its last row: below what it clips still.
+    let mut emptied = document.clone();
+    for member in layers(document, own) {
+        ops::delete(&mut emptied, member).unwrap();
+    }
+    let emptied_rows = layers_of(&emptied);
+    let shows = drop_of(&emptied, &emptied_rows, sample.sky, (into, false));
+    assert_eq!(shows, Some((into, into)));
     // A group clips neither itself nor what draws from it.
     let mine = drop_of(document, &rows, sample.clouds, (into, true));
     assert_eq!(mine, None);
     let member = DropPlace::Into(row(top));
     let mine = drop_of(document, &rows, sample.clouds, (member, true));
     assert_eq!(mine, None);
+}
+
+#[test]
+fn a_steady_frame_dragging_over_a_group_that_clips_allocates_nothing() {
+    for modifiers in [Modifiers::NONE, ALT] {
+        let sample = clipping();
+        let (sky, clouds) = (sample.sky, sample.clouds);
+        let mut harness = Harness::sized(sample.document, 640.0).in_layers();
+        harness.unfold(Target::Object(clouds));
+        harness.input.set_modifiers(modifiers);
+        let (from, to) = (
+            harness.row(Target::Object(sky), 0),
+            harness.row(Target::Object(clouds), 0),
+        );
+        harness.drag_from(from, to);
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(10));
+        harness.frame();
+        harness.frame();
+        assert!(harness.view.current().is_dragging());
+        let (count, ()) = koebi_testkit::allocations(|| harness.frame());
+        assert_eq!(count, 0, "{modifiers:?}");
+    }
 }
 
 #[test]

@@ -6281,6 +6281,20 @@ msgstr ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: instances, copies, patterns "
+"or nodes use it."
+msgid_plural ""
+"{count} groups could not be ungrouped: instances, copies, patterns "
+"or nodes use them."
+msgstr[0] ""
+"{count} groupe n’a pas pu être dégroupé : des instances, des "
+"copies, des motifs ou des nœuds l’utilisent."
+msgstr[1] ""
+"{count} groupes n’ont pas pu être dégroupés : des instances, "
+"des copies, des motifs ou des nœuds les utilisent."
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""
