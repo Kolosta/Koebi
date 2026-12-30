@@ -56,8 +56,8 @@ flowchart LR
   Windowed apps let SDL open it and pass `vkGetInstanceProcAddr` in, so both share one loader.
   On iOS, MoltenVK is linked statically by `build.rs`.
 - **Instance**: validation layers (with synchronization validation) when requested; a debug
-  messenger counts errors and warnings (`validation_report`), which tests and the app's exit
-  code check.
+  messenger counts the errors and warnings of type validation or performance
+  (`validation_report`), which tests and the app's exit code check.
 - **Adapter**: probes version, extensions, features and a graphics+present queue; selection by
   preference (discrete first) or forced with `KOEBI_ADAPTER=<substring>`.
 - **Device**: one queue for everything (UI workloads are latency-bound), function dispatch for
