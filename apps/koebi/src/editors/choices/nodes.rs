@@ -3,8 +3,8 @@
 //! enumeration's context.
 
 use koebi_doc::{
-    BooleanMathOp, ClampMode, ColorCompareOp, CompareOp, MapRangeMode, MathOp, ObjectSpace,
-    Rounding, VectorCompareMode, VectorMathOp,
+    BooleanMathOp, ClampMode, ColorCompareOp, CompareOp, MapRangeMode, MathOp, ObjectPaints,
+    ObjectSpace, Rounding, VectorCompareMode, VectorMathOp,
 };
 use koebi_i18n::nc_;
 
@@ -294,10 +294,20 @@ pub(super) const CLAMP: &[(u32, &str)] = &[
     (ClampMode::Range as u32, nc_!("clamp mode", "Range")),
 ];
 
-/// The spaces Object Info gives an object's data in.
+/// The spaces Object Info and Object to Geometry give an object's data in.
 pub(super) const OBJECT_SPACE: &[(u32, &str)] = &[
     (ObjectSpace::Local as u32, nc_!("object space", "Local")),
     (ObjectSpace::World as u32, nc_!("object space", "World")),
+];
+
+/// The paints of an object whose region Object to Geometry gives.
+pub(super) const OBJECT_PAINTS: &[(u32, &str)] = &[
+    (
+        ObjectPaints::Strokes as u32,
+        nc_!("object paints", "Strokes"),
+    ),
+    (ObjectPaints::Fills as u32, nc_!("object paints", "Fills")),
+    (ObjectPaints::All as u32, nc_!("object paints", "All")),
 ];
 
 /// How a Float to Integer node rounds.

@@ -1,14 +1,15 @@
 //! The index of references (ADR 0042): which inputs refer to each object, kept as the inputs'
 //! values change, as nodes come and go and as a group's interface renumbers its uses' inputs.
-//! A reference counts as an edge from every output of its object, and from the world transform
-//! of each object it lies in, to the input, for cycles ([`Graph::statuses`]) and for what an
-//! input reaches ([`Graph::reached_from`]): an object's place reads its group's, which no link
-//! shows.
+//!
+//! What no link shows counts as an edge all the same ([`Graph::unlinked_edges`]), for cycles
+//! ([`Graph::statuses`]) and for what an input reaches ([`Graph::reached_from`]): a reference,
+//! from every output of its object to the input holding it; and an object's place, from the
+//! world transform of the one holding it, its group's, to its Parent input.
 
 use std::collections::BTreeMap;
 
 use super::{Graph, NodeId, SocketRef};
-use crate::transforms::placement;
+use crate::transforms::{holder, placement};
 use crate::value::Value;
 
 impl Graph {
@@ -96,14 +97,19 @@ impl Graph {
         })
     }
 
-    /// The edges references make (ADR 0042), into `downstream`: from every output of each
-    /// object referred to, and from the world transform of each object it lies in without a
-    /// link ([`Self::placing_holders`]), to the inputs that refer to it. A reference to what is
-    /// no object makes none.
-    pub(super) fn reference_edges(
+    /// The edges no link shows (ADR 0042), into `downstream`:
+    ///
+    /// - from every output of each object referred to, to the inputs that refer to it. A
+    ///   reference to what is no object makes none;
+    /// - from the world transform of the object holding each object (its group, the one it is
+    ///   clipped into or masks), its space, to its Parent input, unless `parented` says that a
+    ///   link gives this input. The holder is read from the links alone, valid or not, as
+    ///   evaluation reads it: the statuses are worked out from these edges.
+    pub(super) fn unlinked_edges(
         &self,
-        downstream: &mut BTreeMap<(NodeId, usize), Vec<SocketRef>>,
-    ) {
+        parented: impl Fn(SocketRef) -> bool,
+    ) -> BTreeMap<(NodeId, usize), Vec<SocketRef>> {
+        let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
         for (object, inputs) in &self.referrers {
             let Some(node) = self.nodes.get(object) else {
                 continue;
@@ -114,35 +120,25 @@ impl Graph {
             for output in 0..node.kind.output_count() {
                 (downstream.entry((*object, output)).or_default()).extend(inputs.iter().copied());
             }
-            for holder in self.placing_holders(*object) {
-                if let Some(sockets) = placement(self, holder) {
-                    let world = downstream.entry((holder, sockets.world)).or_default();
-                    world.extend(inputs.iter().copied());
-                }
+        }
+        for &object in self.nodes.keys() {
+            let Some(sockets) = placement(self, object) else {
+                continue;
+            };
+            let parent = SocketRef::new(object, sockets.parent);
+            if !parented(parent)
+                && let Some(holder) = holder(self, object)
+                && let Some(sockets) = placement(self, holder)
+            {
+                (downstream.entry((holder, sockets.world)).or_default()).push(parent);
             }
         }
+        downstream
     }
 
-    /// The objects whose world transform `object`'s reads without a link, nearest first: the
-    /// one holding it (its group, the object it is clipped into or masks) while no link enters
-    /// its Parent input, then the one holding that one, and so on. A link into a Parent input
-    /// shows the rest; a loop of holders stops before the first met again. Read from the links
-    /// alone, valid or not: the statuses are worked out from it.
-    pub(crate) fn placing_holders(&self, object: NodeId) -> Vec<NodeId> {
-        let mut holders = Vec::new();
-        let mut current = object;
-        while let Some(sockets) = placement(self, current)
-            && self
-                .links_into(SocketRef::new(current, sockets.parent))
-                .is_empty()
-            && let Some(holder) = crate::transforms::holder(self, current)
-            && holder != object
-            && !holders.contains(&holder)
-        {
-            holders.push(holder);
-            current = holder;
-        }
-        holders
+    /// Whether `input` is the Parent input of an object.
+    pub(super) fn is_parent_input(&self, input: SocketRef) -> bool {
+        placement(self, input.node).is_some_and(|sockets| sockets.parent == input.index)
     }
 }
 

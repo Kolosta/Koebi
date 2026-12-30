@@ -398,9 +398,9 @@ pub fn space(graph: &Graph, object: NodeId) -> Affine {
 /// An object's world transform: `space × parent_inverse × local`, up the objects it lies
 /// under ([`above`]) to one in no object's space, then that one's space (the transform a node
 /// driving its Parent input gives, or the identity). The identity for a node that is not an
-/// object. Allocates nothing.
+/// object. Allocates nothing, as [`input_value`].
 ///
-/// A chain that loops (a group parented to one of its members) stops before the first object
+/// A chain that loops (two objects each clipped into the other) stops before the first object
 /// met again, as evaluation does: those under the loop are drawn where this places them.
 pub fn world(graph: &Graph, object: NodeId) -> Affine {
     let Some(mut world) = placed(graph, object) else {
@@ -518,6 +518,8 @@ mod tests {
             (object_info::KIND.id, object_info::ROTATION.index()),
             (object_info::KIND.id, object_info::SCALE.index()),
         ];
+        // What Geometry Info measures, it evaluates.
+        let measured = crate::kinds::geometry_info::KIND.id;
         for kind in ALL {
             for output in kind.outputs {
                 let placeable = matches!(
@@ -535,7 +537,10 @@ mod tests {
                 let computed = crate::kinds::computes(kind)
                     && crate::kinds::computed(kind, output.index, initial).is_some();
                 assert!(
-                    !placeable || computed || known.contains(&(kind.id, output.index)),
+                    !placeable
+                        || computed
+                        || kind.id == measured
+                        || known.contains(&(kind.id, output.index)),
                     "{}'s output {} ({:?}) is not read by the static reader",
                     kind.id,
                     output.name,

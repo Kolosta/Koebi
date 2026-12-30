@@ -12,8 +12,9 @@ use std::collections::BTreeSet;
 use koebi_geom::Affine;
 
 use super::copies::upstream_through;
+use super::masks::invalid;
 use super::{
-    Document, Edit, EditError, Graph, LinkId, LinkStatus, MergeEntry, NodeId, OpError, SocketRef,
+    Document, Edit, EditError, LinkId, LinkStatus, MergeEntry, NodeId, OpError, SocketRef,
     group_object, is_kind, keep_world, link_as, merge, page, placement, stack_entry, transaction,
     transforms,
 };
@@ -227,14 +228,6 @@ fn move_layers(doc: &mut Document, objects: &[NodeId], place: StackPlace) -> Res
     }
     // A loop is found by the links it makes invalid: of the links closing one, the one with the
     // highest id, which the links moved keep, so maybe another one than theirs.
-    let invalid = |graph: &Graph| -> BTreeSet<LinkId> {
-        graph
-            .statuses()
-            .iter()
-            .filter(|(_, status)| matches!(status, LinkStatus::Invalid(_)))
-            .map(|(&id, _)| id)
-            .collect()
-    };
     let invalid_before = invalid(graph);
     transaction(doc, "Move in stack", |doc| {
         let mut links = Vec::with_capacity(moved.len());
@@ -265,13 +258,8 @@ fn move_layers(doc: &mut Document, objects: &[NodeId], place: StackPlace) -> Res
             let space = transforms::space(doc.graph(), known.object);
             keep_world(doc, known.object, known.world, space)?;
         }
-        let graph = doc.graph();
         // Nor a loop of transforms: one of them under itself, through the group it went in.
-        let looped = moved.iter().any(|known| {
-            transforms::ancestors(graph, known.object)
-                .any(|above| transforms::above(graph, above) == Some(known.object))
-        });
-        if looped || !invalid(graph).is_subset(&invalid_before) {
+        if !invalid(doc.graph()).is_subset(&invalid_before) {
             return Err(OpError::Cycle);
         }
         let left: BTreeSet<NodeId> = moved.iter().map(|known| known.stack).collect();

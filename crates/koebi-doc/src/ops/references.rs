@@ -104,10 +104,6 @@ fn closes_cycle(
     placement(graph, object).is_none()
         || object == input.node
         || (0..node.kind().output_count()).any(|output| reached.contains(&(object, output)))
-        || (graph.placing_holders(object).into_iter()).any(|holder| {
-            placement(graph, holder)
-                .is_some_and(|sockets| reached.contains(&(holder, sockets.world)))
-        })
 }
 
 /// Whether path node `node`'s points stand for another object's (ADR 0042): its Object input

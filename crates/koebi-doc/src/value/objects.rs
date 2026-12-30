@@ -1,5 +1,6 @@
-//! What names an object (ADR 0042): the reference an object input holds, and the space Object
-//! Info gives an object's data in ([`crate::kinds::object_info`]).
+//! What names an object (ADR 0042): the reference an object input holds, the space the nodes
+//! reading it give its data in ([`crate::kinds::object_info`]), and which of its paints Object to
+//! Geometry takes ([`crate::kinds::object_to_geometry`]).
 
 use super::{EnumKind, Socket, SocketEnum, SocketType, SocketValue, Stored, Value};
 use crate::graph::NodeId;
@@ -45,3 +46,25 @@ impl SocketEnum for ObjectSpace {
 }
 enum_socket!(ObjectSpace, ObjectSpace);
 impl Stored for ObjectSpace {}
+
+/// Which of an object's paints give the region they cover.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ObjectPaints {
+    /// Its strokes: its outline.
+    #[default]
+    Strokes,
+    /// Its fills.
+    Fills,
+    /// Both, united.
+    All,
+}
+
+impl SocketEnum for ObjectPaints {
+    const KIND: EnumKind = EnumKind::ObjectPaints;
+    const ALL: &'static [Self] = &[Self::Strokes, Self::Fills, Self::All];
+    fn index(self) -> u32 {
+        self as u32
+    }
+}
+enum_socket!(ObjectPaints, ObjectPaints);
+impl Stored for ObjectPaints {}

@@ -52,3 +52,4 @@ one and link both.
 | [0040](0040-every-socket-shown-by-default.md) | A node shows every socket unless it hides its unused ones | Accepted |
 | [0041](0041-nodes-drawn-whole-at-any-scale.md) | The Node Graph draws its nodes whole at any scale | Accepted |
 | [0042](0042-object-inputs.md) | An object input refers to an object by its id, an edge that evaluation and cycles see | Accepted |
+| [0043](0043-regions-and-measures.md) | What paints cover is geometry, and what is measured on geometry is read by the editors | Accepted |

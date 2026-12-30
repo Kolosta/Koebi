@@ -928,6 +928,21 @@ msgid "World"
 msgstr "ワールド"
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Strokes"
+msgstr "線"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Fills"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "All"
+msgstr "すべて"
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr "四捨五入"
@@ -2061,6 +2076,21 @@ msgstr "オブジェクト情報"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Paint to Geometry"
+msgstr "ペイントをジオメトリに"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object to Geometry"
+msgstr "オブジェクトをジオメトリに"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry Info"
+msgstr "ジオメトリ情報"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2638,6 +2668,26 @@ msgstr "分離"
 msgctxt "node"
 msgid "Invert"
 msgstr "反転"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Center"
+msgstr "中心"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Area"
+msgstr "面積"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Points"
+msgstr "点数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Subpaths"
+msgstr "サブパス数"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

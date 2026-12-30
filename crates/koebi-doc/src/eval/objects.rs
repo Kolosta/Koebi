@@ -6,8 +6,8 @@
 //!   A use of a node group passes that data into its group, whose graph holds no reference.
 //! - **Read as the object's outputs are:** the node holding the reference reads the object's
 //!   world transform, its layer and its geometry's parts: a path object's, each member's of a
-//!   group, an instance's source's and the instance's place ([`referred_keys`]). What changes
-//!   any of them reaches it, the object hidden or not.
+//!   group, an instance's source's and the instance's place, and what paints each
+//!   ([`referred_keys`]). What changes any of them reaches it, the object hidden or not.
 //! - **Resolved once for each change:** while none of those outputs changed, the object
 //!   resolved is the same as last time, so that what it passes into a node group's use is seen
 //!   unchanged there and evaluates nothing again.
@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use koebi_geom::{Affine, Contours, Transform, Vector};
 
-use super::{Context, Evaluator, Key, LayerValue, Out, valid_links};
+use super::{Context, Evaluator, Key, LayerValue, Out, PaintValue, valid_links};
 use crate::graph::{NodeId, SocketRef};
 use crate::kinds::{group_object, instance_object, merge, object_info, path_object};
 use crate::transforms;
@@ -40,9 +40,37 @@ pub(super) struct Referred {
     local: Arc<Contours>,
     /// Its geometry placed in the world.
     placed: Arc<Contours>,
+    /// The path objects that geometry is made of, with what paints them.
+    painted: Vec<Painted>,
+}
+
+/// A path object an object's geometry is made of, and what paints it.
+#[derive(Debug)]
+pub(super) struct Painted {
+    /// Its geometry, in its own space.
+    pub(super) geometry: Arc<Contours>,
+    /// What paints it, bottom first; a muted paint is none.
+    pub(super) paints: Vec<Arc<PaintValue>>,
+    /// Where the object referred to places it, in its own space and in the world.
+    places: [Affine; 2],
+}
+
+impl Painted {
+    /// Where it lies in `space`.
+    pub(super) const fn placed(&self, space: ObjectSpace) -> Affine {
+        match space {
+            ObjectSpace::Local => self.places[0],
+            ObjectSpace::World => self.places[1],
+        }
+    }
 }
 
 impl Referred {
+    /// The path objects its geometry is made of, bottom first.
+    pub(super) fn painted(&self) -> &[Painted] {
+        &self.painted
+    }
+
     /// Its geometry in `space`.
     pub(super) fn geometry(&self, space: ObjectSpace) -> &Arc<Contours> {
         match space {
@@ -100,9 +128,6 @@ pub(super) fn referred_keys(context: &Context<'_>, object: NodeId, reads: &mut V
     if let Some(sockets) = transforms::placement(graph, object) {
         reads.extend([(object, sockets.world), (object, sockets.layer)]);
     }
-    if transforms::is_kind(graph, object, path_object::KIND.id) {
-        reads.push((object, path_object::LOCAL_GEOMETRY.index()));
-    }
     let mut parts = Vec::new();
     placed_parts(context, object, &mut parts, &mut Vec::new());
     let world = |object: NodeId| {
@@ -110,6 +135,11 @@ pub(super) fn referred_keys(context: &Context<'_>, object: NodeId, reads: &mut V
     };
     for part in parts {
         reads.push((part.path, part.output()));
+        // What it is painted with, and what they paint: its own geometry, which it places.
+        reads.push((part.path, path_object::LOCAL_GEOMETRY.index()));
+        reads.extend((!part.is_shown()).then(|| world(part.path)).flatten());
+        let paints = SocketRef::new(part.path, path_object::PAINTS.index());
+        reads.extend(valid_links(context, paints).map(|(_, from)| (from.node, from.index)));
         for shown in &part.through {
             // A group's members are brought into its space before the instance places them.
             let group = Some(shown.source).filter(|&source| source != part.path);
@@ -238,6 +268,9 @@ impl Evaluator {
                     .map_or_else(|| (*placed).clone(), |inward| placed.transformed(inward)),
             ),
         };
+        let painted = (parts.iter())
+            .filter_map(|part| self.painted(context, part, object, world))
+            .collect();
         Referred {
             object,
             world,
@@ -245,7 +278,42 @@ impl Evaluator {
             layer,
             local,
             placed,
+            painted,
         }
+    }
+
+    /// The path object of `part` of `object`'s geometry, whose world transform is `world`, with
+    /// what paints it: nothing seen through an instance of a group that shows nothing.
+    fn painted(
+        &mut self,
+        context: &Context<'_>,
+        part: &Placed,
+        object: NodeId,
+        world: Affine,
+    ) -> Option<Painted> {
+        let own = if part.is_shown() {
+            Affine::IDENTITY
+        } else {
+            self.world_of(context, part.path)
+        };
+        let placed = self.through(context, part)? * own;
+        let local = if part.path == object || part.is_source_of(object) {
+            Affine::IDENTITY
+        } else {
+            // In the world when its space has no inverse, as its geometry is given.
+            world.inverse().map_or(placed, |inward| inward * placed)
+        };
+        let paints = self.inputs(context, part.path, path_object::PAINTS.index());
+        Some(Painted {
+            geometry: self.geometry(context, part.path, path_object::LOCAL_GEOMETRY.index()),
+            paints: (paints.into_iter())
+                .filter_map(|(_, out)| match out {
+                    Out::Paint(paint) => Some(paint),
+                    _ => None,
+                })
+                .collect(),
+            places: [local, placed],
+        })
     }
 
     /// The geometry output `output` of path object `path` gives; none for anything else.
@@ -264,17 +332,23 @@ impl Evaluator {
             into.append((*geometry).clone());
             return;
         }
+        if let Some(placed) = self.through(context, part) {
+            into.append(geometry.transformed(placed));
+        }
+    }
+
+    /// Where the instances `part` is seen through place what it gives ([`Placed::output`]): the
+    /// identity through none. `None` through an instance of a group whose world transform has no
+    /// inverse, which shows nothing.
+    fn through(&mut self, context: &Context<'_>, part: &Placed) -> Option<Affine> {
         let mut placed = Affine::IDENTITY;
         for shown in &part.through {
             if shown.source != part.path {
-                let Some(inward) = self.world_of(context, shown.source).inverse() else {
-                    return;
-                };
-                placed = inward * placed;
+                placed = self.world_of(context, shown.source).inverse()? * placed;
             }
             placed = self.world_of(context, shown.instance) * placed;
         }
-        into.append(geometry.transformed(placed));
+        Some(placed)
     }
 
     /// The world transform object `object` gives; the identity for anything else.

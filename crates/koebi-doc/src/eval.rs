@@ -50,6 +50,7 @@ use koebi_geom::{
     Affine, Cap, Contours, FillRule, Join, Path, Point, Rect, StrokeStyle, Transform, Vector,
 };
 
+use crate::collection::Collections;
 use crate::document::Document;
 use crate::graph::{Graph, KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
 use crate::instanced::InstancedRecipe;
@@ -67,6 +68,8 @@ mod geometry;
 mod inspect;
 mod objects;
 mod paints;
+pub(crate) mod reader;
+mod regions;
 pub(crate) mod scopes;
 mod sync;
 mod vignettes;
@@ -600,10 +603,10 @@ pub struct Evaluator {
     statuses: Option<Arc<std::collections::BTreeMap<LinkId, LinkStatus>>>,
     /// The collections the caches were last brought up to: what they hid is cached hidden.
     /// Apart from [`Self::stamp`], which the programs alone set: bounds bring the caches up too.
-    collections: Option<crate::collection::Collections>,
+    collections: Option<Collections>,
     /// What the last programs were evaluated from: the graph's clock and structure, and the
     /// collections.
-    stamp: Option<((u64, u64), crate::collection::Collections)>,
+    stamp: Option<((u64, u64), Collections)>,
     /// The last programs, in the document's order.
     programs: Vec<Arc<Program>>,
     /// Each page's last program and the layer, size and background it was made from.
@@ -660,10 +663,10 @@ impl Default for Evaluator {
     }
 }
 
-/// The context of one evaluation: the document, the graph evaluated and its links' statuses,
-/// and inside a use of a node group, what enters the use (ADR 0036).
+/// The context of one evaluation: the document's collections, the graph evaluated and its
+/// links' statuses, and inside a use of a node group, what enters the use (ADR 0036).
 struct Context<'a> {
-    doc: &'a Document,
+    collections: &'a Collections,
     /// The graph evaluated, and those around it.
     within: Within<'a>,
     statuses: Arc<std::collections::BTreeMap<LinkId, LinkStatus>>,
@@ -785,10 +788,7 @@ impl Evaluator {
 
     fn evaluate(&mut self, context: &Context<'_>) {
         self.programs.clear();
-        let doc = context.doc;
-        let Some(output) = doc
-            .graph()
-            .nodes()
+        let Some(output) = (context.graph().nodes())
             .find(|node| node.kind().id() == document::KIND.id)
             .map(crate::Node::id)
         else {
@@ -1107,6 +1107,9 @@ impl Evaluator {
         if let Some(geometry) = self.geometry_value(context, node, id) {
             return geometry;
         }
+        if let Some(region) = self.region_value(context, node, id, output) {
+            return region;
+        }
         if id == array::KIND.id {
             return self.array_value(context, node);
         }
@@ -1232,7 +1235,7 @@ impl Evaluator {
             let visible = self
                 .value::<bool>(context, node, sockets.visible)
                 .unwrap_or(true);
-            if !visible || context.doc.collections().hides(node) {
+            if !visible || context.collections.hides(node) {
                 return Out::Layer(Arc::new(LayerValue::Empty));
             }
         }
@@ -1777,12 +1780,11 @@ impl Previewer<'_> {
     /// program that draws what the last one drew is the last one, revision included.
     pub fn preview(&mut self, object: NodeId) -> Option<Arc<Program>> {
         let Self { evaluator, context } = self;
-        let doc = context.doc;
-        let sockets = transforms::placement(doc.graph(), object)?;
+        let sockets = transforms::placement(context.graph(), object)?;
         let shown = evaluator
             .value::<bool>(context, object, sockets.visible)
             .unwrap_or(true)
-            && !doc.collections().hides(object);
+            && !context.collections.hides(object);
         // Shown, what it draws on its page; hidden, what it would draw there.
         let output = if shown { sockets.layer } else { SHOWN };
         let Out::Layer(layer) = evaluator.pull(context, object, output).0 else {

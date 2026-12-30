@@ -942,6 +942,21 @@ msgid "World"
 msgstr "Global"
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Strokes"
+msgstr "Contours"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Fills"
+msgstr "Remplissages"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "All"
+msgstr "Tous"
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr "Au plus proche"
@@ -2108,6 +2123,21 @@ msgstr "Infos d'objet"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Paint to Geometry"
+msgstr "Peinture en géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object to Geometry"
+msgstr "Objet en géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry Info"
+msgstr "Infos de géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "A"
 msgstr "A"
 
@@ -2685,6 +2715,26 @@ msgstr "Isoler"
 msgctxt "node"
 msgid "Invert"
 msgstr "Inverser"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Center"
+msgstr "Centre"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Area"
+msgstr "Aire"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Points"
+msgstr "Points"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Subpaths"
+msgstr "Sous-chemins"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"

@@ -14,6 +14,7 @@ use koebi_geom::{Affine, Rect, Transform, Vector};
 mod edits;
 mod groups;
 mod reads;
+mod regions;
 
 /// A page with a 10 by 4 rectangle moved to (30, 20) and turned a quarter: the document, its
 /// page's stack and the rectangle.

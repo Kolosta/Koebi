@@ -266,12 +266,8 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
                 keep_world(doc, object, world, space)?;
             }
         }
-        let graph = doc.graph();
-        let looped = masking.iter().any(|&object| {
-            transforms::ancestors(graph, object)
-                .any(|above| transforms::above(graph, above) == Some(object))
-        });
-        if looped || !invalid(graph).is_subset(&invalid_before) {
+        // Nor a loop of transforms: one of them placed by itself, through the object it masks.
+        if !invalid(doc.graph()).is_subset(&invalid_before) {
             return Err(OpError::Cycle);
         }
         drop_emptied(doc, left)
@@ -443,7 +439,7 @@ pub(super) fn drop_emptied(
 }
 
 /// The links a loop keeps invalid.
-fn invalid(graph: &Graph) -> BTreeSet<LinkId> {
+pub(super) fn invalid(graph: &Graph) -> BTreeSet<LinkId> {
     graph
         .statuses()
         .iter()

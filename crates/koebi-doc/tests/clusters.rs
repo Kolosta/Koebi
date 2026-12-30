@@ -4,8 +4,8 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{
-    blend, boolean, coverage, fill, group_object, instance_object, merge, path_object, transform,
-    transform_geometry,
+    blend, boolean, coverage, fill, geometry_info, group_object, instance_object, merge,
+    paint_to_geometry, path_object, transform, transform_geometry,
 };
 use koebi_doc::ops::{self, Deviation, OpError, Shape, StackPlace};
 use koebi_doc::{Collections, Document, Edit, Graph, LinkId, NodeId, SocketRef, Value};
@@ -218,6 +218,40 @@ fn a_shared_geometry_or_paint_gives_way_to_a_copy_of_its_own() {
     assert_ne!(from_of(&doc, into(&doc, second, geometry)), rectangle);
     assert_ne!(from_of(&doc, into(&doc, second, paints)), fill);
     assert_eq!(ops::customization(&doc, first), []);
+}
+
+#[test]
+fn what_measures_an_objects_paint_or_geometry_shares_neither() {
+    let (mut doc, _, objects) = document(&[(0.0, 10.0)]);
+    let object = objects[0];
+    let shape = from_of(&doc, into(&doc, object, path_object::GEOMETRY.index()));
+    let paint = from_of(&doc, into(&doc, object, path_object::PAINTS.index()));
+    let region = doc.add_node(paint_to_geometry::KIND).expect("a region");
+    let info = doc.add_node(geometry_info::KIND).expect("a Geometry Info");
+    for (from, node, input) in [
+        (shape, region, paint_to_geometry::GEOMETRY.index()),
+        (paint, region, paint_to_geometry::PAINT.index()),
+        (shape, info, geometry_info::GEOMETRY.index()),
+    ] {
+        doc.link(from, SocketRef::new(node, input)).expect("linked");
+    }
+    all_canonical(&doc);
+    // Removed from the object, the paint stays for the region.
+    ops::remove_paint(&mut doc, object, paint.node).expect("removed");
+    assert!(doc.graph().node(paint.node).is_some());
+    let covered = SocketRef::new(region, paint_to_geometry::PAINT.index());
+    assert_eq!(doc.graph().links_into(covered).len(), 1);
+    // A second object it paints shares it.
+    let page = ops::add_page(&mut doc).expect("a page");
+    let other = Shape::Rectangle(Vector::new(4.0, 4.0));
+    let other = ops::add_shape(&mut doc, page.stack, other).expect("a square");
+    let paints = path_object::PAINTS.index();
+    for painted in [object, other] {
+        doc.link(paint, SocketRef::new(painted, paints))
+            .expect("linked");
+    }
+    let shared = Deviation::Shared(into(&doc, object, paints));
+    assert_eq!(ops::customization(&doc, object), [shared]);
 }
 
 #[test]

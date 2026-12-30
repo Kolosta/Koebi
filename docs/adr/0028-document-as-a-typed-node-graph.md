@@ -91,7 +91,7 @@ edits it through named operations.
 | Document | Document output (multi-input of pages) |
 | Page | Page (size, background, content layer) |
 | Objects | Path object, Group object, Instance object |
-| Geometry | Path data (Bézier, NURBS, poly subpaths); Rectangle, Ellipse, Polygon, NURBS circle; Transform geometry; Boolean (union, subtract, intersect, xor); Offset |
+| Geometry | Path data (Bézier, NURBS, poly subpaths); Rectangle, Ellipse, Polygon, NURBS circle; Transform geometry; Boolean (union, subtract, intersect, xor); Offset; what a paint or an object's paints cover (ADR 0043) |
 | Paint | Fill (solid, pattern, instanced), Stroke (width, align, caps, joins, dashes, marks, repeats) |
 | Composition | Merge (ordered layers, each with blend mode, opacity and visibility); Blend (backdrop, source, mode, opacity, isolate); Mask (content, coverage, invert); Coverage of a geometry or of a layer |
 | Instancing | Array (transform, line, circle), Along path, Instance of a layer |
@@ -186,7 +186,8 @@ An object's cluster is canonical when each of its inputs is wired as operations 
 - **Its layer** enters one holder at most, a stack, a coverage among another object's masks
   or a group's content or what an object clips (that object's own deviation), and nothing else.
 - Value inputs may be linked anywhere: a value driven from another node (*Drive from…*), an
-  object's parent, a pattern's motif. What a node passes through to drive others is no sharing.
+  object's parent, a pattern's motif. What a node passes through to drive others is no sharing,
+  nor is a paint or a path that a region or a measure reads (ADR 0043).
 - Every link these inputs take is valid: one kept invalid, closing a loop, is no operation's.
   On a geometry chain it is all the chain reports, since what the loop shares is the loop's.
   A value input's link kept invalid is a drive like another.

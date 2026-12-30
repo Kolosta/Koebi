@@ -11,6 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use koebi_geom::{Affine, Path, Point};
 
+use crate::eval::reader::Reader;
 use crate::kind::{In, Kind, NodeKind, Out};
 use crate::value::{
     BlendMode, Conversion, Quantity, Socket, SocketType, SocketValue, Stored, Value,
@@ -554,6 +555,8 @@ pub struct Graph {
     structure: u64,
     /// The links' statuses for this structure, once asked for.
     statuses: Statuses,
+    /// What evaluates the values the graph does not decide alone, for its static reader.
+    reader: Reader,
 }
 
 /// The links' statuses ([`Graph::statuses`]), worked out when first asked for after a change of
@@ -588,6 +591,12 @@ impl Graph {
     fn fresh(&mut self) -> u64 {
         self.next += 1;
         self.next
+    }
+
+    /// What evaluates the values its static reader finds measured on a geometry
+    /// ([`crate::transforms::input_value`]).
+    pub(crate) const fn reader(&self) -> &Reader {
+        &self.reader
     }
 
     /// The revision of the graph's structure: it changes when a node or a link is added or
@@ -927,15 +936,39 @@ impl Graph {
             .get_or_init(|| Arc::new(self.work_out_statuses()))
     }
 
-    /// The links' statuses, worked out from the links ([`Self::statuses`]). A cycle runs
-    /// through what outputs read ([`KindRef::reads`]): an object's world transform reads its
-    /// placement alone, so it may drive a node of its own geometry.
+    /// The links' statuses, worked out from the links ([`Self::statuses`]) and from the edges no
+    /// link shows ([`Self::unlinked_edges`]). A cycle runs through what outputs read
+    /// ([`KindRef::reads`]): an object's world transform reads its placement alone, so it may
+    /// drive a node of its own geometry.
     fn work_out_statuses(&self) -> BTreeMap<LinkId, LinkStatus> {
+        // The Parent inputs whose link proved invalid: their object lies in its holder's space
+        // after all, so the statuses are worked out again with that edge. Mostly none.
+        let mut unparented = BTreeSet::new();
+        loop {
+            let statuses = self.statuses_beside(self.unlinked_edges(|input| {
+                !self.links_into(input).is_empty() && !unparented.contains(&input)
+            }));
+            let known = unparented.len();
+            unparented.extend(
+                (statuses.iter())
+                    .filter(|(_, status)| matches!(status, LinkStatus::Invalid(_)))
+                    .filter_map(|(id, _)| self.link_of(*id))
+                    .map(|link| link.to)
+                    .filter(|&to| self.is_parent_input(to)),
+            );
+            if unparented.len() == known {
+                return statuses;
+            }
+        }
+    }
+
+    /// The links' statuses, the edges of `downstream` coming before every link: of a cycle
+    /// through one, a link is the invalid one. `downstream` holds the inputs each output enters.
+    fn statuses_beside(
+        &self,
+        mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>>,
+    ) -> BTreeMap<LinkId, LinkStatus> {
         let mut statuses = BTreeMap::new();
-        // The inputs each output enters through the valid links so far.
-        let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
-        // References come before every link: of a cycle through one, a link is the invalid one.
-        self.reference_edges(&mut downstream);
         for link in self.links.values() {
             let status = self.typed_status(link).unwrap_or_else(|| {
                 let from = (link.from.node, link.from.index);
@@ -989,10 +1022,11 @@ impl Graph {
     /// any other output would not.
     pub fn reached_from(&self, input: SocketRef) -> BTreeSet<(NodeId, usize)> {
         let statuses = self.statuses();
-        let mut downstream: BTreeMap<(NodeId, usize), Vec<SocketRef>> = BTreeMap::new();
-        self.reference_edges(&mut downstream);
+        let is_valid = |id: &LinkId| matches!(statuses.get(id), Some(LinkStatus::Valid(_)));
+        let mut downstream =
+            self.unlinked_edges(|input| self.links_into(input).iter().any(is_valid));
         for link in self.links.values() {
-            if matches!(statuses.get(&link.id), Some(LinkStatus::Valid(_))) {
+            if is_valid(&link.id) {
                 (downstream
                     .entry((link.from.node, link.from.index))
                     .or_default())

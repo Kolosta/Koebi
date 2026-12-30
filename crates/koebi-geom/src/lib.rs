@@ -58,6 +58,7 @@
 )]
 
 mod affine;
+mod area;
 mod boolean;
 mod cells;
 mod contour;

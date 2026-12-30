@@ -1758,26 +1758,26 @@ fn group_layers(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpErro
         .filter_map(|member| evaluator.bounds(doc, member.object))
         .reduce(Rect::union);
     let origin = bounds.map_or_else(|| Member::middle(&members), Rect::center);
+    let invalid_before = masks::invalid(doc.graph());
     transaction(doc, "Group", |doc| {
         let content = add(doc, merge::KIND)?;
         let group = add(doc, group_object::KIND)?;
-        let mut made = Vec::with_capacity(members.len() + 2);
-        made.push(link(
+        link(
             doc,
             SocketRef::new(content, merge::LAYER.index()),
             SocketRef::new(group, group_object::CONTENT.index()),
             None,
             None,
-        )?);
+        )?;
         // Just above the topmost: where it lay, once the members leave.
         let above = doc.graph().position_of(top_entered).map(|top| top + 1);
-        made.push(link(
+        link(
             doc,
             SocketRef::new(group, group_object::LAYER.index()),
             SocketRef::new(stack, merge::LAYERS.index()),
             above,
             Some(MergeEntry::default()),
-        )?);
+        )?;
         let to_space = transforms::space(doc.graph(), group)
             .inverse()
             .ok_or(OpError::Degenerate)?;
@@ -1795,25 +1795,20 @@ fn group_layers(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpErro
             let layer = placement(doc.graph(), member.object)
                 .ok_or(OpError::WrongKind(member.object))?
                 .layer;
-            made.push(link(
+            link(
                 doc,
                 SocketRef::new(member.object, layer),
                 SocketRef::new(content, merge::LAYERS.index()),
                 None,
                 entry,
-            )?);
+            )?;
             if !member.parented {
                 keep_world(doc, member.object, member.world, group_world)?;
             }
         }
-        let graph = doc.graph();
-        let statuses = graph.statuses();
-        let valid = |id: &LinkId| matches!(statuses.get(id), Some(LinkStatus::Valid(_)));
         // Nor a loop of transforms: the group under one of its members, through the parent of
-        // the group it went in. A new loop runs through the group, whose links are new.
-        let looped = transforms::ancestors(graph, group)
-            .any(|above| transforms::above(graph, above) == Some(group));
-        if looped || !made.iter().all(valid) {
+        // the group it went in.
+        if !masks::invalid(doc.graph()).is_subset(&invalid_before) {
             return Err(OpError::Cycle);
         }
         Ok(group)
