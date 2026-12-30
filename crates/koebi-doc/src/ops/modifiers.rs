@@ -43,8 +43,8 @@ use crate::kinds::{
 };
 
 /// The modifier kinds Add Modifier offers, in its menu's order: the geometry modifiers, what
-/// moves geometry first, then the instancing ones. Each takes what it changes at its first input and gives the result at
-/// its first output.
+/// moves geometry first, then the instancing ones. Each takes what it changes at its first
+/// input and gives the result at its first output.
 pub const KINDS: [&NodeKind; 8] = [
     transform_geometry::KIND,
     translate_geometry::KIND,

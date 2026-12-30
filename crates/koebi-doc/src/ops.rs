@@ -105,7 +105,7 @@ pub enum OpError {
     /// not positive, an opacity that is no number.
     Degenerate,
     /// Links drive what the operation would set: an object's location, rotation or scale, its
-    /// opacity, or whether it shows.
+    /// opacity, whether it shows, or what its modifiers take.
     Driven,
     /// What the operation would change shows elsewhere and could not follow: an object's
     /// instances or the patterns of it.
@@ -125,7 +125,7 @@ pub enum OpError {
     /// make the moved nodes find other groups.
     NestedGroups(GroupId),
     /// The document would not draw the same after the operation: a link would change its
-    /// conversion or its validity, or a value would be lost.
+    /// conversion or its validity, a value would be lost, or a modifier could not follow.
     Inexact,
     /// An edit failed.
     Edit(EditError),
@@ -2132,11 +2132,11 @@ pub struct Unkept {
 ///
 /// When `object` is not a path or group object; [`OpError::Driven`] when links drive its
 /// location, rotation or scale, or the moves or distances of a geometry chain baked at its
-/// source; [`OpError::Inexact`] when a Rotate or a Scale of such a chain cannot follow (a turn of
-/// what a stretch made is no turn); [`OpError::Degenerate`] when what it would bake flattens it (a scale of zero);
-/// [`OpError::Shared`] when instances or patterns show what it holds, or other objects read a
-/// geometry chain baked at its source: baking would change them; or
-/// when an edit fails.
+/// source, where they have to change; [`OpError::Inexact`] when a Rotate or a Scale of such a
+/// chain cannot follow (a turn of what a stretch made is no turn); [`OpError::Degenerate`] when
+/// what it would bake flattens it (a scale of zero); [`OpError::Shared`] when instances or
+/// patterns show what it holds, or other objects read a geometry chain baked at its source:
+/// baking would change them; or when an edit fails.
 pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Result<Unkept, OpError> {
     let local = holder(doc, object)?;
     // A mirror stays, on the axis that has it: when one alone does.
@@ -2214,8 +2214,8 @@ impl SetOrigin {
 /// # Errors
 ///
 /// When `object` is not a path or group object; [`OpError::Driven`] when links drive its
-/// location, rotation or scale; [`OpError::Degenerate`] when the point, or a group's center,
-/// cannot be told in its own space (a scale of zero up its chain); [`OpError::Shared`] when what
+/// location, rotation or scale, or, where they have to change, the inputs of its modifiers;
+/// [`OpError::Degenerate`] when the point, or a group's center, cannot be told in its own space (a scale of zero up its chain); [`OpError::Shared`] when what
 /// shows it elsewhere cannot follow its origin (an instance placed by links, its geometry linked
 /// out); or when an edit fails.
 pub fn set_origin(
@@ -2461,9 +2461,9 @@ fn bake_geometry(doc: &mut Document, object: NodeId, baked: Affine) -> Result<us
 
 /// Moves the geometry that geometry node `node` makes by `baked`, through its own inputs, when
 /// it can exactly: a path's points, any transform; a Transform geometry node's own values, or its
-/// transform, any ([`modifiers::take`]); a rectangle's size and an ellipse's radii, by scales along the axes alone (a rectangle with
-/// round corners, by a uniform one); a polygon's radius and turn, by a uniform scale and a
-/// turn. Each without a mirror (its contours would start and run otherwise) nor a move, and
+/// transform, any ([`modifiers::take`]); a rectangle's size and an ellipse's radii, by scales
+/// along the axes alone (a rectangle with round corners, by a uniform one); a polygon's radius
+/// and turn, by a uniform scale and a turn. Each without a mirror (its contours would start and run otherwise) nor a move, and
 /// through inputs no link drives; never into a muted node, which does not read them. Returns
 /// whether it did.
 fn bake_into(doc: &mut Document, node: NodeId, baked: Affine) -> Result<bool, OpError> {

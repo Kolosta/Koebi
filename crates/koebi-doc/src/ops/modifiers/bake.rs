@@ -15,7 +15,7 @@ use super::{
     is_shared_modifier,
 };
 use crate::graph::Graph;
-use crate::kinds::{along_path, array, offset, path_object};
+use crate::kinds::{along_path, array, offset, path_object, transform_geometry};
 use crate::ops::{Document, NodeId, OpError, SocketRef, bake_into, is_kind, set_input};
 use crate::value::{ArrayLine, ArrayMode, SocketValue, Value};
 
@@ -44,8 +44,8 @@ fn uniform_scale(affine: Affine) -> Option<f64> {
 /// reads the object's space ([`reads_world`]): that space moves by `baked` too, so what the
 /// chain reads in it stays where it is. Each modifier that moves geometry moves on what it moved
 /// ([`follow`]), and each Offset's distance grows as lengths do. The source takes `baked` when it
-/// is the chain's alone and can take it exactly, else a Transform geometry node of its own does,
-/// just after it. Returns how many Offsets could not keep their look: under a stretch or a skew,
+/// is the chain's alone and can take it exactly, else the Transform geometry just after it does,
+/// put there when there is none that can. Returns how many Offsets could not keep their look: under a stretch or a skew,
 /// which no distance grows alike, their distance takes the mean scale.
 ///
 /// # Errors
@@ -64,13 +64,32 @@ pub(in crate::ops) fn bake_at_source(
         return Err(OpError::Shared);
     }
     let inverse = baked.inverse().ok_or(OpError::Degenerate)?;
+    // The source takes it, else a Transform geometry first in the chain does, else one of its
+    // own put there. An error after it undoes it: the caller runs in a transaction.
+    let into = (order.first()).map(|&first| (first, SocketRef::new(first, INPUT)));
+    let link = into.and_then(|(first, into)| {
+        let graph = doc.graph();
+        let id = graph.links_into(into).first().copied()?;
+        Some((first, id, graph.link_of(id)?.from))
+    });
+    let mut following = &order[..];
+    if let Some((first, id, source)) = link {
+        let is_its_own = doc.graph().links_from(source).count() == 1;
+        let is_transform = is_kind(doc.graph(), first, transform_geometry::KIND.id);
+        let is_in_source = is_its_own && bake_into(doc, source.node, baked)?;
+        if !is_in_source && is_transform && bake_into(doc, first, baked)? {
+            following = &order[1..];
+        } else if !is_in_source {
+            insert(doc, id, baked)?;
+        }
+    }
     let scale = uniform_scale(baked);
     let mean = baked.determinant().abs().sqrt();
     let mut unkept = 0;
     let mut changed = Vec::new();
     let graph = doc.graph();
     let distance = offset::DISTANCE.index();
-    for &node in &order {
+    for &node in following {
         if let Some(followed) = follow(graph, node, baked, inverse)? {
             changed.extend((followed.into_iter()).map(|(input, value)| (node, input, value)));
         } else if is_kind(graph, node, offset::KIND.id) {
@@ -90,21 +109,6 @@ pub(in crate::ops) fn bake_at_source(
     }
     for (node, input, value) in changed {
         set_input(doc, node, input, value)?;
-    }
-    let Some(&first) = order.first() else {
-        return Ok(unkept);
-    };
-    let Some(&id) = doc.graph().links_into(SocketRef::new(first, INPUT)).first() else {
-        return Ok(unkept);
-    };
-    let source = doc
-        .graph()
-        .link_of(id)
-        .map(|link| link.from)
-        .ok_or(OpError::Customized("the chain has no source"))?;
-    let is_its_own = doc.graph().links_from(source).count() == 1;
-    if !(is_its_own && bake_into(doc, source.node, baked)?) {
-        insert(doc, id, baked)?;
     }
     Ok(unkept)
 }

@@ -166,13 +166,38 @@ fn is_alike(a: Affine, b: Affine) -> bool {
     (a.iter().zip(b)).all(|(x, y)| (x - y).abs() <= 1e-9 * size)
 }
 
-/// The inputs `node` takes so that it moves on what it moved once the space it works in moves
-/// by `baked`, which `inverse` undoes: its pivot at the same point of the drawing, and
+/// What a node's inputs become, but those a link drives: they keep what it brings.
+struct Followed<'a> {
+    graph: &'a Graph,
+    node: NodeId,
+    inputs: Vec<(usize, Value)>,
+}
+
+impl Followed<'_> {
+    /// Checks that `inputs`, which have to change, can.
+    fn free(&self, inputs: &[usize]) -> Result<(), OpError> {
+        let into = |input: usize| self.graph.links_into(SocketRef::new(self.node, input));
+        if inputs.iter().any(|&input| !into(input).is_empty()) {
+            return Err(OpError::Driven);
+        }
+        Ok(())
+    }
+
+    /// Makes `input` hold `value`.
+    fn set(&mut self, input: usize, value: impl SocketValue) -> Result<(), OpError> {
+        self.free(&[input])?;
+        self.inputs.push((input, value.into_value()));
+        Ok(())
+    }
+}
+
+/// The inputs of `node` that change so that it moves on what it moved once the space it works in
+/// moves by `baked`, which `inverse` undoes: its pivot, at the same point of the drawing, and
 ///
-/// - **a Transform geometry's** own values holding what they did, its transform doing what it
-///   did after them; what they cannot hold (a turn under a stretch, which skews) goes with it to
-///   the transform alone, its own values at rest;
-/// - **a Translate's** translation mapped as vectors are;
+/// - **a Transform geometry's** own values, unless the space only moves, holding what they did,
+///   its transform doing what it did after them; what they cannot hold (a turn under a stretch,
+///   which skews) goes with it to the transform alone, its own values at rest;
+/// - **a Translate's** translation, mapped as vectors are;
 /// - **a Rotate's** angle, the other way under a mirror;
 /// - **a Scale's** factors, exchanged under a quarter turn.
 ///
@@ -180,8 +205,9 @@ fn is_alike(a: Affine, b: Affine) -> bool {
 ///
 /// # Errors
 ///
-/// [`OpError::Driven`] when a link drives one of them, [`OpError::Inexact`] when a turn or a
-/// scale would be none in the space moved: under a stretch, or a turn of unequal factors.
+/// [`OpError::Driven`] when a link drives one that has to change, [`OpError::Inexact`] when a
+/// turn or a scale would be none in the space moved: under a stretch, or a turn of unequal
+/// factors.
 pub(in crate::ops) fn follow(
     graph: &Graph,
     node: NodeId,
@@ -191,68 +217,83 @@ pub(in crate::ops) fn follow(
     let Some(moves) = Moves::of(graph, node) else {
         return Ok(None);
     };
-    if !is_free(graph, node) {
-        return Err(OpError::Driven);
-    }
+    let mut to = Followed {
+        graph,
+        node,
+        inputs: Vec::new(),
+    };
     let followed = |affine: Affine| baked * affine * inverse;
     let at = |pivot: Vector| baked.apply(pivot.to_point()).to_vector();
-    Ok(Some(match moves {
+    let [a, b, _, d, _, _] = baked.coefficients;
+    match moves {
         Moves::Transform {
             own,
             pivot,
             transform,
         } => {
+            use transform_geometry::{PIVOT, ROTATION, SCALE, TRANSFORM, TRANSLATION};
             let moved = at(pivot);
-            // What rests stays at rest exactly, whatever rounding would make of it.
-            let rests = own == Transform::IDENTITY;
-            let held = if rests {
-                Some(own)
-            } else {
-                transform_geometry::own_values(followed(own.about(pivot)), moved, own)
+            // What rests, or only changes place, stays as it is, whatever rounding would make
+            // of it.
+            let mut held = Some(own);
+            if !is_alike(baked, Affine::IDENTITY) {
+                to.free(&[TRANSLATION.index(), ROTATION.index(), SCALE.index()])?;
+                if own != Transform::IDENTITY {
+                    held = transform_geometry::own_values(followed(own.about(pivot)), moved, own);
+                }
+            }
+            to.free(&[TRANSFORM.index()])?;
+            let after = match held {
+                Some(_) => transform,
+                None => transform_geometry::affine(own, pivot, transform),
             };
-            let after = if transform == Affine::IDENTITY {
-                transform
-            } else {
-                followed(transform)
-            };
-            let (own, transform) = held.map_or_else(
-                || {
-                    let whole = transform_geometry::affine(own, pivot, transform);
-                    (Transform::IDENTITY, followed(whole))
-                },
-                |own| (own, after),
-            );
-            let mut inputs = written(own, transform).to_vec();
-            inputs.push((transform_geometry::PIVOT.index(), moved.into_value()));
-            inputs
+            let held = held.unwrap_or(Transform::IDENTITY);
+            if held != own {
+                to.set(TRANSLATION.index(), held.location)?;
+                to.set(ROTATION.index(), held.rotation)?;
+                to.set(SCALE.index(), held.scale)?;
+            }
+            if after != Affine::IDENTITY {
+                to.set(TRANSFORM.index(), followed(after))?;
+            }
+            to.set(PIVOT.index(), moved)?;
         }
         Moves::Translate(translation) => {
-            let moved = baked.apply_vector(translation).into_value();
-            vec![(translate_geometry::TRANSLATION.index(), moved)]
+            if !is_alike(baked, Affine::IDENTITY) {
+                let input = translate_geometry::TRANSLATION.index();
+                to.set(input, baked.apply_vector(translation))?;
+            }
         }
         Moves::Rotate { angle, pivot } => {
-            let wanted = followed(Affine::rotate(angle));
-            let angle = [angle, -angle]
-                .into_iter()
-                .find(|&angle| is_alike(Affine::rotate(angle), wanted))
-                .ok_or(OpError::Inexact)?;
-            vec![
-                (rotate_geometry::ANGLE.index(), angle.into_value()),
-                (rotate_geometry::PIVOT.index(), at(pivot).into_value()),
-            ]
+            // Any turn stays as it is under a turn and a scale of both axes alike.
+            if !is_alike(baked, Affine::new([a, b, -b, a, 0.0, 0.0])) {
+                let input = rotate_geometry::ANGLE.index();
+                to.free(&[input])?;
+                let wanted = followed(Affine::rotate(angle));
+                let angle = [angle, -angle]
+                    .into_iter()
+                    .find(|&angle| is_alike(Affine::rotate(angle), wanted))
+                    .ok_or(OpError::Inexact)?;
+                to.set(input, angle)?;
+            }
+            to.set(rotate_geometry::PIVOT.index(), at(pivot))?;
         }
         Moves::Scale { scale, pivot } => {
-            let wanted = followed(Affine::scale(scale.x, scale.y));
-            let scale = [scale, Vector::new(scale.y, scale.x)]
-                .into_iter()
-                .find(|scale| is_alike(Affine::scale(scale.x, scale.y), wanted))
-                .ok_or(OpError::Inexact)?;
-            vec![
-                (scale_geometry::SCALE.index(), scale.into_value()),
-                (scale_geometry::PIVOT.index(), at(pivot).into_value()),
-            ]
+            // Any scale stays as it is under one along the axes.
+            if !is_alike(baked, Affine::scale(a, d)) {
+                let input = scale_geometry::SCALE.index();
+                to.free(&[input])?;
+                let wanted = followed(Affine::scale(scale.x, scale.y));
+                let scale = [scale, Vector::new(scale.y, scale.x)]
+                    .into_iter()
+                    .find(|scale| is_alike(Affine::scale(scale.x, scale.y), wanted))
+                    .ok_or(OpError::Inexact)?;
+                to.set(input, scale)?;
+            }
+            to.set(scale_geometry::PIVOT.index(), at(pivot))?;
         }
-    }))
+    }
+    Ok(Some(to.inputs))
 }
 
 #[cfg(test)]
@@ -300,7 +341,7 @@ mod tests {
     fn what_is_not_a_number_follows_nothing() {
         let angle = rotate_geometry::ANGLE.index();
         let scale = scale_geometry::SCALE.index();
-        let baked = Affine::scale(2.0, 2.0);
+        let baked = Affine::rotate(0.4) * Affine::scale(2.0, 1.0);
         for (kind, input, value) in [
             (rotate_geometry::KIND, angle, Value::Float(f64::NAN)),
             (
@@ -324,8 +365,6 @@ mod tests {
             transform_geometry::PIVOT.index(),
             Value::Vector(Vector::ZERO),
         );
-        let mut rest = written(Transform::IDENTITY, Affine::IDENTITY).to_vec();
-        rest.push(pivot);
-        assert_eq!(inputs, rest);
+        assert_eq!(inputs, [pivot]);
     }
 }

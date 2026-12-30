@@ -3,18 +3,20 @@
 //! that shape its geometry, then those that copy what it draws.
 //!
 //! - **Add Modifier**, above them, adds one of the kind chosen ([`ops::add_modifier`]):
-//!   Transform, Boolean or Offset, applied after the other shaping ones, or Array or Along
-//!   Path, after the other copying ones.
+//!   Transform, Translate, Rotate, Scale, Boolean or Offset, applied after the other shaping
+//!   ones, or Array or Along Path, after the other copying ones.
 //! - **A panel** is titled by its modifier's kind, with its icon. At its header's end, the eye
 //!   mutes the modifier, what it changes passing through it unchanged, or applies it again
 //!   ([`ops::set_muted`]); the cross removes it, what fed it feeding what it fed
 //!   ([`ops::remove_modifier`]); the grip drags it up or down among those of its own sort, the
 //!   others sliding out of its way, and moves it where it lands ([`ops::move_modifier`]): a
-//!   copying modifier never shapes the geometry, nor a shaping modifier the copies. A modifier alone of its
-//!   sort, and a stack holding a modifier that something else reads too
+//!   copying modifier never shapes the geometry, nor a shaping modifier the copies. A modifier
+//!   alone of its sort, and a stack holding a modifier that something else reads too
 //!   ([`ops::is_shared_modifier`]), keep their order: their grips are disabled.
-//! - **Transform** moves, turns and scales the geometry: its location, rotation and scale (a
-//!   skew it holds kept).
+//! - **Transform** scales, turns and moves the geometry by its translation, rotation and scale,
+//!   about its pivot; then, while one is set or linked, by a transform, shown as its location,
+//!   rotation and scale (a skew it holds kept). **Translate**, **Rotate** and **Scale** do one
+//!   of them each.
 //! - **Boolean** combines it with another path object's geometry, where that one lies. Its
 //!   operand is picked from a list searched by name, taken from the selection (the other path
 //!   object selected last) or cleared ([`picker`]). Then its operation and the fill rule both

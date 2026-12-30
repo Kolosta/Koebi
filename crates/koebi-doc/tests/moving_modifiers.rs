@@ -11,8 +11,8 @@ use koebi_doc::kinds::{
     boolean, float, path_object, rectangle, rotate_geometry, scale_geometry, transform_geometry,
     translate_geometry, vector,
 };
-use koebi_doc::ops::{self, Apply, OpError, Shape};
-use koebi_doc::{Document, NodeId, NodeKind, SocketRef, Value};
+use koebi_doc::ops::{self, Apply, OpError, SetOrigin, Shape};
+use koebi_doc::{Document, NodeId, NodeKind, SocketRef, Value, transforms};
 use koebi_geom::{Affine, Contour, Point, Segment, Vector};
 
 /// The three that move geometry one way each.
@@ -232,14 +232,31 @@ fn an_object_whose_turns_or_scales_cannot_follow_its_transform_is_left_as_it_was
     }
 }
 
+/// Links a value into input `input` of `node`: a number for an angle, a vector else, holding
+/// what the input held.
+fn drive(doc: &mut Document, node: NodeId, input: usize) {
+    let held = (doc.graph().node(node))
+        .and_then(|node| node.input(input).cloned())
+        .expect("a value");
+    let (kind, value) = match held {
+        Value::Float(_) => (float::KIND, float::VALUE.index()),
+        _ => (vector::KIND, vector::VALUE.index()),
+    };
+    let from = doc.add_node(kind).expect("a value");
+    set(doc, from, value, held);
+    doc.link(SocketRef::new(from, 0), SocketRef::new(node, input))
+        .expect("linked");
+}
+
 #[test]
 fn an_object_whose_moves_a_link_drives_is_left_as_it_was() {
+    use transform_geometry::{PIVOT, ROTATION, SCALE, TRANSLATION};
+    // Turned and stretched: what each of them does changes, but what a link brings cannot.
     for (kind, input) in [
-        (
-            transform_geometry::KIND,
-            transform_geometry::TRANSLATION.index(),
-        ),
-        (transform_geometry::KIND, transform_geometry::PIVOT.index()),
+        (transform_geometry::KIND, TRANSLATION.index()),
+        (transform_geometry::KIND, ROTATION.index()),
+        (transform_geometry::KIND, SCALE.index()),
+        (transform_geometry::KIND, PIVOT.index()),
         (
             translate_geometry::KIND,
             translate_geometry::TRANSLATION.index(),
@@ -249,13 +266,8 @@ fn an_object_whose_moves_a_link_drives_is_left_as_it_was() {
         (scale_geometry::KIND, scale_geometry::SCALE.index()),
         (scale_geometry::KIND, scale_geometry::PIVOT.index()),
     ] {
-        let (mut doc, host, moved) = cut_with(kind, &[], true, (0.0, (2.0, 2.0)));
-        let is_number =
-            input == rotate_geometry::ANGLE.index() && kind.id == rotate_geometry::KIND.id;
-        let value = if is_number { float::KIND } else { vector::KIND };
-        let value = doc.add_node(value).expect("a value");
-        doc.link(SocketRef::new(value, 0), SocketRef::new(moved, input))
-            .expect("linked");
+        let (mut doc, host, moved) = cut_with(kind, &[], false, (0.4, (2.0, 0.5)));
+        drive(&mut doc, moved, input);
         let before = doc.graph().clone();
         assert_eq!(
             ops::apply_transform(&mut doc, host, Apply::All),
@@ -264,6 +276,139 @@ fn an_object_whose_moves_a_link_drives_is_left_as_it_was() {
             kind.id
         );
         assert_eq!(doc.graph(), &before);
+    }
+}
+
+#[test]
+fn a_link_drives_on_what_the_transform_applied_leaves_as_it_is() {
+    // A turn follows a turn and a scale of both axes alike as it is, a scale one along the axes.
+    for (kind, input, placed) in [
+        (
+            rotate_geometry::KIND,
+            rotate_geometry::ANGLE.index(),
+            (0.4, (2.0, 2.0)),
+        ),
+        (
+            scale_geometry::KIND,
+            scale_geometry::SCALE.index(),
+            (0.0, (2.0, 0.5)),
+        ),
+    ] {
+        let (mut doc, host, moved) = cut_with(kind, &values(kind), false, placed);
+        drive(&mut doc, moved, input);
+        let before = drawn(&doc);
+        ops::apply_transform(&mut doc, host, Apply::All).expect("applied");
+        assert!(same(&drawn(&doc), &before), "{}", kind.id);
+        let into = SocketRef::new(moved, input);
+        assert_eq!(doc.graph().links_into(into).len(), 1);
+    }
+}
+
+#[test]
+fn setting_the_origin_moves_the_pivots_alone_whatever_links_drive() {
+    use transform_geometry::{PIVOT, ROTATION, SCALE, TRANSLATION};
+    // Each with what a link drives, and its pivot, when it has one.
+    let own = own_values((1.5, 0.75));
+    for (kind, values, driven, pivot) in [
+        (
+            transform_geometry::KIND,
+            own.clone(),
+            vec![TRANSLATION.index(), ROTATION.index(), SCALE.index()],
+            Some(PIVOT.index()),
+        ),
+        (
+            translate_geometry::KIND,
+            values(translate_geometry::KIND),
+            vec![translate_geometry::TRANSLATION.index()],
+            None,
+        ),
+        (
+            rotate_geometry::KIND,
+            values(rotate_geometry::KIND),
+            vec![rotate_geometry::ANGLE.index()],
+            Some(rotate_geometry::PIVOT.index()),
+        ),
+        (
+            scale_geometry::KIND,
+            values(scale_geometry::KIND),
+            vec![scale_geometry::SCALE.index()],
+            Some(scale_geometry::PIVOT.index()),
+        ),
+    ] {
+        for is_driven in [false, true] {
+            let (mut doc, host, moved) = cut_with(kind, &values, false, (0.4, (2.0, 0.5)));
+            if is_driven {
+                for &input in &driven {
+                    drive(&mut doc, moved, input);
+                }
+            }
+            let before = drawn(&doc);
+            let world = transforms::world(doc.graph(), host);
+            let origin = Point::new(-30.0, 12.0);
+            let to = world.inverse().expect("a placement that undoes") * origin;
+            let how = SetOrigin::ToPoint(origin);
+            ops::set_origin(&mut doc, &mut Evaluator::new(), host, how).expect("set");
+            let case = format!("{}, driven: {is_driven}", kind.id);
+            assert!(same(&drawn(&doc), &before), "{case}");
+            for (input, value) in &values {
+                let node = doc.graph().node(moved).expect("the modifier");
+                if Some(*input) == pivot {
+                    let expected = [20.0 - to.x, 10.0 - to.y];
+                    assert!(holds(&doc, moved, *input, &expected), "{case}");
+                } else {
+                    assert_eq!(node.input(*input), Some(value), "{case}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_transform_first_in_its_chain_takes_what_its_source_cannot() {
+    // A rectangle takes no move: a Transform is put after it, then takes the moves that follow.
+    let (mut doc, page) = ops::new_document().expect("a document");
+    let shape = Shape::Rectangle(Vector::new(100.0, 60.0));
+    let host = ops::add_shape(&mut doc, page.stack, shape).expect("a shape");
+    let shape = Shape::Rectangle(Vector::new(40.0, 40.0));
+    let cutter = ops::add_shape(&mut doc, page.stack, shape).expect("a shape");
+    ops::set_location(&mut doc, cutter, Vector::new(55.0, 20.0)).expect("placed");
+    let cut = ops::add_modifier(&mut doc, host, boolean::KIND).expect("a Boolean");
+    ops::set_operand(&mut doc, cut, Some(cutter)).expect("an operand");
+    let before = drawn(&doc);
+    for (x, y) in [(10.0, 0.0), (-20.0, 5.0), (3.0, 40.0)] {
+        let how = SetOrigin::ToPoint(Point::new(x, y));
+        ops::set_origin(&mut doc, &mut Evaluator::new(), host, how).expect("set");
+        assert!(same(&drawn(&doc), &before));
+    }
+    let [moved, last] = modifiers(&doc, host)[..] else {
+        panic!("a Transform and the Boolean");
+    };
+    assert_eq!(last, cut);
+    let translation = transform_geometry::TRANSLATION.index();
+    assert!(holds(&doc, moved, translation, &[-3.0, -40.0]));
+    // Muted, it would not read what it took: another takes it.
+    ops::set_muted(&mut doc, moved, true).expect("muted");
+    let before = drawn(&doc);
+    let how = SetOrigin::ToPoint(Point::new(0.0, 0.0));
+    ops::set_origin(&mut doc, &mut Evaluator::new(), host, how).expect("set");
+    assert!(same(&drawn(&doc), &before));
+    assert_eq!(modifiers(&doc, host).len(), 3);
+}
+
+#[test]
+fn a_transform_first_in_its_chain_adds_the_transform_applied_to_its_values_once() {
+    let own = own_values((1.5, 1.5));
+    let (mut doc, host, moved) = cut_with(transform_geometry::KIND, &own, true, (0.4, (2.0, 2.0)));
+    let before = drawn(&doc);
+    ops::apply_transform(&mut doc, host, Apply::All).expect("applied");
+    assert!(same(&drawn(&doc), &before));
+    assert_eq!(modifiers(&doc, host).len(), 2);
+    for (input, expected) in [
+        (transform_geometry::ROTATION.index(), &[0.7][..]),
+        (transform_geometry::SCALE.index(), &[3.0, 3.0]),
+        (transform_geometry::PIVOT.index(), &[20.0, 10.0]),
+    ] {
+        assert!(holds(&doc, moved, input, expected), "{input}");
     }
 }
 
@@ -287,7 +432,7 @@ fn a_transform_beside_a_boolean_follows_in_its_own_values_about_the_same_point()
     let (mut doc, host, moved) = cut_with(
         transform_geometry::KIND,
         &own_values((1.5, 1.5)),
-        true,
+        false,
         placed,
     );
     let before = drawn(&doc);
@@ -318,7 +463,7 @@ fn a_transform_beside_a_boolean_follows_in_its_own_values_about_the_same_point()
     let (mut doc, host, moved) = cut_with(
         transform_geometry::KIND,
         &own_values((1.5, 0.75)),
-        true,
+        false,
         placed,
     );
     let before = drawn(&doc);

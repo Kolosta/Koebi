@@ -119,12 +119,12 @@ fn is_linear(affine: Affine, expected: [f64; 4]) -> bool {
 #[test]
 fn a_transform_s_parts_read_as_they_were_written_mirrored_turned_or_flat() {
     // The fields read the parts back from the matrix, which writes a mirror as a half turn and
-    // loses the turn of a flat scale.
+    // loses the turn of a scale flat along both axes.
     let (mut harness, _, _, added) = modified(&[transform_geometry::KIND], 900.0);
     let moved = added[0];
     set_transform(&mut harness, moved, a_move());
     let key = input(moved, transform_geometry::TRANSFORM.index());
-    let (rotation, scale_x) = (key.with(1), key.with(2).with(0));
+    let (rotation, scale_x, scale_y) = (key.with(1), key.with(2).with(0), key.with(2).with(1));
     harness.type_in(scale_x, "-1");
     harness.type_in(rotation, "90");
     // Mirrored along x, then turned a quarter: x goes to (0, -1), y to (-1, 0).
@@ -133,7 +133,9 @@ fn a_transform_s_parts_read_as_they_were_written_mirrored_turned_or_flat() {
     assert!(is_linear(found, mirrored), "{found:?}");
     // Flat, then whole again: the turn and the mirror stay.
     harness.type_in(scale_x, "0");
+    harness.type_in(scale_y, "0");
     harness.type_in(scale_x, "-1");
+    harness.type_in(scale_y, "1");
     let found = transform_of(&harness, moved);
     assert!(is_linear(found, mirrored), "{found:?}");
 }
