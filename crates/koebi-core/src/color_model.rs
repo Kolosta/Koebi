@@ -46,7 +46,14 @@ pub struct Cmyk {
     pub k: f32,
 }
 
-/// The hue (in turns) of `color` and its largest and smallest components.
+/// `turns` wrapped into `0.0..1.0`. Rounding alone gives a full turn for a value a hair below a
+/// whole number of them: that is 0.
+fn wrapped(turns: f32) -> f32 {
+    let wrapped = turns.rem_euclid(1.0);
+    if wrapped < 1.0 { wrapped } else { 0.0 }
+}
+
+/// The hue (in turns, `0.0..1.0`) of `color` and its largest and smallest components.
 fn hue_of(color: Color) -> (f32, f32, f32) {
     let (r, g, b) = (color.r, color.g, color.b);
     let max = r.max(g).max(b);
@@ -55,18 +62,18 @@ fn hue_of(color: Color) -> (f32, f32, f32) {
     let hue = if delta <= f32::EPSILON {
         0.0
     } else if (max - r).abs() <= f32::EPSILON {
-        ((g - b) / delta).rem_euclid(6.0)
+        (g - b) / delta
     } else if (max - g).abs() <= f32::EPSILON {
         (b - r) / delta + 2.0
     } else {
         (r - g) / delta + 4.0
     };
-    (hue / 6.0, max, min)
+    (wrapped(hue / 6.0), max, min)
 }
 
 /// The pure color of `hue` (in turns), its components scaled from `min` to `max`.
 fn from_hue(hue: f32, max: f32, min: f32, alpha: f32) -> Color {
-    let sector = hue.rem_euclid(1.0) * 6.0;
+    let sector = wrapped(hue) * 6.0;
     let chroma = max - min;
     let rising = |x: f32| min + chroma * x;
     let falling = |x: f32| max - chroma * x;
@@ -184,6 +191,41 @@ mod tests {
         assert_eq!(Cmyk::from_color(Color::BLACK).k, 1.0);
         let cyan = Cmyk::from_color(Color::rgb(0.0, 1.0, 1.0));
         assert_eq!((cyan.c, cyan.m, cyan.y, cyan.k), (1.0, 0.0, 0.0, 0.0));
+    }
+
+    /// #597: `rem_euclid` rounds a hue a hair below 0 to a full turn, whose sector was magenta's.
+    #[test]
+    fn hues_about_a_full_turn_are_red() {
+        let red = Color::rgb(1.0, 0.0, 0.0);
+        for hue in [-1e-9, -f32::MIN_POSITIVE, 0.0, 1.0 - 1e-9, 1.0, -1.0, 7.0] {
+            let hsv = Hsv {
+                h: hue,
+                s: 1.0,
+                v: 1.0,
+            };
+            let hsl = Hsl {
+                h: hue,
+                s: 1.0,
+                l: 0.5,
+            };
+            assert!(close(hsv.to_color(1.0), red), "HSV {hue}");
+            assert!(close(hsl.to_color(1.0), red), "HSL {hue}");
+        }
+        // The largest hue below a turn is red with a trace of blue, not another sector's.
+        let last = Hsv {
+            h: 1.0 - f32::EPSILON / 2.0,
+            s: 1.0,
+            v: 1.0,
+        };
+        assert!(close(last.to_color(1.0), red));
+        // A trace of blue in a red turns its hue a hair below 0: one of `0.0..1.0` still.
+        for blue in [1e-8, 1e-6, 1e-3] {
+            let color = Color::rgb(1.0, 0.0, blue);
+            for hue in [Hsv::from_color(color).h, Hsl::from_color(color).h] {
+                assert!((0.0..1.0).contains(&hue), "{hue} for a blue of {blue}");
+            }
+        }
+        assert_eq!(Hsv::from_color(Color::rgb(1.0, 0.0, 1e-8)).h, 0.0);
     }
 
     #[test]
