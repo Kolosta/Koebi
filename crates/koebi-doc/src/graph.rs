@@ -943,20 +943,20 @@ impl Graph {
     fn work_out_statuses(&self) -> BTreeMap<LinkId, LinkStatus> {
         // The Parent inputs whose link proved invalid: their object lies in its holder's space
         // after all, so the statuses are worked out again with that edge. Mostly none.
-        let mut unparented = BTreeSet::new();
+        let mut orphans = BTreeSet::new();
         loop {
             let statuses = self.statuses_beside(self.unlinked_edges(|input| {
-                !self.links_into(input).is_empty() && !unparented.contains(&input)
+                !self.links_into(input).is_empty() && !orphans.contains(&input)
             }));
-            let known = unparented.len();
-            unparented.extend(
+            let known = orphans.len();
+            orphans.extend(
                 (statuses.iter())
                     .filter(|(_, status)| matches!(status, LinkStatus::Invalid(_)))
                     .filter_map(|(id, _)| self.link_of(*id))
                     .map(|link| link.to)
                     .filter(|&to| self.is_parent_input(to)),
             );
-            if unparented.len() == known {
+            if orphans.len() == known {
                 return statuses;
             }
         }

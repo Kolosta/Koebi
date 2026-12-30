@@ -1,8 +1,8 @@
 //! The nodes giving what paints cover and measuring geometry (#520): Paint to Geometry, Object to
 //! Geometry and Geometry Info, their labels whole in every language, and their image.
 
-use koebi_doc::kinds::{geometry_info, object_to_geometry, paint_to_geometry, path_object};
-use koebi_doc::{Document, NodeId, SocketRef, ops};
+use koebi_doc::kinds::{geometry_info, object_to_geometry, paint_to_geometry, path_object, stroke};
+use koebi_doc::{Document, Edit, NodeId, SocketRef, SocketValue, StrokeUnits, ops};
 use koebi_geom::{Point, Vector};
 
 use super::Harness;
@@ -61,6 +61,60 @@ fn nodes_giving_regions_cut_no_label_in_any_language() {
             }
         });
     }
+}
+
+#[test]
+fn a_link_from_a_paint_covering_no_region_says_why() {
+    let (mut document, [painted, ..]) = regions();
+    let input = SocketRef::new(painted, paint_to_geometry::PAINT.index());
+    let is_object = |node: &&koebi_doc::Node| node.kind().id() == path_object::KIND.id;
+    let object = (document.graph().nodes().find(is_object))
+        .map(koebi_doc::Node::id)
+        .expect("the square");
+    let line = ops::add_stroke(&mut document, object).expect("a stroke");
+    (document.link(SocketRef::new(line, stroke::PAINT.index()), input)).expect("linked");
+    let link = document.graph().links_into(input)[0];
+    let mut harness = Harness::new(document);
+    harness.up_close(painted, koebi_core::Vec2::ZERO);
+    let gives_nothing = |harness: &Harness| {
+        let wires = harness.view.shapes.wires();
+        let wire = wires
+            .iter()
+            .find(|wire| wire.link == link)
+            .expect("laid out");
+        wire.gives_nothing
+    };
+    assert!(!gives_nothing(&harness));
+    // Resting on the link, just before its input.
+    let end = harness.view.shapes.wire(link).expect("laid out")[3];
+    let reach = super::super::linking::reach(&harness.style(), harness.view.camera.zoom);
+    let at = harness.screen(end - koebi_core::Vec2::new(reach + 2.0, 0.0));
+    harness.input.pointer_moved(at);
+    harness.frame();
+    assert_eq!(harness.view.tip, None);
+    // The value deciding it changes, which moves no node.
+    let units = |harness: &mut Harness, units: StrokeUnits| {
+        harness.edit(|document| {
+            let index = stroke::UNITS.index();
+            let value = units.into_value();
+            (document.apply(Edit::SetInput {
+                node: line,
+                index,
+                value,
+            }))
+            .expect("set");
+        });
+        harness.frame();
+        harness.frame();
+    };
+    units(&mut harness, StrokeUnits::Viewport);
+    assert!(gives_nothing(&harness));
+    let tip = harness.view.tip.as_ref().map(|tip| tip.reason.as_str());
+    let why = "This stroke is measured in the view's pixels: what it covers changes with the \
+               zoom, so it gives no geometry.";
+    assert_eq!(tip, Some(why));
+    units(&mut harness, StrokeUnits::Document);
+    assert!(!gives_nothing(&harness));
 }
 
 #[test]

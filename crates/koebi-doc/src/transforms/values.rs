@@ -153,7 +153,7 @@ impl<'a> Scope<'a> {
 }
 
 /// The source of the valid link into `input`, and how its value goes through.
-pub(super) fn valid_source(
+pub(crate) fn valid_source(
     graph: &Graph,
     input: SocketRef,
 ) -> Option<(SocketRef, crate::Conversion)> {

@@ -49,7 +49,11 @@ it encloses: whatever rule reads it, it is the same region.
 **Three paints have no region of their own**, and give no geometry:
 
 - a stroke measured in the view's pixels, which covers another region at each zoom;
-- a pattern and an instanced fill, which draw pictures over a region.
+- a pattern and an instanced fill, which draw objects over a region.
+
+The link giving Paint to Geometry one of them stays valid: its sockets agree, and a stroke covers
+a region again as soon as its units change. The Node Graph draws it in the error color all the
+same, and its tooltip says why it gives nothing (`ops::uncovered`).
 
 ### Cycles
 

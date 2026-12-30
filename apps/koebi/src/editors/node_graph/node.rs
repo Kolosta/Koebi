@@ -59,6 +59,8 @@ pub(super) struct Wire {
     pub(super) curve: [Vec2; 4],
     /// What the curve covers, its width included.
     pub(super) bounds: Rect,
+    /// Whether it gives its input nothing ([`links::gives_nothing`]).
+    pub(super) gives_nothing: bool,
 }
 
 /// What the shapes were last made from, compared every frame: the document shown, its
@@ -137,6 +139,7 @@ impl Shapes {
         let (measured, placed) = (keys::sizes(graph, basis), keys::places(graph));
         let is_measured = self.measured == Some(measured);
         if is_measured && self.placed == Some(placed) {
+            self.mark_wires(graph);
             return;
         }
         koebi_core::profile_scope!("node_graph.layout");
@@ -146,7 +149,15 @@ impl Shapes {
             self.basis = Some(basis);
         }
         self.lay_out(graph, style);
+        self.mark_wires(graph);
         self.placed = Some(placed);
+    }
+
+    /// Which links give their input nothing: a value deciding it moves no node.
+    fn mark_wires(&mut self, graph: &Graph) {
+        for wire in &mut self.wires {
+            wire.gives_nothing = links::gives_nothing(graph, wire.link);
+        }
     }
 
     /// What, besides the graph, the nodes were measured on: what their pictures follow
@@ -279,6 +290,7 @@ impl Shapes {
                         link: id,
                         curve,
                         bounds,
+                        gives_nothing: false,
                     });
                 }
             }

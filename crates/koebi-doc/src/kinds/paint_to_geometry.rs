@@ -1,7 +1,7 @@
 //! A Paint to Geometry node: the region a paint covers of a geometry, as geometry. A fill gives
 //! what its rule fills; a stroke its outline, with its joins, its caps, its dashes and what its
 //! repeats and marks draw. A stroke measured in the view's pixels covers another region at each
-//! zoom: it gives none; nor does a pattern or an instanced fill, which draw pictures over a
+//! zoom: it gives none; nor does a pattern or an instanced fill, which draw objects over a
 //! region. It paints nothing: a paint that paints an object is read here without being shared.
 //! Muted, it gives its geometry.
 

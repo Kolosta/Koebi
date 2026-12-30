@@ -27,7 +27,8 @@ use crate::kinds::{group_object, instance_object, layer_coverage, merge, page, p
 mod values;
 
 pub use values::input_value;
-use values::{space_from, valid_source};
+use values::space_from;
+pub(crate) use values::valid_source;
 
 /// The input indexes of an object's placement: location, rotation, scale, parent.
 #[derive(Clone, Copy, Debug)]

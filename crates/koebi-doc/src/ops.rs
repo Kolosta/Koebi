@@ -19,6 +19,7 @@ mod nodes;
 mod pickable;
 mod places;
 mod references;
+mod regions;
 mod setup;
 mod stacks;
 mod swatches;
@@ -79,6 +80,7 @@ pub use places::{
     paint_at, paints_at, place_of, remove_paints_at, set_input_at,
 };
 pub use references::{may_refer, refer, referable};
+pub use regions::{Uncovered, uncovered};
 pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,

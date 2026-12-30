@@ -164,12 +164,13 @@ pub(crate) struct View {
     cameras: Vec<(Vec<GroupId>, Camera)>,
 }
 
-/// Why an invalid link is invalid, as its tooltip says.
+/// Why a link gives its input nothing, as its tooltip says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Tip {
     link: LinkId,
-    /// The language it is said in: another one says it again.
-    language: &'static str,
+    /// The document's revision it is said of, and the language it is said in: another one says
+    /// it again.
+    said: (u64, &'static str),
     reason: String,
 }
 
@@ -444,7 +445,7 @@ fn draw(
     ui.space(space, |ui| {
         let wiring = view.selecting.wiring();
         let detached = wiring.and_then(linking::Wiring::detached);
-        let hovered = links::draw(ui, (graph, &view.shapes), style, (detached, seen));
+        let hovered = links::draw(ui, &view.shapes, style, (detached, seen));
         let objects = fields::Objects { document, picking };
         let fields = (
             Lengths::of_document(document),
@@ -469,9 +470,9 @@ fn draw(
             linking::draw(ui, wiring, &view.shapes, style);
         }
         cutting::draw(ui, &view.cutting, style);
-        // The pointer resting on an invalid link, not on a node over it nor on a socket, which
-        // a press links: why, in a tooltip, said again only when it rests on another link or the
-        // language changed.
+        // The pointer resting on a link giving nothing, not on a node over it nor on a socket,
+        // which a press links: why, in a tooltip, said again only when it rests on another link,
+        // or the document or the language changed.
         let Some(pointer) = ui.pointer() else {
             return;
         };
@@ -481,17 +482,13 @@ fn draw(
         }) else {
             return;
         };
-        let language = koebi_i18n::language().code();
+        let said = (document.revision(), koebi_i18n::language().code());
         if view
             .tip
             .as_ref()
-            .is_none_or(|tip| tip.link != link || tip.language != language)
+            .is_none_or(|tip| tip.link != link || tip.said != said)
         {
-            view.tip = links::reason(graph, link).map(|reason| Tip {
-                link,
-                language,
-                reason,
-            });
+            view.tip = links::reason(graph, link).map(|reason| Tip { link, said, reason });
         }
         if let Some(tip) = &view.tip {
             let link_id = id.with(LINKS).with(link.0);

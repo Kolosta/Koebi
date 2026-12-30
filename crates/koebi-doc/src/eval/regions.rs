@@ -96,7 +96,7 @@ impl Evaluator {
 
     /// The region `paint` covers of `geometry`, as loops that neither overlap nor cross. `None`
     /// for what covers none of its own: a stroke measured in the view's pixels, whose region is
-    /// another at each zoom, a pattern and an instanced fill, which draw pictures over a region.
+    /// another at each zoom, a pattern and an instanced fill, which draw objects over a region.
     fn region(&mut self, geometry: &Arc<Contours>, paint: &PaintValue) -> Option<Contours> {
         const RULE: FillRule = FillRule::NonZero;
         match paint {

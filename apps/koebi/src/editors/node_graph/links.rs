@@ -1,8 +1,10 @@
 //! The links as the Node Graph draws them, under the nodes: a curve leaving its output to the
 //! right and entering its input from the left. An invalid link (ADR 0028), kept in the
-//! document, is drawn in the error color, and the pointer resting on it says why.
+//! document, is drawn in the error color, and so is one giving Paint to Geometry a paint that
+//! covers no region (ADR 0043); the pointer resting on it says why.
 
 use koebi_core::{Color, Rect, Vec2};
+use koebi_doc::ops::{self, Uncovered};
 use koebi_doc::{Graph, Invalid, LinkId, LinkStatus, SocketType};
 use koebi_i18n::{fill, tr};
 use koebi_render::LinePrimitive;
@@ -20,11 +22,11 @@ const SEGMENT_LENGTH: f32 = 8.0;
 
 /// Draws every link of `graph` laid out in `shapes`, in graph units, but `skip`, the link being
 /// moved, and those outside `seen`, the graph the editor shows: a link holds no component, so
-/// whatever holds the input, it is skipped there. Returns the invalid link the pointer lies on,
-/// if any.
+/// whatever holds the input, it is skipped there. Returns the link giving nothing
+/// ([`gives_nothing`]) the pointer lies on, if any.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
-    (graph, shapes): (&Graph, &Shapes),
+    shapes: &Shapes,
     style: &Style,
     (skip, seen): (Option<LinkId>, Rect),
 ) -> Option<LinkId> {
@@ -42,13 +44,12 @@ pub(super) fn draw(
         }
         #[cfg(test)]
         shapes.count_drawn(false);
-        let is_invalid = matches!(graph.status(wire.link), Some(LinkStatus::Invalid(_)));
-        let color = if is_invalid {
+        let color = if wire.gives_nothing {
             style.link_invalid
         } else {
             style.link
         };
-        if push(ui, &wire.curve, color, style, near) && is_invalid {
+        if push(ui, &wire.curve, color, style, near) && wire.gives_nothing {
             hovered = Some(wire.link);
         }
     }
@@ -134,10 +135,28 @@ fn segments_meet((a, b): (Vec2, Vec2), (c, d): (Vec2, Vec2)) -> bool {
     to_c * to_d <= 0.0 && side(c, d, a) * side(c, d, b) <= 0.0
 }
 
-/// Why `link` of `graph` is invalid, as its tooltip says; `None` for a valid one.
+/// Whether `link` of `graph` gives its input nothing: it is invalid, or Paint to Geometry cannot
+/// tell what its paint covers.
+pub(super) fn gives_nothing(graph: &Graph, link: LinkId) -> bool {
+    matches!(graph.status(link), Some(LinkStatus::Invalid(_)))
+        || ops::uncovered(graph, link).is_some()
+}
+
+/// Why `link` of `graph` gives its input nothing, as its tooltip says; `None` when it does not
+/// ([`gives_nothing`]).
 pub(super) fn reason(graph: &Graph, link: LinkId) -> Option<String> {
     let Some(LinkStatus::Invalid(invalid)) = graph.status(link) else {
-        return None;
+        let why = match ops::uncovered(graph, link)? {
+            Uncovered::ViewStroke => tr(
+                "This stroke is measured in the view's pixels: what it covers changes with the \
+                zoom, so it gives no geometry.",
+            ),
+            Uncovered::Picture => tr(
+                "A pattern or an instanced fill draws objects over a region: it covers none of \
+                its own, so it gives no geometry.",
+            ),
+        };
+        return Some(why.to_owned());
     };
     Some(match invalid {
         Invalid::Types {

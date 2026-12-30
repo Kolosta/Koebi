@@ -13,6 +13,7 @@ use koebi_geom::{Affine, Rect, Transform, Vector};
 
 mod edits;
 mod groups;
+mod measures;
 mod reads;
 mod regions;
 
