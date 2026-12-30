@@ -87,7 +87,7 @@ pub(crate) struct InstanceShared {
     pub(crate) debug_utils: Option<ash::ext::debug_utils::Instance>,
     pub(crate) validation_enabled: bool,
     messenger: vk::DebugUtilsMessengerEXT,
-    debug_state: Box<DebugState>,
+    debug_state: Arc<DebugState>,
     // Keeps the loader's function table alive alongside the instance.
     _entry: ash::Entry,
 }
@@ -198,7 +198,7 @@ impl Instance {
             vk::InstanceCreateFlags::empty()
         };
 
-        let debug_state = Box::<DebugState>::default();
+        let debug_state = Arc::<DebugState>::default();
         let mut creation_messenger = debug::messenger_create_info(&debug_state);
         // Synchronization validation catches missing barriers in our hand-written frame logic.
         let enabled_features = [vk::ValidationFeatureEnableEXT::SYNCHRONIZATION_VALIDATION];
@@ -239,7 +239,8 @@ impl Instance {
         let messenger = match &debug_utils {
             Some(loader) => {
                 let info = debug::messenger_create_info(&debug_state);
-                // SAFETY: valid instance; `debug_state` outlives the messenger (see Drop).
+                // SAFETY: valid instance; the state `debug_state` shares outlives the messenger:
+                // `InstanceShared` keeps the `Arc` and destroys the messenger first (see Drop).
                 unsafe { loader.create_debug_utils_messenger(&info, None) }
                     .unwrap_or_else(|_| vk::DebugUtilsMessengerEXT::null())
             }
