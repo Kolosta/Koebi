@@ -14,9 +14,9 @@
 //!   [`super::copies`] copies them), each where the instance showed it, whatever it follows.
 //!   What the instance clipped itself stays above what its source does. It stays the object it
 //!   was: its id, its name, its place, its links (its stack and its entry there, its parent, its
-//!   children), so its collections and the selection. What the copies take of other nodes (a color two paints share, a motif,
-//!   another object's geometry driving it) they still take of them; what they took of the
-//!   instance, they take of the same output of it.
+//!   children), so its collections and the selection. What the copies take of other nodes (a
+//!   color two paints share, a motif, another object's geometry driving it) they still take of
+//!   them; what they took of the instance, they take of the same output of it.
 //! - **Only as it is shown:** an instance showing its source's local layer, as a linked
 //!   duplicate does. One rewired to show another output would draw otherwise once single.
 //! - **Links keep their order**, as copies' do ([`super::copies`]): the copies' links get ids in
@@ -34,8 +34,8 @@ use super::copies::{
 use super::set_input;
 use super::{
     Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, clip_stack, edit_collection,
-    group_object, instance_object, is_kind, link_as, own_layer, path_object, placement, put_at,
-    transaction,
+    group_object, instance_object, is_kind, link_as, merge, own_layer, path_object, placement,
+    put_at, transaction,
 };
 use crate::collection::CollectionId;
 use crate::edit::PlacedLink;
@@ -264,7 +264,9 @@ pub fn set_source(doc: &mut Document, instance: NodeId, source: NodeId) -> Resul
 /// placement ([`copies`]) keeps the value it took. What the copies take of other nodes they
 /// still take of them; what they took of the instance, they take of the same output of it. The
 /// copies lie where the instance showed the originals, those following other objects too; what
-/// the instance clipped itself stays above the copies of what its source clips.
+/// the instance clipped itself stays above the copies of what its source clips. It is cut by
+/// what the object draws, no longer by what the source clips over it too: the same, unless that
+/// drawing is translucent there.
 ///
 /// # Errors
 ///
@@ -442,8 +444,8 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
 }
 
 /// The clip stacks of `source` and of `instance`, which shows it, when both clip something: made
-/// single, the instance clips what they both do. An error when one of them is no stack, which
-/// more objects cannot enter.
+/// single, the instance clips what they both do. An error when one of them is no stack, or the
+/// instance's shows elsewhere too: more objects cannot enter it.
 fn joined_clips(
     doc: &Document,
     source: NodeId,
@@ -460,10 +462,14 @@ fn joined_clips(
     if !(clips(source) && clips(instance)) {
         return Ok(None);
     }
+    let is_alone = |stack: NodeId| {
+        let layer = SocketRef::new(stack, merge::LAYER.index());
+        graph.links_from(layer).count() == 1
+    };
     match (clip_stack(doc, source), clip_stack(doc, instance)) {
-        (Some(theirs), Some(own)) if theirs != own => Ok(Some((theirs, own))),
+        (Some(theirs), Some(own)) if theirs != own && is_alone(own) => Ok(Some((theirs, own))),
         _ => Err(OpError::Customized(
-            "the instance and its source both clip something, not in stacks",
+            "the instance and its source both clip something, not in stacks of their own",
         )),
     }
 }

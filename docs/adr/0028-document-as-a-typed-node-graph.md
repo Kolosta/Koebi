@@ -236,7 +236,7 @@ walk through them, and the views would have to recognize patterns of several nod
   - Canonically, each is a *Layer coverage* of another object's layer: that object no longer
     draws, and its opacity says where the masked object shows.
   - A mask that draws nothing, hidden by its eye or a collection or empty, masks nothing: hiding
-    a mask turns it off.
+    a mask turns it off. One its own masks cut away still masks: nothing shows through it.
   - Dropping objects on a row's preview makes them its masks.
 - **Clip to first child.** A group's `Clip` input: the bottom layer of its stack clips the
   layers above it, by its coverage. Since it is a setting of the group, objects added to it
@@ -262,7 +262,7 @@ walk through them, and the views would have to recognize patterns of several nod
     leaves first, and what it held goes above it. A clip stack left empty is removed.
   - Ungrouping releases what the group clips and its masks first: they go above its members. It
     is refused while something shows the group elsewhere (an instance, an Along path, a pattern)
-    or a node refers to it: they would be left with nothing. *Make Single* frees an instance.
+    or a node reads it, by a link or a reference: they would be left with nothing. *Make Single* frees an instance.
   - Moving a mask in a stack, or grouping it without the object it masks, releases it first.
 - **Picking** in the Viewport finds what a mask masks, never the mask: masks are selected in
   the Outliner. An object is found only where it shows: what an object clips, inside it, and

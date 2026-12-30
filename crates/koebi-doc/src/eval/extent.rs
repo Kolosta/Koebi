@@ -1,5 +1,5 @@
-//! What a layer takes: the bounds of what it shows ([`layer_bounds`]), and what its copies weigh
-//! ([`weight`]).
+//! What a layer takes: the bounds of what it shows ([`layer_bounds`]), those of what it draws
+//! before its masks ([`uncut_bounds`]), and what its copies weigh ([`weight`]).
 //!
 //! Layers are shared: what an object clips is cut by the layer below it, the same one for each
 //! ([`super::clipped_over`]), and that layer may be such a merge itself. Read once for each, it
@@ -10,64 +10,122 @@ use std::sync::Arc;
 
 use koebi_geom::{Contours, Rect};
 
-use super::{CoverageValue, LayerValue};
+use super::{CoverageValue, LayerValue, sole_fill};
 
 /// The bounds of what `layer` shows, in the world ([`super::Evaluator::bounds`]); `None` when it
 /// shows nothing.
 pub(super) fn layer_bounds(layer: &LayerValue) -> Option<Rect> {
+    Extent::of(layer).bounds
+}
+
+/// The bounds of what `layer` draws, whatever its masks and its clips leave of it: `None` when
+/// it draws nothing at all, which is not to be cut away.
+pub(super) fn uncut_bounds(layer: &LayerValue) -> Option<Rect> {
     match layer {
-        LayerValue::Empty => None,
-        LayerValue::Draw(draw) => shown(draw.outline.bounds()),
-        LayerValue::ViewStroke(stroke) => shown(stroke.geometry.bounds()),
-        LayerValue::Pattern(pattern) => shown(pattern.bounds),
-        LayerValue::Instanced(instanced) => shown(instanced.bounds.transformed(instanced.frame)),
-        LayerValue::Merge(layers) => {
-            let mut below: Option<(&Arc<LayerValue>, Option<Rect>)> = None;
-            (layers.iter())
-                .filter_map(|(layer, _)| {
-                    if let Some((base, bounds)) = below
-                        && let Some(content) = over(base, layer)
-                    {
-                        return within(layer_bounds(content), bounds);
-                    }
-                    let bounds = layer_bounds(layer);
-                    below = Some((layer, bounds));
-                    bounds
-                })
-                .reduce(Rect::union)
-        }
+        LayerValue::Merge(layers) => (layers.iter())
+            .filter_map(|(layer, _)| uncut_bounds(layer))
+            .reduce(Rect::union),
         LayerValue::Blend {
             backdrop, source, ..
         } => [backdrop, source]
             .into_iter()
-            .filter_map(|layer| layer_bounds(layer))
+            .filter_map(|layer| uncut_bounds(layer))
             .reduce(Rect::union),
-        LayerValue::Mask {
-            content,
-            coverage,
-            invert,
-        } => {
-            let content = layer_bounds(content)?;
-            // Shown only inside its coverage: where both are.
-            match coverage.as_ref() {
-                _ if *invert => Some(content),
-                CoverageValue::Outline { outline, .. } => {
-                    within(Some(content), Some(outline.bounds()))
-                }
-                CoverageValue::Layer(layer) => within(Some(content), layer_bounds(layer)),
-            }
-        }
+        LayerValue::Mask { content, .. } => uncut_bounds(content),
+        LayerValue::Empty
+        | LayerValue::Draw(_)
+        | LayerValue::ViewStroke(_)
+        | LayerValue::Pattern(_)
+        | LayerValue::Instanced(_) => layer_bounds(layer),
     }
 }
 
-/// `bounds`, unless they hold nothing.
-fn shown(bounds: Rect) -> Option<Rect> {
-    (!bounds.is_empty()).then_some(bounds)
+/// Where a layer shows.
+#[derive(Clone, Copy, Debug, Default)]
+struct Extent {
+    /// Its bounds, by the geometry of its strokes in pixels; `None` when it shows nothing.
+    bounds: Option<Rect>,
+    /// Whether a stroke whose width counts pixels is part of it, which shows past them.
+    has_pixels: bool,
 }
 
-/// The bounds of what lies in both.
-fn within(content: Option<Rect>, coverage: Option<Rect>) -> Option<Rect> {
-    shown(content?.intersection(coverage?))
+impl Extent {
+    fn of(layer: &LayerValue) -> Self {
+        match layer {
+            LayerValue::Empty => Self::default(),
+            LayerValue::Draw(draw) => Self::at(draw.outline.bounds()),
+            LayerValue::ViewStroke(stroke) => Self {
+                has_pixels: true,
+                ..Self::at(stroke.geometry.bounds())
+            },
+            LayerValue::Pattern(pattern) => Self::at(pattern.bounds),
+            LayerValue::Instanced(instanced) => {
+                Self::at(instanced.bounds.transformed(instanced.frame))
+            }
+            LayerValue::Merge(layers) => {
+                let mut below: Option<(&Arc<LayerValue>, Self)> = None;
+                (layers.iter())
+                    .map(|(layer, _)| {
+                        if let Some((base, extent)) = below
+                            && let Some(content) = over(base, layer)
+                        {
+                            return Self::of(content).within(extent);
+                        }
+                        let extent = Self::of(layer);
+                        below = Some((layer, extent));
+                        extent
+                    })
+                    .fold(Self::default(), Self::and)
+            }
+            LayerValue::Blend {
+                backdrop, source, ..
+            } => Self::of(backdrop).and(Self::of(source)),
+            LayerValue::Mask {
+                content,
+                invert: true,
+                ..
+            } => Self::of(content),
+            LayerValue::Mask {
+                content, coverage, ..
+            } => Self::of(content).within(match coverage.as_ref() {
+                CoverageValue::Outline { outline, .. } => Self::at(outline.bounds()),
+                CoverageValue::Layer(layer) => Self::of(layer),
+            }),
+        }
+    }
+
+    /// What lies in `bounds`.
+    fn at(bounds: Rect) -> Self {
+        Self {
+            bounds: (!bounds.is_empty()).then_some(bounds),
+            has_pixels: false,
+        }
+    }
+
+    /// Both together.
+    fn and(self, other: Self) -> Self {
+        Self {
+            bounds: match (self.bounds, other.bounds) {
+                (Some(a), Some(b)) => Some(a.union(b)),
+                (a, b) => a.or(b),
+            },
+            has_pixels: self.has_pixels || other.has_pixels,
+        }
+    }
+
+    /// What shows of it inside `coverage`: where both are. Where only the width of a stroke in
+    /// pixels could make them meet, it keeps its bounds.
+    fn within(self, coverage: Self) -> Self {
+        let (Some(bounds), Some(cut)) = (self.bounds, coverage.bounds) else {
+            return Self::default();
+        };
+        let met = Self::at(bounds.intersection(cut)).bounds;
+        let may_meet = self.has_pixels || coverage.has_pixels;
+        Self {
+            bounds: met.or_else(|| may_meet.then_some(bounds)),
+            has_pixels: self.has_pixels,
+        }
+    }
 }
 
 /// What `layer` weighs: the segments of the outlines it draws, and one for each of its parts,
@@ -111,26 +169,31 @@ pub(crate) fn weight(layer: &LayerValue) -> usize {
 }
 
 /// What `layer` shows only where the very layer `base` covers, as what an object clips does over
-/// what it draws; `None` for any other layer.
+/// what it draws ([`super::coverage_of`]); `None` for any other layer.
 fn over<'a>(base: &Arc<LayerValue>, layer: &'a LayerValue) -> Option<&'a LayerValue> {
-    match layer {
-        LayerValue::Mask {
-            content,
-            coverage,
-            invert: false,
-        } if matches!(coverage.as_ref(), CoverageValue::Layer(cut) if Arc::ptr_eq(cut, base)) => {
-            Some(content)
+    let LayerValue::Mask {
+        content,
+        coverage,
+        invert: false,
+    } = layer
+    else {
+        return None;
+    };
+    let is_base = match coverage.as_ref() {
+        CoverageValue::Layer(cut) => Arc::ptr_eq(cut, base),
+        CoverageValue::Outline { outline, .. } => {
+            sole_fill(base).is_some_and(|draw| Arc::ptr_eq(&draw.outline, outline))
         }
-        _ => None,
-    }
+    };
+    is_base.then_some(content)
 }
 
 #[cfg(test)]
 mod tests {
     use koebi_core::LinearRgba;
-    use koebi_geom::{FillRule, Path, Point, Vector};
+    use koebi_geom::{FillRule, Path, Point, StrokeStyle, Vector};
 
-    use super::super::Draw;
+    use super::super::{Draw, ViewStroke};
     use super::*;
     use crate::graph::MergeEntry;
 
@@ -176,6 +239,50 @@ mod tests {
         assert_eq!(across(&masked(&content, &square(20.0), false)), None);
     }
 
+    /// Review of #517: cut by the geometry of a stroke whose width counts pixels, what shows
+    /// under its width had no bounds.
+    #[test]
+    fn a_stroke_in_pixels_cuts_no_bounds_away() {
+        let line = |y: f64| {
+            let path = Path::rectangle(Rect::new(Point::new(-9.0, y), Point::new(3.0, y)));
+            Arc::new(LayerValue::ViewStroke(ViewStroke {
+                object: None,
+                geometry: Arc::new(path.contours()),
+                style: Arc::new(StrokeStyle::default()),
+                color: LinearRgba::new(0.0, 0.0, 0.0, 1.0),
+                opacity: 1.0,
+            }))
+        };
+        let content = square(0.0);
+        // Where both meet by their geometry; else the content's.
+        assert_eq!(
+            across(&masked(&content, &line(0.0), false)),
+            Some((-5.0, 3.0))
+        );
+        assert_eq!(
+            across(&masked(&content, &line(-6.0), false)),
+            Some((-5.0, 5.0))
+        );
+        assert_eq!(
+            across(&masked(&line(-6.0), &content, false)),
+            Some((-9.0, 3.0))
+        );
+        let hidden = masked(&content, &masked(&line(0.0), &square(50.0), false), false);
+        assert_eq!(across(&masked(&hidden, &square(50.0), false)), None);
+    }
+
+    #[test]
+    fn a_layer_s_masks_aside_its_bounds_are_whole() {
+        let (content, cut) = (square(0.0), square(50.0));
+        let away = masked(&content, &cut, false);
+        assert_eq!(across(&away), None);
+        assert_eq!(uncut_bounds(&away), layer_bounds(&content));
+        let clipping = merged(&[Arc::clone(&cut), masked(&content, &cut, false)]);
+        let uncut = uncut_bounds(&clipping).map(|bounds| (bounds.min.x, bounds.max.x));
+        assert_eq!(uncut, Some((-5.0, 55.0)));
+        assert_eq!(uncut_bounds(&LayerValue::Empty), None);
+    }
+
     #[test]
     fn only_the_very_layer_below_is_read_once() {
         let (below, other, top) = (square(0.0), square(8.0), square(6.0));
@@ -187,6 +294,24 @@ mod tests {
         let one = weight(&below);
         assert_eq!(weight(&over_it), 1 + one + 1 + one);
         assert_eq!(weight(&over_another), 1 + one + 1 + one + one);
+        // Cut by the outline of its single fill, which stands for it.
+        let LayerValue::Draw(draw) = below.as_ref() else {
+            panic!("a fill");
+        };
+        let by_outline = |outline: &Arc<Contours>| {
+            let cut = LayerValue::Mask {
+                content: Arc::clone(&top),
+                coverage: Arc::new(CoverageValue::Outline {
+                    outline: Arc::clone(outline),
+                    rule: FillRule::NonZero,
+                }),
+                invert: false,
+            };
+            weight(&merged(&[Arc::clone(&below), Arc::new(cut)]))
+        };
+        assert_eq!(by_outline(&draw.outline), weight(&over_it));
+        let same = Arc::new(Contours::clone(&draw.outline));
+        assert_eq!(by_outline(&same), weight(&over_it) + 4);
         // Outside it, a mask is no clip: counted whole.
         let outside = merged(&[Arc::clone(&below), masked(&top, &below, true)]);
         assert_eq!(across(&outside), Some((-5.0, 11.0)));

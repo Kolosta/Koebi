@@ -71,7 +71,7 @@ pub(crate) mod scopes;
 mod sync;
 mod vignettes;
 
-use extent::layer_bounds;
+use extent::{layer_bounds, uncut_bounds};
 pub use inspect::{Inspected, Inspection};
 use scopes::{Scope, Within};
 
@@ -1569,29 +1569,37 @@ fn clipped_over(
 /// Where `layer` covers: its outline, exact, when it is a single opaque fill (merged alone as
 /// it is); else its opacity.
 fn coverage_of(layer: &Arc<LayerValue>) -> Arc<CoverageValue> {
-    let mut drawn = layer.as_ref();
+    Arc::new(match sole_fill(layer) {
+        Some(draw) => CoverageValue::Outline {
+            outline: Arc::clone(&draw.outline),
+            rule: draw.rule,
+        },
+        None => CoverageValue::Layer(Arc::clone(layer)),
+    })
+}
+
+/// The single opaque fill `layer` draws, merged alone as it is; `None` when it draws anything
+/// else.
+fn sole_fill(layer: &LayerValue) -> Option<&Draw> {
+    let mut drawn = layer;
     while let LayerValue::Merge(layers) = drawn
         && let [(inner, entry)] = layers.as_slice()
         && *entry == MergeEntry::default()
     {
         drawn = inner;
     }
-    Arc::new(match drawn {
-        LayerValue::Draw(draw) if draw.color.a >= 1.0 && draw.opacity >= 1.0 => {
-            CoverageValue::Outline {
-                outline: Arc::clone(&draw.outline),
-                rule: draw.rule,
-            }
-        }
-        _ => CoverageValue::Layer(Arc::clone(layer)),
-    })
+    match drawn {
+        LayerValue::Draw(draw) if draw.color.a >= 1.0 && draw.opacity >= 1.0 => Some(draw),
+        _ => None,
+    }
 }
 
 /// Whether `coverage` covers anything: a layer that draws something, or an outline of some
-/// area.
+/// area. A layer its own masks cut away draws something still: it hides all it masks, rather
+/// than nothing.
 fn covers(coverage: &CoverageValue) -> bool {
     match coverage {
-        CoverageValue::Layer(layer) => layer_bounds(layer).is_some(),
+        CoverageValue::Layer(layer) => uncut_bounds(layer).is_some(),
         CoverageValue::Outline { outline, .. } => !outline.bounds().is_empty(),
     }
 }

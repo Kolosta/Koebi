@@ -164,6 +164,12 @@ fn a_pattern_s_vignette_shows_one_or_four_cells_and_nothing_without_a_motif() {
             .iter()
             .any(|step| matches!(step, Step::Pattern { .. }))
     );
+    // Masked, the motif shows whole still in the pattern: so in its swatch.
+    let small = Shape::Rectangle(Vector::new(1.0, 1.0));
+    let mask = ops::add_shape(&mut doc, stack, small).expect("a square");
+    ops::use_as_mask(&mut doc, &[mask], motif).expect("masked");
+    let program = vignette(&mut evaluator, &doc, paint).expect("a pattern's vignette");
+    assert_eq!(program.size(), Vector::new(16.0, 16.0));
     let link = doc
         .graph()
         .links_into(SocketRef::new(paint, pattern_fill::MOTIF.index()))[0];

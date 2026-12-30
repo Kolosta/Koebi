@@ -284,11 +284,19 @@ fn a_group_is_copied_along_a_path_and_repeated_by_a_pattern() {
 /// Review of #517: the coverage all a group clips shares weighed once for each of them, so that
 /// Along Paths and Arrays left out copies of what the canvas draws easily.
 #[test]
-fn what_a_group_clips_shares_the_layer_it_is_cut_by_in_the_weight_of_its_copies() {
+fn what_an_object_clips_shares_what_it_is_cut_by_in_the_weight_of_its_copies() {
+    // Cut by the layer of several members, by the outline of a single one, by a path object's.
+    for case in 0..3 {
+        copies_of_what_clips(case);
+    }
+}
+
+fn copies_of_what_clips(case: usize) {
     let Scene {
         mut doc,
         stack,
         group,
+        members,
         ..
     } = scene();
     // A thousand segments, and thirty squares cut by them.
@@ -297,17 +305,35 @@ fn what_a_group_clips_shares_the_layer_it_is_cut_by_in_the_weight_of_its_copies(
         .collect();
     let heavy = common::path_through(&mut doc, stack, &round);
     let inside = ops::stack_in(&doc, group).expect("its stack");
-    ops::move_to_stack(&mut doc, &[heavy], ops::StackPlace::Top(inside)).expect("taken");
+    let shape = common::polyline(&round);
+    let heavy = if case == 0 {
+        heavy
+    } else {
+        // Filled alone: an outline.
+        ops::delete(&mut doc, heavy).expect("deleted");
+        let mut closed = shape;
+        closed.subpaths[0].closed = true;
+        ops::add_shape(&mut doc, stack, Shape::Path(closed)).expect("a shape")
+    };
+    let content = if case == 2 { heavy } else { group };
+    if case == 1 {
+        for member in members {
+            ops::delete(&mut doc, member).expect("deleted");
+        }
+    }
+    if case < 2 {
+        ops::move_to_stack(&mut doc, &[heavy], ops::StackPlace::Top(inside)).expect("taken");
+    }
     let clipped: Vec<NodeId> = (0..30)
         .map(|_| {
             let shape = Shape::Rectangle(Vector::new(2.0, 2.0));
             ops::add_shape(&mut doc, stack, shape).expect("a square")
         })
         .collect();
-    ops::clip_inside(&mut doc, &clipped, group).expect("clipped");
+    ops::clip_inside(&mut doc, &clipped, content).expect("clipped");
     let line = common::path_through(&mut doc, stack, &[(0.0, 50.0), (60.0, 50.0)]);
-    along(&mut doc, line, group, 60);
+    along(&mut doc, line, content, 60);
     let small = |bounds: &Rect| (bounds.width() - 2.0).abs() < 1e-9;
     let copies = drawn_by(&doc, line).into_iter().filter(small).count();
-    assert_eq!(copies, 60 * clipped.len());
+    assert_eq!(copies, 60 * clipped.len(), "case {case}");
 }

@@ -1,7 +1,7 @@
 //! What a group clips, beside its own stack, and what becomes of it when the group is ungrouped.
 
 use koebi_doc::eval::Evaluator;
-use koebi_doc::kinds::{group_object, layer_coverage, merge, object_info, path_object};
+use koebi_doc::kinds::{array, group_object, layer_coverage, merge, object_info, path_object};
 use koebi_doc::ops::{self, Deviation, Held, OpError};
 use koebi_doc::transforms::{self, close};
 use koebi_doc::{Document, NodeId, SocketRef};
@@ -160,7 +160,7 @@ fn ungrouping_releases_what_the_group_clips_and_its_masks() {
 /// word of it.
 #[test]
 fn a_group_shown_or_referred_to_elsewhere_is_not_ungrouped() {
-    let shows: [fn(&mut Document, &Scene) -> NodeId; 4] = [
+    let shows: [fn(&mut Document, &Scene) -> NodeId; 6] = [
         |doc, scene| linked(doc, scene.group),
         |doc, scene| {
             let line = common::path_through(doc, scene.stack, &[(0.0, 50.0), (60.0, 50.0)]);
@@ -172,6 +172,21 @@ fn a_group_shown_or_referred_to_elsewhere_is_not_ungrouped() {
             let input = object_info::OBJECT.index();
             ops::refer(doc, &[], info, input, Some(scene.group)).expect("referred");
             info
+        },
+        // Wired by hand: a coverage of its layer, a value read of its place.
+        |doc, scene| {
+            let coverage = doc.add_node(layer_coverage::KIND).expect("a coverage");
+            let layer = SocketRef::new(scene.group, group_object::LAYER.index());
+            let into = SocketRef::new(coverage, layer_coverage::LAYER.index());
+            doc.link(layer, into).expect("linked");
+            coverage
+        },
+        |doc, scene| {
+            let copies = doc.add_node(array::KIND).expect("an Array");
+            let place = SocketRef::new(scene.group, group_object::WORLD.index());
+            let step = SocketRef::new(copies, array::STEP.index());
+            doc.link(place, step).expect("linked");
+            copies
         },
     ];
     for (at, show) in shows.into_iter().enumerate() {
@@ -219,6 +234,31 @@ fn a_groups_bounds_are_of_what_shows_of_what_it_clips() {
     ops::set_location(&mut doc, masks, Vector::new(50.0, 0.0)).expect("moved");
     assert_eq!(bounds(&doc, group), None);
     assert!(bounds(&doc, low).is_some());
+}
+
+/// Review of #517: the bounds of a mask cut away by its own mask being empty, it masked nothing,
+/// and what it masked showed whole.
+#[test]
+fn a_mask_its_own_mask_cuts_away_hides_what_it_masks() {
+    let Scene {
+        mut doc,
+        group,
+        members: [low, high],
+        others: [mask, over],
+        ..
+    } = scene();
+    let names = [(low, "low"), (high, "high"), (mask, "mask"), (over, "over")];
+    ops::use_as_mask(&mut doc, &[mask], group).expect("masked");
+    ops::use_as_mask(&mut doc, &[over], mask).expect("masked");
+    let masked = "mask([low, high] | mask(mask | over))";
+    for x in [-4.0, 60.0] {
+        ops::set_location(&mut doc, over, Vector::new(x, 0.0)).expect("moved");
+        assert_eq!(shown(&doc, &names), masked, "its mask at {x}");
+    }
+    assert_eq!(Evaluator::new().bounds(&doc, group), None);
+    // Turned off by its eye, a mask masks nothing.
+    ops::set_visible(&mut doc, mask, false).expect("hidden");
+    assert_eq!(shown(&doc, &names), "[low, high]");
 }
 
 #[test]

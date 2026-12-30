@@ -1944,12 +1944,12 @@ fn keep_world(
 /// them: nothing it held is lost. Its children, members or not, keep their places, their parent
 /// cleared (*Keep Transform*). Returns the members, then what was released, bottom first.
 ///
-/// A group shown or read elsewhere stays: its instances, the Along Paths and the patterns
-/// repeating it, and the nodes referring to it would be left with nothing.
+/// A group used elsewhere stays: what shows it (its instances, the Along Paths and the patterns
+/// repeating it) and the nodes reading it, by a link or a reference, would be left with nothing.
 ///
 /// # Errors
 ///
-/// [`OpError::Shared`] when something else shows `group` or refers to it; when it is not a group
+/// [`OpError::Shared`] when something else shows `group` or reads it; when it is not a group
 /// object with a stack of its own, or an edit fails.
 pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError> {
     if !is_kind(doc.graph(), group, group_object::KIND.id) {
@@ -1966,7 +1966,13 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
         .map(|link| link.from.node)
         .filter(|node| is_kind(doc.graph(), *node, merge::KIND.id))
         .ok_or(OpError::Customized("the group's content is not a stack"))?;
-    if users(doc.graph(), group).any() || doc.graph().referrers(group).next().is_some() {
+    // Its place in its stack and the space of its children are what ungrouping gives them.
+    let graph = doc.graph();
+    let is_child =
+        |to: SocketRef| placement(graph, to.node).is_some_and(|sockets| sockets.parent == to.index);
+    let is_read = (graph.links_of(group))
+        .any(|link| link.from.node == group && link.id != entry_id && !is_child(link.to));
+    if is_read || graph.referrers(group).next().is_some() {
         return Err(OpError::Shared);
     }
     transaction(doc, "Ungroup", |doc| {

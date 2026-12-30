@@ -3,7 +3,7 @@
 use koebi_doc::kinds::{constant, group_object, instance_object, merge, path_object};
 use koebi_doc::ops::{self, OpError, Shape};
 use koebi_doc::transforms::{self, close};
-use koebi_doc::{Document, NodeId, SocketRef, Value};
+use koebi_doc::{BlendMode, Document, NodeId, SocketRef, Value};
 use koebi_geom::{Rect, Transform, Vector};
 
 use super::{SHIFT, Scene, assert_near, content, drawn_by, draws, linked, scene, world};
@@ -148,6 +148,7 @@ fn an_instance_clipping_too_made_single_clips_what_its_source_does_below() {
     } = scene();
     ops::clip_inside(&mut doc, &[first, second], group).expect("clipped");
     ops::set_opacity(&mut doc, second, 0.5).expect("faded");
+    ops::set_blend(&mut doc, first, BlendMode::Multiply).expect("blended");
     let instance = linked(&mut doc, group);
     let shape = Shape::Rectangle(Vector::new(2.0, 2.0));
     let own = ops::add_shape(&mut doc, stack, shape).expect("a square");
@@ -156,7 +157,7 @@ fn an_instance_clipping_too_made_single_clips_what_its_source_does_below() {
     let clipped = SocketRef::new(instance, instance_object::CLIPPED.index());
     let covers =
         |doc: &Document| -> Vec<Rect> { draws(doc).into_iter().map(|(_, at)| at).collect() };
-    let shows = covers(&doc);
+    let (before, shows) = (content(&doc), covers(&doc));
     assert!(ops::can_make_single(&doc, instance));
     ops::make_single(&mut doc, instance).expect("made single");
     assert_near(&covers(&doc), &shows);
@@ -169,16 +170,27 @@ fn an_instance_clipping_too_made_single_clips_what_its_source_does_below() {
     assert!(![first, second].contains(&below) && ![first, second].contains(&above));
     assert_eq!(ops::opacity(&doc, below).map(|it| it.value), Some(1.0));
     assert_eq!(ops::opacity(&doc, above).map(|it| it.value), Some(0.5));
+    let blends = [below, above, last].map(|object| ops::entry_of(&doc, object).map(|it| it.blend));
+    let [multiply, normal] = [BlendMode::Multiply, BlendMode::Normal].map(Some);
+    assert_eq!(blends, [multiply, normal, normal]);
     assert_eq!(ops::customization(&doc, instance), []);
-    // Both reading one stack, or one of the two wired by hand: it cannot be told where the
-    // others go.
     assert!(doc.undo());
+    assert_eq!(content(&doc), before);
+    // Wired by hand, it cannot be told where the others go: its stack read by another object
+    // too, both reading one stack, or none.
     let into = |doc: &Document| doc.graph().links_into(clipped)[0];
     let refused = |doc: &mut Document| {
         assert!(!ops::can_make_single(doc, instance));
         let made = ops::make_single(doc, instance);
         assert!(matches!(made, Err(OpError::Customized(_))), "{made:?}");
     };
+    let other = ops::add_shape(&mut doc, stack, Shape::Rectangle(SHIFT)).expect("a shape");
+    let own_layer = doc.graph().link_of(into(&doc)).expect("a link").from;
+    let twice = SocketRef::new(other, path_object::CLIPPED.index());
+    let twice = doc.link(own_layer, twice).expect("linked");
+    refused(&mut doc);
+    doc.apply(koebi_doc::Edit::Unlink(twice)).expect("unlinked");
+    assert!(ops::can_make_single(&doc, instance));
     let shared = ops::clip_stack(&doc, group).expect("a clip stack");
     for from in [
         SocketRef::new(shared, merge::LAYER.index()),
