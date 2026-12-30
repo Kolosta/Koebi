@@ -1,4 +1,4 @@
-use koebi_doc::kinds::{array, boolean, float, offset, stroke};
+use koebi_doc::kinds::{array, boolean, float, offset, rotate_geometry, stroke};
 use koebi_doc::ops::Shape;
 use koebi_doc::{Document, EnumKind, Selection, SocketRef, Value, transforms};
 use koebi_geom::{Point, Vector};
@@ -191,6 +191,34 @@ fn an_offset_applied_under_a_stretch_is_told() {
     );
     let local = transforms::local(session.document().graph(), host).unwrap();
     assert_eq!(local.scale, Vector::new(1.0, 1.0));
+}
+
+#[test]
+fn an_object_whose_rotate_cannot_follow_a_stretch_is_left_and_told() {
+    // Beside a Boolean reading the object's space, a turn of what a stretch made is no turn.
+    let (mut document, page) = ops::new_document().unwrap();
+    let host = square(&mut document, page.stack, (20.0, 20.0));
+    let cutter = square(&mut document, page.stack, (25.0, 20.0));
+    let turned = ops::add_modifier(&mut document, host, rotate_geometry::KIND).unwrap();
+    let angle = rotate_geometry::ANGLE.index();
+    ops::set_property(&mut document, turned, angle, Value::Float(0.5)).unwrap();
+    let cut = ops::add_modifier(&mut document, host, boolean::KIND).unwrap();
+    ops::set_operand(&mut document, cut, Some(cutter)).unwrap();
+    let stretch = Value::Vector(Vector::new(2.0, 1.0));
+    ops::set_property(&mut document, host, path_object::SCALE.index(), stretch).unwrap();
+    document.reset_history();
+    let mut session = Session::new(document);
+    select(&mut session, &[host]);
+    let told = "1 object was left as it was: its Rotate or Scale modifiers cannot do the same \
+        to a stretched or turned shape.";
+    assert_eq!(
+        run(APPLY_SCALE.id, &mut session),
+        Some(Outcome::Refused(told.to_owned()))
+    );
+    let local = transforms::local(session.document().graph(), host).unwrap();
+    assert_eq!(local.scale, Vector::new(2.0, 1.0));
+    // No step after the one that selected it.
+    assert_eq!(last_step(&session), Some("Select"));
 }
 
 #[test]

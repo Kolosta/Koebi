@@ -1898,6 +1898,21 @@ msgstr "Transformation de géométrie"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Translate geometry"
+msgstr "Translation de géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotate geometry"
+msgstr "Rotation de géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scale geometry"
+msgstr "Mise à l’échelle de géométrie"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "Boolean"
 msgstr "Booléen"
 
@@ -2305,6 +2320,16 @@ msgstr "Rotation"
 msgctxt "node"
 msgid "Scale"
 msgstr "Échelle"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Translation"
+msgstr "Translation"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pivot"
+msgstr "Pivot"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -3614,6 +3639,20 @@ msgid "Compositing"
 msgstr "Composition"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Translation"
+msgstr "Translation"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Pivot"
+msgstr "Pivot"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr "Angle"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Operation"
 msgstr "Opération"
 
@@ -3649,11 +3688,6 @@ msgstr "Répartition"
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Sweep"
 msgstr "Ouverture"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Angle"
-msgstr "Angle"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Align to Circle"
@@ -3694,14 +3728,42 @@ msgid "End Trim"
 msgstr "Rognage à la fin"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Transform"
+msgstr "Transformation"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Translate"
+msgstr "Translation"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Rotate"
+msgstr "Rotation"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Scale"
+msgstr "Mise à l’échelle"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Boolean"
 msgstr "Booléen"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Offset"
+msgstr "Décalage"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Array"
 msgstr "Réseau"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Along Path"
 msgstr "Le long du chemin"
 
@@ -4063,10 +4125,6 @@ msgstr "Milieu d'arête"
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Closest"
 msgstr "Le plus proche"
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-msgid "Pivot"
-msgstr "Pivot"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Median"
@@ -6366,6 +6424,22 @@ msgstr[0] ""
 msgstr[1] ""
 "{count} objets sont restés tels quels : des liens pilotent leurs "
 "transformations ou leurs modificateurs."
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object was left as it was: its Rotate or Scale modifiers "
+"cannot do the same to a stretched or turned shape."
+msgid_plural ""
+"{count} objects were left as they were: their Rotate or Scale "
+"modifiers cannot do the same to a stretched or turned shape."
+msgstr[0] ""
+"{count} objet est resté tel quel : ses modificateurs Rotation "
+"ou Mise à l’échelle ne peuvent pas agir de même sur une forme "
+"étirée ou tournée."
+msgstr[1] ""
+"{count} objets sont restés tels quels : leurs modificateurs "
+"Rotation ou Mise à l’échelle ne peuvent pas agir de même sur "
+"une forme étirée ou tournée."
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
@@ -9239,6 +9313,15 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Boolean"
+#~ msgstr "Booléen"
+
+#~ msgid "Array"
+#~ msgstr "Réseau"
+
+#~ msgid "Along Path"
+#~ msgstr "Le long du chemin"
 
 #~ msgid ""
 #~ "Deletes the selected nodes: an object with what only it uses, "

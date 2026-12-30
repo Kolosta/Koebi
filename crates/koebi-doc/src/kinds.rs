@@ -31,6 +31,9 @@ pub const ALL: &[&NodeKind] = &[
     ellipse::KIND,
     polygon::KIND,
     transform_geometry::KIND,
+    translate_geometry::KIND,
+    rotate_geometry::KIND,
+    scale_geometry::KIND,
     boolean::KIND,
     offset::KIND,
     array::KIND,
@@ -490,29 +493,6 @@ pub mod polygon {
     };
 }
 
-/// Geometry moved by a transform.
-pub mod transform_geometry {
-    use super::*;
-    kind!(TransformGeometry);
-    /// The geometry.
-    pub const GEOMETRY: In<TransformGeometry, Geometry> = In::new(0);
-    /// The transform.
-    pub const TRANSFORM: In<TransformGeometry, Affine> = In::new(1);
-    /// The moved geometry.
-    pub const RESULT: Out<TransformGeometry, Geometry> = Out::new(0);
-    /// Its definition.
-    pub const KIND: &NodeKind = &NodeKind {
-        id: "koebi.geometry.transform",
-        name: "Transform geometry",
-        family: Family::Geometry,
-        inputs: &[
-            GEOMETRY.decl("Geometry"),
-            TRANSFORM.decl("Transform").initial(Initial::Identity),
-        ],
-        outputs: &[RESULT.decl("Geometry")],
-    };
-}
-
 /// The boolean of geometry with another, both filled by a fill rule: what lies in either, in
 /// both, in the geometry and not the other, or in exactly one. The other, placed in the world,
 /// is read in the geometry's space.
@@ -604,9 +584,13 @@ pub mod math;
 pub mod mix;
 pub mod object_info;
 pub mod random_value;
+pub mod rotate_geometry;
+pub mod scale_geometry;
 pub mod separate_color;
 pub mod separate_xy;
 pub mod switch;
+pub mod transform_geometry;
+pub mod translate_geometry;
 pub mod vector_math;
 
 mod computing;

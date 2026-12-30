@@ -1,7 +1,10 @@
 //! The modifier kinds as the Modifiers tab ([`super`]) shows them: each one's name, icon and
 //! fields, laid out as a panel shows a node's inputs ([`crate::editors::inputs`]).
 //!
-//! - **Transform:** its transform, in its location, rotation and scale.
+//! - **Transform:** its translation, rotation, scale and pivot; below, the transform it applies
+//!   after them while one is set, in its location, rotation and scale.
+//! - **Translate:** its translation; **Rotate:** its angle and its pivot; **Scale:** its scale and
+//!   its pivot.
 //! - **Boolean:** below its operand, its operation, then the fill rule both regions are read
 //!   with.
 //! - **Offset:** its distance, its joins and, for mitered ones, their limit; then its fill rule.
@@ -14,9 +17,12 @@
 //!   copy turns, scales and lies across the path; its groups' copies and their spacing and the
 //!   trims; then how the copies composite.
 
-use koebi_doc::kinds::{along_path, array, boolean, offset, transform_geometry};
+use koebi_doc::kinds::{
+    along_path, array, boolean, offset, rotate_geometry, scale_geometry, transform_geometry,
+    translate_geometry,
+};
 use koebi_doc::{Document, NodeId, NodeKind, ops};
-use koebi_i18n::{n_, nc_};
+use koebi_i18n::{n_, nc_, trc};
 use koebi_icons::IconId;
 
 use super::super::picker::{self, Picked};
@@ -25,11 +31,35 @@ use crate::editors::inputs::{self, Field};
 /// Mitered joins: an offset's miter limit shows for them.
 const MITER: u32 = 0;
 
-/// A Transform's fields: its transform, in its location, rotation and scale.
-const TRANSFORM: [Field; 1] = [Field::new(
-    transform_geometry::TRANSFORM.index(),
-    n_!("Transform"),
+/// A Transform's fields: its own values, then the transform it applies after them, while one
+/// is set.
+const TRANSFORM: [Field; 5] = [
+    Field::new(transform_geometry::TRANSLATION.index(), n_!("Translation")),
+    Field::new(transform_geometry::ROTATION.index(), n_!("Rotation")),
+    Field::new(transform_geometry::SCALE.index(), n_!("Scale")),
+    Field::new(transform_geometry::PIVOT.index(), n_!("Pivot")),
+    Field::new(transform_geometry::TRANSFORM.index(), n_!("Transform"))
+        .when_set()
+        .group(),
+];
+
+/// A Translate's field.
+const TRANSLATE: [Field; 1] = [Field::new(
+    translate_geometry::TRANSLATION.index(),
+    n_!("Translation"),
 )];
+
+/// A Rotate's fields.
+const ROTATE: [Field; 2] = [
+    Field::new(rotate_geometry::ANGLE.index(), n_!("Angle")),
+    Field::new(rotate_geometry::PIVOT.index(), n_!("Pivot")),
+];
+
+/// A Scale's fields.
+const SCALE: [Field; 2] = [
+    Field::new(scale_geometry::SCALE.index(), n_!("Scale")),
+    Field::new(scale_geometry::PIVOT.index(), n_!("Pivot")),
+];
 
 /// A Boolean's fields, below its operand.
 const BOOLEAN: [Field; 2] = [
@@ -166,8 +196,8 @@ const ALONG_PATH: [Field; 17] = {
 pub(super) struct Kind {
     /// Its nodes' kind.
     pub(super) node: &'static NodeKind,
-    /// Its name, to translate: its panel's title and its entry in Add Modifier.
-    pub(super) name: &'static str,
+    /// Its name, to translate in the context of modifiers' names ([`Self::name`]).
+    name: &'static str,
     /// Its icon.
     pub(super) icon: IconId,
     /// Its fields.
@@ -176,39 +206,67 @@ pub(super) struct Kind {
     pub(super) picked: Option<&'static Picked>,
 }
 
+impl Kind {
+    /// Its name in the interface's language: its panel's title and its entry in Add Modifier.
+    pub(super) fn name(&self) -> &'static str {
+        trc("modifier", self.name)
+    }
+}
+
 /// The modifier kinds, in Add Modifier's order ([`ops::MODIFIERS`]).
 pub(super) static KINDS: [Kind; ops::MODIFIERS.len()] = [
     Kind {
         node: transform_geometry::KIND,
-        name: n_!("Transform"),
+        name: nc_!("modifier", "Transform"),
         icon: koebi_icons::modifiers::TRANSFORM,
         fields: &TRANSFORM,
         picked: None,
     },
     Kind {
+        node: translate_geometry::KIND,
+        name: nc_!("modifier", "Translate"),
+        icon: koebi_icons::modifiers::TRANSLATE,
+        fields: &TRANSLATE,
+        picked: None,
+    },
+    Kind {
+        node: rotate_geometry::KIND,
+        name: nc_!("modifier", "Rotate"),
+        icon: koebi_icons::modifiers::ROTATE,
+        fields: &ROTATE,
+        picked: None,
+    },
+    Kind {
+        node: scale_geometry::KIND,
+        name: nc_!("modifier", "Scale"),
+        icon: koebi_icons::modifiers::SCALE,
+        fields: &SCALE,
+        picked: None,
+    },
+    Kind {
         node: boolean::KIND,
-        name: n_!("Boolean"),
+        name: nc_!("modifier", "Boolean"),
         icon: koebi_icons::modifiers::BOOLEAN,
         fields: &BOOLEAN,
         picked: Some(&picker::OPERAND),
     },
     Kind {
         node: offset::KIND,
-        name: n_!("Offset"),
+        name: nc_!("modifier", "Offset"),
         icon: koebi_icons::modifiers::OFFSET,
         fields: &OFFSET,
         picked: None,
     },
     Kind {
         node: array::KIND,
-        name: n_!("Array"),
+        name: nc_!("modifier", "Array"),
         icon: koebi_icons::modifiers::ARRAY,
         fields: &ARRAY,
         picked: None,
     },
     Kind {
         node: along_path::KIND,
-        name: n_!("Along Path"),
+        name: nc_!("modifier", "Along Path"),
         icon: koebi_icons::modifiers::ALONG_PATH,
         fields: &ALONG_PATH,
         picked: Some(&picker::CONTENT),
@@ -218,6 +276,9 @@ pub(super) static KINDS: [Kind; ops::MODIFIERS.len()] = [
 // Every layout fits a panel's states.
 const _: () = assert!(
     TRANSFORM.len() <= inputs::MAX_FIELDS
+        && TRANSLATE.len() <= inputs::MAX_FIELDS
+        && ROTATE.len() <= inputs::MAX_FIELDS
+        && SCALE.len() <= inputs::MAX_FIELDS
         && BOOLEAN.len() <= inputs::MAX_FIELDS
         && OFFSET.len() <= inputs::MAX_FIELDS
         && ARRAY.len() <= inputs::MAX_FIELDS

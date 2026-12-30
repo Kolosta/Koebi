@@ -3,7 +3,7 @@
 //! ([`curve`]) and its Instance panel ([`instance`]), the tabs and the Paint tab's rails
 //! ([`paint`]), the chosen paints' panels ([`settings`]), their rows following swatches
 //! ([`swatches`]) and the rows of inputs links drive ([`links`]), the Modifiers tab
-//! ([`modifiers`]) and the Document tab ([`document`]), editing the document's active object,
+//! ([`modifiers`], a Transform's panel [`transform_modifier`]) and the Document tab ([`document`]), editing the document's active object,
 //! or how it is set up, in undo steps, with their images.
 
 use std::time::Duration;
@@ -313,3 +313,4 @@ mod paint;
 mod references;
 mod settings;
 mod swatches;
+mod transform_modifier;

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e3e3e3" stroke-width="2" stroke-linecap="square" stroke-linejoin="round">
+  <!-- Scale geometry: a shape, and the larger one it makes from the same corner. -->
+  <rect class="ds-secondary" stroke="#9c9c9c" x="3" y="14" width="7" height="7" rx="1.5"/>
+  <path class="ds-primary" d="M3 9V6A3 3 0 0 1 6 3H18A3 3 0 0 1 21 6V18A3 3 0 0 1 18 21H15"/>
+</svg>

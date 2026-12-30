@@ -264,7 +264,7 @@ impl Modifiers {
         };
         // Add Modifier, across the column.
         let at = stack.take(ui.styles().property_group.row_height);
-        let items = (KINDS.each_ref()).map(|kind| MenuItem::action(tr(kind.name)).icon(kind.icon));
+        let items = (KINDS.each_ref()).map(|kind| MenuItem::action(kind.name()).icon(kind.icon));
         if let Some(choice) = Dropdown::new(id.with(ids::ADD), add, &items)
             .leading_icon(koebi_icons::interface::PLUS)
             .label(tr("Add Modifier"))
@@ -354,7 +354,7 @@ impl Frame<'_> {
             picker,
             ..
         } = view;
-        let shown = CollapsiblePanel::new(key, panel, tr(kind.name))
+        let shown = CollapsiblePanel::new(key, panel, kind.name())
             .icon(kind.icon)
             .trailing(3.0 * side + 2.0 * gap)
             .show(ui, at, |ui, rect| {

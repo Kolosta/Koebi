@@ -299,12 +299,15 @@ mod tests {
             modifiers,
             [
                 kinds::transform_geometry::KIND.id,
+                kinds::translate_geometry::KIND.id,
+                kinds::rotate_geometry::KIND.id,
+                kinds::scale_geometry::KIND.id,
                 kinds::boolean::KIND.id,
                 kinds::offset::KIND.id
             ]
         );
-        assert_eq!(listed.at(&[2, 1]), Some(kinds::boolean::KIND));
-        assert_eq!(listed.at(&[2, 3]), None);
+        assert_eq!(listed.at(&[2, 4]), Some(kinds::boolean::KIND));
+        assert_eq!(listed.at(&[2, 6]), None);
         assert_eq!(listed.at(&[SECTIONS, 0]), None);
         assert_eq!(listed.at(&[0]), None);
     }

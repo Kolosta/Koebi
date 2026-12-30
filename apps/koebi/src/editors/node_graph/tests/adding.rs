@@ -24,7 +24,7 @@ const GRAPH_ADD: usize = 1;
 /// The Add menu's *Modifiers*.
 const MODIFIERS: usize = 2;
 /// *Boolean* among the modifiers.
-const MODIFIERS_BOOLEAN: usize = 1;
+const MODIFIERS_BOOLEAN: usize = 4;
 
 impl Harness {
     /// Opens the Add menu at `at` with Shift+A, through the keymap.
