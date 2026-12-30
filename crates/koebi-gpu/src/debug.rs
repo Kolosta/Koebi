@@ -1,6 +1,7 @@
 //! Validation-layer messages and debug object names.
 
 use std::ffi::{CStr, CString, c_void};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use ash::vk;
@@ -16,11 +17,12 @@ pub(crate) struct DebugState {
     pub(crate) warnings: AtomicU32,
 }
 
-/// A fresh messenger description pointing at `state`.
+/// A fresh messenger description pointing at `state`, which must outlive the messenger. The
+/// `Arc` may move meanwhile: it shares its state, and the pointer given stays valid.
 ///
 /// Always build a new value per use: `push_next` rewrites the `p_next` of chained structs.
 pub(crate) fn messenger_create_info(
-    state: &DebugState,
+    state: &Arc<DebugState>,
 ) -> vk::DebugUtilsMessengerCreateInfoEXT<'static> {
     vk::DebugUtilsMessengerCreateInfoEXT::default()
         .message_severity(
@@ -33,7 +35,7 @@ pub(crate) fn messenger_create_info(
                 | vk::DebugUtilsMessageTypeFlagsEXT::PERFORMANCE,
         )
         .pfn_user_callback(Some(debug_callback))
-        .user_data(std::ptr::from_ref(state).cast_mut().cast::<c_void>())
+        .user_data(Arc::as_ptr(state).cast_mut().cast::<c_void>())
 }
 
 /// Logs a message, and counts it in the [`DebugState`] of `user_data` when it is about how Koebi
@@ -59,8 +61,10 @@ unsafe extern "system" fn debug_callback(
         .map_or(std::borrow::Cow::Borrowed("<no message>"), |message| unsafe {
             CStr::from_ptr(message).to_string_lossy()
         });
-    // SAFETY: `user_data` is the `DebugState` owned by the instance, which destroys the
-    // messenger before freeing the state.
+    // SAFETY: `user_data` is null or the state of the `Arc` the instance keeps, which destroys
+    // the messenger, then the Vulkan instance (whose creation and destruction report here too),
+    // before it drops the `Arc`. Both only take shared references to it: its counters are
+    // atomic.
     let state = unsafe { user_data.cast::<DebugState>().as_ref() };
 
     let is_about_koebi = types.intersects(
@@ -109,20 +113,17 @@ mod tests {
     type Severity = vk::DebugUtilsMessageSeverityFlagsEXT;
     type Type = vk::DebugUtilsMessageTypeFlagsEXT;
 
-    /// The errors and the warnings counted for a message of `severity` and `types`.
+    /// The errors and the warnings counted for a message of `severity` and `types`, the state
+    /// moved after the messenger got its pointer, as an instance moves it (#609): Miri refuses
+    /// the callback's read when the pointer comes from a `Box`.
     fn counted(severity: Severity, types: Type) -> (u32, u32) {
-        let state = DebugState::default();
+        let state = Arc::<DebugState>::default();
+        let info = messenger_create_info(&state);
+        let state = Box::new(state);
         let data = vk::DebugUtilsMessengerCallbackDataEXT::default().message(c"a message");
-        // SAFETY: `data` and its message live through the call, and `user_data` points at a
-        // `DebugState` that does too, as `messenger_create_info` gives it.
-        let stop = unsafe {
-            debug_callback(
-                severity,
-                types,
-                &raw const data,
-                std::ptr::from_ref(&state).cast_mut().cast::<c_void>(),
-            )
-        };
+        // SAFETY: `data` and its message live through the call, and `user_data` points at the
+        // state of an `Arc` that does too.
+        let stop = unsafe { debug_callback(severity, types, &raw const data, info.p_user_data) };
         assert_eq!(stop, vk::FALSE, "the call that caused the message goes on");
         (
             state.errors.load(Ordering::Relaxed),
