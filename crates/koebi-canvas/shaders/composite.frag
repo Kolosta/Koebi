@@ -36,6 +36,11 @@ const uint SATURATION = 13u;
 const uint COLOR = 14u;
 const uint LUMINOSITY = 15u;
 
+// The most light a channel of an opaque pixel holds: MOST_LIGHT of
+// crates/koebi-canvas/src/frame.rs. A product of bright colors would pass what the target's half
+// floats hold.
+const float MOST_LIGHT = 32768.0;
+
 float lum(vec3 c) {
     return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
 }
@@ -130,6 +135,9 @@ void main() {
     vec3 cs = s.a > 0.0 ? s.rgb / s.a : vec3(0.0);
     vec3 cb = b.a > 0.0 ? b.rgb / b.a : vec3(0.0);
     vec3 mixed = blended(pc.mode, cb, cs);
-    out_color = vec4(s.rgb * (1.0 - b.a) + b.rgb * (1.0 - s.a) + s.a * b.a * mixed,
-                     s.a + b.a * (1.0 - s.a));
+    vec3 light = s.rgb * (1.0 - b.a) + b.rgb * (1.0 - s.a) + s.a * b.a * mixed;
+    float alpha = s.a + b.a * (1.0 - s.a);
+    // In proportion to its alpha, as paints are: however many groups lie over one another, what
+    // they add up to stays bounded.
+    out_color = vec4(clamp(light, -MOST_LIGHT * alpha, MOST_LIGHT * alpha), alpha);
 }

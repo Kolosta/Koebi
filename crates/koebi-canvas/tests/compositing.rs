@@ -1,8 +1,10 @@
 //! Compositing on the GPU (ADR 0029): every blend mode against the W3C formulas, computed here
 //! apart from the canvas, within 1/255; three guarantees as regressions (a blend leaving
 //! what lies above it alone, an Erase in a group leaving the rest of the page, nested masks
-//! applied once); a pan over a blended program allocating nothing once its targets are pooled.
-//! Every image also matches the CPU reference.
+//! applied once); colors far past what a target holds staying finite in every mode, however many
+//! groups stack; a pan over a blended program allocating nothing once its targets are pooled.
+//! Every image also matches the CPU reference, but for colors that bright, whose saturation and
+//! luminosity are what rounding leaves of them.
 
 mod common;
 
@@ -272,6 +274,114 @@ fn every_blend_mode_follows_the_w3c_formulas() {
             };
             assert_near(at(&pixels, 50.0, 42.0), alone, &format!("{mode:?} alone"));
         }
+    }
+    gpu.assert_no_validation_errors();
+}
+
+/// #596: a channel past a half float's range was an infinity in the target, and what blended
+/// over it NaN.
+#[test]
+fn colors_past_what_a_target_holds_stay_finite_under_anything() {
+    let Some(gpu) = gpu_or_skip("colors_past_what_a_target_holds_stay_finite_under_anything")
+    else {
+        return;
+    };
+    let mut session = Session::new(&gpu, Extent::new(64, 48));
+    let (low, high) = (square(8.0, 8.0, 40.0, 40.0), square(24.0, 16.0, 56.0, 44.0));
+    let view = view();
+    let grey = color(0.2, 0.2, 0.2, 0.5);
+    let bright = LinearRgba::new(1e6, -1e6, 0.5, 1.0);
+    for mode in MODES {
+        // A bright color under a half-transparent one, over it, and over itself, many times.
+        for (below, above) in [(bright, grey), (grey, bright), (bright, bright)] {
+            let mut steps = Steps::default();
+            let mut layers = vec![(steps.draw(&low, below), BlendMode::Normal, 1.0)];
+            for _ in 0..4 {
+                layers.push((steps.draw(&high, above), mode, 0.75));
+            }
+            let root = steps.merge(&layers);
+            let program = steps.program(root, CLEAR);
+            let pixels = session.render(&program, &view).expect("drawn");
+            assert_bounded(&pixels, &format!("{mode:?}, {below:?} under {above:?}"));
+        }
+    }
+    // Under a half-transparent grey, it is half as bright, and a tenth of light more.
+    let mut steps = Steps::default();
+    let layers = [bright, grey].map(|paint| (steps.draw(&low, paint), BlendMode::Normal, 1.0));
+    let root = steps.merge(&layers);
+    let pixels = session.render(&steps.program(root, CLEAR), &view);
+    let shown = at(&pixels.expect("drawn"), 20.0, 20.0);
+    assert!((shown[0] - 16384.0).abs() <= 16.0, "{shown:?}");
+    assert!((shown[1] + 16384.0).abs() <= 16.0, "{shown:?}");
+    assert!((shown[2] - 0.35).abs() <= 1.0 / 255.0, "{shown:?}");
+    assert_eq!(shown[3], 1.0);
+    gpu.assert_no_validation_errors();
+}
+
+/// The light an opaque pixel holds at most: `MOST_LIGHT` of the canvas.
+const MOST: f32 = 32_768.0;
+
+/// Asserts that no pixel holds more light than its alpha allows, so that what lies over it, group
+/// after group, never adds up past what a half float holds.
+#[track_caller]
+fn assert_bounded(pixels: &[[f32; 4]], what: &str) {
+    for pixel in pixels {
+        // Within what storing the light and the alpha as halves rounds.
+        let most = MOST * pixel[3] * 1.01 + 1.0;
+        let is_bounded = pixel[..3].iter().all(|channel| channel.abs() <= most);
+        assert!(is_bounded && pixel[3].is_finite(), "{what}: {pixel:?}");
+    }
+}
+
+/// Asserts that the GPU's pixels, made of colors as bright as [`MOST`], are the reference's within
+/// a hundredth of that: each layer rounds to halves, 32 apart when that bright, and a dim pixel can
+/// be what is left between two bright ones.
+#[track_caller]
+fn assert_close(gpu: &[[f32; 4]], cpu: &[[f32; 4]]) {
+    for (got, want) in gpu.iter().flatten().zip(cpu.iter().flatten()) {
+        assert!((got - want).abs() <= MOST * 0.01, "{got} against {want}");
+    }
+}
+
+/// Review of #596: what a blend mode makes of two faint bright colors held as much light as an
+/// opaque one's, so that a few such groups added up past what a half float holds.
+#[test]
+fn faint_bright_groups_stacked_stay_bounded() {
+    let Some(gpu) = gpu_or_skip("faint_bright_groups_stacked_stay_bounded") else {
+        return;
+    };
+    let mut session = Session::new(&gpu, Extent::new(64, 48));
+    let shape = square(8.0, 8.0, 56.0, 40.0);
+    let faint = LinearRgba::new(1e6, -1e6, 40_000.0, 0.1);
+    let view = view();
+    for mode in [
+        BlendMode::Multiply,
+        BlendMode::ColorDodge,
+        BlendMode::Exclusion,
+    ] {
+        let mut steps = Steps::default();
+        let mut groups: Vec<_> = (0..12)
+            .map(|_| {
+                let below = (steps.draw(&shape, faint), BlendMode::Normal, 1.0);
+                let above = (steps.draw(&shape, faint), mode, 1.0);
+                // Drawn apart, as its opacity asks, then composited in Normal.
+                (steps.merge(&[below, above]), BlendMode::Normal, 0.999)
+            })
+            .collect();
+        let stacked = steps.merge(&groups);
+        let program = Steps(steps.0.clone()).program(stacked, CLEAR);
+        let pixels = session.render(&program, &view).expect("drawn");
+        assert_bounded(&pixels, &format!("{mode:?}"));
+        assert_close(&pixels, &reference::render(&program, &view));
+        // An opaque white over them all shows itself alone: an infinity below made it NaN.
+        groups.push((steps.draw(&shape, WHITE), BlendMode::Normal, 1.0));
+        let root = steps.merge(&groups);
+        let pixels = session.render(&steps.program(root, CLEAR), &view);
+        assert_eq!(
+            at(&pixels.expect("drawn"), 32.0, 24.0),
+            [1.0; 4],
+            "{mode:?}"
+        );
     }
     gpu.assert_no_validation_errors();
 }

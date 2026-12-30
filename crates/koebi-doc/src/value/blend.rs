@@ -140,7 +140,7 @@ impl BlendMode {
     /// `backdrop` (premultiplied) in the mode: source-over with blending,
     /// `co = cs·(1 − ab) + cb·(1 − as) + as·ab·B(Cb, Cs)` and `ao = as + ab·(1 − as)`, or
     /// destination-out for Erase, `co = cb·(1 − as)`, `ao = ab·(1 − as)`. The canvas's
-    /// `composite.frag` computes the same in the same order.
+    /// `composite.frag` computes the same in the same order, then bounds the light.
     #[must_use]
     pub fn composite(self, backdrop: [f32; 4], source: [f32; 4]) -> [f32; 4] {
         let mode = self;
