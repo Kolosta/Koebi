@@ -111,16 +111,20 @@ impl Affine {
     /// The location, rotation and scale this transform is made of, with the skew left over: a
     /// non-uniform scale under a rotation, composed through a parent, shears, and a location,
     /// rotation and scale cannot hold a shear. `skew` is the tangent of the shear angle (0 when
-    /// there is none). Mirrors appear as a negative y scale.
+    /// there is none). Mirrors appear as a negative y scale. Flat along x, its rotation is the
+    /// one its y axis tells.
     pub fn decompose(self) -> Decomposed {
         let [a, b, c, d, e, f] = self.coefficients;
         let scale_x = a.hypot(b);
-        let rotation = b.atan2(a);
-        let det = self.determinant();
-        let (scale_y, skew) = if scale_x > f64::MIN_POSITIVE {
-            (det / scale_x, (a * c + b * d) / (scale_x * scale_x))
+        let along_y = c.hypot(d);
+        let (rotation, scale_y, skew) = if scale_x > f64::MIN_POSITIVE {
+            let scale_y = self.determinant() / scale_x;
+            let skew = (a * c + b * d) / (scale_x * scale_x);
+            (b.atan2(a), scale_y, skew)
+        } else if along_y > f64::MIN_POSITIVE {
+            ((-c).atan2(d), along_y, 0.0)
         } else {
-            (c.hypot(d), 0.0)
+            (0.0, along_y, 0.0)
         };
         Decomposed {
             transform: Transform {
@@ -195,6 +199,19 @@ impl Transform {
             self.location.x,
             self.location.y,
         ])
+    }
+
+    /// The affine of this placement scaling and turning about `pivot`, not the origin: scale,
+    /// then rotate, both about `pivot`, then translate. A point at `pivot` only moves by the
+    /// location; about the origin, [`Self::to_affine`].
+    pub fn about(self, pivot: Vector) -> Affine {
+        let turned = Self {
+            location: Vector::ZERO,
+            ..self
+        }
+        .to_affine();
+        let offset = self.location + pivot - turned.apply_vector(pivot);
+        Affine::translate(offset) * turned
     }
 
     /// The same placement written as `like` is: its x scale of the same sign, and its rotation
@@ -346,6 +363,22 @@ mod tests {
     }
 
     #[test]
+    fn a_placement_flat_along_an_axis_keeps_its_turn() {
+        for (x, y) in [(0.0, 2.0), (2.0, 0.0), (0.0, 0.0)] {
+            let flat = Transform {
+                location: Vector::new(1.0, 2.0),
+                rotation: 0.8,
+                scale: Vector::new(x, y),
+            };
+            let found = flat.to_affine().decompose();
+            assert!(close(found.to_affine(), flat.to_affine(), 1e-12));
+            if x != y {
+                assert!((found.transform.rotation - 0.8).abs() < 1e-12, "{found:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_decomposed_transform_makes_itself_again_skew_included() {
         let sheared = Affine::translate(Vector::new(4.0, -3.0))
             * Affine::scale(2.0, 1.0)
@@ -354,6 +387,34 @@ mod tests {
         let found = sheared.decompose();
         assert!(found.skew.abs() > 0.1, "{found:?}");
         assert!(close(found.to_affine(), sheared, 1e-12));
+    }
+
+    #[test]
+    fn a_placement_about_a_pivot_scales_and_turns_there_then_moves() {
+        let placement = Transform {
+            location: Vector::new(5.0, -2.0),
+            rotation: 0.4,
+            scale: Vector::new(2.0, -0.5),
+        };
+        let pivot = Vector::new(3.0, 7.0);
+        let expected = Affine::translate(placement.location)
+            * Affine::translate(pivot)
+            * Affine::rotate(0.4)
+            * Affine::scale(2.0, -0.5)
+            * Affine::translate(-pivot);
+        assert!(close(placement.about(pivot), expected, 1e-12));
+        // The pivot only moves by the location.
+        let at = placement.about(pivot) * Point::new(3.0, 7.0);
+        assert!(
+            (at.x - 8.0).abs() < 1e-12 && (at.y - 5.0).abs() < 1e-12,
+            "{at:?}"
+        );
+        // About the origin, the placement's own affine.
+        assert!(close(
+            placement.about(Vector::ZERO),
+            placement.to_affine(),
+            0.0
+        ));
     }
 
     #[test]

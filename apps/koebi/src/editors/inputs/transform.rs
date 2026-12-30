@@ -99,7 +99,8 @@ pub(super) fn fields(
 /// The parts `affine` reads as: those `kept`, while they still make it; else its own, written
 /// as those were ([`Transform::written_as`](koebi_geom::Transform::written_as)).
 /// [`Affine::decompose`] gives a positive x scale and a turn within half a turn of none, where
-/// the parts a field wrote may be mirrored, turned further or flat, which has no turn of its own.
+/// the parts a field wrote may be mirrored, turned further, or flat along both axes, which has no
+/// turn of its own.
 fn read(affine: Affine, kept: Option<Decomposed>) -> Decomposed {
     let found = affine.decompose();
     match kept {
@@ -137,11 +138,12 @@ mod tests {
 
     #[test]
     fn parts_kept_read_as_written_while_they_make_the_transform() {
-        // Mirrored, turned past half a turn, flat: none reads back from the matrix alone.
+        // Mirrored, turned past half a turn, flat along both axes: none reads back from the
+        // matrix alone.
         for kept in [
             parts(0.5, (-1.0, 2.0)),
             parts(4.0, (1.5, 1.0)),
-            parts(0.7, (0.0, 2.0)),
+            parts(0.7, (0.0, 0.0)),
         ] {
             assert_eq!(read(kept.to_affine(), Some(kept)), kept);
         }

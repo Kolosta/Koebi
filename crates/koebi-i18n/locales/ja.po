@@ -1851,6 +1851,21 @@ msgstr "ジオメトリ変形"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Translate geometry"
+msgstr "ジオメトリ移動"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotate geometry"
+msgstr "ジオメトリ回転"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scale geometry"
+msgstr "ジオメトリ拡大縮小"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "Boolean"
 msgstr "ブーリアン"
 
@@ -2258,6 +2273,16 @@ msgstr "回転"
 msgctxt "node"
 msgid "Scale"
 msgstr "スケール"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Translation"
+msgstr "移動量"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pivot"
+msgstr "ピボット"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -3553,6 +3578,20 @@ msgid "Compositing"
 msgstr "合成"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Translation"
+msgstr "移動量"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Pivot"
+msgstr "ピボット"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr "角度"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Operation"
 msgstr "演算"
 
@@ -3588,11 +3627,6 @@ msgstr "分布"
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Sweep"
 msgstr "開き角"
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Angle"
-msgstr "角度"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Align to Circle"
@@ -3633,14 +3667,42 @@ msgid "End Trim"
 msgstr "終点のトリム"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Transform"
+msgstr "トランスフォーム"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Translate"
+msgstr "移動"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Rotate"
+msgstr "回転"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Scale"
+msgstr "スケール"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Boolean"
 msgstr "ブーリアン"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Offset"
+msgstr "オフセット"
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Array"
 msgstr "配列"
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Along Path"
 msgstr "パスに沿って"
 
@@ -3992,10 +4054,6 @@ msgstr "辺の中点"
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Closest"
 msgstr "最近接"
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-msgid "Pivot"
-msgstr "ピボット"
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Median"
@@ -6068,6 +6126,16 @@ msgid_plural ""
 "{count} objects were left as they were: links drive their transforms "
 "or their modifiers."
 msgstr[0] "{count} 個のオブジェクトはそのままです：リンクがトランスフォームやモディファイアーを制御しています。"
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object was left as it was: its Rotate or Scale modifiers "
+"cannot do the same to a stretched or turned shape."
+msgid_plural ""
+"{count} objects were left as they were: their Rotate or Scale "
+"modifiers cannot do the same to a stretched or turned shape."
+msgstr[0] ""
+"{count} 個のオブジェクトはそのままです：回転やスケールのモディファイアーは、引き伸ばしたり回転したりした形に同じようには適用できません。"
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
@@ -8736,6 +8804,15 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Boolean"
+#~ msgstr "ブーリアン"
+
+#~ msgid "Array"
+#~ msgstr "配列"
+
+#~ msgid "Along Path"
+#~ msgstr "パスに沿って"
 
 #~ msgid ""
 #~ "Deletes the selected nodes: an object with what only it uses, "

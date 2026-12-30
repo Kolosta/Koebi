@@ -179,7 +179,9 @@ it reports as an `Issue` while the document still opens:
   as unplaced (format 7). Nodes of formats 1 to 7 hide their unused sockets (format 8), and
   nodes of formats 1 to 8 show no live preview (format 9). Nodes of formats 1 to 9 hide their
   unused sockets unless they have `unused-shown` (format 10, where a node shows them unless it
-  has `unused-hidden`).
+  has `unused-hidden`). A Path Data of formats 1 to 10, without `Object`, gives its own points
+  (format 11), and a Transform geometry of formats 1 to 11, without a translation, a rotation, a
+  scale and a pivot of its own, moves by its `Transform` alone (format 12).
 
 A document just opened has nothing to undo and is unchanged.
 

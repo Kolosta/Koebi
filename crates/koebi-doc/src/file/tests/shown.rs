@@ -52,7 +52,7 @@ pub(super) fn hiding_unused(document: &Document) -> Document {
 }
 
 /// The file `bytes` with its graph's format said to be `format`.
-fn of_format(bytes: &[u8], format: u64) -> Vec<u8> {
+pub(super) fn of_format(bytes: &[u8], format: u64) -> Vec<u8> {
     with_graph(bytes, |record| {
         copy(record, &|writer, field| {
             if field.name == "format" {

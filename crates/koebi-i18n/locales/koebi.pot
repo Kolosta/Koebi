@@ -1850,6 +1850,21 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
+msgid "Translate geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Rotate geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Scale geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
 msgid "Boolean"
 msgstr ""
 
@@ -2256,6 +2271,16 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Translation"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Pivot"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -3552,6 +3577,20 @@ msgid "Compositing"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgid "Translation"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Pivot"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/viewport.rs
+msgid "Angle"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Operation"
 msgstr ""
 
@@ -3586,11 +3625,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
 msgid "Sweep"
-msgstr ""
-
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/viewport.rs
-msgid "Angle"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
@@ -3632,14 +3666,42 @@ msgid "End Trim"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Transform"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Translate"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Rotate"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Scale"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Boolean"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
+msgid "Offset"
+msgstr ""
+
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Array"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
+msgctxt "modifier"
 msgid "Along Path"
 msgstr ""
 
@@ -3990,10 +4052,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Closest"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-msgid "Pivot"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
@@ -6059,6 +6117,16 @@ msgid ""
 msgid_plural ""
 "{count} objects were left as they were: links drive their transforms "
 "or their modifiers."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/origin.rs
+msgid ""
+"{count} object was left as it was: its Rotate or Scale modifiers "
+"cannot do the same to a stretched or turned shape."
+msgid_plural ""
+"{count} objects were left as they were: their Rotate or Scale "
+"modifiers cannot do the same to a stretched or turned shape."
 msgstr[0] ""
 msgstr[1] ""
 

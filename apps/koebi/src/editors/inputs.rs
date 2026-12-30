@@ -20,7 +20,8 @@
 //!   lead's choices decide; a length is not edited while the paints differ in the choice its
 //!   unit follows ([`Field::pixels_when`]): one number would mean two lengths. Its lengths may count the
 //!   view's pixels while another input holds a choice ([`Field::pixels_when`]). A field reads
-//!   the choices of the fields above it, as they settled this frame. The labels' column fits
+//!   the choices of the fields above it, as they settled this frame. A transform may show only
+//!   while it is set ([`Field::when_set`]). The labels' column fits
 //!   the widest label of the layout, shown or not, so that it stays put as fields show.
 //! - **Menus and pickers** are kept by the field's place in the layout, for one node: another
 //!   node's start closed, and a picker left open for the last one keeps its changes.
@@ -71,6 +72,7 @@ pub(crate) struct Field {
     when: [Option<When>; 2],
     pixels: Option<When>,
     is_group_start: bool,
+    is_set_only: bool,
     min: Option<f64>,
 }
 
@@ -85,6 +87,7 @@ impl Field {
             when: [None, None],
             pixels: None,
             is_group_start: false,
+            is_set_only: false,
             min: None,
         }
     }
@@ -110,6 +113,14 @@ impl Field {
             variant,
             is_held: true,
         })
+    }
+
+    /// The same, a transform's, shown only while its input is set: a link drives it, or it holds
+    /// another value than a new node's. Its label heads its rows, and a drag that passes by that
+    /// value keeps them.
+    pub(crate) const fn when_set(mut self) -> Self {
+        self.is_set_only = true;
+        self
     }
 
     /// The same, shown only while input `input` holds another choice than `variant`.
@@ -253,6 +264,21 @@ fn shows(editing: &Editing<'_>, node: NodeId, field: &Field) -> bool {
         .all(|&when| holds(editing, node, when))
 }
 
+/// Whether input `input` of `node` is set: a link drives it, or it holds another value than a
+/// new node of its kind.
+fn is_set(document: &Document, node: NodeId, input: usize) -> bool {
+    let graph = document.graph();
+    let Some(found) = graph.node(node) else {
+        return false;
+    };
+    let initial = match found.kind() {
+        KindRef::Static(kind) => kind.inputs.get(input).map(|decl| decl.initial.value()),
+        _ => None,
+    };
+    !graph.links_into(SocketRef::new(node, input)).is_empty()
+        || found.input(input) != initial.as_ref()
+}
+
 /// How `field`'s lengths read for `node`: in the view's pixels while its condition holds, as
 /// `lengths` reads otherwise.
 fn lengths_of(editing: &Editing<'_>, node: NodeId, field: &Field, lengths: Lengths) -> Lengths {
@@ -278,12 +304,17 @@ pub(crate) fn widest_label(ui: &mut Ui<'_>, kind: &NodeKind, fields: &[Field]) -
                 SocketType::Vector => {
                     Some(PropertyGroup::label_width(ui, &[field.text(), " ", "X"]))
                 }
-                SocketType::Transform => Some(
-                    transform::PARTS
-                        .iter()
-                        .map(|&(label, _)| PropertyGroup::label_width(ui, &[tr(label), " ", "X"]))
-                        .fold(0.0, f32::max),
-                ),
+                SocketType::Transform => {
+                    let heading = PropertyGroup::label_width(ui, &[field.text()]);
+                    Some(
+                        transform::PARTS
+                            .iter()
+                            .map(|&(label, _)| {
+                                PropertyGroup::label_width(ui, &[tr(label), " ", "X"])
+                            })
+                            .fold(heading, f32::max),
+                    )
+                }
                 _ => Some(PropertyGroup::label_width(ui, &[field.text()])),
             }
         })
@@ -331,6 +362,14 @@ pub(crate) fn show(
         });
         if !shows(editing, node, field) {
             continue;
+        }
+        if field.is_set_only && !is_set(editing.session.document(), node, field.input) {
+            // A drag of its parts passing by a new node's value keeps it under the pointer.
+            let was_shown = states.transform.is_some_and(|(at, _)| at == slot);
+            if !(was_shown && editing.session.owner() == Some(editing.owner)) {
+                states.transform = None;
+                continue;
+            }
         }
         if field.is_group_start {
             rows.start_group();
@@ -400,6 +439,10 @@ pub(crate) fn show(
                 }
             }
             (SocketType::Transform, Value::Transform(affine), _) => {
+                if field.is_set_only {
+                    // Its parts' names may be those of the fields above: its own heads them.
+                    rows.row(ui, field.text());
+                }
                 let kept = (slot, &mut states.transform);
                 transform::fields(ui, (rows, lengths), editing, shown, (affine, kept));
             }

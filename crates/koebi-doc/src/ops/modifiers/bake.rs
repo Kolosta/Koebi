@@ -2,20 +2,21 @@
 //! work in moves, and their inputs follow, so that the object keeps its look.
 //!
 //! - **A geometry chain reading the object's space** (a Boolean's) takes what is baked at its
-//!   source ([`bake_at_source`]): its Transform modifiers are conjugated, its Offsets' distances
-//!   scale.
+//!   source ([`bake_at_source`]): what moves geometry in it follows ([`follow`]), its Offsets'
+//!   distances scale.
 //! - **An instancing chain** keeps its copies where they lie ([`bake_copies`]): each Array's
 //!   layout is conjugated as far as its inputs can say it; each Along Path's path moves with
 //!   the geometry, its lengths and its copies' scale growing as lengths do.
 
 use koebi_geom::{Affine, Vector};
 
-use super::{Chain, INPUT, chain, chain_order, feeding, is_geometry_modifier, is_shared_modifier};
+use super::{
+    Chain, INPUT, chain, chain_order, feeding, follow, insert, is_geometry_modifier,
+    is_shared_modifier,
+};
 use crate::graph::Graph;
 use crate::kinds::{along_path, array, offset, path_object, transform_geometry};
-use crate::ops::{
-    Document, Edit, NodeId, OpError, SocketRef, add, bake_into, is_kind, link, set_input,
-};
+use crate::ops::{Document, NodeId, OpError, SocketRef, bake_into, is_kind, set_input};
 use crate::value::{ArrayLine, ArrayMode, SocketValue, Value};
 
 /// Whether a modifier of path object `object`'s geometry chain reads the object's world
@@ -41,18 +42,18 @@ fn uniform_scale(affine: Affine) -> Option<f64> {
 
 /// Moves path object `object`'s geometry by `baked` at its chain's source, for a chain that
 /// reads the object's space ([`reads_world`]): that space moves by `baked` too, so what the
-/// chain reads in it stays where it is. Each transform modifier is conjugated, so that it moves
-/// what it moved as before, and each Offset's distance grows as lengths do. The source takes
-/// `baked` when it is the chain's alone and can take it exactly, else a Transform geometry node
-/// of its own does, just after it. Returns how many Offsets could not keep their look: under a
-/// stretch or a skew, which no distance grows alike, their distance takes the mean scale.
+/// chain reads in it stays where it is. Each modifier that moves geometry moves on what it moved
+/// ([`follow`]), and each Offset's distance grows as lengths do. The source takes `baked` when it
+/// is the chain's alone and can take it exactly, else the Transform geometry just after it does,
+/// put there when there is none that can. Returns how many Offsets could not keep their look: under a stretch or a skew,
+/// which no distance grows alike, their distance takes the mean scale.
 ///
 /// # Errors
 ///
 /// When a modifier of the chain gives its result to something else too, which would move
 /// with it ([`OpError::Shared`]), `baked` cannot be undone ([`OpError::Degenerate`]), a link
-/// drives a transform modifier's transform or an Offset's distance ([`OpError::Driven`]), or an
-/// edit fails.
+/// drives what a modifier moves geometry by or an Offset's distance ([`OpError::Driven`]), a
+/// Rotate or a Scale cannot follow ([`OpError::Inexact`]), or an edit fails.
 pub(in crate::ops) fn bake_at_source(
     doc: &mut Document,
     object: NodeId,
@@ -63,72 +64,52 @@ pub(in crate::ops) fn bake_at_source(
         return Err(OpError::Shared);
     }
     let inverse = baked.inverse().ok_or(OpError::Degenerate)?;
+    // The source takes it, else a Transform geometry first in the chain does, else one of its
+    // own put there. An error after it undoes it: the caller runs in a transaction.
+    let into = (order.first()).map(|&first| (first, SocketRef::new(first, INPUT)));
+    let link = into.and_then(|(first, into)| {
+        let graph = doc.graph();
+        let id = graph.links_into(into).first().copied()?;
+        Some((first, id, graph.link_of(id)?.from))
+    });
+    let mut following = &order[..];
+    if let Some((first, id, source)) = link {
+        let is_its_own = doc.graph().links_from(source).count() == 1;
+        let is_transform = is_kind(doc.graph(), first, transform_geometry::KIND.id);
+        let is_in_source = is_its_own && bake_into(doc, source.node, baked)?;
+        if !is_in_source && is_transform && bake_into(doc, first, baked)? {
+            following = &order[1..];
+        } else if !is_in_source {
+            insert(doc, id, baked)?;
+        }
+    }
     let scale = uniform_scale(baked);
     let mean = baked.determinant().abs().sqrt();
     let mut unkept = 0;
     let mut changed = Vec::new();
     let graph = doc.graph();
-    for node in &order {
-        let is_transform = is_kind(graph, *node, transform_geometry::KIND.id);
-        let input = if is_transform {
-            transform_geometry::TRANSFORM.index()
-        } else if is_kind(graph, *node, offset::KIND.id) {
-            offset::DISTANCE.index()
-        } else {
-            continue;
-        };
-        if !graph.links_into(SocketRef::new(*node, input)).is_empty() {
-            return Err(OpError::Driven);
-        }
-        let current = graph.node(*node).and_then(|node| node.input(input));
-        let value = if is_transform {
-            let current = current
-                .and_then(Affine::from_value)
-                .unwrap_or(Affine::IDENTITY);
-            Value::Transform(baked * current * inverse)
-        } else {
+    let distance = offset::DISTANCE.index();
+    for &node in following {
+        if let Some(followed) = follow(graph, node, baked, inverse)? {
+            changed.extend((followed.into_iter()).map(|(input, value)| (node, input, value)));
+        } else if is_kind(graph, node, offset::KIND.id) {
+            if !graph.links_into(SocketRef::new(node, distance)).is_empty() {
+                return Err(OpError::Driven);
+            }
             unkept += usize::from(scale.is_none());
-            let current = current.and_then(f64::from_value).unwrap_or(0.0);
-            Value::Float(current * scale.unwrap_or(mean))
-        };
-        changed.push((*node, input, value));
+            let current = (graph.node(node).and_then(|node| node.input(distance)))
+                .and_then(f64::from_value)
+                .unwrap_or(0.0);
+            changed.push((
+                node,
+                distance,
+                Value::Float(current * scale.unwrap_or(mean)),
+            ));
+        }
     }
     for (node, input, value) in changed {
         set_input(doc, node, input, value)?;
     }
-    let Some(&first) = order.first() else {
-        return Ok(unkept);
-    };
-    let into = SocketRef::new(first, INPUT);
-    let Some(&id) = doc.graph().links_into(into).first() else {
-        return Ok(unkept);
-    };
-    let source = doc
-        .graph()
-        .link_of(id)
-        .map(|link| link.from)
-        .ok_or(OpError::Customized("the chain has no source"))?;
-    if doc.graph().links_from(source).count() == 1 && bake_into(doc, source.node, baked)? {
-        return Ok(unkept);
-    }
-    doc.apply(Edit::Unlink(id))?;
-    let moved = add(doc, transform_geometry::KIND)?;
-    let transform = transform_geometry::TRANSFORM.index();
-    set_input(doc, moved, transform, Value::Transform(baked))?;
-    link(
-        doc,
-        source,
-        SocketRef::new(moved, transform_geometry::GEOMETRY.index()),
-        None,
-        None,
-    )?;
-    link(
-        doc,
-        SocketRef::new(moved, transform_geometry::RESULT.index()),
-        into,
-        None,
-        None,
-    )?;
     Ok(unkept)
 }
 

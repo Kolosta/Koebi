@@ -13,8 +13,9 @@
 //!
 //! The Info editor says how many objects were left as they were, and why: a scale of zero
 //! flattens them, other objects show them and would change (Apply), links drive their
-//! transforms or their modifiers; and how many changed but for strokes, fills or offsets that
-//! could not follow. When every object was left, it warns.
+//! transforms or their modifiers, their Rotate or Scale modifiers could not follow; and how many
+//! changed but for strokes, fills or offsets that could not follow. When every object was left,
+//! it warns.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-node-graph.md
 
@@ -249,6 +250,8 @@ struct Left {
     shared: u64,
     /// Left as they were: links drive their transforms or their modifiers.
     driven: u64,
+    /// Left as they were: their Rotate or Scale modifiers could not follow.
+    held: u64,
 }
 
 impl Left {
@@ -266,6 +269,7 @@ impl Left {
             Err(OpError::Degenerate) => self.flat += 1,
             Err(OpError::Shared) => self.shared += 1,
             Err(OpError::Driven) => self.driven += 1,
+            Err(OpError::Inexact) => self.held += 1,
             Err(error) => return Err(error),
         }
         Ok(())
@@ -297,6 +301,14 @@ impl Left {
                     "{count} object was left as it was: links drive its transform or its modifiers.",
                     "{count} objects were left as they were: links drive their transforms or their modifiers.",
                     self.driven,
+                ),
+            ),
+            (
+                self.held,
+                trn(
+                    "{count} object was left as it was: its Rotate or Scale modifiers cannot do the same to a stretched or turned shape.",
+                    "{count} objects were left as they were: their Rotate or Scale modifiers cannot do the same to a stretched or turned shape.",
+                    self.held,
                 ),
             ),
             (

@@ -10,8 +10,9 @@
 //! cutting their links ([`cutting`]), the context menu ([`menus`]), adding nodes ([`adding`])
 //! and uses of the document's groups ([`adding_groups`]), arranging them ([`arranging`]), node
 //! groups ([`groups`]) and editing inside one ([`inside`]), through the application's keymap
-//! ([`routed`]). A large graph of 200 nodes and the editor's
-//! rows of the performance baseline ([`large`]), and 2 000 nodes at three zooms ([`far`]).
+//! ([`routed`]), and the nodes that move geometry ([`transforming`]). A large graph of 200 nodes
+//! and the editor's rows of the performance baseline ([`large`]), and 2 000 nodes at three zooms
+//! ([`far`]).
 
 use std::time::Duration;
 
@@ -63,6 +64,7 @@ mod routed;
 mod select;
 mod select_all;
 mod sockets;
+mod transforming;
 mod types;
 
 const ID: WidgetId = WidgetId::new("node graph");

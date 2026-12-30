@@ -151,7 +151,46 @@ reference` (or `cargo xtask bless`) and commit the page.
 | Input | Type | Initial value | Notes |
 | --- | --- | --- | --- |
 | Geometry | `geometry` | none (links only) |  |
+| Translation | `vector` | `(0, 0)` | length |
+| Rotation | `float` | `0` | angle |
+| Scale | `vector` | `(1, 1)` |  |
+| Pivot | `vector` | `(0, 0)` | length |
 | Transform | `transform` | identity |  |
+
+| Output | Type |
+| --- | --- |
+| Geometry | `geometry` |
+
+### Translate geometry (`koebi.geometry.translate`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Geometry | `geometry` | none (links only) |  |
+| Translation | `vector` | `(0, 0)` | length |
+
+| Output | Type |
+| --- | --- |
+| Geometry | `geometry` |
+
+### Rotate geometry (`koebi.geometry.rotate`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Geometry | `geometry` | none (links only) |  |
+| Angle | `float` | `0` | angle |
+| Pivot | `vector` | `(0, 0)` | length |
+
+| Output | Type |
+| --- | --- |
+| Geometry | `geometry` |
+
+### Scale geometry (`koebi.geometry.scale`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Geometry | `geometry` | none (links only) |  |
+| Scale | `vector` | `(1, 1)` |  |
+| Pivot | `vector` | `(0, 0)` | length |
 
 | Output | Type |
 | --- | --- |

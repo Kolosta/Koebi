@@ -2,10 +2,13 @@
 //! the modifiers' fields, each change one undo step; its image.
 
 use koebi_doc::NodeKind;
-use koebi_doc::kinds::{boolean, offset, transform_geometry};
+use koebi_doc::kinds::{
+    boolean, offset, rotate_geometry, scale_geometry, transform_geometry, translate_geometry,
+};
 
 use super::super::Tab;
 use super::super::modifiers::{ids as modifier_ids, part};
+use super::transform_modifier::{a_move, set_transform};
 use super::*;
 
 /// The id of the Modifiers tab's part `part`.
@@ -79,6 +82,13 @@ impl Harness {
     }
 }
 
+/// The place of `kind` in Add Modifier's menu.
+fn offered(kind: &NodeKind) -> usize {
+    (ops::MODIFIERS.iter())
+        .position(|modifier| modifier.id == kind.id)
+        .expect("a modifier's kind")
+}
+
 #[test]
 fn the_modifiers_tab_shows_for_a_path_object_and_stays_chosen_through_another() {
     let (document, [square, group]) = document(0);
@@ -104,7 +114,7 @@ fn the_modifiers_tab_shows_for_a_path_object_and_stays_chosen_through_another() 
 fn add_modifier_adds_the_kind_chosen_last_in_one_step() {
     let (mut harness, square, _, _) = modified(&[], 480.0);
     let steps = harness.steps();
-    harness.choose(modifiers(modifier_ids::ADD), 1);
+    harness.choose(modifiers(modifier_ids::ADD), offered(boolean::KIND));
     let [boolean] = harness.modifiers(square)[..] else {
         panic!("one modifier added");
     };
@@ -118,7 +128,7 @@ fn add_modifier_adds_the_kind_chosen_last_in_one_step() {
     );
     assert_eq!(harness.steps(), steps + 1);
     assert_eq!(harness.last_step(), Some("Add Modifier"));
-    harness.choose(modifiers(modifier_ids::ADD), 2);
+    harness.choose(modifiers(modifier_ids::ADD), offered(offset::KIND));
     let chain = harness.modifiers(square);
     assert_eq!(chain.len(), 2);
     assert_eq!(chain[0], boolean);
@@ -250,7 +260,7 @@ fn the_controls_wait_while_a_gesture_runs_and_a_shared_stack_keeps_its_order() {
     let steps = harness.steps();
     harness.click(of(grown, part::EYE));
     harness.click(of(grown, part::REMOVE));
-    harness.choose(modifiers(modifier_ids::ADD), 0);
+    harness.choose(modifiers(modifier_ids::ADD), offered(offset::KIND));
     drag_grip(&mut harness, grip, below);
     assert_eq!(harness.modifiers(square), [moved, grown]);
     assert_eq!(harness.steps(), steps);
@@ -334,22 +344,14 @@ fn a_modifier_s_fields_edit_it_in_one_step_each_the_miter_limit_for_mitered_join
     let [moved, grown] = added[..] else {
         unreachable!()
     };
-    // The transform's location x: under its input, its part and its axis.
-    let location = input(moved, transform_geometry::TRANSFORM.index())
-        .with(0)
-        .with(0);
+    // The transform's translation x: under its input, its axis.
+    let translation = transform_geometry::TRANSLATION.index();
     let steps = harness.steps();
-    harness.type_in(location, "12");
-    let affine = match harness
-        .document()
-        .graph()
-        .node(moved)
-        .and_then(|node| node.input(transform_geometry::TRANSFORM.index()))
-    {
-        Some(koebi_doc::Value::Transform(affine)) => *affine,
-        other => panic!("a transform: {other:?}"),
-    };
-    assert!((affine.decompose().transform.location.x - 12.0).abs() < 1e-9);
+    harness.type_in(input(moved, translation).with(0), "12");
+    assert_eq!(
+        (harness.document().graph().node(moved)).and_then(|node| node.input(translation)),
+        Some(&koebi_doc::Value::Vector(Vector::new(12.0, 0.0)))
+    );
     assert_eq!(harness.steps(), steps + 1);
     // Round joins by default: no miter limit, until the joins are mitered.
     let limit = input(grown, offset::MITER_LIMIT.index());
@@ -393,12 +395,20 @@ fn a_steady_frame_of_the_modifiers_tab_allocates_nothing() {
 
 #[test]
 fn the_modifiers_tab_cuts_no_label_in_any_language() {
-    let kinds = [transform_geometry::KIND, boolean::KIND, offset::KIND];
+    let kinds = [
+        transform_geometry::KIND,
+        translate_geometry::KIND,
+        rotate_geometry::KIND,
+        scale_geometry::KIND,
+        boolean::KIND,
+        offset::KIND,
+    ];
     for language in koebi_i18n::languages() {
         koebi_i18n::with_language(language, || {
-            let (mut harness, _, _, added) = modified(&kinds, 900.0);
-            // Every detail shown: mitered joins.
-            harness.choose(input(added[2], offset::JOIN.index()), 0);
+            let (mut harness, _, _, added) = modified(&kinds, 1200.0);
+            // Every detail shown: a transform set, mitered joins.
+            set_transform(&mut harness, added[0], a_move());
+            harness.choose(input(added[5], offset::JOIN.index()), 0);
             let cut: Vec<_> = harness.state.truncated_labels().collect();
             assert!(cut.is_empty(), "{}: {cut:?}", language.code());
         });
@@ -424,78 +434,6 @@ fn the_modifiers_tab_golden() {
     harness.input.pointer_moved(Vec2::new(-10.0, -10.0));
     harness.settle();
     assert_golden(&mut harness, "properties_modifiers");
-}
-
-/// The transform of Transform modifier `modifier`.
-fn transform_of(harness: &Harness, modifier: NodeId) -> koebi_geom::Affine {
-    match (harness.document().graph().node(modifier))
-        .and_then(|node| node.input(transform_geometry::TRANSFORM.index()))
-    {
-        Some(koebi_doc::Value::Transform(affine)) => *affine,
-        other => panic!("a transform: {other:?}"),
-    }
-}
-
-/// Whether the linear parts of `affine` are `expected` (a, b, c, d) within a hair.
-fn is_linear(affine: koebi_geom::Affine, expected: [f64; 4]) -> bool {
-    (affine.coefficients.iter().zip(expected)).all(|(found, wanted)| (found - wanted).abs() < 1e-9)
-}
-
-#[test]
-fn a_transform_s_parts_read_as_they_were_written_mirrored_turned_or_flat() {
-    // The fields read the parts back from the matrix, which writes a mirror as a half turn and
-    // loses the turn of a flat scale.
-    let (mut harness, _, _, added) = modified(&[transform_geometry::KIND], 900.0);
-    let moved = added[0];
-    let key = input(moved, transform_geometry::TRANSFORM.index());
-    let (rotation, scale_x) = (key.with(1), key.with(2).with(0));
-    harness.type_in(scale_x, "-1");
-    harness.type_in(rotation, "90");
-    // Mirrored along x, then turned a quarter: x goes to (0, -1), y to (-1, 0).
-    let mirrored = [0.0, -1.0, -1.0, 0.0];
-    let found = transform_of(&harness, moved);
-    assert!(is_linear(found, mirrored), "{found:?}");
-    // Flat, then whole again: the turn and the mirror stay.
-    harness.type_in(scale_x, "0");
-    harness.type_in(scale_x, "-1");
-    let found = transform_of(&harness, moved);
-    assert!(is_linear(found, mirrored), "{found:?}");
-}
-
-#[test]
-fn a_transform_s_scale_dragged_below_zero_holds_still() {
-    // Each frame read the mirror back as a half turn, and the drag wrote it flipped again.
-    let (mut harness, _, _, added) = modified(&[transform_geometry::KIND], 900.0);
-    let moved = added[0];
-    let scale_x = input(moved, transform_geometry::TRANSFORM.index())
-        .with(2)
-        .with(0);
-    let mut at = harness.rect_of(scale_x).center();
-    harness.input.pointer_moved(at);
-    harness.frame();
-    harness.input.primary_button(true, at);
-    harness.frame();
-    // Leftwards until the scale goes below zero.
-    for _ in 0..400 {
-        // As the window feeds it: the position, and the motion a locked pointer reports alone.
-        at.x -= 10.0;
-        harness.input.pointer_moved_by(Vec2::new(-10.0, 0.0));
-        harness.input.pointer_moved(at);
-        harness.frame();
-        if transform_of(&harness, moved).coefficients[0] < 0.0 {
-            break;
-        }
-    }
-    let dragged = transform_of(&harness, moved);
-    assert!(dragged.coefficients[0] < 0.0, "{dragged:?}");
-    // Held still: it stays mirrored, frame after frame.
-    for _ in 0..3 {
-        harness.frame();
-        assert_eq!(transform_of(&harness, moved), dragged);
-    }
-    harness.input.primary_button(false, at);
-    harness.frame();
-    assert_eq!(transform_of(&harness, moved), dragged);
 }
 
 #[test]
@@ -533,4 +471,19 @@ fn a_lifted_modifier_whose_place_changes_under_it_is_let_go() {
     assert_eq!(harness.modifiers(square), [lifted, last]);
     assert_eq!(harness.steps(), steps);
     assert!((harness.rect_of(panel(last)).min.y - shown).abs() < 0.5);
+}
+
+#[test]
+fn the_panels_of_what_moves_geometry_one_way_golden() {
+    // A Translate folded, a Rotate and a Scale open.
+    let kinds = [
+        translate_geometry::KIND,
+        rotate_geometry::KIND,
+        scale_geometry::KIND,
+    ];
+    let (mut harness, _, _, added) = modified(&kinds, 240.0);
+    harness.click(panel(added[0]));
+    harness.input.pointer_moved(Vec2::new(-10.0, -10.0));
+    harness.settle();
+    assert_golden(&mut harness, "properties_moving_modifiers");
 }

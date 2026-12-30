@@ -1,16 +1,20 @@
 //! The geometry nodes ([`super`]): sources (a path, a rectangle, an ellipse, a polygon) and the
-//! modifiers of a geometry chain (a transform, a boolean, an offset), as the contours they give
-//! from their inputs.
+//! modifiers of a geometry chain (a transform, a boolean, an offset), and the nodes that move
+//! geometry (translate, rotate, scale), as the contours they give from their inputs.
 
 use std::sync::Arc;
 
 use koebi_geom::{
-    Affine, Anchor, BooleanOp, Contours, FillRule, Join, Path, Point, Rect, Spline, Subpath, Vector,
+    Affine, Anchor, BooleanOp, Contours, FillRule, Join, Path, Point, Rect, Spline, Subpath,
+    Transform, Vector,
 };
 
 use super::{Context, Evaluator, Out};
 use crate::graph::{NodeId, Settings};
-use crate::kinds::{boolean, ellipse, offset, path_data, polygon, rectangle, transform_geometry};
+use crate::kinds::{
+    boolean, ellipse, offset, path_data, polygon, rectangle, rotate_geometry, scale_geometry,
+    transform_geometry, translate_geometry,
+};
 use crate::value::StrokeJoin;
 
 impl Evaluator {
@@ -71,11 +75,9 @@ impl Evaluator {
                 _ => Contours::default(),
             })));
         }
-        if id == transform_geometry::KIND.id {
-            let geometry = self.input(context, node, transform_geometry::GEOMETRY.index());
-            let affine = self
-                .value::<Affine>(context, node, transform_geometry::TRANSFORM.index())
-                .unwrap_or(Affine::IDENTITY);
+        if let Some(affine) = self.moving(context, node, id) {
+            // Every node moving geometry takes it first.
+            let geometry = self.input(context, node, MOVED);
             return Some(match geometry {
                 Out::Geometry(contours) => Out::Geometry(Arc::new(contours.transformed(affine))),
                 _ => Out::None,
@@ -136,7 +138,60 @@ impl Evaluator {
         }
         None
     }
+
+    /// What node `node`, of the kind `id` names, moves the geometry it takes by: a Transform,
+    /// Translate, Rotate or Scale geometry's affine from its inputs. `None` for another kind.
+    fn moving(&mut self, context: &Context<'_>, node: NodeId, id: &str) -> Option<Affine> {
+        let float = |this: &mut Self, index: usize, default: f64| {
+            this.value::<f64>(context, node, index).unwrap_or(default)
+        };
+        let vector = |this: &mut Self, index: usize, default: Vector| {
+            this.value::<Vector>(context, node, index)
+                .unwrap_or(default)
+        };
+        let one = Vector::new(1.0, 1.0);
+        if id == transform_geometry::KIND.id {
+            use transform_geometry::{PIVOT, ROTATION, SCALE, TRANSFORM, TRANSLATION};
+            let own = Transform {
+                location: vector(self, TRANSLATION.index(), Vector::ZERO),
+                rotation: float(self, ROTATION.index(), 0.0),
+                scale: vector(self, SCALE.index(), one),
+            };
+            let pivot = vector(self, PIVOT.index(), Vector::ZERO);
+            let transform = (self.value::<Affine>(context, node, TRANSFORM.index()))
+                .unwrap_or(Affine::IDENTITY);
+            return Some(transform_geometry::affine(own, pivot, transform));
+        }
+        if id == translate_geometry::KIND.id {
+            let index = translate_geometry::TRANSLATION.index();
+            return Some(translate_geometry::affine(vector(
+                self,
+                index,
+                Vector::ZERO,
+            )));
+        }
+        if id == rotate_geometry::KIND.id {
+            let angle = float(self, rotate_geometry::ANGLE.index(), 0.0);
+            let pivot = vector(self, rotate_geometry::PIVOT.index(), Vector::ZERO);
+            return Some(rotate_geometry::affine(angle, pivot));
+        }
+        if id == scale_geometry::KIND.id {
+            let scale = vector(self, scale_geometry::SCALE.index(), one);
+            let pivot = vector(self, scale_geometry::PIVOT.index(), Vector::ZERO);
+            return Some(scale_geometry::affine(scale, pivot));
+        }
+        None
+    }
 }
+
+/// The input every node moving geometry takes it by: the first, for each of them.
+const MOVED: usize = 0;
+const _: () = assert!(
+    transform_geometry::GEOMETRY.index() == MOVED
+        && translate_geometry::GEOMETRY.index() == MOVED
+        && rotate_geometry::GEOMETRY.index() == MOVED
+        && scale_geometry::GEOMETRY.index() == MOVED
+);
 
 /// A rectangle of `size` centered on the origin, its corners rounded by `radius` (quarter
 /// circles as cubics, as the editable ellipse's).

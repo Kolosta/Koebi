@@ -1,13 +1,11 @@
-//! `.koebi` files kept from every format version (`tests/files/`): each still opens, without
-//! an issue, to the document it was written from. `KOEBI_BLESS=1` writes the current version's
-//! sample when it is missing; older samples are never written again.
-
-use std::path::{Path, PathBuf};
+//! The documents of the samples kept of each version of the format, made again as they were
+//! written.
 
 use koebi_core::LinearRgba;
-use koebi_doc::file::{self, DocumentFile, Meta, PreviewZone};
+use koebi_doc::file::{DocumentFile, Meta, PreviewZone};
 use koebi_doc::kinds::{
-    array, document, fill, group_object, merge, object_info, path_data, path_object, swatch, vector,
+    array, document, fill, group_object, merge, object_info, path_data, path_object,
+    rotate_geometry, scale_geometry, swatch, transform_geometry, translate_geometry, vector,
 };
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::transforms::{self, Locks};
@@ -17,13 +15,6 @@ use koebi_doc::{
     Value,
 };
 use koebi_geom::{Point, Vector};
-
-fn sample(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("files")
-        .join(name)
-}
 
 fn set(doc: &mut Document, node: NodeId, index: usize, value: Value) {
     doc.apply(Edit::SetInput { node, index, value })
@@ -521,8 +512,72 @@ fn version_15() -> DocumentFile {
     sample
 }
 
+/// The document of the version 16 sample, of graph format 12, whose Transform geometry has
+/// values of its own: version 15's, its first path object moved by a Transform modifier set in
+/// each of them; and, linked in a row that no object draws, a Translate, a Rotate and a Scale
+/// geometry.
+fn version_16() -> DocumentFile {
+    let mut sample = version_15();
+    let doc = &mut sample.document;
+    let object = (doc.graph().nodes())
+        .find(|node| node.kind().id() == path_object::KIND.id)
+        .expect("a path object")
+        .id();
+    let moved = ops::add_modifier(doc, object, transform_geometry::KIND).expect("a modifier");
+    let [translated, rotated, scaled] = [
+        translate_geometry::KIND,
+        rotate_geometry::KIND,
+        scale_geometry::KIND,
+    ]
+    .map(|kind| doc.add_node(kind).expect("a node"));
+    let xy = |x: f64, y: f64| Value::Vector(Vector::new(x, y));
+    for (node, input, value) in [
+        (
+            moved,
+            transform_geometry::TRANSLATION.index(),
+            xy(4.0, -2.0),
+        ),
+        (
+            moved,
+            transform_geometry::ROTATION.index(),
+            Value::Float(0.25),
+        ),
+        (moved, transform_geometry::SCALE.index(), xy(1.5, 0.5)),
+        (moved, transform_geometry::PIVOT.index(), xy(1.0, 2.0)),
+        (
+            translated,
+            translate_geometry::TRANSLATION.index(),
+            xy(-3.0, 1.0),
+        ),
+        (rotated, rotate_geometry::ANGLE.index(), Value::Float(-0.5)),
+        (rotated, rotate_geometry::PIVOT.index(), xy(2.0, 0.0)),
+        (scaled, scale_geometry::SCALE.index(), xy(2.0, 3.0)),
+        (scaled, scale_geometry::PIVOT.index(), xy(0.0, -1.0)),
+    ] {
+        set(doc, node, input, value);
+    }
+    let chain = [
+        (translated, translate_geometry::RESULT.index()),
+        (rotated, rotate_geometry::RESULT.index()),
+        (scaled, scale_geometry::RESULT.index()),
+    ];
+    for pair in chain.windows(2) {
+        let (from, into) = (pair[0], pair[1].0);
+        link(
+            doc,
+            SocketRef::new(from.0, from.1),
+            SocketRef::new(into, 0),
+            0,
+            None,
+        );
+    }
+    doc.reset_history();
+    sample.meta.name = "Version 16".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-fn kept() -> [(&'static str, DocumentFile, bool); 15] {
+pub(super) fn kept() -> [(&'static str, DocumentFile, bool); 16] {
     [
         ("version-1.koebi", hiding_unused(version_1()), false),
         ("version-2.koebi", hiding_unused(version_2()), false),
@@ -538,32 +593,7 @@ fn kept() -> [(&'static str, DocumentFile, bool); 15] {
         ("version-12.koebi", version_12(), false),
         ("version-13.koebi", version_13(), false),
         ("version-14.koebi", version_14(), false),
-        ("version-15.koebi", version_15(), true),
+        ("version-15.koebi", version_15(), false),
+        ("version-16.koebi", version_16(), true),
     ]
-}
-
-#[test]
-fn every_kept_version_opens_to_its_document() {
-    for (name, expected, current) in kept() {
-        let path = sample(name);
-        if current && !path.exists() && std::env::var_os("KOEBI_BLESS").is_some() {
-            std::fs::write(&path, file::write(&expected)).expect("the sample written");
-        }
-        let bytes = std::fs::read(&path).unwrap_or_else(|_| {
-            panic!("tests/files/{name} (KOEBI_BLESS=1 writes the current one)")
-        });
-        let (opened, issues) = file::read(&bytes).expect("the sample opens");
-        assert_eq!(issues, [], "{name}: {issues:?}");
-        assert_eq!(
-            opened.document.content(),
-            expected.document.content(),
-            "{name}"
-        );
-        assert_eq!(opened.meta, expected.meta, "{name}");
-        assert_eq!(opened.zone, expected.zone, "{name}");
-        if current {
-            // The current format's sample, written again, gives the same bytes.
-            assert_eq!(file::write(&opened), bytes, "{name}");
-        }
-    }
 }

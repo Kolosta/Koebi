@@ -65,7 +65,11 @@ use crate::{Graph, kinds};
 /// - **11:** an object input holds a reference, the id of an object of its graph (ADR 0042):
 ///   Object Info's, and Path Data's new `Object` input. A Path Data of an older format lacks it
 ///   and gives its own points, which is what it meant: no migration.
-pub(super) const GRAPH_FORMAT: u64 = 11;
+/// - **12:** Transform geometry has values of its own, `Translation`, `Rotation`, `Scale` and
+///   `Pivot`, which its `Transform` applies after. One of an older format lacks them and takes
+///   their initial values, which move nothing: it moves by its transform alone, which is what
+///   it meant: no migration.
+pub(super) const GRAPH_FORMAT: u64 = 12;
 
 /// The first graph format whose nodes at the origin were placed there: before it, every node
 /// lay there unplaced.
@@ -86,7 +90,7 @@ pub(super) struct Migration {
     pub(super) apply: fn(&Record<'_>) -> RecordWriter,
 }
 
-/// Every migration, in format order. None yet: formats 2, 4 and 11 only added inputs, 3
+/// Every migration, in format order. None yet: formats 2, 4, 11 and 12 only added inputs, 3
 /// settings, 5, 8 and 9 a node field, 6 an input and an output; 7 made a field optional and 10
 /// flipped one, which reading a node takes care of.
 pub(super) const MIGRATIONS: &[Migration] = &[];

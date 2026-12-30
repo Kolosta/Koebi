@@ -133,7 +133,8 @@ feed it.
 - **Instances** (linked duplicates) take another object's `Local layer`, with their own
   transform. Copying the original's location, rotation or scale is a link.
 - **Modifiers:**
-  - Boolean, Offset and the like are geometry nodes in the object's geometry chain. A Boolean
+  - Boolean, Offset, and what moves geometry (Transform, Translate, Rotate and Scale), are
+    geometry nodes in the object's geometry chain. A Boolean
     combines the chain's geometry with an operand, another object's world geometry, read in
     the object's space: its Space input is linked from the object's world transform. A muted
     modifier passes its geometry on: the Modifiers tab's *enabled*;
@@ -279,9 +280,10 @@ walk through them, and the views would have to recognize patterns of several nod
 - **Apply (Ctrl+A):** Location, Rotation, Scale, or All bakes those parts into
   the geometry and resets them. The object keeps its look: its *original* scale becomes the
   applied one, and its children compensate so that they keep their world placement. A geometry
-  chain whose modifiers read the object's space (a Boolean's) takes it at its source, its
-  Transform geometry nodes conjugated, so that what the chain reads in that space stays where
-  it is.
+  chain whose modifiers read the object's space (a Boolean's) takes it at its source, what
+  moves geometry in it conjugated, its pivots following, so that what the chain reads in that
+  space stays where it is. A Rotate under a stretch, or a Scale of two factors under a turn,
+  would be neither: the object is left as it was, and the Info editor says so.
   - An Offset's distance scales with it: exactly under a uniform scale, by the mean scale
     under a stretch or a skew, which no distance grows alike (the Info editor says so).
   - Arrays follow it, their copies kept where they lie: a step is conjugated by what is baked,

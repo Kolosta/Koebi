@@ -310,16 +310,20 @@ what the object holds and resets them, a mirror excepted: a scale of -1 stays on
 baked it would swap the sides of the strokes and marks. A path's points take the bake exactly,
 as a rectangle, an ellipse or a polygon do when they stay one (a rectangle along its axes, a
 polygon turned and scaled evenly); what they cannot take goes through one *Transform Geometry*
-node. A group passes it to its members without a parent of their own. Strokes in document units
-scale with the object (their width, taper, dashes and the lengths of their marks), so that they
+node, in its translation, rotation and scale, which its fields show, or, when it skews, in the
+transform it applies after them. Under a Boolean, which reads another object in the object's
+space, the bake goes to the source of the chain, or to a *Transform* first in it, and the
+modifiers after it that move geometry follow, their pivots at the same points of the drawing. A group passes it to its members without a parent
+of their own. Strokes in document units scale with the object (their width, taper, dashes and the lengths of their marks), so that they
 look as thick, and patterns pinned to it take the bake into their lattices; those in the view's
 pixels or pinned to the document need nothing.
 
 What cannot follow is said in the Info editor, as a warning when it leaves every object as it
 was. An object stays as it was when a scale of zero flattens it, when links drive its location,
 rotation or scale, or, for *Apply*, when other objects show it, through instances, patterns or
-its geometry, or links drive the modifiers its geometry is baked under (baking would change
-them). An object changes, and is counted, when strokes or patterns other objects
+its geometry, or links drive what would have to change of the modifiers its geometry is baked
+under, or one of these is a Rotate or a Scale that cannot follow: a turn of what a stretch made
+is no turn, nor is a scale by two factors one along the axes once turned. An object changes, and is counted, when strokes or patterns other objects
 share or links drive keep their own lengths, when instanced fills pinned to it are laid out
 anew from its origin, when *Apply* turns it: patterns and instanced fills fill the bounds of
 its own geometry, which a turn changes, or when *Apply* stretches or skews a geometry an Offset

@@ -1,8 +1,9 @@
 //! The modifiers of path objects ([ADR 0028], *Objects as clusters*): the nodes of an object's
 //! two chains, each feeding the next alone.
 //!
-//! - **Its geometry chain** runs from its source to its Geometry input: Transform, Boolean and
-//!   Offset geometry nodes, the first one its source feeds.
+//! - **Its geometry chain** runs from its source to its Geometry input: what moves geometry
+//!   (Transform, Translate, Rotate and Scale geometry nodes), Boolean and Offset geometry
+//!   nodes, the first one its source feeds.
 //! - **Its instancing chain** runs from what it draws (its Drawing output) to what it shows in
 //!   its place (its Arranged input): Arrays, each copying what the one before gives, and Along
 //!   Paths, each adding copies of another object's layer along the object's own geometry (its
@@ -26,21 +27,29 @@
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-as-a-typed-node-graph.md
 
 mod bake;
+mod moving;
 
 pub(super) use bake::{bake_at_source, bake_copies, reads_world};
+pub(super) use moving::{follow, insert, take};
 
 use super::{
     Document, Edit, Graph, LinkStatus, NodeId, OpError, SocketRef, add, check_path_object, is_kind,
     link, transaction,
 };
 use crate::kind::{Family, NodeKind};
-use crate::kinds::{along_path, array, boolean, offset, path_object, transform_geometry};
+use crate::kinds::{
+    along_path, array, boolean, offset, path_object, rotate_geometry, scale_geometry,
+    transform_geometry, translate_geometry,
+};
 
-/// The modifier kinds Add Modifier offers, in its menu's order: the geometry modifiers, then
-/// the instancing ones. Each takes what it changes at its first input and gives the result at
-/// its first output.
-pub const KINDS: [&NodeKind; 5] = [
+/// The modifier kinds Add Modifier offers, in its menu's order: the geometry modifiers, what
+/// moves geometry first, then the instancing ones. Each takes what it changes at its first
+/// input and gives the result at its first output.
+pub const KINDS: [&NodeKind; 8] = [
     transform_geometry::KIND,
+    translate_geometry::KIND,
+    rotate_geometry::KIND,
+    scale_geometry::KIND,
     boolean::KIND,
     offset::KIND,
     array::KIND,
@@ -55,11 +64,17 @@ pub(super) const RESULT: usize = 0;
 
 const _: () = assert!(
     transform_geometry::GEOMETRY.index() == INPUT
+        && translate_geometry::GEOMETRY.index() == INPUT
+        && rotate_geometry::GEOMETRY.index() == INPUT
+        && scale_geometry::GEOMETRY.index() == INPUT
         && boolean::GEOMETRY.index() == INPUT
         && offset::GEOMETRY.index() == INPUT
         && array::LAYER.index() == INPUT
         && along_path::LAYER.index() == INPUT
         && transform_geometry::RESULT.index() == RESULT
+        && translate_geometry::RESULT.index() == RESULT
+        && rotate_geometry::RESULT.index() == RESULT
+        && scale_geometry::RESULT.index() == RESULT
         && boolean::RESULT.index() == RESULT
         && offset::RESULT.index() == RESULT
         && array::RESULT.index() == RESULT
@@ -127,7 +142,7 @@ pub fn is_modifier(graph: &Graph, node: NodeId) -> bool {
     Chain::of(graph, node).is_some()
 }
 
-/// Whether `node` is a geometry modifier: Transform, Boolean or Offset geometry.
+/// Whether `node` is a geometry modifier: what moves geometry, Boolean or Offset geometry.
 pub(super) fn is_geometry_modifier(graph: &Graph, node: NodeId) -> bool {
     Chain::of(graph, node) == Some(Chain::Geometry)
 }

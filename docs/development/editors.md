@@ -27,7 +27,7 @@ Templates exercise the editor framework until Koebi has real documents.
 | Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
-| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (for a path object made by a path node: the object it takes its path from, then for its own points their spline, NURBS order, weights, cyclic and knots), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
+| Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (for a path object made by a path node: the object it takes its path from, then for its own points their spline, NURBS order, weights, cyclic and knots), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Translate, Rotate, Scale, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
 | Fill | The fills of the selected path objects: the lead's rail (choose, add, remove, mute and reorder at a place in every selected path object), then the chosen fill's settings across the selection, mixed where they differ; with nothing selected, what new objects are filled with (see [Fill and Stroke](#fill-and-stroke)) | None of its own: the components' keys |
 | Stroke | The same for the strokes; with nothing selected, what new objects are stroked with, their width included | None of its own: the components' keys |
 | Strokes & Fills | The lead's paints as the one stack they paint in: choose, add (a menu of fill, instanced fill and stroke), remove, mute, and drag a stroke under a fill; then the chosen paint's settings (see [Strokes & Fills](#strokes--fills)) | None of its own: the components' keys and the menu's |
@@ -314,30 +314,32 @@ menus. With no active object, it says so, but in the Document tab.
   ([`ops::clear_parent`](../../crates/koebi-doc/src/ops.rs)).
 - **Paint Order**, folded at first, lists every paint: a drag moves one among all of them, a
   stroke under a fill as well.
-- **The Modifiers tab**
-  ([`modifiers.rs`](../../apps/koebi/src/editors/properties/modifiers.rs)) shows the modifiers
-  of the object's chains ([ADR 0028](../adr/0028-document-as-a-typed-node-graph.md)), a panel
-  each, top first in the order they apply: those that shape its geometry, then those that copy
-  what it draws. *Add Modifier*, above them, adds a *Transform*, *Boolean* or *Offset*
-  after the other shaping ones, or an *Array* or an *Along Path* after the other copying ones. At a panel's header's
-  end, a gap apart (`properties.modifier.buttons.gap`): the eye mutes the modifier, what it
-  changes passing through it unchanged ([ADR 0034](../adr/0034-muted-nodes.md)); the cross
-  removes it, what fed it feeding what it fed; the grip (`properties.modifier.grip.color.*`)
-  drags it up or down among those of its sort, the others sliding out of its way at the pace of
-  folds ([`ReorderState::grip_among`](../../crates/koebi-ui/src/widgets/reorder.rs)), and moves
-  it where it lands. A modifier alone of its sort, and a stack holding a modifier something
-  else reads too, keep their order: their grips are disabled. A Transform shows its location, rotation and scale (a skew it holds kept); a
-  Boolean its operand (an object's row, below), its operation and fill rule; an Offset its distance (below zero
-  it shrinks), its joins and, for mitered ones, their limit; an Array its layout and count, then by a step its
-  transform, on a line its spacing (shares of the object's size, an offset or an endpoint) and
-  how much more each copy turns and scales, round a circle its radius, its spread (the full
-  circle, an arc and its sweep, or an angle apart) and whether the copies face out; an Along
-  Path its content (an object's row: another path object, which it copies as an instance shows
-  it), how its groups spread (a count, a spacing, a gap, a density, or one on
-  each point), whether each copy turns with the path, its rotation and scale, its side and, off
-  the path, its offset, its groups' copies and their spacing, the phase and the trims, then the
-  copies' blend mode and opacity. Folds are kept by modifier while
-  the object stays shown; a new modifier opens.
+- **The Modifiers tab** ([`modifiers.rs`](../../apps/koebi/src/editors/properties/modifiers.rs))
+  shows the modifiers of the object's chains ([ADR
+  0028](../adr/0028-document-as-a-typed-node-graph.md)), a panel each, top first in the order they
+  apply: those that shape its geometry, then those that copy what it draws. *Add Modifier*, above
+  them, adds a *Transform*, *Translate*, *Rotate*, *Scale*, *Boolean* or *Offset* after the other
+  shaping ones, or an *Array* or an *Along Path* after the other copying ones. At a panel's
+  header's end, a gap apart (`properties.modifier.buttons.gap`): the eye mutes the modifier, what
+  it changes passing through it unchanged ([ADR 0034](../adr/0034-muted-nodes.md)); the cross
+  removes it, what fed it feeding what it fed; the grip (`properties.modifier.grip.color.*`) drags
+  it up or down among those of its sort, the others sliding out of its way at the pace of folds
+  ([`ReorderState::grip_among`](../../crates/koebi-ui/src/widgets/reorder.rs)), and moves it where
+  it lands. A modifier alone of its sort, and a stack holding a modifier something else reads too,
+  keep their order: their grips are disabled. A Transform shows its translation, rotation, scale
+  and pivot, then, only while it is set or a link drives it, the transform it applies after them,
+  in its location, rotation and scale (a skew it holds kept); a Translate its translation, a
+  Rotate its angle and a Scale its scale, both about a pivot; a Boolean its operand (an object's
+  row, below), its operation and fill rule; an Offset its distance (below zero it shrinks), its
+  joins and, for mitered ones, their limit; an Array its layout and count, then by a step its
+  transform, on a line its spacing (shares of the object's size, an offset or an endpoint) and how
+  much more each copy turns and scales, round a circle its radius, its spread (the full circle, an
+  arc and its sweep, or an angle apart) and whether the copies face out; an Along Path its content
+  (an object's row: another path object, which it copies as an instance shows it), how its groups
+  spread (a count, a spacing, a gap, a density, or one on each point), whether each copy turns
+  with the path, its rotation and scale, its side and, off the path, its offset, its groups'
+  copies and their spacing, the phase and the trims, then the copies' blend mode and opacity.
+  Folds are kept by modifier while the object stays shown; a new modifier opens.
 - **The Document tab** shows how the document is set up, without the header, its labels in one
   column across its panels: *Units*, its unit system (metric in millimetres, imperial in
   inches, typographic in points, pixels at 96 an inch); *Color*, its color mode (RGB for
