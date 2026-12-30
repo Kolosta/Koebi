@@ -6,6 +6,7 @@ use koebi_doc::kinds::path_object;
 use koebi_ui::MENU_NEXT;
 
 use super::super::look::items;
+use super::layers::item;
 use super::*;
 
 /// The sample with Moon painted by Sun's own fill: both clusters customized.
@@ -53,7 +54,7 @@ fn customized_objects_are_badged_and_reset_from_the_layers_menu_in_one_step() {
     // Reset on Moon: a fill of its own, Sun's to itself again; then the badges go.
     harness.select_elsewhere(&[moon]);
     let steps = harness.steps();
-    harness.context(Some(Target::Object(moon)), &[10]);
+    harness.context(Some(Target::Object(moon)), &[item::RESET]);
     assert!(!ops::is_customized(harness.document(), moon));
     assert!(!ops::is_customized(harness.document(), sun));
     assert_eq!(harness.steps_since(steps), ["Reset to Automatic"]);
@@ -68,5 +69,5 @@ fn customized_objects_are_badged_and_reset_from_the_layers_menu_in_one_step() {
         harness.frame();
         highlighted.extend(harness.view.menu.highlighted());
     }
-    assert!(highlighted.contains(&12) && !highlighted.contains(&10));
+    assert!(highlighted.contains(&item::RENAME) && !highlighted.contains(&item::RESET));
 }

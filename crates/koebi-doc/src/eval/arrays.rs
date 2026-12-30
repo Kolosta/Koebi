@@ -9,9 +9,10 @@
 use core::f64::consts::TAU;
 use std::sync::Arc;
 
-use koebi_geom::{Affine, Contours, Vector};
+use koebi_geom::{Affine, Vector};
 
-use super::{Context, CoverageValue, Evaluator, LayerValue, Out, layer_bounds, transformed};
+use super::extent::{layer_bounds, weight};
+use super::{Context, Evaluator, LayerValue, Out, transformed};
 use crate::graph::{MergeEntry, NodeId};
 use crate::kinds::array;
 use crate::value::{ArrayLine, ArrayMode, ArraySpread};
@@ -224,37 +225,6 @@ impl Evaluator {
         };
         self.placements = placements;
         Out::Layer(out)
-    }
-}
-
-/// What `layer` weighs: the segments of the outlines it draws, and one for each of its parts,
-/// counting each part as often as it shows.
-pub(crate) fn weight(layer: &LayerValue) -> usize {
-    let segments = |contours: &Contours| -> usize {
-        (contours.contours().iter())
-            .map(|contour| contour.segments().len())
-            .sum()
-    };
-    1 + match layer {
-        LayerValue::Empty => 0,
-        LayerValue::Draw(draw) => {
-            segments(&draw.outline) + draw.line.as_deref().map_or(0, segments)
-        }
-        LayerValue::ViewStroke(stroke) => segments(&stroke.geometry),
-        LayerValue::Pattern(pattern) => weight(&pattern.motif),
-        LayerValue::Instanced(instanced) => instanced.region.as_deref().map_or(0, segments),
-        LayerValue::Merge(layers) => (layers.iter())
-            .map(|(layer, _)| weight(layer))
-            .fold(0, usize::saturating_add),
-        LayerValue::Blend {
-            backdrop, source, ..
-        } => weight(backdrop).saturating_add(weight(source)),
-        LayerValue::Mask {
-            content, coverage, ..
-        } => weight(content).saturating_add(match coverage.as_ref() {
-            CoverageValue::Outline { outline, .. } => segments(outline),
-            CoverageValue::Layer(layer) => weight(layer),
-        }),
     }
 }
 

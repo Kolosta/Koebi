@@ -1,7 +1,7 @@
 //! Masks and clips as the graph holds them ([ADR 0028], *Masks and clips*):
 //!
 //! - **what an object clips** is its clip stack, a Merge linked into its Clipped input, whose
-//!   layers are drawn over it, inside what it draws;
+//!   layers are drawn over it, inside what it draws (a group, inside what its own stack draws);
 //! - **its masks** are Layer coverages of other objects' layers, linked into its Masks input in
 //!   the order they apply;
 //! - **a group clips to its first child** when its Clip input is on.
@@ -15,7 +15,7 @@
 use std::collections::BTreeSet;
 
 use super::copies::incoming;
-use super::stacks::stack_in;
+use super::stacks::is_stack;
 use super::{
     Document, Edit, Graph, LinkId, LinkStatus, MergeEntry, NodeId, OpError, SocketRef, StackPlace,
     Value, add, group_object, is_kind, keep_world, link, merge, move_to_stack, placement,
@@ -54,12 +54,11 @@ pub fn held(doc: &Document, object: NodeId) -> Option<Held> {
         .links_from(SocketRef::new(object, sockets.layer))
         .find_map(|link| {
             let to = link.to.node;
-            if let Some(holder) = transforms::stack_holder(graph, to) {
-                let group = is_kind(graph, holder, group_object::KIND.id);
-                Some(if group {
-                    Held::Member(holder)
+            if let Some(entered) = transforms::held_by(graph, to) {
+                Some(if transforms::clips(graph, entered) {
+                    Held::Clipped(entered.node)
                 } else {
-                    Held::Clipped(holder)
+                    Held::Member(entered.node)
                 })
             } else {
                 transforms::masked(graph, to).map(Held::Mask)
@@ -92,13 +91,17 @@ pub(super) fn two_up(graph: &Graph, object: NodeId) -> Vec<NodeId> {
     found
 }
 
-/// What `object` clips: its clip stack. `None` for an object that clips nothing, or a group
-/// (whose stack is its content).
+/// What `object` clips: its clip stack, a group's beside its own stack ([`super::stack_in`]).
+/// `None` for an object that clips nothing.
 #[must_use]
 pub fn clip_stack(doc: &Document, object: NodeId) -> Option<NodeId> {
     let graph = doc.graph();
-    placement(graph, object)?.clipped?;
-    stack_in(doc, object)
+    let clipped = SocketRef::new(object, placement(graph, object)?.clipped);
+    let link = *graph.links_into(clipped).first()?;
+    graph
+        .link_of(link)
+        .map(|link| link.from.node)
+        .filter(|&stack| is_stack(doc, stack))
 }
 
 /// `object`'s masks, in the order they apply: each link into its Masks input with the node it
@@ -171,20 +174,21 @@ pub fn set_clip_to_first(doc: &mut Document, group: NodeId, clip: bool) -> Resul
     })
 }
 
-/// Clips `objects` inside `host`, a path or instance object: at the top of its clip stack,
-/// made when it has none, bottom first in the order given. They keep how they composite and
-/// their places in the world, and lie under `host` from then on: they move with it. Masks among
-/// them are released first ([`move_to_stack`]). One undo step, none for no objects.
+/// Clips `objects` inside object `host`: at the top of its clip stack, made when it has none,
+/// bottom first in the order given; inside a group, over what its own stack draws. They keep how
+/// they composite and their places in the world, and lie under `host` from then on: they move
+/// with it. Masks among them are released first ([`move_to_stack`]). One undo step, none for no
+/// objects.
 ///
 /// # Errors
 ///
-/// [`OpError::WrongKind`] when `host` cannot clip (a group, whose middle takes objects into its
-/// stack) or is among `objects`; as [`move_to_stack`] otherwise: an object in no stack, or one
-/// that would clip itself ([`OpError::Cycle`]); or when an edit fails.
+/// [`OpError::WrongKind`] when `host` is no object or is among `objects`; as [`move_to_stack`]
+/// otherwise: an object in no stack, or one that would clip itself ([`OpError::Cycle`]); or
+/// when an edit fails.
 pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Result<(), OpError> {
     let graph = doc.graph();
     let clipped = placement(graph, host)
-        .and_then(|sockets| sockets.clipped)
+        .map(|sockets| SocketRef::new(host, sockets.clipped))
         .ok_or(OpError::WrongKind(host))?;
     if objects.contains(&host) {
         return Err(OpError::WrongKind(host));
@@ -198,7 +202,7 @@ pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Resu
         } else {
             let stack = add(doc, merge::KIND)?;
             let from = SocketRef::new(stack, merge::LAYER.index());
-            link(doc, from, SocketRef::new(host, clipped), None, None)?;
+            link(doc, from, clipped, None, None)?;
             stack
         };
         move_to_stack(doc, objects, StackPlace::Top(stack))
@@ -429,8 +433,8 @@ pub(super) fn drop_emptied(
 ) -> Result<(), OpError> {
     for stack in stacks {
         let graph = doc.graph();
-        let clips = transforms::stack_holder(graph, stack)
-            .is_some_and(|holder| !is_kind(graph, holder, group_object::KIND.id));
+        let clips = transforms::held_by(graph, stack)
+            .is_some_and(|entered| transforms::clips(graph, entered));
         if clips && super::stacks::layers(doc, stack).next().is_none() {
             doc.apply(Edit::RemoveNode(stack))?;
         }

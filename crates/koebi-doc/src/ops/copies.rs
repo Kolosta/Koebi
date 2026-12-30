@@ -9,8 +9,8 @@
 //! - **Links among the copies** are their own: a child copied with its parent follows the copy
 //!   of its parent, an instance copied with its source shows the copy. What they took of an
 //!   object left out, its parent or an instance's source, they still take of it.
-//! - **Linked**, a path object gives an instance of it, an instance another of the same source,
-//!   and a group a group of linked copies.
+//! - **Linked**, a path object or a group gives an instance of it, which shows what becomes of
+//!   it (a member the group takes later too), and an instance another of the same source.
 //! - **Copies move as one:** shifted, each does that no other copy carries, its parent or its
 //!   group. An object whose space cannot be inverted (a scale of zero up its chain) stays
 //!   where its copy is made, as [`super::move_page`] leaves it.
@@ -31,12 +31,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use koebi_geom::{Affine, Point, Vector};
 
-use super::instances::instance_output;
+use super::instances::Single;
 use super::{
-    Document, Edit, Held, LinkId, MergeEntry, NodeId, OpError, SocketRef, SocketValue, add,
-    edit_collection, held, instance_object, is_kind, link, link_as, mask_object, masks, merge,
-    page_bounds, page_stack, pages, path_object, place_in, placement, put_at, set_input,
-    stack_entry, transaction, transforms,
+    Document, Edit, Held, LinkId, MergeEntry, NodeId, OpError, Place, SocketRef, SocketValue, add,
+    edit_collection, group_object, held, instance_object, is_kind, link, link_as, mask_object,
+    masks, merge, page_bounds, page_stack, pages, path_object, place_in, placement, put_at,
+    set_input, stack_entry, transaction, transforms,
 };
 use crate::collection::CollectionId;
 use crate::graph::{Graph, KindRef, Link, Node};
@@ -74,8 +74,8 @@ pub fn duplicate(
     transaction(doc, "Duplicate", |doc| copied.place_above(doc, shift))
 }
 
-/// Duplicates `objects` linked (Alt+D), as [`duplicate`] does: path objects as instances of
-/// them, which show what becomes of them.
+/// Duplicates `objects` linked (Alt+D), as [`duplicate`] does: path objects and groups as
+/// instances of them, which show what becomes of them.
 ///
 /// # Errors
 ///
@@ -199,7 +199,7 @@ impl CopiedObjects {
 }
 
 /// Whether two objects' worlds are one, to what a page can show.
-fn same_place(a: Affine, b: Affine) -> bool {
+pub(super) fn same_place(a: Affine, b: Affine) -> bool {
     transforms::close(a, b, 1e-6)
 }
 
@@ -208,7 +208,7 @@ fn same_place(a: Affine, b: Affine) -> bool {
 enum Depth {
     /// Its geometry and its paints, or its members.
     Own,
-    /// Its place alone, when it is a path object: its copy shows it.
+    /// Its place alone, when it is a path object or a group: its copy shows it.
     Linked,
     /// Its geometry and its paints, or its members, and all that feeds them.
     All,
@@ -307,7 +307,7 @@ impl Copied {
         }
         let asked: BTreeSet<NodeId> = objects.iter().copied().collect();
         let order: Vec<NodeId> = pages(doc).collect();
-        let mut tops: Vec<(Vec<usize>, NodeId)> = asked
+        let mut tops: Vec<(Place, NodeId)> = asked
             .iter()
             .filter(|&&object| {
                 !transforms::holders(graph, object).any(|group| asked.contains(&group))
@@ -340,7 +340,7 @@ impl Copied {
                 .filter_map(|&id| graph.node(id))
                 .map(|node| CopiedNode {
                     node: if linked {
-                        instanced(node)
+                        instanced(graph, node)
                     } else {
                         node.clone()
                     },
@@ -694,38 +694,41 @@ pub(super) fn incoming(graph: &Graph, node: NodeId) -> impl Iterator<Item = &Lin
         .filter_map(|&id| graph.link_of(id))
 }
 
-/// The links into `node` as its copy has them, `own` the nodes copied. `linked`, a path
-/// object's copy is an instance of it.
+/// The links into `node` as its copy has them, `own` the nodes copied. `linked`, the copy of a
+/// path object or a group is an instance of it.
 fn links_into<'a>(
     graph: &'a Graph,
     node: NodeId,
     own: &'a BTreeSet<NodeId>,
     linked: bool,
 ) -> impl Iterator<Item = CopiedLink> + 'a {
-    let instance = linked && is_path(graph, node);
-    let source = instance.then(|| CopiedLink {
+    let shown = move |object: NodeId| {
+        linked
+            .then(|| transforms::local_layer(graph, object))
+            .flatten()
+    };
+    let own_layer = shown(node);
+    let source = own_layer.map(|from| CopiedLink {
         order: None,
-        from: SocketRef::new(node, path_object::LOCAL_LAYER.index()),
+        from,
         to: SocketRef::new(node, instance_object::SOURCE.index()),
         entry: None,
         original: true,
     });
+    let instance = own_layer.is_some();
     let placed = incoming(graph, node)
         .filter(move |link| !(instance && draws(graph, link.to)))
         .map(move |link| {
             let (mut from, mut to, mut original) = (link.from, link.to, false);
             if instance {
-                to.index = instance_input(to.index);
+                to.index = Single::of(graph, node).instance_input(to.index);
             }
-            if linked && own.contains(&from.node) && is_path(graph, from.node) {
+            if own.contains(&from.node) && shown(from.node).is_some() {
                 // An instance gives its layer, its place and its placement's parts; its geometry
                 // is its source's.
-                if from.index == path_object::WORLD.index() {
-                    from.index = instance_object::WORLD.index();
-                } else if let Some(passed) = instance_output(from.index) {
-                    from.index = passed;
-                } else if from.index != path_object::LAYER.index() {
-                    original = true;
+                match Single::of(graph, from.node).instance_output(from.index) {
+                    Some(given) => from.index = given,
+                    None => original = true,
                 }
             }
             CopiedLink {
@@ -739,21 +742,17 @@ fn links_into<'a>(
     source.into_iter().chain(placed)
 }
 
-/// The input of an instance that is input `index` of a path object: both have the same ones
-/// after their own.
-pub(super) const fn instance_input(index: usize) -> usize {
-    index - path_object::LOCATION.index() + instance_object::LOCATION.index()
-}
-
-/// `node`, or an instance placed as it is when it is a path object.
-fn instanced(node: &Node) -> Node {
-    if node.kind().id() != path_object::KIND.id {
+/// `node`, a node of `graph`, or an instance placed as it is when it is an object an instance
+/// can show.
+fn instanced(graph: &Graph, node: &Node) -> Node {
+    if transforms::local_layer(graph, node.id()).is_none() {
         return node.clone();
     }
-    let shared = path_object::LOCATION.index()..=path_object::VISIBLE.index();
+    let single = Single::of(graph, node.id());
+    let shared = instance_object::LOCATION.index()..=instance_object::VISIBLE.index();
     node.as_kind(
         instance_object::KIND,
-        shared.map(|index| (index, instance_input(index))),
+        shared.map(|index| (single.input(index), index)),
     )
 }
 
@@ -761,18 +760,25 @@ pub(super) fn is_path(graph: &Graph, node: NodeId) -> bool {
     is_kind(graph, node, path_object::KIND.id)
 }
 
-/// Whether input `to` feeds what a path object draws, rather than its place: its geometry, its
-/// paints, the copies its Arrays make, what it clips and its masks, which an instance of it
-/// shows through its source.
+/// Whether input `to` feeds what a path object or a group draws, rather than its place: its
+/// geometry, its paints, the copies its Arrays make, or its stack and whether that clips to its
+/// first child; what it clips and its masks. An instance of it shows them through its source.
 pub(super) fn draws(graph: &Graph, to: SocketRef) -> bool {
-    let drawing = [
+    let path = [
         path_object::GEOMETRY.index(),
         path_object::PAINTS.index(),
         path_object::ARRANGED.index(),
         path_object::CLIPPED.index(),
         path_object::MASKS.index(),
     ];
-    drawing.contains(&to.index) && is_path(graph, to.node)
+    let group = [
+        group_object::CONTENT.index(),
+        group_object::CLIP.index(),
+        group_object::CLIPPED.index(),
+        group_object::MASKS.index(),
+    ];
+    (path.contains(&to.index) && is_path(graph, to.node))
+        || (group.contains(&to.index) && is_kind(graph, to.node, group_object::KIND.id))
 }
 
 /// Whether input `to` is an object's parent.
@@ -788,9 +794,15 @@ pub(super) fn comes_along(graph: &Graph, link: &Link) -> bool {
     if let Some(sockets) = placement(graph, from) {
         return link.from.index == sockets.layer && placement(graph, link.to.node).is_none();
     }
+    is_drawing(graph, link.from)
+}
+
+/// Whether output `from` gives something drawn, or that draws: a geometry, a paint, a coverage
+/// or a layer, rather than a value.
+pub(super) fn is_drawing(graph: &Graph, from: SocketRef) -> bool {
     let output = graph
-        .node(from)
-        .and_then(|node| node.kind().output(link.from.index));
+        .node(from.node)
+        .and_then(|node| node.kind().output(from.index));
     matches!(
         output,
         Some(SocketType::Geometry | SocketType::Paint | SocketType::Coverage | SocketType::Layer)

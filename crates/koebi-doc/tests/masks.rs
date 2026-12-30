@@ -401,7 +401,7 @@ fn deleting_objects_that_hold_one_another_ends() {
 
 #[test]
 fn an_object_never_clips_or_masks_what_holds_it() {
-    let (mut doc, _, objects) = document(&[(0.0, 0.0, 10.0), (0.0, 0.0, 4.0)]);
+    let (mut doc, stack, objects) = document(&[(0.0, 0.0, 10.0), (0.0, 0.0, 4.0)]);
     let [host, inner] = objects[..] else {
         unreachable!()
     };
@@ -424,11 +424,15 @@ fn an_object_never_clips_or_masks_what_holds_it() {
     let feeding = ops::feeding(&doc, &[host]);
     assert!(feeding.contains(&inner) && feeding.contains(&host));
     assert!(!ops::feeding(&doc, &[inner]).contains(&host));
-    // A group's middle takes objects into its stack: it clips nothing.
+    // Nor does a group clip what holds it, or a node that is no object clip anything.
     let group = ops::group(&mut doc, &[host]).expect("grouped");
     assert_eq!(
-        ops::clip_inside(&mut doc, &[inner], group),
-        Err(OpError::WrongKind(group))
+        ops::clip_inside(&mut doc, &[group], inner),
+        Err(OpError::Cycle)
+    );
+    assert_eq!(
+        ops::clip_inside(&mut doc, &[inner], stack),
+        Err(OpError::WrongKind(stack))
     );
 }
 

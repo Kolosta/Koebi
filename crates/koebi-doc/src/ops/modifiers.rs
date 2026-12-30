@@ -34,7 +34,7 @@ pub(super) use moving::{follow, insert, take};
 
 use super::{
     Document, Edit, Graph, LinkStatus, NodeId, OpError, SocketRef, add, check_path_object, is_kind,
-    link, transaction,
+    link, own_layer, transaction, transforms,
 };
 use crate::kind::{Family, NodeKind};
 use crate::kinds::{
@@ -443,14 +443,15 @@ pub fn operand_of(doc: &Document, modifier: NodeId) -> Option<NodeId> {
     .then_some(from.node)
 }
 
-/// Sets the object Along Path `modifier` copies: `content`'s own layer, as an instance shows
-/// it, or nothing (`None`), which leaves what its chain gives as it is. One undo step.
+/// Sets the object Along Path `modifier` copies: the own layer of `content`, a path or group
+/// object, as an instance shows it, or nothing (`None`), which leaves what its chain gives as it
+/// is. One undo step.
 ///
 /// # Errors
 ///
-/// When `modifier` is no Along Path, `content` is no path object, the link would close a cycle
-/// (the content made from the Along Path's own result: its object, or an object showing it,
-/// [`OpError::Cycle`]), or an edit fails.
+/// When `modifier` is no Along Path, `content` is no path or group object, the link would close
+/// a cycle (the content made from the Along Path's own result: its object, or an object showing
+/// it, [`OpError::Cycle`]), or an edit fails.
 pub fn set_copied(
     doc: &mut Document,
     modifier: NodeId,
@@ -463,11 +464,8 @@ pub fn set_copied(
     if !is_kind(graph, modifier, along_path::KIND.id) {
         return Err(OpError::WrongKind(modifier));
     }
-    if let Some(content) = content {
-        check_path_object(doc, content)?;
-    }
+    let from = content.map(|content| own_layer(doc, content)).transpose()?;
     let input = SocketRef::new(modifier, along_path::CONTENT.index());
-    let from = content.map(|content| SocketRef::new(content, path_object::LOCAL_LAYER.index()));
     if feeding(doc.graph(), input) == from {
         return Ok(());
     }
@@ -485,13 +483,11 @@ pub fn set_copied(
     })
 }
 
-/// The object Along Path `modifier` copies: the path object whose own layer feeds its content.
+/// The object Along Path `modifier` copies: the one whose own layer feeds its content.
 /// `None` without one, or when another node feeds it.
 #[must_use]
 pub fn copied_by(doc: &Document, modifier: NodeId) -> Option<NodeId> {
     let graph = doc.graph();
     let from = feeding(graph, SocketRef::new(modifier, along_path::CONTENT.index()))?;
-    (from.index == path_object::LOCAL_LAYER.index()
-        && is_kind(graph, from.node, path_object::KIND.id))
-    .then_some(from.node)
+    transforms::of_local_layer(graph, from)
 }

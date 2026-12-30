@@ -223,27 +223,51 @@ fn group(session: &mut Session) -> Outcome {
     }
 }
 
-/// Ungroups the selected groups; their members are selected in their stead.
+/// Ungroups the selected groups; their members are selected in their stead. Those shown or
+/// referred to elsewhere stay, selected still; says how many.
 fn ungroup(session: &mut Session) -> Outcome {
     let groups: Vec<NodeId> = selected(session)
         .filter(|&object| is_group(session, object))
         .collect();
     let ungrouped = session.run(n_!("Ungroup"), |document| {
         let mut selection = document.selection().clone();
-        for group in groups {
+        let mut kept = 0_u64;
+        for &group in &groups {
+            let members = match ops::ungroup(document, group) {
+                Ok(members) => members,
+                Err(OpError::Shared) => {
+                    kept += 1;
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             selection.deselect(group);
             // Its objects, as Select All would: not a layer of another kind, a hidden object.
-            for member in ops::ungroup(document, group)? {
+            for member in members {
                 if ops::selectable(document, member) {
                     selection.select(member);
                 }
             }
         }
+        // None ungrouped: no step.
+        if kept == groups.len() as u64 {
+            return Err(OpError::Shared);
+        }
         document.select(selection, n_!("Select"));
-        Ok::<(), OpError>(())
+        Ok(kept)
     });
+    let said = |count: u64| {
+        let text = trn(
+            "{count} group could not be ungrouped: instances, copies, patterns or nodes use it.",
+            "{count} groups could not be ungrouped: instances, copies, patterns or nodes use them.",
+            count,
+        );
+        fill(text, &[("count", &count)])
+    };
     match ungrouped {
-        Ok(()) => Outcome::Done(None),
+        Ok(0) => Outcome::Done(None),
+        Ok(kept) => Outcome::Done(Some(said(kept))),
+        Err(RunError::Failed(OpError::Shared)) => Outcome::Refused(said(groups.len() as u64)),
         Err(error) => failed("ungrouped", &error),
     }
 }

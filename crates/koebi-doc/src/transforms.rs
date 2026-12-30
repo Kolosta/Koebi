@@ -44,8 +44,11 @@ pub(crate) struct Placement {
     pub(crate) world: usize,
     /// Its layer output.
     pub(crate) layer: usize,
-    /// Its clip stack input: what it clips. `None` for a group, whose stack is its content.
-    pub(crate) clipped: Option<usize>,
+    /// Its layer output in its own space, which instances show. `None` for an instance, which
+    /// gives none: one of it shows its source.
+    pub(crate) local_layer: Option<usize>,
+    /// Its clip stack input: what it clips.
+    pub(crate) clipped: usize,
     /// Its masks input.
     pub(crate) masks: usize,
 }
@@ -65,7 +68,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
             visible: path_object::VISIBLE.index(),
             world: path_object::WORLD.index(),
             layer: path_object::LAYER.index(),
-            clipped: Some(path_object::CLIPPED.index()),
+            local_layer: Some(path_object::LOCAL_LAYER.index()),
+            clipped: path_object::CLIPPED.index(),
             masks: path_object::MASKS.index(),
         })
     } else if kind.id == group_object::KIND.id {
@@ -78,7 +82,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
             visible: group_object::VISIBLE.index(),
             world: group_object::WORLD.index(),
             layer: group_object::LAYER.index(),
-            clipped: None,
+            local_layer: Some(group_object::LOCAL_LAYER.index()),
+            clipped: group_object::CLIPPED.index(),
             masks: group_object::MASKS.index(),
         })
     } else if kind.id == instance_object::KIND.id {
@@ -91,7 +96,8 @@ pub(crate) fn placement(graph: &Graph, node: NodeId) -> Option<Placement> {
             visible: instance_object::VISIBLE.index(),
             world: instance_object::WORLD.index(),
             layer: instance_object::LAYER.index(),
-            clipped: Some(instance_object::CLIPPED.index()),
+            local_layer: None,
+            clipped: instance_object::CLIPPED.index(),
             masks: instance_object::MASKS.index(),
         })
     } else {
@@ -247,23 +253,43 @@ pub fn holder(graph: &Graph, object: NodeId) -> Option<NodeId> {
 /// object whose clip stack it is, the first it feeds. `None` for a page's stack alone, or a
 /// node that is no Merge.
 pub fn stack_holder(graph: &Graph, stack: NodeId) -> Option<NodeId> {
+    held_by(graph, stack).map(|to| to.node)
+}
+
+/// The input `stack` (a Merge) enters of the object holding its objects ([`stack_holder`]): a
+/// group's content, or an object's clip stack ([`clips`]).
+pub(crate) fn held_by(graph: &Graph, stack: NodeId) -> Option<SocketRef> {
     if !is_kind(graph, stack, merge::KIND.id) {
         return None;
     }
     graph
         .links_from(SocketRef::new(stack, merge::LAYER.index()))
         .map(|link| link.to)
-        .find(|to| holds_stack(graph, to.node, to.index))
-        .map(|to| to.node)
+        .find(|to| holds_stack(graph, *to))
 }
 
-/// Whether input `input` of `node` holds a stack of objects: a group's content, or an
-/// object's clip stack.
-pub(crate) fn holds_stack(graph: &Graph, node: NodeId, input: usize) -> bool {
-    if is_kind(graph, node, group_object::KIND.id) {
-        return input == group_object::CONTENT.index();
-    }
-    placement(graph, node).is_some_and(|sockets| sockets.clipped == Some(input))
+/// Whether input `to` holds a stack of objects: a group's content, or an object's clip stack.
+pub(crate) fn holds_stack(graph: &Graph, to: SocketRef) -> bool {
+    clips(graph, to)
+        || (to.index == group_object::CONTENT.index()
+            && is_kind(graph, to.node, group_object::KIND.id))
+}
+
+/// Whether input `to` holds what an object clips: its clip stack.
+pub(crate) fn clips(graph: &Graph, to: SocketRef) -> bool {
+    placement(graph, to.node).is_some_and(|sockets| sockets.clipped == to.index)
+}
+
+/// `object`'s layer in its own space, which an instance of it shows. `None` for an instance,
+/// which gives none, and for a node that is no object.
+pub(crate) fn local_layer(graph: &Graph, object: NodeId) -> Option<SocketRef> {
+    let output = placement(graph, object)?.local_layer?;
+    Some(SocketRef::new(object, output))
+}
+
+/// The object whose layer in its own space `from` is ([`local_layer`]).
+pub(crate) fn of_local_layer(graph: &Graph, from: SocketRef) -> Option<NodeId> {
+    (local_layer(graph, from.node) == Some(from)).then_some(from.node)
 }
 
 /// The object `coverage`, a Layer coverage, masks: the first object whose masks it enters.

@@ -1,17 +1,17 @@
 //! The Instance panel of a Properties editor's Object tab ([`super`]): the object an instance
 //! shows, its source, and the parts of its placement it copies of the source's.
 //!
-//! - **The source** shows by its kind's icon and its name in a dropdown listing the path
-//!   objects it may show instead, searched by name, or takes the other path object selected
-//!   last ([`super::picker`], [`ops::set_source`]); what the instance copied of its source's
+//! - **The source** shows by its kind's icon and its name in a dropdown listing the shapes and
+//!   groups it may show instead, searched by name, or takes the one its eyedropper picks
+//!   ([`super::picker`], [`ops::set_source`]); what the instance copied of its source's
 //!   placement, it copies of the new one's.
 //! - **Copy Location, Copy Rotation and Copy Scale** link the instance's part from the source's,
 //!   as it resolves ([`ops::set_copies`]): the Transform panel then shows the part driven, and
 //!   the viewports' transforms hold it. Unchecked, the part keeps the value it took, and the
 //!   instance stays where it lies.
 //! - **Make Single** makes it an object of its own ([`ops::make_single`]), as the Outliner's
-//!   menu does; what it copied keeps the value it took. The panel gives way to the path
-//!   object's.
+//!   menu does; what it copied keeps the value it took. The panel gives way to those of a
+//!   shape or a group.
 //! - **Each change is one undo step.** While a gesture runs, the controls wait.
 
 use koebi_core::Rect;

@@ -83,7 +83,8 @@ group's interface.**
   Object Info and Path Data take what they need from that data.
 - **Geometry:**
   - A path object gives its path.
-  - An instance gives the path of the path object it shows, placed by the instance.
+  - An instance gives what the object it shows gives, a path or the paths of a group's members,
+    placed by the instance.
   - A group gives the paths of its members, nested groups included, side by side, not merged
     into one outline.
   - A group's own space is the inverse of its world transform. When the transform has no

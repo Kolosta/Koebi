@@ -28,7 +28,7 @@
 //!   shares of the object's size, a distance apart or up to an endpoint, each copy turned and
 //!   scaled once more than the one before; or round a circle, over all of it, an arc or a fixed
 //!   angle apart, turned to face out or not. An array after another copies its copies: a grid.
-//! - **Along Path** copies another path object, as an instance shows it, along the object's
+//! - **Along Path** copies a path object or a group, as an instance shows it, along the object's
 //!   path: its content is picked as a Boolean's operand. Its groups spread by a count, a
 //!   spacing, a gap or a density, or one on each point; each copy turns with the path or not,
 //!   is turned and scaled further, and lies on the path or beside it, an offset away; groups of

@@ -576,8 +576,30 @@ fn version_16() -> DocumentFile {
     sample
 }
 
+/// The document of the version 17 sample, of graph format 13, whose groups clip objects and
+/// give their own layer: version 16's, and on its second page a square clipped inside its
+/// group and an instance of that group.
+fn version_17() -> DocumentFile {
+    let mut sample = version_16();
+    let doc = &mut sample.document;
+    let second = ops::pages(doc).nth(1).expect("a second page");
+    let stack = ops::page_stack(doc, second).expect("its stack");
+    let group = (ops::layers(doc, stack))
+        .map(|(_, layer)| layer)
+        .find(|&layer| ops::type_of(doc, layer) == Some(group_object::KIND.id))
+        .expect("a group");
+    let square = Shape::Rectangle(Vector::new(6.0, 6.0));
+    let clipped = ops::add_shape(doc, stack, square).expect("a square");
+    ops::set_location(doc, clipped, Vector::new(42.0, 4.0)).expect("placed");
+    ops::clip_inside(doc, &[clipped], group).expect("clipped");
+    ops::duplicate_linked(doc, &[group], Vector::new(0.0, 30.0)).expect("an instance");
+    doc.reset_history();
+    sample.meta.name = "Version 17".into();
+    sample
+}
+
 /// Each kept sample, the document it holds, and whether it is the current version's.
-pub(super) fn kept() -> [(&'static str, DocumentFile, bool); 16] {
+pub(super) fn kept() -> [(&'static str, DocumentFile, bool); 17] {
     [
         ("version-1.koebi", hiding_unused(version_1()), false),
         ("version-2.koebi", hiding_unused(version_2()), false),
@@ -594,6 +616,7 @@ pub(super) fn kept() -> [(&'static str, DocumentFile, bool); 16] {
         ("version-13.koebi", version_13(), false),
         ("version-14.koebi", version_14(), false),
         ("version-15.koebi", version_15(), false),
-        ("version-16.koebi", version_16(), true),
+        ("version-16.koebi", version_16(), false),
+        ("version-17.koebi", version_17(), true),
     ]
 }

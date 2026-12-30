@@ -19,9 +19,8 @@ use std::sync::Arc;
 
 use koebi_geom::{Anchor, Path, Point, Rect, Spacing, Spline, Subpath, Vector};
 
-use super::{
-    Evaluator, LayerValue, Out, PaintValue, Previewer, Program, UNMUTED, kept, layer_bounds, paints,
-};
+use super::extent::uncut_bounds;
+use super::{Evaluator, LayerValue, Out, PaintValue, Previewer, Program, UNMUTED, kept, paints};
 use crate::graph::{MergeEntry, NodeId};
 use crate::instanced::{InstancedRecipe, Layout, radius};
 use crate::value::{BlendMode, StrokeUnits};
@@ -112,10 +111,11 @@ fn swatch(paint: &PaintValue) -> (Path, Option<PaintValue>) {
             scale,
             ..
         } => {
-            // As wide as its farthest corner from its origin both ways, whatever it turns.
+            // As wide as its farthest corner from its origin both ways, whatever it turns. Its
+            // masks do not cut it: the canvas repeats it whole.
             let reach = motif
                 .as_deref()
-                .and_then(layer_bounds)
+                .and_then(uncut_bounds)
                 .map_or(0.0, |bounds| {
                     let corners = [
                         bounds.min,

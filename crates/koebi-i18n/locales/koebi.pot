@@ -2954,6 +2954,17 @@ msgid "Blend Mode"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu/act.rs
+#: apps/koebi/src/editors/outliner/menu.rs
+#: apps/koebi/src/editors/paint/settings.rs
+#: apps/koebi/src/editors/properties/modifiers/kinds.rs
+#: apps/koebi/src/editors/properties/object.rs
+#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
+#: apps/koebi/src/gallery/fields.rs
+#: apps/koebi/src/settings/customisation/components.rs
+msgid "Opacity"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/act.rs
 msgid "Release Layers"
 msgstr ""
 
@@ -3083,6 +3094,22 @@ msgstr ""
 #: apps/koebi/src/editors/outliner/menu/entries.rs
 #: crates/koebi-tokens/src/palettes.rs
 msgid "Brown"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "100 %"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "75 %"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "50 %"
+msgstr ""
+
+#: apps/koebi/src/editors/outliner/menu/entries.rs
+msgid "25 %"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/menu.rs
@@ -3245,15 +3272,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/paint/rail/mod.rs
 msgid "Move Paint"
-msgstr ""
-
-#: apps/koebi/src/editors/paint/settings.rs
-#: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/properties/object.rs
-#: apps/koebi/src/editors/viewport/sidebar/marks/object.rs
-#: apps/koebi/src/gallery/fields.rs
-#: apps/koebi/src/settings/customisation/components.rs
-msgid "Opacity"
 msgstr ""
 
 #: apps/koebi/src/editors/paint/settings.rs
@@ -5989,6 +6007,16 @@ msgid ""
 "Not grouped: the group would close a loop, lying under one of "
 "the objects or in what one shows."
 msgstr ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} group could not be ungrouped: instances, copies, patterns "
+"or nodes use it."
+msgid_plural ""
+"{count} groups could not be ungrouped: instances, copies, patterns "
+"or nodes use them."
+msgstr[0] ""
+msgstr[1] ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""

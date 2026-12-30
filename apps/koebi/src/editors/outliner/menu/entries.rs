@@ -78,6 +78,8 @@ pub(super) enum Entry {
     MakeSingle,
     /// *Blend Mode ▸*: how the objects composite in their stacks.
     BlendMode,
+    /// *Opacity ▸*: how opaque the objects are.
+    Opacity,
     /// The objects clipped or masking out, each above what held it.
     Release,
     /// Whether the groups clip what they hold to their first child.
@@ -148,7 +150,7 @@ static LINKED: [Entry; 4] = [
 ];
 
 /// The menu of an object in Layers mode.
-static LAYER: [Entry; 15] = [
+static LAYER: [Entry; 16] = [
     Entry::Title(n_!("Layer")),
     Entry::Select,
     Entry::Deselect,
@@ -156,6 +158,7 @@ static LAYER: [Entry; 15] = [
     Entry::Selection(&GROUP),
     Entry::Selection(&UNGROUP),
     Entry::BlendMode,
+    Entry::Opacity,
     Entry::Separator,
     Entry::Release,
     Entry::ClipToFirst,
@@ -176,7 +179,7 @@ static PROJECT: [Entry; 2] = [Entry::Title(n_!("Project")), Entry::AddCollection
 static BACKGROUND: [Entry; 2] = [Entry::Title(n_!("Outliner")), Entry::AddCollection];
 
 /// The most items a menu has.
-pub(super) const MOST: usize = OBJECT.len();
+pub(super) const MOST: usize = LAYER.len();
 
 const _: () = assert!(
     COLLECTION.len() <= MOST
@@ -184,7 +187,7 @@ const _: () = assert!(
         && LINKED.len() <= MOST
         && PROJECT.len() <= MOST
         && BACKGROUND.len() <= MOST
-        && LAYER.len() <= MOST
+        && OBJECT.len() <= MOST
         && NODE.len() <= MOST,
     "every menu fits the items kept for it"
 );
@@ -200,6 +203,14 @@ pub(super) const TAGS: [(ColorTag, &str); 9] = [
     (ColorTag::Violet, n_!("Violet")),
     (ColorTag::Pink, n_!("Pink")),
     (ColorTag::Brown, n_!("Brown")),
+];
+
+/// The opacities *Opacity* offers, with their names (messages to translate).
+pub(super) const OPACITIES: [(f64, &str); 4] = [
+    (1.0, n_!("100 %")),
+    (0.75, n_!("75 %")),
+    (0.5, n_!("50 %")),
+    (0.25, n_!("25 %")),
 ];
 
 /// How many kinds of menus there are.

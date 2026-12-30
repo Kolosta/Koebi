@@ -41,9 +41,9 @@ pub fn layers(
         .filter_map(move |&id| graph.link_of(id).map(|link| (id, link.from.node)))
 }
 
-/// What `holder` holds in a stack: a page's or a group object's content, what a path or
-/// instance object clips. The link into that input and the node it leaves, a stack (a Merge) on
-/// a canonical cluster. `None` for another node, or an input linked to nothing.
+/// The content of `holder`, a page or a group object: the link into it and the node it leaves,
+/// a stack (a Merge) on a canonical cluster. `None` for another node (what an object clips is
+/// its [`super::clip_stack`]), or a content linked to nothing.
 #[must_use]
 pub fn content_of(doc: &Document, holder: NodeId) -> Option<(LinkId, NodeId)> {
     let graph = doc.graph();
@@ -52,14 +52,14 @@ pub fn content_of(doc: &Document, holder: NodeId) -> Option<(LinkId, NodeId)> {
     } else if is_kind(graph, holder, group_object::KIND.id) {
         group_object::CONTENT.index()
     } else {
-        placement(graph, holder)?.clipped?
+        return None;
     };
     let link = *graph.links_into(SocketRef::new(holder, input)).first()?;
     graph.link_of(link).map(|link| (link.id, link.from.node))
 }
 
-/// The stack `holder` holds ([`content_of`]): its content, or what it clips, when that is a
-/// Merge.
+/// The stack of `holder`, a page or a group object: its content ([`content_of`]), when that is
+/// a Merge.
 #[must_use]
 pub fn stack_in(doc: &Document, holder: NodeId) -> Option<NodeId> {
     content_of(doc, holder)

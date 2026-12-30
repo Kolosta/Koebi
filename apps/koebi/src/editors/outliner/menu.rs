@@ -18,7 +18,8 @@
 //! In Layers mode:
 //!
 //! - **An object:** *Select* and *Deselect* it; *Group* and *Ungroup*, as their keys do; *Blend
-//!   Mode ▸*, how it composites in its stack; *Rename*, *Duplicate* and *Delete*.
+//!   Mode ▸*, how it composites in its stack; *Opacity ▸*; *Release*, *Clip to First Child* and
+//!   *Reset to Automatic*; *Rename*, *Duplicate* and *Delete*.
 //! - **A layer that is no object:** *Rename*.
 //! - **A page, an instance's linked data** open the same menus; the empty space opens none.
 //!
@@ -47,7 +48,7 @@ use crate::editors::viewport::Chosen;
 use crate::modules::Capabilities;
 use crate::operations::polls;
 use entries::{
-    Entry, HELD, KINDS, LINKED_DATA, MAKE_SINGLE, MOST, On, RELEASE, SELECT_LINKED,
+    Entry, HELD, KINDS, LINKED_DATA, MAKE_SINGLE, MOST, OPACITIES, On, RELEASE, SELECT_LINKED,
     SELECT_ORIGINAL, TAGS, entries, kind,
 };
 
@@ -254,6 +255,7 @@ struct Parts<'a> {
     sizes: &'a [MenuItem<'a>],
     moves: &'a [MenuItem<'a>],
     blends: &'a [MenuItem<'a>],
+    opacities: &'a [MenuItem<'a>],
 }
 
 impl<'a> Parts<'a> {
@@ -315,7 +317,7 @@ impl<'a> Parts<'a> {
             }
             Entry::SelectLinked => MenuItem::action(trc(LINKED_DATA, SELECT_LINKED)).enabled(free),
             Entry::MakeSingle => {
-                // Only the instances of a path object become one.
+                // Only an instance showing an object apart from its place becomes one.
                 let single = match self.on {
                     On::Linked(instance, _) => objects(session, instance)
                         .any(|instance| ops::can_make_single(document, instance)),
@@ -326,6 +328,12 @@ impl<'a> Parts<'a> {
             // Only objects in one stack composite there.
             Entry::BlendMode => MenuItem::submenu(tr("Blend Mode"), self.blends)
                 .enabled(free && any(&|object| ops::entry_of(document, object).is_some())),
+            // An opacity a link drives stays the link's.
+            Entry::Opacity => MenuItem::submenu(tr("Opacity"), self.opacities).enabled(
+                free && any(&|object| {
+                    ops::opacity(document, object).is_some_and(|opacity| !opacity.linked)
+                }),
+            ),
             Entry::Release => MenuItem::action(trc(HELD, RELEASE)).enabled(
                 free && any(&|object| {
                     matches!(
@@ -430,6 +438,15 @@ pub(super) fn show(
             let (mode, label) = BLENDS[index];
             MenuItem::action(trc(BLEND, label)).radio(blend == Some(mode))
         });
+        let opacity = match on {
+            On::Layer(object, _) => ops::opacity(document, object).map(|opacity| opacity.value),
+            _ => None,
+        };
+        let opacities: [MenuItem<'_>; OPACITIES.len()] = core::array::from_fn(|index| {
+            let (value, label) = OPACITIES[index];
+            let close = opacity.is_some_and(|opacity| (value - opacity).abs() < 1e-6);
+            MenuItem::action(tr(label)).radio(close)
+        });
         let parts = Parts {
             session,
             on,
@@ -440,6 +457,7 @@ pub(super) fn show(
             sizes: &sizes,
             moves,
             blends: &blends,
+            opacities: &opacities,
         };
         let mut items = [MenuItem::Separator; MOST];
         for (item, &entry) in items.iter_mut().zip(entries) {

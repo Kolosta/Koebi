@@ -4,9 +4,9 @@
 //! - **Each page**, in the document's order, holds what it draws: the layers of its stack (the
 //!   Merge linked into its content), top first, as they enter the Merge's Layers input.
 //! - **Under an object** comes what it holds, top first as it draws: its masks, in the order
-//!   they apply, marked as masks; then what it draws over itself: a group's stack, a path's or
-//!   an instance's clip stack, top first, what it clips marked as clipped (in a group clipping
-//!   to its first child, the layers above that child); then what it draws itself, as in
+//!   they apply, marked as masks; then what it clips, its clip stack's layers top first, marked
+//!   as clipped; then a group's own stack, top first (in a group clipping to its first child,
+//!   the layers above that child marked as clipped too); then what it draws itself, as in
 //!   Collections mode: its linked data, its paints, its marks. Parenting does not structure
 //!   this view, the stacks do.
 //! - **A node that is no object** entering a stack shows as it is: a Merge as a stack of its own,
@@ -89,19 +89,18 @@ impl Rows {
         }
         let first = ops::layers(doc, stack).next().map(|(link, _)| link);
         for (link, layer) in ops::layers(doc, stack).rev() {
-            let clipped = match clipping {
-                Clipping::None => false,
-                Clipping::All => true,
-                Clipping::AboveFirst => Some(link) != first,
+            let badge = match clipping {
+                Clipping::None => None,
+                Clipping::All => Some(Badge::Clipped),
+                Clipping::AboveFirst => (Some(link) != first).then_some(Badge::ClippedToFirst),
             };
-            let badge = clipped.then_some(Badge::Clipped);
             self.layer(doc, (link, layer), (depth, badge), met);
         }
     }
 
     /// The row of `layer`, a node entering by `link`, at `depth` with `badge`, then what it
-    /// holds when it did not show yet: an object's masks, what it draws over itself and its
-    /// parts; a Merge's layers.
+    /// holds when it did not show yet: an object's masks, what it clips, a group's own stack and
+    /// the object's parts; a Merge's layers.
     fn layer(
         &mut self,
         doc: &Document,
@@ -139,7 +138,7 @@ impl Rows {
     }
 
     /// The rows of what `object`, of `kind`, holds besides its parts, at `depth` under its row:
-    /// its masks in the order they apply, then a group's stack or what another object clips.
+    /// its masks in the order they apply, then what it clips, then a group's own stack.
     fn held(
         &mut self,
         doc: &Document,
@@ -151,10 +150,11 @@ impl Rows {
             let mask = ops::mask_object(doc, coverage).unwrap_or(coverage);
             self.layer(doc, (link, mask), (depth, Some(Badge::Mask)), met);
         }
+        if let Some(stack) = ops::clip_stack(doc, object) {
+            self.stack(doc, stack, (depth, Clipping::All), met);
+        }
         if kind == Kind::Object(ObjectKind::Group) {
             self.drawn(doc, object, depth, met);
-        } else if let Some(stack) = ops::clip_stack(doc, object) {
-            self.stack(doc, stack, (depth, Clipping::All), met);
         }
     }
 

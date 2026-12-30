@@ -5,7 +5,7 @@
 //! ([`swatches`]) and the rows of inputs links drive ([`links`]), the Modifiers tab
 //! ([`modifiers`]) with a Transform's panel ([`transform_modifier`]) and the Document tab
 //! ([`document`]), editing the document's active object, or how it is set up, in undo steps,
-//! with their images.
+//! groups as any object ([`groups`]), with their images.
 
 use std::time::Duration;
 
@@ -306,6 +306,7 @@ mod along;
 mod arrays;
 mod curve;
 mod document;
+mod groups;
 mod instance;
 mod links;
 mod modifiers;

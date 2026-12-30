@@ -14,9 +14,9 @@ use super::super::{Style, drag};
 use super::*;
 
 /// The items of the Linked Data menu, by index.
-const SELECT_ORIGINAL: usize = 1;
-const SELECT_LINKED: usize = 2;
-const MAKE_SINGLE: usize = 3;
+pub(super) const SELECT_ORIGINAL: usize = 1;
+pub(super) const SELECT_LINKED: usize = 2;
+pub(super) const MAKE_SINGLE: usize = 3;
 
 /// What [`holders`] made, by name.
 pub(super) struct Holders {

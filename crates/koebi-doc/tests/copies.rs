@@ -259,11 +259,12 @@ fn linked_duplicates_show_what_becomes_of_their_originals() {
     }
     let [up2, down2, outer2] = [0, 1, 2].map(|index: usize| copies[index].copy);
     assert_eq!(transforms::parent(doc.graph(), down2), Some(up2));
-    // A group of linked copies, its place its own.
+    // A group's is an instance of it, as a path object's.
     let kind = |doc: &Document, object| doc.graph().node(object).unwrap().kind().clone();
-    assert_eq!(kind(&doc, outer2), kind(&doc, outer));
     let instance = KindRef::Static(instance_object::KIND);
     assert_eq!(kind(&doc, up2), instance);
+    assert_eq!(kind(&doc, outer2), instance);
+    assert_eq!(ops::source_of(&doc, outer2), Some(outer));
     let green = LinearRgba::new(0.0, 1.0, 0.0, 1.0);
     let paint = fill_of(&doc, up);
     set(&mut doc, paint, fill::COLOR.index(), green);
@@ -812,7 +813,7 @@ fn a_node_the_instance_feeds_takes_the_same_output_of_it_made_single() {
 }
 
 #[test]
-fn only_an_instance_showing_a_path_object_s_local_layer_is_made_single() {
+fn only_an_instance_showing_an_object_s_local_layer_is_made_single() {
     let Scene { mut doc, up, .. } = scene();
     let before = doc.clone();
     assert!(!ops::can_make_single(&doc, up));

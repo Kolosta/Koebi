@@ -8,9 +8,11 @@
 //!   copied, or made single, the part keeps the value it took, and the object stays where it
 //!   lies.
 //!
-//! - **Made single**, an instance becomes the path object it showed, drawing its own copy of
-//!   its source's geometry and paints, what it clips and its masks (those objects copied too,
-//!   in their originals' collections, as [`super::copies`] copies them), and stays the object it
+//! - **Made single**, an instance becomes the object it showed, a path or a group: drawing its
+//!   own copy of its source's geometry and paints, or of its stack and the members there, what
+//!   it clips and its masks (those objects copied too, in their originals' collections, as
+//!   [`super::copies`] copies them), each where the instance showed it, whatever it follows.
+//!   What the instance clipped itself stays above what its source does. It stays the object it
 //!   was: its id, its name, its place, its links (its stack and its entry there, its parent, its
 //!   children), so its collections and the selection. What the copies take of other nodes (a
 //!   color two paints share, a motif, another object's geometry driving it) they still take of
@@ -23,18 +25,22 @@
 
 use std::collections::BTreeMap;
 
+use koebi_geom::Affine;
+
 use super::copies::{
-    comes_along, copy_of, draws, ids_in_order, incoming, instance_input, is_path, refer_among,
+    comes_along, copy_of, draws, ids_in_order, incoming, is_drawing, refer_among, same_place,
     upstream,
 };
 use super::set_input;
 use super::{
-    Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, edit_collection,
-    instance_object, is_kind, link_as, path_object, placement, transaction,
+    Document, Edit, LinkId, MergeEntry, NodeId, OpError, SocketRef, clip_stack, edit_collection,
+    group_object, instance_object, is_kind, link_as, merge, own_layer, path_object, placement,
+    put_at, transaction,
 };
 use crate::collection::CollectionId;
 use crate::edit::PlacedLink;
 use crate::graph::{Graph, KindRef, Link, LinkStatus, Node};
+use crate::kind::NodeKind;
 use crate::transforms;
 use crate::value::{SocketValue, Value};
 
@@ -199,18 +205,19 @@ pub(super) fn copied_from(
 }
 
 /// Whether `instance` can be made an object of its own ([`make_single`]): an instance showing
-/// a path object's local layer.
+/// an object's local layer, what both clip in stacks when both clip something.
 pub fn can_make_single(doc: &Document, instance: NodeId) -> bool {
-    single_source(doc.graph(), instance).is_some()
+    single_source(doc.graph(), instance)
+        .is_some_and(|source| joined_clips(doc, source, instance).is_ok())
 }
 
-/// Makes instance `instance` show path object `source`, as a linked duplicate of it does: its
-/// local layer. What the instance copied of its former source's placement ([`copies`]) it
+/// Makes instance `instance` show `source`, a path or group object, as a linked duplicate of it
+/// does: its local layer. What the instance copied of its former source's placement ([`copies`]) it
 /// copies of the new one's. One undo step; nothing for the source it shows already.
 ///
 /// # Errors
 ///
-/// When `instance` is no instance, `source` is no path object, `source` draws from the
+/// When `instance` is no instance, `source` is no path or group object, `source` draws from the
 /// instance or copying a part of its placement would close a loop (its part comes from the
 /// instance's, [`OpError::Cycle`]: [`super::sources`] lists those that may stand), or an edit
 /// fails.
@@ -219,11 +226,8 @@ pub fn set_source(doc: &mut Document, instance: NodeId, source: NodeId) -> Resul
     if !is_kind(graph, instance, instance_object::KIND.id) {
         return Err(OpError::WrongKind(instance));
     }
-    if !is_path(graph, source) {
-        return Err(OpError::WrongKind(source));
-    }
     let input = SocketRef::new(instance, instance_object::SOURCE.index());
-    let from = SocketRef::new(source, path_object::LOCAL_LAYER.index());
+    let from = own_layer(doc, source)?;
     if source_link(graph, instance).is_some_and(|link| link.from == from) {
         return Ok(());
     }
@@ -252,18 +256,22 @@ pub fn set_source(doc: &mut Document, instance: NodeId, source: NodeId) -> Resul
     })
 }
 
-/// Makes instance `instance` an object of its own (Make Single): the path object it showed,
-/// drawing its own copy of its source's geometry and paints, what it clips and its masks, the
-/// objects there entering their originals' collections. It stays the object it was: its
-/// id, its name, its place, its links (its stack and its entry there, its parent, its
-/// children), so its collections and the selection. What it copied of its source's placement
-/// ([`copies`]) keeps the value it took. What the copies take of other nodes they still take
-/// of them; what they took of the instance, they take of the same output of it.
+/// Makes instance `instance` an object of its own (Make Single): the path or the group it
+/// showed, drawing its own copy of its source's geometry and paints, or of its members, what it
+/// clips and its masks, the objects there entering their originals' collections. It stays the
+/// object it was: its id, its name, its place, its links (its stack and its entry there, its
+/// parent, its children), so its collections and the selection. What it copied of its source's
+/// placement ([`copies`]) keeps the value it took. What the copies take of other nodes they
+/// still take of them; what they took of the instance, they take of the same output of it. The
+/// copies lie where the instance showed the originals, those following other objects too; what
+/// the instance clipped itself stays above the copies of what its source clips. It is cut by
+/// what the object draws, no longer by what the source clips over it too: the same, unless that
+/// drawing is translucent there.
 ///
 /// # Errors
 ///
-/// When `instance` is no instance or does not show a path object's local layer, or an edit
-/// fails.
+/// When `instance` is no instance or does not show an object's local layer, when both clip
+/// something and one of them not in a stack, or when an edit fails.
 pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> {
     let graph = doc.graph();
     let node = graph.node(instance).ok_or(OpError::NoNode(instance))?;
@@ -271,25 +279,36 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         return Err(OpError::WrongKind(instance));
     }
     let source = single_source(graph, instance).ok_or(OpError::Customized(
-        "the instance does not show a path object's local layer",
+        "the instance does not show an object's local layer",
     ))?;
+    let joined = joined_clips(doc, source, instance)?;
+    let single = Single::of(graph, source);
     let shared = instance_object::LOCATION.index()..=instance_object::VISIBLE.index();
-    let single = node.as_kind(
-        path_object::KIND,
-        shared.map(|index| (index, path_input(index))),
+    let made = node.as_kind(
+        single.kind,
+        shared.map(|index| (index, single.input(index))),
     );
-    // What it copied of its source keeps the value it took, as the path object's own.
+    // What it copied of its source keeps the value it took, as the object's own; a group
+    // clips to its first child as its source does.
     let copied: Vec<(usize, Value)> = copied_values(doc, instance)
         .into_iter()
-        .map(|(input, value)| (path_input(input), value))
+        .map(|(input, value)| (single.input(input), value))
         .collect();
+    let clip = is_kind(graph, source, group_object::KIND.id)
+        .then(|| {
+            graph
+                .node(source)?
+                .input(group_object::CLIP.index())
+                .cloned()
+        })
+        .flatten();
     let copying = |link: &Link| {
         link.to.node == instance
             && copied
                 .iter()
-                .any(|&(input, _)| path_input(link.to.index) == input)
+                .any(|&(input, _)| single.input(link.to.index) == input)
     };
-    // Its links as the path object's, but the one from its source and those copying it.
+    // Its links as the object's, but the one from its source and those copying it.
     let mut links: Vec<PlacedLink> = graph
         .links_of(instance)
         .filter(|link| link.to != SocketRef::new(instance, instance_object::SOURCE.index()))
@@ -297,10 +316,10 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         .map(|link| {
             let mut placed = *link;
             if placed.to.node == instance {
-                placed.to.index = path_input(placed.to.index);
+                placed.to.index = single.input(placed.to.index);
             }
             if placed.from.node == instance {
-                placed.from.index = path_output(placed.from.index);
+                placed.from.index = single.output(placed.from.index);
             }
             PlacedLink {
                 link: placed,
@@ -320,17 +339,24 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         if link.from.node == instance {
             false
         } else if link.to.node == source {
+            // A value driving a group's Clip stays where it is.
             draws(graph, link.to)
-                && placement(graph, link.from.node).is_none_or(|from| from.layer == link.from.index)
+                && placement(graph, link.from.node).map_or_else(
+                    || is_drawing(graph, link.from),
+                    |from| from.layer == link.from.index,
+                )
         } else {
             comes_along(graph, link)
         }
     });
+    // What the source clips joins what the instance does, below it, in its stack.
+    let is_joined = |id: NodeId| joined.is_some_and(|(theirs, _)| theirs == id);
     let nodes: Vec<Node> = drawing
         .iter()
-        .filter(|&&id| id != source)
+        .filter(|&&id| id != source && !is_joined(id))
         .filter_map(|&id| graph.node(id).cloned())
         .collect();
+    let places = shown_places(graph, &nodes, source, instance);
     let mut members: BTreeMap<CollectionId, Vec<NodeId>> = BTreeMap::new();
     for node in &nodes {
         for collection in doc.collections().of(node.id()) {
@@ -340,22 +366,26 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
     let into: Vec<(Link, Option<MergeEntry>)> = drawing
         .iter()
         .flat_map(|&id| incoming(graph, id))
-        .filter(|link| link.to.node != source || draws(graph, link.to))
+        .filter(|link| {
+            link.to.node != source || (draws(graph, link.to) && !is_joined(link.from.node))
+        })
         .map(|link| (*link, graph.merge_entry(link.id)))
         .collect();
-    // What refers to the instance refers to the path object in its place.
+    // What refers to the instance refers to the object in its place.
     let references = graph.referrers(instance).collect();
     transaction(doc, "Make Single", |doc| {
         doc.apply(Edit::RemoveNode(instance))?;
         doc.apply(Edit::RestoreNode {
-            node: Box::new(single),
+            node: Box::new(made),
             links,
             references,
         })?;
-        for (input, value) in copied {
+        let clip = clip.map(|value| (group_object::CLIP.index(), value));
+        for (input, value) in copied.into_iter().chain(clip) {
             set_input(doc, instance, input, value)?;
         }
-        let mut copies = BTreeMap::from([(source, instance)]);
+        let mut copies: BTreeMap<NodeId, NodeId> =
+            [(source, instance)].into_iter().chain(joined).collect();
         let made: Vec<Node> = (nodes.iter())
             .map(|node| {
                 let copy = doc.graph_mut().copy_node(node);
@@ -371,16 +401,35 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
         // Ids given in the originals' order; then links made in each input's.
         let originals: Vec<LinkId> = into.iter().map(|(link, _)| link.id).collect();
         let ids = ids_in_order(doc, &originals);
+        // Where what the source clips goes, in the instance's own stack.
+        let mut below = 0..;
         for ((link, entry), id) in into.iter().zip(ids) {
             let to = SocketRef::new(copy_of(&copies, link.to.node)?, link.to.index);
             let from = if link.from.node == instance {
-                SocketRef::new(instance, path_output(link.from.index))
+                SocketRef::new(instance, single.output(link.from.index))
             } else {
                 copies
                     .get(&link.from.node)
                     .map_or(link.from, |&copy| SocketRef::new(copy, link.from.index))
             };
-            link_as(doc, id, from, to, None, *entry)?;
+            let position = if is_joined(link.to.node) {
+                below.next()
+            } else {
+                None
+            };
+            link_as(doc, id, from, to, position, *entry)?;
+        }
+        // What moves an object lies there first.
+        for (object, world) in &places {
+            let copy = copy_of(&copies, *object)?;
+            if same_place(transforms::world(doc.graph(), copy), *world) {
+                continue;
+            }
+            match put_at(doc, copy, *world) {
+                // It shows nothing there.
+                Ok(()) | Err(OpError::Degenerate) => {}
+                Err(error) => return Err(error),
+            }
         }
         // The objects copied enter the collections their originals are in.
         for (collection, objects) in &members {
@@ -394,6 +443,60 @@ pub fn make_single(doc: &mut Document, instance: NodeId) -> Result<(), OpError> 
     })
 }
 
+/// The clip stacks of `source` and of `instance`, which shows it, when both clip something: made
+/// single, the instance clips what they both do. An error when one of them is no stack, or the
+/// instance's shows elsewhere too: more objects cannot enter it.
+fn joined_clips(
+    doc: &Document,
+    source: NodeId,
+    instance: NodeId,
+) -> Result<Option<(NodeId, NodeId)>, OpError> {
+    let graph = doc.graph();
+    let clips = |object: NodeId| {
+        placement(graph, object).is_some_and(|sockets| {
+            !graph
+                .links_into(SocketRef::new(object, sockets.clipped))
+                .is_empty()
+        })
+    };
+    if !(clips(source) && clips(instance)) {
+        return Ok(None);
+    }
+    let is_alone = |stack: NodeId| {
+        let layer = SocketRef::new(stack, merge::LAYER.index());
+        graph.links_from(layer).count() == 1
+    };
+    match (clip_stack(doc, source), clip_stack(doc, instance)) {
+        (Some(theirs), Some(own)) if theirs != own && is_alone(own) => Ok(Some((theirs, own))),
+        _ => Err(OpError::Customized(
+            "the instance and its source both clip something, not in stacks of their own",
+        )),
+    }
+}
+
+/// Where `instance`, showing `source`, shows each object among `nodes`, which draw the source:
+/// those that move others first. None when the source, in no space, shows nothing.
+fn shown_places(
+    graph: &Graph,
+    nodes: &[Node],
+    source: NodeId,
+    instance: NodeId,
+) -> Vec<(NodeId, Affine)> {
+    let Some(to_source) = transforms::world(graph, source).inverse() else {
+        return Vec::new();
+    };
+    let shows = transforms::world(graph, instance) * to_source;
+    let mut objects: Vec<(usize, NodeId)> = (nodes.iter())
+        .map(Node::id)
+        .filter(|&object| placement(graph, object).is_some())
+        .map(|object| (transforms::ancestors(graph, object).count(), object))
+        .collect();
+    objects.sort_unstable();
+    (objects.into_iter())
+        .map(|(_, object)| (object, shows * transforms::world(graph, object)))
+        .collect()
+}
+
 /// The link into `instance`'s source input, when it is an instance showing something.
 fn source_link(graph: &Graph, instance: NodeId) -> Option<&Link> {
     if !is_kind(graph, instance, instance_object::KIND.id) {
@@ -403,37 +506,79 @@ fn source_link(graph: &Graph, instance: NodeId) -> Option<&Link> {
     graph.link_of(*graph.links_into(source).first()?)
 }
 
-/// The path object `instance` shows through its local layer, as [`make_single`] needs it.
+/// The object `instance` shows through its local layer, as [`make_single`] needs it.
 fn single_source(graph: &Graph, instance: NodeId) -> Option<NodeId> {
-    let link = source_link(graph, instance)?;
-    let local = link.from.index == path_object::LOCAL_LAYER.index();
-    (local && is_path(graph, link.from.node)).then_some(link.from.node)
+    transforms::of_local_layer(graph, source_link(graph, instance)?.from)
 }
 
-/// The input of a path object that is input `index` of an instance: both have the same ones
-/// after their own.
-const fn path_input(index: usize) -> usize {
-    index - instance_object::LOCATION.index() + path_object::LOCATION.index()
+/// A kind of object an instance shows and becomes once single, a path or a group, with its
+/// sockets that an instance has too: both have the same inputs from their location on, up to
+/// what they clip and their masks.
+#[derive(Clone, Copy)]
+pub(super) struct Single {
+    kind: &'static NodeKind,
+    /// Its location, the first of those inputs.
+    location: usize,
+    layer: usize,
+    world: usize,
 }
 
-/// The output of an instance that gives what output `index` of a path object gives, when it
-/// is a part of its placement passed through: the inverse of [`path_output`].
-pub(super) fn instance_output(index: usize) -> Option<usize> {
-    path_object::KIND
-        .passed_through(index)
-        .filter(|&input| input >= path_object::LOCATION.index())
-        .and_then(|input| instance_object::KIND.pass_through_of(instance_input(input)))
-}
-
-/// The output of a path object that gives what output `index` of an instance gives: its layer,
-/// its world transform, a part of its placement passed through.
-fn path_output(index: usize) -> usize {
-    if index == instance_object::WORLD.index() {
-        return path_object::WORLD.index();
+impl Single {
+    /// The kind of `object`, a path or a group.
+    pub(super) fn of(graph: &Graph, object: NodeId) -> Self {
+        if is_kind(graph, object, group_object::KIND.id) {
+            Self {
+                kind: group_object::KIND,
+                location: group_object::LOCATION.index(),
+                layer: group_object::LAYER.index(),
+                world: group_object::WORLD.index(),
+            }
+        } else {
+            Self {
+                kind: path_object::KIND,
+                location: path_object::LOCATION.index(),
+                layer: path_object::LAYER.index(),
+                world: path_object::WORLD.index(),
+            }
+        }
     }
-    instance_object::KIND
-        .passed_through(index)
-        .filter(|&input| input >= instance_object::LOCATION.index())
-        .and_then(|input| path_object::KIND.pass_through_of(path_input(input)))
-        .unwrap_or(path_object::LAYER.index())
+
+    /// Its input that is input `index` of an instance, from its location on.
+    pub(super) const fn input(self, index: usize) -> usize {
+        index - instance_object::LOCATION.index() + self.location
+    }
+
+    /// The input of an instance that is its input `index`, from its location on.
+    pub(super) const fn instance_input(self, index: usize) -> usize {
+        index - self.location + instance_object::LOCATION.index()
+    }
+
+    /// Its output that gives what output `index` of an instance gives: its layer, its world
+    /// transform, a part of its placement passed through.
+    fn output(self, index: usize) -> usize {
+        if index == instance_object::WORLD.index() {
+            return self.world;
+        }
+        instance_object::KIND
+            .passed_through(index)
+            .filter(|&input| input >= instance_object::LOCATION.index())
+            .and_then(|input| self.kind.pass_through_of(self.input(input)))
+            .unwrap_or(self.layer)
+    }
+
+    /// The output of an instance that gives what its output `index` gives: the inverse of
+    /// [`Self::output`]. `None` for what only the object gives, its geometry or its layer in its
+    /// own space.
+    pub(super) fn instance_output(self, index: usize) -> Option<usize> {
+        if index == self.layer {
+            return Some(instance_object::LAYER.index());
+        }
+        if index == self.world {
+            return Some(instance_object::WORLD.index());
+        }
+        self.kind
+            .passed_through(index)
+            .filter(|&input| input >= self.location)
+            .and_then(|input| instance_object::KIND.pass_through_of(self.instance_input(input)))
+    }
 }

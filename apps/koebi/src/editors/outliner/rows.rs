@@ -159,9 +159,10 @@ pub(crate) enum Kind {
 /// What a row's object is to the row it lies under, its badge (Layers mode).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Badge {
-    /// Clipped inside it: in its clip stack, or above the first child of a group clipping to
-    /// it.
+    /// Clipped inside it: in its clip stack.
     Clipped,
+    /// Clipped to the first child of the group it is, above it in the group's own stack.
+    ClippedToFirst,
     /// One of its masks.
     Mask,
 }

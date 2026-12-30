@@ -415,6 +415,7 @@ impl DocumentState {
         let document = self.session.document();
         self.overlay.pages(
             pages,
+            document,
             document.selection(),
             document.focus_revision(),
             style,

@@ -369,7 +369,8 @@ pub(crate) fn show(
         edit::rename_added(view, added);
     }
     let pointer_over = ui.pointer().is_some_and(|point| rect.contains(point));
-    let link = drag::links(ui.input().modifiers());
+    let modifiers = ui.input().modifiers();
+    let (link, inside) = (drag::links(modifiers), stacks::clips_inside(modifiers));
     let layout = view.layout();
     let mut rows = super::recycle(core::mem::take(items));
     let (response, clicked) = {
@@ -392,6 +393,7 @@ pub(crate) fn show(
             clicked: None,
             layout,
             link,
+            inside,
             carried: &mut view.carried,
             moving: &mut view.moving,
             summaries: &view.summaries,
@@ -453,7 +455,7 @@ pub(crate) fn show(
                     &view.rows,
                     &mut moving,
                     view.current().dragged(),
-                    place,
+                    (place, inside),
                 );
                 view.moving = moving;
             }

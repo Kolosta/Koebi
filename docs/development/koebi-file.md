@@ -89,7 +89,7 @@ know leaves the field at its default, with a report.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `format` | uint | the format of the graph's records: 10 (9 hid every node's unused sockets unless it showed them, 8 had no live previews shown by node, 7 had no unused sockets shown by node, 6 laid every node unplaced at the origin, 5 had no path object `Arranged` and `Drawing`, 4 no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
+| `format` | uint | the format of the graph's records: 13 (12 had no group `Clipped` and `Local layer`, 11 no translation, rotation, scale and pivot in a Transform geometry, 10 no path data `Object`, 9 hid every node's unused sockets unless it showed them, 8 had no live previews shown by node, 7 had no unused sockets shown by node, 6 laid every node unplaced at the origin, 5 had no path object `Arranged` and `Drawing`, 4 no muted nodes, 3 no masks and clips, 2 no object locks, 1 no page `Position` and `Clip`) |
 | `next` | uint | the last id given: ids are never given twice, even after removals |
 | `graph` | record | `nodes`, `links` and `groups`, three lists |
 
@@ -181,7 +181,8 @@ it reports as an `Issue` while the document still opens:
   unused sockets unless they have `unused-shown` (format 10, where a node shows them unless it
   has `unused-hidden`). A Path Data of formats 1 to 10, without `Object`, gives its own points
   (format 11), and a Transform geometry of formats 1 to 11, without a translation, a rotation, a
-  scale and a pivot of its own, moves by its `Transform` alone (format 12).
+  scale and a pivot of its own, moves by its `Transform` alone (format 12). A group of formats 1
+  to 12, without `Clipped`, clips no object (format 13).
 
 A document just opened has nothing to undo and is unchanged.
 

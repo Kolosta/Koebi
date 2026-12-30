@@ -1,5 +1,6 @@
 //! What may stand in an object's row: the path objects a Boolean may combine its geometry with
-//! ([`operands`]), an Along Path may copy ([`contents`]) and an instance may show ([`sources`]).
+//! ([`operands`]), the path and group objects an Along Path may copy ([`contents`]) and an
+//! instance may show ([`sources`]).
 //!
 //! - **No cycle:** an object is offered when the link that would set it is valid, its output
 //!   out of what the input reaches ([`Graph::reached_from`]), so the operations take it. An
@@ -14,19 +15,24 @@ use super::copies::is_path;
 use super::instances::copied_from;
 use super::{
     Document, NodeId, SocketRef, along_path, copies, instance_object, path_object, placement,
+    transforms,
 };
-use crate::graph::Node;
+use crate::graph::Graph;
 use crate::kinds::boolean;
 
-/// The path objects whose output `output` may feed input `to`, sorted by id: those whose link
-/// there would be valid, the input not reaching that output.
-#[must_use]
-pub fn may_feed(doc: &Document, to: SocketRef, output: usize) -> Vec<NodeId> {
+/// The objects whose output, as `output` gives it for each, may feed input `to`, sorted by id:
+/// those whose link there would be valid, the input not reaching that output.
+fn may_feed(
+    doc: &Document,
+    to: SocketRef,
+    output: impl Fn(&Graph, NodeId) -> Option<SocketRef>,
+) -> Vec<NodeId> {
     let graph = doc.graph();
     let reached = graph.reached_from(to);
     (graph.nodes())
-        .map(Node::id)
-        .filter(|&id| is_path(graph, id) && !reached.contains(&(id, output)))
+        .filter_map(|node| output(graph, node.id()))
+        .filter(|from| !reached.contains(&(from.node, from.index)))
+        .map(|from| from.node)
         .collect()
 }
 
@@ -35,23 +41,25 @@ pub fn may_feed(doc: &Document, to: SocketRef, output: usize) -> Vec<NodeId> {
 #[must_use]
 pub fn operands(doc: &Document, modifier: NodeId) -> Vec<NodeId> {
     let to = SocketRef::new(modifier, boolean::OPERAND.index());
-    may_feed(doc, to, path_object::WORLD_GEOMETRY.index())
+    may_feed(doc, to, |graph, id| {
+        is_path(graph, id).then(|| SocketRef::new(id, path_object::WORLD_GEOMETRY.index()))
+    })
 }
 
-/// The path objects Along Path `modifier` may copy ([`super::set_copied`]), sorted by id.
+/// The path and group objects Along Path `modifier` may copy ([`super::set_copied`]), sorted by id.
 #[must_use]
 pub fn contents(doc: &Document, modifier: NodeId) -> Vec<NodeId> {
     let to = SocketRef::new(modifier, along_path::CONTENT.index());
-    may_feed(doc, to, path_object::LOCAL_LAYER.index())
+    may_feed(doc, to, transforms::local_layer)
 }
 
-/// The path objects instance `instance` may show ([`super::set_source`]), sorted by id: what it
-/// copies of its source's placement, it could copy of each.
+/// The path and group objects instance `instance` may show ([`super::set_source`]), sorted by
+/// id: what it copies of its source's placement, it could copy of each.
 #[must_use]
 pub fn sources(doc: &Document, instance: NodeId) -> Vec<NodeId> {
     let graph = doc.graph();
     let to = SocketRef::new(instance, instance_object::SOURCE.index());
-    let mut found = may_feed(doc, to, path_object::LOCAL_LAYER.index());
+    let mut found = may_feed(doc, to, transforms::local_layer);
     let copied = copies(doc, instance);
     let Some(parts) = placement(graph, instance) else {
         return found;

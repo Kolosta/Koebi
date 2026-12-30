@@ -14,7 +14,7 @@ use super::*;
 
 impl Harness {
     /// Presses the row at `from` and drags it to `to`.
-    fn drag_from(&mut self, from: Vec2, to: Vec2) {
+    pub(super) fn drag_from(&mut self, from: Vec2, to: Vec2) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.input.pointer_moved(from);
@@ -136,7 +136,7 @@ fn place_of(
         .iter()
         .map(|&object| key(rows, Target::Object(object)))
         .collect();
-    stacks::place(rows, document, &mut Moving::default(), &keys, at)
+    stacks::place((rows, document), &mut Moving::default(), &keys, at, false)
 }
 
 #[test]
@@ -311,12 +311,12 @@ fn what_a_drag_moves_is_worked_out_again_when_the_document_or_the_rows_change() 
     // Worked out from rows built before: forgotten once they are built again.
     let mut moving = Moving::default();
     assert_eq!(
-        stacks::place(&Rows::default(), doc, &mut moving, &keys, into),
+        stacks::place((&Rows::default(), doc), &mut moving, &keys, into, false),
         None
     );
     moving.forget();
     assert_eq!(
-        stacks::place(&rows, doc, &mut moving, &keys, into),
+        stacks::place((&rows, doc), &mut moving, &keys, into, false),
         Some(into)
     );
     // The instance showing the group now, the same rows dragged: into the group it may not go.
@@ -325,7 +325,10 @@ fn what_a_drag_moves_is_worked_out_again_when_the_document_or_the_rows_change() 
         SocketRef::new(instance, instance_object::SOURCE.index()),
     )
     .unwrap();
-    assert_eq!(stacks::place(&rows, doc, &mut moving, &keys, into), None);
+    assert_eq!(
+        stacks::place((&rows, doc), &mut moving, &keys, into, false),
+        None
+    );
 }
 
 #[test]
