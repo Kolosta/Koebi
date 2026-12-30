@@ -8,7 +8,7 @@
 //! - **Inside a node group,** an input refers to nothing: the group takes an object through its
 //!   interface.
 
-use super::{Document, Edit, GroupId, NodeId, OpError, SocketRef, graph_at, transaction};
+use super::{Document, Edit, GroupId, NodeId, OpError, SocketRef, acyclic_transaction, graph_at};
 use crate::graph::Graph;
 use crate::kinds::path_data;
 use crate::transforms::{self, placement};
@@ -72,7 +72,9 @@ pub fn refer(
             return Err(OpError::Cycle);
         }
     }
-    transaction(doc, "Set Object", |doc| {
+    // Nor through a link that the reference it held kept invalid: valid again, it may close a
+    // cycle that takes another one, as an object out of its group.
+    acyclic_transaction(doc, "Set Object", |doc| {
         let set = Edit::SetInput {
             node,
             index,

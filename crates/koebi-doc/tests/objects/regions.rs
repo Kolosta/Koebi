@@ -9,6 +9,7 @@ use koebi_doc::kinds::{
     rectangle, stroke, switch,
 };
 use koebi_doc::ops::{self, Shape, Uncovered};
+use koebi_doc::session::NewMark;
 use koebi_doc::{
     Document, Edit, Invalid, LinkStatus, NodeId, ObjectPaints, ObjectSpace, Settings, SocketEnum,
     SocketRef, SocketValue, StrokeUnits, Value, transforms,
@@ -165,6 +166,14 @@ fn a_stroke_covers_its_outline_and_follows_its_width() {
     set(&mut doc, line, stroke::WIDTH.index(), Value::Float(4.0));
     near(area(&mut evaluator, &doc, info), 196.0 - 36.0);
     assert_eq!(evaluator.stats.of(paint_to_geometry::KIND.id), 1);
+    // A disc on the line, twice as large as it is wide, adds to it.
+    let mut mark = NewMark::default().mark(0, 0.125);
+    mark.objects[0].size = 200.0;
+    ops::add_mark(&mut doc, line, mark).expect("a mark");
+    let marked = area(&mut evaluator, &doc, info);
+    assert!(marked > 165.0, "{marked}");
+    assert!(doc.undo());
+    near(area(&mut evaluator, &doc, info), 196.0 - 36.0);
     // Its opacity changes nothing it covers; muted, the node gives the square.
     set(&mut doc, line, stroke::OPACITY.index(), Value::Float(0.2));
     near(area(&mut evaluator, &doc, info), 196.0 - 36.0);

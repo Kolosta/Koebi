@@ -149,25 +149,19 @@ fn an_object_placed_by_a_measure_is_read_where_it_is_drawn() {
     let input = SocketRef::new(follower, path_object::LOCATION.index());
     let info = source(&doc, follower, path_object::LOCATION.index());
     let read = transforms::input_value(doc.graph(), input);
-    ops::group_nodes(&mut doc, &[], &[info], "Corner").expect("grouped");
+    let user = ops::group_nodes(&mut doc, &[], &[info], "Corner").expect("grouped");
     assert_eq!(transforms::input_value(doc.graph(), input), read);
     // The graph of a node group read alone does not know what enters it: nothing measured.
-    let turned = SocketRef::new(follower, path_object::ROTATION.index());
-    let read_turn = transforms::input_value(doc.graph(), turned);
-    let halved = source(&doc, follower, turned.index);
-    let measuring = source(&doc, halved, math::A.index());
-    let user = ops::group_nodes(&mut doc, &[], &[measuring, halved], "Turn").expect("grouped");
-    assert_eq!(transforms::input_value(doc.graph(), turned), read_turn);
     let Some(KindRef::Group { group, .. }) = doc.graph().node(user).map(koebi_doc::Node::kind)
     else {
         unreachable!("a use of the group");
     };
     let inside = &doc.graph().group(*group).expect("the group").graph;
-    let halving = (inside.nodes())
-        .find(|node| node.kind().id() == math::KIND.id)
-        .expect("the Math node");
-    let measure = SocketRef::new(halving.id(), math::A.index());
-    assert_eq!(transforms::input_value(inside, measure), None);
+    let given = (inside.nodes())
+        .find(|node| matches!(node.kind(), KindRef::GroupOutput(_)))
+        .expect("the Group Output");
+    let corner = SocketRef::new(given.id(), 0);
+    assert_eq!(transforms::input_value(inside, corner), None);
     // The link removed, the object keeps the place it was shown at.
     ops::unlink_input(&mut doc, follower, input.index).expect("unlinked");
     assert_eq!(transforms::input_value(doc.graph(), input), read);

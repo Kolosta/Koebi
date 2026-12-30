@@ -2,11 +2,12 @@
 //! space of what is outside a group may place that group, until it would lie in the group's
 //! space. Refused then, but what deletes, which leaves the link that closes the cycle invalid.
 
-use koebi_doc::kinds::{geometry_info, group_object, path_object};
+use koebi_doc::kinds::{geometry_info, group_object, object_info, path_object};
 use koebi_doc::ops::{self, ClearParent, OpError, Reach, Shape, StackPlace};
 use koebi_doc::{Document, Invalid, LinkId, LinkStatus, NodeId, transforms};
 use koebi_geom::Vector;
 
+use super::refer;
 use super::regions::{link, measured, stroked};
 
 /// A document where a measure of an object places the group holding it.
@@ -141,4 +142,25 @@ fn deleting_a_parent_leaves_the_link_that_then_closes_a_cycle_invalid() {
         assert!(placed.doc.undo());
         assert!(placed.is_placed());
     }
+}
+
+#[test]
+fn a_reference_never_takes_an_object_out_of_its_group() {
+    // An object placed by itself: the link is invalid. Then it goes in a group, by a link made
+    // after that one.
+    let (mut doc, _, object, _) = stroked();
+    let info = doc.add_node(object_info::KIND).expect("an Object Info");
+    let input = object_info::OBJECT.index();
+    refer(&mut doc, info, input, Some(object)).expect("referred");
+    let location = (object, path_object::LOCATION.index());
+    let own = link(&mut doc, (info, object_info::LOCATION.index()), location);
+    let group = ops::group(&mut doc, &[object]).expect("a group");
+    let cycle = Some(LinkStatus::Invalid(Invalid::Cycle));
+    assert_eq!(doc.graph().status(own), cycle);
+    // Reading the group, that link would be valid, and the one that puts the object in the group
+    // the newest of a cycle.
+    let before = doc.graph().statuses().clone();
+    let refused = refer(&mut doc, info, input, Some(group));
+    assert_eq!(refused, Err(OpError::Cycle));
+    assert_eq!(doc.graph().statuses(), &before);
 }

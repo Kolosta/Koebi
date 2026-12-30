@@ -2077,7 +2077,8 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
     {
         return Err(OpError::Cycle);
     }
-    transaction(doc, "Parent", |doc| {
+    // Nor through what drives the parent's placement.
+    acyclic_transaction(doc, "Parent", |doc| {
         let world_before = transforms::world(doc.graph(), child);
         for id in doc
             .graph()
@@ -2086,20 +2087,13 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
         {
             doc.apply(Edit::Unlink(id))?;
         }
-        let made = link(
+        link(
             doc,
             SocketRef::new(parent, parent_sockets.world),
             SocketRef::new(child, sockets.parent),
             None,
             None,
         )?;
-        // Nor through what drives the parent's placement.
-        if !matches!(
-            doc.graph().statuses().get(&made),
-            Some(LinkStatus::Valid(_))
-        ) {
-            return Err(OpError::Cycle);
-        }
         let parent_world = transforms::world(doc.graph(), parent);
         keep_world(doc, child, world_before, parent_world)
     })

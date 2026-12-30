@@ -196,7 +196,8 @@ pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Resu
     if objects.is_empty() {
         return Ok(());
     }
-    transaction(doc, "Clip inside", |doc| {
+    // Nor by the clip stack added: `host`'s layer reads where it lies once it holds something.
+    acyclic_transaction(doc, "Clip inside", |doc| {
         let stack = if let Some(stack) = clip_stack(doc, host) {
             stack
         } else {

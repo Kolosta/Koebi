@@ -286,6 +286,10 @@ fn an_object_shown_elsewhere_in_its_own_space_does_not_read_where_it_lies() {
         ops::use_as_mask(&mut doc, &[mask], member),
         Err(OpError::Cycle)
     );
+    assert_eq!(
+        ops::clip_inside(&mut doc, &[mask], member),
+        Err(OpError::Cycle)
+    );
     assert!(valid(&doc, link));
 
     // So may an object that clips another, where an instance of the other is.
