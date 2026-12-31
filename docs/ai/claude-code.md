@@ -212,7 +212,8 @@ left waits for you, and gives the command for the next session. To choose yourse
 **Several developers**: everyone can run `/implement next` at the same time. Claude takes its
 issues with `cargo xtask claim` before starting, so the next person's session sees them as taken
 and chooses others, in other files when it can. It never starts an issue that someone else holds:
-it says who and what shows their work, and you decide. The rules, the same without Claude, are in
+it says who and what shows their work, and you decide. `/implement 459 --force` takes it all the
+same, beside them: another approach, or a holder who stopped. The rules, the same without Claude, are in
 [CONTRIBUTING.md](../../CONTRIBUTING.md#taking-an-issue).
 
 **Large or uncertain change**: plan mode first, to agree on the design, and an ADR if it lasts.

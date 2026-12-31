@@ -135,6 +135,8 @@ enum State {
     Free,
     /// The user holds it.
     Yours,
+    /// The user holds it, and someone else too.
+    Shared,
     /// Someone else holds it and works on it.
     Taken,
     /// Someone else holds it, without a sign of work for [`QUIET_DAYS`].
@@ -144,8 +146,9 @@ enum State {
 }
 
 impl State {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Yours,
+        Self::Shared,
         Self::Free,
         Self::Taken,
         Self::Quiet,
@@ -156,6 +159,7 @@ impl State {
         match self {
             Self::Free => "free".into(),
             Self::Yours => "yours".into(),
+            Self::Shared => "shared: you hold it, and someone else too".into(),
             Self::Taken => "taken: someone works on it".into(),
             Self::Quiet => {
                 format!("quiet: held by someone, no sign of work for {QUIET_DAYS} days, ask them")
@@ -166,49 +170,66 @@ impl State {
 }
 
 impl Issue {
-    /// Who holds the issue: the first person assigned, unless only someone else has a pull request
-    /// for it. Without an assignment, who has a pull request, or commits on a branch since `limit`.
-    fn holder(&self, limit: u64) -> Option<&str> {
-        let is_assigned = |login: &str| self.assigned.iter().any(|sign| sign.login == login);
-        let pull = self.pulls.first().map(|pull| pull.commit.login.as_str());
-        let assigned = self.assigned.first().map(|sign| sign.login.as_str());
-        if assigned.is_some()
-            && (self.pulls.is_empty() || self.pulls.iter().any(|p| is_assigned(&p.commit.login)))
-        {
-            return assigned;
-        }
-        pull.or_else(|| {
-            let recent = self.branches.iter().find(|b| b.commit.at >= limit);
-            recent.map(|branch| branch.commit.login.as_str())
-        })
+    /// Commits of `login` for the issue: a pull request, or a branch since `limit`.
+    fn works(&self, login: &str, limit: u64) -> bool {
+        self.workers(limit).any(|worker| worker == login)
+    }
+
+    fn workers(&self, limit: u64) -> impl Iterator<Item = &str> {
+        let branches = self.branches.iter().filter(move |b| b.commit.at >= limit);
+        (self.pulls.iter().map(|pull| &pull.commit))
+            .chain(branches.map(|branch| &branch.commit))
+            .map(|commit| commit.login.as_str())
+    }
+
+    /// The people assigned, the first one first, then those who work on it without being so.
+    fn holders(&self, limit: u64) -> impl Iterator<Item = &str> {
+        let assigned = self.assigned.iter().map(|sign| sign.login.as_str());
+        assigned.chain(self.workers(limit))
     }
 
     fn state(&self, me: &str, now: u64) -> State {
-        let limit = now.saturating_sub(QUIET_DAYS * DAY);
-        let Some(holder) = self.holder(limit) else {
+        let limit = quiet_limit(now);
+        let mut others = self.holders(limit).filter(|login| *login != me).peekable();
+        if self.holders(limit).any(|login| login == me) {
+            return if others.peek().is_some() {
+                State::Shared
+            } else {
+                State::Yours
+            };
+        }
+        if others.peek().is_none() {
             let waits = self.labels.iter().any(|l| NOT_READY.contains(&l.as_str()));
             return if waits || self.title.starts_with("Epic:") {
                 State::NotReady
             } else {
                 State::Free
             };
-        };
-        if holder == me {
-            return State::Yours;
         }
         // A pull request that waits for its review is not abandoned, however old its commits.
         let in_review = self.pulls.iter().any(|pull| !pull.draft);
-        let commits =
-            (self.pulls.iter().map(|p| &p.commit)).chain(self.branches.iter().map(|b| &b.commit));
-        let worked = (self.assigned.iter())
-            .chain(&self.comments)
-            .chain(commits)
-            .any(|sign| sign.login == holder && sign.at >= limit);
-        if in_review || worked {
+        let signs: Vec<&Sign> = (self.assigned.iter().chain(&self.comments))
+            .chain(self.pulls.iter().map(|pull| &pull.commit))
+            .chain(self.branches.iter().map(|branch| &branch.commit))
+            .filter(|sign| sign.at >= limit)
+            .collect();
+        let recent = |login: &str| signs.iter().any(|sign| sign.login == login);
+        if in_review || others.any(recent) {
             State::Taken
         } else {
             State::Quiet
         }
+    }
+
+    /// Whether starting the issue would step on someone: they work on it and `me` does not yet, or
+    /// they took it first.
+    fn is_held_from(&self, me: &str, now: u64) -> bool {
+        let limit = quiet_limit(now);
+        if self.works(me, limit) {
+            return false;
+        }
+        self.workers(limit).next().is_some()
+            || self.assigned.first().is_some_and(|first| first.login != me)
     }
 
     /// Who holds the issue and what shows their work, in words.
@@ -250,6 +271,11 @@ impl Issue {
         }
         line
     }
+}
+
+/// The oldest time that still counts as recent.
+fn quiet_limit(now: u64) -> u64 {
+    now.saturating_sub(QUIET_DAYS * DAY)
 }
 
 fn ago(at: u64, now: u64) -> String {
@@ -449,57 +475,58 @@ pub(crate) fn show(args: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// `cargo xtask claim <issue>...`: assigns the user to issues that nobody else holds.
+/// `cargo xtask claim [--force] <issue>...`: assigns the user to issues that nobody else holds, or
+/// with `--force` beside those who do. It never unassigns anyone else.
 pub(crate) fn claim(args: &[String]) -> Result<()> {
-    let numbers = parse_numbers(args)?;
+    let (flags, numbers): (Vec<_>, Vec<_>) = args.iter().cloned().partition(|arg| arg == "--force");
+    let force = !flags.is_empty();
+    let numbers = parse_numbers(&numbers)?;
     if numbers.is_empty() {
-        return Err("usage: cargo xtask claim <issue>...".into());
+        return Err("usage: cargo xtask claim [--force] <issue>...".into());
     }
     let (me, issues) = read()?;
     let now = now()?;
+    let mut to_assign = Vec::new();
     for number in &numbers {
         let issue = find(&issues, *number)?;
-        if matches!(issue.state(&me, now), State::Taken | State::Quiet) {
-            let line = issue.line(now);
-            return Err(format!("someone holds this issue, nothing was claimed:\n{line}").into());
+        if !force && issue.is_held_from(&me, now) {
+            return Err(format!(
+                "someone else holds this issue, nothing was claimed:\n{}\n\
+                 To work on it all the same: cargo xtask claim --force {number}",
+                issue.line(now)
+            )
+            .into());
+        }
+        if !issue.assigned.iter().any(|sign| sign.login == me) {
+            to_assign.push(number.to_string());
         }
     }
-    for number in &numbers {
-        if !find(&issues, *number)?
-            .assigned
-            .iter()
-            .any(|s| s.login == me)
-        {
-            gh(&[
-                "issue",
-                "edit",
-                &number.to_string(),
-                "--add-assignee",
-                "@me",
-            ])
-            .map_err(|e| {
-                format!(
-                    "{e}\nWithout write access to the repository, comment on the issue instead: a \
-                     maintainer assigns you."
-                )
-            })?;
-        }
+    for number in &to_assign {
+        edit_assignee(number, "--add-assignee").map_err(|e| {
+            format!(
+                "{e}\nWithout write access to the repository, comment on the issue instead: a \
+                 maintainer assigns you."
+            )
+        })?;
     }
     // Someone may have claimed one of them at the same moment: the first one keeps it.
     let (_, issues) = read()?;
     let mut lost = Vec::new();
     for number in &numbers {
         let issue = find(&issues, *number)?;
-        match issue.state(&me, now) {
-            State::Yours => println!("yours: #{number} {}", issue.title),
-            State::Taken | State::Quiet => {
-                let number = number.to_string();
-                gh(&["issue", "edit", &number, "--remove-assignee", "@me"])?;
-                lost.push(issue.line(now));
+        if !issue.assigned.iter().any(|sign| sign.login == me) {
+            return Err(format!("GitHub did not assign you to #{number}").into());
+        }
+        if !force && issue.is_held_from(&me, now) {
+            let number = number.to_string();
+            if to_assign.contains(&number) {
+                edit_assignee(&number, "--remove-assignee")?;
             }
-            State::Free | State::NotReady => {
-                return Err(format!("GitHub did not assign you to #{number}").into());
-            }
+            lost.push(issue.line(now));
+        } else if issue.state(&me, now) == State::Shared {
+            println!("yours, with someone else:\n{}", issue.line(now));
+        } else {
+            println!("yours: #{number} {}", issue.title);
         }
     }
     if lost.is_empty() {
@@ -507,6 +534,11 @@ pub(crate) fn claim(args: &[String]) -> Result<()> {
     } else {
         Err(format!("someone claimed these first:\n{}", lost.join("\n")).into())
     }
+}
+
+/// Adds the user to the issue's assignees, or removes them.
+fn edit_assignee(number: &str, option: &str) -> Result<String> {
+    gh(&["issue", "edit", number, option, "@me"])
 }
 
 #[cfg(test)]
@@ -568,9 +600,6 @@ mod tests {
         assert_eq!(state("", "", &pull("bob", 2, true, "41,42")), State::Taken);
         assert_eq!(state("", "", &pull("bob", 2, true, "41")), State::Free);
         assert_eq!(state("", "", &pull("me", 2, true, "42")), State::Yours);
-        // An assignment to someone who left the work to another says less than their pull request.
-        let bobs = pull("bob", 2, true, "42");
-        assert_eq!(state("me=30", "", &bobs), State::Taken);
     }
 
     #[test]
@@ -588,9 +617,33 @@ mod tests {
     }
 
     #[test]
-    fn the_first_person_assigned_holds_the_issue() {
-        assert_eq!(state("me=1,bob=2", "", ""), State::Taken);
-        assert_eq!(state("bob=1,me=2", "", ""), State::Yours);
+    fn an_issue_held_with_someone_is_shared() {
+        assert_eq!(state("me=1,bob=2", "", ""), State::Shared);
+        let bobs = pull("bob", 2, true, "42");
+        assert_eq!(state("me=30", "", &bobs), State::Shared);
+        // One of two holders at work is enough for the others.
+        assert_eq!(state("bob=40,eve=1", "", ""), State::Taken);
+        assert_eq!(state("bob=40,eve=30", "", ""), State::Quiet);
+    }
+
+    #[test]
+    fn claiming_steps_on_nobody() {
+        let held =
+            |assigned: &str, work: &str| issues(assigned, "", work)[0].is_held_from("me", NOW);
+        let of = |login: &str| pull(login, 2, true, "42");
+        assert!(!held("", "") && !held("me=1", "") && !held("", &branch("bob", 30)));
+        // Quiet or not, the issue of someone else takes a decision.
+        assert!(held("bob=1", "") && held("bob=90", "") && held("", &branch("bob", 2)));
+        // Of two claims at the same moment, the first one holds.
+        assert!(held("me=1,bob=2", "") && !held("bob=1,me=2", ""));
+        // An old assignment does not hold against the work of someone else.
+        assert!(held("me=30", &of("bob")));
+        // Once the user has work of their own, forced or not, it goes on.
+        assert!(!held("bob=30,me=1", &of("me")));
+        assert!(!held(
+            "bob=30,me=1",
+            &format!("{}\n{}", of("bob"), of("me"))
+        ));
     }
 
     #[test]

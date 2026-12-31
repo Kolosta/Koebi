@@ -45,12 +45,16 @@ request. `cargo xtask issues` tells real work from a forgotten assignment by the
 |---|---|---|
 | free | nobody holds it | take it |
 | yours | you hold it | go on, or give it back |
+| shared | you hold it, and someone else too | agree on who does what |
 | taken | its holder committed, commented or took it in the last 14 days, or its pull request waits for a review | choose another issue |
 | quiet | its holder gave no sign of work for 14 days | ask them in a comment; a maintainer reassigns it when nobody answers |
 | not ready | an epic, or labeled blocked, `needs-adr` or `needs-triage` | see its label |
 
-When two people are assigned, the first one holds the issue; to work on it together, split it. To
-give one back: `gh issue edit 459 --remove-assignee @me`.
+To give an issue back: `gh issue edit 459 --remove-assignee @me`.
+
+An issue that someone holds can still be taken, to try another approach or because its holder
+stopped: `cargo xtask claim --force 459`. You are assigned beside them, and nobody is unassigned.
+Tell them in a comment on the issue, so that they do not find out from your pull request.
 
 ## Workflow
 
