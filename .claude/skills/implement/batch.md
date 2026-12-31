@@ -1,0 +1,68 @@
+# Several issues in one session
+
+For `/implement next` and `/implement 459 460 461`. Issues that change the same code are cheaper
+together: it is read, checked and reviewed once. Unrelated ones are cheaper apart: each request
+reads the whole conversation again.
+
+## Choose the issues (`next` only)
+
+1. **Under way first**: `gh pr list --author @me`. A pull request with red checks, or one that
+   says it does part of an issue, comes before new work. When it is green and only waits for its
+   merge, merge it if the user allows that (see Merging) and go on with the rest of its issue;
+   otherwise leave both. Leave it too when another session works in its worktree (uncommitted
+   changes, recent commits).
+2. **Milestone**: the first of the roadmap's order (`gh issue view 571`) with open issues.
+3. **Candidates**: this lists its issues with their labels, assignees and the files they name,
+   without their texts. Trust it over the checkboxes of an epic, which lag behind.
+
+   ```sh
+   gh issue list --state open --milestone "<title>" --limit 200 --json number,title,labels,assignees,body --jq 'sort_by(.number)[] | "#\(.number) \(.title) | \([.labels[].name] | join(", ")) | \([.assignees[].login] | join(", ")) | \([.body | scan("[a-z0-9_/-]+\\.rs")] | unique | join(" "))"'
+   ```
+
+4. **Leave out**: epics; `status: blocked`, `status: needs-adr` and `status: needs-triage`; issues
+   assigned to someone else, covered by an open pull request, or waiting for an open issue. Leave
+   `good first issue` and `help wanted` to contributors, unless the batch changes the same code.
+5. **Start** from the highest priority, a bug before a feature when equal, then the one with the
+   most related issues ready, then the oldest. Gather the issues that change the same files or
+   component. Read their texts now, to confirm the link and the order.
+   An issue of high risk or large size is a batch of its own.
+
+Say in a few lines which issues, why together, in which order, and what was left out for a
+decision of the user. Then start: do not wait for an answer.
+
+With a list of issues, take exactly those, in the order their dependencies ask for. When some have
+nothing in common, say it once and go on.
+
+## Work through them
+
+- Steps 1 to 5 of the skill hold for each issue: its criteria, its risk, its tests, its own commit.
+- **One branch and one pull request** for issues that change the same code, as long as it can be
+  reviewed in one go: one `/check` and one review for all, at the highest risk among them, and
+  `Closes #a, closes #b`. Otherwise one pull request each.
+- **Do not wait for checks**: follow them in the background and start the next issue from
+  `origin/develop`. A red one comes first: commit what is under way, fix, come back.
+- **Merging** is the user's decision. When they gave it, for this run or as a standing instruction,
+  use `gh pr merge <n> --squash --auto` once the review is settled. Never merge the pull request of
+  someone else.
+- An issue that builds on an unmerged pull request waits for its merge: take an independent one of
+  the batch meanwhile.
+- An issue that turns out blocked, or needs a decision, is set aside with the reason; the others go
+  on. Do not decide in the user's place to keep the run alive.
+
+## Go on, or stop
+
+After each pull request, `next` lists the candidates again and goes on with those related to what
+this session did: same files, same component, or a follow-up of its work. Do not ask between two
+issues. **Stop** at the first of these, never in the middle of an issue:
+
+- no related issue is ready: what comes next is about other code;
+- the next one is of high risk or large, and deserves a fresh context;
+- the conversation was compacted: finish the issue at hand, no other;
+- everything left waits for the user: a merge, an ADR, a decision.
+
+A list of issues stops when it is done, or at a compaction, naming those that are left.
+
+Before stopping, leave nothing only in the conversation: work pushed, decisions in the pull
+requests, follow-ups as issues. End with the report of step 5 for the whole run, why it stops
+here, what waits for the user, and the command to type in a new session, with its issues:
+`/implement 469 470 471`.

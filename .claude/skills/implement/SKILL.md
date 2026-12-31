@@ -1,13 +1,17 @@
 ---
 name: implement
-description: Implement a GitHub issue or a development task from start to pull request, with planning, tests, validation and review in proportion to its risk. The normal entry point for any change to the code.
-argument-hint: "<issue-number | description>"
+description: Implement a GitHub issue, several related ones, or the next ones of the roadmap, from start to pull request, with planning, tests, validation and review in proportion to the risk. The normal entry point for any change to the code, and for a request to go on with the project.
+argument-hint: "<issue> [<issue>...] | next | <description>"
 ---
 
 Implement: $ARGUMENTS
 
-One issue per session: if this session already did unrelated work, tell the user that a new
-session would cost less, then go on if they want to.
+- **One issue** (`520`) or a description: the steps below, once.
+- **Several issues** (`459 460 461`), or **`next`** (also "go on with the project"): read
+  [batch.md](batch.md) first. It says which issues to take, how to chain them and when to stop.
+
+If this session already did unrelated work, tell the user that a new session would cost less, then
+go on if they want to.
 
 ## 1. Understand
 
@@ -19,7 +23,8 @@ session would cost less, then go on if they want to.
 - Find the crates and tests with the "Where to look" table of CLAUDE.md, then read only those
   sections. Search a long document (`grep -n '^#'`) and read the part that matters.
 - Look for what already exists before designing something new.
-- Branch with `/feature`, in a worktree of its own.
+- Assign the issue when you start it, not before (`gh issue edit <n> --add-assignee @me`), and
+  branch with `/feature`, in a worktree of its own.
 
 ## 2. Classify the risk, and plan in proportion
 
