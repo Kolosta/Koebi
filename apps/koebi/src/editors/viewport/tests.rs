@@ -3079,10 +3079,19 @@ fn backspace_takes_points_away_and_escape_or_the_right_button_take_the_curve_awa
     assert_eq!(path_objects(&harness), Vec::<koebi_doc::NodeId>::new());
     assert_eq!(harness.session.document().undo_labels().count(), 0);
     assert!(harness.session.may_edit(crate::operations::APPLICATION));
-    // So does the right button, and the canvas's menu stays closed.
+    // So does the right button, with Ctrl held too (#417), and the canvas's menu stays closed.
+    // With Shift it places the 2D cursor as under any tool, and the curve goes on.
     click_at(&mut harness, points[0], MouseButton::Left);
     click_at(&mut harness, points[1], MouseButton::Left);
+    harness.hold(Modifiers::LEFT_SHIFT);
     click_at(&mut harness, points[2], MouseButton::Right);
+    let cursor = harness.session.context().cursor.position;
+    assert!(same_point(cursor, harness.under(points[2])));
+    assert_eq!(path_objects(&harness).len(), 1);
+    assert!(harness.view.tools.drag.is_some());
+    harness.hold(Modifiers::LEFT_CTRL);
+    click_at(&mut harness, points[2], MouseButton::Right);
+    harness.hold(Modifiers::NONE);
     assert_eq!(path_objects(&harness), Vec::<koebi_doc::NodeId>::new());
     assert!(!harness.view.context.is_open());
     // Backspace past the first point takes the curve away too.

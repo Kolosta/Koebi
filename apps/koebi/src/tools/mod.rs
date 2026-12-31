@@ -38,13 +38,13 @@ pub(crate) mod shape;
 
 use std::sync::Arc;
 
-use koebi_core::input::CursorShape;
+use koebi_core::input::{CursorShape, ModifierKey, MouseButton};
 use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::eval::Program;
 use koebi_doc::session::{DefaultStyle, Owner};
 use koebi_doc::{Mode, Session};
 use koebi_geom::Point;
-use koebi_input::{ActionDef, Context};
+use koebi_input::{ActionDef, ButtonTrigger, Context, ModifierRule, ModifierState, Shortcut};
 use koebi_render::RectPrimitive;
 use koebi_ui::{IconId, SidebarResponse, Ui, VirtualCursor};
 use koebi_workspace::EditorId;
@@ -56,6 +56,13 @@ use crate::line_marks::{Aimed, LineMarkStyle, Lines, Paste, Slide};
 use crate::modules::Capabilities;
 use crate::snap::{SnapStyle, SnapView, Snapper};
 use crate::transform::Gesture;
+
+/// The right button cancelling what a tool draws across clicks (the pen's curve, a paste),
+/// whatever modifiers are held but Shift: with it, the button places the 2D cursor under any
+/// tool ([`crate::editors::viewport`]), and what is drawn goes on.
+pub(crate) const CANCEL_BUTTON: Shortcut =
+    Shortcut::button(MouseButton::Right, ButtonTrigger::Press)
+        .modifiers(ModifierRule::ANY.with(ModifierKey::Shift, ModifierState::Up));
 
 /// A tool: its definition, and how it answers the canvas's input.
 pub(crate) trait Tool: Sync {

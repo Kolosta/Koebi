@@ -32,16 +32,14 @@
 
 use core::time::Duration;
 
-use koebi_core::input::{CursorShape, Key, MouseButton};
+use koebi_core::input::{CursorShape, Key};
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::Session;
 use koebi_doc::session::{DefaultStyle, Element};
 use koebi_geom::{Anchor, HandleKind, NurbsKnots, Path, Point, Segment, Spline, Subpath, Vector};
 use koebi_i18n::n_;
-use koebi_input::{
-    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, ModifierRule, Shortcut,
-};
+use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, ModifierRule, Shortcut};
 use koebi_render::{RectPrimitive, Scene};
 use koebi_tokens::component;
 use koebi_ui::{OperationEnd, PointerButton, Ui};
@@ -93,7 +91,7 @@ pub(crate) static CANCEL: ActionDef = ActionDef {
     context: PEN,
     defaults: &[
         Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY),
-        Shortcut::button(MouseButton::Right, ButtonTrigger::Press).modifiers(ModifierRule::ANY),
+        super::CANCEL_BUTTON,
     ],
     repeats: false,
     when: None,

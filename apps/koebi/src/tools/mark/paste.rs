@@ -88,7 +88,7 @@ pub(crate) static CANCEL: ActionDef = ActionDef {
     context: PASTING,
     defaults: &[
         Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY),
-        Shortcut::button(MouseButton::Right, ButtonTrigger::Press).modifiers(ModifierRule::ANY),
+        crate::tools::CANCEL_BUTTON,
     ],
     repeats: false,
     when: None,

@@ -467,9 +467,10 @@ mod tests {
                     .is_some_and(|hint| hint.kind == ActionKind::Confirm)
         }) {
             for shortcut in action.defaults {
-                assert_eq!(
-                    shortcut.modifiers,
-                    ModifierRule::ANY,
+                // Shift with the right button places the 2D cursor under any tool.
+                assert!(
+                    shortcut.modifiers == ModifierRule::ANY
+                        || *shortcut == crate::tools::CANCEL_BUTTON,
                     "{shortcut} of {}",
                     action.id
                 );

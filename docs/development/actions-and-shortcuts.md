@@ -61,8 +61,9 @@ Operations that last (drags, previews) follow the same conventions:
   drag, confirm.**
 - **What ends an operation ignores the modifiers held** (`ModifierRule::ANY` on its shortcuts):
   the user may hold Shift for precision, or the Ctrl that started it, and still ends it. A tool
-  with a context of its own (the pen's, a paste's) declares its confirm and cancel the same way;
-  a test walks the registry for them. The status bar shows such a shortcut by its key alone.
+  with a context of its own (the pen's, a paste's) declares its confirm and cancel the same way,
+  its right button leaving Shift to the 2D cursor (`tools::CANCEL_BUTTON`); a test walks the
+  registry for them. The status bar shows such a shortcut by its key alone.
 - **Shift gives precision**: slower movement (one tenth), finer steps, one more decimal.
   **Ctrl gives coarse steps or snapping**: bigger increments, one decimal less, snapping to
   the grid or to round values. Both apply as soon as they are pressed, also during the
