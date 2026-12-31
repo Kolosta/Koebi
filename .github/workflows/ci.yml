@@ -147,6 +147,9 @@ jobs:
       KOEBI_REQUIRE_GPU: "1"
       KOEBI_VALIDATION: required
       KOEBI_LOG: info
+      # Backtraces keep their files and lines; nobody opens a debugger here, and the rest is
+      # what linking spends its time on.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/workspace-tests
