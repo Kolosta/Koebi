@@ -60,11 +60,10 @@ static KINDS: [(&str, &[Doc]); 4] = [
             Doc {
                 title: n_!("Button"),
                 text: n_!(
-                    "A button runs an action when it is clicked: the pointer pressed and \
-                    released over it. Moving away before releasing cancels the click. A \
-                    toggle button stays selected until clicked again; a selected button that \
-                    is pressed shows both. Disabled buttons show dimmed and ignore the pointer, \
-                    but still keep it from what lies below."
+                    "A button runs an action as soon as it is pressed. A toggle button stays \
+                    selected until pressed again; a selected button that is held shows both. \
+                    Disabled buttons show dimmed and ignore the pointer, but still keep it from \
+                    what lies below."
                 ),
                 preview: Preview::Button,
                 groups: &[component::BUTTON::GROUP, component::ICON_BUTTON::GROUP],

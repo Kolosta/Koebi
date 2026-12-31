@@ -363,8 +363,8 @@ impl<'a> Checkbox<'a> {
         first + ui.paragraph_height(description, room, &detail).max(second)
     }
 
-    /// Shows the checkbox in `rect`: a click anywhere in it flips the value (a mixed box
-    /// becomes checked) and reports `changed`.
+    /// Shows the checkbox in `rect`: a press anywhere in it flips the value (a mixed box
+    /// becomes checked) and reports `clicked` and `changed`.
     pub fn show(self, ui: &mut Ui<'_>, rect: Rect) -> Response {
         let mut response = if self.forced.is_some() {
             Response::default()
@@ -374,6 +374,7 @@ impl<'a> Checkbox<'a> {
         if !self.enabled {
             response = Response::default();
         }
+        response.clicked = response.pressed;
         if response.clicked {
             *self.checked = self.mixed || !*self.checked;
             response.changed = true;

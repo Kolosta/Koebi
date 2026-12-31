@@ -189,9 +189,10 @@ impl Ui<'_> {
 
     /// A card filling `rect`: a frame in the style of theme cards, marked when `selected` and
     /// lighter under the pointer, around what the caller draws in
-    /// [`CardResponse::content`]. Clicks are reported.
+    /// [`CardResponse::content`]. `clicked` reports a press.
     pub fn card(&mut self, id: WidgetId, rect: Rect, selected: bool) -> CardResponse {
-        let response = self.interact(id, rect);
+        let mut response = self.interact(id, rect);
+        response.clicked = response.pressed;
         let style = &self.styles().theme_card;
         let (border, width) = if selected {
             (style.border_color_selected, style.border_width_selected)
@@ -215,7 +216,7 @@ impl Ui<'_> {
 
     /// A card filling `rect` that shows `preview` as a theme: a miniature of the application in
     /// it. The card itself uses the active theme's style: `selected` marks the active theme's
-    /// card. Clicks are reported.
+    /// card. `clicked` reports a press.
     pub fn theme_card(
         &mut self,
         id: WidgetId,
@@ -232,7 +233,7 @@ impl Ui<'_> {
 
     /// A card filling `rect` that shows `preview` as a color vision mode sees it: the contrasts
     /// of text on its surfaces, the colors of states and the colors of charts side by side,
-    /// where the mode's changes show. Clicks are reported.
+    /// where the mode's changes show. `clicked` reports a press.
     pub fn vision_card(
         &mut self,
         id: WidgetId,

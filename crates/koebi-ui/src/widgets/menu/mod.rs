@@ -204,9 +204,10 @@ impl Ui<'_> {
     /// beside its anchor mapped to the window: it stays readable at any zoom.
     ///
     /// Submenus open beside their item when the pointer rests on it
-    /// (`semantic.input.submenu.delay`) or at a click; while the pointer heads towards an open
-    /// submenu, the items it crosses wait (`semantic.input.submenu.grace`). Choosing closes
-    /// every menu, and so do a press outside them (which nothing else receives) and the
+    /// (`semantic.input.submenu.delay`) or at a press; while the pointer heads towards an open
+    /// submenu, the items it crosses wait (`semantic.input.submenu.grace`). A press on an
+    /// item chooses it, and so does the release over it of the press that opened the menu, held
+    /// down that far. Choosing closes every menu, and so do a press outside them (which nothing else receives) and the
     /// pointer moving farther than `semantic.input.menu.close-distance` from them; leaving a
     /// menu closes nothing by itself. The keyboard works wherever the pointer is
     /// ([`MENU_NEXT`], [`MENU_PREVIOUS`], [`MENU_OPEN_SUBMENU`], [`MENU_CLOSE_SUBMENU`],
@@ -277,9 +278,14 @@ impl Ui<'_> {
         if !state.is_open() {
             return None;
         }
+        if state.levels[0].rect.is_empty() && self.input().is_down() {
+            // Its first frame: opened by a press still down.
+            state.held = self.state.held_press();
+        }
         // The pointer first, against the last frame: this frame shows what it decides.
         let hovered = self.menu_hovered(id, state, items);
         self.menu_pointer(state, items, hovered);
+        let released = self.menu_released(state, hovered);
         let head = search.map(|_| self.search_head(id));
         let frames = self.menu_layout(state, items, bounds, (keys.moved, head));
         let depth = state.depth;
@@ -364,7 +370,8 @@ impl Ui<'_> {
                                 {
                                     ui.tooltip(item_id, tooltip, row);
                                 }
-                                if response.clicked && active {
+                                let fired = response.pressed || released == Some((level, index));
+                                if fired && active {
                                     match item {
                                         MenuItem::Submenu(_) => opened = Some((level, index)),
                                         _ => chosen = Some(state.choice(level, index)),
@@ -435,8 +442,11 @@ impl Ui<'_> {
             return Some(choice);
         }
         if let Some((level, item)) = opened {
-            // A click is an event: the frame after it, asked for, shows the submenu.
+            // A press is an event: the frame after it, asked for, shows the submenu.
             state.open_submenu(level, item);
+            state.held = (self.input().is_down())
+                .then(|| self.state.held_press())
+                .flatten();
             state.rest = None;
             state.pointed = Some((level, item));
         }

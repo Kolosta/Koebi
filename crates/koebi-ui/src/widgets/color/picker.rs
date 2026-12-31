@@ -780,7 +780,7 @@ impl ColorPicker<'_> {
                 tr("The color without any change"),
             ][index];
             ui.tooltip(id, tip, at);
-            if response.clicked {
+            if response.pressed {
                 chosen = match index {
                     0 => chosen,
                     1 => Some(Change::Previous(color)),

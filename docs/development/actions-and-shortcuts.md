@@ -42,15 +42,16 @@ pub static GROUP: ActionGroup = ActionGroup { name: "Viewport", actions: &[&VIEW
 
 | Trigger | Use it for | Examples |
 |---|---|---|
-| Press | Immediate and harmless actions, starting an operation from a key, context menus | select with the keyboard, open the area menu on right press, start grabbing with G |
-| Click (release without drag) | Buttons, and items whose button also drags | push a button, select a list row when the same button drags rows |
+| Press | Every action, unless the press may start a drag; starting an operation from a key, context menus | push a button, choose a menu item, open the area menu on right press, start grabbing with G |
+| Click (release without drag) | Items whose button also drags | select a list row when the same button drags rows, type in a number field |
 | Release | The end of something held | stop a temporary tool |
 | Drag | Operations driven by the pointer | resize a gutter, move an editor, box select |
 | Double click | Opening, renaming, framing | open an item, rename a tab |
 | Repeat (press held) | Stepping only | arrows in lists, +/- on values |
 
-Buttons react on release, so that moving away before releasing cancels them; pressing a
-button never runs its action.
+Components act on press, so that the interface answers at once
+([ADR 0044](../adr/0044-act-on-press.md)); [the components' page](../design-system/components.md)
+lists those that wait for the release, and why.
 
 ## Modal operations
 

@@ -527,7 +527,7 @@ fn show_tabs(
                 Vec2::new(rect.max.x, rect.max.y - style.tab_padding),
             );
             ui.label_turned(tab.label, text, &font, label, Turn::Clockwise);
-            if response.clicked {
+            if response.pressed {
                 clicked = Some(tab.id);
             }
             top = bottom + style.tab_gap;

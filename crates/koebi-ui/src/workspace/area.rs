@@ -164,10 +164,12 @@ impl Ui<'_> {
                             }
                             ui.label(title, text, &font, ink, Align::Start);
                         });
+                        // The press shows the editor, dragged from there or not.
                         if response.pressed
                             && view.operation.is_none()
                             && let Some(point) = ui.pointer()
                         {
+                            activate = Some((area, position));
                             view.operation = Some(Operation::Dock {
                                 editor: tab,
                                 from: area,
@@ -175,13 +177,13 @@ impl Ui<'_> {
                                 started: false,
                             });
                         }
+                        // Released before it moved: no drag.
                         if response.clicked
                             && matches!(
                                 view.operation,
                                 Some(Operation::Dock { started: false, .. })
                             )
                         {
-                            activate = Some((area, position));
                             view.operation = None;
                         }
                         view.tabs.push(TabPart {

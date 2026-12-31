@@ -426,7 +426,7 @@ impl Ui<'_> {
         });
         // A press on a top bar released without dragging was a click: nothing to dock.
         if matches!(view.operation, Some(Operation::Dock { started: false, .. }))
-            && self.input().released()
+            && self.press_ends()
         {
             view.operation = None;
         }

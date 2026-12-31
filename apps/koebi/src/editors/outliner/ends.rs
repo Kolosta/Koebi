@@ -56,7 +56,7 @@ pub(super) struct Ends<'a> {
 }
 
 impl Ends<'_> {
-    /// The toggle `toggle` of `row` in the slot `slot`, `on` or off, drawn and clicked. A
+    /// The toggle `toggle` of `row` in the slot `slot`, `on` or off, drawn and pressed. A
     /// toggle a link drives (`driven`) shows it, and takes clicks without changing.
     #[allow(clippy::too_many_arguments, reason = "a toggle's state and place")]
     fn toggle(
@@ -70,7 +70,7 @@ impl Ends<'_> {
     ) {
         let id = self.id.with(row.key).with(toggle as u64);
         let response = ui.interact(id, slot);
-        let clicked = response.clicked && !driven;
+        let clicked = response.pressed && !driven;
         // Drawn as the click leaves it: the switch applies after the frame.
         let on = on != clicked;
         let icon = match (toggle, on) {

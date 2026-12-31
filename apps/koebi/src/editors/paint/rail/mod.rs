@@ -282,7 +282,7 @@ impl ListDelegate for Eyes<'_> {
         let slot = Rect::from_min_max(Vec2::new(rect.max.x - side, rect.min.y), rect.max);
         let id = self.id.with(item.id);
         let response = ui.wait_while(!self.is_idle, |ui| ui.interact(id, slot));
-        let clicked = response.clicked;
+        let clicked = response.pressed;
         // Drawn as the click leaves it: the change applies after the frame.
         let shown = node.is_muted() == clicked;
         let icon = if shown {

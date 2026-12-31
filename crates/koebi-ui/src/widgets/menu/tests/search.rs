@@ -158,6 +158,8 @@ fn the_rows_lie_below_the_field_and_a_click_chooses_one() {
     // The third row, below the field.
     let third = harness.search_row(2);
     harness.click(third);
+    // The press reaches it once the field's edit ended, a frame later.
+    assert_eq!(harness.search_frame().0, None);
     assert_eq!(harness.search_frame().0, Some("Big Circle"));
 }
 
@@ -171,8 +173,9 @@ fn a_search_menu_stays_open_while_the_pointer_wanders() {
     harness.search_frame();
     harness.search_frame();
     assert!(harness.menu.is_open());
-    // A press outside closes it.
+    // A press outside closes it, once the field's edit ended.
     harness.click(Vec2::new(395.0, 295.0));
+    harness.search_frame();
     harness.search_frame();
     assert!(!harness.menu.is_open());
 }

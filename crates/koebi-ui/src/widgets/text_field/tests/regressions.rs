@@ -210,15 +210,11 @@ fn a_press_on_another_field_cancels_as_asked_whatever_the_draw_order() {
         two_fields(&mut harness, &mut first, &mut second, editing_first);
         assert_eq!(first, "Plane");
         harness.click(other().center());
-        let (one, two) = two_fields(&mut harness, &mut first, &mut second, editing_first);
-        assert!(two.started, "editing first: {editing_first}");
-        let one = if one.ended.is_some() {
-            one
-        } else {
-            // Drawn after the press ended it: it hears in the same frame or the next one.
-            two_fields(&mut harness, &mut first, &mut second, editing_first).0
-        };
+        let (one, _) = two_fields(&mut harness, &mut first, &mut second, editing_first);
         assert!(one.cancelled(), "editing first: {editing_first}");
+        // The other takes the press in the next frame.
+        let (_, two) = two_fields(&mut harness, &mut first, &mut second, editing_first);
+        assert!(two.started, "editing first: {editing_first}");
         assert_eq!(first, "Cube", "editing first: {editing_first}");
     }
 }

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use koebi_core::{Rect, Vec2};
 use koebi_input::ActionDef;
-use koebi_platform::{AppContext, Event, GesturePhase, Window, WindowEvent, WindowId};
+use koebi_platform::{AppContext, Event, GesturePhase, MouseButton, Window, WindowEvent, WindowId};
 use koebi_render::Scene;
 use koebi_ui::{Dialog, Input, Ui, UiState, WidgetId, WorkspaceView};
 use koebi_workspace::Workspace;
@@ -418,6 +418,13 @@ impl AppWindow {
         overlay.set(frame_times);
         if is_main && let Some(overlay) = overlay.overlay_mut() {
             overlay.draw(scene, design, fonts, times, above_bar);
+        }
+    }
+
+    /// `button` went up over another window: the press it held here, if any, ends.
+    pub(crate) fn released_elsewhere(&mut self, button: MouseButton) {
+        if let Some(button) = actions::pointer_button(button) {
+            self.needs_redraw |= self.input.button_released_elsewhere(button);
         }
     }
 

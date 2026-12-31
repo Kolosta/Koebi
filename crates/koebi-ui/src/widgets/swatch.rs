@@ -96,9 +96,11 @@ pub fn checkerboard(
 
 impl Ui<'_> {
     /// A swatch of `color` filling `rect`, over a checkerboard when the color is
-    /// translucent. `selected` thickens and highlights its border; clicks are reported.
+    /// translucent. `selected` thickens and highlights its border; `clicked`
+    /// reports a press.
     pub fn swatch(&mut self, id: WidgetId, rect: Rect, color: Color, selected: bool) -> Response {
-        let response = self.interact(id, rect);
+        let mut response = self.interact(id, rect);
+        response.clicked = response.pressed;
         let style = &self.styles().swatch;
         if color.a < 1.0 {
             style.checkerboard(self.scene, rect);

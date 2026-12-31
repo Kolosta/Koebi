@@ -49,10 +49,11 @@ impl ResetDotStyle {
 
 impl Ui<'_> {
     /// A reset dot in the middle of `area`, which takes the pointer over all of it: `clicked`
-    /// asks to bring the default back, `secondary_pressed` to offer a choice of what to bring
+    /// (a press) asks to bring the default back, `secondary_pressed` to offer a choice of what to bring
     /// back. Under the pointer it grows and `hint` shows in a tooltip.
     pub fn reset_dot(&mut self, id: WidgetId, area: Rect, hint: &str) -> Response {
-        let response = self.interact(id, area);
+        let mut response = self.interact(id, area);
+        response.clicked = response.pressed;
         let style = self.styles().reset_dot;
         let side = style.side(area, response.hovered || response.held);
         let dot = self.pixel_centered(area, side);
@@ -106,14 +107,15 @@ mod tests {
         let (scene, response) = frame(&mut state, &mut input, away, None);
         assert_eq!(scene.rect_count(), 1);
         assert!(!response.hovered && !response.clicked);
-        // Under the pointer (hit testing reads the frame before), then pressed and released.
+        // Under the pointer (hit testing reads the frame before), then pressed.
         let center = area().center();
         frame(&mut state, &mut input, center, None);
         let (_, response) = frame(&mut state, &mut input, center, None);
         assert!(response.hovered);
-        frame(&mut state, &mut input, center, Some(true));
-        let (_, response) = frame(&mut state, &mut input, center, Some(false));
+        let (_, response) = frame(&mut state, &mut input, center, Some(true));
         assert!(response.clicked);
+        let (_, response) = frame(&mut state, &mut input, center, Some(false));
+        assert!(!response.clicked);
     }
 
     #[test]

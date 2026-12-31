@@ -65,6 +65,28 @@ fn a_click_reports_the_row_it_selected_or_deselected() {
 }
 
 #[test]
+fn rows_select_on_the_press_unless_it_may_drag_them() {
+    let options = ListOptions {
+        selection: ListSelection::Single,
+        ..ListOptions::LIST
+    };
+    for drag in [false, true] {
+        let mut harness = Harness::new(ListOptions { drag, ..options });
+        harness.frame();
+        harness.input.primary_button(true, Harness::row(1));
+        let pressed = harness.frame().clicked;
+        harness.input.primary_button(false, Harness::row(1));
+        let released = harness.frame().clicked;
+        let expected = if drag {
+            (None, Some(2))
+        } else {
+            (Some(2), None)
+        };
+        assert_eq!((pressed, released), expected, "drag: {drag}");
+    }
+}
+
+#[test]
 fn a_row_asked_for_scrolls_to_the_middle_as_far_as_the_list_scrolls() {
     // Seven rows, 140 high, in a view 100 high: the list scrolls 40 at most.
     let mut harness = Harness::with_height(ListOptions::TREE, 100.0);

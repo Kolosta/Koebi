@@ -89,25 +89,25 @@ fn buttons_fit_their_content_within_their_limits() {
 }
 
 #[test]
-fn the_action_fires_on_release_and_cancels_away() {
+fn an_action_on_release_waits_for_it_and_cancels_away() {
     let mut harness = Harness::new();
-    harness.button(|b| b);
+    harness.button(release);
     harness.input.primary_button(true, Vec2::new(20.0, 20.0));
-    let pressed = harness.button(|b| b);
+    let pressed = harness.button(release);
     assert!(pressed.pressed && !pressed.clicked);
     harness.input.primary_button(false, Vec2::new(20.0, 20.0));
-    assert!(harness.button(|b| b).clicked);
+    assert!(harness.button(release).clicked);
     // Moving away before releasing cancels.
     harness.input.primary_button(true, Vec2::new(20.0, 20.0));
-    harness.button(|b| b);
+    harness.button(release);
     harness.input.pointer_moved(Vec2::new(300.0, 20.0));
-    harness.button(|b| b);
+    harness.button(release);
     harness.input.primary_button(false, Vec2::new(300.0, 20.0));
-    assert!(!harness.button(|b| b).clicked);
+    assert!(!harness.button(release).clicked);
 }
 
-fn press(button: Button<'_>) -> Button<'_> {
-    button.activation(Activation::Press)
+fn release(button: Button<'_>) -> Button<'_> {
+    button.activation(Activation::Release)
 }
 
 fn double(button: Button<'_>) -> Button<'_> {
@@ -121,11 +121,11 @@ fn repeat(button: Button<'_>) -> Button<'_> {
 #[test]
 fn activations_choose_press_or_double_press() {
     let mut harness = Harness::new();
-    harness.button(press);
+    harness.button(|b| b);
     harness.input.primary_button(true, Vec2::new(20.0, 20.0));
-    assert!(harness.button(press).clicked);
+    assert!(harness.button(|b| b).clicked);
     harness.input.primary_button(false, Vec2::new(20.0, 20.0));
-    assert!(!harness.button(press).clicked);
+    assert!(!harness.button(|b| b).clicked);
 
     harness.input.set_time(Duration::from_secs(10));
     harness.click(Vec2::new(20.0, 20.0));

@@ -163,6 +163,8 @@ fn a_quick_click_on_another_field_keeps_what_was_typed() {
     harness.input.primary_button(false, other.center());
     let (first, _) = both(&mut harness);
     assert_eq!(first.ended, Some(EditEnd::Confirmed));
+    // The other takes the press then, and types.
+    both(&mut harness);
     let (_, second) = both(&mut harness);
     assert!(second.editing);
     assert!(close(a, 9.0) && close(b, 4.0), "{a} {b}");

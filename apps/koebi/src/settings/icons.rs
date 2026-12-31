@@ -279,7 +279,7 @@ impl IconsPage {
             let color = if response.hovered { accent } else { primary };
             ui.icon(icon_bounds(bounds, GRID_ICON), icon, color);
             ui.tooltip(id, icon.name(), bounds);
-            if response.clicked {
+            if response.pressed {
                 self.select(icon);
             }
         }

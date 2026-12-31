@@ -255,10 +255,12 @@ fn stacked_editors_show_tabs_and_a_click_shows_one() {
     let at = tabs[0].1.center();
     harness.input.pointer_moved(at);
     harness.frame();
+    // On the press, whether it drags the tab or not.
     harness.input.primary_button(true, at);
-    harness.input.primary_button(false, at);
     harness.frame();
     assert_eq!(harness.workspace.stack(right).unwrap().active(), first);
+    harness.input.primary_button(false, at);
+    harness.frame();
     assert!(!harness.view.is_operating());
 }
 

@@ -130,7 +130,8 @@ impl Ui<'_> {
     }
 
     /// The item of an open level under the pointer, from the previous frame's layout, unless
-    /// another widget holds the pointer.
+    /// another widget holds the pointer: but the one whose press opened the menu, held down to
+    /// an item.
     pub(super) fn menu_hovered(
         &self,
         id: WidgetId,
@@ -138,7 +139,8 @@ impl Ui<'_> {
         items: &[MenuItem<'_>],
     ) -> Option<(usize, usize)> {
         let hovered = self.state.hovered()?;
-        if self.state.active().is_some_and(|active| active != hovered) {
+        let other = self.state.active().filter(|active| *active != hovered);
+        if other.is_some() && state.held.is_none() {
             return None;
         }
         (0..state.depth).find_map(|level| {
@@ -149,6 +151,21 @@ impl Ui<'_> {
             })?;
             Some((level, index))
         })
+    }
+
+    /// The item of `hovered` the press that opened the menu is released over this frame, moved
+    /// there past the drag threshold: a press, a drag and a release choose like two presses.
+    pub(super) fn menu_released(
+        &self,
+        state: &mut MenuState,
+        hovered: Option<(usize, usize)>,
+    ) -> Option<(usize, usize)> {
+        if self.input().is_down() {
+            return None;
+        }
+        let origin = state.held.take()?;
+        let moved = (self.window_pointer()? - origin).length();
+        hovered.filter(|_| moved >= self.styles().input.drag_threshold)
     }
 
     /// The pointer: the highlight follows it when it moves (never under a still pointer, so

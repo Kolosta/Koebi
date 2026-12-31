@@ -251,6 +251,8 @@ fn a_search_typed_in_the_bar_has_a_list_of_its_own() {
     // What is selected in the search's list is the session's, and shows in the whole list.
     let at = harness.rect.min + Vec2::new(120.0, harness.styles.list.row_height * 1.5);
     harness.click(at, Modifiers::NONE);
+    // The press ended the search's edit first.
+    harness.frame();
     assert_eq!(harness.selected(), [clouds]);
     harness.view.search.clear();
     harness.frame();

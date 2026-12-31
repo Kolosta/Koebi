@@ -165,10 +165,10 @@ impl Ui<'_> {
                     self.interact(row_id, shown)
                 };
                 if options.picking {
-                    // Only a row that may be picked lights, and a click picks it.
+                    // Only a row that may be picked lights, and a press picks it.
                     let pickable = delegate.can_pick(item.id);
                     hovered = input.hovered && pickable;
-                    if input.clicked && pickable {
+                    if input.pressed && pickable {
                         response.picked = Some(item.id);
                     }
                 } else {
