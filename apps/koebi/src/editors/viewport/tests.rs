@@ -1378,11 +1378,11 @@ fn the_context_menu_adds_selects_moves_the_cursor_and_deletes() {
     context_menu(&mut harness, at, &[3]);
     assert_eq!(harness.session.selection().objects(), [rectangle]);
     // The Object menu: Cursor to Selected, then Delete.
-    context_menu(&mut harness, at, &[22]);
+    context_menu(&mut harness, at, &[23]);
     let cursor = harness.session.context().cursor;
     assert!(cursor.placed);
     assert!(same_point(cursor.position, Point::new(148.5, 105.0)));
-    context_menu(&mut harness, at, &[19]);
+    context_menu(&mut harness, at, &[20]);
     assert_eq!(path_objects(&harness).len(), 0);
     assert_eq!(
         harness.session.document().undo_labels().collect::<Vec<_>>(),

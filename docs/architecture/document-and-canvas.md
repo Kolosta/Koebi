@@ -39,7 +39,8 @@ The decisions are ADRs 0028 to 0038. The features still to come are issues, orde
   view turns infinite, then NaN. A channel that is no finite number gives 0.
 - **What paints cover is geometry, and geometry gives values** (ADR 0043): Paint to Geometry and
   Object to Geometry give the outline of a stroke or the region of a fill as the canvas draws
-  it, and Geometry Info measures a geometry. The editors' graph reader leaves such a measure to
+  it, and Geometry Info measures a geometry. `koebi_doc::ops::paints_to_object` makes an object
+  that follows what another's strokes or fills cover. The editors' graph reader leaves such a measure to
   an evaluator the graph keeps, so that an object placed by one is where its handles are.
 - **Nodes of several data types** (ADR 0039) are families of kinds, one kind per type
   (`kinds::FAMILIES`): a Switch of numbers and a Switch of layers are two kinds, each declaring

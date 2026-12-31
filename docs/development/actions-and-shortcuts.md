@@ -186,7 +186,7 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
 - **The canvas's context menu** (the right button, `editors/viewport/context.rs`) follows the
   mode and the selection: in Object mode the *Object* menu when something is selected (*Add ▸*,
   *Select All*, *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Cut*, *Copy*, *Paste*,
-  *Duplicate*, *Group*, *Ungroup*, *Parent ▸*, *Set Origin ▸*, *Join*, *Delete*,
+  *Duplicate*, *Group*, *Ungroup*, *Parent ▸*, *Set Origin ▸*, *Convert ▸*, *Join*, *Delete*,
   *Selection to Cursor*, *Cursor to Selected*), the
   *Viewport* menu otherwise (*Add ▸*, *Select All*, *Cursor to World Origin*); both end with
   *Define Preview ▸*. Items that cannot run are dimmed; the palette and the pages' names have
@@ -271,6 +271,7 @@ once leaves those hidden or locked by their collections (`ops::selectable`):
 | Ctrl+P | Parent to Active | the other selected objects parented to the active one, each keeping its place and its own location, rotation and scale (`koebi_doc::ops::parent`) |
 | Alt+P | Clear Parent ▸ | *Clear Parent*, *Clear and Keep Transformation*, *Clear Parent Inverse* for the selected objects that have a parent (`koebi_doc::ops::clear_parent`) |
 | (context menu) | Set Origin ▸ | *Origin to Geometry*, *Geometry to Origin*, *Origin to 2D Cursor* for the selected paths and groups (`koebi_doc::ops::set_origin`, below) |
+| (context menu) | Convert ▸ | *Outline to Object*, *Fill to Object*: an object above each selected one, filled with what its strokes or its fills cover (`koebi_doc::ops::paints_to_object`, below) |
 | Ctrl+A | Apply ▸ | *Location*, *Rotation*, *Scale*, *All Transforms* baked into the selected paths and groups (`koebi_doc::ops::apply_transform`, below) |
 
 **Copies** (`koebi_doc::ops::copies`) come with the nodes that draw them: geometry, paints, and
@@ -331,6 +332,20 @@ its own geometry, which a turn changes, or when *Apply* stretches or skews a geo
 grows under a Boolean: no distance grows it alike, and the Offset takes the mean scale. The
 patterns showing an object keep each motif where it lay when its origin moves, though motifs
 may come or go at the edges of their regions.
+
+**Outline to Object and Fill to Object** add an object just above each selected one and leave the
+latter as it is. The new object's geometry is an *Object to Geometry* node reading the selected
+one (ADR 0043), so it follows its shape and its paints: a wider stroke makes it wider. It lies at
+the same place, under the same parent, in the same collections, with the same opacity; its one
+fill takes the color, the opacity and the blend mode of the topmost paint that covers something,
+as they are then. What masks or clips the source, and the copies its modifiers make, are left
+out. An object that would shape what others show rather than show itself goes above them: above
+the object masked, or the group clipped to its first child. The objects added become the
+selection, all in one step. An object stays without one, and the Info editor says why, when none
+of its paints covers a region (a stroke in the view's pixels, a pattern, an instanced fill), when
+a scale of zero flattens it, or when it lies in no stack or in several. From then on *Apply*,
+*Origin to Geometry* and *Origin to 2D Cursor* leave the source as it is: they would move or
+scale the object made of it.
 
 *Select Grouped* adds, from the active object: *Children*, the objects lying under it however
 deep, as under a parent or a group (`koebi_doc::transforms::hierarchy`); *Immediate Children*,

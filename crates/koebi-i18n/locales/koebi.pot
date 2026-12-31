@@ -1780,6 +1780,7 @@ msgstr ""
 #: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/node_graph.rs
+#: apps/koebi/src/operations/object/convert.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
@@ -5973,6 +5974,68 @@ msgid ""
 "neither grouped nor ungrouped."
 msgstr ""
 
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Outline to Object"
+msgstr ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"Adds an object filled with what the strokes of each selected "
+"object cover; it follows them as they change."
+msgstr ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Fill to Object"
+msgstr ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"Adds an object filled with what the fills of each selected object "
+"cover; it follows them as they change."
+msgstr ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Convert"
+msgstr ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"{count} object was left as it was: it has no stroke with an "
+"outline. A stroke measured in the view's pixels has none."
+msgid_plural ""
+"{count} objects were left as they were: they have no stroke "
+"with an outline. A stroke measured in the view's pixels has "
+"none."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"{count} object was left as it was: it has no plain fill. Pattern "
+"and instanced fills draw objects."
+msgid_plural ""
+"{count} objects were left as they were: they have no plain fill. "
+"Pattern and instanced fills draw objects."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/convert.rs
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: a scale of zero flattens it."
+msgid_plural ""
+"{count} objects were left as they were: a scale of zero flattens "
+"them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "{count} object was left as it was: it lies in no stack, or in several."
+msgid_plural ""
+"{count} objects were left as they were: they lie in no stack, "
+"or in several."
+msgstr[0] ""
+msgstr[1] ""
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"
@@ -6201,14 +6264,6 @@ msgstr ""
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply"
 msgstr ""
-
-#: apps/koebi/src/operations/object/origin.rs
-msgid "{count} object was left as it was: a scale of zero flattens it."
-msgid_plural ""
-"{count} objects were left as they were: a scale of zero flattens "
-"them."
-msgstr[0] ""
-msgstr[1] ""
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""

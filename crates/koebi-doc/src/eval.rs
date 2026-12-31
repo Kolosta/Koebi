@@ -76,6 +76,7 @@ mod vignettes;
 
 use extent::{layer_bounds, uncut_bounds};
 pub use inspect::{Inspected, Inspection};
+pub use regions::Ink;
 use scopes::{Scope, Within};
 
 /// A filled outline in world coordinates, with its solid paint.

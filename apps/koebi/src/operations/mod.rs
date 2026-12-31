@@ -194,6 +194,7 @@ pub(crate) fn all() -> impl Iterator<Item = &'static dyn Operation> {
         .chain(&object::copies::OPERATIONS)
         .chain(&object::hierarchy::OPERATIONS)
         .chain(&object::origin::OPERATIONS)
+        .chain(&object::convert::OPERATIONS)
         .chain(&edit::OPERATIONS)
         .chain(&edit::select::OPERATIONS)
         .chain(&edit::element_mode::OPERATIONS)

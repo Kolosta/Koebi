@@ -2,8 +2,8 @@
 //! of an object and keep so, input by input.
 //!
 //! - **Geometry** (a path object): a chain of its own, a source (path data, a rectangle, an
-//!   ellipse, a polygon) then geometry modifiers, each node feeding the next alone; or another
-//!   object's geometry, driving it.
+//!   ellipse, a polygon, an Object to Geometry) then geometry modifiers, each node feeding the
+//!   next alone; or another object's geometry, driving it.
 //! - **Paints** (a path object): fills, strokes, pattern and instanced fills, each painting it
 //!   alone.
 //! - **Arranged** (a path object): nothing, or an instancing chain of its own, Arrays and Along

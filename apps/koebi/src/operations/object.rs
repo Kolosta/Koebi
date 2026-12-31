@@ -2,7 +2,8 @@
 //! Every object, none or the others; those related to the active one; the selected objects
 //! deleted, or their paths joined into the active one. Those that copy them are in [`copies`],
 //! those that group and parent them in [`hierarchy`], those that set their origins and apply
-//! their transforms in [`origin`].
+//! their transforms in [`origin`], those that make objects of what they are painted with in
+//! [`convert`].
 //!
 //! - **Selecting is a step of the history,** which changes nothing in the document. What
 //!   selects many objects at once leaves those hidden or locked ([`ops::selectable`]).
@@ -35,6 +36,7 @@ use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 use super::{APPLICATION, Menu, Operation, Outcome};
 use crate::editors::viewport::OBJECT_MODE;
 
+pub(crate) mod convert;
 pub(crate) mod copies;
 pub(crate) mod hierarchy;
 pub(crate) mod origin;
@@ -220,6 +222,8 @@ pub(crate) static ACTIONS: ActionGroup = ActionGroup {
         &origin::APPLY_ROTATION,
         &origin::APPLY_SCALE,
         &origin::APPLY_ALL,
+        &convert::OUTLINE_TO_OBJECT,
+        &convert::FILL_TO_OBJECT,
     ],
 };
 

@@ -1,6 +1,6 @@
-//! What a stroke covers, as geometry (#520): an object filled with the region Object to Geometry
-//! gives of another draws what that one's stroke draws, its joins, caps and dashes, its fence
-//! ticks, gaps and cuts with it.
+//! What a stroke covers, as geometry (#520): the object Outline to Object adds, filled with the
+//! region Object to Geometry gives of another, draws what that one's stroke draws, its joins, caps
+//! and dashes, its fence ticks, gaps and cuts with it.
 
 mod common;
 
@@ -11,13 +11,14 @@ use koebi_canvas::{View, reference};
 use koebi_core::{Extent, LinearRgba};
 use koebi_doc::eval::{Evaluator, Program};
 use koebi_doc::instanced::StampMode;
-use koebi_doc::kinds::{fill, object_to_geometry, path_object, stroke};
+use koebi_doc::kinds::{path_object, stroke};
 use koebi_doc::marks::{MarkObject, MarkShape, StrokeMark, StrokeRepeat, StrokeSettings};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::{
-    Document, Edit, NodeId, Settings, SocketRef, SocketValue, StrokeCap, StrokeJoin, Value,
+    Document, Edit, NodeId, ObjectPaints, Settings, SocketRef, SocketValue, StrokeCap, StrokeJoin,
+    Value,
 };
-use koebi_geom::{Anchor, Dashes, FillRule, Path, Point, Spline, Subpath};
+use koebi_geom::{Anchor, Dashes, Path, Point, Spline, Subpath};
 use koebi_testkit::gpu_or_skip;
 
 const INK: LinearRgba = LinearRgba::new(0.05, 0.1, 0.4, 1.0);
@@ -35,8 +36,8 @@ fn paint(doc: &Document, object: NodeId) -> NodeId {
 }
 
 /// An open path of three corners, painted by a stroke 5 wide alone, its joins round and its caps
-/// square, with `settings` as its dashes, repeats and marks; and an object filled with what that
-/// stroke covers. The programs of both, each alone on its page.
+/// square, with `settings` as its dashes, repeats and marks; and the object Outline to Object
+/// makes of it. The programs of both, each alone on its page.
 fn drawn_and_covered(settings: StrokeSettings) -> [Arc<Program>; 2] {
     let (mut doc, page) = ops::new_document().expect("a document");
     let corners = [(10.0, 38.0), (24.0, 10.0), (36.0, 36.0), (54.0, 12.0)];
@@ -67,24 +68,9 @@ fn drawn_and_covered(settings: StrokeSettings) -> [Arc<Program>; 2] {
     })
     .expect("settings");
     let drawn = Arc::clone(&Evaluator::new().programs(&doc)[0]);
-    // The other, in its place: what the stroke covers, whatever it reads.
-    let region = doc.add_node(object_to_geometry::KIND).expect("a region");
-    let input = object_to_geometry::OBJECT.index();
-    ops::refer(&mut doc, &[], region, input, Some(object)).expect("referred");
-    let empty = Shape::Path(Path::default());
-    let covered = ops::add_shape(&mut doc, page.stack, empty).expect("a path");
-    ops::link_into(
-        &mut doc,
-        &[],
-        SocketRef::new(region, object_to_geometry::RESULT.index()),
-        SocketRef::new(covered, path_object::GEOMETRY.index()),
-        0,
-    )
-    .expect("linked");
-    let filled = paint(&doc, covered);
-    set(&mut doc, filled, fill::COLOR.index(), Value::Color(INK));
-    let rule = FillRule::NonZero.into_value();
-    set(&mut doc, filled, fill::RULE.index(), rule);
+    // The other, in its place: what the stroke covers, in its color.
+    let strokes = ObjectPaints::Strokes;
+    ops::paints_to_object(&mut doc, &mut Evaluator::new(), object, strokes).expect("converted");
     ops::set_visible(&mut doc, object, false).expect("hidden");
     [drawn, Arc::clone(&Evaluator::new().programs(&doc)[0])]
 }

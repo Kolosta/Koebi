@@ -81,7 +81,7 @@ pub use places::{
     paint_at, paints_at, place_of, remove_paints_at, set_input_at,
 };
 pub use references::{may_refer, refer, referable};
-pub use regions::{Uncovered, uncovered};
+pub use regions::{Uncovered, paints_to_object, uncovered};
 pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
@@ -127,6 +127,9 @@ pub enum OpError {
     /// out, and grouping or ungrouping inside it, or at an address deeper than one group, could
     /// make the moved nodes find other groups.
     NestedGroups(GroupId),
+    /// None of the object's paints that the operation reads covers a region that the document
+    /// decides ([`Uncovered`]), or it has none.
+    NothingCovered(NodeId),
     /// The document would not draw the same after the operation: a link would change its
     /// conversion or its validity, a value would be lost, or a modifier could not follow.
     Inexact,
@@ -791,31 +794,32 @@ pub fn add_shape(doc: &mut Document, stack: NodeId, shape: Shape) -> Result<Node
                 (node, path_data::GEOMETRY.index())
             }
         };
-        let object = add(doc, path_object::KIND)?;
-        link(
-            doc,
-            SocketRef::new(source, output),
-            SocketRef::new(object, path_object::GEOMETRY.index()),
-            None,
-            None,
-        )?;
-        let paint = add(doc, fill::KIND)?;
-        link(
-            doc,
-            SocketRef::new(paint, fill::PAINT.index()),
-            SocketRef::new(object, path_object::PAINTS.index()),
-            None,
-            None,
-        )?;
-        link(
-            doc,
-            SocketRef::new(object, path_object::LAYER.index()),
-            SocketRef::new(stack, merge::LAYERS.index()),
-            None,
-            Some(MergeEntry::default()),
-        )?;
+        let shape = SocketRef::new(source, output);
+        let (object, _) = add_filled(doc, shape, stack, None, MergeEntry::default())?;
         Ok(object)
     })
+}
+
+/// Adds a path object of the geometry `shape` gives, with a fill, entering `stack` at `position`
+/// (on top when `None`) with `entry`; returns the object and the fill.
+fn add_filled(
+    doc: &mut Document,
+    shape: SocketRef,
+    stack: NodeId,
+    position: Option<usize>,
+    entry: MergeEntry,
+) -> Result<(NodeId, NodeId), OpError> {
+    let object = add(doc, path_object::KIND)?;
+    let geometry = SocketRef::new(object, path_object::GEOMETRY.index());
+    link(doc, shape, geometry, None, None)?;
+    let paint = add(doc, fill::KIND)?;
+    let from = SocketRef::new(paint, fill::PAINT.index());
+    let paints = SocketRef::new(object, path_object::PAINTS.index());
+    link(doc, from, paints, None, None)?;
+    let layer = SocketRef::new(object, path_object::LAYER.index());
+    let layers = SocketRef::new(stack, merge::LAYERS.index());
+    link(doc, layer, layers, position, Some(entry))?;
+    Ok((object, paint))
 }
 
 fn check_path_object(doc: &Document, object: NodeId) -> Result<(), OpError> {
@@ -2210,8 +2214,8 @@ pub struct Unkept {
 /// source, where they have to change; [`OpError::Inexact`] when a Rotate or a Scale of such a
 /// chain cannot follow (a turn of what a stretch made is no turn); [`OpError::Degenerate`] when
 /// what it would bake flattens it (a scale of zero); [`OpError::Shared`] when instances or
-/// patterns show what it holds, or other objects read a geometry chain baked at its source:
-/// baking would change them; or when an edit fails.
+/// patterns show what it holds, or other objects read its geometry in its own space, or a
+/// geometry chain baked at its source: baking would change them; or when an edit fails.
 pub fn apply_transform(doc: &mut Document, object: NodeId, what: Apply) -> Result<Unkept, OpError> {
     let local = holder(doc, object)?;
     // A mirror stays, on the axis that has it: when one alone does.
@@ -2292,8 +2296,8 @@ impl SetOrigin {
 /// location, rotation or scale, or, where they have to change, the inputs of its modifiers;
 /// [`OpError::Degenerate`] when the point, or a group's center, cannot be told in its own space
 /// (a scale of zero up its chain); [`OpError::Shared`] when what shows it elsewhere cannot follow
-/// its origin (an instance placed by links, an Along Path copying it, its geometry linked out);
-/// or when an edit fails.
+/// its origin (an instance placed by links, an Along Path copying it, its geometry linked out or
+/// read by a reference in its own space); or when an edit fails.
 pub fn set_origin(
     doc: &mut Document,
     evaluator: &mut Evaluator,
@@ -2388,7 +2392,8 @@ struct Users {
     patterns: Vec<NodeId>,
     /// Whether anything else shows it: instances or patterns that cannot follow, Along Paths
     /// copying it, a link of its geometry but to its own Along Paths' paths, or of its drawing
-    /// to another node than the first of its instancing chain.
+    /// to another node than the first of its instancing chain, a reference to it or to such an
+    /// instance giving its geometry in its own space.
     others: bool,
 }
 
@@ -2400,7 +2405,7 @@ impl Users {
 }
 
 /// What shows `object`'s own layer or geometry elsewhere: a path or a group object's layer, a
-/// path object's geometry and drawing.
+/// path object's geometry and drawing, what a reference reads of them.
 fn users(graph: &Graph, object: NodeId) -> Users {
     let mut users = Users::default();
     let lattice = [
@@ -2421,6 +2426,10 @@ fn users(graph: &Graph, object: NodeId) -> Users {
             users.others = true;
         }
     }
+    // The space of an instance following it moves as its own does.
+    users.others |= core::iter::once(&object)
+        .chain(&users.instances)
+        .any(|&read| references::reads_own_space(graph, read));
     if !is_kind(graph, object, path_object::KIND.id) {
         return users;
     }

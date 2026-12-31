@@ -1826,6 +1826,7 @@ msgstr "Faux"
 #: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/node_graph.rs
+#: apps/koebi/src/operations/object/convert.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
@@ -6228,6 +6229,90 @@ msgstr ""
 "Les groupes définis dans des groupes, que seuls les fichiers "
 "contiennent, ne peuvent être ni groupés ni dégroupés."
 
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Outline to Object"
+msgstr "Contour en objet"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"Adds an object filled with what the strokes of each selected "
+"object cover; it follows them as they change."
+msgstr ""
+"Ajoute un objet rempli de ce que couvrent les contours de chaque "
+"objet sélectionné ; il les suit quand ils changent."
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Fill to Object"
+msgstr "Remplissage en objet"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"Adds an object filled with what the fills of each selected object "
+"cover; it follows them as they change."
+msgstr ""
+"Ajoute un objet rempli de ce que couvrent les remplissages de "
+"chaque objet sélectionné ; il les suit quand ils changent."
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Convert"
+msgstr "Convertir"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"{count} object was left as it was: it has no stroke with an "
+"outline. A stroke measured in the view's pixels has none."
+msgid_plural ""
+"{count} objects were left as they were: they have no stroke "
+"with an outline. A stroke measured in the view's pixels has "
+"none."
+msgstr[0] ""
+"{count} objet est resté tel quel : aucun de ses contours ne "
+"couvre de région. Un contour mesuré en pixels de la vue n’en "
+"a pas."
+msgstr[1] ""
+"{count} objets sont restés tels quels : aucun de leurs contours "
+"ne couvre de région. Un contour mesuré en pixels de la vue n’en "
+"a pas."
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"{count} object was left as it was: it has no plain fill. Pattern "
+"and instanced fills draw objects."
+msgid_plural ""
+"{count} objects were left as they were: they have no plain fill. "
+"Pattern and instanced fills draw objects."
+msgstr[0] ""
+"{count} objet est resté tel quel : il n’a pas de remplissage "
+"simple. Les remplissages à motif et instanciés dessinent des "
+"objets."
+msgstr[1] ""
+"{count} objets sont restés tels quels : ils n’ont pas de remplissage "
+"simple. Les remplissages à motif et instanciés dessinent des "
+"objets."
+
+#: apps/koebi/src/operations/object/convert.rs
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: a scale of zero flattens it."
+msgid_plural ""
+"{count} objects were left as they were: a scale of zero flattens "
+"them."
+msgstr[0] "{count} objet est resté tel quel : une échelle nulle l’aplatit."
+msgstr[1] ""
+"{count} objets sont restés tels quels : une échelle nulle les "
+"aplatit."
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "{count} object was left as it was: it lies in no stack, or in several."
+msgid_plural ""
+"{count} objects were left as they were: they lie in no stack, "
+"or in several."
+msgstr[0] ""
+"{count} objet est resté tel quel : il n’est dans aucune pile, "
+"ou dans plusieurs."
+msgstr[1] ""
+"{count} objets sont restés tels quels : ils ne sont dans aucune "
+"pile, ou dans plusieurs."
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"
@@ -6513,16 +6598,6 @@ msgstr "Définir l’origine"
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply"
 msgstr "Appliquer"
-
-#: apps/koebi/src/operations/object/origin.rs
-msgid "{count} object was left as it was: a scale of zero flattens it."
-msgid_plural ""
-"{count} objects were left as they were: a scale of zero flattens "
-"them."
-msgstr[0] "{count} objet est resté tel quel : une échelle nulle l’aplatit."
-msgstr[1] ""
-"{count} objets sont restés tels quels : une échelle nulle les "
-"aplatit."
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""

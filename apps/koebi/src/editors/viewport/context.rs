@@ -3,8 +3,8 @@
 //!
 //! - **Object mode, something selected:** the *Object* menu: *Add ▸*, *Select All*,
 //!   *Deselect All*, *Invert Selection*, *Select Grouped ▸*, *Cut*, *Copy*, *Paste*,
-//!   *Duplicate*, *Join*, *Delete*, *Selection to Cursor*, *Cursor to Selected*, *Define
-//!   Preview ▸*. Shift+G opens *Select Grouped* on its own where the pointer is.
+//!   *Duplicate*, *Group*, *Ungroup*, *Parent ▸*, *Set Origin ▸*, *Convert ▸*, *Join*, *Delete*,
+//!   *Selection to Cursor*, *Cursor to Selected*, *Define Preview ▸*. Shift+G opens *Select Grouped* on its own where the pointer is.
 //! - **Object mode, nothing selected:** the *Viewport* menu: *Add ▸*, *Select All*, *Paste*,
 //!   *Cursor to World Origin*, *Define Preview ▸*.
 //! - **Edit mode:** the *Path* menu: *Select ▸*, *Show/Hide ▸*, *Handles ▸*, *Spline ▸*,
@@ -32,6 +32,7 @@ use super::add;
 use super::snap_pie::Snap;
 use super::zone::ZoneTool;
 use super::{Chosen, PLACE_CURSOR, Shown, Style, View, around};
+use crate::operations::object::convert::CONVERT;
 use crate::operations::object::copies::{COPY, CUT, DUPLICATE, PASTE};
 use crate::operations::object::hierarchy::{GROUP, PARENT, UNGROUP};
 use crate::operations::object::origin::SET_ORIGIN;
@@ -61,7 +62,7 @@ enum Entry {
 }
 
 /// The Object menu: Object mode, something selected.
-static OBJECT: [Entry; 25] = [
+static OBJECT: [Entry; 26] = [
     Entry::Title(n_!("Object")),
     Entry::Add,
     Entry::Separator,
@@ -79,6 +80,7 @@ static OBJECT: [Entry; 25] = [
     Entry::Operation(&UNGROUP),
     Entry::Menu(&PARENT),
     Entry::Menu(&SET_ORIGIN),
+    Entry::Menu(&CONVERT),
     Entry::Separator,
     Entry::Operation(&JOIN),
     Entry::Operation(&DELETE),
