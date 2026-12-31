@@ -28,7 +28,7 @@ the repository.
 | `/implement next` | you or Claude | chooses the next issues of the roadmap and chains the related ones until what comes next is about other code |
 | `/implement <epic>`, `/implement milestone [<version>]` | you or Claude | goes on to the end of an epic or a milestone, each batch of issues in a fresh context |
 | `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop |
-| `/review-pr <number>` | you or Claude | reviews someone's pull request and prepares the decision; publishes, corrects or merges only what you then ask for |
+| `/review-pr <number>` | you or Claude | reviews someone's pull request and prepares the decision; publishes, corrects, merges or closes only what you confirm after reading the message |
 | `/pr` | you or Claude | runs the checks, pushes, opens a pull request with the template |
 | `/release <X.Y.Z>` | you | release branch, version bump, changelog, pull request into main |
 | `/hotfix <X.Y.Z>` | you | hotfix branch from main with a regression test first |
@@ -67,7 +67,7 @@ changes carefully in pull requests: hooks run shell commands with your permissio
 | Level | Commands |
 |---|---|
 | Allowed | builds, tests, clippy, fmt, docs, `cargo xtask`, `cargo deny`, typos, read-only git and `gh`, `git add`/`commit`/`switch`, documentation sites |
-| Ask | `cargo add`, `cargo update`, `gh pr merge --admin`, `gh release`, `git rebase`, `git reset --hard`, `git tag` |
+| Ask | `cargo add`, `cargo update`, `gh pr review`, `gh pr close`, `gh pr merge --admin`, `gh release`, `git rebase`, `git reset --hard`, `git tag` |
 | Denied | force pushes, pushes to `main`, `cargo publish`, reading `.env`, keystores and certificates |
 
 `git push` to feature branches follows the permission mode of the session. Server-side rulesets protect
@@ -224,8 +224,9 @@ code it has read. Otherwise `/clear`: the whole context is read again at each re
 still serves or not, however much room is left. `/context` shows its size.
 
 **The pull request of someone else**: `/review-pr 599`. Claude reads it before running anything of it,
-and recommends to accept, to ask for changes or to refuse. Nothing is published, corrected or merged
-before you say so. `/implement next` names those that wait, and leaves them to you.
+and recommends to accept, to ask for changes or to refuse. It shows the whole message, then waits:
+nothing is published, corrected, merged or closed before you confirm, even when you gave your decision
+with the command. `/implement next` names those that wait, and leaves them to you.
 
 **Several developers**: everyone can run `/implement next` at the same time. Claude takes its
 issues with `cargo xtask claim` before starting, so the next person's session sees them as taken
