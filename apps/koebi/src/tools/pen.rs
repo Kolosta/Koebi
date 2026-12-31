@@ -32,14 +32,14 @@
 
 use core::time::Duration;
 
-use koebi_core::input::{CursorShape, Key, MouseButton};
+use koebi_core::input::{CursorShape, Key};
 use koebi_core::{Color, Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::Session;
 use koebi_doc::session::{DefaultStyle, Element};
 use koebi_geom::{Anchor, HandleKind, NurbsKnots, Path, Point, Segment, Spline, Subpath, Vector};
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
+use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, ModifierRule, Shortcut};
 use koebi_render::{RectPrimitive, Scene};
 use koebi_tokens::component;
 use koebi_ui::{OperationEnd, PointerButton, Ui};
@@ -74,7 +74,10 @@ pub(crate) static FINISH: ActionDef = ActionDef {
     label: n_!("Finish Curve"),
     description: n_!("Keeps the curve being drawn, as a double click does."),
     context: PEN,
-    defaults: &[Shortcut::key(Key::Enter), Shortcut::key(Key::KeypadEnter)],
+    defaults: &[
+        Shortcut::key(Key::Enter).modifiers(ModifierRule::ANY),
+        Shortcut::key(Key::KeypadEnter).modifiers(ModifierRule::ANY),
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 9)),
@@ -87,8 +90,8 @@ pub(crate) static CANCEL: ActionDef = ActionDef {
     description: n_!("Takes the curve being drawn away."),
     context: PEN,
     defaults: &[
-        Shortcut::key(Key::Escape),
-        Shortcut::button(MouseButton::Right, ButtonTrigger::Press),
+        Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY),
+        super::CANCEL_BUTTON,
     ],
     repeats: false,
     when: None,

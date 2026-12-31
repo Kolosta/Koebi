@@ -4,12 +4,18 @@
 //! Delete, the secondary button) and its confirm (Enter). They are the keymap's: what the user
 //! binds to them applies to every operation.
 //!
+//! They ignore the modifiers held ([`ModifierRule::ANY`]): an operation reads those itself, for
+//! precision or snapping, and still ends while they are down. What ends a tool's own context (the
+//! pen's, a paste's) does the same.
+//!
 //! A component keeps its operation going with [`Ui::operation`] every frame it lasts, and reads
 //! from it how the user ended it.
 
 use koebi_core::input::{Key, MouseButton};
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
+use koebi_input::{
+    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, ModifierRule, Shortcut,
+};
 
 use crate::ui::Ui;
 
@@ -27,9 +33,9 @@ pub static OPERATION_CANCEL: ActionDef = ActionDef {
     ),
     context: OPERATION,
     defaults: &[
-        Shortcut::key(Key::Escape),
-        Shortcut::key(Key::Delete),
-        Shortcut::button(MouseButton::Right, ButtonTrigger::Press),
+        Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY),
+        Shortcut::key(Key::Delete).modifiers(ModifierRule::ANY),
+        Shortcut::button(MouseButton::Right, ButtonTrigger::Press).modifiers(ModifierRule::ANY),
     ],
     repeats: false,
     when: None,
@@ -45,7 +51,10 @@ pub static OPERATION_CONFIRM: ActionDef = ActionDef {
         split or join previewed, the color under the pointer."
     ),
     context: OPERATION,
-    defaults: &[Shortcut::key(Key::Enter), Shortcut::key(Key::KeypadEnter)],
+    defaults: &[
+        Shortcut::key(Key::Enter).modifiers(ModifierRule::ANY),
+        Shortcut::key(Key::KeypadEnter).modifiers(ModifierRule::ANY),
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 9)),

@@ -11,7 +11,7 @@ use koebi_core::input::{CursorShape, Key};
 use koebi_core::{Color, Rect};
 use koebi_design::Resolve;
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionKind, Context, Hint, Shortcut};
+use koebi_input::{ActionDef, ActionKind, Context, Hint, ModifierRule, Shortcut};
 use koebi_render::{Corners, RectPrimitive};
 use koebi_tokens::component;
 use koebi_ui::{Layer, Ui, WidgetId};
@@ -27,7 +27,7 @@ pub(crate) static SYNC_CANCEL: ActionDef = ActionDef {
     label: n_!("Cancel the sync"),
     description: n_!("Stops waiting for the viewport to sync the outliner with."),
     context: SYNC,
-    defaults: &[Shortcut::key(Key::Escape)],
+    defaults: &[Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY)],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 8)),

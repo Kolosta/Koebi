@@ -98,11 +98,11 @@ fn a_line_crossing_no_link_and_escape_cut_nothing() {
     harness.cut_through(&[corner, corner + Vec2::new(60.0, -12.0)]);
     assert!(!harness.view.cutting.is_cutting());
     assert_eq!(harness.merged(merge), 2);
-    // Escape ends a line across both links: the release cuts nothing.
+    // Escape ends a line across both links, the Ctrl that started it still held (#417): the
+    // release cuts nothing.
     let line = harness.down_at(harness.between(b, merge));
     harness.start_cut(&line);
     assert!(harness.view.cutting.is_cutting());
-    harness.hold(Modifiers::NONE);
     harness.press(Key::Escape);
     assert!(!harness.view.cutting.is_cutting());
     harness.end_cut();

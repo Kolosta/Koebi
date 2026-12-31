@@ -22,7 +22,7 @@ use core::f32::consts::FRAC_1_SQRT_2;
 use koebi_core::input::Key;
 use koebi_core::{Color, Rect, Vec2};
 use koebi_icons::IconId;
-use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
+use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, ModifierRule, Shortcut};
 use koebi_render::RectPrimitive;
 use koebi_tokens::component;
 
@@ -41,7 +41,7 @@ pub static PIE_CLOSE: ActionDef = ActionDef {
     label: "Close pie menu",
     description: "Closes the open pie menu without choosing anything.",
     context: PIE,
-    defaults: &[Shortcut::key(Key::Escape)],
+    defaults: &[Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY)],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 2)),
@@ -53,7 +53,10 @@ pub static PIE_CHOOSE: ActionDef = ActionDef {
     label: "Choose in pie menu",
     description: "Chooses the item of the open pie menu the pointer points at.",
     context: PIE,
-    defaults: &[Shortcut::key(Key::Enter), Shortcut::key(Key::KeypadEnter)],
+    defaults: &[
+        Shortcut::key(Key::Enter).modifiers(ModifierRule::ANY),
+        Shortcut::key(Key::KeypadEnter).modifiers(ModifierRule::ANY),
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 1)),

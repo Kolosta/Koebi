@@ -11,7 +11,7 @@ use koebi_core::{Color, Rect, Vec2};
 use koebi_doc::file::PreviewZone;
 use koebi_geom::{Point, Vector};
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, Shortcut};
+use koebi_input::{ActionDef, ActionGroup, ActionKind, Context, Hint, ModifierRule, Shortcut};
 use koebi_render::RectPrimitive;
 use koebi_ui::{PointerButton, Ui};
 
@@ -26,7 +26,10 @@ pub(crate) static ZONE_CONFIRM: ActionDef = ActionDef {
     label: n_!("Keep the preview zone"),
     description: n_!("Ends the zone tool: the preview shows the zone edited."),
     context: PREVIEW_ZONE,
-    defaults: &[Shortcut::key(Key::Enter), Shortcut::key(Key::KeypadEnter)],
+    defaults: &[
+        Shortcut::key(Key::Enter).modifiers(ModifierRule::ANY),
+        Shortcut::key(Key::KeypadEnter).modifiers(ModifierRule::ANY),
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 9)),
@@ -38,7 +41,7 @@ pub(crate) static ZONE_CANCEL: ActionDef = ActionDef {
     label: n_!("Cancel the preview zone"),
     description: n_!("Ends the zone tool, leaving the preview's zone as it was."),
     context: PREVIEW_ZONE,
-    defaults: &[Shortcut::key(Key::Escape)],
+    defaults: &[Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY)],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 8)),

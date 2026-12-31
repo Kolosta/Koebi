@@ -11,7 +11,7 @@
 
 use koebi_core::Vec2;
 use koebi_i18n::{fill_into, tr};
-use koebi_input::{ActionDef, ActionKind, Context, Keymap};
+use koebi_input::{ActionDef, ActionKind, Context, Keymap, ModifierRule, Shortcut};
 use koebi_ui::{StatusBadge, StatusEntry, UiState, WidgetId};
 
 use crate::modules::Module;
@@ -117,13 +117,27 @@ impl StatusShortcuts {
         });
         self.entries.clear();
         self.entries
-            .extend(self.found.iter().map(|(_, _, _, entry)| *entry));
+            .extend(self.found.iter().map(|(_, _, _, entry)| StatusEntry {
+                shortcut: plainest(entry.shortcut),
+                ..*entry
+            }));
         &self.entries
+    }
+}
+
+/// `shortcut` as the bar shows it: one that ignores the modifiers held needs none, so its key
+/// or button says it all.
+fn plainest(shortcut: Shortcut) -> Shortcut {
+    if shortcut.modifiers == ModifierRule::ANY {
+        shortcut.modifiers(ModifierRule::NONE)
+    } else {
+        shortcut
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use koebi_core::input::Key;
     use koebi_ui::{Input, Styles, Ui};
 
     use super::*;
@@ -173,5 +187,23 @@ mod tests {
         );
         // Nowhere: nothing.
         assert_eq!(status.refresh(&state, None, &keymap, &|_| true), []);
+    }
+
+    /// #417: "Any Esc" would say nothing more than "Esc".
+    #[test]
+    fn a_shortcut_that_ignores_modifiers_shows_its_key_alone() {
+        let keymap = Keymap::new(&actions::GROUPS).unwrap();
+        let styles =
+            Styles::resolve(&koebi_design::DesignSystem::new(&koebi_tokens::KOEBI).unwrap());
+        let (mut state, input, mut scene) =
+            (UiState::new(), Input::new(), koebi_render::Scene::new());
+        Ui::new(&mut scene, &styles, &input, &mut state).operation();
+        let mut status = StatusShortcuts::default();
+        let entries = status.refresh(&state, Some(Vec2::ZERO), &keymap, &|_| true);
+        let shortcuts: Vec<Shortcut> = entries.iter().map(|entry| entry.shortcut).collect();
+        assert_eq!(
+            shortcuts,
+            [Shortcut::key(Key::Enter), Shortcut::key(Key::Escape)]
+        );
     }
 }
