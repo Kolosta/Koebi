@@ -281,8 +281,8 @@ impl ListDelegate for Eyes<'_> {
         let side = ui.styles().list.row_height.min(rect.height());
         let slot = Rect::from_min_max(Vec2::new(rect.max.x - side, rect.min.y), rect.max);
         let id = self.id.with(item.id);
-        let response = ui.interact(id, slot);
-        let clicked = response.clicked && self.is_idle;
+        let response = ui.wait_while(!self.is_idle, |ui| ui.interact(id, slot));
+        let clicked = response.clicked;
         // Drawn as the click leaves it: the change applies after the frame.
         let shown = node.is_muted() == clicked;
         let icon = if shown {
@@ -290,7 +290,7 @@ impl ListDelegate for Eyes<'_> {
         } else {
             koebi_icons::actions::EYE_CLOSED
         };
-        let color = match (shown, response.hovered && self.is_idle) {
+        let color = match (shown, response.hovered) {
             (_, true) => self.style.hover,
             (true, false) => self.style.on,
             (false, false) => self.style.off,
@@ -411,8 +411,10 @@ pub(crate) fn rail(
             row_height: Some(row_height),
             ..ListOptions::LIST
         };
+        // The row chosen is the rail's own: only the eyes and the drags wait.
+        let list_id = id.with(ids::LIST);
         dropped = ui
-            .list(id.with(ids::LIST), list, state, items, &options, &mut eyes)
+            .live(|ui| ui.list(list_id, list, state, items, &options, &mut eyes))
             .dropped;
     }
     // An eye clicked shows as the click leaves it, a row dropped lands where it goes: the rows

@@ -25,7 +25,7 @@
 //!   and so is a text once its edit ends, an object chosen, picked or cleared ([`object`]), and
 //!   the object selected by its field's button. Drawing the nodes reads the document only: what the
 //!   fields answered is applied once they are drawn ([`States::apply`]). While another gesture
-//!   runs, the fields wait for it as they are, inert ([`States::is_waiting`]); the fields' own
+//!   runs, the fields wait for it as they are ([`States::is_waiting`]); the fields' own
 //!   and the editor's move hold the pointer, so that nothing reaches the others. The
 //!   numbers take no bounds yet, where the Properties editor's fields keep some: the inputs'
 //!   declarations are to carry them.
@@ -128,8 +128,8 @@ pub(super) struct States {
     menu: Shared<MenuState>,
     /// The color fields' picker.
     color: Shared<ColorFieldState>,
-    /// Whether the fields wait this frame, drawn as they are but inert: another gesture runs
-    /// than their own or the editor's move.
+    /// Whether the fields wait this frame ([`Ui::wait_while`]): another gesture runs than their
+    /// own or the editor's move.
     is_waiting: bool,
     /// Whether no gesture runs but the editor's move: an object may be picked.
     is_idle: bool,
@@ -237,9 +237,12 @@ impl States {
                     );
                 }
                 Answered::Once(value) => {
+                    // Tab reaches another field while a picker is open: its change is kept first.
+                    self.edits.settle(session, owner);
                     Edits::once(session, step, set(value));
                 }
                 Answered::Refer(object) => {
+                    self.edits.settle(session, owner);
                     Edits::once(session, step, |document| {
                         ops::refer(document, graph, node, input, object)
                     });
@@ -260,7 +263,7 @@ impl States {
         self.color.settle();
     }
 
-    /// Whether the fields wait this frame for another gesture: they are drawn inert.
+    /// Whether the fields wait this frame for another gesture ([`Ui::wait_while`]).
     pub(super) const fn is_waiting(&self) -> bool {
         self.is_waiting
     }

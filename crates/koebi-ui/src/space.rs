@@ -23,10 +23,11 @@
 //! - **Detail by scale:** [`Ui::scale`] gives the scale on screen and [`Ui::readable`] tells
 //!   whether text of a size can still be read there (`component.zoom.readable-size`), so that
 //!   every space draws components too small to read the same way from the same point.
-//! - **Too small to edit** (ADR 0041), or waiting for another action: [`Ui::inert`] draws
-//!   components that take no press, and [`Ui::record`] records them in a picture of their own,
-//!   given again moved and scaled in later frames ([`Scene::push_picture`]) as long as they show
-//!   the same.
+//! - **Too small to edit** (ADR 0041): [`Ui::inert`] draws components that take no press, and
+//!   [`Ui::record`] records them in a picture of their own, given again moved and scaled in later
+//!   frames ([`Scene::push_picture`]) as long as they show the same.
+//! - **Waiting** for another action: [`Ui::wait_while`] draws components as they are, which
+//!   react again once it ends.
 //!
 //! [`Scene::push_space`]: koebi_render::Scene::push_space
 //! [`Scene::begin_picture`]: koebi_render::Scene::begin_picture
@@ -183,16 +184,37 @@ impl Ui<'_> {
         result
     }
 
-    /// Draws with `add`, inert ([`Ui::inert`]) while `is_inert`: controls that must wait (another
-    /// action runs) keep their look, without a hover, a press or a tooltip, where disabled ones
-    /// would dim and come back at each action.
-    pub fn inert_while<R>(&mut self, is_inert: bool, add: impl FnOnce(&mut Self) -> R) -> R {
-        if is_inert { self.inert(add) } else { add(self) }
+    /// Draws with `add` controls that wait while `is_waiting` (another action runs, which they
+    /// cannot interrupt): they keep their look, without a hover, a press or a tooltip, where
+    /// disabled ones would dim and come back at each action. As disabled ones, they keep the
+    /// pointer from what lies beneath, where inert ones ([`Ui::inert`]) let it through. A menu or a
+    /// picker one of them had open closes, as nothing chosen there could be done. What only
+    /// changes the view stays live ([`Ui::live`]), such as the headers of collapsible panels.
+    pub fn wait_while<R>(&mut self, is_waiting: bool, add: impl FnOnce(&mut Self) -> R) -> R {
+        let outer = self.waiting;
+        self.waiting |= is_waiting;
+        let result = add(self);
+        self.waiting = outer;
+        result
     }
 
-    /// `true` while drawing inside [`Ui::inert`]: what is drawn takes no press.
+    /// Draws with `add` what never waits inside [`Ui::wait_while`]: what changes the view alone
+    /// (a fold, the row chosen in a list), or what no action holds.
+    pub fn live<R>(&mut self, add: impl FnOnce(&mut Self) -> R) -> R {
+        let outer = core::mem::replace(&mut self.waiting, false);
+        let result = add(self);
+        self.waiting = outer;
+        result
+    }
+
+    /// `true` while what is drawn takes no press: inside [`Ui::inert`], or waiting.
     pub(crate) fn is_inert(&self) -> bool {
-        self.inert
+        self.inert || self.waiting
+    }
+
+    /// `true` while what is drawn waits for another action ([`Ui::wait_while`]).
+    pub(crate) fn is_waiting(&self) -> bool {
+        self.waiting
     }
 
     /// Draws with `add` into `picture` instead of the scene ([`Scene::begin_picture`]), whole,

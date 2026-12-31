@@ -24,7 +24,7 @@
 //!   its *Color*, without the header.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
-//!   gesture runs, they wait for it as they are, inert ([`Ui::inert_while`]); what a link
+//!   gesture runs, they wait for it as they are ([`Ui::wait_while`]); what a link
 //!   drives is dimmed.
 //! - **Every Properties editor** edits the same object. Each keeps its own tab, its panels'
 //!   folds (saved with the workspace, [`Saved`]), each tab's scroll position and its menus.
@@ -510,7 +510,7 @@ pub(crate) fn show(
         }
     };
     columns[tab.index()].show(ui, place, |ui, stack| {
-        ui.inert_while(is_waiting, |ui| content(ui, stack));
+        ui.wait_while(is_waiting, |ui| content(ui, stack));
     });
     view.edits.end_frame(session, owner);
     chosen

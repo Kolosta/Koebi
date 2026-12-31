@@ -193,7 +193,8 @@ pub(crate) fn show(
                 CollapsiblePanel::new(id.with(ids::NEW_OBJECTS), new_panel, title),
                 |ui, rect| {
                     let at = (id.with(ids::NEW_OBJECTS), rect, window);
-                    new_objects::panel(ui, at, editing.session, new_objects, family)
+                    // The session's, not the document's: no gesture holds it.
+                    ui.live(|ui| new_objects::panel(ui, at, editing.session, new_objects, family))
                 },
             );
             return;
@@ -259,7 +260,7 @@ pub(crate) fn show(
         }
     };
     column.show(ui, place, |ui, stack| {
-        ui.inert_while(is_waiting, |ui| content(ui, stack));
+        ui.wait_while(is_waiting, |ui| content(ui, stack));
     });
     view.edits.end_frame(session, owner);
 }

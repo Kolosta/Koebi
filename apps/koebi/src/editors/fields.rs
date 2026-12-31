@@ -54,7 +54,7 @@ impl Edits {
     }
 
     /// Ends the gesture in progress, keeping what it did.
-    fn settle(&mut self, session: &mut Session, owner: Owner) {
+    pub(crate) fn settle(&mut self, session: &mut Session, owner: Owner) {
         if self.held.take().is_some() {
             session.commit(owner);
         }

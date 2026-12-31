@@ -26,7 +26,7 @@
 //! - **Menus and pickers** are kept by the field's place in the layout, for one node: another
 //!   node's start closed, and a picker left open for the last one keeps its changes.
 //! - While another editor's gesture runs, the fields and the other controls wait for it as they
-//!   are: the editor showing them draws them inert ([`Ui::inert_while`]).
+//!   are: the editor showing them draws them in [`Ui::wait_while`].
 
 use koebi_core::Rect;
 use koebi_core::expr::PIXEL;

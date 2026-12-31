@@ -123,8 +123,9 @@ if save.show(ui, Rect::from_origin_size(origin, size)).clicked {
   for a checked box). `States<T>` holds a value per state. Disabled controls and fields share
   `semantic.background.app.disabled`, between the surfaces and the fields. Disabled is for what
   cannot be used as things are (a value a link drives, no selection). Controls that only
-  **wait**, while another action runs, keep their look and take nothing: draw them in
-  `Ui::inert_while(is_waiting, ...)`.
+  **wait**, while another action runs, keep their look and take nothing, their open menu or
+  picker closing: draw them in `Ui::wait_while(is_waiting, ...)`. What only changes the view
+  (the headers of collapsible panels, the row chosen in a rail) never waits: `Ui::live`.
 - **Overrides**: every property takes a `Prop`, a token or a value:
   `.corner_radius(0.0)`, `.padding(semantic::SPACING_EDITOR_INSET)`,
   `.background(ControlState::Hovered, Color::from_hex(0xE0_30_30))`; `.corner_radii(...)`

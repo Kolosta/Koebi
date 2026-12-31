@@ -395,11 +395,17 @@ impl<'a> TextField<'a> {
                 out.response.changed = true;
             }
         }
+        let is_inert = ui.is_inert();
         let texts = &mut ui.state.text;
-        let focused = texts.is_focused(id);
+        let focused = texts.is_focused(id) && !is_inert;
         let mut session = texts.session.take_if(|session| session.id == id);
         if self.enabled {
-            texts.shown.push(id);
+            // Inert, it takes no focus, but an edit already running goes on.
+            if session.is_some() || !is_inert {
+                texts.shown.push(id);
+            } else {
+                texts.clear_focus(id);
+            }
         } else {
             texts.clear_focus(id);
             if session.take().is_some() {

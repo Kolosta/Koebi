@@ -5,7 +5,7 @@
 //!   every viewport shows at once, kept as one undo step; a typed value, a step or a notch of
 //!   the wheel is one undo step of its own ([`fields`](super::fields)).
 //! - **While another gesture runs** (a curve the pen draws, a transform), the fields wait
-//!   for it as they are, inert ([`Ui::inert_while`]).
+//!   for it as they are ([`Ui::wait_while`]).
 //! - **A padlock** beside the location, the rotation and the scale locks that part of the
 //!   object's placement ([`Locks`], one undo step): G, R, S and the snap pie leave it as it is
 //!   ([`crate::transform`]), and its fields turn read-only: a lock holds the value against

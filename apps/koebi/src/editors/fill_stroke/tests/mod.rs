@@ -413,3 +413,15 @@ fn the_controls_keep_their_look_during_another_gesture() {
         );
     }
 }
+
+#[test]
+fn new_objects_take_the_panel_s_style_during_another_gesture() {
+    let (document, _) = document();
+    let mut harness = Harness::new(document, PaintFamily::Strokes, 480.0);
+    harness.select(&[]);
+    harness.session.begin(Owner(1), "Hold").expect("none runs");
+    harness.frame();
+    harness.type_in(ID.with(ids::NEW_OBJECTS).with(new_ids::WIDTH), "5");
+    let stroke = harness.session.context().style.stroke.expect("a stroke");
+    assert!((stroke.width - 5.0).abs() < 1e-9);
+}

@@ -22,7 +22,7 @@
 //! - **Panels**: the mark's, then one per object, each folding, and the menu adding an object
 //!   ([`objects`]); the tab scrolls when they overflow it.
 //! - **While another gesture runs** (a slide of the marks, a curve the pen draws), the controls
-//!   wait for it as they are ([`Ui::inert_while`]).
+//!   wait for it as they are ([`Ui::wait_while`]).
 
 mod object;
 mod objects;
@@ -201,7 +201,7 @@ impl Marks {
             scroll,
             content,
             ScrollAxes::Vertical,
-            |ui, area| ui.inert_while(is_waiting, |ui| tab(ui, area)),
+            |ui, area| ui.wait_while(is_waiting, |ui| tab(ui, area)),
         );
         if (used - *height).abs() > 0.01 {
             // The scroll area took the last frame's height: the next frame scrolls the new one.

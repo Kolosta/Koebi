@@ -314,7 +314,7 @@ impl<'a> ColorField<'a> {
         let response = ui.interact(self.id, rect);
         let style = ui.styles().color_field;
         let menu = &mut self.state.menu;
-        if !self.enabled {
+        if !self.enabled || ui.is_waiting() {
             menu.close();
         } else if response.clicked {
             if menu.is_open() {

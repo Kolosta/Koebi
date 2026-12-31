@@ -387,13 +387,20 @@ pub(super) fn draw_row(
                         is_inert,
                         ..
                     } = detail;
-                    let is_inert = is_inert || states.is_waiting();
+                    let is_waiting = states.is_waiting();
                     let id = id.with(input as u64);
                     let at = (inner(rect), bounds);
                     let label = (name, column);
-                    ui.inert_while(is_inert, |ui| {
+                    let mut draw = |ui: &mut Ui<'_>| {
                         let read = (lengths, &mut *states, objects.reborrow());
                         fields::draw(ui, id, shown, label, at, style, read);
+                    };
+                    ui.wait_while(is_waiting, |ui| {
+                        if is_inert {
+                            ui.inert(draw);
+                        } else {
+                            draw(ui);
+                        }
                     });
                 }
                 None => {
@@ -417,9 +424,16 @@ pub(super) fn draw_row(
         Row::Type => {
             if let Some(family) = data_type::family_of(kind) {
                 let at = (inner(line), detail.bounds);
-                let is_inert = detail.is_inert || detail.states.is_waiting();
-                ui.inert_while(is_inert, |ui| {
+                let is_waiting = detail.states.is_waiting();
+                let mut draw = |ui: &mut Ui<'_>| {
                     data_type::draw(ui, id.with(TYPE_ROW), (node, family), at, detail.states);
+                };
+                ui.wait_while(is_waiting, |ui| {
+                    if detail.is_inert {
+                        ui.inert(draw);
+                    } else {
+                        draw(ui);
+                    }
                 });
             }
         }

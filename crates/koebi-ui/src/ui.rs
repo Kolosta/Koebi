@@ -512,6 +512,8 @@ pub struct Ui<'a> {
     pub(crate) panel_span: Option<(f32, f32)>,
     /// Whether what is being drawn takes no press ([`Ui::inert`]).
     pub(crate) inert: bool,
+    /// Whether what is being drawn waits for another action ([`Ui::wait_while`]).
+    pub(crate) waiting: bool,
 }
 
 impl<'a> Ui<'a> {
@@ -588,6 +590,7 @@ impl<'a> Ui<'a> {
             panel_depth: 0,
             panel_span: None,
             inert: false,
+            waiting: false,
         }
     }
 
@@ -727,6 +730,7 @@ impl<'a> Ui<'a> {
         let lifted = layer >= Layer::FLOATING;
         // An open menu or picker takes presses, whatever opened it.
         let inert = lifted && core::mem::take(&mut self.inert);
+        let waiting = lifted && core::mem::take(&mut self.waiting);
         // Nor is it nested in the panel that opened it.
         let panels = lifted.then(|| {
             (
@@ -751,6 +755,7 @@ impl<'a> Ui<'a> {
         self.clip = clip;
         self.layer = previous;
         self.inert |= inert;
+        self.waiting |= waiting;
         result
     }
 
@@ -1001,7 +1006,9 @@ impl<'a> Ui<'a> {
         cursor: Option<CursorShape>,
     ) -> Response {
         // Inert, it takes nothing, unless it holds a press already.
-        if self.inert && self.state.active != Some(id) {
+        if self.is_inert() && self.state.active != Some(id) {
+            // Waiting, it still keeps the pointer from what lies under it.
+            self.block(rect);
             return Response::default();
         }
         self.register(rect, Some(id), None, cursor);

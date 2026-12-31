@@ -449,7 +449,7 @@ impl<'a> Button<'a> {
     }
 
     /// What the button in `rect` does with the pointer events of `response`: nothing when
-    /// disabled (its menu closes); otherwise its action fires per its activation (or repeats),
+    /// disabled or waiting (its menu closes); otherwise its action fires per its activation (or repeats),
     /// and opens or closes its menu, or flips its value. Returns the response with `clicked`
     /// meaning "fired".
     pub(crate) fn react(
@@ -458,7 +458,7 @@ impl<'a> Button<'a> {
         mut response: Response,
         rect: Rect,
     ) -> Response {
-        if !self.enabled {
+        if !self.enabled || ui.is_waiting() {
             if let Some((menu, _)) = self.menu.as_mut() {
                 menu.close();
             }

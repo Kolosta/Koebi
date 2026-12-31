@@ -532,3 +532,21 @@ fn a_paint_feeding_the_object_twice_dropped_under_the_last_row_lands_there() {
     assert_eq!(harness.listed(ids::FILLS, square), [third, fill, top]);
     assert_eq!(harness.paints(square), [top, stroke, top, fill, third]);
 }
+
+#[test]
+fn a_rail_still_chooses_a_row_while_a_gesture_runs() {
+    let (mut harness, square, [fill, _, top]) = painted();
+    let row = harness.row_of(ids::FILLS, fill);
+    let held = harness.hold_elsewhere();
+    let chosen = |harness: &Harness| {
+        (harness.view.rails).chosen(
+            crate::editors::paint::rail::Rail::Fills,
+            harness.session.document(),
+            square,
+        )
+    };
+    assert_eq!(chosen(&harness), Some(top));
+    harness.click_at(row);
+    assert_eq!(chosen(&harness), Some(fill));
+    harness.session.cancel(held);
+}

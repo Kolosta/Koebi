@@ -359,3 +359,14 @@ fn fields_take_no_press_during_another_gesture() {
     harness.type_in(field(0), "50");
     assert_eq!(harness.steps(), steps + 1);
 }
+
+#[test]
+fn panels_fold_during_another_gesture() {
+    let (document, _) = document(0);
+    let mut harness = Harness::new(document);
+    let header = harness.rect_of(ID.with(ids::COMPOSITING)).center();
+    let held = harness.hold_elsewhere();
+    harness.click_at(header);
+    assert!(!harness.view.panels[Panel::Compositing.index()].is_open());
+    assert!(harness.session.cancel(held));
+}

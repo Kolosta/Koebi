@@ -141,7 +141,7 @@ pub(crate) fn show(
         }
     };
     column.show(ui, place, |ui, stack| {
-        ui.inert_while(is_waiting, |ui| content(ui, stack));
+        ui.wait_while(is_waiting, |ui| content(ui, stack));
     });
     view.edits.end_frame(session, owner);
 }
