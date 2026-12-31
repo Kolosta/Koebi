@@ -4,7 +4,7 @@
 use koebi_core::input::{Key, Modifiers, MouseButton};
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::session::{Element, Part, Pivot};
-use koebi_doc::{Mode, NodeId, Selection, Session};
+use koebi_doc::{Mode, NodeId, Selection, Session, transforms};
 use koebi_geom::{Anchor, HandleKind, NurbsKnots, Path, Point, Spline, Subpath, Vector};
 
 use super::{Harness, Offscreen, assert_golden, click_at, drag_to};
@@ -158,8 +158,11 @@ fn assert_close(got: Vector, want: Vector) {
 #[test]
 fn tab_edits_the_selected_paths_and_clicks_pick_their_points_and_handles() {
     let (mut harness, [curve, _, rectangle]) = edited(koebi_core::Vec2::new(800.0, 600.0));
-    // A rectangle alone has no path to edit: Tab leaves Object mode as it is.
-    select(&mut harness, &[rectangle]);
+    // An object with no points to edit: Tab leaves Object mode as it is.
+    let group = (harness.session)
+        .run("Group", |document| ops::group(document, &[rectangle]))
+        .unwrap();
+    select(&mut harness, &[group]);
     tab(&mut harness);
     assert_eq!(harness.session.mode(), Mode::Object);
     select(&mut harness, &[curve, rectangle]);
@@ -199,6 +202,58 @@ fn tab_edits_the_selected_paths_and_clicks_pick_their_points_and_handles() {
     assert_eq!(harness.session.mode(), Mode::Object);
     let labels: Vec<&str> = harness.session.document().undo_labels().collect();
     assert_eq!(labels.iter().filter(|label| **label == "Select").count(), 6);
+}
+
+/// A rectangle and an ellipse enter Edit mode, made paths in the step that enters it (issue
+/// #468).
+#[test]
+fn tab_makes_a_rectangle_and_an_ellipse_paths_and_undo_brings_their_nodes_back() {
+    let (mut harness, [_, _, rectangle]) = edited(koebi_core::Vec2::new(800.0, 600.0));
+    let ellipse = (harness.session)
+        .run("Add ellipse", |document| {
+            let stack = transforms::stack_of(document.graph(), rectangle).expect("a stack");
+            let shape = Shape::Ellipse(Vector::new(30.0, 20.0));
+            let ellipse = ops::add_shape(document, stack, shape)?;
+            ops::set_location(document, ellipse, Vector::new(220.0, 180.0))?;
+            Ok::<_, ops::OpError>(ellipse)
+        })
+        .unwrap();
+    // The rectangle's first corner, and the ellipse's lowest point.
+    let points = [
+        (rectangle, 0, Point::new(80.0, 145.0)),
+        (ellipse, 1, Point::new(220.0, 200.0)),
+    ];
+    for (object, anchor, point) in points {
+        select(&mut harness, &[object]);
+        let before = harness.session.document().graph().clone();
+        let steps = harness.session.document().undo_labels().count();
+        tab(&mut harness);
+        assert_eq!(harness.session.mode(), Mode::Edit);
+        let labels: Vec<&str> = harness.session.document().undo_labels().collect();
+        assert_eq!(labels[steps..], ["Edit Shape"]);
+        click_on(&mut harness, point);
+        assert_eq!(
+            harness.session.selection().elements(),
+            [element(object, anchor, Part::Point)]
+        );
+        // The click, then the step that entered: the node is back, and so is Object mode.
+        for _ in 0..2 {
+            assert!(harness.session.undo().unwrap());
+        }
+        assert_eq!(harness.session.mode(), Mode::Object);
+        assert_eq!(*harness.session.document().graph(), before);
+        harness.frame();
+    }
+    // Both at once are one step; back in Object mode, they are paths and entering converts
+    // nothing more.
+    select(&mut harness, &[rectangle, ellipse]);
+    let steps = harness.session.document().undo_labels().count();
+    for _ in 0..3 {
+        tab(&mut harness);
+    }
+    assert_eq!(harness.session.mode(), Mode::Edit);
+    let labels: Vec<&str> = harness.session.document().undo_labels().collect();
+    assert_eq!(labels[steps..], ["Edit Shape", "Mode", "Mode"]);
 }
 
 #[test]

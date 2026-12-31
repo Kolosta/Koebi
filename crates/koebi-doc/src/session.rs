@@ -24,6 +24,7 @@ use koebi_geom::Point;
 use crate::clipboard::Clipboard;
 use crate::collection::CollectionId;
 use crate::document::Document;
+use crate::eval::Evaluator;
 use crate::graph::{GroupId, NodeId};
 use crate::instanced::StampMode;
 use crate::marks::{MarkObject, MarkPhase, MarkShape, StrokeMark};
@@ -1062,6 +1063,37 @@ impl Session {
         }
         self.document.set_mode(mode);
         Ok(())
+    }
+
+    /// Enters Edit mode over the selected paths. The selected objects that a rectangle, ellipse
+    /// or polygon node makes become paths ([`ops::make_path`]), whose points can be edited: one
+    /// step named `label` holds that and the change of mode, so that undoing it brings the nodes
+    /// back. When every one is a path already, only the mode changes ([`Self::set_mode`]). In
+    /// Edit mode already, nothing does.
+    ///
+    /// # Errors
+    ///
+    /// [`RunError::Busy`] while a gesture is in progress, or what kept a shape from becoming a
+    /// path: nothing changed then.
+    pub fn edit_paths(&mut self, label: &str) -> Result<(), RunError<OpError>> {
+        let shapes: Vec<NodeId> = if self.mode() == Mode::Edit {
+            Vec::new()
+        } else {
+            (self.selection().objects().iter().copied())
+                .filter(|&object| ops::shape_node_of(&self.document, object).is_some())
+                .collect()
+        };
+        if shapes.is_empty() {
+            return self.set_mode(Mode::Edit).map_err(RunError::Busy);
+        }
+        self.run(label, |document| {
+            let mut evaluator = Evaluator::new();
+            for object in shapes {
+                ops::make_path(document, &mut evaluator, object)?;
+            }
+            document.set_mode(Mode::Edit);
+            Ok(())
+        })
     }
 
     /// Undoes the last step. False when there is none.

@@ -242,13 +242,6 @@ pub(crate) fn owner(editor: EditorId) -> Owner {
     Owner((1 << 32) | u64::from(editor.get()))
 }
 
-/// Whether the selection holds a path Edit mode can edit.
-fn has_paths(session: &Session) -> bool {
-    koebi_doc::ops::edited_paths(session.document())
-        .next()
-        .is_some()
-}
-
 /// What the header edits besides the viewport: its editor, the document, the window.
 pub(crate) struct Edited<'a> {
     /// The viewport.
@@ -352,7 +345,7 @@ fn mode_dropdown(
     window: Rect,
 ) -> Rect {
     let mode = session.mode();
-    let paths = has_paths(session);
+    let paths = koebi_doc::ops::can_edit_paths(session.document());
     // The offered modes, in their order, moved to the front.
     let mut offered = MODES;
     let mut count = 0;
@@ -378,8 +371,7 @@ fn mode_dropdown(
     if let Some(choice) = dropdown.show(ui, rect, window)
         && let Some(choice) = offered.get(choice.index())
     {
-        // Refused while a gesture runs: the mode stays.
-        let _ = session.set_mode(choice.value);
+        super::enter_mode(session, choice.value);
     }
     ui.tooltip(id, tr("Mode"), rect);
     rect

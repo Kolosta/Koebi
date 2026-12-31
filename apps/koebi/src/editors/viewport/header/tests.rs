@@ -219,12 +219,17 @@ fn the_mode_dropdown_switches_modes_edit_mode_with_a_path_selected() {
     // Line Mark mode has no chips.
     harness.frame();
     assert_eq!(harness.rects().fill, Rect::ZERO);
-    // A square is no path Edit mode edits; a curve is.
-    let squares = harness.squares;
-    harness.select(&squares[..1]);
+    // A square becomes a path on entering, as with Tab (#468); a curve is one already.
+    let square = harness.squares[0];
+    harness.select(&[square]);
+    assert!(ops::path_of(harness.session().document(), square).is_none());
     harness.click(harness.rects().mode.center());
     harness.choose(1);
-    assert_eq!(harness.session().mode(), Mode::LineMark);
+    assert_eq!(harness.session().mode(), Mode::Edit);
+    assert!(ops::path_of(harness.session().document(), square).is_some());
+    harness.click(harness.rects().mode.center());
+    harness.choose(0);
+    assert_eq!(harness.session().mode(), Mode::Object);
     harness.select(&[harness.curve]);
     harness.click(harness.rects().mode.center());
     harness.choose(1);
