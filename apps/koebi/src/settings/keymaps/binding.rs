@@ -105,7 +105,7 @@ pub(super) struct Editor {
     capture: CaptureState,
     held: CaptureState,
     device: MenuState,
-    input: MenuState,
+    pub(super) input: MenuState,
     event: MenuState,
     direction: MenuState,
     /// Turned off by the editor for a conflict, not by the user: it comes back on once it is
@@ -185,7 +185,7 @@ pub(super) fn header(
     id: WidgetId,
     shown: Shown,
     state: &mut Editor,
-    bounds: Rect,
+    window: Rect,
 ) -> Option<Edit> {
     let row = rect.height();
     let gap = ui.styles().collapsible_panel.header_gap;
@@ -210,7 +210,7 @@ pub(super) fn header(
     );
     if let Some(choice) = Dropdown::new(id.with(2), &mut state.device, &devices)
         .label(device.label())
-        .show(ui, at, bounds)
+        .show(ui, at, window)
         && let Some(&chosen) = Device::ALL.get(choice.index())
     {
         edit = Some(Edit::Device(chosen));
@@ -332,7 +332,7 @@ pub(super) fn draft_details(
     state: &mut Editor,
     choices: &Choices,
     design: &DesignSystem,
-    bounds: Rect,
+    window: Rect,
     edit: &mut Option<Edit>,
 ) -> f32 {
     let mut rows = Rows::new(ui, rect, design);
@@ -352,7 +352,7 @@ pub(super) fn draft_details(
         true,
         state,
         choices,
-        bounds,
+        window,
     ) {
         *edit = Some(Edit::Set(Binding::on(Shortcut::new(trigger))));
     }
@@ -372,7 +372,7 @@ pub(super) fn details(
     state: &mut Editor,
     choices: &Choices,
     design: &DesignSystem,
-    bounds: Rect,
+    window: Rect,
     edit: &mut Option<Edit>,
 ) -> f32 {
     let mut rows = Rows::new(ui, rect, design);
@@ -412,7 +412,7 @@ pub(super) fn details(
         false,
         state,
         choices,
-        bounds,
+        window,
     ) {
         set(Shortcut {
             trigger,
@@ -431,7 +431,7 @@ pub(super) fn details(
         });
         if let Some(choice) = Dropdown::new(id.with(11), &mut state.event, &items[..events.len()])
             .label(current.label())
-            .show(ui, at, bounds)
+            .show(ui, at, window)
             && let Some(event) = events.get(choice.index())
         {
             set(Shortcut {
@@ -471,7 +471,7 @@ pub(super) fn details(
                 .map_or("", |(_, name)| tr(name));
             if let Some(choice) = Dropdown::new(id.with(13), &mut state.direction, &items)
                 .label(current)
-                .show(ui, at, bounds)
+                .show(ui, at, window)
                 && let Some(&(direction, _)) = DIRECTIONS.get(choice.index())
             {
                 set(Shortcut {
@@ -688,7 +688,7 @@ fn input_choice(
     draft: bool,
     state: &mut Editor,
     choices: &Choices,
-    bounds: Rect,
+    window: Rect,
 ) -> Option<Trigger> {
     let menu = &mut state.input;
     match trigger {
@@ -706,7 +706,7 @@ fn input_choice(
                 &KEY_SECTIONS,
                 &choices.keys,
                 current,
-                bounds,
+                window,
             )?;
             Some(Trigger::Key { key, when, repeat })
         }
@@ -726,7 +726,7 @@ fn input_choice(
                 &MOUSE_SECTIONS,
                 &choices.mouse,
                 current,
-                bounds,
+                window,
             )?;
             Some(input.apply(trigger))
         }
@@ -738,7 +738,7 @@ fn input_choice(
                 .map_or("", |(_, name)| tr(name));
             let choice = Dropdown::new(id, menu, &items)
                 .label(current)
-                .show(ui, rect, bounds)?;
+                .show(ui, rect, window)?;
             Some(Trigger::Pinch(PINCHES.get(choice.index())?.0))
         }
         Trigger::PointerMove => {
@@ -761,7 +761,7 @@ fn sectioned<T: Copy>(
     sections: &[Section<T>],
     items: &[Vec<MenuItem<'static>>],
     current: &str,
-    bounds: Rect,
+    window: Rect,
 ) -> Option<T> {
     // A submenu per section, on the stack: there are few.
     let mut top: [MenuItem<'_>; 8] = [MenuItem::Separator; 8];
@@ -771,7 +771,7 @@ fn sectioned<T: Copy>(
     }
     let choice = Dropdown::new(id, menu, &top[..count])
         .label(current)
-        .show(ui, rect, bounds)?;
+        .show(ui, rect, window)?;
     let &[section, index] = choice.path() else {
         return None;
     };

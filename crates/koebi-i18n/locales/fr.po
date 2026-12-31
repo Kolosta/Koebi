@@ -7516,6 +7516,10 @@ msgid "Submenu delay"
 msgstr "Délai des sous-menus"
 
 #: apps/koebi/src/settings/inputs.rs
+msgid "Submenu switch delay"
+msgstr "Délai de changement de sous-menu"
+
+#: apps/koebi/src/settings/inputs.rs
 msgid "Submenu grace"
 msgstr "Tolérance des sous-menus"
 

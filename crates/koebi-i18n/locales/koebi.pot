@@ -7045,6 +7045,10 @@ msgid "Submenu delay"
 msgstr ""
 
 #: apps/koebi/src/settings/inputs.rs
+msgid "Submenu switch delay"
+msgstr ""
+
+#: apps/koebi/src/settings/inputs.rs
 msgid "Submenu grace"
 msgstr ""
 

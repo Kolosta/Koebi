@@ -8,10 +8,11 @@
 //!   [`Placement`](crate::Placement) that
 //!   flips when the window has no room; a menu opening below or above its control is at least
 //!   as wide, and where the two meet, the menu squares its corners ([`layout`]).
-//! - **Submenus** open beside their item when the pointer rests on it
-//!   (`semantic.input.submenu.delay`) or at a click, cascading the way the previous level
-//!   went. While the pointer heads from the item towards the open submenu, the items it crosses
-//!   wait (`semantic.input.submenu.grace`) ([`interact`]).
+//! - **Submenus** open beside their item, a gap away from their menu, at a press or when the
+//!   pointer rests on it (`semantic.input.submenu.delay`; the shorter
+//!   `semantic.input.submenu.switch-delay` once one is open), cascading the way the previous
+//!   level went. While the pointer moves from the item towards the open submenu, the items it
+//!   crosses wait (`semantic.input.submenu.grace` at most) ([`interact`]).
 //! - **Options**: one set or not shows the box of a checkbox ([`MenuItem::checked`]), the
 //!   current one of several the selected colors ([`MenuItem::radio`]). Choosing one, with the
 //!   pointer or the keyboard, reports it and leaves the menu open.
@@ -200,15 +201,16 @@ fn at_point(point: Vec2, size: Vec2, bounds: Rect) -> Rect {
 
 impl Ui<'_> {
     /// Shows the menu of `state` and its open submenus when it is open, above everything,
-    /// kept inside `bounds` (the window, in its logical pixels), and returns the item chosen
+    /// kept inside `window` (the whole window, in its logical pixels), and returns the item chosen
     /// this frame.
     ///
     /// Shown from a zoomable space ([`Ui::space`]), the menu opens at the window's scale
     /// beside its anchor mapped to the window: it stays readable at any zoom.
     ///
     /// Submenus open beside their item when the pointer rests on it
-    /// (`semantic.input.submenu.delay`) or at a press; while the pointer heads towards an open
-    /// submenu, the items it crosses wait (`semantic.input.submenu.grace`). A press on an
+    /// (`semantic.input.submenu.delay`, or the shorter `semantic.input.submenu.switch-delay` once
+    /// one is open) or at a press; while the pointer moves towards an open submenu, the items it
+    /// crosses wait (`semantic.input.submenu.grace` at most). A press on an
     /// item chooses it, and so does the release over it of the press that opened the menu, held
     /// down that far. Choosing closes every menu, unless the item is an option
     /// ([`MenuItem::checked`], [`MenuItem::radio`]): change it, the menu shows it changed and
@@ -223,9 +225,9 @@ impl Ui<'_> {
         id: WidgetId,
         state: &mut MenuState,
         items: &[MenuItem<'_>],
-        bounds: Rect,
+        window: Rect,
     ) -> Option<MenuChoice> {
-        self.menu_shown(id, state, items, bounds, None)
+        self.menu_shown(id, state, items, window, None)
     }
 
     /// Shows the menu of `state` as [`Ui::menu`] does, a search field showing `placeholder`
@@ -240,15 +242,15 @@ impl Ui<'_> {
         id: WidgetId,
         state: &mut MenuState,
         items: &[MenuItem<'_>],
-        bounds: Rect,
+        window: Rect,
         placeholder: &str,
     ) -> Option<MenuChoice> {
         if items.is_empty() && state.is_open() {
             // Nothing found: a dimmed row says so.
             let nothing = [MenuItem::action(tr("Nothing found")).enabled(false)];
-            return self.menu_shown(id, state, &nothing, bounds, Some(placeholder));
+            return self.menu_shown(id, state, &nothing, window, Some(placeholder));
         }
-        self.menu_shown(id, state, items, bounds, Some(placeholder))
+        self.menu_shown(id, state, items, window, Some(placeholder))
     }
 
     /// The menu of `state`, headed by a search field showing `search` when it searches.
@@ -257,7 +259,7 @@ impl Ui<'_> {
         id: WidgetId,
         state: &mut MenuState,
         items: &[MenuItem<'_>],
-        bounds: Rect,
+        window: Rect,
         search: Option<&str>,
     ) -> Option<MenuChoice> {
         if !state.is_open() {
@@ -297,7 +299,7 @@ impl Ui<'_> {
         self.menu_pointer(state, items, hovered);
         let released = self.menu_released(state, hovered);
         let head = search.map(|_| self.search_head(id));
-        let frames = self.menu_layout(state, items, bounds, (keys.moved, head));
+        let frames = self.menu_layout(state, items, window, (keys.moved, head));
         let depth = state.depth;
         let mut panels = [Rect::ZERO; MAX_DEPTH];
         for (panel, frame) in panels.iter_mut().zip(&frames).take(depth) {
@@ -315,7 +317,7 @@ impl Ui<'_> {
         let (mut chosen, mut opened, mut typed) = (None, None, search::Typed::default());
         self.on_layer(Layer::FLOATING, |ui| {
             // Presses outside the menus close them, and reach nothing else.
-            let outside = ui.interact(id.with(OUTSIDE), bounds);
+            let outside = ui.interact(id.with(OUTSIDE), window);
             if outside.pressed || outside.secondary_pressed {
                 state.close();
                 return;
@@ -465,6 +467,7 @@ impl Ui<'_> {
         if let Some((level, item)) = opened {
             // A press is an event: the frame after it, asked for, shows the submenu.
             state.open_submenu(level, item);
+            state.aim_from(self.window_pointer());
             state.held = (self.input().is_down())
                 .then(|| self.state.held_press())
                 .flatten();

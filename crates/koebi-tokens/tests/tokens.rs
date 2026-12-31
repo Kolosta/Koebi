@@ -22,7 +22,7 @@ fn hex(rgb: u32) -> Color {
 #[test]
 fn schema_passes_the_run_time_validation() {
     assert_eq!(KOEBI.validate(), Ok(()));
-    assert_eq!(KOEBI.len(), 2197);
+    assert_eq!(KOEBI.len(), 2200);
     assert_eq!(KOEBI.composites().count(), 21);
     let keys: Vec<_> = design().themes().map(|(_, t)| t.key().to_owned()).collect();
     assert_eq!(
@@ -56,6 +56,7 @@ fn sizes_that_vanish_at_zero_refuse_it() {
         component::TEXT_FIELD_CARET_WIDTH.id(),
         component::SCROLLBAR_OVERLAY_WIDTH_HOVER.id(),
         component::PANEL_CHEVRON_SIZE.id(),
+        component::MENU_CHEVRON_SIZE.id(),
         component::NODE_PORT_SIZE_DEFAULT.id(),
         component::NODE_CABLE_WIDTH_DEFAULT.id(),
         component::CURVE_EDITOR_GRAPH_HEIGHT_DEFAULT.id(),

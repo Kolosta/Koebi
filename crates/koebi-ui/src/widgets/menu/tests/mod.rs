@@ -13,6 +13,7 @@ use crate::{Input, PointerButton, ScrollAxes, ScrollState, Styles, UiState};
 mod items;
 mod opening;
 mod search;
+mod submenus;
 
 const MENU_ID: WidgetId = WidgetId::new("menu");
 
@@ -238,86 +239,6 @@ fn the_keyboard_opens_submenus_chooses_and_closes_one_menu_at_a_time() {
     harness.input.trigger(&MENU_CLOSE);
     let (chosen, scene) = harness.frame_with(&items());
     assert!(chosen.is_none() && !harness.menu.is_open() && scene.is_empty());
-}
-
-#[test]
-fn submenus_open_when_the_pointer_rests_on_their_item() {
-    let mut harness = Harness::new();
-    let delay = harness.styles.input.submenu_delay;
-    harness.menu.open_at(Vec2::new(10.0, 10.0));
-    harness.frame();
-    let add = harness.row(0, 5, &items());
-    harness.input.pointer_moved(add);
-    harness.frame();
-    assert_eq!(harness.menu.depth(), 1);
-    // The frame of the end of the rest is asked for.
-    assert_eq!(harness.state.redraw_at(), Some(delay));
-    harness.at(delay / 2);
-    harness.frame();
-    assert_eq!(harness.menu.depth(), 1);
-    harness.at(delay);
-    harness.frame();
-    assert_eq!(harness.menu.depth(), 2);
-    // The submenu opened beside its item, its first row level with it.
-    harness.frame();
-    let cube = harness.row(1, 0, &ADD);
-    assert!((cube.y - add.y).abs() < 1.0, "{cube:?} {add:?}");
-    assert!(harness.menu.levels[1].rect.min.x >= harness.menu.levels[0].rect.max.x - 1.0);
-    harness.click(cube);
-    assert_eq!(
-        harness.frame().map(|choice| choice.path()[..].to_vec()),
-        Some(vec![5, 0])
-    );
-}
-
-#[test]
-fn a_click_opens_a_submenu_at_once() {
-    let mut harness = Harness::new();
-    harness.menu.open_at(Vec2::new(10.0, 10.0));
-    harness.frame();
-    let add = harness.row(0, 5, &items());
-    harness.click(add);
-    assert_eq!(harness.frame(), None);
-    assert_eq!(harness.menu.depth(), 2);
-}
-
-#[test]
-fn the_pointer_heading_for_a_submenu_does_not_close_it() {
-    let mut harness = Harness::new();
-    let input = harness.styles.input;
-    harness.menu.open_at(Vec2::new(10.0, 10.0));
-    harness.frame();
-    let add = harness.row(0, 5, &items());
-    harness.click(add);
-    harness.frame();
-    harness.frame();
-    assert_eq!(harness.menu.depth(), 2);
-    // Over the submenu's item, near its left end: the aim starts there.
-    let panel = harness.menu.levels[0].rect;
-    let start = Vec2::new(panel.min.x + 40.0, add.y);
-    harness.input.pointer_moved(start);
-    harness.frame();
-    // Up and right, into the item above but towards the submenu: it stays open.
-    let crossing = Vec2::new(
-        panel.max.x - 10.0,
-        add.y - harness.styles.menu.item_height * 0.5 - 2.0,
-    );
-    harness.at(Duration::from_millis(10));
-    harness.input.pointer_moved(crossing);
-    harness.frame();
-    assert_eq!(
-        (harness.menu.depth(), harness.menu.levels[0].highlighted),
-        (2, Some(5))
-    );
-    // Resting there past the grace: the item above takes over, and after the delay the
-    // submenu closes.
-    let after = Duration::from_millis(10) + input.submenu_grace;
-    harness.at(after);
-    harness.frame();
-    assert_eq!(harness.menu.levels[0].highlighted, Some(4));
-    harness.at(after + input.submenu_delay);
-    harness.frame();
-    assert_eq!(harness.menu.depth(), 1);
 }
 
 #[test]

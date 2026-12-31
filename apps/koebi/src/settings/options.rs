@@ -175,18 +175,18 @@ impl OptionGroup {
             tokens,
             menu,
         } = self;
-        let bounds = stack.bounds;
+        let window = stack.window;
         let group = CollapsiblePanel::new(id, panel, title).trailing(reset_slot(design));
         let shown = stack.panel(ui, group, |ui, rect| {
             let mut y = rect.min.y;
             for (index, row) in rows.iter_mut().enumerate() {
                 let at = Rect::from_min_max(Vec2::new(rect.min.x, y), rect.max);
-                y += show_option(ui, at, id.with(index as u64 + 1), design, row, bounds);
+                y += show_option(ui, at, id.with(index as u64 + 1), design, row, window);
             }
             y - rect.min.y
         });
         if let Some(trailing) = shown.trailing {
-            header_dot(ui, trailing, id.with(0), design, tokens, menu, bounds);
+            header_dot(ui, trailing, id.with(0), design, tokens, menu, window);
         }
     }
 }
@@ -262,7 +262,7 @@ fn reset_tokens(design: &mut DesignSystem, tokens: &[TokenId], reset: Reset) {
 
 /// The dot at the end of a header whose options edit `tokens`, shown in `area` while any of
 /// them holds a change: a click brings back every change, the secondary button opens `menu`,
-/// which brings back those of one scope or of both. Menus lie within `bounds`.
+/// which brings back those of one scope or of both. Menus lie within `window`.
 pub(super) fn header_dot(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -270,7 +270,7 @@ pub(super) fn header_dot(
     design: &mut DesignSystem,
     tokens: &[TokenId],
     menu: &mut MenuState,
-    bounds: Rect,
+    window: Rect,
 ) {
     let (application, theme) = changes(design, tokens);
     let mut chosen = None;
@@ -287,7 +287,7 @@ pub(super) fn header_dot(
         }
     }
     let items = reset_items(application, theme);
-    if let Some(choice) = ui.menu(id.with(1), menu, &items, bounds) {
+    if let Some(choice) = ui.menu(id.with(1), menu, &items, window) {
         chosen = Some(Reset::of_item(choice.index()));
     }
     if let Some(reset) = chosen {
@@ -295,14 +295,14 @@ pub(super) fn header_dot(
     }
 }
 
-/// Shows an option at the top of `area`, its menus within `bounds`. Returns the height it took.
+/// Shows an option at the top of `area`, its menus within `window`. Returns the height it took.
 pub(super) fn show_option(
     ui: &mut Ui<'_>,
     area: Rect,
     id: WidgetId,
     design: &mut DesignSystem,
     row: &mut OptionRow,
-    bounds: Rect,
+    window: Rect,
 ) -> f32 {
     let desc = row.desc;
     let slot = reset_slot(design);
@@ -326,7 +326,7 @@ pub(super) fn show_option(
                 text,
                 editors,
             };
-            option_body(ui, rect, id, design, desc, &mut parts, bounds)
+            option_body(ui, rect, id, design, desc, &mut parts, window)
         });
     // Over the header, which would take the press otherwise: the application's value, then
     // the dot bringing back the option's changes.
@@ -342,9 +342,9 @@ pub(super) fn show_option(
             Slot::Header,
             editors,
             text,
-            bounds,
+            window,
         );
-        header_dot(ui, dot, id.with(11), design, &[desc.token], menu, bounds);
+        header_dot(ui, dot, id.with(11), design, &[desc.token], menu, window);
     }
     shown.height
 }
@@ -380,7 +380,7 @@ fn option_body(
     design: &mut DesignSystem,
     desc: OptionDesc,
     parts: &mut Parts<'_>,
-    bounds: Rect,
+    window: Rect,
 ) -> f32 {
     let Parts {
         chain,
@@ -430,7 +430,7 @@ fn option_body(
             slot,
             editors,
             text,
-            bounds,
+            window,
         );
         scope_dot(ui, dot, key.with(DOT), design, desc, scope);
     }

@@ -84,6 +84,11 @@ koebi_design::tokens! {
     /// Menu: space between an item's mark, icon, label and submenu arrow.
     MENU_ITEM_ICON_GAP_DEFAULT = "menu.item.icon-gap.default": Dimension =
         px(6.0), range(0.0, 24.0);
+    /// Menu: size of the arrow of a submenu's item.
+    MENU_CHEVRON_SIZE = "menu.chevron.size": Dimension ->
+        crate::component::DROPDOWN_CHEVRON_SIZE;
+    /// Menu: space between a menu and the submenu open beside it.
+    MENU_SUBMENU_GAP = "menu.submenu.gap": Dimension = px(3.0), range(0.0, 16.0);
     /// Menu: how far a notch of the wheel scrolls a menu taller than the window.
     MENU_WHEEL_STEP_DEFAULT = "menu.wheel-step.default": Dimension =
         px(48.0), range(1.0, 400.0);

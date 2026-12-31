@@ -169,7 +169,7 @@ pub(super) fn column_height(ui: &Ui<'_>, design: &DesignSystem, shape: Shape) ->
     }
 }
 
-/// Shows the editor of `desc`'s value for `slot` in `rect`, its menus within `bounds`, and
+/// Shows the editor of `desc`'s value for `slot` in `rect`, its menus within `window`, and
 /// applies what it changes. `text` is reused for what shows as text.
 #[allow(clippy::too_many_arguments, reason = "the parts of one editor")]
 pub(super) fn editor(
@@ -181,7 +181,7 @@ pub(super) fn editor(
     slot: Slot,
     editors: &mut Editors,
     text: &mut String,
-    bounds: Rect,
+    window: Rect,
 ) {
     let scope = slot.scope();
     let Some(value) = value_in(design, desc.token, scope) else {
@@ -201,7 +201,7 @@ pub(super) fn editor(
                 .dropdown(true)
                 .original(base)
                 .title(desc.label)
-                .show(ui, rect, bounds)
+                .show(ui, rect, window)
                 .changed;
             if changed {
                 // The token's range bounds the opacity (opaque tokens refuse any other).

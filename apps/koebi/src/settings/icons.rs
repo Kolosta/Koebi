@@ -220,7 +220,7 @@ impl IconsPage {
                     Vec2::new(stack.right - preview_width, top),
                     Vec2::new(stack.right, top),
                 );
-                self.preview(ui, area, icon, design, stack.bounds)
+                self.preview(ui, area, icon, design, stack.window)
             }
             _ => top,
         };
@@ -293,7 +293,7 @@ impl IconsPage {
         area: Rect,
         icon: IconId,
         design: &DesignSystem,
-        bounds: Rect,
+        window: Rect,
     ) -> f32 {
         let row = ui.styles().button.height;
         let gap = ui.styles().property_group.row_gap;
@@ -407,7 +407,7 @@ impl IconsPage {
                 &mut self.fields[zone],
             )
             .original(self.original[zone])
-            .show(ui, field, bounds)
+            .show(ui, field, window)
             .changed
             {
                 self.zones[zone] = Some(color);
@@ -452,7 +452,7 @@ impl IconsPage {
                 Vec2::new(stack.right, stack.y + 1.0e6),
             );
             let key = ID.with(2000 + index as u64);
-            stack.y += options::show_option(ui, at, key, design, option, stack.bounds) + stack.gap;
+            stack.y += options::show_option(ui, at, key, design, option, stack.window) + stack.gap;
         }
     }
 }

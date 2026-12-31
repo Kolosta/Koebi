@@ -56,7 +56,7 @@ const MENU_KEY: u64 = u64::MAX;
 
 impl Ui<'_> {
     /// Shows the titles of `entries` from the start of `layout`, and the menu open, kept inside
-    /// `bounds` (the window, in its logical pixels). Returns the menu and the item chosen this
+    /// `window` (the whole window, in its logical pixels). Returns the menu and the item chosen this
     /// frame.
     pub fn menu_bar(
         &mut self,
@@ -64,7 +64,7 @@ impl Ui<'_> {
         state: &mut MenuBarState,
         entries: &[MenuBarEntry<'_>],
         layout: &mut BarLayout,
-        bounds: Rect,
+        window: Rect,
     ) -> Option<(usize, MenuChoice)> {
         let style = self.styles().app_bar;
         let font = self.styles().text.label.clone();
@@ -133,15 +133,15 @@ impl Ui<'_> {
                 Vec2::new(rect.max.x - style.menu_padding, rect.max.y),
             );
             if let Some(logo) = entry.icon {
-                let bounds = icon_bounds(inner, icon);
-                paint_icon(self.scene(), bounds, logo, IconPaint::Original, 0.0);
+                let at = icon_bounds(inner, icon);
+                paint_icon(self.scene(), at, logo, IconPaint::Original, 0.0);
             } else {
                 self.label(entry.title, inner, &font, style.menu_title, Align::Start);
             }
         }
         let open = state.open.filter(|open| *open < count)?;
         let items = entries[open].items;
-        let chosen = self.menu(id.with(MENU_KEY), &mut state.menu, items, bounds);
+        let chosen = self.menu(id.with(MENU_KEY), &mut state.menu, items, window);
         if !state.menu.is_open() {
             state.open = None;
         }

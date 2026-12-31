@@ -130,8 +130,8 @@ pub(crate) struct Stack {
     pub(crate) right: f32,
     pub(crate) y: f32,
     pub(crate) gap: f32,
-    /// Where menus opened from the page may lie: the room the page shows in.
-    pub(crate) bounds: Rect,
+    /// The window: menus opened from the page lie over all of it.
+    pub(crate) window: Rect,
 }
 
 impl Stack {
@@ -228,12 +228,13 @@ impl SettingsView {
         self.page
     }
 
-    /// Draws the settings in `rect`, applying the changes to `design` and to what `shared`
+    /// Draws the settings in `rect`, their menus over all of `window`, applying the changes to `design` and to what `shared`
     /// holds.
     pub(crate) fn show(
         &mut self,
         ui: &mut Ui<'_>,
         rect: Rect,
+        window: Rect,
         design: &mut DesignSystem,
         shared: &mut Shared<'_>,
     ) {
@@ -268,7 +269,7 @@ impl SettingsView {
         self.column(ui, column, design, margin);
         let content = Rect::from_min_max(Vec2::new(column.max.x, rect.min.y), rect.max);
         if !content.is_empty() {
-            self.content(ui, content, design, shared, margin);
+            self.content(ui, content, window, design, shared, margin);
         }
     }
 
@@ -314,6 +315,7 @@ impl SettingsView {
         &mut self,
         ui: &mut Ui<'_>,
         rect: Rect,
+        window: Rect,
         design: &mut DesignSystem,
         shared: &mut Shared<'_>,
         margin: f32,
@@ -334,7 +336,7 @@ impl SettingsView {
                     right: area.viewport.max.x - margin,
                     y: top + margin,
                     gap: ui.styles().collapsible_panel.gap,
-                    bounds: area.viewport,
+                    window,
                 };
                 match self.page {
                     Page::Theme => self.theme.show(ui, &mut stack, design),
@@ -447,8 +449,13 @@ pub(crate) mod tests {
                     language: &mut self.language,
                     files: &mut self.files,
                 };
-                self.settings
-                    .show(&mut ui, Self::window(), &mut self.design, &mut shared);
+                self.settings.show(
+                    &mut ui,
+                    Self::window(),
+                    Self::window(),
+                    &mut self.design,
+                    &mut shared,
+                );
             }
             self.input.end_frame();
         }

@@ -151,7 +151,7 @@ impl KeymapsPage {
         self.analysis.refresh(keymap, &ZONES);
         self.search_row(ui, stack, design);
         self.refresh_search(keymap);
-        let bounds = stack.bounds;
+        let window = stack.window;
         let roots = CONTEXTS
             .iter()
             .filter(|info| matches!(info.within, Within::Root | Within::AnyZone));
@@ -174,7 +174,7 @@ impl KeymapsPage {
                 );
             }
             stack.panel(ui, panel, |ui, rect| {
-                self.zone_content(ui, rect, context, design, keymap, bounds)
+                self.zone_content(ui, rect, context, design, keymap, window)
             });
             self.zones.insert(context, state);
         }
@@ -354,7 +354,7 @@ impl KeymapsPage {
         context: Context,
         design: &mut DesignSystem,
         keymap: &mut Keymap,
-        bounds: Rect,
+        window: Rect,
     ) -> f32 {
         let mut y = rect.min.y;
         let gap = ui.styles().collapsible_panel.gap;
@@ -390,12 +390,12 @@ impl KeymapsPage {
                 let shown = CollapsiblePanel::new(id, &mut state, tr(group.name)).show(
                     ui,
                     at,
-                    |ui, rect| self.actions_in(ui, rect, &actions, design, keymap, bounds),
+                    |ui, rect| self.actions_in(ui, rect, &actions, design, keymap, window),
                 );
                 self.features.insert(key, state);
                 y += shown.height + gap;
             } else {
-                y += self.actions_in(ui, at, &actions, design, keymap, bounds);
+                y += self.actions_in(ui, at, &actions, design, keymap, window);
             }
             self.zone_actions = actions;
         }
@@ -425,7 +425,7 @@ impl KeymapsPage {
             }
             let inner = info.context;
             let shown = panel.show(ui, at, |ui, rect| {
-                self.zone_content(ui, rect, inner, design, keymap, bounds)
+                self.zone_content(ui, rect, inner, design, keymap, window)
             });
             self.zones.insert(info.context, state);
             y += shown.height + gap;
@@ -441,12 +441,12 @@ impl KeymapsPage {
         actions: &[&'static ActionDef],
         design: &mut DesignSystem,
         keymap: &mut Keymap,
-        bounds: Rect,
+        window: Rect,
     ) -> f32 {
         let mut y = rect.min.y;
         for action in actions {
             let at = Rect::from_min_max(Vec2::new(rect.min.x, y), rect.max);
-            y += self.action(ui, at, action, design, keymap, bounds);
+            y += self.action(ui, at, action, design, keymap, window);
         }
         y - rect.min.y
     }
@@ -459,7 +459,7 @@ impl KeymapsPage {
         action: &'static ActionDef,
         design: &mut DesignSystem,
         keymap: &mut Keymap,
-        bounds: Rect,
+        window: Rect,
     ) -> f32 {
         let id = ID.with(name_key(action.id));
         let mut state = self.actions.remove(action.id).unwrap_or_else(ActionUi::new);
@@ -485,7 +485,7 @@ impl KeymapsPage {
         let mut edits: Vec<(Target, Edit)> = Vec::new();
         let shown = panel.show(ui, rect, |ui, inner| {
             self.action_body(
-                ui, inner, action, bindings, drafts, design, keymap, bounds, &mut edits,
+                ui, inner, action, bindings, drafts, design, keymap, window, &mut edits,
             )
         });
         // At the end of the header: its first shortcut on, and what brings the defaults back.
@@ -533,7 +533,7 @@ impl KeymapsPage {
         drafts: &mut Vec<Draft>,
         design: &mut DesignSystem,
         keymap: &Keymap,
-        bounds: Rect,
+        window: Rect,
         edits: &mut Vec<(Target, Edit)>,
     ) -> f32 {
         let padding = ui.styles().panel.padding;
@@ -578,7 +578,7 @@ impl KeymapsPage {
                     &mut state.editor,
                     &self.choices,
                     design,
-                    bounds,
+                    window,
                     &mut edit,
                 )
             });
@@ -590,7 +590,7 @@ impl KeymapsPage {
                     id,
                     Shown::Binding(*binding),
                     &mut state.editor,
-                    bounds,
+                    window,
                 )
             {
                 edit = Some(header);
@@ -618,13 +618,13 @@ impl KeymapsPage {
                     editor,
                     &self.choices,
                     design,
-                    bounds,
+                    window,
                     &mut edit,
                 )
             });
             if let Some(trailing) = shown.trailing
                 && let Some(header) =
-                    binding::header(ui, trailing, id, Shown::Draft(device), editor, bounds)
+                    binding::header(ui, trailing, id, Shown::Draft(device), editor, window)
             {
                 edit = Some(header);
             }

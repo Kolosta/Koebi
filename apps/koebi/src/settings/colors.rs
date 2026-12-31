@@ -335,7 +335,7 @@ impl ColorsSection {
         self.refresh_labels(design);
         let row = ui.styles().button.height;
         let gap = ui.styles().property_group.row_gap;
-        let bounds = stack.bounds;
+        let window = stack.window;
         // Every row measured first, for the section's width.
         let width = stack.content(ui).width();
         let layout = self.layout(ui, width);
@@ -373,7 +373,7 @@ impl ColorsSection {
                     Vec2::new(content.min.x, y),
                     Vec2::new(content.max.x, y + line),
                 );
-                self.palette_row(ui, at, index, design, bounds, layout);
+                self.palette_row(ui, at, index, design, window, layout);
                 y += line;
             }
         });
@@ -390,7 +390,7 @@ impl ColorsSection {
                         Vec2::new(rect.min.x, y),
                         Vec2::new(rect.max.x, y + line),
                     );
-                    self.palette_row(ui, at, index, design, bounds, layout);
+                    self.palette_row(ui, at, index, design, window, layout);
                     y += line;
                 }
                 y - rect.min.y
@@ -444,7 +444,7 @@ impl ColorsSection {
         rect: Rect,
         index: usize,
         design: &mut DesignSystem,
-        bounds: Rect,
+        window: Rect,
         layout: RowLayout,
     ) {
         let palette = self.palettes[index];
@@ -511,7 +511,7 @@ impl ColorsSection {
                 field,
                 index,
                 design,
-                bounds,
+                window,
                 &palette,
                 &tokens,
             );
@@ -608,7 +608,7 @@ impl ColorsSection {
         field: Rect,
         index: usize,
         design: &mut DesignSystem,
-        bounds: Rect,
+        window: Rect,
         palette: &Editable,
         tokens: &PaletteTokens,
     ) {
@@ -621,7 +621,7 @@ impl ColorsSection {
             .opacity(false)
             .original(own)
             .title(tr(palette.name))
-            .show(ui, field, bounds)
+            .show(ui, field, window)
             .changed
         {
             let themes: Vec<ThemeId> = self.themes(design).collect();

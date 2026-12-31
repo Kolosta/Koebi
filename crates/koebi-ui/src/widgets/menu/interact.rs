@@ -5,11 +5,9 @@
 //! and drawn, so that a frame shows what it decided: the highlight of the item the pointer
 //! entered, the submenu its rest opened.
 
-use core::time::Duration;
-
 use koebi_core::{Rect, Vec2};
 
-use super::state::{Aim, Rest};
+use super::state::Rest;
 use super::{
     MENU_CHOOSE, MENU_CLOSE, MENU_CLOSE_SUBMENU, MENU_NEXT, MENU_OPEN_SUBMENU, MENU_PREVIOUS,
     MenuChoice, MenuItem, MenuState, item_key,
@@ -42,30 +40,18 @@ fn in_triangle(point: Vec2, a: Vec2, b: Vec2, c: Vec2) -> bool {
     !(negative && positive)
 }
 
-/// `true` while the pointer, from where `aim` last saw it over a submenu's item, heads towards
-/// the submenu at `target` within the grace time.
-fn heading(
-    aim: Option<Aim>,
-    pointer: Option<Vec2>,
-    target: Rect,
-    now: Duration,
-    grace: Duration,
-) -> bool {
-    let (Some(aim), Some(pointer)) = (aim, pointer) else {
-        return false;
-    };
-    if now >= aim.since.saturating_add(grace) {
-        return false;
-    }
+/// `true` when `pointer` lies in the safe triangle: between `origin`, where it was last seen
+/// over a submenu's item, and the near corners of the submenu at `target`.
+fn in_safe_triangle(origin: Vec2, pointer: Vec2, target: Rect) -> bool {
     // The submenu's edge facing the pointer: the near side of the triangle.
-    let x = if target.min.x >= aim.origin.x {
+    let x = if target.min.x >= origin.x {
         target.min.x
     } else {
         target.max.x
     };
     in_triangle(
         pointer,
-        aim.origin,
+        origin,
         Vec2::new(x, target.min.y),
         Vec2::new(x, target.max.y),
     )
@@ -181,20 +167,27 @@ impl Ui<'_> {
         let input = self.styles().input;
         let now = self.input().time();
         let pointer = self.window_pointer();
-        let moved = pointer != state.pointer || self.input().wheel() != Vec2::ZERO;
+        let travelled = pointer != state.pointer;
+        let moved = travelled || self.input().wheel() != Vec2::ZERO;
         state.pointer = pointer;
         if moved || state.waiting {
             if let Some((level, item)) = hovered {
-                self.menu_hover(state, items, level, item);
+                self.menu_hover(state, items, (level, item), travelled);
             } else {
                 state.rest = None;
                 state.pointed = None;
                 state.waiting = false;
             }
         }
-        // Resting long enough on an item closes the deeper submenus, and opens its own.
+        // Resting long enough on an item closes the deeper submenus, and opens its own: sooner
+        // when it takes over from an open one.
         if let Some(rest) = state.rest {
-            let due = rest.since.saturating_add(input.submenu_delay);
+            let delay = if rest.level + 1 < state.depth {
+                input.submenu_switch_delay
+            } else {
+                input.submenu_delay
+            };
+            let due = rest.since.saturating_add(delay);
             if now >= due {
                 state.rest = None;
                 state.close_below(rest.level);
@@ -204,6 +197,7 @@ impl Ui<'_> {
                     .is_some_and(|item| item.opens(rest.level).is_some());
                 if opens {
                     state.open_submenu(rest.level, rest.item);
+                    state.aim_from(pointer);
                 }
             } else {
                 self.request_redraw_at(due);
@@ -211,44 +205,32 @@ impl Ui<'_> {
         }
     }
 
-    /// The pointer moved over `item` of `level`: it highlights the item and starts a rest on
-    /// it, unless it heads for the open submenu of another item of the level.
+    /// The pointer lies over `item` of `level`, moved there or not (`travelled`): it highlights
+    /// the item and starts a rest on it, unless it heads for the open submenu of another item
+    /// of the level.
     fn menu_hover(
         &mut self,
         state: &mut MenuState,
         items: &[MenuItem<'_>],
-        level: usize,
-        item: usize,
+        (level, item): (usize, usize),
+        travelled: bool,
     ) {
-        let input = self.styles().input;
         let now = self.input().time();
-        let pointer = self.window_pointer();
         let hovered = Some((level, item));
         let child = (level + 1 < state.depth).then(|| state.levels[level + 1].parent);
-        let target = state.levels.get(level + 1).map(|next| next.rect);
         if child == Some(item) {
             // Over the item of the open submenu: the aim starts from here.
-            if let Some(pointer) = pointer {
-                state.aim = Some(Aim {
-                    origin: pointer,
-                    since: now,
-                });
-            }
+            state.aim_from(self.window_pointer());
             state.levels[level].highlighted = Some(item);
             state.rest = None;
             state.pointed = hovered;
             state.waiting = false;
-        } else if child.is_some()
-            && let Some(target) = target
-            && heading(state.aim, pointer, target, now, input.submenu_grace)
-        {
-            // Heading for the open submenu: the items crossed wait for the end of the grace.
+        } else if child.is_some() && self.menu_heads_for_submenu(state, level, travelled) {
+            // The items crossed wait until it arrives, turns away or stays still.
             state.waiting = true;
-            if let Some(aim) = state.aim {
-                self.request_redraw_at(aim.since.saturating_add(input.submenu_grace));
-            }
         } else if state.pointed != hovered || state.waiting {
             state.waiting = false;
+            state.aim = None;
             state.levels[level].highlighted = Some(item);
             state.pointed = hovered;
             // A rest matters only when it opens a submenu or closes a deeper one.
@@ -262,6 +244,36 @@ impl Ui<'_> {
                 since: now,
             });
         }
+    }
+
+    /// `true` while the pointer, gone from the item of the submenu open beside `level`, heads
+    /// for that submenu: inside the safe triangle, without staying still
+    /// (`semantic.input.submenu.switch-delay`), for `semantic.input.submenu.grace` at most.
+    /// Asks for the frame where the wait ends under a still pointer.
+    fn menu_heads_for_submenu(
+        &mut self,
+        state: &mut MenuState,
+        level: usize,
+        travelled: bool,
+    ) -> bool {
+        let (Some(pointer), Some(aim)) = (self.window_pointer(), &mut state.aim) else {
+            return false;
+        };
+        let input = self.styles().input;
+        let now = self.input().time();
+        let (left, moved) = aim.left.get_or_insert((now, now));
+        if travelled {
+            *moved = now;
+        }
+        let end = left
+            .saturating_add(input.submenu_grace)
+            .min(moved.saturating_add(input.submenu_switch_delay));
+        let target = state.levels[level + 1].rect;
+        if now >= end || !in_safe_triangle(aim.origin, pointer, target) {
+            return false;
+        }
+        self.request_redraw_at(end);
+        true
     }
 
     /// `true` when the pointer went farther than the close distance from every open panel
