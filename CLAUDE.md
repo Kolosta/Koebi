@@ -111,7 +111,7 @@ each `profile_scope!`, logged at exit).
 - **Worktrees**: the main checkout stays on `develop`, for the maintainer to build and run at any
   time. Never edit, switch or build there: work in a sibling worktree with its own `target/`, and
   enter it with `EnterWorktree`, or the rules of `.claude/rules/` do not load (`/feature`).
-- Skills: `/implement` (an issue, start to pull request), `/feature`, `/pr`, `/release`, `/hotfix`.
+- Skills: `/implement` (an issue, several, or `next`), `/feature`, `/pr`, `/release`, `/hotfix`.
 
 ## Testing (docs/development/testing.md)
 
@@ -135,8 +135,8 @@ after an intended change, every PNG looked at) > **end-to-end** (`apps/koebi/tes
 
 ## Working efficiently (tokens and context)
 
-- **One issue per session.** Every request reads the whole context again: a long session is the
-  main cost. When an issue is merged, say that the next one deserves a new session.
+- **One subject per session**: an issue, or a few that change the same code. Every request reads
+  the whole context again: a long session is the main cost. Then name what a new one should do.
 - Effort in proportion to risk (scale in `/implement`); no check repeated when nothing changed.
 - Work directly by default. Delegate a search over many files to `Explore`, a finished change of
   medium or high risk to `rust-reviewer`, GPU lifetimes and synchronization to `vulkan-auditor`.

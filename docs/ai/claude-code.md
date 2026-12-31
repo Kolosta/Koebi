@@ -24,6 +24,8 @@ the repository.
 | Skill | Invoked by | Does |
 |---|---|---|
 | `/implement <issue or text>` | you or Claude | the whole path of a change: issue, risk, plan, code, checks, review, pull request |
+| `/implement <issue> <issue>...` | you or Claude | the same for a few related issues, in one session |
+| `/implement next` | you or Claude | chooses the next issues of the roadmap and chains the related ones until a new session is worth more |
 | `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop, in a worktree |
 | `/pr` | you or Claude | runs the checks, pushes, opens a pull request with the template |
 | `/release <X.Y.Z>` | you | release branch, version bump, changelog, pull request into main |
@@ -180,8 +182,9 @@ Measured from October to December 2026: one session was kept for two months, and
 cost was reading its own context again, 268,000 tokens at the median for each request. Subagents
 were an eighth of it, and `CLAUDE.md` a hundredth. So, in order of effect:
 
-1. **One issue per session.** Start the next one with `/clear` or a new session. What must survive
-   is in the issue, the pull request, `docs/` or a short memory, not in the conversation.
+1. **One subject per session**: an issue, or a few that change the same code. Start the next one
+   with `/clear` or a new session. What must survive is in the issue, the pull request, `docs/` or
+   a short memory, not in the conversation.
 2. **Early compaction**: `autoCompactWindow` in `.claude/settings.json` compacts at 200,000 tokens.
    `# Compact instructions` in `CLAUDE.md` says what to keep.
 3. **Little output**: send logs to a file and read the lines that matter; read a document's
@@ -198,6 +201,13 @@ issue does that.
 **Issue**: a new session, `/implement 42`. It reads the issue, enters a worktree, plans in
 proportion to the risk, implements with tests, runs `/check`, asks for one review if the risk
 deserves it, then `/pr`.
+
+**Going on with the project**: a new session, `/implement next`. It takes the first milestone of
+the roadmap (#571) with open issues, chooses the most urgent one that is ready with those that
+change the same code, and goes from one to the next without asking. It stops when the next issue
+is about other code, is large or risky, when the conversation was compacted, or when all that is
+left waits for you, and gives the command for the next session. To choose yourself, name them:
+`/implement 459 460 461`. The rules are in `.claude/skills/implement/batch.md`.
 
 **Large or uncertain change**: plan mode first, to agree on the design, and an ADR if it lasts.
 
