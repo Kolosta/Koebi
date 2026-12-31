@@ -31,7 +31,13 @@ go on if they want to.
   `--force`, or the user asking for it, takes it all the same (`cargo xtask claim --force <n>`):
   look at the other work first (`gh pr view`), name your branch differently, and say in the pull
   request how the two relate. Never unassign anyone, nor push to their branch.
-- Branch with `/feature`, in a worktree of its own. Push early, and open a draft pull request
+- `claim` also shows what is there already. **Merged pull requests** that mention the issue: read what
+  they did (`gh pr view`), and do only what is left; when nothing is, propose to close the issue. A
+  **branch or pull request of the user** that this conversation did not make: ask whether to go on
+  from it, since a chat on another computer may be at work.
+- It refuses a folder where another chat works. Do not take it over by yourself: tell the user, who
+  can close that chat or open another folder.
+- Branch with `/feature`. Push early, and open a draft pull request
   (`/pr draft`) when the work will last more than a day: the others see it.
 
 ## 2. Classify the risk, and plan in proportion
@@ -66,7 +72,7 @@ reviewable pull request is split into parts, each complete and tested.
 | High risk | `rust-reviewer` with `model: opus` |
 | `koebi-gpu`, synchronization or GPU lifetimes | `vulkan-auditor`, with `rust-reviewer` only if much else changed |
 
-- Give the reviewer the worktree's path, the base, the intent in two sentences and what you
+- Give the reviewer the folder's path, the base, the intent in two sentences and what you
   doubt. Fix what is real, and test it. A second review only when the fixes changed the design
   or touched `unsafe`; otherwise check them yourself.
 
@@ -76,6 +82,7 @@ reviewable pull request is split into parts, each complete and tested.
 - Once merged, the issue is done. Do not wait for `develop`'s own run. Before the next pull
   request, look once at the last one that ended (`gh run list --workflow ci.yml --branch develop
   --status completed --limit 1`): when a commit of yours turned it red, fix that first.
+- When the session has no more to do, `cargo xtask claim --done` frees the folder for another chat.
 - Report: what changed and why, decisions, checks run with their results, checks skipped and
   why, golden images changed, remaining risks, the pull request. Never report a check as passed
   if it did not run.
@@ -85,6 +92,6 @@ reviewable pull request is split into parts, each complete and tested.
 - Work directly by default. `Explore` for a search across many files whose details you do not
   need; a specialist when its line above applies.
 - Parallel implementation only for issues that do not depend on one another and do not touch
-  the same modules: one worktree, branch and target directory each. The app crate, `koebi-doc`
+  the same modules: one chat, folder, branch and target directory each. The app crate, `koebi-doc`
   and the translation catalogs change in most issues, so check the files first. Two at most:
   builds share the processor. You keep the integration.

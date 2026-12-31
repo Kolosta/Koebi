@@ -27,7 +27,8 @@ the repository.
 | `/implement <issue> <issue>...` | you or Claude | the same for a few related issues, in one session |
 | `/implement next` | you or Claude | chooses the next issues of the roadmap and chains the related ones until a new session is worth more |
 | `/implement <epic>`, `/implement milestone [<version>]` | you or Claude | goes on to the end of an epic or a milestone, each batch of issues in a fresh context |
-| `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop, in a worktree |
+| `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop |
+| `/review-pr <number>` | you or Claude | reviews someone's pull request and prepares the decision; publishes, corrects or merges only what you then ask for |
 | `/pr` | you or Claude | runs the checks, pushes, opens a pull request with the template |
 | `/release <X.Y.Z>` | you | release branch, version bump, changelog, pull request into main |
 | `/hotfix <X.Y.Z>` | you | hotfix branch from main with a regression test first |
@@ -56,8 +57,9 @@ decides, implements and integrates. Their transcripts stay out of the main conte
 ### Hooks
 
 A `PostToolUse` hook (`.claude/hooks/format-rust.sh`) runs `rustfmt` on the `.rs` file Claude just
-edited or wrote, in whichever worktree it lies. Files changed by shell commands are not covered:
-the pre-commit hook rejects them until `cargo fmt --all` ran. No hook builds or tests. Review hook
+edited or wrote. Files changed by shell commands are not covered: the pre-commit hook rejects them
+until `cargo fmt --all` ran. A `PreToolUse` hook (`.claude/hooks/guard-folder.sh`) refuses an edit
+in a folder where [another chat](#several-chats-at-once) works. No hook builds or tests. Review hook
 changes carefully in pull requests: hooks run shell commands with your permissions.
 
 ### Permissions
@@ -122,27 +124,26 @@ repository.
 Choose with `/model` and `/effort` at the start of a session. The repository pins no session model:
 the choice depends on the issue. The agents pin theirs by alias, so that they follow new versions.
 
-### Parallel work
+### Several chats at once
 
-The main checkout, the folder open in the editor, stays on `develop`: it can be built and run at
-any time. Claude works in sibling worktrees, one per branch, each with its own `target/`:
+Each chat needs **a folder of its own**: two of them in one would switch each other's branch and
+mix their changes. `/implement` works in the folder it is opened in. For a second chat, open a
+second one, a worktree of the same clone (separate clones do not see each other's chats):
 
-```text
-Koebi/          main checkout, on develop, never edited by Claude
-koebi-<name>/   worktrees, reused from one branch to the next (two at most)
+```sh
+git worktree add --detach ../koebi-2 origin/develop
 ```
 
-- `/feature` reuses a free worktree or creates one, then enters it (`EnterWorktree`). A session
-  that edits a worktree from the main checkout does not load the rules of `.claude/rules/`: their
-  `paths:` are relative to the folder the session is in.
-- Worktrees never share a `target/` (`CARGO_TARGET_DIR`): cargo names the crates of both trees the
-  same and takes one for the other.
-- To try a branch before it is merged, run it from its worktree:
-  `cargo run -p koebi --manifest-path ../koebi-<name>/Cargo.toml`.
-- `git worktree list` shows them, `git worktree remove <path>` deletes one and refuses while it
-  holds uncommitted work.
-- Two issues advance in parallel only when neither depends on the other and they touch different
-  modules, each in its own session and worktree.
+- **Automatic**: `cargo xtask claim`, which `/implement` runs before starting, notes the issues and
+  the folder of the chat in the `.git` directory. It refuses an issue or a folder that another
+  open chat has, and a hook stops an edit there. The folder is free again when nothing is left to
+  commit in it, and that chat or its issues are closed. `cargo xtask claim --force`, without an
+  issue, takes it over.
+- **Not covered**: changes made by shell commands, and chats on other computers with the same GitHub
+  account. For those, push early: the branch and the pull request show the work.
+- Each folder builds in its own `target/` (10 to 20 GB). Never share one with `CARGO_TARGET_DIR`:
+  cargo names the crates of both folders the same and takes one for the other.
+- Give chats distant subjects, such as two epics, and two at most: builds share the processor.
 
 ### MCP servers
 
@@ -199,7 +200,7 @@ issue does that.
 
 ## Recommended workflows
 
-**Issue**: a new session, `/implement 42`. It reads the issue, enters a worktree, plans in
+**Issue**: a new session, `/implement 42`. It reads the issue, creates its branch, plans in
 proportion to the risk, implements with tests, runs `/check`, asks for one review if the risk
 deserves it, then `/pr`.
 
@@ -219,6 +220,10 @@ prefer an epic to a milestone. The rules are in `.claude/skills/implement/long-r
 **The same conversation, or a new one?** Go on in the same one while the next issue is about the
 code it has read. Otherwise `/clear`: the whole context is read again at each request, whether it
 still serves or not, however much room is left. `/context` shows its size.
+
+**The pull request of someone else**: `/review-pr 599`. Claude reads it before running anything of it,
+and recommends to accept, to ask for changes or to refuse. Nothing is published, corrected or merged
+before you say so. `/implement next` names those that wait, and leaves them to you.
 
 **Several developers**: everyone can run `/implement next` at the same time. Claude takes its
 issues with `cargo xtask claim` before starting, so the next person's session sees them as taken

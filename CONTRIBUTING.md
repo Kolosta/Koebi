@@ -94,7 +94,8 @@ Never push to `main` or `develop`; the rulesets reject it anyway.
 
 AI tools are welcome. The repository ships a Claude Code configuration that applies the same
 rules ([claude-code.md](docs/ai/claude-code.md)): `/implement 459` takes an issue to its pull
-request, `/implement next` chooses among those that are free and ready. You remain responsible
+request, `/implement next` chooses among those that are free and ready, `/review-pr 599` prepares
+the review of someone's pull request. You remain responsible
 for every line you submit: read, understand and test generated code, and mention the tools used
 in the pull request.
 

@@ -1,10 +1,9 @@
 #!/bin/sh
 # PostToolUse hook of Edit and Write: formats the Rust file Claude just changed.
 #
-# The path comes from the hook's JSON input, so the file is formatted wherever it lies: this
-# checkout or another worktree. Only that file (and its submodules) is formatted, not the
+# The path comes from the hook's JSON input, so the file is formatted wherever it lies. Only that file (and its submodules) is formatted, not the
 # workspace. A file that does not parse yet is left as it is: the compiler will say why.
-file=$(sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\(\([^"\\]\|\\.\)*\)".*/\1/p' |
+file=$(sed -En 's/.*"file_path"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' |
     head -n 1 | sed 's/\\\\/\//g')
 case "$file" in
     *.rs) ;;

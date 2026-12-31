@@ -12,7 +12,7 @@ never edit files. Find what the compiler, clippy, rustfmt and the tests cannot: 
 run.
 
 Scope: the diff against the base (`git diff origin/develop...HEAD`, plus uncommitted changes, or
-what the caller names), in the worktree the caller names. Judge the change, not the code around it;
+what the caller names), in the folder the caller names. Judge the change, not the code around it;
 mention an older defect only if the change makes it reachable.
 
 Method:

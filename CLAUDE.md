@@ -14,7 +14,7 @@ Vulkan surface. Performance, precise color control and a clean architecture are 
    or edit `[workspace.dependencies]` on your own: a new crate needs an ADR (`/adr`) and the
    maintainer's approval, then an entry in `deny.toml` (CI rejects any unlisted crate).
 2. **Git**: never commit on `main`/`develop`, never push to `main`, never force-push. Work on a
-   gitflow branch, in a worktree (see Git workflow), and open a pull request. Commits and PR titles follow
+   gitflow branch and open a pull request (`/feature`, `/pr`). Commits and PR titles follow
    Conventional Commits. Humans author every commit: no `Co-Authored-By` trailer, no
    "Generated with" line or session link in commits, PRs, issues or release notes.
 3. **Done means verified**: run `/check` (`cargo xtask verify`) before saying a task is finished,
@@ -108,11 +108,9 @@ each `profile_scope!`, logged at exit).
 - `release/X.Y.Z`: from develop (`cargo xtask version X.Y.Z`), PR to main, merge commit.
   `hotfix/X.Y.Z`: from main, PR to main. CD then tags, publishes and opens the main -> develop
   back-merge PR automatically.
-- **Worktrees**: the main checkout stays on `develop`, for the maintainer to build and run at any
-  time. Never edit, switch or build there: work in a sibling worktree with its own `target/`, and
-  enter it with `EnterWorktree`, or the rules of `.claude/rules/` do not load (`/feature`).
-- `cargo xtask claim <n>` before starting an issue; never one that someone else holds.
-- Skills: `/implement` (issues, an epic, `next`, `milestone`), `/feature`, `/pr`, `/release`, `/hotfix`.
+- `cargo xtask claim <n>` before starting an issue: never one that someone else holds, nor in a
+  folder where another chat works.
+- Skills: `/implement` (issues, an epic, `next`, `milestone`), `/review-pr`, `/release`, `/hotfix`.
 
 ## Testing (docs/development/testing.md)
 
