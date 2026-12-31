@@ -449,9 +449,9 @@ impl<'a> Button<'a> {
     }
 
     /// What the button in `rect` does with the pointer events of `response`: nothing when
-    /// disabled or waiting (its menu closes); otherwise its action fires per its activation (or repeats),
-    /// and opens or closes its menu, or flips its value. Returns the response with `clicked`
-    /// meaning "fired".
+    /// disabled or waiting (its menu closes); otherwise its action fires per its activation (or
+    /// repeats), and opens or closes its menu, or flips its value. Returns the response with
+    /// `clicked` meaning "fired".
     pub(crate) fn react(
         &mut self,
         ui: &mut Ui<'_>,
