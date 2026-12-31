@@ -19,6 +19,7 @@ mod gitflow;
 mod i18n;
 mod impact;
 mod ios;
+mod issues;
 mod package;
 mod release;
 mod shaders;
@@ -52,6 +53,11 @@ Translations (docs/development/translation.md)
   i18n check                      Fail on an outdated template or catalog, or a catalog error
   i18n new <code> --name <native> --english <name> --plural <Plural-Forms>
                                   Start the catalog of a language
+
+Issues (needs gh)
+  issues [<issue>...] [--milestone <title>]
+                                  Show who holds the open issues and whether they work on them
+  claim <issue>...                Take issues that nobody else holds: assigns you
 
 Git workflow
   install-hooks                   Use the versioned git hooks in .githooks/
@@ -101,6 +107,8 @@ fn dispatch(args: &[String]) -> Result<()> {
         "bless" => ci::bless(rest),
         "bench" => bench::run(has("--save")),
         "i18n" => i18n::run(rest),
+        "issues" => issues::show(rest),
+        "claim" => issues::claim(rest),
         "install-hooks" => util::install_hooks(),
         "gitflow-check" => {
             let head = value("--head").ok_or("--head <branch> is required")?;

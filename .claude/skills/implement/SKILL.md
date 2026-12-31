@@ -23,8 +23,11 @@ go on if they want to.
 - Find the crates and tests with the "Where to look" table of CLAUDE.md, then read only those
   sections. Search a long document (`grep -n '^#'`) and read the part that matters.
 - Look for what already exists before designing something new.
-- Assign the issue when you start it, not before (`gh issue edit <n> --add-assignee @me`), and
-  branch with `/feature`, in a worktree of its own.
+- **Take the issue** when you start it, not before: `cargo xtask claim <n>`. It refuses when
+  someone else holds it: stop, say who and what shows their work (`cargo xtask issues <n>`), and
+  let the user decide. Never unassign anyone, nor push to their branch.
+- Branch with `/feature`, in a worktree of its own. Push early, and open a draft pull request
+  (`/pr draft`) when the work will last more than a day: the others see it.
 
 ## 2. Classify the risk, and plan in proportion
 
