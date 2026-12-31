@@ -1,7 +1,7 @@
 ---
 name: implement
-description: Implement a GitHub issue, several related ones, or the next ones of the roadmap, from start to pull request, with planning, tests, validation and review in proportion to the risk. The normal entry point for any change to the code, and for a request to go on with the project.
-argument-hint: "<issue> [<issue>...] [--force] | next | <description>"
+description: Implement a GitHub issue, several related ones, the next ones of the roadmap, or a whole epic or milestone, from start to pull request, with planning, tests, validation and review in proportion to the risk. The normal entry point for any change to the code, and for a request to go on with the project.
+argument-hint: "<issue> [<issue>...] [--force] | next | <epic> | milestone [<version>] | <description>"
 ---
 
 Implement: $ARGUMENTS
@@ -9,6 +9,9 @@ Implement: $ARGUMENTS
 - **One issue** (`520`) or a description: the steps below, once.
 - **Several issues** (`459 460 461`), or **`next`** (also "go on with the project"): read
   [batch.md](batch.md) first. It says which issues to take, how to chain them and when to stop.
+- **An epic** (the number of an issue titled "Epic: ...") or **`milestone`** (`milestone v0.7.0`
+  for one that is not the current one): read [batch.md](batch.md), then
+  [long-run.md](long-run.md). It goes on to the end, each batch in a fresh context.
 
 If this session already did unrelated work, tell the user that a new session would cost less, then
 go on if they want to.

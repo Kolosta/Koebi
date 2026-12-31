@@ -54,7 +54,10 @@ const ISSUES_JQ: &str = r#"
     | "\(.assignee.login)=\(.createdAt | fromdateiso8601)"] | join(",")),
   ([.timelineItems.nodes[] | select(.author.login)
     | "\(.author.login)=\(.createdAt | fromdateiso8601)"] | join(",")),
-  ([.body // "" | scan("[a-z0-9_/-]+\\.rs")] | unique | join(" "))
+  ([.body // "" | scan("[a-z0-9_/-]+\\.rs")] | unique | join(" ")),
+  (.title as $title | [.body // ""
+    | scan(if $title | startswith("Epic:") then "(?m)^- \\[[ x]\\] #([0-9]+)"
+      else "(?i)part of #([0-9]+)" end) | .[0]] | join(","))
 ] | @tsv"#;
 
 const WORK_QUERY: &str = r#"
@@ -125,6 +128,8 @@ struct Issue {
     comments: Vec<Sign>,
     /// The source files that its text names.
     files: String,
+    /// The issues an epic lists, or the epics another issue says it is part of.
+    links: Vec<u32>,
     pulls: Vec<Pull>,
     branches: Vec<Branch>,
 }
@@ -170,6 +175,10 @@ impl State {
 }
 
 impl Issue {
+    fn is_epic(&self) -> bool {
+        self.title.starts_with("Epic:")
+    }
+
     /// Commits of `login` for the issue: a pull request, or a branch since `limit`.
     fn works(&self, login: &str, limit: u64) -> bool {
         self.workers(limit).any(|worker| worker == login)
@@ -200,7 +209,7 @@ impl Issue {
         }
         if others.peek().is_none() {
             let waits = self.labels.iter().any(|l| NOT_READY.contains(&l.as_str()));
-            return if waits || self.title.starts_with("Epic:") {
+            return if waits || self.is_epic() {
                 State::NotReady
             } else {
                 State::Free
@@ -307,6 +316,11 @@ fn parse_signs(text: &str) -> Vec<Sign> {
     signs.collect()
 }
 
+fn parse_linked(text: &str) -> Result<Vec<u32>> {
+    let numbers = list(text).map(str::parse);
+    Ok(numbers.collect::<std::result::Result<_, _>>()?)
+}
+
 fn list(text: &str) -> impl Iterator<Item = &str> {
     text.split(',').filter(|item| !item.is_empty())
 }
@@ -323,6 +337,7 @@ fn parse_issue(line: &str) -> Result<Issue> {
         assigned,
         comments,
         files,
+        links,
     ] = fields[..]
     else {
         return Err(format!("unexpected answer from gh: {line:?}").into());
@@ -348,6 +363,7 @@ fn parse_issue(line: &str) -> Result<Issue> {
         assigned,
         comments: parse_signs(comments),
         files: files.to_owned(),
+        links: parse_linked(links)?,
         ..Issue::default()
     })
 }
@@ -365,9 +381,7 @@ fn parse(issues: &str, work: &str) -> Result<(String, Vec<Issue>)> {
         match fields[..] {
             ["user", login] => login.clone_into(&mut me),
             ["pull", number, login, branch, at, draft, linked] => {
-                let mut numbers: BTreeSet<u32> = list(linked)
-                    .map(str::parse)
-                    .collect::<std::result::Result<_, _>>()?;
+                let mut numbers = BTreeSet::from_iter(parse_linked(linked)?);
                 numbers.extend(issue_of_branch(branch));
                 let pull = Pull {
                     number: number.parse()?,
@@ -441,7 +455,28 @@ fn find(issues: &[Issue], number: u32) -> Result<&Issue> {
     found.ok_or_else(|| format!("#{number} is not an open issue").into())
 }
 
-/// `cargo xtask issues [<issue>...] [--milestone <start of its title>]`.
+/// The issues asked for by number; an epic stands for its open issues, those it lists and those
+/// that say they are part of it.
+fn select<'a>(issues: &'a [Issue], numbers: &[u32]) -> Result<Vec<&'a Issue>> {
+    let mut selected: Vec<&Issue> = Vec::new();
+    for number in numbers {
+        let asked = find(issues, *number)?;
+        if asked.is_epic() {
+            let is_part = |issue: &&Issue| {
+                let says_so = !issue.is_epic() && issue.links.contains(number);
+                says_so || asked.links.contains(&issue.number)
+            };
+            selected.extend(issues.iter().filter(is_part));
+        } else {
+            selected.push(asked);
+        }
+    }
+    selected.sort_by_key(|issue| issue.number);
+    selected.dedup_by_key(|issue| issue.number);
+    Ok(selected)
+}
+
+/// `cargo xtask issues [<issue or epic>...] [--milestone <start of its title>]`.
 pub(crate) fn show(args: &[String]) -> Result<()> {
     let (milestone, numbers) = match args {
         [flag, milestone] if flag == "--milestone" => (milestone.as_str(), Vec::new()),
@@ -454,12 +489,10 @@ pub(crate) fn show(args: &[String]) -> Result<()> {
             .filter(|issue| issue.milestone.starts_with(milestone))
             .collect()
     } else {
-        (numbers.iter())
-            .map(|number| find(&issues, *number))
-            .collect::<Result<_>>()?
+        select(&issues, &numbers)?
     };
     if shown.is_empty() {
-        return Err(format!("no open issue in a milestone named {milestone:?}...").into());
+        return Err("no open issue there".into());
     }
     for state in State::ALL {
         let group: Vec<_> = (shown.iter())
@@ -560,7 +593,7 @@ mod tests {
             .map(|sign| sign.split('=').next().unwrap())
             .collect();
         let issue = format!(
-            "42\tA title\tv0.6.0 Canvas\ttype: bug,area: app\t{}\t{}\t{}\t{}\tsnap.rs",
+            "42\tA title\tv0.6.0 Canvas\ttype: bug,area: app\t{}\t{}\t{}\t{}\tsnap.rs\t",
             NOW - 100 * DAY,
             logins.join(","),
             seconds(assigned),
@@ -654,7 +687,7 @@ mod tests {
             ("x", "status: blocked", State::NotReady),
             ("x", "priority: high", State::Free),
         ] {
-            let issue = parse_issue(&format!("1\t{title}\t\t{labels}\t0\t\t\t\t")).unwrap();
+            let issue = parse_issue(&format!("1\t{title}\t\t{labels}\t0\t\t\t\t\t")).unwrap();
             assert_eq!(issue.state("me", NOW), expected, "{title:?} {labels:?}");
         }
     }
@@ -672,6 +705,30 @@ mod tests {
             line.contains("bob assigned less than a day ago; no branch or PR"),
             "{line}"
         );
+    }
+
+    #[test]
+    fn an_epic_stands_for_its_issues() {
+        let line = |number: u32, title: &str, links: &str| {
+            format!("{number}\t{title}\t\t\t0\t\t\t\t\t{links}")
+        };
+        let lines = [
+            line(1, "Epic: x", "2,3,99"),
+            line(2, "listed", ""),
+            line(3, "listed, and part of it", "1"),
+            line(4, "part of it", "1"),
+            line(5, "of another", "6"),
+            line(7, "Epic: of epics", "1,5"),
+        ];
+        let (_, issues) = parse(&lines.join("\n"), "user\tme").unwrap();
+        let numbers = |asked: &[u32]| -> Vec<u32> {
+            let selected = select(&issues, asked).unwrap();
+            selected.iter().map(|issue| issue.number).collect()
+        };
+        assert_eq!(numbers(&[1]), [2, 3, 4]);
+        assert_eq!(numbers(&[5, 1, 3]), [2, 3, 4, 5]);
+        assert_eq!(numbers(&[7]), [1, 5]);
+        assert!(select(&issues, &[99]).is_err());
     }
 
     #[test]

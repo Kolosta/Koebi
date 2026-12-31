@@ -56,7 +56,8 @@ Translations (docs/development/translation.md)
 
 Issues (needs gh)
   issues [<issue>...] [--milestone <title>]
-                                  Show who holds the open issues and whether they work on them
+                                  Show who holds the open issues and whether they work on them (an
+                                  epic stands for its issues)
   claim [--force] <issue>...      Take issues that nobody else holds: assigns you (--force: even if
                                   someone does, beside them)
 

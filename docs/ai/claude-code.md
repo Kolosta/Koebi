@@ -26,6 +26,7 @@ the repository.
 | `/implement <issue or text>` | you or Claude | the whole path of a change: issue, risk, plan, code, checks, review, pull request |
 | `/implement <issue> <issue>...` | you or Claude | the same for a few related issues, in one session |
 | `/implement next` | you or Claude | chooses the next issues of the roadmap and chains the related ones until a new session is worth more |
+| `/implement <epic>`, `/implement milestone [<version>]` | you or Claude | goes on to the end of an epic or a milestone, each batch of issues in a fresh context |
 | `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop, in a worktree |
 | `/pr` | you or Claude | runs the checks, pushes, opens a pull request with the template |
 | `/release <X.Y.Z>` | you | release branch, version bump, changelog, pull request into main |
@@ -208,6 +209,16 @@ change the same code, and goes from one to the next without asking. It stops whe
 is about other code, is large or risky, when the conversation was compacted, or when all that is
 left waits for you, and gives the command for the next session. To choose yourself, name them:
 `/implement 459 460 461`. The rules are in `.claude/skills/implement/batch.md`.
+
+**A long run**: `/implement 446` for a whole epic, `/implement milestone` for the current
+milestone. The session only conducts: each batch of related issues goes to a new agent, is
+reviewed, then merged before the next one. It stops when all is done or when all that is left waits
+for you, and the same command starts an interrupted run again. It uses much of a plan's limits, so
+prefer an epic to a milestone. The rules are in `.claude/skills/implement/long-run.md`.
+
+**The same conversation, or a new one?** Go on in the same one while the next issue is about the
+code it has read. Otherwise `/clear`: the whole context is read again at each request, whether it
+still serves or not, however much room is left. `/context` shows its size.
 
 **Several developers**: everyone can run `/implement next` at the same time. Claude takes its
 issues with `cargo xtask claim` before starting, so the next person's session sees them as taken

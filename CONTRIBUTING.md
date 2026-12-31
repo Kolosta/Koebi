@@ -31,7 +31,7 @@ cargo xtask install-hooks
 The **assignee** holds an issue. Take it when you start, not to reserve it for later:
 
 ```sh
-cargo xtask issues 459      # who holds it, and whether they work on it
+cargo xtask issues 459      # who holds it, and whether they work on it (or an epic's issues)
 cargo xtask claim 459       # assigns you, unless someone holds it
 ```
 
