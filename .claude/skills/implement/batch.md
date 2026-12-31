@@ -23,7 +23,8 @@ reads the whole conversation again.
    contributors, unless the batch changes the same code.
 5. **Start** from the highest priority, a bug before a feature when equal, then the one with the
    most related issues ready, then the oldest. Gather the issues that change the same files or
-   component. Read their texts now, to confirm the link and the order.
+   component. Read their texts now, to confirm the link and the order; the code of each only when
+   its turn comes.
    An issue of high risk or large size is a batch of its own.
 
 Claim in one command, once: `cargo xtask claim <n> <n>...`. Take together the issues that change
@@ -59,17 +60,22 @@ on.
 After each pull request, `next` goes on with the issues related to what this session did: same
 files, same component, or a follow-up of its work. It chooses from the list it has already read
 (`cargo xtask issues <n>...` says whether they are still free), and does not ask between two
-issues. **Stop** at the first of these, never in the middle of an issue:
+issues. **Stop** only when:
 
-- no related issue is ready: what comes next is about other code;
-- the next one is of high risk or large, and deserves a fresh context;
-- the conversation was compacted: finish the issue at hand, no other;
-- everything left waits for the user: a merge, an ADR, a decision.
+- what you announced or claimed is done, and no related issue is ready: what comes next is about
+  other code;
+- or everything left waits for the user: a merge, an ADR, a decision.
 
-A list of issues stops when it is done, or at a compaction, naming those that are left.
+A list of issues stops when it is done. Neither the size of an issue, nor its risk, nor a
+compaction is a reason to stop: a large one is split into parts (step 2 of the skill), and goes on
+to its last part.
+
+**After a compaction**, go on where the work was: read this file and the skill's steps again when
+they are no longer in the conversation, then `git status`, `git log origin/develop..` and
+`cargo xtask issues <n>...` for the issues of the run. Read again only the code you change next.
 
 Before stopping, leave nothing only in the conversation: work pushed, decisions in the pull
-requests, follow-ups as issues. Give back the issues you took and did not start
+requests, follow-ups as issues. Give back the issues you took and could not start
 (`gh issue edit <n> --remove-assignee @me`). End with the report of step 5 for the whole run, why
 it stops here, what waits for the user, and how to go on:
 
