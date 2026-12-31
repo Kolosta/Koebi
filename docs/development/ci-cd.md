@@ -7,7 +7,8 @@ updated by Dependabot. The Vulkan SDK version comes from `.github/vulkan-sdk-ver
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `ci.yml` | pushes to `main`/`develop`, pull requests into them | quality gate on every platform |
+| `ci.yml` | pushes to `main`/`develop`, pull requests into them | quality gate on every platform but Apple's |
+| `apple.yml` | the same | macOS and iOS, without blocking for now ([below](#apple-jobs-apart-for-now)) |
 | `pr-policy.yml` | pull request events, pushes to `main` | gitflow branch rules, Conventional PR title, release version check |
 | `package.yml` | called by CI and Release | release builds of every platform |
 | `release.yml` | pushes to `main` | tag, GitHub Release, back-merge pull request |
@@ -25,11 +26,11 @@ updated by Dependabot. The Vulkan SDK version comes from `.github/vulkan-sdk-ver
 | Dependencies | Linux | `cargo deny check` (licenses, bans, advisories, sources) |
 | Spelling | Linux | typos |
 | Shaders | Linux | committed SPIR-V matches the GLSL (`cargo xtask shaders --check`) |
-| Test (Linux, Windows, macOS) | each OS | build, all tests with validation required, doctests (`.github/actions/workspace-tests`; macOS is a job of its own) |
+| Test (Linux, Windows, macOS) | each OS | build, all tests with validation required, doctests (`.github/actions/workspace-tests`); macOS in `apple.yml` |
 | Android | Linux + emulator | Android clippy, APK, test binaries and APK smoke test on an emulator |
-| iOS | macOS + simulator | iOS clippy, device build, tests and app smoke test in a simulator |
-| Package | all | release artifacts (pushes only) |
-| CI result | Linux | aggregates every job but the Apple ones for now (see below): the required check |
+| iOS | macOS + simulator | iOS clippy, device build, tests and app smoke test in a simulator (`apple.yml`) |
+| Package | all | release artifacts (pushes only; Apple's in `apple.yml`) |
+| CI result | Linux | aggregates every job of `ci.yml`: the required check |
 
 GPU drivers in CI: Mesa lavapipe on Linux (Ubuntu package) and Windows (mesa-dist-win), MoltenVK
 on macOS. `KOEBI_REQUIRE_GPU=1` turns any GPU skip into a failure. Two details matter:
@@ -59,14 +60,22 @@ The rulesets require exactly two checks:
 A new CI job must be added to the `needs` list of `ci-result`. Renaming these two jobs breaks
 merging until the rulesets are updated.
 
-**For now, the Apple jobs do not block** (#367): GitHub's macOS runners are scarce, and pull
-requests waited hours for one, or saw the jobs cancelled for want of one. `Test (macOS)` and
-`iOS` still run on every pull request and on `develop`, and Apple's packages (`Package
-(Apple)`, the `apple` platforms of `package.yml`) on `develop`; they show their status, but
-`CI result` leaves them out. Check them before merging when they did run, and fix on `develop`
-what fails there. A release still builds and needs every package. Once runners are available
-again, add `test-macos` and `ios` back to `ci-result`'s `needs`, drop `package-apple` and let
-`package` build `all` platforms, and remove this paragraph.
+### Apple jobs, apart for now
+
+GitHub's macOS runners are scarce (#367). A job that needs one may wait for a long time, then fail
+without having started: *The job was not acquired by Runner*. These jobs therefore have a workflow
+of their own, `apple.yml` (**Apple**): `Test (macOS)` and `iOS` on pull requests, with Apple's
+packages on `develop`. **CI** ends, and is green or red, without them.
+
+- **Nobody waits for them**, neither to merge nor to start the next work, and nobody runs them
+  again because no runner was found: the next push to `develop` tries again.
+- **A failure of the code counts.** When a job of **Apple** did run and a step failed, fix it on
+  `develop`. `gh run list --workflow apple.yml` shows the latest runs.
+- A release still builds and needs every package.
+
+Once runners are available again: move `test-macos` and `ios` back to `ci.yml` and to `ci-result`'s
+`needs`, let `package` build `all` platforms there, delete `apple.yml`, and remove this section and
+what `.claude/` says of Apple's jobs.
 
 ## Delivery
 

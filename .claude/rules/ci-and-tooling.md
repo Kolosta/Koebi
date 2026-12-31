@@ -15,6 +15,7 @@ paths:
   scripts; pass them through `env:`. Never check out PR code in `pull_request_target`.
 - The branch rulesets require exactly two checks: `CI result` and `PR policy result`. A new
   CI job must be added to the `needs` of `ci-result`; renaming those two jobs breaks merges.
+  Jobs on macOS runners stay in `apple.yml`, which blocks nothing, until #367 is done.
 - Install tools like a developer would: the Vulkan SDK version lives in
   `.github/vulkan-sdk-version` (single source of truth, also used for SPIR-V checks), the
   MoltenVK release for iOS in `.github/moltenvk-version`.

@@ -20,6 +20,8 @@ current branch).
    from the public API: `https://api.github.com/repos/Kolosta/Koebi/actions/runs/<run-id>/jobs`
    then `https://api.github.com/repos/Kolosta/Koebi/check-runs/<job-id>/annotations` (logs
    require admin rights; 60 unauthenticated requests per hour).
+   *The job was not acquired by Runner*, in the **Apple** workflow, is GitHub's lack of macOS
+   runners, not a failure: report it as such, and do not run the job again (#367).
 3. Classify the failure: code (compile, clippy, test, golden image), environment (Vulkan SDK,
    lavapipe, MoltenVK, NDK, simulator), flaky infrastructure, or policy (branch name, PR title,
    cargo-deny allow-list).

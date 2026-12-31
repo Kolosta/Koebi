@@ -12,7 +12,7 @@ on:
       platforms:
         description: >-
           Which packages to build: `all` (a release), `others` (all but Apple's) or `apple`
-          (macOS and iOS). CI builds Apple's apart while macOS runners are scarce (#367).
+          (macOS and iOS), which apple.yml builds while macOS runners are scarce (#367).
         type: string
         default: all
 

@@ -72,7 +72,10 @@ reviewable pull request is split into parts, each complete and tested.
 
 ## 5. Finish
 
-- `/pr`, then follow its checks; a red one goes to `/ci-debug`.
+- `/pr`, then follow its two required checks; a red one goes to `/ci-debug`.
+- Once merged, the issue is done. Do not wait for `develop`'s own run. Before the next pull
+  request, look once at the last one that ended (`gh run list --workflow ci.yml --branch develop
+  --status completed --limit 1`): when a commit of yours turned it red, fix that first.
 - Report: what changed and why, decisions, checks run with their results, checks skipped and
   why, golden images changed, remaining risks, the pull request. Never report a check as passed
   if it did not run.
