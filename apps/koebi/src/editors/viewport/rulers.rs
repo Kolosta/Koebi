@@ -67,7 +67,7 @@ impl Units {
     }
 
     /// Its name, translated.
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         tr(match self {
             Self::Document => n_!("Rulers in the document's unit"),
             Self::Metric => n_!("Rulers in metric units"),

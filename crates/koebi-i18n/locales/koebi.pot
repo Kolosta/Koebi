@@ -2833,6 +2833,7 @@ msgid "Path"
 msgstr ""
 
 #: apps/koebi/src/editors/outliner/bar.rs
+#: apps/koebi/src/editors/viewport/header/overlays.rs
 #: apps/koebi/src/settings/icons.rs
 msgid "Objects"
 msgstr ""
@@ -4101,6 +4102,102 @@ msgstr ""
 msgid "Subtract: the marks' objects erase the stroke"
 msgstr ""
 
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Guides"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+#: apps/koebi/src/editors/viewport/header/snapping.rs
+msgid "Grid"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows a grid of dots behind the pages."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Top Ruler"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows a ruler along the top of the view."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Left Ruler"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows a ruler along the left of the view."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Bottom Ruler"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows a ruler along the bottom of the view."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Right Ruler"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows a ruler along the right of the view."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Ruler Unit"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Origins"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows the origin of each selected object."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Relationship Lines"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows a dashed line from each selected object to its parent."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+#: apps/koebi/src/editors/viewport/header.rs
+#: apps/koebi/src/tools/cursor.rs
+msgid "2D Cursor"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Show 2D Cursor"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Shows the 2D cursor in the view."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Reset to Origin"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Move to Selection"
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+msgid "Select an object, or a point in Edit Mode, to move the 2D cursor to it."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport/header/overlays.rs
+#: apps/koebi/src/gallery/buttons.rs
+msgid "Overlays"
+msgstr ""
+
 #: apps/koebi/src/editors/viewport/header/paint.rs
 msgid "Set fill"
 msgstr ""
@@ -4111,11 +4208,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
 msgid "Increment"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header/snapping.rs
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Grid"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/snapping.rs
@@ -4244,11 +4336,6 @@ msgid "Turns and scales about the center of the selection's bounds."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header.rs
-#: apps/koebi/src/tools/cursor.rs
-msgid "2D Cursor"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
 msgid "Turns and scales about the 2D cursor."
 msgstr ""
 
@@ -4288,59 +4375,6 @@ msgstr ""
 
 #: apps/koebi/src/editors/viewport/header.rs
 msgid "Transform Pivot Point"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-#: apps/koebi/src/gallery/buttons.rs
-msgid "Overlays"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Origins"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Relationship Lines"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Rulers"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Top"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Left"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Bottom"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-#: apps/koebi/src/settings/keymaps/rules.rs
-#: crates/koebi-ui/src/widgets/text_field/actions.rs
-msgid "Right"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Ruler Unit"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Show 2D Cursor"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Reset to Origin"
-msgstr ""
-
-#: apps/koebi/src/editors/viewport/header.rs
-msgid "Move to Selection"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/modal/marks.rs
@@ -7618,6 +7652,11 @@ msgid "Up right"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Right"
+msgstr ""
+
+#: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down right"
 msgstr ""
 
@@ -7627,6 +7666,11 @@ msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs
 msgid "Down left"
+msgstr ""
+
+#: apps/koebi/src/settings/keymaps/rules.rs
+#: crates/koebi-ui/src/widgets/text_field/actions.rs
+msgid "Left"
 msgstr ""
 
 #: apps/koebi/src/settings/keymaps/rules.rs

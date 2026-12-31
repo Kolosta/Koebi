@@ -690,10 +690,10 @@ A Viewport's top bar holds, after the editor type (`editors/viewport/header.rs`)
   ([Snapping](#snapping)): the targets, the base, the transforms affected, the increments and
   their precision under Shift. The three lie in the middle of the bar when it has room
   (`viewport.header.gap` from the chips), after the chips otherwise.
-- **Overlays**, at the bar's right end: the grid, the selection's origins and relationship
-  lines, each ruler and their unit (*Follow Document*, Metric, Imperial, Typographic, Pixel),
-  and the 2D cursor: shown or not, back to the world's origin, onto the selection (as the
-  snap pie's *Cursor to Selected*).
+- **Overlays** (`header/overlays.rs`), a dropdown at the bar's right end, in sections: *Guides*
+  (the grid, each ruler and their unit: *Follow Document*, Metric, Imperial, Typographic,
+  Pixel), *Objects* (the selection's origins and relationship lines) and *2D Cursor* (shown or
+  not, back to the world's origin, onto the selection as the snap pie's *Cursor to Selected*).
 
 The mode, the chips, the orientation, the pivot and snapping change the session, which every
 Viewport shares; the overlays belong to this Viewport.
