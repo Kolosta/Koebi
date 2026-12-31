@@ -11,12 +11,29 @@ Pick the cheapest level that proves the behaviour.
 | Regression | `crates/koebi-render/tests/regression.rs` + `tests/golden/*.png` | complex renders match reviewed images |
 | End-to-end | `apps/koebi/tests/e2e.rs` | the real binary opens a window, renders, exits cleanly |
 
+## What a change needs
+
+| Change | Tests |
+|---|---|
+| Documentation, comments, names, formatting | none |
+| Refactoring without a change of behaviour | the existing ones; a new one only for behaviour found untested |
+| Bug fix | one that fails for the reported reason, before the fix |
+| New behaviour, public API | what callers rely on: results, edge cases, errors |
+| Geometry, evaluation | invariants and degenerate cases, with an explicit tolerance |
+| Renderer, Vulkan | functional pixels where they can be computed, validation silent |
+| A component or a screen | its interaction, its allocations; a golden image if its look matters |
+| A path through the whole application | end-to-end, for the few that nothing cheaper proves |
+
+A test earns its place by catching a regression no other test catches. Proving one property at
+several levels costs time at every run and says nothing more.
+
 Beside tests, CI checks formatting, clippy, rustdoc, dependencies, spelling and SPIR-V
 freshness.
 
 ## Running tests
 
 ```sh
+cargo xtask verify                   # what the current change needs
 cargo nextest run --workspace        # or: cargo test --workspace
 cargo test --workspace --doc         # doctests (nextest does not run them)
 cargo nextest run -p koebi-render    # one crate
@@ -24,6 +41,24 @@ KOEBI_REQUIRE_GPU=1 KOEBI_VALIDATION=required cargo nextest run --workspace   # 
 ```
 
 `cargo xtask ci` runs everything CI runs.
+
+### Only what a change needs
+
+`cargo xtask verify` compares the working tree with the commit the branch left `develop` at
+(`main` for `release/*` and `hotfix/*`, `--base <ref>` for another), finds the crates that changed
+and, from Cargo's dependency graph, those that depend on them. It lints and tests these, checks
+SPIR-V, translations and dependencies when what they depend on changed, and lists what it skipped
+and why. `--dry-run` prints the plan.
+
+- A file it cannot place (`Cargo.lock`, `clippy.toml`, a new folder) checks everything.
+- Files outside a crate that a test or a build script reads are declared in `READ_BY`
+  (`xtask/src/impact.rs`).
+- Unit tests, and the integration tests that need no process of their own, run together in one
+  process per test binary. nextest, which CI and `cargo xtask ci` use, starts one process per
+  test: on some Windows machines that costs a second each. The integration tests of the
+  application, the canvas, the renderer and the RHI keep a process each.
+- So a test never changes what others in its process see: `koebi_i18n::with_language`, not
+  `set_language`; no environment variable, no current folder.
 
 ## GPU tests
 
@@ -88,9 +123,13 @@ when the renderer draws the same scene differently.
 - After an intended visual change, regenerate and review:
 
 ```sh
-cargo xtask bless
-git diff --stat -- '*.png'
+cargo xtask bless -p koebi settings_theme   # the tests whose name holds `settings_theme`
+cargo xtask bless                           # every reference, after a change to all of them
 ```
+
+It lists the references that differ from the last commit. Look at each, and restore those that
+should not have changed. Comparing, regenerating and approving are three steps: a failure is a bug
+until the change is known to be intended, and regenerating never approves.
 
 Never edit reference images by hand. Reviewers compare the PNGs in the pull request.
 

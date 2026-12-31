@@ -1,0 +1,74 @@
+---
+name: implement
+description: Implement a GitHub issue or a development task from start to pull request, with planning, tests, validation and review in proportion to its risk. The normal entry point for any change to the code.
+argument-hint: "<issue-number | description>"
+---
+
+Implement: $ARGUMENTS
+
+One issue per session: if this session already did unrelated work, tell the user that a new
+session would cost less, then go on if they want to.
+
+## 1. Understand
+
+- Read the issue (`gh issue view <n> --comments`) and extract: objective, acceptance criteria,
+  subsystem, constraints (ADRs it cites), expected tests, and the issues it depends on.
+- Stop and say so when a dependency is still open, when it is labelled `status: needs-adr` (the
+  ADR comes first, `/adr`), or when the criteria contradict the code. Do not take another issue
+  instead.
+- Find the crates and tests with the "Where to look" table of CLAUDE.md, then read only those
+  sections. Search a long document (`grep -n '^#'`) and read the part that matters.
+- Look for what already exists before designing something new.
+- Branch with `/feature`, in a worktree of its own.
+
+## 2. Classify the risk, and plan in proportion
+
+| Risk | Such as | Plan |
+|---|---|---|
+| Low | docs, comments, renames, a local fix or refactoring | none |
+| Medium | behaviour, public API, several modules or crates | a few lines: approach, files, tests |
+| High | `unsafe`, Vulkan, synchronization, core geometry, file format, architecture | what it changes in the architecture, invariants at stake, alternatives; an ADR if the decision lasts |
+
+The highest line that applies wins; say which in one sentence. An issue too large for one
+reviewable pull request is split into parts, each complete and tested.
+
+## 3. Implement
+
+- The smallest complete, correct and maintainable solution: reuse what exists, respect the
+  layers, touch nothing unrelated. Each new abstraction needs a use today.
+- Tests as `.claude/rules/testing.md` says: what the change can break, once, at the cheapest
+  level. No test for a rename, a comment or a refactoring that existing tests cover.
+- While iterating, run the crate at hand only (`cargo clippy -p <crate> --all-targets`, its
+  tests by name). Do not repeat a check when nothing it covers changed.
+
+## 4. Validate and review
+
+- `/check` once the change is complete, before the review; again after fixes that changed code.
+- Then one review, chosen by risk:
+
+| Change | Review |
+|---|---|
+| Low risk | read your own diff, no agent |
+| Medium risk | `rust-reviewer` |
+| High risk | `rust-reviewer` with `model: opus` |
+| `koebi-gpu`, synchronization or GPU lifetimes | `vulkan-auditor`, with `rust-reviewer` only if much else changed |
+
+- Give the reviewer the worktree's path, the base, the intent in two sentences and what you
+  doubt. Fix what is real, and test it. A second review only when the fixes changed the design
+  or touched `unsafe`; otherwise check them yourself.
+
+## 5. Finish
+
+- `/pr`, then follow its checks; a red one goes to `/ci-debug`.
+- Report: what changed and why, decisions, checks run with their results, checks skipped and
+  why, golden images changed, remaining risks, the pull request. Never report a check as passed
+  if it did not run.
+
+## Delegation and parallel work
+
+- Work directly by default. `Explore` for a search across many files whose details you do not
+  need; a specialist when its line above applies.
+- Parallel implementation only for issues that do not depend on one another and do not touch
+  the same modules: one worktree, branch and target directory each. The app crate, `koebi-doc`
+  and the translation catalogs change in most issues, so check the files first. Two at most:
+  builds share the processor. You keep the integration.

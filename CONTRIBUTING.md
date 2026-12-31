@@ -33,10 +33,10 @@ Koebi uses [gitflow](docs/development/gitflow.md):
    `bugfix/<issue>-<slug>`. Move the issue to "In Progress" on the board.
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org):
    `feat(render): add rounded rectangle borders`.
-3. Run the local gate before pushing:
+3. Run the checks your change needs before pushing (`cargo xtask ci` runs them all):
 
    ```sh
-   cargo xtask ci
+   cargo xtask verify
    ```
 
 4. Open a pull request into `develop`, early as a draft if you like, and fill in the

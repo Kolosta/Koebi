@@ -27,7 +27,7 @@ Branch: feature/* or bugfix/* -> develop | release/X.Y.Z or hotfix/X.Y.Z -> main
 
 ## Checklist
 
-- [ ] `cargo xtask ci` passes locally
+- [ ] `cargo xtask verify` passes locally (`cargo xtask ci` for a release or a hotfix)
 - [ ] No new dependency, or an ADR in `docs/adr/` justifies it (and `deny.toml` is updated)
 - [ ] Every new `unsafe` block has a `// SAFETY:` comment
 - [ ] Public items are documented; docs/ADRs updated when behaviour or architecture changes

@@ -1,8 +1,10 @@
 //! Local CI gate, mirroring `.github/workflows/ci.yml`.
 
 use std::process::Command;
+use std::time::SystemTime;
 
 use crate::util::{self, Result};
+use crate::workspace::{Crates, Workspace};
 
 enum Outcome {
     Passed,
@@ -125,14 +127,89 @@ pub(crate) fn run(fast: bool) -> Result<()> {
     }
 }
 
-/// `cargo xtask bless`: regenerates every golden image.
-pub(crate) fn bless() -> Result<()> {
+/// Crates whose tests write references that are not golden images: `koebi-doc` its page of node
+/// kinds and its sample files, `koebi-tokens` its palettes.
+const OTHER_REFERENCES: [&str; 2] = ["koebi-doc", "koebi-tokens"];
+
+/// The crates whose tests compare with a reference they can write again.
+fn crates_with_references(workspace: &Workspace) -> Crates {
+    let mut crates = workspace.all();
+    crates.retain(|name| {
+        OTHER_REFERENCES.contains(&name.as_str()) || workspace.has(name, "tests/golden")
+    });
+    crates
+}
+
+/// `cargo xtask bless`: regenerates the golden images and generated references of the tests that
+/// have some, or only of the crates (`-p`) and tests (a part of their name) given.
+pub(crate) fn bless(args: &[String]) -> Result<()> {
+    let workspace = Workspace::load()?;
+    let mut crates = Crates::new();
+    let mut filter = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "-p" => {
+                crates.insert(rest.next().ok_or("-p needs a crate's name")?.clone());
+            }
+            flag if flag.starts_with('-') => return Err(format!("unknown option {flag}").into()),
+            name if filter.is_none() => filter = Some(name),
+            _ => return Err("bless takes one test name".into()),
+        }
+    }
+    if crates.is_empty() {
+        crates = crates_with_references(&workspace);
+    }
+    let mut command = util::cargo();
+    command.args(["test", "--locked", "--tests"]);
+    for name in &crates {
+        command.args(["-p", name]);
+    }
+    if let Some(filter) = filter {
+        command.args(["--", filter]);
+    }
+    let started = SystemTime::now();
     util::run(
-        util::cargo()
-            .args(["test", "--workspace", "--locked"])
+        command
             .env("KOEBI_BLESS", "1")
             .env("KOEBI_REQUIRE_GPU", "1"),
     )?;
-    println!("golden images updated: review them (`git diff --stat -- '*.png'`) and commit them");
+
+    // Written by this run, and different from the last commit: work in progress is not listed.
+    let root = util::workspace_root();
+    let mut references = util::changed_since("HEAD")?;
+    references.retain(|file| {
+        let written = root.join(file).metadata().and_then(|data| data.modified());
+        written.is_ok_and(|time| time >= started)
+    });
+    if references.is_empty() {
+        println!("no reference changed");
+    } else {
+        println!(
+            "{} reference(s) changed: look at each, and restore those that should not have:\n  {}",
+            references.len(),
+            references.join("\n  ")
+        );
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every crate whose sources read `KOEBI_BLESS`, or use the golden images of the testkit.
+    #[test]
+    fn every_crate_that_writes_references_is_blessed() {
+        let crates = crates_with_references(&Workspace::load().unwrap());
+        let expected = [
+            "koebi",
+            "koebi-canvas",
+            "koebi-doc",
+            "koebi-render",
+            "koebi-tokens",
+            "koebi-ui",
+        ];
+        assert!(crates.iter().eq(expected), "{crates:?}");
+    }
 }

@@ -1,8 +1,9 @@
 ---
 name: test-engineer
-description: Designs and writes tests at the right level (unit, integration, functional pixel tests, golden-image regression, end-to-end) for a change or a bug report, following Koebi's testing conventions. Use when coverage is missing or a bug must be reproduced first.
+description: Designs and writes tests at the right level (unit, integration, functional pixel tests, golden-image regression, end-to-end) for a change or a bug report, following Koebi's testing conventions. Use only for a test strategy that is work in itself (a new subsystem, a GPU or end-to-end failure to reproduce); the author of a change writes its ordinary tests.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: inherit
+model: sonnet
+effort: high
 color: green
 ---
 

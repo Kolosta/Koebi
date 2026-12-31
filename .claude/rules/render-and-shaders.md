@@ -25,4 +25,6 @@ paths:
 - After editing GLSL run `cargo xtask shaders` and commit the regenerated `shaders/spirv/*.spv`
   (CI rejects stale SPIR-V). Visual changes require `cargo xtask bless` and reviewing the PNG
   diffs in the pull request.
+- GPU structs (`#[repr(C)]`) implement `koebi_gpu::Pod` with a `// SAFETY:` comment and a
+  compile-time size check: the only `unsafe` allowed here.
 - Per-frame paths must not allocate: grow instance buffers geometrically, reuse the `Scene`.

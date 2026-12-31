@@ -5,6 +5,7 @@
     "pr": "",
     "sessionUrl": false
   },
+  "autoCompactWindow": 200000,
   "permissions": {
     "allow": [
       "Bash(cargo build *)",
@@ -27,6 +28,7 @@
       "Bash(git branch *)",
       "Bash(git rev-parse *)",
       "Bash(git merge-base *)",
+      "Bash(git worktree list *)",
       "Bash(git fetch *)",
       "Bash(git switch *)",
       "Bash(git add *)",
@@ -60,6 +62,7 @@
       "PowerShell(git show *)",
       "PowerShell(git branch *)",
       "PowerShell(git rev-parse *)",
+      "PowerShell(git worktree list *)",
       "PowerShell(git fetch *)",
       "PowerShell(git switch *)",
       "PowerShell(git add *)",
@@ -122,19 +125,9 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Edit(*.rs)",
-            "command": "cargo",
-            "args": ["fmt", "--all"],
-            "timeout": 60,
-            "statusMessage": "cargo fmt"
-          },
-          {
-            "type": "command",
-            "if": "Write(*.rs)",
-            "command": "cargo",
-            "args": ["fmt", "--all"],
-            "timeout": 60,
-            "statusMessage": "cargo fmt"
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-rust.sh\"",
+            "timeout": 30,
+            "statusMessage": "rustfmt"
           }
         ]
       }
