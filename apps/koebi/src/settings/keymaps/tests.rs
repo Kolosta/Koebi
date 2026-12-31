@@ -197,3 +197,37 @@ fn identifiers_of_names_are_stable_and_distinct() {
     assert_eq!(name_key("app.quit"), name_key("app.quit"));
     assert_ne!(name_key("app.quit"), name_key("app.fullscreen"));
 }
+
+#[test]
+fn an_open_dropdown_lies_over_the_whole_window() {
+    // Regression test for #480: the page gave its menus its own column as their room. They
+    // opened squeezed inside it, and a press on the column of pages went through them.
+    use crate::settings::Page;
+    use crate::settings::tests::Harness;
+    let mut harness = Harness::new();
+    harness.settings.page = Page::Keymaps;
+    let fullscreen = actions::FULLSCREEN.id;
+    harness.settings.keymaps.open_action(fullscreen, &[0]);
+    let shortcut = harness.keymap.shortcuts(fullscreen).unwrap()[0];
+    harness.settings.keymaps.search_for(shortcut);
+    harness.settle();
+    let input = ID.with(name_key(fullscreen)).with(100).with(10);
+    let input = harness
+        .state
+        .widget_rect(input)
+        .expect("the key's dropdown");
+    harness.click(input.center());
+    let is_open = |harness: &Harness| {
+        let action = harness.settings.keymaps.actions.get(fullscreen);
+        action.unwrap().bindings[0].editor.input.is_open()
+    };
+    assert!(is_open(&harness));
+    // Pressed as the pointer gets there: moving away would close the menu first.
+    let general = harness.page_button(Page::General);
+    harness.input.primary_button(true, general);
+    harness.frame();
+    harness.input.primary_button(false, general);
+    harness.frame();
+    assert!(!is_open(&harness), "a press outside closes the menu");
+    assert_eq!(harness.settings.page, Page::Keymaps, "and reaches nothing");
+}

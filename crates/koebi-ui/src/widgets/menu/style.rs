@@ -59,6 +59,10 @@ pub struct MenuStyle {
     pub icon_color: Color,
     /// Side of icons.
     pub icon_size: f32,
+    /// Side of submenu arrows.
+    pub chevron_size: f32,
+    /// Space between a menu and its submenu.
+    pub submenu_gap: f32,
     /// Separator lines.
     pub separator_color: Color,
     /// Separator thickness.
@@ -104,6 +108,8 @@ impl MenuStyle {
             shortcut_color: tokens.get(c::MENU_ITEM_SHORTCUT_COLOR_DEFAULT),
             icon_color: tokens.get(c::MENU_ITEM_ICON_COLOR_DEFAULT),
             icon_size: crate::style::icon_size(tokens),
+            chevron_size: tokens.get(c::MENU_CHEVRON_SIZE),
+            submenu_gap: tokens.get(c::MENU_SUBMENU_GAP),
             separator_color: tokens.get(c::SEPARATOR_COLOR_DEFAULT),
             separator_width: tokens.get(c::SEPARATOR_SIZE_DEFAULT),
             wheel_step: tokens.get(c::MENU_WHEEL_STEP_DEFAULT),

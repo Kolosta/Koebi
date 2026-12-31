@@ -35,14 +35,14 @@ impl Objects<'_> {
     }
 }
 
-/// Shows object field `id` of input `input` of `node`, in `place`, its menu inside `bounds`,
+/// Shows object field `id` of input `input` of `node`, in `place`, its menu inside `window`,
 /// listing and picking the objects through `objects`, and records in `states` what it answered:
 /// an object chosen, picked or cleared, or selected.
 pub(super) fn field(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (node, input): (NodeId, usize),
-    (place, bounds): (Rect, Rect),
+    (place, window): (Rect, Rect),
     (states, objects): (&mut States, Objects<'_>),
 ) {
     let Objects { document, picking } = objects;
@@ -71,7 +71,7 @@ pub(super) fn field(
     let mut chosen = None;
     if is_its && states.menu.shown(id) {
         states.listed.find(document, (node, input), referable);
-        let at = (id, &mut states.menu.state, bounds);
+        let at = (id, &mut states.menu.state, window);
         chosen = states.listed.menu(ui, at, document, current);
     }
     let answered = match pressed {

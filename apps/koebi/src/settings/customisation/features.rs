@@ -127,14 +127,14 @@ impl Folder {
         folder
     }
 
-    /// Shows the folder at the top of `area`, its menus within `bounds`. Returns its height.
+    /// Shows the folder at the top of `area`, its menus within `window`. Returns its height.
     fn show(
         &mut self,
         ui: &mut Ui<'_>,
         area: Rect,
         id: WidgetId,
         design: &mut DesignSystem,
-        bounds: Rect,
+        window: Rect,
     ) -> f32 {
         let Self {
             title,
@@ -166,14 +166,14 @@ impl Folder {
                     let at = Rect::from_min_max(Vec2::new(rect.min.x, y), rect.max);
                     let key = id.with(index as u64 + 1);
                     y += match child {
-                        Child::Folder(folder) => folder.show(ui, at, key, design, bounds),
-                        Child::Row(row) => options::show_option(ui, at, key, design, row, bounds),
+                        Child::Folder(folder) => folder.show(ui, at, key, design, window),
+                        Child::Row(row) => options::show_option(ui, at, key, design, row, window),
                     };
                 }
                 y - rect.min.y
             });
         if let Some(trailing) = shown.trailing {
-            options::header_dot(ui, trailing, id.with(0), design, tokens, menu, bounds);
+            options::header_dot(ui, trailing, id.with(0), design, tokens, menu, window);
         }
         shown.height
     }
@@ -241,13 +241,13 @@ impl FeatureTree {
     /// Shows the features below what `stack` holds.
     pub(super) fn show(&mut self, ui: &mut Ui<'_>, stack: &mut Stack, design: &mut DesignSystem) {
         const ID: WidgetId = WidgetId::new("customisation-features");
-        let bounds = stack.bounds;
+        let window = stack.window;
         for (index, feature) in self.features.iter_mut().enumerate() {
             let area = Rect::from_min_max(
                 Vec2::new(stack.left, stack.y),
                 Vec2::new(stack.right, stack.y + UNBOUNDED),
             );
-            let height = feature.show(ui, area, ID.with(index as u64), design, bounds);
+            let height = feature.show(ui, area, ID.with(index as u64), design, window);
             stack.y += height + stack.gap;
         }
     }

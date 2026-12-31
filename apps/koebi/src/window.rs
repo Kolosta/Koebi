@@ -344,7 +344,7 @@ impl AppWindow {
                         language,
                         files,
                     };
-                    settings.show(ui, rest, design, &mut shared);
+                    settings.show(ui, rest, area, design, &mut shared);
                     // Settings take no part in the eyedropper's session: a press ends it.
                     picking::elsewhere(ui, area, &mut shown.picking);
                 }

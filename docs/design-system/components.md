@@ -481,6 +481,9 @@ One component draws every list of the application (outliner, layers, color usage
 
 ## Menus
 
+These rules hold for every menu of the application: context menus, dropdowns, menu buttons, the
+menu bar and searching menus.
+
 - **Items** (`MenuItem`): actions with an icon, a label, a shortcut hint, disabled or marked as the
   current choice (`.selected(true)`), explained in a tooltip when the pointer rests on its
   row (`.tooltip(text)`), its icon in a color of its own while it is enabled (`.tinted(color)`:
@@ -488,7 +491,10 @@ One component draws every list of the application (outliner, layers, color usage
   (`.indented(steps)`: a tree listed flat); submenus (`MenuItem::submenu(label, &items)`),
   eight levels deep at most; separators and titles. A menu listing names (`MenuItems::with`)
   reuses its storage from frame to frame.
-  Columns line up across a menu: marks, icons, labels, shortcuts, submenu arrows.
+  Columns line up across a menu: marks, icons, labels, shortcuts, submenu arrows. Every arrow
+  has one size, the dropdowns' own (`menu.chevron.size`).
+- **Tooltips**: an item says in a sentence what it does. A disabled item stays in its place,
+  dimmed; the pointer still rests on it, and its tooltip says why it is disabled.
 - **Options**: one set or not (`.checked(on)`) shows the box of a checkbox (`checkbox.*`) before
   its label, where an icon would lie, and the whole row changes it. The current one of several (`.radio(on)`) takes the
   selected colors, and its menu keeps no room for a mark. Radio items next to one another make a
@@ -507,20 +513,31 @@ One component draws every list of the application (outliner, layers, color usage
   lies over the item last chosen, or the first one that can be chosen, at
   `menu.open.pointer-share` of its width; a menu that would leave the window stays inside it, and
   the pointer then lies elsewhere. The choice is remembered for as long as the `MenuState` lives. `Ui::menu` draws it and its open submenus on the floating
-  layer, kept inside the window, and returns the item chosen this frame: `MenuChoice::index`
+  layer and returns the item chosen this frame: `MenuChoice::index`
   in its own list, `MenuChoice::path` from the root (`[2, 0]`: the first item of the submenu
   of the root's third item).
+- **Room**: menus lie above the whole interface and take the whole window, whatever the region of
+  their control: pass the window's rectangle to `Ui::menu`, `Dropdown::show` and `Ui::popup`,
+  never an editor's or a page's. It is also what catches the presses outside the menus: with a
+  smaller one, those beyond it reach what lies there. A caller that needs a smaller room says why
+  in a comment.
 - **Placement** (`Placement`): a side of the control (`Side`: below, above, right, left) and
   an alignment along it (`PanelAlign`: start, end); the menu flips to the other side or alignment when the
   window has no room, unless `flip` is off. A menu below or above its control is at least as
   wide; where the two meet, their corners are square (`Placed::control_corners`,
   `Placed::panel_corners`). An open menu follows its control when the layout moves
   (`MenuState::follow`).
-- **Submenus** open beside their item when the pointer rests on it for
-  `semantic.input.submenu.delay` or at a press, cascading the way the previous level went
-  (a level that flipped left keeps the next ones on the left). While the pointer heads from the item
-  towards the open submenu, the items it crosses wait for `semantic.input.submenu.grace`
-  before taking over.
+- **Submenus** open beside their item, `menu.submenu.gap` away from their menu, at a press or when
+  the pointer rests on the item, cascading the way the previous level went (a level that flipped
+  left keeps the next ones on the left). The rest lasts `semantic.input.submenu.delay` when no
+  submenu is open beside the menu. Once one is, another item takes over after the shorter
+  `semantic.input.submenu.switch-delay`: its submenu replaces the open one, or closes it.
+  A press in the gap does nothing.
+- **Safe triangle**: its corners are the point where the pointer left the item of the open submenu
+  and the two near corners of that submenu. While the pointer moves inside it, the items it
+  crosses neither highlight nor switch the submenu. Leaving the triangle, staying still for
+  `semantic.input.submenu.switch-delay`, or `semantic.input.submenu.grace` since it left the item
+  ends the wait: the item under the pointer is highlighted and its rest starts.
 - **Choosing** takes a press on an item, or the release over it of the press that opened the menu:
   held down, it lights the items it moves over and opens submenus by resting. Released before it
   moved past `semantic.input.drag-threshold`, it leaves the menu open.

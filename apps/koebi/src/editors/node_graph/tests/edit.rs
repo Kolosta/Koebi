@@ -467,6 +467,28 @@ fn a_press_on_another_dropdown_closes_the_open_menu_and_chooses_nothing() {
 }
 
 #[test]
+fn a_field_s_menu_has_the_whole_window_not_the_editor_alone() {
+    // Regression test for #480: a field's menu had the editor as its room. A press past the
+    // editor's edge missed it, and reached what lies there.
+    let (document, ..) = document();
+    let mut harness = Harness::new(document);
+    let mut copies = NodeId(0);
+    harness.edit(|document| copies = document.add_node(array::KIND).expect("a node"));
+    harness.graph = Some(Rect::from_origin_size(Vec2::ZERO, Vec2::new(320.0, 110.0)));
+    harness.frame();
+    let line = field(copies, array::LINE.index());
+    harness.centered(copies, array::LINE.index());
+    let dropdown = harness.rect_of(line);
+    harness.click_widget(line);
+    assert_eq!(harness.view.fields.open(), Some(line));
+    // Below the editor, beside the menu, too near for the distance alone to close it.
+    let past = Vec2::new(dropdown.max.x + 12.0, harness.graph_rect().max.y + 6.0);
+    harness.click_on(past);
+    harness.frame();
+    assert_eq!(harness.view.fields.open(), None);
+}
+
+#[test]
 fn another_document_closes_the_open_menu() {
     // Two documents alike: their arrays share their id.
     let with_array = || {

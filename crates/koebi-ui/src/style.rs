@@ -222,9 +222,12 @@ pub struct InputStyle {
     pub tooltip_delay_short: Duration,
     /// How long the pointer rests on a hover-revealed element before it appears.
     pub hover_delay: Duration,
-    /// How long the pointer rests on the item of a submenu before the submenu opens.
+    /// How long the pointer rests on the item of a submenu before the submenu opens, none
+    /// being open.
     pub submenu_delay: Duration,
-    /// How long an open submenu waits for the pointer heading towards it.
+    /// How long the pointer rests on another item before it takes over from the open submenu.
+    pub submenu_switch_delay: Duration,
+    /// How long at most an open submenu waits for the pointer heading towards it.
     pub submenu_grace: Duration,
     /// How far the pointer goes from the open menus before they close; 0 never.
     pub menu_close_distance: f32,
@@ -242,6 +245,7 @@ impl InputStyle {
             tooltip_delay_short: tokens.get(semantic::INPUT_TOOLTIP_DELAY_SHORT),
             hover_delay: tokens.get(semantic::INPUT_HOVER_DELAY),
             submenu_delay: tokens.get(semantic::INPUT_SUBMENU_DELAY),
+            submenu_switch_delay: tokens.get(semantic::INPUT_SUBMENU_SWITCH_DELAY),
             submenu_grace: tokens.get(semantic::INPUT_SUBMENU_GRACE),
             menu_close_distance: tokens.get(semantic::INPUT_MENU_CLOSE_DISTANCE),
         }

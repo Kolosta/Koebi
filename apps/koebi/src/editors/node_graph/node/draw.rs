@@ -41,14 +41,14 @@ impl Shapes {
     /// at any scale; where the labels are too small to read, its fields are inert (ADR 0041),
     /// and when `pictures` are given it is drawn again from its own among them. Lengths
     /// read as `lengths`; the fields keep their states in `states`, list and pick objects through
-    /// `objects` and keep their menus and pickers inside `bounds` (the editor, in the window);
+    /// `objects` and keep their menus and pickers inside `window`;
     /// what the nodes show of their sockets is asked for through `inspecting`.
     pub(in crate::editors::node_graph) fn draw(
         &self,
         ui: &mut Ui<'_>,
         (id, graph, selection, in_sight): (WidgetId, &Graph, &Selection, Option<Rect>),
         style: &Style,
-        (lengths, states, mut objects, bounds): (Lengths, &mut States, Objects<'_>, Rect),
+        (lengths, states, mut objects, window): (Lengths, &mut States, Objects<'_>, Rect),
         mut inspecting: Inspecting<'_>,
         pictures: Option<&mut Pictures>,
     ) {
@@ -70,7 +70,7 @@ impl Shapes {
                     lengths,
                     states: &mut *states,
                     objects: objects.reborrow(),
-                    bounds,
+                    window,
                     is_inert,
                 };
                 let drawn = (detail, &mut inspecting, pictures.as_deref_mut());
@@ -189,7 +189,7 @@ impl Shapes {
                 lengths: detail.lengths,
                 states: &mut *detail.states,
                 objects: detail.objects.reborrow(),
-                bounds: detail.bounds,
+                window: detail.window,
                 is_inert: detail.is_inert,
             };
             let at = (row_rect, shape.column);

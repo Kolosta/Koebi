@@ -21,7 +21,7 @@ impl Ui<'_> {
     /// menu open in the popup closes first); moving away never does, so that its content can
     /// be dragged.
     ///
-    /// Like a menu, it is kept inside `bounds` (the window, in its logical pixels) and opens at
+    /// Like a menu, it is kept inside `window` (the whole window, in its logical pixels) and opens at
     /// the window's scale beside its anchor mapped to the window: `size` and the content's
     /// rectangle are unscaled, whatever the space it is shown from.
     pub fn popup<R>(
@@ -29,7 +29,7 @@ impl Ui<'_> {
         id: WidgetId,
         state: &mut MenuState,
         size: Vec2,
-        bounds: Rect,
+        window: Rect,
         add: impl FnOnce(&mut Self, Rect) -> R,
     ) -> Option<R> {
         // Placed at the window's scale, beside its anchor mapped to the window; a space that
@@ -52,19 +52,19 @@ impl Ui<'_> {
         let total = size + inset * 2.0;
         let placed = match anchor {
             Anchor::Point(point) | Anchor::Pointer(point) | Anchor::Origin(point) => Placed {
-                rect: at_point(point, total, bounds),
+                rect: at_point(point, total, window),
                 side: Side::Right,
                 align: PanelAlign::Start,
             },
             Anchor::Control(control, placement) => {
-                let placed = placement.place(control, total, bounds);
+                let placed = placement.place(control, total, window);
                 state.placed = Some(placed);
                 placed
             }
         };
         let mut result = None;
         self.on_layer(Layer::FLOATING, |ui| {
-            let outside = ui.interact(id.with(OUTSIDE), bounds);
+            let outside = ui.interact(id.with(OUTSIDE), window);
             if outside.pressed || outside.secondary_pressed {
                 state.close();
                 return;

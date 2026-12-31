@@ -334,11 +334,11 @@ impl<'a> Dropdown<'a> {
             .size(ui)
     }
 
-    /// Shows the dropdown in `rect` and its menu when open, kept inside `bounds` (the
+    /// Shows the dropdown in `rect` and its menu when open, kept inside `window` (the
     /// window, in its logical pixels); returns the item chosen this frame.
-    pub fn show(self, ui: &mut Ui<'_>, rect: Rect, bounds: Rect) -> Option<MenuChoice> {
+    pub fn show(self, ui: &mut Ui<'_>, rect: Rect, window: Rect) -> Option<MenuChoice> {
         let (_, state) = self.button.show_with_menu(ui, rect);
-        ui.menu(self.id.with(MENU_KEY), state?, self.items, bounds)
+        ui.menu(self.id.with(MENU_KEY), state?, self.items, window)
     }
 }
 

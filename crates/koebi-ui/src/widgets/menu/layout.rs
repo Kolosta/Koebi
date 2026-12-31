@@ -32,6 +32,16 @@ impl Frame {
     }
 }
 
+/// The gap between `menu` and `submenu` beside it, over the height they share; `None` when they
+/// touch or lie over each other.
+pub(super) fn between(menu: Rect, submenu: Rect) -> Option<Rect> {
+    let gap = Rect::from_min_max(
+        Vec2::new(menu.max.x.min(submenu.max.x), menu.min.y.max(submenu.min.y)),
+        Vec2::new(menu.min.x.max(submenu.min.x), menu.max.y.min(submenu.max.y)),
+    );
+    (gap.max.x > gap.min.x && gap.max.y > gap.min.y).then_some(gap)
+}
+
 /// The offset of the top of `item`'s row from the top of the items, and its height.
 fn row_span(style: &MenuStyle, items: &[MenuItem<'_>], item: usize) -> (f32, f32) {
     let top = items
@@ -45,8 +55,8 @@ fn row_span(style: &MenuStyle, items: &[MenuItem<'_>], item: usize) -> (f32, f32
 
 impl Ui<'_> {
     /// Lays every open level out: the root beside its control (at least as wide when above or
-    /// below it) or at its point, each submenu beside its item, its first row level with the
-    /// item, on the side the previous level went. Scrolls the level the keyboard moved in to
+    /// below it) or at its point, each submenu beside its item, `menu.submenu.gap` from
+    /// its menu, its first row level with the item, on the side the previous level went. Scrolls the level the keyboard moved in to
     /// show its highlight. A searching root's rows lie below its search field's band (`search`,
     /// [`Ui::search_head`]), and it keeps the size it opened with while what it lists changes:
     /// it neither shrinks nor moves.
@@ -134,8 +144,8 @@ impl Ui<'_> {
                 (_, _, Some((row, panel, side))) => {
                     let inset = style.border_width + style.rows_inset();
                     let control = Rect::from_min_max(
-                        Vec2::new(panel.min.x, row.min.y - inset),
-                        Vec2::new(panel.max.x, row.max.y + inset),
+                        Vec2::new(panel.min.x - style.submenu_gap, row.min.y - inset),
+                        Vec2::new(panel.max.x + style.submenu_gap, row.max.y + inset),
                     );
                     Placement::new(side).place(control, size, bounds)
                 }
@@ -256,7 +266,7 @@ pub(super) fn measure(ui: &mut Ui<'_>, items: &[MenuItem<'_>]) -> Columns {
         0.0
     };
     let arrow = if columns.arrow {
-        style.icon_gap + style.icon_size
+        style.icon_gap + style.chevron_size
     } else {
         0.0
     };
@@ -459,15 +469,13 @@ fn draw_parts(
         MenuItem::Action(action) => (action.tint.filter(|_| action.enabled), action.indent),
         _ => (None, 0),
     };
-    let slot = |x: f32| {
+    let square = |x: f32, side: f32| {
         icon_bounds(
-            Rect::from_min_max(
-                Vec2::new(x, text.min.y),
-                Vec2::new(x + style.icon_size, text.max.y),
-            ),
-            style.icon_size,
+            Rect::from_min_max(Vec2::new(x, text.min.y), Vec2::new(x + side, text.max.y)),
+            side,
         )
     };
+    let slot = |x: f32| square(x, style.icon_size);
     let mut x = text.min.x;
     if let MenuMark::Check(mut on) = mark {
         // The row reacts, its box only shows.
@@ -487,14 +495,14 @@ fn draw_parts(
     }
     let mut end = text.max.x;
     if columns.arrow {
-        end -= style.icon_size;
+        end -= style.chevron_size;
         if matches!(item, MenuItem::Submenu(_)) {
             let arrow = if toward_left {
                 koebi_icons::interface::CHEVRON_LEFT
             } else {
                 koebi_icons::interface::CHEVRON_RIGHT
             };
-            ui.icon(slot(end), arrow, colors.icon);
+            ui.icon(square(end, style.chevron_size), arrow, colors.icon);
         }
         end -= style.icon_gap;
     }

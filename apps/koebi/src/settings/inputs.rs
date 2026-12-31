@@ -103,6 +103,10 @@ impl InputsPage {
                 tr("Menus"),
                 &[
                     millis(s::INPUT_SUBMENU_DELAY.id(), tr("Submenu delay")),
+                    millis(
+                        s::INPUT_SUBMENU_SWITCH_DELAY.id(),
+                        tr("Submenu switch delay"),
+                    ),
                     millis(s::INPUT_SUBMENU_GRACE.id(), tr("Submenu grace")),
                     pixels(s::INPUT_MENU_CLOSE_DISTANCE.id(), tr("Closing distance")),
                 ],

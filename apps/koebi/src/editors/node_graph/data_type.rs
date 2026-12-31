@@ -59,13 +59,13 @@ pub(super) fn width(ui: &mut Ui<'_>, family: &KindFamily, style: &Style) -> f32 
 }
 
 /// Draws the Type row of `node`, whose kind belongs to `family`, in `place` (its line inside
-/// the node's padding), its menu kept inside `bounds` (in the window), its id `id`; the type
+/// the node's padding), its menu kept inside `window`, its id `id`; the type
 /// chosen goes to `states`, applied once the nodes are drawn.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (node, family): (&Node, &KindFamily),
-    (place, bounds): (Rect, Rect),
+    (place, window): (Rect, Rect),
     states: &mut States,
 ) {
     let KindRef::Static(kind) = node.kind() else {
@@ -80,7 +80,7 @@ pub(super) fn draw(
         })
     });
     let listed = &items[..family.kinds.len().min(MAX)];
-    let chosen = fields::dropdown(ui, id, (listed, name(current)), (place, bounds), states);
+    let chosen = fields::dropdown(ui, id, (listed, name(current)), (place, window), states);
     let chosen = chosen.and_then(|index| family.kinds.get(index));
     if let Some(&(ty, _)) = chosen.filter(|&&(ty, _)| ty != current) {
         states.retype(node.id(), ty);

@@ -282,7 +282,7 @@ impl<'a> ColorField<'a> {
         self
     }
 
-    /// Whether its picker has an eyedropper, picking anywhere in the bounds the field is shown
+    /// Whether its picker has an eyedropper, picking anywhere in the window the field is shown
     /// in (on by default).
     #[must_use]
     pub fn eyedropper(mut self, eyedropper: bool) -> Self {
@@ -308,9 +308,9 @@ impl<'a> ColorField<'a> {
         self
     }
 
-    /// Shows the field in `rect` and its picker while open, kept inside `bounds` (the window, in
+    /// Shows the field in `rect` and its picker while open, kept inside `window` (the window, in
     /// its logical pixels).
-    pub fn show(self, ui: &mut Ui<'_>, rect: Rect, bounds: Rect) -> ColorFieldResponse {
+    pub fn show(self, ui: &mut Ui<'_>, rect: Rect, window: Rect) -> ColorFieldResponse {
         let response = ui.interact(self.id, rect);
         let style = ui.styles().color_field;
         let menu = &mut self.state.menu;
@@ -369,7 +369,7 @@ impl<'a> ColorField<'a> {
         // The panel takes the menu, the picker the rest.
         let ColorFieldState { menu, picker } = state;
         let picked = ui
-            .popup(id.with(2), menu, size, bounds, |ui, content| {
+            .popup(id.with(2), menu, size, window, |ui, content| {
                 let mut shown = ColorPicker::new(id.with(1), picker, color)
                     .shape(shape)
                     .palette(palette)

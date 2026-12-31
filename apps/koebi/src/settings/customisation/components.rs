@@ -390,7 +390,7 @@ impl ComponentPages {
         keymap: &Keymap,
     ) {
         const ID: WidgetId = WidgetId::new("customisation-components");
-        let bounds = stack.bounds;
+        let window = stack.window;
         let slot = options::reset_slot(design);
         let Self { kinds, live } = self;
         for (index, kind) in kinds.iter_mut().enumerate() {
@@ -413,12 +413,12 @@ impl ComponentPages {
                     for (number, page) in pages.iter_mut().enumerate() {
                         let at = Rect::from_min_max(Vec2::new(rect.min.x, y), rect.max);
                         let key = id.with(number as u64 + 1);
-                        y += show_page(ui, at, key, design, keymap, page, live, bounds);
+                        y += show_page(ui, at, key, design, keymap, page, live, window);
                     }
                     y - rect.min.y
                 });
             if let Some(trailing) = shown.trailing {
-                options::header_dot(ui, trailing, id.with(0), design, tokens, menu, bounds);
+                options::header_dot(ui, trailing, id.with(0), design, tokens, menu, window);
             }
             stack.y += shown.height + stack.gap;
         }
@@ -465,7 +465,7 @@ fn show_page(
     keymap: &Keymap,
     page: &mut Page,
     live: &mut Live,
-    bounds: Rect,
+    window: Rect,
 ) -> f32 {
     let slot = options::reset_slot(design);
     let Page {
@@ -513,7 +513,7 @@ fn show_page(
             if doc.preview != Preview::None {
                 section(ui, &mut y, tr("Try it"));
                 let at = Rect::from_min_max(Vec2::new(inner.min.x, y), inner.max);
-                y += try_it(ui, at, id.with(2), doc.preview, live, bounds) + gap;
+                y += try_it(ui, at, id.with(2), doc.preview, live, window) + gap;
             }
             if let Some(actions) = doc.actions {
                 section(ui, &mut y, tr("Shortcuts"));
@@ -524,7 +524,7 @@ fn show_page(
                 for (index, option) in behaviour.iter_mut().enumerate() {
                     let at = Rect::from_min_max(Vec2::new(rect.min.x, y), rect.max);
                     let key = id.with(100 + index as u64);
-                    y += options::show_option(ui, at, key, design, option, bounds);
+                    y += options::show_option(ui, at, key, design, option, window);
                 }
                 y += gap;
             }
@@ -537,7 +537,7 @@ fn show_page(
                     for (index, option) in rows.iter_mut().enumerate() {
                         let at = Rect::from_min_max(Vec2::new(inner.min.x, y), inner.max);
                         let key = id.with(1000 + index as u64);
-                        y += options::show_option(ui, at, key, design, option, bounds);
+                        y += options::show_option(ui, at, key, design, option, window);
                     }
                     y - inner.min.y
                 },
@@ -546,7 +546,7 @@ fn show_page(
             y - rect.min.y
         });
     if let Some(trailing) = shown.trailing {
-        options::header_dot(ui, trailing, id.with(0), design, tokens, menu, bounds);
+        options::header_dot(ui, trailing, id.with(0), design, tokens, menu, window);
     }
     shown.height
 }
@@ -624,7 +624,7 @@ fn try_it(
     id: WidgetId,
     preview: Preview,
     live: &mut Live,
-    bounds: Rect,
+    window: Rect,
 ) -> f32 {
     let row = ui.styles().button.height;
     let control = Rect::from_origin_size(area.min, Vec2::new(CONTROL * 1.5, row));
@@ -665,7 +665,7 @@ fn try_it(
                 &CHOICE_NAMES.map(|name| MenuItem::action(tr(name))),
             )
             .label(label)
-            .show(ui, control, bounds)
+            .show(ui, control, window)
             {
                 live.choice = choice.index();
             }
@@ -674,7 +674,7 @@ fn try_it(
         Preview::ColorField => {
             ColorField::new(id, &mut live.color, &mut live.color_state)
                 .dropdown(true)
-                .show(ui, control, bounds);
+                .show(ui, control, window);
             row
         }
         Preview::CurveEditor => {

@@ -7055,6 +7055,10 @@ msgid "Submenu delay"
 msgstr "サブメニューの遅延"
 
 #: apps/koebi/src/settings/inputs.rs
+msgid "Submenu switch delay"
+msgstr "サブメニューの切り替え遅延"
+
+#: apps/koebi/src/settings/inputs.rs
 msgid "Submenu grace"
 msgstr "サブメニューの猶予"
 

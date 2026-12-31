@@ -59,12 +59,14 @@ pub(super) struct Rest {
     pub(super) since: Duration,
 }
 
-/// Where the pointer was last seen over the item of the open submenu, and when: while it
-/// heads from there towards the submenu, the items it crosses do not take over.
+/// Where the pointer was last seen over the item, listed by `level`, of an open submenu: while
+/// it heads from there towards the submenu, the items it crosses do not take over.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Aim {
+    pub(super) level: usize,
     pub(super) origin: Vec2,
-    pub(super) since: Duration,
+    /// When it left the item, and when it last moved since.
+    pub(super) left: Option<(Duration, Duration)>,
 }
 
 /// Whether a menu is open, where, its open submenus and their highlighted items. Keep one per
@@ -260,6 +262,16 @@ impl MenuState {
         self.depth = self.depth.min(level + 1);
         self.aim = None;
         self.waiting = false;
+    }
+
+    /// The pointer, at `pointer`, lies over the item of `level` whose submenu is open: what it
+    /// heads for from now on is measured from here.
+    pub(super) fn aim_from(&mut self, level: usize, pointer: Option<Vec2>) {
+        self.aim = pointer.map(|origin| Aim {
+            level,
+            origin,
+            left: None,
+        });
     }
 
     /// Opens the submenu of `item` of `level` (closing what was open deeper); `false` past
