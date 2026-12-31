@@ -5,7 +5,8 @@
 //!   f64: screen and canvas map exactly at every zoom.
 //! - **Navigation**, each through its editor's own actions ([`Actions`]), so that each editor
 //!   keeps its shortcuts: the middle button drags the canvas, the pointer wrapped in the area
-//!   (ADR 0032) so that the pan never stops at an edge; the wheel and a pinch zoom around the
+//!   (ADR 0032) so that the pan never stops at an edge, a tenth as fast under Shift and by steps
+//!   of the grid under Ctrl, once pressed during the drag; the wheel and a pinch zoom around the
 //!   pointer, keys around the middle; steps pan; two fingers on a touch screen drag and spread
 //!   the canvas. Notches of the wheel a component under the pointer takes (a number field with
 //!   Ctrl) leave the canvas alone.
@@ -19,7 +20,10 @@ use koebi_core::{Rect, Vec2};
 use koebi_design::value::CubicBezier;
 use koebi_geom::{Point, Vector};
 use koebi_input::ActionDef;
+use koebi_render::DotGrid;
 use koebi_ui::{Amount, PointerButton, Ui, VirtualCursor};
+
+use super::pointer::Follow;
 
 /// The point of the canvas at the middle of the area, and logical pixels per canvas unit.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,18 +114,58 @@ pub(crate) struct Steps {
     pub(crate) zoom: f64,
     /// The logical pixels one step of a pan moves.
     pub(crate) pan: f64,
+    /// The spacing of the grid shown ([`grid_spacing`]), in canvas units, which a drag under
+    /// Ctrl moves by; `None` without a grid.
+    pub(crate) grid: Option<f64>,
     /// The zoom's limits.
     pub(crate) range: ZoomRange,
 }
 
+/// The spacing of the grid's dots shown at `zoom`, in canvas units: the finer level's once it
+/// shows more than half.
+pub(crate) fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
+    dots.levels(zoom).map(|levels| {
+        if levels.fine > 0.5 {
+            levels.spacing / f64::from(dots.subdivisions)
+        } else {
+            levels.spacing
+        }
+    })
+}
+
 /// What holds the canvas while it is dragged: the buttons down and the key held when the drag
-/// started, and the cursor it follows, wrapped in the canvas (ADR 0032): the pan never stops
+/// started, and the pointer it follows, wrapped in the canvas (ADR 0032): the pan never stops
 /// at an edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grip {
-    cursor: VirtualCursor,
+    pointer: Follow,
+    /// How far the canvas went since the drag started, in logical pixels.
+    panned: Vector,
+    /// Whether Ctrl is held since the drag started, as Shift may be ([`Follow`]): it means
+    /// nothing until it is pressed again.
+    is_ctrl_held_from_start: bool,
     buttons: [bool; 3],
     key: Option<Key>,
+}
+
+impl Grip {
+    /// Follows this frame's motion of the pointer, wrapped in `area`; how far the canvas goes
+    /// with it, in logical pixels, by whole steps of `grid` pixels under Ctrl.
+    fn follow(&mut self, ui: &mut Ui<'_>, area: Rect, grid: Option<f64>) -> Vector {
+        self.pointer.follow(ui, area);
+        let ctrl = ui.input().modifiers().ctrl();
+        self.is_ctrl_held_from_start &= ctrl;
+        let mut to = wide(self.pointer.moved());
+        if ctrl
+            && !self.is_ctrl_held_from_start
+            && let Some(step) = grid
+        {
+            to = Vector::new((to.x / step).round(), (to.y / step).round()) * step;
+        }
+        let motion = to - self.panned;
+        self.panned = to;
+        motion
+    }
 }
 
 const BUTTONS: [PointerButton; 3] = [
@@ -149,7 +193,7 @@ pub(crate) struct Navigation {
 impl Navigation {
     /// The cursor the drag in progress follows, where the pointer it locks is drawn.
     pub(crate) fn grip(&self) -> Option<VirtualCursor> {
-        self.grip.map(|grip| grip.cursor)
+        self.grip.map(|grip| grip.pointer.cursor())
     }
 
     /// Whether a framing moves the camera.
@@ -213,7 +257,7 @@ impl Navigation {
     ) -> Option<Vec2> {
         let input = ui.input();
         // A drag holds the canvas while a button or the key that started it stays down.
-        if let Some(grip) = self.grip {
+        if let Some(mut grip) = self.grip {
             let held = BUTTONS
                 .iter()
                 .zip(grip.buttons)
@@ -222,11 +266,9 @@ impl Navigation {
                     .key
                     .is_some_and(|key| input.keys_held().any(|held| held == key));
             if held {
-                let mut cursor = grip.cursor;
-                let motion = ui.wrap_pointer(&mut cursor, area);
-                camera.pan(-wide(motion));
-                self.grip = Some(Grip { cursor, ..grip });
-                ui.hold_pointer();
+                let grid = steps.grid.map(|spacing| spacing * camera.zoom);
+                camera.pan(-grip.follow(ui, area, grid));
+                self.grip = Some(grip);
             } else {
                 self.grip = None;
             }
@@ -254,8 +296,11 @@ impl Navigation {
             self.motion = None;
             let input = ui.input();
             let buttons = BUTTONS.map(|button| input.is_button_down(button));
+            let modifiers = input.modifiers();
             self.grip = Some(Grip {
-                cursor: VirtualCursor::new(point),
+                pointer: Follow::holding(point, modifiers.shift()),
+                panned: Vector::ZERO,
+                is_ctrl_held_from_start: modifiers.ctrl(),
                 buttons,
                 // A key starts the drag only when no button is down.
                 key: if buttons.contains(&true) {

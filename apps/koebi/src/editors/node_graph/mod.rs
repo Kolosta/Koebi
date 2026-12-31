@@ -63,7 +63,7 @@ use koebi_ui::{BarLayout, Button, CursorGlyph, Ui, WidgetId};
 use koebi_workspace::EditorId;
 
 use super::lengths::Lengths;
-use super::navigation::{Camera, Navigation, Steps, ZoomRange};
+use super::navigation::{Camera, Navigation, Steps, ZoomRange, grid_spacing};
 use super::picking::Picking;
 use crate::canvas::Previews;
 use node::{Pictures, Shapes, pictures};
@@ -276,6 +276,7 @@ pub(crate) fn show(
         let steps = Steps {
             zoom: style.zoom_step,
             pan: style.pan_step,
+            grid: grid_spacing(&style.dots, view.camera.zoom),
             range: ZOOM_RANGE,
         };
         let canvas = (rect, |_| false);

@@ -557,6 +557,75 @@ fn the_middle_button_drags_the_canvas_until_it_is_released() {
     assert_eq!(harness.view.navigation.grip(), None);
 }
 
+/// Presses the middle button under `modifiers`; where the canvas is then.
+fn grab(harness: &mut Harness, modifiers: Modifiers) -> Point {
+    harness.hold(modifiers);
+    harness.button(MouseButton::Middle, true);
+    harness.frame();
+    harness.view.camera.center
+}
+
+/// Moves the pointer by `by`, which brings the canvas `expected` pixels from `start`.
+#[track_caller]
+fn assert_pans(harness: &mut Harness, start: Point, by: Vec2, expected: Vector) {
+    harness.move_to(harness.pointer + by);
+    harness.frame();
+    let camera = harness.view.camera;
+    let panned = (start - camera.center) * camera.zoom;
+    assert!((panned - expected).length() < 1e-4, "{panned:?}");
+}
+
+/// #475: Shift or Ctrl still held after a precise or snapped move, the middle button pans.
+#[test]
+fn a_pan_ignores_the_modifiers_held_before_it() {
+    let mut harness = Harness::new();
+    harness.move_to(Vec2::new(300.0, 200.0));
+    harness.frame();
+    let held = Modifiers::LEFT_SHIFT.union(Modifiers::LEFT_CTRL);
+    let start = grab(&mut harness, held);
+    let (by, all) = (Vec2::new(40.0, 30.0), Vector::new(40.0, 30.0));
+    assert_pans(&mut harness, start, by, all);
+    // Released and pressed again, each counts.
+    harness.hold(Modifiers::NONE);
+    harness.frame();
+    harness.hold(Modifiers::LEFT_SHIFT);
+    assert_pans(&mut harness, start, by, all * 1.1);
+    harness.hold(Modifiers::LEFT_CTRL);
+    let zoom = harness.view.camera.zoom;
+    let step = grid_spacing(&harness.style().dots, zoom).expect("a grid") * zoom;
+    let nearest = |pixels: f64| (pixels / step).round() * step;
+    let stepped = Vector::new(nearest(44.0), nearest(33.0));
+    assert!((stepped - all * 1.1).length() > 1.0, "a point off the grid");
+    assert_pans(&mut harness, start, Vec2::ZERO, stepped);
+}
+
+#[test]
+fn shift_slows_a_pan_and_ctrl_moves_it_by_steps_of_the_grid() {
+    let mut harness = Harness::new();
+    harness.move_to(Vec2::new(300.0, 200.0));
+    harness.frame();
+    let zoom = harness.view.camera.zoom;
+    let step = grid_spacing(&harness.style().dots, zoom).expect("a grid") * zoom;
+    #[allow(clippy::cast_possible_truncation, reason = "a few pixels")]
+    let pixels = step as f32;
+    // Shift, pressed before the pointer moves: a tenth of the motion.
+    let start = grab(&mut harness, Modifiers::NONE);
+    harness.hold(Modifiers::LEFT_SHIFT);
+    let by = Vec2::new(10.0 * pixels, 0.0);
+    assert_pans(&mut harness, start, by, Vector::new(step, 0.0));
+    // Ctrl: the whole steps nearest to where the pointer is, 1.4 and 2.6 steps away.
+    harness.hold(Modifiers::LEFT_CTRL);
+    let by = Vec2::new(0.4 * pixels, 2.6 * pixels);
+    assert_pans(&mut harness, start, by, Vector::new(step, 3.0 * step));
+    // Less than half a step more changes nothing.
+    let by = Vec2::new(0.0, 0.2 * pixels);
+    assert_pans(&mut harness, start, by, Vector::new(step, 3.0 * step));
+    // Released, the canvas is where the pointer brings it.
+    harness.hold(Modifiers::NONE);
+    let all = Vector::new(1.4 * step, 2.8 * step);
+    assert_pans(&mut harness, start, Vec2::ZERO, all);
+}
+
 #[test]
 fn a_pan_carried_past_the_edge_keeps_going_and_ends_with_one_warp() {
     let mut harness = Harness::new();

@@ -1435,7 +1435,10 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
+msgid ""
+"Drags the canvas with the pointer while the button stays down, "
+"whatever modifiers are held. Pressed during the drag, Shift "
+"slows it to a tenth and Ctrl moves it by steps of the grid."
 msgstr ""
 
 #: apps/koebi/src/editors/node_graph/actions.rs

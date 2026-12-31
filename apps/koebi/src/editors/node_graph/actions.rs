@@ -5,8 +5,8 @@
 use koebi_core::input::{Key, ModifierKey, MouseButton};
 use koebi_i18n::n_;
 use koebi_input::{
-    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Hint, PinchDirection, Shortcut, Trigger,
-    WheelDirection,
+    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Hint, ModifierRule, PinchDirection,
+    Shortcut, Trigger, WheelDirection,
 };
 
 use super::{NODE_GRAPH, adding, context, cutting, levels, moving, select};
@@ -67,9 +67,15 @@ pub(crate) static ZOOM_OUT: ActionDef = ActionDef {
 pub(crate) static PAN: ActionDef = ActionDef {
     id: "node-graph.pan",
     label: n_!("Pan"),
-    description: n_!("Drags the canvas with the pointer while the button stays down."),
+    description: n_!(
+        "Drags the canvas with the pointer while the button stays down, whatever modifiers are \
+        held. Pressed during the drag, Shift slows it to a tenth and Ctrl moves it by steps of \
+        the grid."
+    ),
     context: NODE_GRAPH,
-    defaults: &[Shortcut::button(MouseButton::Middle, ButtonTrigger::Press)],
+    defaults: &[
+        Shortcut::button(MouseButton::Middle, ButtonTrigger::Press).modifiers(ModifierRule::ANY)
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::View, 7)),

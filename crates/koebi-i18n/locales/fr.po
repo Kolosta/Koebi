@@ -1451,10 +1451,15 @@ msgstr "Déplacer la vue"
 
 #: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
+msgid ""
+"Drags the canvas with the pointer while the button stays down, "
+"whatever modifiers are held. Pressed during the drag, Shift "
+"slows it to a tenth and Ctrl moves it by steps of the grid."
 msgstr ""
 "Fait glisser le canevas avec le pointeur tant que le bouton "
-"reste enfoncé."
+"reste enfoncé, quelles que soient les touches de modification "
+"maintenues. Enfoncée pendant le glissement, Maj le ralentit "
+"à un dixième et Ctrl le fait avancer par pas de la grille."
 
 #: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/viewport.rs
@@ -9516,6 +9521,11 @@ msgstr "Division verticale"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "Division horizontale"
+
+#~ msgid "Drags the canvas with the pointer while the button stays down."
+#~ msgstr ""
+#~ "Fait glisser le canevas avec le pointeur tant que le bouton "
+#~ "reste enfoncé."
 
 #~ msgid "Boolean"
 #~ msgstr "Booléen"
