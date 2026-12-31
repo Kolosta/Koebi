@@ -1,7 +1,7 @@
 ---
 name: review-pr
 description: Review a pull request of someone else (or one the user names) and prepare the decision, to accept, to ask for changes or to refuse. Publishes, corrects, merges or closes only what the user confirms after reading it.
-argument-hint: "<pull request number>"
+argument-hint: "<pull request number> [<your opinion>]"
 ---
 
 Review the pull request: $ARGUMENTS
