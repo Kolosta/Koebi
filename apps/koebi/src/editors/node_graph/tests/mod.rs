@@ -60,6 +60,7 @@ mod objects;
 mod pictures;
 mod previews;
 mod ranges;
+mod regions;
 mod routed;
 mod select;
 mod select_all;

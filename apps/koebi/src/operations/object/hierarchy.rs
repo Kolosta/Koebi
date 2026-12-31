@@ -15,7 +15,8 @@
 //! What would close a loop is refused, and the Info editor says so, whether the operation ran
 //! from its key or from a menu: a group lying in what one of its members shows, or under one of
 //! them (through the parent of the group it goes in); a parent lying under its child (as under
-//! a parent or a group) or showing it.
+//! a parent or a group) or showing it; an object without its parent in the space of a group it
+//! places, by a measure of it.
 //!
 //! [ADR 0028]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0028-document-node-graph.md
 
@@ -28,7 +29,7 @@ use koebi_i18n::{fill, n_, tr, trn};
 use koebi_input::{ActionDef, Shortcut};
 
 use super::super::{Menu, Operation, Outcome};
-use super::{action, selected};
+use super::{action, counted, selected};
 
 /// Groups the selected objects.
 pub(crate) static GROUP: ActionDef = action(
@@ -224,19 +225,24 @@ fn group(session: &mut Session) -> Outcome {
 }
 
 /// Ungroups the selected groups; their members are selected in their stead. Those shown or
-/// referred to elsewhere stay, selected still; says how many.
+/// referred to elsewhere, or whose children would lie in groups they place, stay, selected
+/// still; says how many.
 fn ungroup(session: &mut Session) -> Outcome {
     let groups: Vec<NodeId> = selected(session)
         .filter(|&object| is_group(session, object))
         .collect();
+    let (mut used, mut looping) = (0_u64, 0_u64);
     let ungrouped = session.run(n_!("Ungroup"), |document| {
         let mut selection = document.selection().clone();
-        let mut kept = 0_u64;
         for &group in &groups {
             let members = match ops::ungroup(document, group) {
                 Ok(members) => members,
                 Err(OpError::Shared) => {
-                    kept += 1;
+                    used += 1;
+                    continue;
+                }
+                Err(OpError::Cycle) => {
+                    looping += 1;
                     continue;
                 }
                 Err(error) => return Err(error),
@@ -250,24 +256,33 @@ fn ungroup(session: &mut Session) -> Outcome {
             }
         }
         // None ungrouped: no step.
-        if kept == groups.len() as u64 {
+        if used + looping == groups.len() as u64 {
             return Err(OpError::Shared);
         }
         document.select(selection, n_!("Select"));
-        Ok(kept)
+        Ok(())
     });
-    let said = |count: u64| {
-        let text = trn(
-            "{count} group could not be ungrouped: instances, copies, patterns or nodes use it.",
-            "{count} groups could not be ungrouped: instances, copies, patterns or nodes use them.",
-            count,
-        );
-        fill(text, &[("count", &count)])
-    };
+    let kept = counted([
+        (
+            used,
+            trn(
+                "{count} group could not be ungrouped: instances, copies, patterns or nodes use it.",
+                "{count} groups could not be ungrouped: instances, copies, patterns or nodes use them.",
+                used,
+            ),
+        ),
+        (
+            looping,
+            trn(
+                "{count} group could not be ungrouped: an object would lie in a group that it places, which would close a loop.",
+                "{count} groups could not be ungrouped: objects would lie in groups that they place, which would close a loop.",
+                looping,
+            ),
+        ),
+    ]);
     match ungrouped {
-        Ok(0) => Outcome::Done(None),
-        Ok(kept) => Outcome::Done(Some(said(kept))),
-        Err(RunError::Failed(OpError::Shared)) => Outcome::Refused(said(groups.len() as u64)),
+        Ok(()) => Outcome::Done(kept),
+        Err(RunError::Failed(OpError::Shared)) => kept.map_or(Outcome::Nothing, Outcome::Refused),
         Err(error) => failed("ungrouped", &error),
     }
 }
@@ -311,7 +326,8 @@ fn parent(session: &mut Session) -> Outcome {
     }
 }
 
-/// Clears the parents of the selected objects that have one, in the way `mode` says.
+/// Clears the parents of the selected objects that have one, in the way `mode` says. Those that
+/// would lie in a group they place keep theirs; says how many.
 fn clear(session: &mut Session, mode: ClearParent) -> Outcome {
     let graph = session.document().graph();
     let children: Vec<NodeId> = selected(session)
@@ -322,14 +338,32 @@ fn clear(session: &mut Session, mode: ClearParent) -> Outcome {
         ClearParent::KeepTransform => n_!("Clear and Keep Transformation"),
         ClearParent::Inverse => n_!("Clear Parent Inverse"),
     };
+    let mut looping = 0_u64;
     let cleared = session.run(label, |document| {
         for &child in &children {
-            ops::clear_parent(document, child, mode)?;
+            match ops::clear_parent(document, child, mode) {
+                Ok(()) => {}
+                Err(OpError::Cycle) => looping += 1,
+                Err(error) => return Err(error),
+            }
         }
-        Ok::<(), OpError>(())
+        // None cleared: no step.
+        if looping > 0 && looping == children.len() as u64 {
+            return Err(OpError::Cycle);
+        }
+        Ok(())
     });
+    let kept = counted([(
+        looping,
+        trn(
+            "{count} object kept its parent: it would lie in a group that it places, which would close a loop.",
+            "{count} objects kept their parents: each would lie in a group that it places, which would close a loop.",
+            looping,
+        ),
+    )]);
     match cleared {
-        Ok(()) => Outcome::Done(None),
+        Ok(()) => Outcome::Done(kept),
+        Err(RunError::Failed(OpError::Cycle)) => kept.map_or(Outcome::Nothing, Outcome::Refused),
         Err(error) => failed("cleared of their parents", &error),
     }
 }

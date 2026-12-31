@@ -19,12 +19,14 @@ mod nodes;
 mod pickable;
 mod places;
 mod references;
+mod regions;
 mod setup;
 mod stacks;
 mod swatches;
 mod types;
 mod wiring;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use koebi_core::LinearRgba;
@@ -79,6 +81,7 @@ pub use places::{
     paint_at, paints_at, place_of, remove_paints_at, set_input_at,
 };
 pub use references::{may_refer, refer, referable};
+pub use regions::{Uncovered, uncovered};
 pub use setup::set_setup;
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
@@ -146,6 +149,34 @@ fn transaction<R>(
     f: impl FnOnce(&mut Document) -> Result<R, OpError>,
 ) -> Result<R, OpError> {
     doc.transaction(label, f)
+}
+
+/// [`transaction`], refused with [`OpError::Cycle`] when `f` leaves a link closing a cycle that
+/// closed none before it. Of the links closing one, the newest is invalid: maybe another than
+/// those `f` made. And an edge no link shows may close it, as an object lies in the space of
+/// what holds it, which a measure of that object may place.
+fn acyclic_transaction<R>(
+    doc: &mut Document,
+    label: &str,
+    f: impl FnOnce(&mut Document) -> Result<R, OpError>,
+) -> Result<R, OpError> {
+    let invalid_before = invalid_links(doc.graph());
+    transaction(doc, label, |doc| {
+        let done = f(doc)?;
+        if invalid_links(doc.graph()).is_subset(&invalid_before) {
+            Ok(done)
+        } else {
+            Err(OpError::Cycle)
+        }
+    })
+}
+
+/// The invalid links of `graph`.
+fn invalid_links(graph: &Graph) -> BTreeSet<LinkId> {
+    (graph.statuses().iter())
+        .filter(|(_, status)| matches!(status, LinkStatus::Invalid(_)))
+        .map(|(&id, _)| id)
+        .collect()
 }
 
 /// The graph at `at` (ADR 0036): the document's top graph for an empty address.
@@ -1739,7 +1770,7 @@ pub fn group(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpError> 
     if !masks::has_strays(doc, objects) {
         return group_layers(doc, objects);
     }
-    transaction(doc, "Group", |doc| {
+    acyclic_transaction(doc, "Group", |doc| {
         masks::release_masks(doc, objects)?;
         group_layers(doc, objects)
     })
@@ -1758,26 +1789,27 @@ fn group_layers(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpErro
         .filter_map(|member| evaluator.bounds(doc, member.object))
         .reduce(Rect::union);
     let origin = bounds.map_or_else(|| Member::middle(&members), Rect::center);
-    transaction(doc, "Group", |doc| {
+    // Nor a loop of transforms: the group under one of its members, through the parent of the
+    // group it goes in.
+    acyclic_transaction(doc, "Group", |doc| {
         let content = add(doc, merge::KIND)?;
         let group = add(doc, group_object::KIND)?;
-        let mut made = Vec::with_capacity(members.len() + 2);
-        made.push(link(
+        link(
             doc,
             SocketRef::new(content, merge::LAYER.index()),
             SocketRef::new(group, group_object::CONTENT.index()),
             None,
             None,
-        )?);
+        )?;
         // Just above the topmost: where it lay, once the members leave.
         let above = doc.graph().position_of(top_entered).map(|top| top + 1);
-        made.push(link(
+        link(
             doc,
             SocketRef::new(group, group_object::LAYER.index()),
             SocketRef::new(stack, merge::LAYERS.index()),
             above,
             Some(MergeEntry::default()),
-        )?);
+        )?;
         let to_space = transforms::space(doc.graph(), group)
             .inverse()
             .ok_or(OpError::Degenerate)?;
@@ -1795,26 +1827,16 @@ fn group_layers(doc: &mut Document, objects: &[NodeId]) -> Result<NodeId, OpErro
             let layer = placement(doc.graph(), member.object)
                 .ok_or(OpError::WrongKind(member.object))?
                 .layer;
-            made.push(link(
+            link(
                 doc,
                 SocketRef::new(member.object, layer),
                 SocketRef::new(content, merge::LAYERS.index()),
                 None,
                 entry,
-            )?);
+            )?;
             if !member.parented {
                 keep_world(doc, member.object, member.world, group_world)?;
             }
-        }
-        let graph = doc.graph();
-        let statuses = graph.statuses();
-        let valid = |id: &LinkId| matches!(statuses.get(id), Some(LinkStatus::Valid(_)));
-        // Nor a loop of transforms: the group under one of its members, through the parent of
-        // the group it went in. A new loop runs through the group, whose links are new.
-        let looped = transforms::ancestors(graph, group)
-            .any(|above| transforms::above(graph, above) == Some(group));
-        if looped || !made.iter().all(valid) {
-            return Err(OpError::Cycle);
         }
         Ok(group)
     })
@@ -1841,7 +1863,7 @@ impl Member {
         {
             return Err(OpError::WrongKind(other));
         }
-        let asked: std::collections::BTreeSet<NodeId> = objects.iter().copied().collect();
+        let asked: BTreeSet<NodeId> = objects.iter().copied().collect();
         let pages: Vec<NodeId> = pages(doc).collect();
         let mut members = Vec::with_capacity(asked.len());
         for &object in &asked {
@@ -1949,8 +1971,9 @@ fn keep_world(
 ///
 /// # Errors
 ///
-/// [`OpError::Shared`] when something else shows `group` or reads it; when it is not a group
-/// object with a stack of its own, or an edit fails.
+/// [`OpError::Shared`] when something else shows `group` or reads it; [`OpError::Cycle`] when
+/// what one of its children gives places what would hold it then ([`clear_parent`]), and nothing
+/// changed; when it is not a group object with a stack of its own, or an edit fails.
 pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError> {
     if !is_kind(doc.graph(), group, group_object::KIND.id) {
         return Err(OpError::WrongKind(group));
@@ -1975,11 +1998,9 @@ pub fn ungroup(doc: &mut Document, group: NodeId) -> Result<Vec<NodeId>, OpError
     if is_read || graph.referrers(group).next().is_some() {
         return Err(OpError::Shared);
     }
-    transaction(doc, "Ungroup", |doc| {
+    acyclic_transaction(doc, "Ungroup", |doc| {
         // Its children keep their place in the world, members among them.
-        for child in transforms::children(doc.graph(), group) {
-            clear_parent(doc, child, ClearParent::KeepTransform)?;
-        }
+        release_children(doc, group)?;
         let mut released = holds(doc, group);
         released.retain(|&object| !matches!(held(doc, object), Some(Held::Member(_))));
         release(doc, &released)?;
@@ -2056,7 +2077,8 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
     {
         return Err(OpError::Cycle);
     }
-    transaction(doc, "Parent", |doc| {
+    // Nor through what drives the parent's placement.
+    acyclic_transaction(doc, "Parent", |doc| {
         let world_before = transforms::world(doc.graph(), child);
         for id in doc
             .graph()
@@ -2065,20 +2087,13 @@ pub fn parent(doc: &mut Document, child: NodeId, parent: NodeId) -> Result<(), O
         {
             doc.apply(Edit::Unlink(id))?;
         }
-        let made = link(
+        link(
             doc,
             SocketRef::new(parent, parent_sockets.world),
             SocketRef::new(child, sockets.parent),
             None,
             None,
         )?;
-        // Nor through what drives the parent's placement.
-        if !matches!(
-            doc.graph().statuses().get(&made),
-            Some(LinkStatus::Valid(_))
-        ) {
-            return Err(OpError::Cycle);
-        }
         let parent_world = transforms::world(doc.graph(), parent);
         keep_world(doc, child, world_before, parent_world)
     })
@@ -2100,8 +2115,25 @@ pub enum ClearParent {
 ///
 /// # Errors
 ///
-/// When `child` is not an object, or an edit fails.
+/// When `child` is not an object; [`OpError::Cycle`] when it would lie in the space of a group
+/// that what `child` gives places (a measure of its geometry in the world), and nothing changed;
+/// or when an edit fails.
 pub fn clear_parent(doc: &mut Document, child: NodeId, mode: ClearParent) -> Result<(), OpError> {
+    acyclic_transaction(doc, "Clear parent", |doc| unparent(doc, child, mode))
+}
+
+/// Clears the parent of `object`'s children, which keep their place in the world: what deleting
+/// `object` or ungrouping it does. Never refused, as the parent goes: a link that closes a cycle
+/// then stays, invalid.
+fn release_children(doc: &mut Document, object: NodeId) -> Result<(), OpError> {
+    for child in transforms::children(doc.graph(), object) {
+        unparent(doc, child, ClearParent::KeepTransform)?;
+    }
+    Ok(())
+}
+
+/// [`clear_parent`], a link that closes a cycle then staying, invalid.
+fn unparent(doc: &mut Document, child: NodeId, mode: ClearParent) -> Result<(), OpError> {
     let sockets = placement(doc.graph(), child).ok_or(OpError::WrongKind(child))?;
     transaction(doc, "Clear parent", |doc| {
         let world_before = transforms::world(doc.graph(), child);
@@ -2832,7 +2864,7 @@ pub fn delete_collection_hierarchy(doc: &mut Document, id: CollectionId) -> Resu
     }
     let graph = doc.graph();
     // What a collection outside it holds, and the groups above each.
-    let mut kept = std::collections::BTreeSet::new();
+    let mut kept = BTreeSet::new();
     let outside = collections
         .iter()
         .filter(|c| !collections.contains(id, c.id));

@@ -6,8 +6,8 @@
 //!   A use of a node group passes that data into its group, whose graph holds no reference.
 //! - **Read as the object's outputs are:** the node holding the reference reads the object's
 //!   world transform, its layer and its geometry's parts: a path object's, each member's of a
-//!   group, an instance's source's and the instance's place ([`referred_keys`]). What changes
-//!   any of them reaches it, the object hidden or not.
+//!   group, an instance's source's and the instance's place, and what paints each
+//!   ([`referred_keys`]). What changes any of them reaches it, the object hidden or not.
 //! - **Resolved once for each change:** while none of those outputs changed, the object
 //!   resolved is the same as last time, so that what it passes into a node group's use is seen
 //!   unchanged there and evaluates nothing again.
@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use koebi_geom::{Affine, Contours, Transform, Vector};
 
-use super::{Context, Evaluator, Key, LayerValue, Out, valid_links};
+use super::{Context, Evaluator, Key, LayerValue, Out, PaintValue, valid_links};
 use crate::graph::{NodeId, SocketRef};
 use crate::kinds::{group_object, instance_object, merge, object_info, path_object};
 use crate::transforms;
@@ -40,9 +40,42 @@ pub(super) struct Referred {
     local: Arc<Contours>,
     /// Its geometry placed in the world.
     placed: Arc<Contours>,
+    /// The path objects that geometry is made of, with what paints them.
+    painted: Vec<Painted>,
+}
+
+/// A path object an object's geometry is made of, and what paints it.
+#[derive(Debug)]
+pub(super) struct Painted {
+    /// Its geometry, in its own space.
+    pub(super) geometry: Arc<Contours>,
+    /// What paints it, bottom first; a muted paint is none.
+    pub(super) paints: Vec<Arc<PaintValue>>,
+    /// Where the object referred to places it, in its own space and in the world.
+    places: [Affine; 2],
+}
+
+impl Painted {
+    /// Where it lies in `space`.
+    pub(super) const fn placed(&self, space: ObjectSpace) -> Affine {
+        match space {
+            ObjectSpace::Local => self.places[0],
+            ObjectSpace::World => self.places[1],
+        }
+    }
 }
 
 impl Referred {
+    /// Its world transform.
+    pub(super) const fn world(&self) -> Affine {
+        self.world
+    }
+
+    /// The path objects its geometry is made of, bottom first.
+    pub(super) fn painted(&self) -> &[Painted] {
+        &self.painted
+    }
+
     /// Its geometry in `space`.
     pub(super) fn geometry(&self, space: ObjectSpace) -> &Arc<Contours> {
         match space {
@@ -69,25 +102,10 @@ struct Shown {
 }
 
 impl Placed {
-    /// Whether an instance shows the path object itself, so its own geometry; else it is seen
-    /// where it lies in the world.
+    /// Whether an instance shows the path object itself: where that object lies in the world
+    /// does not count then.
     fn is_shown(&self) -> bool {
         (self.through.first()).is_some_and(|shown| shown.source == self.path)
-    }
-
-    /// The geometry output it starts from.
-    fn output(&self) -> usize {
-        if self.is_shown() {
-            path_object::LOCAL_GEOMETRY.index()
-        } else {
-            path_object::WORLD_GEOMETRY.index()
-        }
-    }
-
-    /// Whether it is the own geometry of the path object that `object`, an instance, shows
-    /// itself: the instance places it alone.
-    fn is_source_of(&self, object: NodeId) -> bool {
-        self.is_shown() && matches!(self.through[..], [shown] if shown.instance == object)
     }
 }
 
@@ -100,16 +118,20 @@ pub(super) fn referred_keys(context: &Context<'_>, object: NodeId, reads: &mut V
     if let Some(sockets) = transforms::placement(graph, object) {
         reads.extend([(object, sockets.world), (object, sockets.layer)]);
     }
-    if transforms::is_kind(graph, object, path_object::KIND.id) {
-        reads.push((object, path_object::LOCAL_GEOMETRY.index()));
-    }
     let mut parts = Vec::new();
     placed_parts(context, object, &mut parts, &mut Vec::new());
     let world = |object: NodeId| {
         transforms::placement(graph, object).map(|sockets| (object, sockets.world))
     };
     for part in parts {
-        reads.push((part.path, part.output()));
+        // Its geometry, where it lies and in its own space, where the instances place it.
+        if part.through.is_empty() {
+            reads.push((part.path, path_object::WORLD_GEOMETRY.index()));
+        }
+        reads.push((part.path, path_object::LOCAL_GEOMETRY.index()));
+        reads.extend((!part.is_shown()).then(|| world(part.path)).flatten());
+        let paints = SocketRef::new(part.path, path_object::PAINTS.index());
+        reads.extend(valid_links(context, paints).map(|(_, from)| (from.node, from.index)));
         for shown in &part.through {
             // A group's members are brought into its space before the instance places them.
             let group = Some(shown.source).filter(|&source| source != part.path);
@@ -171,6 +193,16 @@ pub(super) struct Resolved {
     referred: Arc<Referred>,
 }
 
+impl Resolved {
+    /// Whether resolving `object` again would read the same outputs: whether it is made of the
+    /// same parts.
+    pub(super) fn reads_alike(&self, context: &Context<'_>, object: NodeId) -> bool {
+        let mut reads = Vec::with_capacity(self.reads.len());
+        referred_keys(context, object, &mut reads);
+        reads.iter().eq(self.reads.iter().map(|(key, _)| key))
+    }
+}
+
 impl Evaluator {
     /// What object input `index` of `node` refers to, by its own value: the object resolved,
     /// or nothing for none and for what is no object of the graph holding it: anything inside
@@ -216,28 +248,23 @@ impl Evaluator {
         let placement = self.placement(context, object);
         let mut parts = Vec::new();
         placed_parts(context, object, &mut parts, &mut Vec::new());
-        // One path object's own geometry, or an instance's source's, kept as it is.
+        let parts: Vec<(Placed, [Affine; 2])> = (parts.into_iter())
+            .filter_map(|part| {
+                let places = self.places(context, &part, object)?;
+                Some((part, places))
+            })
+            .collect();
+        // One path object's own geometry is kept as it is.
         let placed = match &parts[..] {
-            [part] if part.through.is_empty() => self.geometry(context, part.path, part.output()),
-            _ => {
-                let mut placed = Contours::default();
-                for part in &parts {
-                    self.place(context, part, &mut placed);
-                }
-                Arc::new(placed)
+            [(part, _)] if part.through.is_empty() => {
+                self.geometry(context, part.path, path_object::WORLD_GEOMETRY.index())
             }
+            _ => self.side_by_side(context, &parts, |[_, world]| world),
         };
-        let local = match &parts[..] {
-            [part] if part.path == object || part.is_source_of(object) => {
-                self.geometry(context, part.path, path_object::LOCAL_GEOMETRY.index())
-            }
-            // Brought back into its own space, when its transform has an inverse.
-            _ => Arc::new(
-                world
-                    .inverse()
-                    .map_or_else(|| (*placed).clone(), |inward| placed.transformed(inward)),
-            ),
-        };
+        let local = self.side_by_side(context, &parts, |[local, _]| local);
+        let painted = (parts.iter())
+            .map(|(part, places)| self.painted(context, part.path, *places))
+            .collect();
         Referred {
             object,
             world,
@@ -245,6 +272,22 @@ impl Evaluator {
             layer,
             local,
             placed,
+            painted,
+        }
+    }
+
+    /// Path object `path`, placed at `places`, with what paints it.
+    fn painted(&mut self, context: &Context<'_>, path: NodeId, places: [Affine; 2]) -> Painted {
+        let paints = self.inputs(context, path, path_object::PAINTS.index());
+        Painted {
+            geometry: self.geometry(context, path, path_object::LOCAL_GEOMETRY.index()),
+            paints: (paints.into_iter())
+                .filter_map(|(_, out)| match out {
+                    Out::Paint(paint) => Some(paint),
+                    _ => None,
+                })
+                .collect(),
+            places,
         }
     }
 
@@ -256,25 +299,68 @@ impl Evaluator {
         }
     }
 
-    /// Adds the geometry of `part` placed in the world to `into`: nothing seen through an
-    /// instance of a group whose world transform has no inverse, which shows nothing.
-    fn place(&mut self, context: &Context<'_>, part: &Placed, into: &mut Contours) {
-        let geometry = self.geometry(context, part.path, part.output());
-        if part.through.is_empty() {
-            into.append((*geometry).clone());
-            return;
+    /// The geometry of `parts`, each where `place` says of its places, side by side: that of the
+    /// only one as it is when nothing moves it.
+    fn side_by_side(
+        &mut self,
+        context: &Context<'_>,
+        parts: &[(Placed, [Affine; 2])],
+        place: impl Fn([Affine; 2]) -> Affine,
+    ) -> Arc<Contours> {
+        let own = path_object::LOCAL_GEOMETRY.index();
+        if let [(part, places)] = parts
+            && place(*places) == Affine::IDENTITY
+        {
+            return self.geometry(context, part.path, own);
         }
-        let mut placed = Affine::IDENTITY;
+        let mut all = Contours::default();
+        for (part, places) in parts {
+            let geometry = self.geometry(context, part.path, own);
+            all.append(geometry.transformed(place(*places)));
+        }
+        Arc::new(all)
+    }
+
+    /// Where `part` of `object`'s geometry lies: what takes its own space into the space of
+    /// `object`, and into the world; the world's twice when the world transform of `object` has
+    /// no inverse. `None` when it is seen through an instance of a group whose world transform
+    /// has none, which shows nothing.
+    fn places(
+        &mut self,
+        context: &Context<'_>,
+        part: &Placed,
+        object: NodeId,
+    ) -> Option<[Affine; 2]> {
+        // `inner` takes it into the space of `at`: the instance's own is its source's.
+        let (mut at, mut inner) = (part.path, Affine::IDENTITY);
         for shown in &part.through {
-            if shown.source != part.path {
-                let Some(inward) = self.world_of(context, shown.source).inverse() else {
-                    return;
-                };
-                placed = inward * placed;
-            }
-            placed = self.world_of(context, shown.instance) * placed;
+            inner = self.within(context, at, shown.source)? * inner;
+            at = shown.instance;
         }
-        into.append(geometry.transformed(placed));
+        let world = self.world_of(context, at) * inner;
+        let local = (self.within(context, at, object)).map_or(world, |placed| placed * inner);
+        Some([local, world])
+    }
+
+    /// What takes the space of `object` into that of `outer`: the placements of the objects
+    /// between them when it lies under `outer`, so that `outer` moving changes nothing of it,
+    /// not even by rounding; else through the world. `None` when the world transform of `outer`
+    /// has no inverse.
+    fn within(&mut self, context: &Context<'_>, object: NodeId, outer: NodeId) -> Option<Affine> {
+        if object == outer {
+            return Some(Affine::IDENTITY);
+        }
+        let outward = self.world_of(context, outer).inverse()?;
+        let mut inner = Affine::IDENTITY;
+        let mut at = object;
+        for up in transforms::ancestors(context.graph(), object) {
+            inner = self.placement(context, at) * inner;
+            if up == outer {
+                return Some(inner);
+            }
+            at = up;
+        }
+        Some(outward * self.world_of(context, object))
     }
 
     /// The world transform object `object` gives; the identity for anything else.

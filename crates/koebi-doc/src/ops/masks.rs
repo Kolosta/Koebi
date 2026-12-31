@@ -17,9 +17,9 @@ use std::collections::BTreeSet;
 use super::copies::incoming;
 use super::stacks::is_stack;
 use super::{
-    Document, Edit, Graph, LinkId, LinkStatus, MergeEntry, NodeId, OpError, SocketRef, StackPlace,
-    Value, add, group_object, is_kind, keep_world, link, merge, move_to_stack, placement,
-    set_input, stack_entry, transaction, transforms,
+    Document, Edit, Graph, LinkId, MergeEntry, NodeId, OpError, SocketRef, StackPlace, Value,
+    acyclic_transaction, add, group_object, is_kind, keep_world, link, merge, move_to_stack,
+    placement, set_input, stack_entry, transaction, transforms,
 };
 use crate::kinds::layer_coverage;
 
@@ -196,7 +196,8 @@ pub fn clip_inside(doc: &mut Document, objects: &[NodeId], host: NodeId) -> Resu
     if objects.is_empty() {
         return Ok(());
     }
-    transaction(doc, "Clip inside", |doc| {
+    // Nor by the clip stack added: `host`'s layer reads where it lies once it holds something.
+    acyclic_transaction(doc, "Clip inside", |doc| {
         let stack = if let Some(stack) = clip_stack(doc, host) {
             stack
         } else {
@@ -242,8 +243,8 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
     if masking.is_empty() {
         return Ok(());
     }
-    let invalid_before = invalid(graph);
-    transaction(doc, "Use as mask", |doc| {
+    // Nor a loop of transforms: one of them placed by itself, through the object it masks.
+    acyclic_transaction(doc, "Use as mask", |doc| {
         release_masks(doc, &masking)?;
         let mut left = BTreeSet::new();
         for &object in &masking {
@@ -266,14 +267,6 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
                 keep_world(doc, object, world, space)?;
             }
         }
-        let graph = doc.graph();
-        let looped = masking.iter().any(|&object| {
-            transforms::ancestors(graph, object)
-                .any(|above| transforms::above(graph, above) == Some(object))
-        });
-        if looped || !invalid(graph).is_subset(&invalid_before) {
-            return Err(OpError::Cycle);
-        }
         drop_emptied(doc, left)
     })
 }
@@ -287,14 +280,15 @@ pub fn use_as_mask(doc: &mut Document, objects: &[NodeId], target: NodeId) -> Re
 ///
 /// # Errors
 ///
-/// [`OpError::Customized`] when none of the objects holding one lies in a stack; or when an
-/// edit fails.
+/// [`OpError::Customized`] when none of the objects holding one lies in a stack;
+/// [`OpError::Cycle`] when what one of them gives places the group it would go in, and nothing
+/// changed; or when an edit fails.
 pub fn release(doc: &mut Document, objects: &[NodeId]) -> Result<(), OpError> {
     let releasing = in_order(doc, objects, |_, _| true);
     if releasing.is_empty() {
         return Ok(());
     }
-    transaction(doc, "Release", |doc| release_all(doc, releasing))
+    acyclic_transaction(doc, "Release", |doc| release_all(doc, releasing))
 }
 
 /// Whether a mask among `objects` is held by none of the others, which [`release_masks`]
@@ -440,14 +434,4 @@ pub(super) fn drop_emptied(
         }
     }
     Ok(())
-}
-
-/// The links a loop keeps invalid.
-fn invalid(graph: &Graph) -> BTreeSet<LinkId> {
-    graph
-        .statuses()
-        .iter()
-        .filter(|(_, status)| matches!(status, LinkStatus::Invalid(_)))
-        .map(|(&id, _)| id)
-        .collect()
 }

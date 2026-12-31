@@ -63,15 +63,14 @@ group's interface.**
 - **Setting a reference that would close a cycle is refused** (`OpError::Cycle`), as is
   referring to the node itself or to anything not an object.
 - **Holders too:** while no link drives its Parent, an object lies in the space of the object
-  holding it: its group, the object it is clipped into, the one it masks. No link shows that.
-  A reference is also an edge from the world transform of each of those holders. So a node
-  that feeds a holder's place cannot refer to an object inside it. A link from that node's
-  transform into the holder's location is invalid.
+  holding it: its group, the object it is clipped into, the one it masks. No link shows that:
+  it counts as an edge from the holder's world transform to the object, whoever reads the
+  object ([ADR 0043](0043-regions-and-measures.md)). So a node that feeds a holder's place
+  cannot refer to an object inside it. A link from that node's transform into the holder's
+  location is invalid.
 - A link that would close a cycle through a reference is invalid, as any link that closes one.
-- Only Object Info turns a transform into a location, a rotation or a scale. Links alone
-  therefore cannot place a holder by what it holds. The editors' static reader
-  (`transforms::input_value`) still stops 32 reads deep, so that a loop escaping the statuses
-  would end there instead of running out of stack.
+- The editors' static reader (`transforms::input_value`) still stops 32 reads deep, so that a
+  loop escaping the statuses would end there instead of running out of stack.
 
 ### Evaluation
 
@@ -148,9 +147,9 @@ group's interface.**
 - **The transform and its parts are the graph's to decide.** The editors' static reader
   (`transforms::input_value`) reads them as evaluation gives them. An object whose location an
   Object Info drives shows its handles where it is drawn.
-- **Bounds are left out.** They come from evaluated geometry, which that reader cannot know. An
-  object placed by them would show its handles away from where it is drawn. Bounds come with a
-  node that measures geometry, once the editors read evaluated placements.
+- **Bounds are left out.** They come from evaluated geometry, which that reader does not know.
+  Geometry Info measures them, and the editors read what it gives from evaluation
+  ([ADR 0043](0043-regions-and-measures.md)).
 - **Path Data** gains an *Object* input:
   - Empty, it gives its own points, as before.
   - Set, it gives the referenced object's geometry in that object's own space. Its own points

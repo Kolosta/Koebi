@@ -250,3 +250,80 @@ fn a_group_shown_elsewhere_stays_grouped_and_it_is_said() {
     assert_eq!(run(UNGROUP.id, &mut session), Some(Outcome::Done(None)));
     assert_eq!(session.selection().objects(), [a]);
 }
+
+/// Two groups on a page: the second, placed by a measure of its member in the world, whose
+/// parent is the first. The session, the groups and that member.
+fn placed_by_its_member() -> (Session, NodeId, NodeId, NodeId) {
+    use koebi_doc::SocketRef;
+    use koebi_doc::kinds::{geometry_info, path_object};
+
+    let (mut document, page) = ops::new_document().unwrap();
+    let [a, b] = [20.0, 60.0].map(|x| square(&mut document, page.stack, (x, 20.0)));
+    let outside = ops::group(&mut document, &[a]).unwrap();
+    ops::parent(&mut document, b, outside).unwrap();
+    let placed = ops::group(&mut document, &[b]).unwrap();
+    let info = document.add_node(geometry_info::KIND).unwrap();
+    let mut link = |from: (NodeId, usize), to: (NodeId, usize)| {
+        let [from, to] = [from, to].map(|(node, index)| SocketRef::new(node, index));
+        ops::link_into(&mut document, &[], from, to, 0).unwrap();
+    };
+    link(
+        (b, path_object::WORLD_GEOMETRY.index()),
+        (info, geometry_info::GEOMETRY.index()),
+    );
+    link(
+        (info, geometry_info::CENTER.index()),
+        (placed, group_object::LOCATION.index()),
+    );
+    document.reset_history();
+    (Session::new(document), outside, placed, b)
+}
+
+#[test]
+fn a_parent_whose_child_would_lie_in_a_group_it_places_stays_and_it_is_said() {
+    let (mut session, _, placed, member) = placed_by_its_member();
+    select(&mut session, &[member]);
+    let one = "1 object kept its parent: it would lie in a group that it places, which would \
+               close a loop.";
+    for action in [&CLEAR, &CLEAR_KEEP_TRANSFORM] {
+        let refused = Some(Outcome::Refused(one.to_owned()));
+        assert_eq!(run(action.id, &mut session), refused);
+        assert_eq!(steps(&session), ["Select"]);
+    }
+    // With another child, whose parent goes.
+    let page = transforms::stack_of(session.document().graph(), placed).unwrap();
+    let other = session.run("Add", |document| {
+        let other = square(document, page, (100.0, 20.0));
+        ops::parent(document, other, placed).map(|()| other)
+    });
+    let other = other.unwrap();
+    select(&mut session, &[member, other]);
+    let done = Some(Outcome::Done(Some(one.to_owned())));
+    assert_eq!(run(CLEAR.id, &mut session), done);
+    let graph = session.document().graph();
+    assert_eq!(transforms::parent(graph, other), None);
+    assert!(transforms::parent(graph, member).is_some());
+    // Its parent kept, the inverse alone goes: nothing to say.
+    assert_eq!(
+        run(CLEAR_INVERSE.id, &mut session),
+        Some(Outcome::Done(None))
+    );
+}
+
+#[test]
+fn a_group_whose_child_would_lie_in_one_it_places_stays_grouped_and_it_is_said() {
+    let (mut session, outside, placed, member) = placed_by_its_member();
+    select(&mut session, &[outside]);
+    let one = "1 group could not be ungrouped: an object would lie in a group that it places, \
+               which would close a loop.";
+    let refused = Some(Outcome::Refused(one.to_owned()));
+    assert_eq!(run(UNGROUP.id, &mut session), refused);
+    assert_eq!(steps(&session), ["Select"]);
+    // The placed group is read by nothing: it is ungrouped, then the other may be.
+    select(&mut session, &[outside, placed]);
+    let done = Some(Outcome::Done(Some(one.to_owned())));
+    assert_eq!(run(UNGROUP.id, &mut session), done);
+    assert_eq!(session.selection().objects(), [outside, member]);
+    select(&mut session, &[outside]);
+    assert_eq!(run(UNGROUP.id, &mut session), Some(Outcome::Done(None)));
+}

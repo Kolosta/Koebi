@@ -176,6 +176,7 @@ pub(crate) const fn of(kind: EnumKind) -> Choices {
         EnumKind::ClampMode => ("clamp mode", nodes::CLAMP),
         EnumKind::Rounding => ("rounding", nodes::ROUNDING),
         EnumKind::ObjectSpace => ("object space", nodes::OBJECT_SPACE),
+        EnumKind::ObjectPaints => ("object paints", nodes::OBJECT_PAINTS),
     }
 }
 

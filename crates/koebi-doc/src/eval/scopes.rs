@@ -259,7 +259,7 @@ impl Evaluator {
         } = self.scopes.get_mut(&node)?;
         let statuses = Arc::clone(evaluator.statuses.as_ref()?);
         let inner = Context {
-            doc: context.doc,
+            collections: context.collections,
             within: context.within.inside(found),
             statuses,
             arguments,
@@ -321,7 +321,7 @@ impl Evaluator {
         scope.arguments = arguments;
         scope.owners = owners;
         let inner = Context {
-            doc: context.doc,
+            collections: context.collections,
             within,
             statuses,
             arguments: &scope.arguments,
@@ -345,4 +345,5 @@ fn absorb(stats: &mut Stats, inner: &mut Stats) {
         *stats.evaluated.entry(kind).or_default() += count;
     }
     stats.outlines += core::mem::take(&mut inner.outlines);
+    stats.regions += core::mem::take(&mut inner.regions);
 }

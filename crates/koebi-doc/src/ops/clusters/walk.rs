@@ -11,7 +11,7 @@ use super::super::{
 };
 use super::Deviation;
 use crate::graph::{KindRef, LinkStatus, Node};
-use crate::kinds::{along_path, layer_coverage};
+use crate::kinds::{along_path, geometry_info, layer_coverage, paint_to_geometry};
 
 /// Reports to `found` each way `object`'s cluster differs, until it breaks.
 pub(super) fn walk(
@@ -298,9 +298,16 @@ pub(super) fn holds(graph: &Graph, to: SocketRef) -> bool {
 }
 
 /// Whether output `from` feeds one input alone. What a node's other outputs give (the values
-/// it passes through, which drive others) is no sharing.
+/// it passes through, which drive others) is no sharing, nor is what only measures the paint or
+/// the geometry of an object: a Paint to Geometry, a Geometry Info. A copy of the node would
+/// leave those with the old one.
 fn feeds_one(graph: &Graph, from: SocketRef) -> bool {
-    graph.links_from(from).nth(1).is_none()
+    let measures = |link: &&Link| {
+        is_kind(graph, link.to.node, paint_to_geometry::KIND.id)
+            || is_kind(graph, link.to.node, geometry_info::KIND.id)
+    };
+    let fed = graph.links_from(from).filter(|link| !measures(link));
+    fed.take(2).count() < 2
 }
 
 /// Whether `link` carries its value: not kept invalid.

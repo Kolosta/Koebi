@@ -6,6 +6,9 @@
 //! as evaluation reads them in a scope of their own (ADR 0036). A read works out each output
 //! once ([`Memo`]), and gives up past a budget; reads lie inside one another as far as
 //! [`MAX_NESTED`].
+//!
+//! A value measured on a geometry ([`geometry_info`]) is not the graph's alone to decide: a
+//! read that meets one is evaluated, by the evaluator the graph keeps for it ([`crate::eval::reader`]).
 
 use core::cell::{Cell, RefCell};
 
@@ -13,9 +16,10 @@ use koebi_geom::{Affine, Transform, Vector};
 
 use super::{local, parent_inverse, placement, world};
 use crate::Value;
+use crate::eval::reader::Asked;
 use crate::eval::scopes::MAX_NESTING;
 use crate::graph::{Graph, GroupId, KindRef, LinkStatus, NodeGroup, NodeId, Settings, SocketRef};
-use crate::kinds::{object_info, swatch, transform};
+use crate::kinds::{geometry_info, object_info, swatch, transform};
 use crate::value::{ObjectSpace, SocketValue};
 
 /// How many outputs a read keeps ([`Memo`]).
@@ -38,6 +42,8 @@ struct Memo {
     scopes: u32,
     /// How many outputs it worked out.
     spent: u32,
+    /// Whether it met a value measured on a geometry, which only evaluation gives.
+    measured: bool,
 }
 
 impl Memo {
@@ -48,6 +54,7 @@ impl Memo {
             next: 0,
             scopes: 1,
             spent: 0,
+            measured: false,
         }
     }
 
@@ -146,7 +153,7 @@ impl<'a> Scope<'a> {
 }
 
 /// The source of the valid link into `input`, and how its value goes through.
-pub(super) fn valid_source(
+pub(crate) fn valid_source(
     graph: &Graph,
     input: SocketRef,
 ) -> Option<(SocketRef, crate::Conversion)> {
@@ -161,28 +168,42 @@ pub(super) fn valid_source(
 }
 
 /// The value `input` of the document's graph takes, as evaluation reads it where the graph
-/// alone decides it: through the valid link into it, else its own value. `None` when it is
-/// empty, or its link comes from what only evaluation gives (a geometry, a layer). A use of a
-/// node group gives what its group gives. What a property editor shows of an input a link
-/// drives.
+/// alone decides it, or what a geometry it measures gives: through the valid link into it, else
+/// its own value. `None` when it is empty, or when its link gives no value (a geometry, a
+/// layer). A use of a node group gives what its group gives. What a property editor shows of an
+/// input a link drives.
+///
+/// Allocates nothing, unless the value is measured on a geometry that changed since the last
+/// read of one.
 pub fn input_value(graph: &Graph, input: SocketRef) -> Option<Value> {
-    nested(|| {
-        let memo = RefCell::new(Memo::new());
-        input_in(&Scope::top(graph, &memo), input)
-    })
+    read(graph, Asked::Input(input))
 }
 
 /// The space a Parent input reading `from` gives ([`super::parent_source`]): the transform it
 /// reads, or the identity when it reads none, as evaluation takes it.
 pub(super) fn space_from(graph: &Graph, from: SocketRef) -> Affine {
-    let space = nested(|| {
-        let memo = RefCell::new(Memo::new());
-        output_in(&Scope::top(graph, &memo), from)
-    });
-    match space {
+    match read(graph, Asked::Output(from)) {
         Some(Value::Transform(space)) => space,
         _ => Affine::IDENTITY,
     }
+}
+
+/// The value of `asked` in `graph`: the graph's to decide, else evaluated when it is measured on
+/// a geometry. A node group's graph read alone, without a use, does not know what enters it:
+/// what it measures is nothing.
+fn read(graph: &Graph, asked: Asked) -> Option<Value> {
+    let memo = RefCell::new(Memo::new());
+    let value = nested(|| {
+        let scope = Scope::top(graph, &memo);
+        match asked {
+            Asked::Input(input) => input_in(&scope, input),
+            Asked::Output(output) => output_in(&scope, output),
+        }
+    });
+    if !memo.borrow().measured {
+        return value;
+    }
+    graph.reader().read(graph, asked)
 }
 
 /// How many reads may lie inside one another: an object placed by the world transform of an
@@ -282,6 +303,10 @@ fn work_out(scope: &Scope<'_>, output: SocketRef) -> Option<Value> {
     }
     if kind.id == object_info::KIND.id {
         return object_info_in(scope, output);
+    }
+    if kind.id == geometry_info::KIND.id {
+        scope.memo.borrow_mut().measured = true;
+        return None;
     }
     if kind.id == transform::KIND.id {
         let read = |index: usize| input_in(scope, SocketRef::new(output.node, index));

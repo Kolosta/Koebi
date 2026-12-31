@@ -77,6 +77,14 @@ pub struct Collections {
 }
 
 impl Collections {
+    /// Those of a document without any.
+    pub(crate) const fn none() -> &'static Self {
+        static NONE: Collections = Collections {
+            collections: BTreeMap::new(),
+        };
+        &NONE
+    }
+
     /// The collection `id`.
     pub fn get(&self, id: CollectionId) -> Option<&Collection> {
         self.collections.get(&id)

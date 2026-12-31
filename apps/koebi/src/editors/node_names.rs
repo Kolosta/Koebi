@@ -73,6 +73,9 @@ const NAMES: &[&str] = &[
     nc_!("node", "Combine OKLCH"),
     nc_!("node", "Separate OKLCH"),
     nc_!("node", "Object Info"),
+    nc_!("node", "Paint to Geometry"),
+    nc_!("node", "Object to Geometry"),
+    nc_!("node", "Geometry Info"),
     // Outputs, and the inputs pass-through outputs give, and the other inputs.
     nc_!("node", "A"),
     nc_!("node", "B"),
@@ -192,6 +195,10 @@ const NAMES: &[&str] = &[
     nc_!("node", "Backdrop"),
     nc_!("node", "Isolate"),
     nc_!("node", "Invert"),
+    nc_!("node", "Center"),
+    nc_!("node", "Area"),
+    nc_!("node", "Points"),
+    nc_!("node", "Subpaths"),
     // The names a node group gives: its own ([`GROUP`]), its Group Input's and Group Output's.
     nc_!("node", "Group"),
     nc_!("node", "Group input"),

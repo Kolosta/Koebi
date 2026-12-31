@@ -148,6 +148,29 @@ reference` (or `cargo xtask bless`) and commit the page.
 | --- | --- |
 | Geometry | `geometry` |
 
+### Paint to Geometry (`koebi.geometry.from_paint`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Geometry | `geometry` | none (links only) |  |
+| Paint | `paint` | none (links only) |  |
+
+| Output | Type |
+| --- | --- |
+| Geometry | `geometry` |
+
+### Object to Geometry (`koebi.geometry.from_object`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Object | `object` | no object |  |
+| Paints | `enum:object-paints` | `strokes` |  |
+| Space | `enum:object-space` | `local` |  |
+
+| Output | Type |
+| --- | --- |
+| Geometry | `geometry` |
+
 ### Transform geometry (`koebi.geometry.transform`)
 
 | Input | Type | Initial value | Notes |
@@ -475,6 +498,24 @@ reference` (or `cargo xtask bless`) and commit the page.
 | Rotation | `float` |
 | Scale | `vector` |
 | Layer | `layer` |
+
+### Geometry Info (`koebi.value.geometry_info`)
+
+| Input | Type | Initial value | Notes |
+| --- | --- | --- | --- |
+| Geometry | `geometry` | none (links only) |  |
+| Fill rule | `enum:fill-rule` | `non-zero` |  |
+
+| Output | Type |
+| --- | --- |
+| Min | `vector` |
+| Max | `vector` |
+| Size | `vector` |
+| Center | `vector` |
+| Length | `float` |
+| Area | `float` |
+| Points | `int` |
+| Subpaths | `int` |
 
 ### Integer (`koebi.value.int`)
 

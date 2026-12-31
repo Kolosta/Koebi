@@ -29,7 +29,7 @@ use koebi_doc::ops::{self, OpError, Shape};
 use koebi_doc::session::Element;
 use koebi_doc::{Document, KindRef, Mode, NodeId, Session, transforms};
 use koebi_geom::Path;
-use koebi_i18n::n_;
+use koebi_i18n::{fill, n_};
 use koebi_input::{ActionDef, ActionGroup, ActionKind, Hint, Shortcut};
 
 use super::{APPLICATION, Menu, Operation, Outcome};
@@ -502,6 +502,16 @@ fn selected(session: &Session) -> impl Iterator<Item = NodeId> + '_ {
     let graph = session.document().graph();
     let objects = session.selection().objects().iter().copied();
     objects.filter(|&object| graph.node(object).is_some())
+}
+
+/// What the Info editor says of an operation that left some of its objects: each text whose
+/// count is not zero, with its `{count}`. `None` when all are.
+fn counted<const N: usize>(texts: [(u64, &str); N]) -> Option<String> {
+    let counts = texts.into_iter().filter(|(count, _)| *count > 0);
+    let said: Vec<String> = counts
+        .map(|(count, text)| fill(text, &[("count", &count)]))
+        .collect();
+    (!said.is_empty()).then(|| said.join(" "))
 }
 
 /// Puts the paths of the selected path objects into the active one's, where they lie, and

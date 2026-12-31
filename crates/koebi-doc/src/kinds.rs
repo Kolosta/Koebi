@@ -30,6 +30,8 @@ pub const ALL: &[&NodeKind] = &[
     rectangle::KIND,
     ellipse::KIND,
     polygon::KIND,
+    paint_to_geometry::KIND,
+    object_to_geometry::KIND,
     transform_geometry::KIND,
     translate_geometry::KIND,
     rotate_geometry::KIND,
@@ -53,6 +55,7 @@ pub const ALL: &[&NodeKind] = &[
     vector::KIND,
     transform::KIND,
     object_info::KIND,
+    geometry_info::KIND,
     constant::integer::KIND,
     constant::boolean::KIND,
     constant::angle::KIND,
@@ -271,6 +274,9 @@ pub mod path_object {
     const PLACEMENT: [crate::kind::InputDecl; 6] = placement_decls!();
     /// What its drawing reads.
     const DRAWN: [usize; 2] = [GEOMETRY.index(), PAINTS.index()];
+    /// What its layer in its own space reads while it holds nothing: what it draws, or what its
+    /// instancing chain makes of it.
+    pub(crate) const ARRANGING: [usize; 3] = [GEOMETRY.index(), PAINTS.index(), ARRANGED.index()];
     /// What its geometry reads, in its own space.
     const SHAPED: [usize; 1] = [GEOMETRY.index()];
     /// What its geometry reads, placed in the world.
@@ -585,10 +591,13 @@ pub mod combine_xy;
 pub mod compare;
 pub mod constant;
 pub mod float_to_int;
+pub mod geometry_info;
 pub mod map_range;
 pub mod math;
 pub mod mix;
 pub mod object_info;
+pub mod object_to_geometry;
+pub mod paint_to_geometry;
 pub mod random_value;
 pub mod rotate_geometry;
 pub mod scale_geometry;

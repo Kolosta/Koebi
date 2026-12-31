@@ -928,6 +928,21 @@ msgid "World"
 msgstr "ワールド"
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Strokes"
+msgstr "線"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Fills"
+msgstr "塗り"
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "All"
+msgstr "すべて"
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr "四捨五入"
@@ -1692,6 +1707,18 @@ msgstr "リンクを削除"
 
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid ""
+"This stroke is measured in the view's pixels: what it covers "
+"changes with the zoom, so it gives no geometry."
+msgstr "この線はビューのピクセルで測られています。覆う範囲がズームで変わるため、ジオメトリを出力しません。"
+
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"A pattern or an instanced fill draws objects over a region: "
+"it covers none of its own, so it gives no geometry."
+msgstr "パターン塗りやインスタンス塗りは、領域の上にオブジェクトを描きます。それ自体が覆う領域はないため、ジオメトリを出力しません。"
+
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
 "This output's choices are not those of the input: the input "
 "keeps its own value."
 msgstr "この出力の選択肢は入力の選択肢と異なります。入力は自身の値を使います。"
@@ -2058,6 +2085,21 @@ msgstr "OKLCH分解"
 msgctxt "node"
 msgid "Object Info"
 msgstr "オブジェクト情報"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paint to Geometry"
+msgstr "ペイントをジオメトリに"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object to Geometry"
+msgstr "オブジェクトをジオメトリに"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry Info"
+msgstr "ジオメトリ情報"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -2638,6 +2680,26 @@ msgstr "分離"
 msgctxt "node"
 msgid "Invert"
 msgstr "反転"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Center"
+msgstr "中心"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Area"
+msgstr "面積"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Points"
+msgstr "点数"
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Subpaths"
+msgstr "サブパス数"
 
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
@@ -6029,12 +6091,30 @@ msgstr[0] "{count} 個のグループを解除できませんでした：イン�
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: an object would lie in "
+"a group that it places, which would close a loop."
+msgid_plural ""
+"{count} groups could not be ungrouped: objects would lie in "
+"groups that they place, which would close a loop."
+msgstr[0] "{count} 個のグループを解除できませんでした：オブジェクトが、自分が位置を決めるグループの中に入り、ループができてしまいます。"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""
 "{count} objects could not be parented to the active one: each "
 "would close a loop."
 msgstr[0] "{count} 個のオブジェクトをアクティブに親子付けできませんでした：ループができてしまいます。"
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object kept its parent: it would lie in a group that "
+"it places, which would close a loop."
+msgid_plural ""
+"{count} objects kept their parents: each would lie in a group "
+"that it places, which would close a loop."
+msgstr[0] "{count} 個のオブジェクトは親をそのまま残しました：自分が位置を決めるグループの中に入り、ループができてしまいます。"
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Origin to Geometry"

@@ -50,6 +50,7 @@ use koebi_geom::{
     Affine, Cap, Contours, FillRule, Join, Path, Point, Rect, StrokeStyle, Transform, Vector,
 };
 
+use crate::collection::Collections;
 use crate::document::Document;
 use crate::graph::{Graph, KindRef, LinkId, LinkStatus, MergeEntry, NodeId, Settings, SocketRef};
 use crate::instanced::InstancedRecipe;
@@ -67,6 +68,8 @@ mod geometry;
 mod inspect;
 mod objects;
 mod paints;
+pub(crate) mod reader;
+mod regions;
 pub(crate) mod scopes;
 mod sync;
 mod vignettes;
@@ -555,6 +558,8 @@ pub struct Stats {
     pub evaluated: HashMap<String, u64>,
     /// Stroke outlines computed.
     pub outlines: u64,
+    /// What paints cover, computed or united.
+    pub regions: u64,
 }
 
 impl Stats {
@@ -600,10 +605,10 @@ pub struct Evaluator {
     statuses: Option<Arc<std::collections::BTreeMap<LinkId, LinkStatus>>>,
     /// The collections the caches were last brought up to: what they hid is cached hidden.
     /// Apart from [`Self::stamp`], which the programs alone set: bounds bring the caches up too.
-    collections: Option<crate::collection::Collections>,
+    collections: Option<Collections>,
     /// What the last programs were evaluated from: the graph's clock and structure, and the
     /// collections.
-    stamp: Option<((u64, u64), crate::collection::Collections)>,
+    stamp: Option<((u64, u64), Collections)>,
     /// The last programs, in the document's order.
     programs: Vec<Arc<Program>>,
     /// Each page's last program and the layer, size and background it was made from.
@@ -618,6 +623,10 @@ pub struct Evaluator {
     scopes: IdMap<NodeId, Scope>,
     /// Each object referred to as last resolved ([`objects`]), the same while it stays.
     resolved: IdMap<NodeId, objects::Resolved>,
+    /// The object holding each object whose place was read, as it was then ([`Self::sync`]).
+    held: IdMap<NodeId, Option<NodeId>>,
+    /// What each node giving a region last gave, and what it was made of.
+    covered: IdMap<NodeId, regions::Covered>,
     /// The steps the last page flattened: what the next one reserves.
     steps_hint: usize,
     /// The tolerance of stroke outlines, in document units.
@@ -653,6 +662,8 @@ impl Default for Evaluator {
             pictures: IdMap::default(),
             scopes: IdMap::default(),
             resolved: IdMap::default(),
+            held: IdMap::default(),
+            covered: IdMap::default(),
             steps_hint: 0,
             tolerance: 1e-3,
             stats: Stats::default(),
@@ -660,10 +671,10 @@ impl Default for Evaluator {
     }
 }
 
-/// The context of one evaluation: the document, the graph evaluated and its links' statuses,
-/// and inside a use of a node group, what enters the use (ADR 0036).
+/// The context of one evaluation: the document's collections, the graph evaluated and its
+/// links' statuses, and inside a use of a node group, what enters the use (ADR 0036).
 struct Context<'a> {
-    doc: &'a Document,
+    collections: &'a Collections,
     /// The graph evaluated, and those around it.
     within: Within<'a>,
     statuses: Arc<std::collections::BTreeMap<LinkId, LinkStatus>>,
@@ -779,16 +790,11 @@ impl Evaluator {
             .retain(|object, _| transforms::placement(graph, *object).is_some());
         self.vignettes
             .retain(|paint, _| paints::is_paint(graph, *paint));
-        self.resolved
-            .retain(|object, _| transforms::placement(graph, *object).is_some());
     }
 
     fn evaluate(&mut self, context: &Context<'_>) {
         self.programs.clear();
-        let doc = context.doc;
-        let Some(output) = doc
-            .graph()
-            .nodes()
+        let Some(output) = (context.graph().nodes())
             .find(|node| node.kind().id() == document::KIND.id)
             .map(crate::Node::id)
         else {
@@ -920,12 +926,15 @@ impl Evaluator {
                 }
             }
             let graph = context.graph();
-            if reads.world
-                && let Some(holder) = transforms::holder(graph, node)
-                && let Some(sockets) = transforms::placement(graph, holder)
-            {
-                let world = (holder, sockets.world);
-                self.consumers.entry(world).or_default().insert(key);
+            if reads.world {
+                let holder = transforms::holder(graph, node);
+                self.held.insert(node, holder);
+                if let Some(holder) = holder
+                    && let Some(sockets) = transforms::placement(graph, holder)
+                {
+                    let world = (holder, sockets.world);
+                    self.consumers.entry(world).or_default().insert(key);
+                }
             }
             self.registered.insert(key, structure);
         }
@@ -1107,6 +1116,9 @@ impl Evaluator {
         if let Some(geometry) = self.geometry_value(context, node, id) {
             return geometry;
         }
+        if let Some(region) = self.region_value(context, node, id, output) {
+            return region;
+        }
         if id == array::KIND.id {
             return self.array_value(context, node);
         }
@@ -1232,7 +1244,7 @@ impl Evaluator {
             let visible = self
                 .value::<bool>(context, node, sockets.visible)
                 .unwrap_or(true);
-            if !visible || context.doc.collections().hides(node) {
+            if !visible || context.collections.hides(node) {
                 return Out::Layer(Arc::new(LayerValue::Empty));
             }
         }
@@ -1513,11 +1525,7 @@ fn dependencies(context: &Context<'_>, node: NodeId, output: usize) -> Reads {
     } else if is_path && output == path_object::LOCAL_LAYER.index() {
         // What it draws, or what its arrays make of it.
         Reads {
-            inputs: vec![
-                path_object::GEOMETRY.index(),
-                path_object::PAINTS.index(),
-                path_object::ARRANGED.index(),
-            ],
+            inputs: path_object::ARRANGING.to_vec(),
             world: false,
         }
     } else if is_path
@@ -1777,12 +1785,11 @@ impl Previewer<'_> {
     /// program that draws what the last one drew is the last one, revision included.
     pub fn preview(&mut self, object: NodeId) -> Option<Arc<Program>> {
         let Self { evaluator, context } = self;
-        let doc = context.doc;
-        let sockets = transforms::placement(doc.graph(), object)?;
+        let sockets = transforms::placement(context.graph(), object)?;
         let shown = evaluator
             .value::<bool>(context, object, sockets.visible)
             .unwrap_or(true)
-            && !doc.collections().hides(object);
+            && !context.collections.hides(object);
         // Shown, what it draws on its page; hidden, what it would draw there.
         let output = if shown { sockets.layer } else { SHOWN };
         let Out::Layer(layer) = evaluator.pull(context, object, output).0 else {

@@ -928,6 +928,21 @@ msgid "World"
 msgstr ""
 
 #: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Strokes"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "Fills"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
+msgctxt "object paints"
+msgid "All"
+msgstr ""
+
+#: apps/koebi/src/editors/choices/nodes.rs
 msgctxt "rounding"
 msgid "Round"
 msgstr ""
@@ -1692,6 +1707,18 @@ msgstr ""
 
 #: apps/koebi/src/editors/node_graph/links.rs
 msgid ""
+"This stroke is measured in the view's pixels: what it covers "
+"changes with the zoom, so it gives no geometry."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
+"A pattern or an instanced fill draws objects over a region: "
+"it covers none of its own, so it gives no geometry."
+msgstr ""
+
+#: apps/koebi/src/editors/node_graph/links.rs
+msgid ""
 "This output's choices are not those of the input: the input "
 "keeps its own value."
 msgstr ""
@@ -2056,6 +2083,21 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Object Info"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Paint to Geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Object to Geometry"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Geometry Info"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -2636,6 +2678,26 @@ msgstr ""
 #: apps/koebi/src/editors/node_names.rs
 msgctxt "node"
 msgid "Invert"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Center"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Area"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Points"
+msgstr ""
+
+#: apps/koebi/src/editors/node_names.rs
+msgctxt "node"
+msgid "Subpaths"
 msgstr ""
 
 #: apps/koebi/src/editors/node_names.rs
@@ -6020,11 +6082,31 @@ msgstr[1] ""
 
 #: apps/koebi/src/operations/object/hierarchy.rs
 msgid ""
+"{count} group could not be ungrouped: an object would lie in "
+"a group that it places, which would close a loop."
+msgid_plural ""
+"{count} groups could not be ungrouped: objects would lie in "
+"groups that they place, which would close a loop."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
 "{count} object could not be parented to the active one: it would "
 "close a loop."
 msgid_plural ""
 "{count} objects could not be parented to the active one: each "
 "would close a loop."
+msgstr[0] ""
+msgstr[1] ""
+
+#: apps/koebi/src/operations/object/hierarchy.rs
+msgid ""
+"{count} object kept its parent: it would lie in a group that "
+"it places, which would close a loop."
+msgid_plural ""
+"{count} objects kept their parents: each would lie in a group "
+"that it places, which would close a loop."
 msgstr[0] ""
 msgstr[1] ""
 

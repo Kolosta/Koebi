@@ -4,8 +4,8 @@
 
 use koebi_doc::eval::Evaluator;
 use koebi_doc::kinds::{
-    clamp, color, fill, map_range, math, mix, path_object, random_value, transform, vector,
-    vector_math,
+    clamp, color, fill, geometry_info, map_range, math, mix, path_object, random_value, transform,
+    vector, vector_math,
 };
 use koebi_doc::ops::{self, Shape};
 use koebi_doc::{
@@ -231,6 +231,40 @@ fn places_asked_for_on_an_unchanged_graph_allocate_nothing() {
     });
     assert_eq!(places, 100);
     assert_eq!(count, 0, "asking again allocated {count} times");
+}
+
+/// A place measured on a geometry is evaluated by the graph's own reader, once for each change:
+/// asked for again, it allocates nothing.
+#[test]
+fn places_measured_on_a_geometry_asked_for_again_allocate_nothing() {
+    let mut doc = Document::new();
+    let page = ops::add_page(&mut doc).expect("a page");
+    let square = || Shape::Rectangle(Vector::new(2.0, 2.0));
+    let [measured, placed] =
+        [(); 2].map(|()| ops::add_shape(&mut doc, page.stack, square()).expect("a shape"));
+    let info = doc.add_node(geometry_info::KIND).expect("a Geometry Info");
+    for (from, to) in [
+        (
+            SocketRef::new(measured, path_object::WORLD_GEOMETRY.index()),
+            SocketRef::new(info, geometry_info::GEOMETRY.index()),
+        ),
+        (
+            SocketRef::new(info, geometry_info::MAX.index()),
+            SocketRef::new(placed, path_object::LOCATION.index()),
+        ),
+    ] {
+        doc.link(from, to).expect("a link");
+    }
+    for x in [5.0, 6.0] {
+        ops::set_location(&mut doc, measured, Vector::new(x, 0.0)).expect("a location");
+        let world = transforms::world(doc.graph(), placed);
+        assert_eq!(world.translation(), Vector::new(x + 1.0, 1.0));
+        let (count, same) = koebi_testkit::allocations(|| {
+            (0..100).all(|_| transforms::world(doc.graph(), placed) == world)
+        });
+        assert!(same);
+        assert_eq!(count, 0, "asking again allocated {count} times");
+    }
 }
 
 #[test]

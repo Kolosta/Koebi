@@ -200,6 +200,8 @@ pub enum EnumKind {
     Rounding,
     /// [`ObjectSpace`].
     ObjectSpace,
+    /// [`ObjectPaints`].
+    ObjectPaints,
 }
 
 /// What a socket's number means, for its units in the interface. It never changes the type.
@@ -689,7 +691,7 @@ pub use arrays::{ArrayLine, ArrayMode, ArraySpread};
 pub use conversions::Rounding;
 pub use logic::{BooleanMathOp, ColorCompareOp, CompareOp, VectorCompareMode};
 pub use math::{MathOp, VectorMathOp};
-pub use objects::{ObjectRef, ObjectSpace};
+pub use objects::{ObjectPaints, ObjectRef, ObjectSpace};
 pub use ranges::{ClampMode, MapRangeMode};
 
 #[cfg(test)]
