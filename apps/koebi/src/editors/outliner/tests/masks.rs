@@ -309,6 +309,13 @@ fn release_and_clip_to_first_child_from_the_layers_menu_in_one_step_each() {
         harness.steps_since(steps),
         ["Clip to First Child", "Clip to First Child"]
     );
+    // From a selected object that is no group, the selected group's all the same.
+    harness.select_elsewhere(&[clouds, moon]);
+    harness.frame();
+    for clips in [false, true] {
+        harness.context(Some(Target::Object(moon)), &[item::CLIP_TO_FIRST]);
+        assert_eq!(ops::clips_to_first(harness.document(), clouds), clips);
+    }
 }
 
 #[test]

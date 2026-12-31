@@ -51,18 +51,14 @@ pub struct MenuStyle {
     pub label_selected: Color,
     /// Label color of the current choice under the pointer or the keyboard.
     pub label_selected_hover: Color,
-    /// Label (and icon, mark, shortcut) color of disabled items.
+    /// Label (and icon, shortcut) color of disabled items.
     pub label_disabled: Color,
     /// Shortcut color.
     pub shortcut_color: Color,
     /// Icon and submenu arrow color.
     pub icon_color: Color,
-    /// Check and radio mark color.
-    pub mark_color: Color,
-    /// Side of icons and marks.
+    /// Side of icons.
     pub icon_size: f32,
-    /// Side of the dot of a radio mark.
-    pub radio_size: f32,
     /// Separator lines.
     pub separator_color: Color,
     /// Separator thickness.
@@ -107,9 +103,7 @@ impl MenuStyle {
             label_disabled: tokens.get(c::MENU_ITEM_LABEL_COLOR_DISABLED),
             shortcut_color: tokens.get(c::MENU_ITEM_SHORTCUT_COLOR_DEFAULT),
             icon_color: tokens.get(c::MENU_ITEM_ICON_COLOR_DEFAULT),
-            mark_color: tokens.get(c::MENU_ITEM_MARK_COLOR_DEFAULT),
             icon_size: crate::style::icon_size(tokens),
-            radio_size: tokens.get(c::MENU_ITEM_RADIO_SIZE_DEFAULT),
             separator_color: tokens.get(c::SEPARATOR_COLOR_DEFAULT),
             separator_width: tokens.get(c::SEPARATOR_SIZE_DEFAULT),
             wheel_step: tokens.get(c::MENU_WHEEL_STEP_DEFAULT),

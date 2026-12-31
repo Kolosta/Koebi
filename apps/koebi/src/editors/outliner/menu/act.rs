@@ -10,7 +10,7 @@ use koebi_i18n::n_;
 use koebi_workspace::EditorId;
 
 use super::super::{View, edit, owner};
-use super::{Entry, OPACITIES, On, TAGS, collections, is_group, objects, page_of};
+use super::{Entry, OPACITIES, On, TAGS, clip_group, collections, is_group, objects, page_of};
 use crate::document::PAGE_SIZES as SIZES;
 use crate::editors::blend_modes::BLENDS;
 use crate::editors::viewport::Chosen;
@@ -180,9 +180,8 @@ pub(super) fn choose(
             });
         }
         (Entry::ClipToFirst, None, On::Layer(object, _)) => {
-            // As the row right-clicked shows, made the other way for every group.
             let document = session.document();
-            let clip = !ops::clips_to_first(document, object);
+            let clip = !ops::clips_to_first(document, clip_group(session, object)?);
             let groups: Vec<NodeId> = objects(session, object)
                 .filter(|&group| is_group(document, group))
                 .collect();

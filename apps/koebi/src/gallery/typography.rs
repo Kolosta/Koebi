@@ -152,7 +152,7 @@ impl Typography {
             .with(
                 families
                     .iter()
-                    .map(|family| MenuItem::action(family).radio(family == current)),
+                    .map(|family| MenuItem::action(family).selected(family == current)),
                 |items| {
                     Dropdown::new(ID.with(1), menu, items)
                         .label(current)
@@ -281,7 +281,7 @@ impl Typography {
             }
         }
         let items: [MenuItem<'_>; SAMPLES.len()] = core::array::from_fn(|index| {
-            MenuItem::action(tr(SAMPLES[index].0)).radio(index == self.sample)
+            MenuItem::action(tr(SAMPLES[index].0)).selected(index == self.sample)
         });
         if let Some(choice) = Dropdown::new(ID.with(11), &mut self.sample_menu, &items)
             .label(tr(SAMPLES[self.sample].0))

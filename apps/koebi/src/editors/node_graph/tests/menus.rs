@@ -51,6 +51,10 @@ impl Harness {
         }
         assert_eq!(self.view.context.highlighted(), Some(item));
         self.press(Key::Enter);
+        if item == GRAPH_HIDE_ALL && self.view.context.is_open() {
+            // An option leaves its menu open.
+            self.press(Key::Escape);
+        }
         self.run_chosen()
     }
 

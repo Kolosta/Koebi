@@ -79,6 +79,13 @@ impl Harness {
             self.input.trigger(key);
             self.frame();
         }
+        // An option leaves the menu open: out of its submenu, then of the menu.
+        for _ in 0..path.len() {
+            if self.view.menu.is_open() {
+                self.input.trigger(&MENU_CLOSE);
+                self.frame();
+            }
+        }
         assert!(!self.view.menu.is_open());
         // The rows are built again: a collection added is renamed.
         self.frame();

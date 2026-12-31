@@ -2913,6 +2913,10 @@ fn a_right_click_on_the_shape_tool_lists_its_variants() {
     assert_eq!(harness.view.palette.menu_item(), Some(1));
     harness.press(Key::Enter);
     harness.frame();
+    // One of several, shown chosen: the menu stays open for the options.
+    assert!(harness.view.palette.is_menu_open());
+    harness.press(Key::Escape);
+    harness.frame();
     assert!(!harness.view.palette.is_menu_open());
     // It is the variant and the tool in use, as the pointer over the canvas shows.
     let variant = tools::variant_of(&tools::shape::SHAPE_TOOL, &harness.session);
@@ -3238,6 +3242,8 @@ fn asymmetric_handles_from_the_palettes_menu_pull_as_mapper_does() {
     click_at(&mut harness, button.center(), MouseButton::Right);
     choose_in(&mut harness, |view| view.palette.menu_item(), &[7]);
     assert!(tools::option(&harness.session, &tools::curve::ASYMMETRIC));
+    harness.press(Key::Escape);
+    harness.frame();
     let center = harness.area().center();
     let (a, b) = (
         center + Vec2::new(-90.0, 0.0),

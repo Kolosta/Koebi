@@ -179,13 +179,24 @@ impl MenuState {
         self.search = search;
     }
 
-    /// Closes the menu after `choice`, and remembers it: not one among what a search found,
-    /// whose rows are not the root's.
+    /// Closes the menu after `choice`, and remembers it.
     pub(super) fn close_with(&mut self, choice: &MenuChoice) {
+        self.remember(choice);
+        self.close();
+    }
+
+    /// Remembers `choice`: not one among what a search found, whose rows are not the root's.
+    pub(super) fn remember(&mut self, choice: &MenuChoice) {
         if self.search.text.is_empty() {
             self.last_choice = Some(choice.path()[0]);
         }
-        self.close();
+    }
+
+    /// `true` when the menu of `items` stays open after `choice`: it sets an option.
+    pub(super) fn stays_after(&self, items: &[MenuItem<'_>], choice: &MenuChoice) -> bool {
+        self.items_at(items, choice.path().len() - 1)
+            .and_then(|items| items.get(choice.index()))
+            .is_some_and(MenuItem::is_marked)
     }
 
     /// The item of `items`, the root's, a menu opened at the pointer opens over: the last

@@ -481,8 +481,7 @@ One component draws every list of the application (outliner, layers, color usage
 
 ## Menus
 
-- **Items** (`MenuItem`): actions with an icon, a label, a shortcut hint, a check or radio
-  mark (`MenuMark`, set with `.checked(on)` or `.radio(on)`), disabled or marked as the
+- **Items** (`MenuItem`): actions with an icon, a label, a shortcut hint, disabled or marked as the
   current choice (`.selected(true)`), explained in a tooltip when the pointer rests on its
   row (`.tooltip(text)`), its icon in a color of its own while it is enabled (`.tinted(color)`:
   a swatch of what it sets), its icon and label lying in by steps of an icon's room
@@ -490,6 +489,13 @@ One component draws every list of the application (outliner, layers, color usage
   eight levels deep at most; separators and titles. A menu listing names (`MenuItems::with`)
   reuses its storage from frame to frame.
   Columns line up across a menu: marks, icons, labels, shortcuts, submenu arrows.
+- **Options**: one set or not (`.checked(on)`) shows the box of a checkbox (`checkbox.*`) before
+  its label, where an icon would lie, and the whole row changes it. The current one of several (`.radio(on)`) takes the
+  selected colors, and its menu keeps no room for a mark. Radio items next to one another make a
+  group: a separator or another item ends it. Choosing an option returns it as any choice and leaves the
+  menu open, with the pointer or the keyboard, so that several change in one opening; the frame of
+  the press already shows it changed. The current choice of a dropdown is `.selected(true)`
+  instead: choosing another closes it.
 - **Rows**: an item is one interface unit high, and items lie against each other. Its highlight
   is smaller: `menu.item-gap` between two highlights and `menu.item.margin.horizontal` from the
   panel's sides, while `menu.padding.vertical` counts to the highlights of the first and last
@@ -518,8 +524,8 @@ One component draws every list of the application (outliner, layers, color usage
 - **Choosing** takes a press on an item, or the release over it of the press that opened the menu:
   held down, it lights the items it moves over and opens submenus by resting. Released before it
   moved past `semantic.input.drag-threshold`, it leaves the menu open.
-- **Closing**: choosing closes every menu; a press outside closes them and reaches nothing
-  else; the pointer going farther than `semantic.input.menu.close-distance` from the menus and
+- **Closing**: choosing closes every menu, unless the item is an option; a press outside closes
+  them and reaches nothing else; the pointer going farther than `semantic.input.menu.close-distance` from the menus and
   their control closes them, once it came near them (0 turns this off). Leaving a menu closes
   nothing by itself.
 - **Keyboard**, while open, wherever the pointer is: `menu.next`, `menu.previous`,

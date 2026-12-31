@@ -420,7 +420,7 @@ const COLOR_VISION_LABELS: [&str; 8] = [
 fn vision_items<const N: usize>(first: usize, current: Option<usize>) -> [MenuItem<'static>; N] {
     core::array::from_fn(|index| {
         let mode = first + index;
-        MenuItem::action(tr(COLOR_VISION_LABELS[mode])).radio(current == Some(mode))
+        MenuItem::action(tr(COLOR_VISION_LABELS[mode])).selected(current == Some(mode))
     })
 }
 
@@ -456,7 +456,7 @@ pub(super) fn color_vision(
     let simulations: [MenuItem<'_>; 4] = vision_items(1, current_index);
     let corrections: [MenuItem<'_>; 3] = vision_items(5, current_index);
     let items = [
-        MenuItem::action(tr(COLOR_VISION_LABELS[0])).radio(current_index == Some(0)),
+        MenuItem::action(tr(COLOR_VISION_LABELS[0])).selected(current_index == Some(0)),
         MenuItem::Separator,
         MenuItem::submenu(tr("Simulate"), &simulations),
         MenuItem::submenu(tr("Correct"), &corrections),
