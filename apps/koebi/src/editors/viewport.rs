@@ -70,6 +70,8 @@ pub(crate) mod snap_pie;
 mod zone;
 
 use koebi_doc::file::PreviewZone;
+use koebi_doc::ops::can_edit_paths;
+use koebi_doc::session::RunError;
 use koebi_doc::{Mode, Session};
 use pages::{PageStyle, Pages};
 use redo::RedoPanel;
@@ -109,7 +111,7 @@ pub(crate) static TOGGLE_EDIT_MODE: ActionDef = ActionDef {
     id: "viewport.toggle-edit-mode",
     label: n_!("Toggle Edit Mode"),
     description: n_!(
-        "Edits the points and handles of the selected paths, or goes back to Object mode."
+        "Edits the points and handles of the selected paths, or goes back to Object mode. A rectangle, an ellipse or a polygon becomes a path."
     ),
     context: VIEWPORT,
     defaults: &[Shortcut::key(Key::Tab)],
@@ -1321,24 +1323,34 @@ fn toggle_line_mark_mode(session: &mut Session, capabilities: Capabilities) {
     }
 }
 
-/// Tab: Edit mode when a selected path can be edited, Object mode from Edit mode. Nothing when
-/// the document's module leaves Edit mode out (`capabilities`); refused, the mode staying, while
-/// a gesture is in progress.
+/// Tab: Edit mode when a selected object has points to edit ([`can_edit_paths`]), Object mode
+/// from Edit mode. Nothing when the document's module leaves Edit mode out (`capabilities`);
+/// refused, the mode staying, while a gesture is in progress.
 fn toggle_edit_mode(session: &mut Session, capabilities: Capabilities) {
     let mode = match session.mode() {
         Mode::Edit => Mode::Object,
         Mode::Object | Mode::LineMark
-            if capabilities.offers_mode(Mode::Edit)
-                && koebi_doc::ops::edited_paths(session.document())
-                    .next()
-                    .is_some() =>
+            if capabilities.offers_mode(Mode::Edit) && can_edit_paths(session.document()) =>
         {
             Mode::Edit
         }
         Mode::Object | Mode::LineMark => return,
     };
-    if session.set_mode(mode).is_err() {
-        koebi_core::debug!("the mode waits for a gesture to end");
+    enter_mode(session, mode);
+}
+
+/// Changes the mode, as Tab and the header's mode menu do: entering Edit mode makes the selected
+/// shapes paths in the same step ([`Session::edit_paths`]). Refused, the mode staying, while a
+/// gesture is in progress.
+fn enter_mode(session: &mut Session, mode: Mode) {
+    let entered = match mode {
+        Mode::Edit => session.edit_paths(n_!("Edit Shape")),
+        Mode::Object | Mode::LineMark => session.set_mode(mode).map_err(RunError::Busy),
+    };
+    match entered {
+        Ok(()) => {}
+        Err(RunError::Busy(_)) => koebi_core::debug!("the mode waits for a gesture to end"),
+        Err(RunError::Failed(error)) => koebi_core::warn!("the mode stays: {error:?}"),
     }
 }
 

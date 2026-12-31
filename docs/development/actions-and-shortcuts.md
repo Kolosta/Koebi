@@ -408,8 +408,15 @@ Tab over a Viewport's canvas edits the points and handles of the selected paths
 (`elements.rs`, ADR 0032), and goes back to Object mode:
 
 - **The paths edited** are the selected path objects whose geometry is a path
-  (`koebi_doc::ops::edited_paths`); a rectangle or another shape node is not one, and Tab
-  leaves Object mode as it is without any. The header's mode menu reads the same rule.
+  (`koebi_doc::ops::edited_paths`).
+- **Shapes become paths on entering**: a rectangle, ellipse or polygon node has no points, so a
+  Path Data node of the same curves takes its place (`koebi_doc::ops::make_path`), for each
+  selected object at once. That and the change of mode are one step, *Edit Shape*
+  (`Session::edit_paths`): undoing it brings the shape nodes back. What else reads the shape
+  reads the path; the nodes that fed only the shape go with it.
+- **Without any of these**, Tab leaves Object mode as it is: a group, an instance, or a path or
+  shape under modifiers. The header's mode menu reads the same rule
+  (`koebi_doc::ops::can_edit_paths`).
 - **What shows** in every Viewport: each point, and the handles of the Bézier anchors touched
   (one of their parts selected) in their kind's color (`edit-handle.free`, `.aligned`,
   `.mirrored`, `.auto`, `.vector`); the control lines of NURBS curves

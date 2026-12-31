@@ -21,6 +21,7 @@ mod places;
 mod references;
 mod regions;
 mod setup;
+mod shapes;
 mod stacks;
 mod swatches;
 mod types;
@@ -83,6 +84,7 @@ pub use places::{
 pub use references::{may_refer, refer, referable};
 pub use regions::{Uncovered, paints_to_object, uncovered};
 pub use setup::set_setup;
+pub use shapes::{can_edit_paths, make_path, shape_node_of};
 pub use stacks::{
     StackPlace, content_of, entry_of, feeding, is_stack, layers, move_to_stack, stack_in,
 };

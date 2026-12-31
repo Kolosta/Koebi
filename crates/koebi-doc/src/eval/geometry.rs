@@ -10,6 +10,7 @@ use koebi_geom::{
 };
 
 use super::{Context, Evaluator, Out};
+use crate::document::Document;
 use crate::graph::{NodeId, Settings};
 use crate::kinds::{
     boolean, ellipse, offset, path_data, polygon, rectangle, rotate_geometry, scale_geometry,
@@ -18,6 +19,52 @@ use crate::kinds::{
 use crate::value::StrokeJoin;
 
 impl Evaluator {
+    /// The path that shape node `node` of `doc` (a rectangle, an ellipse or a polygon) draws,
+    /// from its inputs, those that links drive included. `None` for another node.
+    pub(crate) fn shape_path(&mut self, doc: &Document, node: NodeId) -> Option<Path> {
+        let context = self.sync(doc);
+        let id = doc.graph().node(node)?.kind().id();
+        self.shape(&context, node, id)
+    }
+
+    /// The path of shape node `node`, of kind `id`: what evaluation draws, and what the node is
+    /// replaced by to edit its points. `None` for a node that is no shape.
+    fn shape(&mut self, context: &Context<'_>, node: NodeId, id: &str) -> Option<Path> {
+        let float = |this: &mut Self, index: usize, default: f64| {
+            this.value::<f64>(context, node, index).unwrap_or(default)
+        };
+        let vector = |this: &mut Self, index: usize, default: Vector| {
+            this.value::<Vector>(context, node, index)
+                .unwrap_or(default)
+        };
+        if id == rectangle::KIND.id {
+            let size = vector(self, rectangle::SIZE.index(), Vector::new(100.0, 100.0));
+            let radius = float(self, rectangle::CORNER_RADIUS.index(), 0.0);
+            return Some(rounded_rectangle(size, radius));
+        }
+        if id == ellipse::KIND.id {
+            let radii = vector(self, ellipse::RADII.index(), Vector::new(50.0, 50.0));
+            let exact = self
+                .value::<bool>(context, node, ellipse::EXACT.index())
+                .unwrap_or(false);
+            return Some(if exact {
+                Path::exact_ellipse(Point::ORIGIN, radii)
+            } else {
+                Path::ellipse(Point::ORIGIN, radii)
+            });
+        }
+        if id == polygon::KIND.id {
+            let radius = float(self, polygon::RADIUS.index(), 50.0);
+            let sides = self
+                .value::<i64>(context, node, polygon::SIDES.index())
+                .unwrap_or(6);
+            let rotation = float(self, polygon::ROTATION.index(), 0.0);
+            let sides = usize::try_from(sides.clamp(3, 1024)).unwrap_or(3);
+            return Some(Path::polygon(Point::ORIGIN, radius, sides, rotation));
+        }
+        None
+    }
+
     /// What geometry node `node`, of kind `id`, gives from its inputs, unmuted. `None` for a
     /// node that is no geometry node.
     pub(super) fn geometry_value(
@@ -30,39 +77,8 @@ impl Evaluator {
         let float = |this: &mut Self, index: usize, default: f64| {
             this.value::<f64>(context, node, index).unwrap_or(default)
         };
-        let vector = |this: &mut Self, index: usize, default: Vector| {
-            this.value::<Vector>(context, node, index)
-                .unwrap_or(default)
-        };
-        if id == rectangle::KIND.id {
-            let size = vector(self, rectangle::SIZE.index(), Vector::new(100.0, 100.0));
-            let radius = float(self, rectangle::CORNER_RADIUS.index(), 0.0);
-            return Some(Out::Geometry(Arc::new(
-                rounded_rectangle(size, radius).contours(),
-            )));
-        }
-        if id == ellipse::KIND.id {
-            let radii = vector(self, ellipse::RADII.index(), Vector::new(50.0, 50.0));
-            let exact = self
-                .value::<bool>(context, node, ellipse::EXACT.index())
-                .unwrap_or(false);
-            let path = if exact {
-                Path::exact_ellipse(Point::ORIGIN, radii)
-            } else {
-                Path::ellipse(Point::ORIGIN, radii)
-            };
+        if let Some(path) = self.shape(context, node, id) {
             return Some(Out::Geometry(Arc::new(path.contours())));
-        }
-        if id == polygon::KIND.id {
-            let radius = float(self, polygon::RADIUS.index(), 50.0);
-            let sides = self
-                .value::<i64>(context, node, polygon::SIDES.index())
-                .unwrap_or(6);
-            let rotation = float(self, polygon::ROTATION.index(), 0.0);
-            let sides = usize::try_from(sides.clamp(3, 1024)).unwrap_or(3);
-            return Some(Out::Geometry(Arc::new(
-                Path::polygon(Point::ORIGIN, radius, sides, rotation).contours(),
-            )));
         }
         if id == path_data::KIND.id {
             // The object it refers to gives its path, in its own space (ADR 0042).

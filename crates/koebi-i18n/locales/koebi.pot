@@ -4879,7 +4879,8 @@ msgstr ""
 #: apps/koebi/src/editors/viewport.rs
 msgid ""
 "Edits the points and handles of the selected paths, or goes "
-"back to Object mode."
+"back to Object mode. A rectangle, an ellipse or a polygon becomes "
+"a path."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport.rs
@@ -4950,6 +4951,10 @@ msgid ""
 "Places the 2D cursor under the pointer, whatever the tool; it "
 "follows the pointer until the button is released, snapped with "
 "the magnet."
+msgstr ""
+
+#: apps/koebi/src/editors/viewport.rs
+msgid "Edit Shape"
 msgstr ""
 
 #: apps/koebi/src/gallery/buttons.rs
