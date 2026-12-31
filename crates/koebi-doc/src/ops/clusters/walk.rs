@@ -11,7 +11,9 @@ use super::super::{
 };
 use super::Deviation;
 use crate::graph::{KindRef, LinkStatus, Node};
-use crate::kinds::{along_path, geometry_info, layer_coverage, paint_to_geometry};
+use crate::kinds::{
+    along_path, geometry_info, layer_coverage, object_to_geometry, paint_to_geometry,
+};
 
 /// Reports to `found` each way `object`'s cluster differs, until it breaks.
 pub(super) fn walk(
@@ -78,11 +80,15 @@ fn geometry(
     mut input: SocketRef,
     found: &mut dyn FnMut(Deviation) -> ControlFlow<()>,
 ) -> ControlFlow<()> {
-    const SOURCES: [(&str, usize); 4] = [
+    const SOURCES: [(&str, usize); 5] = [
         (path_data::KIND.id, path_data::GEOMETRY.index()),
         (rectangle::KIND.id, rectangle::GEOMETRY.index()),
         (ellipse::KIND.id, ellipse::GEOMETRY.index()),
         (polygon::KIND.id, polygon::GEOMETRY.index()),
+        (
+            object_to_geometry::KIND.id,
+            object_to_geometry::RESULT.index(),
+        ),
     ];
     // A loop is closed by a link kept invalid. What the loop shares is the loop's: that link
     // is all the chain reports until it is dropped, or a copy of the chain would loop again.

@@ -212,6 +212,12 @@ impl Evaluator {
         let Some(object) = context.graph().reference(SocketRef::new(node, index)) else {
             return Out::None;
         };
+        Out::Object(self.resolved(context, object))
+    }
+
+    /// `object`, an object of `context`'s graph, resolved: while nothing it reads changed, the
+    /// same as last time.
+    pub(super) fn resolved(&mut self, context: &Context<'_>, object: NodeId) -> Arc<Referred> {
         let mut reads = Vec::new();
         referred_keys(context, object, &mut reads);
         for &(read, output) in &reads {
@@ -223,7 +229,7 @@ impl Evaluator {
             && (last.reads.iter().zip(&reads))
                 .all(|((was, at), key)| was == key && *at == version(self, key))
         {
-            return Out::Object(Arc::clone(&last.referred));
+            return Arc::clone(&last.referred);
         }
         let referred = Arc::new(self.resolve(context, object));
         let reads = reads.iter().map(|key| (*key, version(self, key))).collect();
@@ -232,7 +238,7 @@ impl Evaluator {
             referred: Arc::clone(&referred),
         };
         self.resolved.insert(object, resolved);
-        Out::Object(referred)
+        referred
     }
 
     /// Object `object` resolved: its world transform, its placement, its layer and its

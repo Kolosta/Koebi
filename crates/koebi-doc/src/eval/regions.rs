@@ -11,12 +11,15 @@
 
 use std::sync::Arc;
 
+use koebi_core::LinearRgba;
 use koebi_geom::{Affine, BooleanOp, Contour, Contours, FillRule, Vector};
 
 use super::{Context, Evaluator, Out, PaintValue};
+use crate::document::Document;
 use crate::graph::NodeId;
 use crate::kinds::{geometry_info, object_to_geometry, paint_to_geometry};
-use crate::value::{ObjectPaints, ObjectSpace, StrokeUnits, Value};
+use crate::transforms;
+use crate::value::{BlendMode, ObjectPaints, ObjectSpace, StrokeUnits, Value};
 
 impl ObjectPaints {
     /// Whether `paint` is one of them.
@@ -85,7 +88,61 @@ fn covers_alike(a: &PaintValue, b: &PaintValue) -> bool {
     }
 }
 
+/// How a paint shows the region it covers ([`Evaluator::ink`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ink {
+    /// Its color.
+    pub color: LinearRgba,
+    /// Its opacity.
+    pub opacity: f64,
+    /// How it blends onto the paints below.
+    pub blend: BlendMode,
+}
+
 impl Evaluator {
+    /// How the topmost of `paints` that covers a region of `object` shows it: a group's are its
+    /// members', an instance's its source's, as Object to Geometry reads them. `None` when none
+    /// covers any, or `object` is no object: that node would give an empty geometry. What it
+    /// evaluates stays in the caches.
+    pub fn ink(&mut self, doc: &Document, object: NodeId, paints: ObjectPaints) -> Option<Ink> {
+        transforms::placement(doc.graph(), object)?;
+        let context = self.sync(doc);
+        let resolved = self.resolved(&context, object);
+        for painted in resolved.painted().iter().rev() {
+            for paint in painted
+                .paints
+                .iter()
+                .rev()
+                .filter(|paint| paints.takes(paint))
+            {
+                let (PaintValue::Fill {
+                    color,
+                    opacity,
+                    blend,
+                    ..
+                }
+                | PaintValue::Stroke {
+                    color,
+                    opacity,
+                    blend,
+                    ..
+                }) = **paint
+                else {
+                    continue;
+                };
+                let region = self.region(&painted.geometry, paint);
+                if region.is_some_and(|region| !region.is_empty()) {
+                    return Some(Ink {
+                        color,
+                        opacity,
+                        blend,
+                    });
+                }
+            }
+        }
+        None
+    }
+
     /// What Paint to Geometry, Object to Geometry or Geometry Info `node`, of kind `id`, gives by
     /// `output`. `None` for another kind.
     pub(super) fn region_value(

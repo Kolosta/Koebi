@@ -10,9 +10,9 @@
 
 use super::{Document, Edit, GroupId, NodeId, OpError, SocketRef, acyclic_transaction, graph_at};
 use crate::graph::Graph;
-use crate::kinds::path_data;
-use crate::transforms::{self, placement};
-use crate::value::{SocketType, Value};
+use crate::kinds::{object_info, object_to_geometry, path_data};
+use crate::transforms::{self, is_kind, placement};
+use crate::value::{ObjectSpace, SocketType, SocketValue, Value};
 
 /// Whether input `input` of the top graph `graph`, an object input, may refer to `object`.
 #[must_use]
@@ -34,6 +34,29 @@ pub fn referable(doc: &Document, input: SocketRef) -> Vec<NodeId> {
         .map(crate::Node::id)
         .filter(|&object| !closes_cycle(graph, input, object, &reached))
         .collect()
+}
+
+/// Whether a reference gives the geometry of `object` in its own space, which moving what it
+/// holds against its transform would change: a Path Data's, an Object to Geometry's or an Object
+/// Info's, unless the last two give it in the world's, where it stays. What passes the object on,
+/// into a node group, counts.
+pub(super) fn reads_own_space(graph: &Graph, object: NodeId) -> bool {
+    graph.referrers(object).any(|input| {
+        let node = input.node;
+        let space = if is_kind(graph, node, object_to_geometry::KIND.id) {
+            object_to_geometry::SPACE.index()
+        } else if is_kind(graph, node, object_info::KIND.id) {
+            let geometry = SocketRef::new(node, object_info::GEOMETRY.index());
+            if graph.links_from(geometry).next().is_none() {
+                return false;
+            }
+            object_info::SPACE.index()
+        } else {
+            return true;
+        };
+        let space = transforms::input_value(graph, SocketRef::new(node, space));
+        space.as_ref().and_then(ObjectSpace::from_value) != Some(ObjectSpace::World)
+    })
 }
 
 /// Makes input `index` of `node`, a node of the graph at `at`, refer to `object`, or to nothing,

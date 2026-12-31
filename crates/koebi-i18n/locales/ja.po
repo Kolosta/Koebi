@@ -1780,6 +1780,7 @@ msgstr "偽"
 #: apps/koebi/src/operations/edit/paths.rs
 #: apps/koebi/src/operations/edit/select.rs
 #: apps/koebi/src/operations/node_graph.rs
+#: apps/koebi/src/operations/object/convert.rs
 #: apps/koebi/src/operations/object/copies.rs
 #: apps/koebi/src/operations/object/hierarchy.rs
 #: apps/koebi/src/operations/object.rs
@@ -5983,6 +5984,64 @@ msgid ""
 "neither grouped nor ungrouped."
 msgstr "グループの中で定義されたグループ（ファイルだけが持てるもの）は、グループ化もグループ解除もできません。"
 
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Outline to Object"
+msgstr "輪郭をオブジェクトに"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"Adds an object filled with what the strokes of each selected "
+"object cover; it follows them as they change."
+msgstr "選択した各オブジェクトの線が覆う範囲を塗ったオブジェクトを追加します。線が変わるとそれに従います。"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Fill to Object"
+msgstr "塗りをオブジェクトに"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"Adds an object filled with what the fills of each selected object "
+"cover; it follows them as they change."
+msgstr "選択した各オブジェクトの塗りが覆う範囲を塗ったオブジェクトを追加します。塗りが変わるとそれに従います。"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "Convert"
+msgstr "変換"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"{count} object was left as it was: it has no stroke with an "
+"outline. A stroke measured in the view's pixels has none."
+msgid_plural ""
+"{count} objects were left as they were: they have no stroke "
+"with an outline. A stroke measured in the view's pixels has "
+"none."
+msgstr[0] "{count} 個のオブジェクトはそのままです：輪郭を持つ線がありません。ビューのピクセルで測る線には輪郭がありません。"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid ""
+"{count} object was left as it was: it has no plain fill. Pattern "
+"and instanced fills draw objects."
+msgid_plural ""
+"{count} objects were left as they were: they have no plain fill. "
+"Pattern and instanced fills draw objects."
+msgstr[0] "{count} 個のオブジェクトはそのままです：単純な塗りがありません。パターン塗りとインスタンス塗りはオブジェクトを描きます。"
+
+#: apps/koebi/src/operations/object/convert.rs
+#: apps/koebi/src/operations/object/origin.rs
+msgid "{count} object was left as it was: a scale of zero flattens it."
+msgid_plural ""
+"{count} objects were left as they were: a scale of zero flattens "
+"them."
+msgstr[0] "{count} 個のオブジェクトはそのままです：スケールがゼロで平らになっています。"
+
+#: apps/koebi/src/operations/object/convert.rs
+msgid "{count} object was left as it was: it lies in no stack, or in several."
+msgid_plural ""
+"{count} objects were left as they were: they lie in no stack, "
+"or in several."
+msgstr[0] "{count} 個のオブジェクトはそのままです：どのスタックにもないか、複数のスタックにあります。"
+
 #: apps/koebi/src/operations/object/copies.rs
 #: crates/koebi-ui/src/widgets/text_field/actions.rs
 msgid "Copy"
@@ -6207,13 +6266,6 @@ msgstr "原点を設定"
 #: apps/koebi/src/operations/object/origin.rs
 msgid "Apply"
 msgstr "適用"
-
-#: apps/koebi/src/operations/object/origin.rs
-msgid "{count} object was left as it was: a scale of zero flattens it."
-msgid_plural ""
-"{count} objects were left as they were: a scale of zero flattens "
-"them."
-msgstr[0] "{count} 個のオブジェクトはそのままです：スケールがゼロで平らになっています。"
 
 #: apps/koebi/src/operations/object/origin.rs
 msgid ""
