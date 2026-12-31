@@ -1,8 +1,7 @@
 ---
 name: pr
-description: Open a pull request for the current gitflow branch with the correct base, a Conventional Commits title and the project template.
+description: Push the current gitflow branch and open its pull request, with the correct base, a Conventional Commits title and the project template. Use once the work is complete, checked and reviewed.
 argument-hint: "[draft]"
-disable-model-invocation: true
 allowed-tools: Bash(git *) Bash(gh *) Bash(cargo xtask *)
 ---
 
@@ -25,9 +24,11 @@ Steps:
    `feat(render): add rounded rectangle borders`. Lowercase subject, no trailing period.
 5. Body: fill `.github/PULL_REQUEST_TEMPLATE.md` (summary, `Closes #N`, type, how it was
    tested, checklist). Mention golden images or SPIR-V that changed.
-6. Push and create (pushing requires the user's confirmation):
+6. Push and create:
    ```sh
    git push -u origin HEAD
    gh pr create --base <base> --title "<title>" --body-file <file> [--draft]
    ```
-7. Report the PR URL and the CI checks to watch (`gh pr checks --watch`).
+7. Report the PR URL, then follow its two required checks (`CI result`, `PR policy result`;
+   about 8 minutes) with one `gh pr checks <n> --watch --required` in the background: never poll.
+   A run shown red whose required checks are green only lacks its Apple jobs (#367).
