@@ -176,10 +176,10 @@ impl Splash {
         let items: [MenuItem<'_>; PAGE_SIZES.len() + 2] =
             core::array::from_fn(|index| match index {
                 index if index < PAGE_SIZES.len() => {
-                    MenuItem::action(tr(PAGE_SIZES[index].0)).radio(index == chosen)
+                    MenuItem::action(tr(PAGE_SIZES[index].0)).selected(index == chosen)
                 }
                 index if index == PAGE_SIZES.len() => MenuItem::Separator,
-                _ => MenuItem::action(tr("Custom Size")).radio(chosen == CUSTOM),
+                _ => MenuItem::action(tr("Custom Size")).selected(chosen == CUSTOM),
             });
         let shown = PAGE_SIZES
             .get(chosen)

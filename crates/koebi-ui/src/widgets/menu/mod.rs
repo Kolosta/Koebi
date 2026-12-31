@@ -2,7 +2,7 @@
 //! (dropdowns, menu buttons), drawn above everything, with submenus.
 //!
 //! - **Items** ([`MenuItem`], [`item`]): actions with an icon, a label, a shortcut hint, a
-//!   check or radio mark, disabled or marked as the current choice; submenus, eight levels deep
+//!   checkbox, disabled or marked as the current choice; submenus, eight levels deep
 //!   at most; separators and titles.
 //! - **Opening** ([`MenuState`]): at a point, or beside a control with a
 //!   [`Placement`](crate::Placement) that
@@ -12,7 +12,10 @@
 //!   (`semantic.input.submenu.delay`) or at a click, cascading the way the previous level
 //!   went. While the pointer heads from the item towards the open submenu, the items it crosses
 //!   wait (`semantic.input.submenu.grace`) ([`interact`]).
-//! - **Closing**: choosing an item closes every menu, and so do a press outside them (which
+//! - **Options**: one set or not shows the box of a checkbox ([`MenuItem::checked`]), the
+//!   current one of several the selected colors ([`MenuItem::radio`]). Choosing one, with the
+//!   pointer or the keyboard, reports it and leaves the menu open.
+//! - **Closing**: choosing another item closes every menu, and so do a press outside them (which
 //!   nothing else receives) and the pointer moving farther than
 //!   `semantic.input.menu.close-distance` from the menus and their control. Leaving a menu
 //!   closes nothing by itself.
@@ -207,9 +210,11 @@ impl Ui<'_> {
     /// (`semantic.input.submenu.delay`) or at a press; while the pointer heads towards an open
     /// submenu, the items it crosses wait (`semantic.input.submenu.grace`). A press on an
     /// item chooses it, and so does the release over it of the press that opened the menu, held
-    /// down that far. Choosing closes every menu, and so do a press outside them (which nothing else receives) and the
-    /// pointer moving farther than `semantic.input.menu.close-distance` from them; leaving a
-    /// menu closes nothing by itself. The keyboard works wherever the pointer is
+    /// down that far. Choosing closes every menu, unless the item is an option
+    /// ([`MenuItem::checked`], [`MenuItem::radio`]): change it, the menu shows it changed and
+    /// stays open. A press outside the menus (which nothing else receives) closes them, and so
+    /// does the pointer moving farther than `semantic.input.menu.close-distance` from them;
+    /// leaving a menu closes nothing by itself. The keyboard works wherever the pointer is
     /// ([`MENU_NEXT`], [`MENU_PREVIOUS`], [`MENU_OPEN_SUBMENU`], [`MENU_CLOSE_SUBMENU`],
     /// [`MENU_CHOOSE`], and [`MENU_CLOSE`] for the innermost menu); long menus scroll. Menus
     /// nest eight levels deep at most.
@@ -271,9 +276,14 @@ impl Ui<'_> {
         }
         self.grab(MENU);
         let keys = self.menu_keys(state, items, search.is_some());
+        // The option chosen, the menu staying open.
+        let mut set = None;
         if let Some(choice) = keys.choice {
-            state.close_with(&choice);
-            return Some(choice);
+            if !state.stays_after(items, &choice) {
+                state.close_with(&choice);
+                return Some(choice);
+            }
+            set = Some(choice);
         }
         if !state.is_open() {
             return None;
@@ -298,7 +308,7 @@ impl Ui<'_> {
             state.close();
             // Its control, drawn earlier in this frame, shows open until the next one.
             self.request_redraw_at(self.input().time());
-            return None;
+            return set;
         }
 
         let style = &self.styles().menu;
@@ -348,40 +358,45 @@ impl Ui<'_> {
                     let scroll = state.levels[level].scroll;
                     let highlighted = state.levels[level].highlighted;
                     ui.clipped(content, |ui| {
-                        let mut y = content.min.y + style.rows_inset() - scroll;
-                        for (index, item) in level_items.iter().enumerate() {
-                            let height = layout::row_height(style, item);
-                            let row = Rect::from_min_max(
-                                Vec2::new(content.min.x, y),
-                                Vec2::new(content.max.x, y + height),
-                            );
-                            y += height;
-                            if row.max.y <= content.min.y || row.min.y >= content.max.y {
+                        for (index, item, row) in layout::rows(style, level_items, content, scroll)
+                        {
+                            if !matches!(item, MenuItem::Action(_) | MenuItem::Submenu(_)) {
                                 continue;
                             }
-                            let active = item.is_active_at(level);
-                            if matches!(item, MenuItem::Action(_) | MenuItem::Submenu(_)) {
-                                let item_id = id.with(item_key(level, index));
-                                let response = ui.interact(item_id, row);
-                                if let MenuItem::Action(MenuAction {
-                                    tooltip: Some(tooltip),
-                                    ..
-                                }) = item
-                                {
-                                    ui.tooltip(item_id, tooltip, row);
-                                }
-                                let fired = response.pressed || released == Some((level, index));
-                                if fired && active {
-                                    match item {
-                                        MenuItem::Submenu(_) => opened = Some((level, index)),
-                                        _ => chosen = Some(state.choice(level, index)),
-                                    }
-                                }
+                            let item_id = id.with(item_key(level, index));
+                            let response = ui.interact(item_id, row);
+                            if let MenuItem::Action(MenuAction {
+                                tooltip: Some(tooltip),
+                                ..
+                            }) = item
+                            {
+                                ui.tooltip(item_id, tooltip, row);
                             }
+                            let fired = response.pressed || released == Some((level, index));
+                            // One choice a frame: the keyboard's came first.
+                            if !fired || !item.is_active_at(level) || set.is_some() {
+                                continue;
+                            }
+                            match item {
+                                MenuItem::Submenu(_) => opened = Some((level, index)),
+                                item if item.is_marked() => set = Some(state.choice(level, index)),
+                                _ => chosen = Some(state.choice(level, index)),
+                            }
+                        }
+                        // Then every row, as the option set leaves it: here, not in a submenu
+                        // the pointer closed meanwhile.
+                        let changed = set
+                            .filter(|set| {
+                                set.path().len() == level + 1
+                                    && *set == state.choice(level, set.index())
+                            })
+                            .map(|set| set.index());
+                        for (index, _, row) in layout::rows(style, level_items, content, scroll) {
+                            let item = &layout::settled(level_items, index, changed);
+                            let active = item.is_active_at(level);
                             let lit =
                                 active && (highlighted == Some(index) || child == Some(index));
-                            let selected =
-                                matches!(item, MenuItem::Action(action) if action.selected);
+                            let selected = item.is_current();
                             let look = match (lit, selected) {
                                 (true, true) => RowLook::SelectedHighlighted,
                                 (true, false) => RowLook::Highlighted,
@@ -405,7 +420,7 @@ impl Ui<'_> {
             }
         });
         if !state.is_open() {
-            return None;
+            return set;
         }
         if typed.cancelled {
             // A submenu Enter opened closes alone, typing going on; the root closes the menu.
@@ -424,8 +439,14 @@ impl Ui<'_> {
             let level_items = state.items_at(items, deepest).unwrap_or_default();
             let highlighted = state.levels[deepest].highlighted;
             match highlighted.and_then(|index| Some((index, level_items.get(index)?))) {
-                Some((index, MenuItem::Action(action))) if action.enabled => {
-                    chosen = Some(state.choice(deepest, index));
+                Some((index, item @ MenuItem::Action(action))) if action.enabled => {
+                    let choice = Some(state.choice(deepest, index));
+                    if item.is_marked() {
+                        set = choice;
+                        self.search_again(id);
+                    } else {
+                        chosen = choice;
+                    }
                 }
                 Some((index, item)) if item.opens(deepest).is_some() => {
                     let submenu = item.opens(deepest).unwrap_or_default();
@@ -450,6 +471,11 @@ impl Ui<'_> {
             state.rest = None;
             state.pointed = Some((level, item));
         }
-        None
+        if let Some(choice) = &set {
+            state.remember(choice);
+            // What the option changes may be drawn already in this frame.
+            self.request_redraw_at(self.input().time());
+        }
+        set
     }
 }

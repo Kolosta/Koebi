@@ -7,15 +7,17 @@ use super::state::MAX_DEPTH;
 use koebi_core::Color;
 use koebi_icons::IconId;
 
-/// The mark shown before the label of an action.
+/// The option an action sets, and how its row shows it. Choosing such an item leaves the menu
+/// open: several can be set in one opening.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MenuMark {
-    /// No mark, and no room kept for one.
+    /// None: choosing the item closes the menu.
     #[default]
     None,
-    /// A check mark while on: an option that is set or not.
+    /// The box of a checkbox, checked while on: an option that is set or not.
     Check(bool),
-    /// A dot while on: one choice among the items around it.
+    /// The colors of the current choice while on, and nothing before the label: one choice among
+    /// the radio items next to it.
     Radio(bool),
 }
 
@@ -35,7 +37,7 @@ pub struct MenuAction<'a> {
     pub shortcut: Option<&'a str>,
     /// A shortcut shown as key caps at the end, instead of text: the key a choice stands for.
     pub caps: Option<Shortcut>,
-    /// A check or radio mark.
+    /// The option it sets, if it sets one.
     pub mark: MenuMark,
     /// Disabled items show but cannot be chosen.
     pub enabled: bool,
@@ -208,19 +210,21 @@ impl<'a> MenuItem<'a> {
         }
     }
 
-    /// The same choice with a check mark, shown while `checked`.
+    /// The same choice as an option, `checked` or not: a checkbox and its label over the whole
+    /// row. Choosing it leaves the menu open: change what `checked` tells.
     #[must_use]
     pub const fn checked(self, checked: bool) -> Self {
         self.mark(MenuMark::Check(checked))
     }
 
-    /// The same choice with a radio mark, shown while `on`.
+    /// The same choice as one of several, `on` for the current one, which shows in the colors of
+    /// [`MenuItem::selected`]. Choosing it leaves the menu open, unlike a dropdown's choices.
     #[must_use]
     pub const fn radio(self, on: bool) -> Self {
         self.mark(MenuMark::Radio(on))
     }
 
-    const fn mark(self, mark: MenuMark) -> Self {
+    pub(super) const fn mark(self, mark: MenuMark) -> Self {
         match self {
             Self::Action(mut action) => {
                 action.mark = mark;
@@ -238,6 +242,17 @@ impl<'a> MenuItem<'a> {
             Self::Submenu(submenu) => submenu.enabled && level + 1 < MAX_DEPTH,
             Self::Separator | Self::Title(_) => false,
         }
+    }
+
+    /// `true` for the current choice: a dropdown's, or one of several.
+    pub(super) fn is_current(&self) -> bool {
+        matches!(self, Self::Action(action)
+            if action.selected || action.mark == MenuMark::Radio(true))
+    }
+
+    /// `true` for the items that set an option, which leaves the menu open.
+    pub(super) fn is_marked(&self) -> bool {
+        matches!(self, Self::Action(action) if action.mark != MenuMark::None)
     }
 
     /// The items of the submenu this item of `level` opens, if it opens one.

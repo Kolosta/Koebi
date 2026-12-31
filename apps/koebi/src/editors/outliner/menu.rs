@@ -234,6 +234,15 @@ fn is_group(document: &Document, object: NodeId) -> bool {
     ops::type_of(document, object) == Some(group_object::KIND.id)
 }
 
+/// The group whose clip *Clip to First Child* shows, and turns the other way for every group it
+/// acts on, from `object`'s row: `object`, or the first group selected with it.
+fn clip_group(session: &Session, object: NodeId) -> Option<NodeId> {
+    let document = session.document();
+    core::iter::once(object)
+        .chain(objects(session, object))
+        .find(|&object| is_group(document, object))
+}
+
 /// `item` with its icon in `color`, when there is one: a tag's swatch.
 fn swatch(item: MenuItem<'_>, color: Option<Color>) -> MenuItem<'_> {
     match color {
@@ -343,10 +352,10 @@ impl<'a> Parts<'a> {
                 }),
             ),
             Entry::ClipToFirst => {
-                let group = |object| is_group(document, object);
+                let group = object.and_then(|object| clip_group(session, object));
                 action(n_!("Clip to First Child"))
-                    .enabled(free && any(&group))
-                    .checked(object.is_some_and(|object| ops::clips_to_first(document, object)))
+                    .enabled(free && group.is_some())
+                    .checked(group.is_some_and(|group| ops::clips_to_first(document, group)))
             }
             Entry::Reset => action(n_!("Reset to Automatic"))
                 .enabled(free && any(&|object| ops::is_customized(document, object))),

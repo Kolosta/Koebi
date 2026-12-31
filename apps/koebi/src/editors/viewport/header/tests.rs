@@ -464,24 +464,27 @@ fn the_chips_paint_the_selection_and_new_objects_one_step_per_picker() {
 fn the_overlays_menu_toggles_overlays_rulers_their_unit_and_the_cursor() {
     let mut harness = Harness::new();
     let open = |harness: &mut Harness| harness.click(harness.rects().overlays.center());
-    // Grid, Origins, Relationship Lines, the four rulers, the unit, the cursor's three.
+    // Grid, Origins, Relationship Lines, the four rulers, the unit, the cursor's three: the
+    // options change one after the other in one opening, each a step from the last.
     open(&mut harness);
     harness.choose(1);
     assert!(!harness.view.overlays.origins);
-    open(&mut harness);
-    harness.choose(2);
+    harness.choose(0);
     assert!(!harness.view.overlays.relations);
-    open(&mut harness);
-    harness.choose(6);
+    harness.choose(3);
     assert_eq!(harness.view.rulers, [true, true, false, true]);
     // The unit's submenu: Follow Document, Metric, Imperial.
-    open(&mut harness);
-    harness.choose(7);
+    harness.choose(0);
     harness.choose(1);
     assert_eq!(harness.view.units, Units::Imperial);
-    open(&mut harness);
-    harness.choose(8);
+    harness.choose(0);
+    assert_eq!(harness.view.units, Units::Typographic);
+    // Out of the submenu, the root open still.
+    harness.close();
+    harness.choose(0);
     assert!(!harness.view.overlays.cursor);
+    assert!(harness.view.header.overlays.is_open());
+    harness.close();
     // Reset to Origin, then Move to Selection: the squares' median origin.
     crate::cursor_2d::place(harness.session(), Point::new(5.0, 7.0));
     harness.session().context_mut().cursor.rotation = 1.0;

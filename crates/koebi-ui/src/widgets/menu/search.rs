@@ -17,7 +17,7 @@
 
 use koebi_core::{Rect, Vec2};
 
-use super::{MenuAction, MenuItem, MenuState};
+use super::{MenuItem, MenuState};
 use crate::id::WidgetId;
 use crate::ui::Ui;
 use crate::widgets::text_field::{SelectOnFocus, TEXT_CONFIRM, TextField};
@@ -117,12 +117,7 @@ impl MenuState {
         }
         self.close_below(0);
         let selected = is_opening
-            .then(|| {
-                (items.iter()).position(|item| {
-                    matches!(item, MenuItem::Action(MenuAction { selected: true, .. }))
-                        && item.is_active_at(0)
-                })
-            })
+            .then(|| (items.iter()).position(|item| item.is_current() && item.is_active_at(0)))
             .flatten();
         self.levels[0].highlighted = selected.or_else(|| first_active(items));
         self.levels[0].scroll = 0.0;

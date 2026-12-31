@@ -9,9 +9,11 @@ use koebi_render::{LinePrimitive, RectPrimitive};
 
 use super::state::{Anchor, MAX_DEPTH};
 use super::{MenuItem, MenuMark, MenuState, MenuStyle, around_pointer, at_point};
+use crate::id::WidgetId;
 use crate::text::Align;
 use crate::ui::Ui;
-use crate::widgets::parts::{PanelAlign, Placed, Placement, Side};
+use crate::widgets::checkbox::Checkbox;
+use crate::widgets::parts::{ControlState, PanelAlign, Placed, Placement, Side};
 
 /// One open level laid out for this frame.
 #[derive(Clone, Copy, Debug, Default)]
@@ -187,7 +189,7 @@ impl Ui<'_> {
 /// The columns of a panel and its natural size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Columns {
-    /// Room for check and radio marks.
+    /// Room for boxes beside icons.
     pub(super) mark: bool,
     /// Room for icons.
     pub(super) icon: bool,
@@ -225,8 +227,10 @@ pub(super) fn measure(ui: &mut Ui<'_>, items: &[MenuItem<'_>]) -> Columns {
                 if let Some(caps) = action.caps {
                     columns.shortcut = columns.shortcut.max(ui.key_caps_width(&caps));
                 }
-                columns.mark |= action.mark != MenuMark::None;
-                columns.icon |= action.icon.is_some();
+                // A box takes an icon's place: a column of its own only beside its item's icon.
+                let is_checkable = matches!(action.mark, MenuMark::Check(_));
+                columns.mark |= is_checkable && action.icon.is_some();
+                columns.icon |= is_checkable || action.icon.is_some();
             }
             MenuItem::Submenu(submenu) => {
                 labels = labels.max(ui.text_width(submenu.label, &styles.text.label));
@@ -264,6 +268,51 @@ pub(super) fn measure(ui: &mut Ui<'_>, items: &[MenuItem<'_>]) -> Columns {
     columns
 }
 
+/// The rows of `items` that show in `content`, scrolled by `scroll`: their indices, items and
+/// rectangles.
+pub(super) fn rows<'a>(
+    style: &MenuStyle,
+    items: &'a [MenuItem<'a>],
+    content: Rect,
+    scroll: f32,
+) -> impl Iterator<Item = (usize, &'a MenuItem<'a>, Rect)> {
+    let mut bottom = content.min.y + style.rows_inset() - scroll;
+    items
+        .iter()
+        .enumerate()
+        .map(move |(index, item)| {
+            let top = bottom;
+            bottom += row_height(style, item);
+            let row = Rect::from_min_max(
+                Vec2::new(content.min.x, top),
+                Vec2::new(content.max.x, bottom),
+            );
+            (index, item, row)
+        })
+        .filter(move |(_, _, row)| row.max.y > content.min.y && row.min.y < content.max.y)
+}
+
+/// The item `index` of `items` as it shows once the marked item `set` was chosen: an option
+/// changed, or the choice of the radio items next to one another moved.
+pub(super) fn settled<'a>(
+    items: &[MenuItem<'a>],
+    index: usize,
+    set: Option<usize>,
+) -> MenuItem<'a> {
+    let item = items[index];
+    let (Some(set), MenuItem::Action(action)) = (set, item) else {
+        return item;
+    };
+    let is_radio = |item: &MenuItem<'_>| matches!(item, MenuItem::Action(action) if matches!(action.mark, MenuMark::Radio(_)));
+    match action.mark {
+        MenuMark::Check(on) if set == index => item.mark(MenuMark::Check(!on)),
+        MenuMark::Radio(_) if items[index.min(set)..=index.max(set)].iter().all(is_radio) => {
+            item.mark(MenuMark::Radio(set == index))
+        }
+        _ => item,
+    }
+}
+
 /// How a row shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum RowLook {
@@ -271,9 +320,9 @@ pub(super) enum RowLook {
     Normal,
     /// Under the pointer or the keyboard, or holding the open submenu.
     Highlighted,
-    /// The current choice of a dropdown.
+    /// The current choice.
     Selected,
-    /// The current choice of a dropdown, under the pointer or the keyboard.
+    /// The current choice, under the pointer or the keyboard.
     SelectedHighlighted,
 }
 
@@ -349,10 +398,10 @@ pub(super) fn draw_row(
                     style.label_disabled,
                 )
             };
-            let mark_color = if enabled {
-                style.mark_color
-            } else {
-                style.label_disabled
+            let box_state = match look {
+                _ if !enabled => ControlState::Disabled,
+                RowLook::Highlighted | RowLook::SelectedHighlighted => ControlState::Hovered,
+                RowLook::Normal | RowLook::Selected => ControlState::Normal,
             };
             draw_parts(
                 ui,
@@ -363,7 +412,7 @@ pub(super) fn draw_row(
                     label: label_color,
                     icon: icon_color,
                     hint: hint_color,
-                    mark: mark_color,
+                    mark: box_state,
                 },
                 toward_left,
             );
@@ -371,14 +420,17 @@ pub(super) fn draw_row(
     }
 }
 
-/// The colors of a row's parts.
+/// The colors of a row's parts, and the state of the box of its mark.
 #[derive(Clone, Copy, Debug)]
 struct Colors {
     label: Color,
     icon: Color,
     hint: Color,
-    mark: Color,
+    mark: ControlState,
 }
+
+/// The id of the boxes of marks, which react to nothing.
+const MARK: WidgetId = WidgetId::new("menu-mark");
 
 /// Draws the mark, icon, label, shortcut and arrow of an action or a submenu in `text`.
 fn draw_parts(
@@ -417,21 +469,13 @@ fn draw_parts(
         )
     };
     let mut x = text.min.x;
+    if let MenuMark::Check(mut on) = mark {
+        // The row reacts, its box only shows.
+        Checkbox::new(MARK, &mut on)
+            .forced(colors.mark)
+            .show(ui, slot(x));
+    }
     if columns.mark {
-        let bounds = slot(x);
-        match mark {
-            MenuMark::Check(true) => {
-                ui.icon(bounds, koebi_icons::interface::CHECK, colors.mark);
-            }
-            MenuMark::Radio(true) => {
-                let dot = Rect::from_center_size(bounds.center(), Vec2::splat(style.radio_size));
-                ui.scene().push_rect(
-                    &RectPrimitive::new(dot, colors.mark)
-                        .with_corner_radius(style.radio_size * 0.5),
-                );
-            }
-            _ => {}
-        }
         x += style.icon_size + style.icon_gap;
     }
     x += f32::from(indent) * (style.icon_size + style.icon_gap);

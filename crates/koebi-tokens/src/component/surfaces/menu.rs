@@ -81,15 +81,9 @@ koebi_design::tokens! {
     /// Menu: color of an item's icon and of the arrow of a submenu.
     MENU_ITEM_ICON_COLOR_DEFAULT = "menu.item.icon.color.default": Color ->
         semantic::ICON_COLOR_PRIMARY_DEFAULT;
-    /// Menu: color of the check and radio marks.
-    MENU_ITEM_MARK_COLOR_DEFAULT = "menu.item.mark.color.default": Color ->
-        semantic::TEXT_COLOR_PRIMARY_DEFAULT;
     /// Menu: space between an item's mark, icon, label and submenu arrow.
     MENU_ITEM_ICON_GAP_DEFAULT = "menu.item.icon-gap.default": Dimension =
         px(6.0), range(0.0, 24.0);
-    /// Menu: side of the dot of a radio mark.
-    MENU_ITEM_RADIO_SIZE_DEFAULT = "menu.item.radio.size.default": Dimension =
-        px(6.0), range(2.0, 16.0);
     /// Menu: how far a notch of the wheel scrolls a menu taller than the window.
     MENU_WHEEL_STEP_DEFAULT = "menu.wheel-step.default": Dimension =
         px(48.0), range(1.0, 400.0);
