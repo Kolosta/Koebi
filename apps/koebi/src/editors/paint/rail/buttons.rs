@@ -43,7 +43,6 @@ pub(super) fn buttons(
     (rail, targets): (Rail, PaintTargets<'_>),
 ) {
     let object = targets.lead;
-    let is_idle = editing.session.owner().is_none();
     let document = editing.session.document();
     let chosen = (rails.state(rail).active().map(NodeId))
         .filter(|paint| ops::paints(document, object).any(|held| held == *paint));
@@ -68,9 +67,7 @@ pub(super) fn buttons(
         .map_or(remove, removing);
     let (adds, removes) = (id.with(ids::ADD), id.with(ids::REMOVE));
     let at = square(0.0);
-    let button = Button::new(adds)
-        .icon(koebi_icons::interface::PLUS)
-        .enabled(is_idle);
+    let button = Button::new(adds).icon(koebi_icons::interface::PLUS);
     let added = if let Some(paint) = rail.added() {
         button.show(ui, at).clicked.then_some(paint)
     } else {
@@ -83,7 +80,7 @@ pub(super) fn buttons(
     let at = square(1.0);
     let is_removed = Button::new(removes)
         .icon(koebi_icons::interface::MINUS)
-        .enabled(is_idle && chosen.is_some())
+        .enabled(chosen.is_some())
         .show(ui, at)
         .clicked;
     ui.tooltip(removes, tr(remove), at);

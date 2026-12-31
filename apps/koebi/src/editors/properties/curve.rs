@@ -263,11 +263,9 @@ pub(super) fn curve(
     let most =
         u8::try_from(shown.anchors.len()).map_or(MAX_ORDER, |count| count.clamp(2, MAX_ORDER));
     let shown = shown.spline;
-    // Another gesture holds the document: the fields wait for it, the other controls for any.
-    let enabled = summary.acting && editing.session.may_edit(editing.owner);
-    let idle = summary.acting && editing.session.owner().is_none();
     // Nothing to act on: the labels dim with the controls.
-    rows.set_enabled(summary.acting);
+    let enabled = summary.acting;
+    rows.set_enabled(enabled);
     // The spline.
     let kind = shown.kind();
     let items = SPLINES.map(|(each, name)| MenuItem::action(tr(name)).selected(each == kind));
@@ -278,7 +276,7 @@ pub(super) fn curve(
     let at = rows.row(ui, tr("Spline"));
     if let Some(choice) = Dropdown::new(id.with(ids::SPLINE), spline, &items)
         .label(label)
-        .enabled(idle)
+        .enabled(enabled)
         .show(ui, at, window)
         && let Some(&(chosen, _)) = SPLINES.get(choice.index())
     {
@@ -340,7 +338,7 @@ pub(super) fn curve(
     let response = Checkbox::new(id.with(ids::CYCLIC), &mut cyclic)
         .label(tr("Cyclic"))
         .mixed(mixed)
-        .enabled(idle && summary.cyclic.any())
+        .enabled(enabled && summary.cyclic.any())
         .show(ui, rows.wide_row());
     if response.changed {
         Edits::once(editing.session, n_!("Cyclic"), |document| {
@@ -360,7 +358,7 @@ pub(super) fn curve(
             let response = Checkbox::new(id.with(part), &mut value)
                 .label(tr(name))
                 .mixed(mixed)
-                .enabled(idle)
+                .enabled(enabled)
                 .show(ui, rows.wide_row());
             if response.changed {
                 Edits::once(editing.session, name, |document| {

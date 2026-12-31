@@ -125,7 +125,7 @@ impl Editing<'_> {
             y += shown.height + gap;
             let crossed = shown
                 .trailing
-                .is_some_and(|cross| self.cross(ui, key.with(1), cross));
+                .is_some_and(|cross| Self::cross(ui, key.with(1), cross));
             if crossed {
                 removed = Some(place);
             }
@@ -177,10 +177,9 @@ impl Editing<'_> {
     }
 
     /// The cross removing an object, in `rect` of a panel's header: whether it was clicked.
-    fn cross(&self, ui: &mut Ui<'_>, id: WidgetId, rect: Rect) -> bool {
+    fn cross(ui: &mut Ui<'_>, id: WidgetId, rect: Rect) -> bool {
         let clicked = Button::new(id)
             .icon(koebi_icons::interface::CLOSE)
-            .enabled(self.idle)
             .show(ui, rect)
             .clicked;
         ui.tooltip(id, tr("Remove Object"), rect);
@@ -214,7 +213,6 @@ impl Editing<'_> {
         if let Some(choice) = Dropdown::new(id.with(3), menu, &items[..offered(list)])
             .leading_icon(koebi_icons::interface::PLUS)
             .label(tr("Add Object"))
-            .enabled(self.idle)
             .show(ui, rect, self.window)
             && let Some(&(shape, ..)) = SHAPES.get(choice.index())
         {

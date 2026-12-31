@@ -388,8 +388,9 @@ menus. With no active object, it says so, but in the Document tab.
 
 Fields edit as the sidebar's do ([`fields.rs`](../../apps/koebi/src/editors/fields.rs)): a typed
 value is one undo step, a drag a gesture of the editor kept as one step, which every viewport
-shows as it goes. While another editor's gesture runs, the fields are dimmed; so is what a link
-drives, which shows the link's value. An editor removed, or showing another kind, ends its
+shows as it goes. While another editor's gesture runs, the controls wait for it as they are,
+inert (`Ui::inert_while`): dimmed, they would flicker at each gesture. What a link drives is
+dimmed, showing the link's value. An editor removed, or showing another kind, ends its
 gesture.
 
 ## Fill and Stroke
@@ -497,9 +498,9 @@ cuts their links, deletes, mutes them or hides their unused sockets, or edits th
   with Ctrl (which then leaves the view alone), a switch or a choice is one step of its own, named
   as the input, and so is a text once its edit ends (Escape gives it up; a press on another text
   field keeps it first). Drawing the nodes only reads the document: what the fields answered is
-  applied once they are drawn. While another gesture runs, the fields wait for it, and switches,
-  choices and text fields for the fields' own too; a move of the nodes holds the pointer, its last
-  click included, so nothing reaches them meanwhile. One menu or picker is open at a time, kept by
+  applied once they are drawn. While another gesture runs, the fields wait for it as they are,
+  inert; a move of the nodes holds the pointer, its last click included, so nothing reaches them
+  meanwhile. One menu or picker is open at a time, kept by
   the field that opened it; a press outside closes it and reaches nothing else, and it closes when
   its field is no longer drawn or another document shows. The numbers take no bounds yet, where the
   Properties editor's fields keep some (an array's count of at least 1, widths not below 0): the
@@ -544,7 +545,7 @@ cuts their links, deletes, mutes them or hides their unused sockets, or edits th
   recorded once at 100 % (`Ui::record`) and given again where it lies, scaled with the view
   (`Scene::push_picture`). It is recorded again when its revision, title, muting, selection or
   layout (`keys::shape`) changes, and every node is when what the nodes are measured on, the
-  design, the fields' editability or the window's scale factor does; a node that comes or goes
+  design or the window's scale factor does; a node that comes or goes
   leaves the others' pictures as they were. What it shows of its sockets has a picture of its
   own, recorded again when what the previews give changes.
 - **Links** are curves under the nodes, leaving their output to the right and entering their

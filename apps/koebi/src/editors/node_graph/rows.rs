@@ -387,18 +387,14 @@ pub(super) fn draw_row(
                         is_inert,
                         ..
                     } = detail;
+                    let is_inert = is_inert || states.is_waiting();
                     let id = id.with(input as u64);
                     let at = (inner(rect), bounds);
                     let label = (name, column);
-                    let mut draw = |ui: &mut Ui<'_>| {
+                    ui.inert_while(is_inert, |ui| {
                         let read = (lengths, &mut *states, objects.reborrow());
                         fields::draw(ui, id, shown, label, at, style, read);
-                    };
-                    if is_inert {
-                        ui.inert(draw);
-                    } else {
-                        draw(ui);
-                    }
+                    });
                 }
                 None => {
                     ui.label(name, inner(line), detail.font, text, Align::Start);
@@ -421,14 +417,10 @@ pub(super) fn draw_row(
         Row::Type => {
             if let Some(family) = data_type::family_of(kind) {
                 let at = (inner(line), detail.bounds);
-                let mut draw = |ui: &mut Ui<'_>| {
+                let is_inert = detail.is_inert || detail.states.is_waiting();
+                ui.inert_while(is_inert, |ui| {
                     data_type::draw(ui, id.with(TYPE_ROW), (node, family), at, detail.states);
-                };
-                if detail.is_inert {
-                    ui.inert(draw);
-                } else {
-                    draw(ui);
-                }
+                });
             }
         }
         // Drawn with what the socket gives ([`super::preview`]).

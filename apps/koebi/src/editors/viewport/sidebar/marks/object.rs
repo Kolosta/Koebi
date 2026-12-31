@@ -182,7 +182,6 @@ impl Editing<'_> {
             Dropdown::new(id.with(0), &mut menus.shape, &items[..offered(place.list)])
                 .leading_icon(icon)
                 .label(tr(label))
-                .enabled(self.idle)
                 .show(ui, at, self.window)
             && let Some(&(value, ..)) = SHAPES.get(choice.index())
         {
@@ -196,7 +195,7 @@ impl Editing<'_> {
         if !gap {
             let at = rows.row(ui, tr("Mode"));
             if let Some(value) =
-                self.choices(ui, (id.with(1), at), &MODES, (seen.mode, MODE), |_| true)
+                Self::choices(ui, (id.with(1), at), &MODES, (seen.mode, MODE), |_| true)
             {
                 self.once_object(place, |object| object.mode = value);
             }
@@ -211,7 +210,6 @@ impl Editing<'_> {
                     .map_or("", |choice| trc(BLEND, choice.1));
                 if let Some(choice) = Dropdown::new(id.with(2), &mut menus.blend, &items)
                     .label(current)
-                    .enabled(self.idle)
                     .show(ui, at, self.window)
                     && let Some(&(value, _)) = BLENDS.get(choice.index())
                 {
@@ -219,14 +217,13 @@ impl Editing<'_> {
                 }
                 let at = rows.row(ui, tr("Draws"));
                 if let Some(value) =
-                    self.choices(ui, (id.with(3), at), &PLACES, (seen.front, ""), |_| true)
+                    Self::choices(ui, (id.with(3), at), &PLACES, (seen.front, ""), |_| true)
                 {
                     self.once_object(place, |object| object.front = value);
                 }
                 let mut stroke_color = seen.stroke_color;
                 Checkbox::new(id.with(9), &mut stroke_color)
                     .label(tr("Stroke's Color"))
-                    .enabled(self.idle)
                     .show(ui, rows.unlabeled_row());
                 if stroke_color != seen.stroke_color {
                     self.once_object(place, |object| object.stroke_color = stroke_color);
@@ -250,14 +247,14 @@ impl Editing<'_> {
             for (end, (label, key)) in ends.into_iter().enumerate() {
                 let at = rows.row(ui, tr(label));
                 let shown = (seen.caps[end], CAP);
-                if let Some(value) = self.choices(ui, (id.with(key), at), &CAPS, shown, |_| true) {
+                if let Some(value) = Self::choices(ui, (id.with(key), at), &CAPS, shown, |_| true) {
                     self.once_object(place, |object| object.gap_caps[end] = value);
                 }
             }
             let mut cuts = seen.cuts;
             Checkbox::new(id.with(17), &mut cuts)
                 .label(tr("Cut Objects"))
-                .enabled(self.idle && seen.opacity >= 1.0)
+                .enabled(seen.opacity >= 1.0)
                 .show(ui, rows.unlabeled_row());
             if cuts != seen.cuts {
                 self.once_object(place, |object| object.gap_cuts_objects = cuts);
@@ -320,7 +317,7 @@ impl Editing<'_> {
             } else {
                 MarkBend::Hard
             };
-            if let Some(value) = self.choices(ui, (id.with(8), at), &BENDS, (drawn, BEND), applies)
+            if let Some(value) = Self::choices(ui, (id.with(8), at), &BENDS, (drawn, BEND), applies)
             {
                 self.once_object(place, |object| object.bend = value);
             }
@@ -329,7 +326,6 @@ impl Editing<'_> {
         let mut own = seen.own_side;
         Checkbox::new(id.with(12), &mut own)
             .label(tr("Own Side"))
-            .enabled(self.idle)
             .show(ui, rows.unlabeled_row());
         if own != seen.own_side {
             self.once_on_widths(|mark, width| mark.set_own_side(place, own, width));
@@ -375,7 +371,7 @@ impl Editing<'_> {
         let mut color = seen.color.to_srgb();
         let response = ColorField::new(id, &mut color, state)
             .opacity(false)
-            .enabled(self.enabled && !seen.stroke_color)
+            .enabled(!seen.stroke_color)
             .show(ui, rect, self.window);
         let picked = color.to_linear();
         let selected = self.selected;

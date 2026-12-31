@@ -27,7 +27,7 @@ use super::fill_stroke::{self, Shown, lead_of};
 use super::inputs::{self, Target};
 use super::paint::rail::{self, Drawn, Rail, Rails};
 use super::paint::settings;
-use super::panels::Column;
+use super::panels::{Column, Stack};
 use super::placement::Editing;
 
 /// The ids of the parts of a Strokes & Fills editor, under its own.
@@ -113,7 +113,10 @@ pub(crate) fn show(
         owner,
         edits,
     };
-    column.show(ui, (id.with(ids::SCROLL), rect, margin), |ui, stack| {
+    // Another gesture holds the document: the editor waits for it, drawn as it is.
+    let is_waiting = !editing.session.may_edit(owner);
+    let place = (id.with(ids::SCROLL), rect, margin);
+    let mut content = |ui: &mut Ui<'_>, stack: &mut Stack| {
         let stack_id = id.with(ids::STACK);
         stack.panel(
             ui,
@@ -136,6 +139,9 @@ pub(crate) fn show(
             let kept = (&mut *chosen_panel, &mut *fields);
             settings::panel(ui, at, stack, &mut editing, kept, Target::Node(paint));
         }
+    };
+    column.show(ui, place, |ui, stack| {
+        ui.inert_while(is_waiting, |ui| content(ui, stack));
     });
     view.edits.end_frame(session, owner);
 }

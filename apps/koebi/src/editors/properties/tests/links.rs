@@ -207,15 +207,12 @@ fn the_object_tab_shows_the_space_its_placement_applies_in_above_it() {
 fn a_driven_row_waits_while_a_gesture_runs() {
     let (mut harness, paint, _, color) = driven();
     let selection = harness.session.selection().clone();
-    let held = Owner(99);
-    harness
-        .session
-        .begin(held, "Hold")
-        .expect("no gesture runs");
-    harness.frame();
+    let places = [source(color), unlink(color)].map(|part| harness.rect_of(part).center());
+    let held = harness.hold_elsewhere();
     let steps = harness.steps();
-    harness.click(source(color));
-    harness.click(unlink(color));
+    for at in places {
+        harness.click_at(at);
+    }
     harness.session.cancel(held);
     harness.frame();
     assert_eq!(harness.session.selection(), &selection);

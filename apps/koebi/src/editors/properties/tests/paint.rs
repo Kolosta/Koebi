@@ -389,18 +389,19 @@ fn what_feeds_the_paints_without_being_a_paint_is_not_listed_and_stays_in_place(
 #[test]
 fn the_rails_wait_while_a_gesture_runs() {
     let (mut harness, square, [fill, _, top]) = painted();
-    let held = Owner(99);
-    harness
-        .session
-        .begin(held, "Hold")
-        .expect("no gesture runs");
-    harness.frame();
-    let paints = harness.paints(square);
-    harness.click(rail(ids::FILLS, paint_ids::ADD));
-    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
-    harness.click(eye(ids::FILLS, fill));
+    let controls = [
+        rail(ids::FILLS, paint_ids::ADD),
+        rail(ids::FILLS, paint_ids::REMOVE),
+        eye(ids::FILLS, fill),
+    ];
+    let places = controls.map(|control| harness.rect_of(control).center());
     let from = harness.row_of(ids::FILLS, fill);
     let over = harness.rect_of(eye(ids::FILLS, top));
+    let held = harness.hold_elsewhere();
+    let paints = harness.paints(square);
+    for at in places {
+        harness.click_at(at);
+    }
     harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
     assert_eq!(harness.paints(square), paints);
     assert!(!harness.is_muted(fill));

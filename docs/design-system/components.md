@@ -118,11 +118,13 @@ if save.show(ui, Rect::from_origin_size(origin, size)).clicked {
   holds the input for a while (a field being edited or dragged, a shortcut being recorded, a
   menu open: `semantic.background.app.active` and `semantic.border.color.active` for fields,
   `button.*.active` for a button's open menu). A disabled control ignores the pointer: it is
-  never hovered nor
-  pressed, but a selected one still shows it is on, its disabled colors keeping
+  never hovered nor pressed, but a selected one still shows it is on, its disabled colors keeping
   `button.selected.disabled.tint` of its selected ones (`checkbox.selected.disabled.tint`
   for a checked box). `States<T>` holds a value per state. Disabled controls and fields share
-  `semantic.background.app.disabled`, between the surfaces and the fields.
+  `semantic.background.app.disabled`, between the surfaces and the fields. Disabled is for what
+  cannot be used as things are (a value a link drives, no selection). Controls that only
+  **wait**, while another action runs, keep their look and take nothing: draw them in
+  `Ui::inert_while(is_waiting, ...)`.
 - **Overrides**: every property takes a `Prop`, a token or a value:
   `.corner_radius(0.0)`, `.padding(semantic::SPACING_EDITOR_INSET)`,
   `.background(ControlState::Hovered, Color::from_hex(0xE0_30_30))`; `.corner_radii(...)`

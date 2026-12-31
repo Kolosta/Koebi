@@ -325,7 +325,6 @@ pub(crate) fn show(
         let context = pictures::Context {
             basis: view.shapes.basis(),
             design: design.revision(),
-            editability: view.fields.editability(),
             scale_factor: ui.scale_factor(),
         };
         view.pictures.keep_for(context, &view.shapes);

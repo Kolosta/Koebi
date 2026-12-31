@@ -121,7 +121,7 @@ impl Edits {
         if is_change && self.held.is_none() && session.begin(owner, step).is_ok() {
             self.held = Some(field);
         }
-        // Another gesture running dims the field, which closes its picker: nothing to answer.
+        // Another gesture runs, which the field waits for: nothing to answer.
         if self.held != Some(field) {
             return;
         }

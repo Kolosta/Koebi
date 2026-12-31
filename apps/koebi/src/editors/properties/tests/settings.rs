@@ -334,15 +334,27 @@ fn angles_read_in_degrees_and_numbers_keep_their_bounds() {
 #[test]
 fn the_settings_wait_while_a_gesture_runs() {
     let (mut harness, _, [paint, line]) = stroked();
-    let held = Owner(99);
-    harness
-        .session
-        .begin(held, "Hold")
-        .expect("no gesture runs");
+    let place = |panel, input| harness.rect_of(setting(panel, input)).center();
+    let opacity = place(ids::FILL, fill::OPACITY.index());
+    let choices = [
+        place(ids::FILL, fill::RULE.index()),
+        place(ids::STROKE, stroke::CAP.index()),
+    ];
+    let held = harness.hold_elsewhere();
+    harness.click_at(opacity);
+    harness.input.typed("0.25");
     harness.frame();
-    harness.type_in(setting(ids::FILL, fill::OPACITY.index()), "0.25");
-    harness.choose_setting(ids::FILL, fill::RULE.index(), 1);
-    harness.choose_setting(ids::STROKE, stroke::CAP.index(), 3);
+    harness.input.trigger(&TEXT_CONFIRM);
+    harness.frame();
+    for at in choices {
+        harness.click_at(at);
+        for _ in 0..2 {
+            harness.input.trigger(&MENU_NEXT);
+            harness.frame();
+        }
+        harness.input.trigger(&MENU_CHOOSE);
+        harness.frame();
+    }
     assert!((harness.number(paint, fill::OPACITY.index()) - 1.0).abs() < 1e-9);
     assert_eq!(
         harness.input(paint, fill::RULE.index()),

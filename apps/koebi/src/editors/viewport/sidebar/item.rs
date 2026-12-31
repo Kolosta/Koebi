@@ -64,7 +64,11 @@ impl Item {
             owner: super::owner(shown.editor),
             edits,
         };
-        placement::show(ui, id, &mut group, &mut editing, (object, local), lengths);
+        // Another gesture holds the document: the fields wait for it, drawn as they are.
+        let is_waiting = !editing.session.may_edit(editing.owner);
+        ui.inert_while(is_waiting, |ui| {
+            placement::show(ui, id, &mut group, &mut editing, (object, local), lengths);
+        });
         // The dimensions follow the transform; they are not edited.
         group.set_enabled(false);
         let rows = group.vector(ui, tr("Dimensions"), ["X", "Y"]);

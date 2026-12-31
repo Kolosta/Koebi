@@ -25,8 +25,8 @@
 //!   and so is a text once its edit ends, an object chosen, picked or cleared ([`object`]), and
 //!   the object selected by its field's button. Drawing the nodes reads the document only: what the
 //!   fields answered is applied once they are drawn ([`States::apply`]). While another gesture
-//!   runs, the fields wait for it, switches, choices and text fields for the fields' own too; the
-//!   editor's move holds the pointer, so nothing reaches them and they need not dim for it. The
+//!   runs, the fields wait for it as they are, inert ([`States::is_waiting`]); the fields' own
+//!   and the editor's move hold the pointer, so that nothing reaches the others. The
 //!   numbers take no bounds yet, where the Properties editor's fields keep some: the inputs'
 //!   declarations are to carry them.
 //! - **Menus and pickers**: one is open at a time, a press outside it closing it and reaching
@@ -128,11 +128,10 @@ pub(super) struct States {
     menu: Shared<MenuState>,
     /// The color fields' picker.
     color: Shared<ColorFieldState>,
-    /// Whether number fields and colors may edit this frame: no gesture runs but the fields' own
-    /// or the editor's move.
-    is_editable: bool,
-    /// Whether switches, choices and text fields may edit this frame: no gesture runs but the
-    /// editor's move.
+    /// Whether the fields wait this frame, drawn as they are but inert: another gesture runs
+    /// than their own or the editor's move.
+    is_waiting: bool,
+    /// Whether no gesture runs but the editor's move: an object may be picked.
     is_idle: bool,
     /// What the fields answered this frame, applied once the nodes are drawn.
     answers: Vec<Answer>,
@@ -184,7 +183,7 @@ impl States {
     pub(super) fn begin(&mut self, session: &Session, (owner, mover): (Owner, Owner)) {
         let holder = session.owner();
         self.is_idle = holder.is_none_or(|holder| holder == mover);
-        self.is_editable = self.is_idle || holder == Some(owner);
+        self.is_waiting = !self.is_idle && holder != Some(owner);
         self.answers.clear();
         self.retyped = None;
         self.selected = None;
@@ -261,10 +260,9 @@ impl States {
         self.color.settle();
     }
 
-    /// Whether number fields and colors may edit this frame, and whether the other fields may:
-    /// what the fields show besides their values.
-    pub(super) fn editability(&self) -> (bool, bool) {
-        (self.is_editable, self.is_idle)
+    /// Whether the fields wait this frame for another gesture: they are drawn inert.
+    pub(super) const fn is_waiting(&self) -> bool {
+        self.is_waiting
     }
 
     /// Whether a field may own the input: its menu or its picker is open, or it holds a
@@ -365,16 +363,13 @@ pub(super) fn draw(
             let per = per_shown(quantity, lengths);
             let mut shown = stored / per;
             let field = NumberField::new(id, &mut shown).label(label);
-            let response = as_quantity(field, quantity, lengths)
-                .enabled(states.is_editable)
-                .show(ui, line(0));
+            let response = as_quantity(field, quantity, lengths).show(ui, line(0));
             number(states, id, at, Value::Float(shown * per), response);
         }
         (Field::Whole, Some(&Value::Int(whole))) => {
             let mut shown = whole;
             let response = NumberField::new(id, &mut shown)
                 .label(label)
-                .enabled(states.is_editable)
                 .show(ui, line(0));
             number(states, id, at, Value::Int(shown), response);
         }
@@ -382,7 +377,6 @@ pub(super) fn draw(
             let mut checked = on;
             let is_changed = Checkbox::new(id, &mut checked)
                 .label(label)
-                .enabled(states.is_idle)
                 .show(ui, line(0))
                 .changed;
             if is_changed {
@@ -408,9 +402,7 @@ pub(super) fn draw(
                 let id = id.with(part as u64);
                 let mut shown = stored / per;
                 let field = NumberField::new(id, &mut shown).label(name);
-                let response = as_quantity(field, quantity, lengths)
-                    .enabled(states.is_editable)
-                    .show(ui, line(part + 1));
+                let response = as_quantity(field, quantity, lengths).show(ui, line(part + 1));
                 // The other part as it is.
                 let set = shown * per;
                 let value = if part == 0 {
@@ -474,9 +466,7 @@ fn color(
         spare.insert(ColorFieldState::new())
     };
     let mut picked = shown;
-    let response = ColorField::new(id, &mut picked, state)
-        .enabled(states.is_editable)
-        .show(ui, place, bounds);
+    let response = ColorField::new(id, &mut picked, state).show(ui, place, bounds);
     let is_open = is_its && states.color.shown(id);
     if is_open || response.changed || response.restored {
         let value = Value::Color(picked.to_linear());
@@ -525,7 +515,6 @@ pub(super) fn dropdown(
     };
     let chosen = Dropdown::new(id, menu, items)
         .label(label)
-        .enabled(states.is_idle)
         .show(ui, place, bounds);
     if is_its {
         states.menu.shown(id);

@@ -6,6 +6,8 @@
 //! allocate nothing; its object renamed, the node's picture is recorded again, and only then;
 //! no label cut in any language; the image of the field empty and set.
 
+use std::time::Duration;
+
 use koebi_core::Vec2;
 use koebi_doc::kinds::{object_info, path_data};
 use koebi_doc::session::Owner;
@@ -262,10 +264,14 @@ fn the_eyedropper_s_session_lasts_as_the_view_zooms_out_and_another_gesture_ends
     harness.centered(info, OBJECT);
     harness.click_widget(part(info, field_ids::EYEDROPPER));
     assert!(harness.picking.is_picking());
+    let cross = harness.rect_of(part(info, field_ids::CLEAR)).center();
     (harness.session.begin(Owner(1), "Another")).expect("no gesture runs");
     harness.frame();
     assert!(!harness.picking.is_picking());
-    harness.click_widget(part(info, field_ids::CLEAR));
+    harness
+        .input
+        .set_time(harness.input.time() + Duration::from_secs(1));
+    harness.click_on(cross);
     assert_eq!(referred(&harness, info), Some(square));
     assert!(harness.session.cancel(Owner(1)));
 }

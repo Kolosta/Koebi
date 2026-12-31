@@ -584,3 +584,17 @@ fn sidebar_stages_golden() {
     assert_golden(&offscreen.settled(&mut harness), "viewport_sidebar_tabs");
     gpu.assert_no_validation_errors();
 }
+
+#[test]
+fn the_controls_keep_their_look_during_another_gesture() {
+    let (mut harness, ..) = item_tab();
+    rest(&mut harness);
+    let at_rest = format!("{:?}", harness.frame());
+    let other = koebi_doc::session::Owner(99);
+    harness.session.begin(other, "Hold").expect("none runs");
+    rest(&mut harness);
+    assert!(
+        format!("{:?}", harness.frame()) == at_rest,
+        "another gesture changes how the controls look"
+    );
+}

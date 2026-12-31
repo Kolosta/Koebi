@@ -23,9 +23,10 @@
 //! - **Detail by scale:** [`Ui::scale`] gives the scale on screen and [`Ui::readable`] tells
 //!   whether text of a size can still be read there (`component.zoom.readable-size`), so that
 //!   every space draws components too small to read the same way from the same point.
-//! - **Too small to edit** (ADR 0041): [`Ui::inert`] draws components that take no press, and
-//!   [`Ui::record`] records them in a picture of their own, given again moved and scaled in later
-//!   frames ([`Scene::push_picture`]) as long as they show the same.
+//! - **Too small to edit** (ADR 0041), or waiting for another action: [`Ui::inert`] draws
+//!   components that take no press, and [`Ui::record`] records them in a picture of their own,
+//!   given again moved and scaled in later frames ([`Scene::push_picture`]) as long as they show
+//!   the same.
 //!
 //! [`Scene::push_space`]: koebi_render::Scene::push_space
 //! [`Scene::begin_picture`]: koebi_render::Scene::begin_picture
@@ -180,6 +181,13 @@ impl Ui<'_> {
         let result = add(self);
         self.inert = outer;
         result
+    }
+
+    /// Draws with `add`, inert ([`Ui::inert`]) while `is_inert`: controls that must wait (another
+    /// action runs) keep their look, without a hover, a press or a tooltip, where disabled ones
+    /// would dim and come back at each action.
+    pub fn inert_while<R>(&mut self, is_inert: bool, add: impl FnOnce(&mut Self) -> R) -> R {
+        if is_inert { self.inert(add) } else { add(self) }
     }
 
     /// `true` while drawing inside [`Ui::inert`]: what is drawn takes no press.

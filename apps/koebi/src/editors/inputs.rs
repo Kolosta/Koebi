@@ -25,8 +25,8 @@
 //!   the widest label of the layout, shown or not, so that it stays put as fields show.
 //! - **Menus and pickers** are kept by the field's place in the layout, for one node: another
 //!   node's start closed, and a picker left open for the last one keeps its changes.
-//! - While another editor's gesture runs, the fields wait for it, and the other controls for
-//!   any gesture.
+//! - While another editor's gesture runs, the fields and the other controls wait for it as they
+//!   are: the editor showing them draws them inert ([`Ui::inert_while`]).
 
 use koebi_core::Rect;
 use koebi_core::expr::PIXEL;
@@ -448,11 +448,10 @@ pub(crate) fn show(
             }
             (SocketType::Bool, Value::Bool(on), _) => {
                 let mut checked = on;
-                let idle = editing.session.owner().is_none();
                 let changed = Checkbox::new(key, &mut checked)
                     .label(field.text())
                     .mixed(shown.is_mixed)
-                    .enabled(idle && !is_fixed)
+                    .enabled(!is_fixed)
                     .show(ui, rows.wide_row())
                     .changed;
                 if changed {
@@ -465,8 +464,7 @@ pub(crate) fn show(
                 let at = rows.row(ui, field.text());
                 let menu = &mut states.menus[slot];
                 let at = (key, at, window);
-                let chosen =
-                    scalar::dropdown(ui, at, editing, menu, (enumeration, variant, &shown));
+                let chosen = scalar::dropdown(ui, at, menu, (enumeration, variant, &shown));
                 if let Some(chosen) = chosen
                     && (chosen != variant || shown.is_mixed)
                 {
@@ -499,9 +497,8 @@ fn whole_field(
     number: i64,
 ) {
     let mut value = number;
-    let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
     let mut built = NumberField::new(shown.key, &mut value)
-        .enabled(enabled)
+        .enabled(!shown.is_fixed)
         .mixed(shown.is_mixed);
     if let Some(min) = shown.field.min {
         // A whole minimum, as its field counts.

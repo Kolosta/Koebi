@@ -46,10 +46,7 @@ pub(super) fn header(
         name.of = Some(object);
     }
     let (icon, kind) = kind_of(editing.session, object);
-    let response = TextField::new(id, &mut name.text)
-        .icon(icon)
-        .enabled(editing.session.may_edit(editing.owner))
-        .show(ui, rect);
+    let response = TextField::new(id, &mut name.text).icon(icon).show(ui, rect);
     ui.tooltip(id, kind, rect);
     name.editing = response.editing;
     if response.confirmed() && name.of == Some(object) {

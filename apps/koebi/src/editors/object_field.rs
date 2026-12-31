@@ -211,7 +211,7 @@ pub(crate) enum Pressed {
 pub(crate) struct Look<'a> {
     /// The object it reads, as its name and its kind's icon; `None` for none.
     pub(crate) current: Option<(&'a str, IconId)>,
-    /// Whether it may change: no gesture runs, and no link drives the input.
+    /// Whether it may change: no link drives the input.
     pub(crate) is_enabled: bool,
     /// Whether its eyedropper's session lasts.
     pub(crate) is_picking: bool,

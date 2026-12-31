@@ -81,9 +81,8 @@ pub(super) fn number_part(
 ) {
     let per = per_shown(quantity, lengths);
     let mut shown_value = number / per;
-    let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
     let built = NumberField::new(shown.key, &mut shown_value)
-        .enabled(enabled)
+        .enabled(!shown.is_fixed)
         .mixed(shown.is_mixed);
     let built = as_quantity(built, quantity, lengths);
     let built = match shown.field.min {
@@ -108,16 +107,14 @@ pub(super) fn number_part(
 pub(super) fn dropdown(
     ui: &mut Ui<'_>,
     (key, rect, window): (WidgetId, Rect, Rect),
-    editing: &Editing<'_>,
     menu: &mut MenuState,
     (enumeration, variant, shown): (EnumKind, u32, &Shown<'_>),
 ) -> Option<u32> {
     let choices = choices::Menu::of(enumeration, variant, shown.is_mixed);
-    let idle = editing.session.owner().is_none();
     let choice = Dropdown::new(key, menu, choices.items())
         .label(choices.label)
         .mixed(shown.is_mixed)
-        .enabled(idle && !shown.is_fixed)
+        .enabled(!shown.is_fixed)
         .show(ui, rect, window)?;
     choices.variant(choice.index())
 }

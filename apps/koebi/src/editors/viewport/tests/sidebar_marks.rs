@@ -17,7 +17,7 @@ use koebi_doc::marks::{
     StrokeRepeat, StrokeSettings,
 };
 use koebi_doc::ops::{self, Shape};
-use koebi_doc::session::DefaultStroke;
+use koebi_doc::session::{DefaultStroke, Owner};
 use koebi_doc::value::BlendMode;
 use koebi_doc::{Edit, Mode, NodeId, Settings, transforms};
 use koebi_geom::{Anchor, Dashes, Path, Point, Spline, Subpath};
@@ -1048,4 +1048,18 @@ fn sidebar_marks_golden() {
         "viewport_sidebar_marks_repeats",
     );
     gpu.assert_no_validation_errors();
+}
+
+#[test]
+fn the_controls_keep_their_look_during_another_gesture() {
+    let (mut harness, ..) = marks_tab();
+    rest(&mut harness);
+    let at_rest = format!("{:?}", harness.frame());
+    let other = Owner(99);
+    harness.session.begin(other, "Hold").expect("none runs");
+    rest(&mut harness);
+    assert!(
+        format!("{:?}", harness.frame()) == at_rest,
+        "another gesture changes how the controls look"
+    );
 }

@@ -463,11 +463,7 @@ const BENEATH: WidgetId = WidgetId::new("beneath");
 /// A widget under the button, wider, and the button over it, inert or not.
 fn button_over_beneath(ui: &mut Ui<'_>, is_inert: bool) -> (Response, Response) {
     let beneath = ui.interact(BENEATH, rect(0.0, 0.0, 120.0, 60.0));
-    let button = if is_inert {
-        ui.inert(show_button)
-    } else {
-        show_button(ui)
-    };
+    let button = ui.inert_while(is_inert, show_button);
     (beneath, button)
 }
 

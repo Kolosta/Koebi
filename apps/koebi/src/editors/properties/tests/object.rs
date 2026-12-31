@@ -2,6 +2,7 @@
 //! placement's fields, Apply Scale, the eye, the opacity, the blend mode and a group's clip,
 //! a driven opacity, steady frames, labels in every language and the panels' images.
 
+use super::super::Tab;
 use super::*;
 
 #[test]
@@ -297,4 +298,64 @@ fn the_compositing_panel_golden() {
             .is_some()
     );
     assert_golden(&mut harness, "properties_compositing");
+}
+
+#[test]
+fn every_tab_keeps_its_look_during_another_gesture() {
+    for tab in [Tab::Object, Tab::Modifiers, Tab::Paint, Tab::Document] {
+        let (document, _) = document(0);
+        let mut harness = Harness::new(document);
+        harness.view.tab = tab;
+        harness.frame();
+        let held = harness.hold_elsewhere();
+        assert!(harness.session.cancel(held));
+    }
+}
+
+#[test]
+fn fields_take_no_press_during_another_gesture() {
+    let (document, [square, _]) = document(0);
+    let mut harness = Harness::new(document);
+    let (steps, placed) = (harness.steps(), harness.local(square));
+    let controls = [
+        field(0),
+        ID.with(ids::NAME),
+        compositing(compositing_ids::OPACITY),
+        compositing(compositing_ids::BLEND),
+        compositing(compositing_ids::VISIBLE),
+        ID.with(ids::TRANSFORM).with(APPLY),
+    ];
+    let places = controls.map(|control| harness.rect_of(control).center());
+    let held = harness.hold_elsewhere();
+    let rest = format!("{:?}", harness.scene);
+    for at in places {
+        harness
+            .input
+            .set_time(harness.input.time() + Duration::from_secs(1));
+        harness.input.pointer_moved(at);
+        harness.frame();
+        harness.frame();
+        assert!(
+            format!("{:?}", harness.scene) == rest,
+            "a control at {at:?} shows a hover"
+        );
+        harness.input.primary_button(true, at);
+        harness.frame();
+        harness.input.primary_button(false, at);
+        harness.frame();
+        harness.input.typed("7");
+        harness.frame();
+        harness.input.trigger(&TEXT_CONFIRM);
+        harness.frame();
+        assert!(
+            format!("{:?}", harness.scene) == rest,
+            "a control at {at:?} takes a press"
+        );
+    }
+    assert_eq!((harness.steps(), harness.local(square)), (steps, placed));
+    // The gesture over, the fields edit again.
+    assert!(harness.session.cancel(held));
+    harness.frame();
+    harness.type_in(field(0), "50");
+    assert_eq!(harness.steps(), steps + 1);
 }

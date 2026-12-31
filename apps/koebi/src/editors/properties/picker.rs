@@ -195,7 +195,7 @@ pub(super) fn row(
     let at = rows.row(ui, tr(picked.label));
     let look = Look {
         current: current.map(|current| object_field::shown(document, current)),
-        is_enabled: is_idle,
+        is_enabled: !is_driven,
         is_picking: eyedropper.is_picking,
         tip: picked.tip,
         clear: picked.clear,
