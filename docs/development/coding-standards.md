@@ -27,8 +27,8 @@ These rules apply to humans and AI agents alike. Claude Code loads the same rule
 
 ## Lints and formatting
 
-- `rustfmt.toml` (max width 100) is applied by the pre-commit hook and, for Claude Code, after
-  each edit.
+- `rustfmt.toml` (max width 100) is checked by the pre-commit hook and, for Claude Code, applied to
+  each file it edits.
 - Clippy `all` and `pedantic` warn, and CI denies warnings. Workspace lints are in the root
   `Cargo.toml`.
 - Fix warnings rather than silencing them. When an exception is justified, scope it tightly

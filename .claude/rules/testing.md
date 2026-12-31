@@ -1,6 +1,7 @@
 ---
 paths:
   - "**/tests/**"
+  - "**/tests.rs"
   - "crates/koebi-testkit/**"
 ---
 

@@ -12,7 +12,7 @@ Claude Code offers, and how to keep token usage under control.
 | `.claude/rules/*.md` | when Claude reads matching files (`paths:` frontmatter) | area rules: Rust, unsafe/FFI, GPU, render/shaders, platform, tests, CI, docs |
 | `.claude/skills/*/SKILL.md` | descriptions always; body on use | procedures, invoked as `/name` or by Claude |
 | `.claude/agents/*.md` | on delegation | specialised subagents with their own context |
-| `.claude/settings.json` | every session | shared permissions, hooks, plugins |
+| `.claude/settings.json` | every session | shared permissions, hooks, plugins, compaction window |
 | `.claude/settings.local.json` | every session, not committed | personal overrides |
 | `.github/workflows/claude*.yml` | on GitHub | `@claude` mentions and automated reviews (opt-in) |
 
@@ -23,8 +23,9 @@ the repository.
 
 | Skill | Invoked by | Does |
 |---|---|---|
-| `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop |
-| `/pr` | you | runs the checks, pushes, opens a pull request with the template |
+| `/implement <issue or text>` | you or Claude | the whole path of a change: issue, risk, plan, code, checks, review, pull request |
+| `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop, in a worktree |
+| `/pr` | you or Claude | runs the checks, pushes, opens a pull request with the template |
 | `/release <X.Y.Z>` | you | release branch, version bump, changelog, pull request into main |
 | `/hotfix <X.Y.Z>` | you | hotfix branch from main with a regression test first |
 | `/check` | you or Claude | `cargo xtask ci` in a forked context; returns only failures |
@@ -34,26 +35,27 @@ the repository.
 | `/gpu-resource` | you or Claude | adds a Vulkan object type following RHI conventions |
 | `/render-primitive` | you or Claude | adds a 2D primitive: instance struct, shaders, pipeline, tests |
 
-Skills that change shared state (`/pr`, `/release`, `/hotfix`) set
-`disable-model-invocation: true`: only a human can start them.
+`/release` and `/hotfix` set `disable-model-invocation: true`: only a human can start them. Claude
+may open a pull request into develop with `/pr`; merging one asks for confirmation.
 
 ### Subagents
 
-| Agent | Tools | Use for |
+| Agent | Model | Use for |
 |---|---|---|
-| `rust-reviewer` | read-only + shell | review a diff: soundness, layering, performance, tests, docs |
-| `vulkan-auditor` | read-only + shell | synchronization, lifetimes, valid usage, portability of GPU code |
-| `test-engineer` | read, write, shell | write tests at the right level; reproduce a bug first |
+| `Explore` | Haiku | a search over many files when only the conclusion matters (replaces the built-in one, which runs on Opus) |
+| `rust-reviewer` | Sonnet, Opus for high risk | review a finished diff of medium or high risk: soundness, layering, performance, tests |
+| `vulkan-auditor` | Opus | synchronization, lifetimes, valid usage, portability of GPU code |
+| `test-engineer` | Sonnet | a test strategy that is work in itself; ordinary tests come with the change |
 
-Built-in agents complement them: `Explore` for broad read-only searches, `Plan` for
-implementation plans, `general-purpose` for multi-step research. Ask explicitly, for example
-"use the vulkan-auditor agent on this diff". Their transcripts stay out of the main context.
+The first three never edit files. The session's own model does the rest: it understands the issue,
+decides, implements and integrates. Their transcripts stay out of the main context.
 
 ### Hooks
 
-A `PostToolUse` hook runs `cargo fmt --all` after Claude edits or writes a `.rs` file, so
-formatting never costs a review round. Review hook changes carefully in pull requests: hooks
-run shell commands with your permissions.
+A `PostToolUse` hook (`.claude/hooks/format-rust.sh`) runs `rustfmt` on the `.rs` file Claude just
+edited or wrote, in whichever worktree it lies. Files changed by shell commands are not covered:
+the pre-commit hook rejects them until `cargo fmt --all` ran. No hook builds or tests. Review hook
+changes carefully in pull requests: hooks run shell commands with your permissions.
 
 ### Permissions
 
@@ -63,7 +65,7 @@ run shell commands with your permissions.
 | Ask | `cargo add`, `cargo update`, `gh pr merge`, `gh release`, `git rebase`, `git reset --hard`, `git tag` |
 | Denied | force pushes, pushes to `main`, `cargo publish`, reading `.env`, keystores and certificates |
 
-`git push` to feature branches asks for confirmation by default. Server-side rulesets protect
+`git push` to feature branches follows the permission mode of the session. Server-side rulesets protect
 `main` and `develop` regardless of local settings.
 
 ### Attribution
@@ -106,21 +108,38 @@ architecture changes, new GPU objects and anything touching `unsafe`. **Accept e
 routine feature work, since the deny list still applies. Never use the bypass mode on this
 repository.
 
-### Models
+### Models and effort
 
-Use the most capable model (Fable or Opus) for architecture, Vulkan synchronization and
-`unsafe` code; Sonnet for routine changes, tests and docs; Haiku for quick lookups. Subagents
-inherit the session model (`model: inherit`); set a cheaper model in an agent's frontmatter if
-its task is mechanical.
+| Work | Model | Effort |
+|---|---|---|
+| architecture, Vulkan, `unsafe`, core geometry, a change over many crates, a hard bug | Opus | high; xhigh when high was not enough |
+| a well-defined issue, a local fix, tests, documentation | Sonnet | medium or high |
+| lookups | Haiku (`Explore`) | default |
+
+Choose with `/model` and `/effort` at the start of a session. The repository pins no session model:
+the choice depends on the issue. The agents pin theirs by alias, so that they follow new versions.
 
 ### Parallel work
 
-Run one Claude session per git worktree, each on its own feature branch, to work on several
-tasks without mixing contexts or files:
+The main checkout, the folder open in the editor, stays on `develop`: it can be built and run at
+any time. Claude works in sibling worktrees, one per branch, each with its own `target/`:
 
-```sh
-git worktree add ../koebi-text feature/42-text-shaping
+```text
+Koebi/          main checkout, on develop, never edited by Claude
+koebi-<name>/   worktrees, reused from one branch to the next (two at most)
 ```
+
+- `/feature` reuses a free worktree or creates one, then enters it (`EnterWorktree`). A session
+  that edits a worktree from the main checkout does not load the rules of `.claude/rules/`: their
+  `paths:` are relative to the folder the session is in.
+- Worktrees never share a `target/` (`CARGO_TARGET_DIR`): cargo names the crates of both trees the
+  same and takes one for the other.
+- To try a branch before it is merged, run it from its worktree:
+  `cargo run -p koebi --manifest-path ../koebi-<name>/Cargo.toml`.
+- `git worktree list` shows them, `git worktree remove <path>` deletes one and refuses while it
+  holds uncommitted work.
+- Two issues advance in parallel only when neither depends on the other and they touch different
+  modules, each in its own session and worktree.
 
 ### MCP servers
 
@@ -157,36 +176,30 @@ same settings and permissions.
 
 ## Managing context and tokens
 
-What is always in context: `CLAUDE.md`, skill and agent descriptions, enabled tools. Everything
-else loads on demand. The setup keeps the always-loaded part small:
+Measured from October to December 2026: one session was kept for two months, and two thirds of its
+cost was reading its own context again, 268,000 tokens at the median for each request. Subagents
+were an eighth of it, and `CLAUDE.md` a hundredth. So, in order of effect:
 
-1. **Short CLAUDE.md**: rules and pointers only. Area rules load by path; rationale lives in
-   `docs/` and is read only when a task needs it.
-2. **Forked skills**: `/check` and `/ci-debug` run verbose commands in a separate context and
-   return a short summary.
-3. **Subagents for breadth**: searches across many files and reviews run in their own context.
-4. **LSP over grep**: precise symbol lookups instead of reading whole files.
-5. **Compaction guidance**: the `# Compact instructions` section of `CLAUDE.md` says what to
-   keep (goal, decisions, changed files, failing tests, TODOs) and what to drop (logs,
-   listings).
-6. **Stable prompts cache well**: Claude Code caches the unchanged beginning of the context, so
-   edit `CLAUDE.md` deliberately rather than constantly.
+1. **One issue per session.** Start the next one with `/clear` or a new session. What must survive
+   is in the issue, the pull request, `docs/` or a short memory, not in the conversation.
+2. **Early compaction**: `autoCompactWindow` in `.claude/settings.json` compacts at 200,000 tokens.
+   `# Compact instructions` in `CLAUDE.md` says what to keep.
+3. **Little output**: send logs to a file and read the lines that matter; read a document's
+   section, not the document. `/check` and `/ci-debug` return a summary only.
+4. **Agents when they pay**: a review costs about ten minutes. One, chosen by risk.
+5. **Loading on demand**: rules load by path, skills when used, rationale stays in `docs/`.
 
-Habits:
-
-- One task per session; `/clear` when switching topics.
-- Ask for specific files and functions rather than "look at the renderer".
-- Prefer `cargo xtask ci --fast` and single-crate test runs while iterating.
-- Watch `/context` when a session feels slow, and compact with a focus before it fills up.
-- Put durable learnings in the right place: project rules in `CLAUDE.md` or `.claude/rules/`
-  through a pull request, personal facts in your own memory.
+Put durable learnings in the right place: project rules in `CLAUDE.md` or `.claude/rules/` through
+a pull request, personal facts in your own memory. A memory holds a fact, not a progress log: the
+issue does that.
 
 ## Recommended workflows
 
-**Feature**: `/feature 42` → plan mode to agree on the design → implement with tests → `/check`
-→ `rust-reviewer` (and `vulkan-auditor` for GPU code) → `/pr`.
+**Issue**: a new session, `/implement 42`. It reads the issue, enters a worktree, plans in
+proportion to the risk, implements with tests, runs `/check`, asks for one review if the risk
+deserves it, then `/pr`.
 
-**Bug**: `test-engineer` writes the failing test → fix → `/check` → `/pr`.
+**Large or uncertain change**: plan mode first, to agree on the design, and an ADR if it lasts.
 
 **Red CI**: `/ci-debug` → fix on the branch → push.
 
