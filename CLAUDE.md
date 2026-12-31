@@ -144,6 +144,6 @@ after an intended change, every PNG looked at) > **end-to-end** (`apps/koebi/tes
 
 # Compact instructions
 
-When compacting, keep: the task goal and acceptance criteria, decisions and their reasons,
-files changed, failing test names with their key error lines, and open TODOs. Drop: full build
-logs, file listings and file contents that can be re-read.
+When compacting, keep: the user's command and the issues it still has to do, the task goal and
+acceptance criteria, decisions and their reasons, files changed, failing test names with their key
+error lines, open TODOs. Drop: build logs, listings and file contents that can be re-read.

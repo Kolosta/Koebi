@@ -25,7 +25,7 @@ the repository.
 |---|---|---|
 | `/implement <issue or text>` | you or Claude | the whole path of a change: issue, risk, plan, code, checks, review, pull request |
 | `/implement <issue> <issue>...` | you or Claude | the same for a few related issues, in one session |
-| `/implement next` | you or Claude | chooses the next issues of the roadmap and chains the related ones until a new session is worth more |
+| `/implement next` | you or Claude | chooses the next issues of the roadmap and chains the related ones until what comes next is about other code |
 | `/implement <epic>`, `/implement milestone [<version>]` | you or Claude | goes on to the end of an epic or a milestone, each batch of issues in a fresh context |
 | `/feature <issue or text>` | you or Claude | creates a `feature/*` or `bugfix/*` branch from an up-to-date develop |
 | `/review-pr <number>` | you or Claude | reviews someone's pull request and prepares the decision; publishes, corrects or merges only what you then ask for |
@@ -187,8 +187,10 @@ were an eighth of it, and `CLAUDE.md` a hundredth. So, in order of effect:
 1. **One subject per session**: an issue, or a few that change the same code. Start the next one
    with `/clear` or a new session. What must survive is in the issue, the pull request, `docs/` or
    a short memory, not in the conversation.
-2. **Early compaction**: `autoCompactWindow` in `.claude/settings.json` compacts at 200,000 tokens.
-   `# Compact instructions` in `CLAUDE.md` says what to keep.
+2. **Early compaction**: `autoCompactWindow` in `.claude/settings.json` is 300,000 tokens: it
+   compacts some 33,000 before. At 200,000, a session that starts with 41,000 was compacted while
+   it still read the code of its first issue, then read most of those files again. A compaction
+   does not end the work: `# Compact instructions` in `CLAUDE.md` says what to keep.
 3. **Little output**: send logs to a file and read the lines that matter; read a document's
    section, not the document. `/check` and `/ci-debug` return a summary only.
 4. **Agents when they pay**: a review costs about ten minutes. One, chosen by risk.
@@ -206,10 +208,10 @@ deserves it, then `/pr`.
 
 **Going on with the project**: a new session, `/implement next`. It takes the first milestone of
 the roadmap (#571) with open issues, chooses the most urgent one that is ready with those that
-change the same code, and goes from one to the next without asking. It stops when the next issue
-is about other code, is large or risky, when the conversation was compacted, or when all that is
-left waits for you, and gives the command for the next session. To choose yourself, name them:
-`/implement 459 460 461`. The rules are in `.claude/skills/implement/batch.md`.
+change the same code, and goes from one to the next without asking. It finishes what it
+announced, however large, and through compactions. It stops when the next issue is about other
+code or when all that is left waits for you, and gives the command for the next session. To choose
+yourself, name them: `/implement 459 460 461`. The rules are in `.claude/skills/implement/batch.md`.
 
 **A long run**: `/implement 446` for a whole epic, `/implement milestone` for the current
 milestone. The session only conducts: each batch of related issues goes to a new agent, is
