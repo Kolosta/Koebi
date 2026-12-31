@@ -10,39 +10,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use crate::impact::Impact;
 use crate::util::{self, Result};
 use crate::workspace::{Crates, Workspace};
 
-/// Files outside a crate that its build script or its tests read: Cargo does not know them. A
-/// folder ends with `/`.
-const READ_BY: [(&str, &str); 2] = [
-    // The page of every node kind, compared with the code (`koebi-doc/src/file/reference.rs`).
-    ("docs/development/node-kinds.md", "koebi-doc"),
-    // Icons of the application and its documents (`apps/koebi/build.rs`, `src/app_icon.rs`).
-    ("platform/", "koebi"),
-];
-
-/// What no build or test reads: folders (ending with `/`) and files.
-const READ_BY_NONE: [&str; 13] = [
-    ".claude/",
-    ".github/",
-    ".githooks/",
-    ".vscode/",
-    "docs/",
-    "scripts/",
-    ".editorconfig",
-    ".gitattributes",
-    ".gitignore",
-    "_typos.toml",
-    "cliff.toml",
-    "deny.toml",
-    "rustfmt.toml",
-];
-
-/// Crates whose integration tests each need a process of their own: they open the application's
-/// windows, or make GPU devices whose state must not leak from one test to the next. All other
-/// tests run together in one process per binary: starting a process per test costs a second on
-/// some Windows machines, for tests of a few milliseconds.
+/// Crates whose integration tests each get a process of their own, as in CI: they open the
+/// application's windows, or test GPU devices themselves. All other tests run together in one
+/// process per binary: starting a process per test costs a second on some Windows machines, for
+/// tests of a few milliseconds.
 const ISOLATED: [&str; 4] = ["koebi", "koebi-canvas", "koebi-gpu", "koebi-render"];
 
 /// Lines of a failed check's output shown; the rest is in its log.
@@ -55,55 +30,6 @@ pub(crate) struct Options<'a> {
     pub(crate) base: Option<&'a str>,
     /// Print the plan and stop.
     pub(crate) dry_run: bool,
-}
-
-/// What the changed files mean for the checks.
-#[derive(Debug, Default, PartialEq, Eq)]
-struct Impact {
-    /// Crates with a changed file.
-    changed: Crates,
-    /// Why every crate counts as changed, when the change cannot be placed.
-    everything: Option<String>,
-    format: bool,
-    shaders: bool,
-    dependencies: bool,
-}
-
-impl Impact {
-    fn of(files: &[String], workspace: &Workspace) -> Self {
-        let mut impact = Self::default();
-        for file in files {
-            let name = file.rsplit('/').next().unwrap_or(file);
-            let extension = Path::new(name).extension().and_then(|e| e.to_str());
-            impact.format |=
-                extension == Some("rs") || matches!(name, "rustfmt.toml" | "rust-toolchain.toml");
-            impact.shaders |= matches!(extension, Some("vert" | "frag" | "comp" | "glsl" | "spv"))
-                || matches!(
-                    file.as_str(),
-                    ".github/vulkan-sdk-version" | "xtask/src/shaders.rs"
-                );
-            impact.dependencies |= matches!(name, "Cargo.toml" | "Cargo.lock" | "deny.toml");
-
-            let covers = |pattern: &str| {
-                file == pattern || (pattern.ends_with('/') && file.starts_with(pattern))
-            };
-            if let Some(owner) = workspace.owner(file) {
-                impact.changed.insert(owner.to_owned());
-            } else if let Some((_, reader)) = READ_BY.iter().find(|(pattern, _)| covers(pattern)) {
-                impact.changed.insert((*reader).to_owned());
-            } else if !READ_BY_NONE.iter().any(|pattern| covers(pattern))
-                && (file.contains('/') || extension != Some("md"))
-            {
-                impact
-                    .everything
-                    .get_or_insert_with(|| format!("{file} may reach any crate"));
-            }
-        }
-        if impact.everything.is_some() {
-            impact.changed = workspace.all();
-        }
-        impact
-    }
 }
 
 /// A check to run.
@@ -146,6 +72,25 @@ impl Missing {
 
     fn has(&self, tool: &str) -> bool {
         !self.0.contains(&tool)
+    }
+}
+
+impl<'a> Options<'a> {
+    pub(crate) fn parse(args: &'a [String]) -> Result<Self> {
+        let mut options = Self::default();
+        let mut rest = args.iter();
+        while let Some(arg) = rest.next() {
+            match arg.as_str() {
+                // What `verify` does anyway.
+                "--changed" => {}
+                "--dry-run" => options.dry_run = true,
+                "--base" => {
+                    options.base = Some(rest.next().ok_or("--base needs a branch or a commit")?);
+                }
+                _ => return Err(format!("unknown option {arg:?}").into()),
+            }
+        }
+        Ok(options)
     }
 }
 
@@ -197,6 +142,9 @@ impl Plan {
 
         if !impact.format {
             self.skip("fmt", "no Rust file changed");
+        }
+        if impact.changed.is_empty() {
+            self.skip("translations", "no crate changed");
         }
         if !impact.shaders {
             self.skip("shaders", "no shader changed");
@@ -285,8 +233,14 @@ impl Plan {
                 "isolated tests",
                 &isolated,
                 &["test", "--no-fail-fast", "--test", "*"],
-                &[],
+                &["--", "--test-threads=1"],
             );
+        }
+        if !isolated.is_empty() && !tools.has("nextest") {
+            self.skipped.push((
+                "a process per isolated test",
+                "NOT CHECKED: they run one at a time (cargo install cargo-nextest --locked)".into(),
+            ));
         }
         heavy("doctests", &libraries, &["test", "--doc"], &[]);
         heavy("docs", &impact.changed, &["doc", "--no-deps"], &[]);
@@ -307,7 +261,7 @@ pub(crate) fn run(options: &Options<'_>) -> Result<()> {
     let workspace = Workspace::load()?;
     let base = match options.base {
         Some(base) => base.to_owned(),
-        None => default_base(&git(&["branch", "--show-current"])?).to_owned(),
+        None => default_base(&util::git(&["branch", "--show-current"])?).to_owned(),
     };
     let impact = match changed_files(&base) {
         Ok(files) if files.is_empty() => {
@@ -354,35 +308,15 @@ fn default_base(branch: &str) -> &'static str {
     }
 }
 
-/// Files changed since the branch left `base`: committed, staged, modified, new and deleted, and
-/// both names of a renamed one.
+/// Files changed since the branch left `base`, committed or not.
 fn changed_files(base: &str) -> Result<Vec<String>> {
-    let fork = git(&["merge-base", base, "HEAD"])?;
-    let changed = git(&["diff", "--name-only", "--no-renames", &fork])?;
-    let new = git(&["ls-files", "--others", "--exclude-standard"])?;
-    let mut files: Vec<String> = changed
-        .lines()
-        .chain(new.lines())
-        .map(str::to_owned)
-        .collect();
-    files.sort();
-    files.dedup();
-    Ok(files)
-}
-
-fn git(args: &[&str]) -> Result<String> {
-    let output = util::output(
-        Command::new("git")
-            .current_dir(util::workspace_root())
-            .args(["-c", "core.quotepath=off"])
-            .args(args),
-    )?;
-    Ok(output.trim().to_owned())
+    util::changed_since(&util::git(&["merge-base", base, "HEAD"])?)
 }
 
 fn cargo(args: &[&str]) -> Command {
     let mut command = util::cargo();
-    command.args(args);
+    // Left in the shell, it would rewrite the references instead of comparing with them.
+    command.args(args).env_remove("KOEBI_BLESS");
     command
 }
 
@@ -554,14 +488,6 @@ mod tests {
     }
 
     #[test]
-    fn a_page_a_test_reads_counts_as_its_crate() {
-        let changed = impact(&["docs/development/node-kinds.md"]).changed;
-        assert!(changed.contains("koebi-doc"));
-        let changed = impact(&["platform/windows/koebi.ico"]).changed;
-        assert!(changed.contains("koebi"));
-    }
-
-    #[test]
     fn a_change_is_tested_with_the_crates_that_depend_on_it() {
         let plan = plan(&["crates/koebi-doc/src/ops.rs"]);
         let clippy = command(&plan, "clippy");
@@ -578,29 +504,6 @@ mod tests {
     }
 
     #[test]
-    fn what_cannot_be_placed_checks_everything() {
-        let all = Workspace::load().unwrap().all();
-        for file in [
-            "Cargo.lock",
-            ".cargo/config.toml",
-            "clippy.toml",
-            "new/file",
-        ] {
-            let impact = impact(&[file]);
-            assert_eq!(impact.changed, all, "{file}");
-            assert!(impact.everything.is_some(), "{file}");
-        }
-        assert!(impact(&["Cargo.lock"]).dependencies);
-    }
-
-    #[test]
-    fn shaders_are_checked_when_their_sources_or_compiler_change() {
-        assert!(impact(&["crates/koebi-render/shaders/rect.frag"]).shaders);
-        assert!(impact(&["crates/koebi-render/shaders/spirv/rect.frag.spv"]).shaders);
-        assert!(impact(&[".github/vulkan-sdk-version"]).shaders);
-    }
-
-    #[test]
     fn a_missing_tool_is_said_not_checked() {
         let workspace = Workspace::load().unwrap();
         let tools = Missing(vec!["glslc"]);
@@ -611,22 +514,39 @@ mod tests {
     }
 
     #[test]
-    fn files_named_by_the_tables_exist() {
-        let root = util::workspace_root();
-        for path in READ_BY.iter().map(|(path, _)| path).chain(&READ_BY_NONE) {
-            assert!(root.join(path).exists() || *path == ".vscode/", "{path}");
-        }
-        let all = Workspace::load().unwrap().all();
-        for name in ISOLATED.iter().chain(READ_BY.iter().map(|(_, name)| name)) {
-            assert!(all.contains(*name), "{name}");
-        }
-    }
-
-    #[test]
     fn releases_and_hotfixes_compare_with_main() {
         assert_eq!(default_base("release/0.2.0"), "origin/main");
         assert_eq!(default_base("hotfix/0.2.1"), "origin/main");
         assert_eq!(default_base("feature/12-text"), "origin/develop");
         assert_eq!(default_base(""), "origin/develop");
+    }
+
+    #[test]
+    fn isolated_crates_exist() {
+        let all = Workspace::load().unwrap().all();
+        for name in ISOLATED {
+            assert!(all.contains(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn without_nextest_the_isolated_tests_run_one_at_a_time_and_it_is_said() {
+        let workspace = Workspace::load().unwrap();
+        let impact = impact(&["crates/koebi-gpu/src/lib.rs"]);
+        let plan = Plan::new(&impact, &workspace, &Missing(vec!["nextest"]));
+        assert!(command(&plan, "isolated tests").ends_with("-- --test-threads=1"));
+        let said = |(_, reason): &(&str, String)| reason.starts_with("NOT CHECKED");
+        assert!(plan.skipped.iter().any(said));
+    }
+
+    #[test]
+    fn options_are_read_and_mistakes_refused() {
+        let args = |list: &[&str]| -> Vec<String> { list.iter().map(|&a| a.into()).collect() };
+        let given = args(&["--changed", "--base", "origin/main", "--dry-run"]);
+        let options = Options::parse(&given).unwrap();
+        assert_eq!((options.base, options.dry_run), (Some("origin/main"), true));
+        for wrong in [&["--base"][..], &["--base=x"], &["--dryrun"]] {
+            assert!(Options::parse(&args(wrong)).is_err(), "{wrong:?}");
+        }
     }
 }

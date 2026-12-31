@@ -52,11 +52,11 @@ and why. `--dry-run` prints the plan.
 
 - A file it cannot place (`Cargo.lock`, `clippy.toml`, a new folder) checks everything.
 - Files outside a crate that a test or a build script reads are declared in `READ_BY`
-  (`xtask/src/verify.rs`).
+  (`xtask/src/impact.rs`).
 - Unit tests, and the integration tests that need no process of their own, run together in one
   process per test binary. nextest, which CI and `cargo xtask ci` use, starts one process per
-  test: on some Windows machines that costs a second each. The tests of windows and of GPU devices
-  keep nextest's isolation.
+  test: on some Windows machines that costs a second each. The integration tests of the
+  application, the canvas, the renderer and the RHI keep a process each.
 - So a test never changes what others in its process see: `koebi_i18n::with_language`, not
   `set_language`; no environment variable, no current folder.
 

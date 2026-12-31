@@ -113,8 +113,9 @@ impl Workspace {
 
 /// The folder of a workspace crate from the root, or `None` for a crate from elsewhere.
 fn member_dir(package: &str, root: &Path) -> Option<String> {
+    let package = package.replacen(" (proc-macro)", "", 1);
     let (_, path) = package.split_once(" (")?;
-    let (path, _) = path.split_once(')')?;
+    let path = path.strip_suffix(')')?;
     let dir = Path::new(path).strip_prefix(root).ok()?;
     let names: Vec<_> = dir.iter().map(|name| name.to_string_lossy()).collect();
     Some(names.join("/"))
@@ -170,6 +171,20 @@ mod tests {
         assert_eq!(workspace.owner("crates/ui/src/lib.rs"), Some("ui"));
         assert_eq!(workspace.owner("crates/ui-more/src/lib.rs"), None);
         assert_eq!(workspace.owner("docs/README.md"), None);
+    }
+
+    #[test]
+    fn parentheses_and_procedural_macros_do_not_hide_a_folder() {
+        let root = Path::new("/w/Koebi (copy)");
+        let tree = "0app v0.1.0 (/w/Koebi (copy)/app)\n\
+                    1mac v0.1.0 (proc-macro) (/w/Koebi (copy)/mac)\n\
+                    0mac v0.1.0 (proc-macro) (/w/Koebi (copy)/mac)\n";
+        let workspace = Workspace::parse(tree, root).unwrap();
+        assert_eq!(workspace.owner("mac/src/lib.rs"), Some("mac"));
+        assert_eq!(
+            workspace.with_dependents(&crates(&["mac"])),
+            crates(&["app", "mac"])
+        );
     }
 
     #[test]

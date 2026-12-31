@@ -23,7 +23,7 @@ paths:
 - Keep `cargo xtask ci` and `.github/workflows/ci.yml` equivalent: what CI checks, developers
   can run locally. `cargo xtask verify` runs the part a change needs.
 - A test or build script that reads a file outside its crate is declared in `READ_BY`
-  (`xtask/src/verify.rs`) and, when the file is documentation, in the `code` filter of `ci.yml`:
+  (`xtask/src/impact.rs`) and, when the file is documentation, in the `code` filter of `ci.yml`:
   Cargo does not know of it.
 - Workflows run `run:` steps through `.github/scripts/ci-step.sh` (error lines become
   annotations); jobs without a checkout set `defaults.run.shell: bash` themselves.

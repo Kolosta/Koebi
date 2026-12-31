@@ -17,6 +17,7 @@ mod commits;
 mod desktop;
 mod gitflow;
 mod i18n;
+mod impact;
 mod ios;
 mod package;
 mod release;
@@ -95,10 +96,7 @@ fn dispatch(args: &[String]) -> Result<()> {
     };
     match command {
         "ci" => ci::run(has("--fast")),
-        "verify" => verify::run(&verify::Options {
-            base: value("--base"),
-            dry_run: has("--dry-run"),
-        }),
+        "verify" => verify::run(&verify::Options::parse(rest)?),
         "shaders" => shaders::run(has("--check")),
         "bless" => ci::bless(rest),
         "bench" => bench::run(has("--save")),
