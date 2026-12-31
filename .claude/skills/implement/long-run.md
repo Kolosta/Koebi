@@ -16,10 +16,9 @@ that starts with an empty context. Here, and only here, delegating is the defaul
 
 ## For each batch, one at a time
 
-1. Claim its issues, branch with `/feature` and enter the worktree: the agent starts in the folder
-   of this session, and the rules load from there.
+1. Claim its issues and branch with `/feature`: the agent works in the folder of this session.
 2. Launch one `general-purpose` agent, on `sonnet`, or `opus` for a high risk. Tell it:
-   - the issues, the worktree, the branch, and what earlier batches decided that matters here;
+   - the issues, the folder, the branch, and what earlier batches decided that matters here;
    - to follow steps 1 to 4 of `.claude/skills/implement/SKILL.md` without claiming, branching,
      launching agents or opening a pull request, and to commit each issue;
    - to stop and say so when an issue needs a decision, instead of taking it;

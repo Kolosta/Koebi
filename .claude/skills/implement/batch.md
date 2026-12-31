@@ -9,8 +9,8 @@ reads the whole conversation again.
 1. **Under way first**: `gh pr list --author @me`. A pull request with red checks, or one that
    says it does part of an issue, comes before new work. When it is green and only waits for its
    merge, merge it if the user allows that (see Merging) and go on with the rest of its issue;
-   otherwise leave both. Leave it too when another session works in its worktree (uncommitted
-   changes, recent commits).
+   otherwise leave both. Leave it too when another chat works on it (`cargo xtask issues <n>`).
+   Pull requests of others that wait for a review: name them in a line (`/review-pr <n>`), no more.
 2. **Milestone**: the first of the roadmap's order (`gh issue view 571`) with open issues.
 3. **Candidates**: `cargo xtask issues --milestone <v0.6.0>` lists its issues by who holds them,
    with their labels and the files they name. Trust it over the checkboxes of an epic, which lag

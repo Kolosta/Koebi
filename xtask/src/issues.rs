@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::chats::Chats;
 use crate::util::{Result, output, workspace_root};
 
 /// Days without a sign of work after which an issue held by someone is shown as quiet.
@@ -33,10 +34,13 @@ query($owner: String!, $name: String!, $endCursor: String) {
         milestone { title }
         labels(first: 20) { nodes { name } }
         assignees(first: 10) { nodes { login } }
-        timelineItems(last: 50, itemTypes: [ASSIGNED_EVENT, ISSUE_COMMENT]) {
+        timelineItems(
+          last: 100, itemTypes: [ASSIGNED_EVENT, ISSUE_COMMENT, CROSS_REFERENCED_EVENT]
+        ) {
           nodes {
             ... on AssignedEvent { createdAt assignee { ... on User { login } } }
             ... on IssueComment { createdAt author { login } }
+            ... on CrossReferencedEvent { source { ... on PullRequest { number mergedAt } } }
           }
         }
       }
@@ -57,7 +61,9 @@ const ISSUES_JQ: &str = r#"
   ([.body // "" | scan("[a-z0-9_/-]+\\.rs")] | unique | join(" ")),
   (.title as $title | [.body // ""
     | scan(if $title | startswith("Epic:") then "(?m)^- \\[[ x]\\] #([0-9]+)"
-      else "(?i)part of #([0-9]+)" end) | .[0]] | join(","))
+      else "(?i)part of #([0-9]+)" end) | .[0]] | join(",")),
+  ([.timelineItems.nodes[] | select(.source.mergedAt) | .source.number] | unique
+    | map(tostring) | join(","))
 ] | @tsv"#;
 
 const WORK_QUERY: &str = r#"
@@ -130,6 +136,8 @@ struct Issue {
     files: String,
     /// The issues an epic lists, or the epics another issue says it is part of.
     links: Vec<u32>,
+    /// The merged pull requests that mention it: some of it may be done.
+    merged: Vec<u32>,
     pulls: Vec<Pull>,
     branches: Vec<Branch>,
 }
@@ -266,6 +274,16 @@ impl Issue {
         parts.join("; ")
     }
 
+    /// What was already merged about it, in words; empty when nothing was.
+    fn history(&self) -> String {
+        let pulls: Vec<_> = self.merged.iter().map(|n| format!("#{n}")).collect();
+        if pulls.is_empty() {
+            String::new()
+        } else {
+            format!("\n    mentioned by merged PRs: {}", pulls.join(", "))
+        }
+    }
+
     fn line(&self, now: u64) -> String {
         let labels: Vec<_> = (self.labels.iter())
             .filter(|label| !label.starts_with("area: "))
@@ -338,6 +356,7 @@ fn parse_issue(line: &str) -> Result<Issue> {
         comments,
         files,
         links,
+        merged,
     ] = fields[..]
     else {
         return Err(format!("unexpected answer from gh: {line:?}").into());
@@ -364,6 +383,7 @@ fn parse_issue(line: &str) -> Result<Issue> {
         comments: parse_signs(comments),
         files: files.to_owned(),
         links: parse_linked(links)?,
+        merged: parse_linked(merged)?,
         ..Issue::default()
     })
 }
@@ -494,48 +514,100 @@ pub(crate) fn show(args: &[String]) -> Result<()> {
     if shown.is_empty() {
         return Err("no open issue there".into());
     }
+    let chats = Chats::read()?;
+    let state_here = |issue: &Issue| match chats.on_issue(issue.number) {
+        Some(_) => State::Taken,
+        None => issue.state(&me, now),
+    };
     for state in State::ALL {
         let group: Vec<_> = (shown.iter())
-            .filter(|issue| issue.state(&me, now) == state)
+            .filter(|issue| state_here(issue) == state)
             .collect();
         if !group.is_empty() {
             println!("{} ({})", state.title(), group.len());
             for issue in group {
-                println!("{}", issue.line(now));
+                let chat = chats.on_issue(issue.number).map_or(String::new(), |chat| {
+                    format!(
+                        " | another chat of this computer works on it, in {}",
+                        chat.folder
+                    )
+                });
+                let history = if numbers.is_empty() {
+                    String::new()
+                } else {
+                    issue.history()
+                };
+                println!("{}{chat}{history}", issue.line(now));
             }
         }
     }
     Ok(())
 }
 
-/// `cargo xtask claim [--force] <issue>...`: assigns the user to issues that nobody else holds, or
-/// with `--force` beside those who do. It never unassigns anyone else.
+/// `cargo xtask claim [--force] [<issue>...]`: assigns the user to issues that nobody else holds,
+/// or with `--force` beside those who do. It never unassigns anyone else. In a chat, it also notes
+/// that the chat works on them, in this folder; `--done` says that it no longer does.
 pub(crate) fn claim(args: &[String]) -> Result<()> {
-    let (flags, numbers): (Vec<_>, Vec<_>) = args.iter().cloned().partition(|arg| arg == "--force");
-    let force = !flags.is_empty();
+    let (flags, numbers): (Vec<_>, Vec<_>) =
+        args.iter().cloned().partition(|arg| arg.starts_with("--"));
     let numbers = parse_numbers(&numbers)?;
-    if numbers.is_empty() {
-        return Err("usage: cargo xtask claim [--force] <issue>...".into());
-    }
+    let force = match flags.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => false,
+        ["--force"] => true,
+        ["--done"] if numbers.is_empty() => return Chats::read()?.leave(),
+        _ => return Err("usage: cargo xtask claim [--force] [<issue>...] | --done".into()),
+    };
     let (me, issues) = read()?;
     let now = now()?;
     let mut to_assign = Vec::new();
+    let lock = Chats::lock()?;
+    let mut chats = Chats::read()?;
     for number in &numbers {
         let issue = find(&issues, *number)?;
-        if !force && issue.is_held_from(&me, now) {
+        let held = if let Some(chat) = chats.on_issue(*number) {
+            Some(format!("another chat works on it in {}", chat.folder))
+        } else {
+            (issue.is_held_from(&me, now)).then(|| "someone else holds it".into())
+        };
+        if let Some(why) = held.filter(|_| !force) {
             return Err(format!(
-                "someone else holds this issue, nothing was claimed:\n{}\n\
+                "{why}, nothing was claimed:\n{}\n\
                  To work on it all the same: cargo xtask claim --force {number}",
                 issue.line(now)
             )
             .into());
         }
         if !issue.assigned.iter().any(|sign| sign.login == me) {
-            to_assign.push(number.to_string());
+            to_assign.push(*number);
         }
     }
-    for number in &to_assign {
-        edit_assignee(number, "--add-assignee").map_err(|e| {
+    let is_open = |number| issues.iter().any(|issue| issue.number == number);
+    // With issues, `--force` is about them: it does not send another chat out of its folder.
+    let added = chats.enter(&numbers, force && numbers.is_empty(), is_open)?;
+    drop(lock);
+    match assign(&me, &numbers, &to_assign, force, now) {
+        Ok(lost) if lost.is_empty() => Ok(()),
+        Ok(lost) => {
+            chats.drop_issues(&lost)?;
+            let lost: Vec<_> = lost.iter().map(|number| format!("#{number}")).collect();
+            Err(format!("someone claimed these first: {}", lost.join(", ")).into())
+        }
+        Err(error) => {
+            chats.drop_issues(&added)?;
+            Err(error)
+        }
+    }
+}
+
+/// Assigns the user to `to_assign`, then checks that they hold all of `numbers`. Returns those
+/// that someone else took first.
+fn assign(me: &str, numbers: &[u32], to_assign: &[u32], force: bool, now: u64) -> Result<Vec<u32>> {
+    if numbers.is_empty() {
+        println!("this folder is yours");
+        return Ok(Vec::new());
+    }
+    for number in to_assign {
+        edit_assignee(*number, "--add-assignee").map_err(|e| {
             format!(
                 "{e}\nWithout write access to the repository, comment on the issue instead: a \
                  maintainer assigns you."
@@ -545,33 +617,26 @@ pub(crate) fn claim(args: &[String]) -> Result<()> {
     // Someone may have claimed one of them at the same moment: the first one keeps it.
     let (_, issues) = read()?;
     let mut lost = Vec::new();
-    for number in &numbers {
+    for number in numbers {
         let issue = find(&issues, *number)?;
         if !issue.assigned.iter().any(|sign| sign.login == me) {
             return Err(format!("GitHub did not assign you to #{number}").into());
         }
-        if !force && issue.is_held_from(&me, now) {
-            let number = number.to_string();
-            if to_assign.contains(&number) {
-                edit_assignee(&number, "--remove-assignee")?;
+        if !force && issue.is_held_from(me, now) {
+            if to_assign.contains(number) {
+                edit_assignee(*number, "--remove-assignee")?;
             }
-            lost.push(issue.line(now));
-        } else if issue.state(&me, now) == State::Shared {
-            println!("yours, with someone else:\n{}", issue.line(now));
+            lost.push(*number);
         } else {
-            println!("yours: #{number} {}", issue.title);
+            println!("yours:\n{}{}", issue.line(now), issue.history());
         }
     }
-    if lost.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("someone claimed these first:\n{}", lost.join("\n")).into())
-    }
+    Ok(lost)
 }
 
 /// Adds the user to the issue's assignees, or removes them.
-fn edit_assignee(number: &str, option: &str) -> Result<String> {
-    gh(&["issue", "edit", number, option, "@me"])
+fn edit_assignee(number: u32, option: &str) -> Result<String> {
+    gh(&["issue", "edit", &number.to_string(), option, "@me"])
 }
 
 #[cfg(test)]
@@ -593,7 +658,7 @@ mod tests {
             .map(|sign| sign.split('=').next().unwrap())
             .collect();
         let issue = format!(
-            "42\tA title\tv0.6.0 Canvas\ttype: bug,area: app\t{}\t{}\t{}\t{}\tsnap.rs\t",
+            "42\tA title\tv0.6.0 Canvas\ttype: bug,area: app\t{}\t{}\t{}\t{}\tsnap.rs\t\t",
             NOW - 100 * DAY,
             logins.join(","),
             seconds(assigned),
@@ -687,7 +752,7 @@ mod tests {
             ("x", "status: blocked", State::NotReady),
             ("x", "priority: high", State::Free),
         ] {
-            let issue = parse_issue(&format!("1\t{title}\t\t{labels}\t0\t\t\t\t\t")).unwrap();
+            let issue = parse_issue(&format!("1\t{title}\t\t{labels}\t0\t\t\t\t\t\t")).unwrap();
             assert_eq!(issue.state("me", NOW), expected, "{title:?} {labels:?}");
         }
     }
@@ -710,7 +775,7 @@ mod tests {
     #[test]
     fn an_epic_stands_for_its_issues() {
         let line = |number: u32, title: &str, links: &str| {
-            format!("{number}\t{title}\t\t\t0\t\t\t\t\t{links}")
+            format!("{number}\t{title}\t\t\t0\t\t\t\t\t{links}\t")
         };
         let lines = [
             line(1, "Epic: x", "2,3,99"),

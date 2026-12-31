@@ -12,6 +12,7 @@
 
 mod android;
 mod bench;
+mod chats;
 mod ci;
 mod commits;
 mod desktop;
@@ -59,7 +60,8 @@ Issues (needs gh)
                                   Show who holds the open issues and whether they work on them (an
                                   epic stands for its issues)
   claim [--force] <issue>...      Take issues that nobody else holds: assigns you (--force: even if
-                                  someone does, beside them)
+                                  someone does, beside them), and this folder for this chat
+  claim --done                    Say that this chat no longer works here
 
 Git workflow
   install-hooks                   Use the versioned git hooks in .githooks/
