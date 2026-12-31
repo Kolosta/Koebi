@@ -155,24 +155,6 @@ jobs:
         with:
           name: ${{ matrix.name }}
 
-  # The same tests on macOS, a job of its own so that `CI result` can leave it out while
-  # macOS runners are scarce (#367).
-  test-macos:
-    name: Test (macOS)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      KOEBI_REQUIRE_GPU: "1"
-      KOEBI_VALIDATION: required
-      KOEBI_LOG: info
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/workspace-tests
-        with:
-          name: macOS
-
   android:
     name: Android (build, emulator tests, APK)
     needs: changes
@@ -233,51 +215,8 @@ jobs:
           path: platform/android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
 
-  ios:
-    name: iOS (build, simulator tests, app)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      IPHONEOS_DEPLOYMENT_TARGET: "15.0"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-moltenvk
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-        with:
-          target: aarch64-apple-ios,aarch64-apple-ios-sim
-          cache-key: ios
-      - name: Clippy (iOS simulator)
-        run: cargo clippy --workspace --exclude xtask --all-targets --target aarch64-apple-ios-sim --locked -- -D warnings
-      - name: Build for devices
-        run: cargo build --package koebi --target aarch64-apple-ios --locked
-      - name: Boot a simulator
-        id: simulator
-        run: |
-          udid="$(xcrun simctl list devices available | grep -E '^\s+iPhone' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -n1)"
-          test -n "$udid" || { echo "::error::no iPhone simulator available"; exit 1; }
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-      - name: Unit and integration tests in the simulator
-        env:
-          CARGO_TARGET_AARCH64_APPLE_IOS_SIM_RUNNER: ${{ github.workspace }}/.github/scripts/ios-simulator-runner.sh
-          KOEBI_SIMULATOR: ${{ steps.simulator.outputs.udid }}
-        run: cargo test --workspace --exclude xtask --target aarch64-apple-ios-sim --locked
-      - name: Smoke test Koebi.app in the simulator
-        run: cargo xtask ios --run
-      - name: Archive the simulator app
-        run: ditto -c -k --keepParent target/aarch64-apple-ios-sim/debug/Koebi.app target/Koebi-ios-simulator.zip
-      - name: Upload the simulator app
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: koebi-ios-simulator-app
-          path: target/Koebi-ios-simulator.zip
-          retention-days: 7
-
-  # Release-mode packages of every platform, built on pushes to develop/main (artifacts
-  # that also prove the release pipeline works before a release is cut).
+  # Release-mode packages of every platform but Apple's (apple.yml), built on pushes to
+  # develop/main (artifacts that also prove the release pipeline works before a release is cut).
   package:
     name: Package
     needs: changes
@@ -288,23 +227,9 @@ jobs:
       retention-days: 14
       platforms: others
 
-  # Apple's packages apart, so that `CI result` can leave them out while macOS runners are
-  # scarce (#367): they still build and report. Once runners are available, drop this job and
-  # build `all` platforms in `package`.
-  package-apple:
-    name: Package (Apple)
-    needs: changes
-    if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
-    uses: ./.github/workflows/package.yml
-    secrets: inherit
-    with:
-      retention-days: 14
-      platforms: apple
-
-  # The single required status check of the branch rulesets. For now it leaves out the Apple
-  # jobs (`test-macos`, `ios`, `package-apple`): macOS runners are scarce, and pull requests
-  # waited hours for one, or saw the jobs cancelled for want of one. They still run and report.
-  # Add them back here once runners are available (#367).
+  # The single required status check of the branch rulesets: it needs every job above. Apple's
+  # jobs are not among them for now: macOS runners are scarce, and they run apart, in apple.yml
+  # (#367).
   ci-result:
     name: CI result
     if: always()

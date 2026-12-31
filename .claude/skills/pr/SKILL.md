@@ -31,4 +31,6 @@ Steps:
    ```
 7. Report the PR URL, then follow its two required checks (`CI result`, `PR policy result`;
    about 8 minutes) with one `gh pr checks <n> --watch --required` in the background: never poll.
-   A run shown red whose required checks are green only lacks its Apple jobs (#367).
+   They are all there is to wait for: never `gh run watch`, which waits for every job. Leave
+   the jobs of the **Apple** workflow (macOS, iOS) pending or cancelled, and never run them again:
+   GitHub lacks macOS runners (#367).
