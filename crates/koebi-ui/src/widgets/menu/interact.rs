@@ -197,7 +197,7 @@ impl Ui<'_> {
                     .is_some_and(|item| item.opens(rest.level).is_some());
                 if opens {
                     state.open_submenu(rest.level, rest.item);
-                    state.aim_from(pointer);
+                    state.aim_from(rest.level, pointer);
                 }
             } else {
                 self.request_redraw_at(due);
@@ -220,7 +220,7 @@ impl Ui<'_> {
         let child = (level + 1 < state.depth).then(|| state.levels[level + 1].parent);
         if child == Some(item) {
             // Over the item of the open submenu: the aim starts from here.
-            state.aim_from(self.window_pointer());
+            state.aim_from(level, self.window_pointer());
             state.levels[level].highlighted = Some(item);
             state.rest = None;
             state.pointed = hovered;
@@ -259,6 +259,10 @@ impl Ui<'_> {
         let (Some(pointer), Some(aim)) = (self.window_pointer(), &mut state.aim) else {
             return false;
         };
+        // Gone from an item of another level, it heads for that level's submenu alone.
+        if aim.level != level {
+            return false;
+        }
         let input = self.styles().input;
         let now = self.input().time();
         let (left, moved) = aim.left.get_or_insert((now, now));

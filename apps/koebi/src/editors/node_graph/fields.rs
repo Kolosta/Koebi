@@ -338,16 +338,16 @@ const PARTS: [&str; 2] = ["X", "Y"];
 
 /// Draws the field of input `input` of `node`, `label` its label, in `rect` (its row inside the
 /// node's padding, its lines [`Style::row_height`] high and a row gap apart), its menu or picker
-/// kept inside `bounds` (in the window), its id `id`; lengths read as `lengths`, objects listed
-/// and picked through `objects`. A field right of its label starts `column` plus the label gap
-/// past the row's left, `column` being the node's widest label of such fields. What it answers
-/// goes to `states`, applied once the nodes are drawn.
+/// kept inside `window`, its id `id`; lengths read as `lengths`, objects listed and picked
+/// through `objects`. A field right of its label starts `column` plus the label gap past the
+/// row's left, `column` being the node's widest label of such fields. What it answers goes to
+/// `states`, applied once the nodes are drawn.
 pub(super) fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (node, input, field): (&Node, usize, Field),
     (label, column): (&str, f32),
-    (rect, bounds): (Rect, Rect),
+    (rect, window): (Rect, Rect),
     style: &Style,
     (lengths, states, objects): (Lengths, &mut States, Objects<'_>),
 ) {
@@ -389,12 +389,12 @@ pub(super) fn draw(
         (Field::Color, Some(&Value::Color(linear))) => {
             let (text, place) = beside(line(0), column, style);
             ui.label(label, text, font, style.text_of(node), Align::Start);
-            color(ui, id, (at, linear.to_srgb()), (place, bounds), states);
+            color(ui, id, (at, linear.to_srgb()), (place, window), states);
         }
         (Field::Choice(kind), Some(&Value::Enum(_, variant))) => {
             let (text, place) = beside(line(0), column, style);
             ui.label(label, text, font, style.text_of(node), Align::Start);
-            if let Some(chosen) = choice(ui, id, (kind, variant), (place, bounds), states) {
+            if let Some(chosen) = choice(ui, id, (kind, variant), (place, window), states) {
                 states.answer(id, at, Answered::Once(Value::Enum(kind, chosen)));
             }
         }
@@ -429,7 +429,7 @@ pub(super) fn draw(
         (Field::Object, Some(Value::Object(_))) => {
             let (text, place) = beside(line(0), column, style);
             ui.label(label, text, font, style.text_of(node), Align::Start);
-            object::field(ui, id, at, (place, bounds), (states, objects));
+            object::field(ui, id, at, (place, window), (states, objects));
         }
         // A value of another type than its socket's (a node of a newer version): no field.
         _ => {}
@@ -450,13 +450,13 @@ fn number(
     }
 }
 
-/// Shows color field `id` of input `at` holding `shown` in `place`, its picker inside `bounds`,
+/// Shows color field `id` of input `at` holding `shown` in `place`, its picker inside `window`,
 /// and records what it answered.
 fn color(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (at, shown): ((NodeId, usize), Color),
-    (place, bounds): (Rect, Rect),
+    (place, window): (Rect, Rect),
     states: &mut States,
 ) {
     // The open picker is its field's; the others show closed, and cannot open meanwhile: a
@@ -469,7 +469,7 @@ fn color(
         spare.insert(ColorFieldState::new())
     };
     let mut picked = shown;
-    let response = ColorField::new(id, &mut picked, state).show(ui, place, bounds);
+    let response = ColorField::new(id, &mut picked, state).show(ui, place, window);
     let is_open = is_its && states.color.shown(id);
     if is_open || response.changed || response.restored {
         let value = Value::Color(picked.to_linear());
@@ -483,28 +483,28 @@ fn color(
 }
 
 /// Shows dropdown `id` of a choice of `kind`, `variant` chosen, in `place`, its menu inside
-/// `bounds`: the variant chosen, if any.
+/// `window`: the variant chosen, if any.
 fn choice(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (kind, variant): (EnumKind, u32),
-    (place, bounds): (Rect, Rect),
+    (place, window): (Rect, Rect),
     states: &mut States,
 ) -> Option<u32> {
     let choices = choices::Menu::of(kind, variant, false);
     let shown = (choices.items(), choices.label);
-    dropdown(ui, id, shown, (place, bounds), states)
+    dropdown(ui, id, shown, (place, window), states)
         .and_then(|chosen| choices.variant(chosen))
         .filter(|&chosen| chosen != variant)
 }
 
 /// Shows dropdown `id` of `items`, `label` the name of the one chosen, in `place`, its menu
-/// inside `bounds`: the index of the item chosen, if any.
+/// inside `window`: the index of the item chosen, if any.
 pub(super) fn dropdown(
     ui: &mut Ui<'_>,
     id: WidgetId,
     (items, label): (&[MenuItem<'_>], &str),
-    (place, bounds): (Rect, Rect),
+    (place, window): (Rect, Rect),
     states: &mut States,
 ) -> Option<usize> {
     // The open menu is its dropdown's; the others show closed, and cannot open meanwhile: a
@@ -518,7 +518,7 @@ pub(super) fn dropdown(
     };
     let chosen = Dropdown::new(id, menu, items)
         .label(label)
-        .show(ui, place, bounds);
+        .show(ui, place, window);
     if is_its {
         states.menu.shown(id);
     }

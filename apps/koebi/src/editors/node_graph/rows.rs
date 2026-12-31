@@ -102,7 +102,7 @@ pub(super) struct Detail<'a> {
     pub(super) states: &'a mut States,
     /// What the object fields list and pick with.
     pub(super) objects: Objects<'a>,
-    pub(super) bounds: Rect,
+    pub(super) window: Rect,
     pub(super) is_inert: bool,
 }
 
@@ -383,13 +383,13 @@ pub(super) fn draw_row(
                         lengths,
                         states,
                         mut objects,
-                        bounds,
+                        window,
                         is_inert,
                         ..
                     } = detail;
                     let is_waiting = states.is_waiting();
                     let id = id.with(input as u64);
-                    let at = (inner(rect), bounds);
+                    let at = (inner(rect), window);
                     let label = (name, column);
                     let mut draw = |ui: &mut Ui<'_>| {
                         let read = (lengths, &mut *states, objects.reborrow());
@@ -423,7 +423,7 @@ pub(super) fn draw_row(
         }
         Row::Type => {
             if let Some(family) = data_type::family_of(kind) {
-                let at = (inner(line), detail.bounds);
+                let at = (inner(line), detail.window);
                 let is_waiting = detail.states.is_waiting();
                 let mut draw = |ui: &mut Ui<'_>| {
                     data_type::draw(ui, id.with(TYPE_ROW), (node, family), at, detail.states);

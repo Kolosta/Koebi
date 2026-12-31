@@ -32,6 +32,16 @@ impl Frame {
     }
 }
 
+/// The gap between `menu` and `submenu` beside it, over the height they share; `None` when they
+/// touch or lie over each other.
+pub(super) fn between(menu: Rect, submenu: Rect) -> Option<Rect> {
+    let gap = Rect::from_min_max(
+        Vec2::new(menu.max.x.min(submenu.max.x), menu.min.y.max(submenu.min.y)),
+        Vec2::new(menu.min.x.max(submenu.min.x), menu.max.y.min(submenu.max.y)),
+    );
+    (gap.max.x > gap.min.x && gap.max.y > gap.min.y).then_some(gap)
+}
+
 /// The offset of the top of `item`'s row from the top of the items, and its height.
 fn row_span(style: &MenuStyle, items: &[MenuItem<'_>], item: usize) -> (f32, f32) {
     let top = items

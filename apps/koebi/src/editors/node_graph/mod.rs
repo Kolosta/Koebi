@@ -329,7 +329,14 @@ pub(crate) fn show(
         };
         view.pictures.keep_for(context, &view.shapes);
         ui.clipped(rect, |ui| {
-            draw(ui, id, rect, view, &style, (session, previews, picking));
+            draw(
+                ui,
+                id,
+                (rect, window),
+                view,
+                &style,
+                (session, previews, picking),
+            );
         });
         view.fields.apply(session, fields, &view.path);
         context::open(ui, view, rect, &style);
@@ -399,13 +406,14 @@ fn framing(rect: Rect, shapes: &Shapes) -> Option<Camera> {
     Camera::fitted(rect, bounds, (ZOOM_RANGE.0, 1.0))
 }
 
-/// The canvas, its dots, over them the links and the nodes of `session`'s document in the
-/// graph's space, what they show of their sockets asked from `previews`, their object fields'
-/// eyedropper picking in `picking`, and the selection box being drawn.
+/// The canvas in `rect`, its dots, over them the links and the nodes of `session`'s document in
+/// the graph's space, the menus of their fields over all of `window`, what they show of their
+/// sockets asked from `previews`, their object fields' eyedropper picking in `picking`, and the
+/// selection box being drawn.
 fn draw(
     ui: &mut Ui<'_>,
     id: WidgetId,
-    rect: Rect,
+    (rect, window): (Rect, Rect),
     view: &mut View,
     style: &Style,
     (session, previews, picking): (&Session, &mut Previews, &mut Picking),
@@ -451,7 +459,7 @@ fn draw(
             Lengths::of_document(document),
             &mut view.fields,
             objects,
-            rect,
+            window,
         );
         let in_sight = is_culling.then_some(seen);
         let shown = (id.with(NODES), graph, selection, in_sight);

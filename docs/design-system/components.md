@@ -532,6 +532,7 @@ menu bar and searching menus.
   left keeps the next ones on the left). The rest lasts `semantic.input.submenu.delay` when no
   submenu is open beside the menu. Once one is, another item takes over after the shorter
   `semantic.input.submenu.switch-delay`: its submenu replaces the open one, or closes it.
+  A press in the gap does nothing.
 - **Safe triangle**: its corners are the point where the pointer left the item of the open submenu
   and the two near corners of that submenu. While the pointer moves inside it, the items it
   crosses neither highlight nor switch the submenu. Leaving the triangle, staying still for

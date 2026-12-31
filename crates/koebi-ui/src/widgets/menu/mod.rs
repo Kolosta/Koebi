@@ -322,6 +322,12 @@ impl Ui<'_> {
                 state.close();
                 return;
             }
+            // The gaps between the menus are no outside: a press there falls on nothing.
+            for pair in panels[..depth].windows(2) {
+                if let Some(gap) = layout::between(pair[0], pair[1]) {
+                    ui.block(gap);
+                }
+            }
             for (level, frame) in frames.iter().enumerate().take(depth) {
                 let Some(level_items) = state.items_at(items, level) else {
                     break;
@@ -467,7 +473,7 @@ impl Ui<'_> {
         if let Some((level, item)) = opened {
             // A press is an event: the frame after it, asked for, shows the submenu.
             state.open_submenu(level, item);
-            state.aim_from(self.window_pointer());
+            state.aim_from(level, self.window_pointer());
             state.held = (self.input().is_down())
                 .then(|| self.state.held_press())
                 .flatten();

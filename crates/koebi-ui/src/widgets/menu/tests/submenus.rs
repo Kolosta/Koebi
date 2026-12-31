@@ -252,3 +252,47 @@ fn a_menu_shown_from_a_small_region_opens_its_submenus_over_the_window() {
     let chosen = frame(&mut harness).expect("it takes the pointer there");
     assert_eq!(chosen.path(), &[0, 1]);
 }
+
+#[test]
+fn heading_for_one_submenu_does_not_hold_the_items_of_another_level() {
+    // Three menus open: the pointer goes back to the root's item, then into its submenu, on the
+    // items below the one whose own submenu is open.
+    let inner = [
+        MenuItem::submenu("Point", &LIGHT),
+        MenuItem::action("Sun"),
+        MenuItem::action("Spot"),
+    ];
+    let root = [MenuItem::submenu("Light", &inner)];
+    let mut harness = Harness::new();
+    harness.menu.open_at(Vec2::new(10.0, 10.0));
+    harness.frame_with(&root);
+    for level in 0..2 {
+        let items: &[MenuItem<'_>] = if level == 0 { &root } else { &inner };
+        let item = harness.row(level, 0, items);
+        harness.click(item);
+        harness.frame_with(&root);
+        harness.frame_with(&root);
+    }
+    assert_eq!(harness.menu.depth(), 3);
+    let light = harness.row(0, 0, &root);
+    harness.input.pointer_moved(light);
+    harness.frame_with(&root);
+    assert_eq!(harness.menu.depth(), 3);
+    let sun = harness.row(1, 1, &inner);
+    harness.input.pointer_moved(sun);
+    harness.frame_with(&root);
+    assert_eq!(harness.menu.levels[1].highlighted, Some(1));
+}
+
+#[test]
+fn a_press_in_the_gap_between_two_menus_closes_neither() {
+    let mut harness = opened();
+    let [menu, submenu] = [0, 1].map(|level: usize| harness.menu.levels[level].rect);
+    let gap = Vec2::new(
+        f32::midpoint(menu.max.x, submenu.min.x),
+        harness.row(0, 0, &GROUPS).y,
+    );
+    harness.click(gap);
+    let (chosen, _) = harness.frame_with(&GROUPS);
+    assert_eq!((chosen, harness.menu.depth()), (None, 2));
+}
