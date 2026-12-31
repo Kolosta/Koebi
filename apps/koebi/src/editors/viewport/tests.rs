@@ -12,6 +12,7 @@ use koebi_doc::Mode;
 
 use super::*;
 use crate::actions;
+use crate::transform::Change;
 
 mod edit_elements;
 mod edit_menus;
@@ -26,6 +27,7 @@ mod modules;
 mod object_copies;
 mod object_keys;
 mod picking;
+mod redo_panel;
 mod resizing;
 mod sidebar;
 mod sidebar_marks;
@@ -1035,7 +1037,7 @@ fn steady_frames_of_a_viewport_allocate_nothing() {
     harness.frame();
     harness.press(Key::Enter);
     harness.frame();
-    assert!(harness.view.last.is_some());
+    assert!(harness.view.redo.last().is_some());
     check(&mut harness, "the redo panel");
     // The 2D cursor, then the snap pie open over the canvas.
     cursor_2d::place(&mut harness.session, Point::new(60.0, 40.0));
@@ -2245,7 +2247,7 @@ fn values_typed_during_a_transform_replace_the_pointers_and_the_redo_panel_follo
         Some("Move")
     );
     // The redo panel holds the move, until something else changes the document.
-    let (done, _) = harness.view.last.expect("the last transform");
+    let done = harness.view.redo.last().expect("the last transform");
     assert_eq!(done.change, Change::Move(Vector::new(12.0, 5.0)));
     harness
         .session
@@ -2257,7 +2259,7 @@ fn values_typed_during_a_transform_replace_the_pointers_and_the_redo_panel_follo
         })
         .unwrap();
     harness.frame();
-    assert!(harness.view.last.is_none());
+    assert!(harness.view.redo.last().is_none());
     // R with a typed angle turns by it.
     harness.press(Key::R);
     harness.frame();

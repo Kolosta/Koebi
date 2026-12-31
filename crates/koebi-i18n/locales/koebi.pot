@@ -3670,7 +3670,7 @@ msgid "Pivot"
 msgstr ""
 
 #: apps/koebi/src/editors/properties/modifiers/kinds.rs
-#: apps/koebi/src/editors/viewport.rs
+#: apps/koebi/src/editors/viewport/redo.rs
 msgid "Angle"
 msgstr ""
 

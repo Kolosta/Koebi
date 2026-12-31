@@ -185,7 +185,7 @@ pub(crate) struct CanvasInput<'a> {
 }
 
 /// What lies over a canvas and takes its clicks: the tools' palette, the pages' names, the
-/// sidebar.
+/// sidebar, the redo panel.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Blocked<'a> {
     /// The palette.
@@ -194,6 +194,8 @@ pub(crate) struct Blocked<'a> {
     pub(crate) names: &'a [Rect],
     /// The sidebar, as it showed on the last frame.
     pub(crate) sidebar: SidebarResponse,
+    /// The redo panel, as it showed on the last frame; empty when it did not.
+    pub(crate) redo: Rect,
 }
 
 impl Blocked<'_> {
@@ -202,6 +204,7 @@ impl Blocked<'_> {
         self.palette.contains(point)
             || self.names.iter().any(|name| name.contains(point))
             || self.sidebar.contains(point)
+            || self.redo.contains(point)
     }
 }
 

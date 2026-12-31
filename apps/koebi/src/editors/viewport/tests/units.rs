@@ -6,10 +6,10 @@ use koebi_core::Vec2;
 use koebi_core::input::{Key, MouseButton};
 use koebi_doc::{Setup, UnitSystem, ops};
 use koebi_geom::Vector;
-use koebi_ui::{TEXT_CONFIRM, WidgetId};
 
 use super::{
-    Harness, click_at, local_of, page_menu, program_of, with_a_selected_rectangle, with_two_pages,
+    Harness, click_at, local_of, page_menu, program_of, redo_panel, with_a_selected_rectangle,
+    with_two_pages,
 };
 use crate::transform::Change;
 
@@ -21,21 +21,6 @@ fn set_up_in(harness: &mut Harness, units: UnitSystem) {
         ..Setup::default()
     };
     ops::set_setup(document, setup).unwrap();
-    harness.frame();
-}
-
-/// Clicks the redo panel's field `index`, types `text` and confirms it.
-fn type_in_redo(harness: &mut Harness, index: u64, text: &str) {
-    let id = WidgetId::new("viewport").with(2).with(index);
-    let field = harness
-        .state
-        .widget_rect(id)
-        .expect("the redo panel's field");
-    click_at(harness, field.center(), MouseButton::Left);
-    harness.input.typed(text);
-    harness.frame();
-    harness.input.trigger(&TEXT_CONFIRM);
-    harness.frame();
     harness.frame();
 }
 
@@ -63,10 +48,10 @@ fn a_move_typed_and_redone_counts_in_the_document_s_unit() {
         "{moved:?}"
     );
     // The redo panel shows the move in inches: 2 inches across, the other axis left exactly.
-    let (done, _) = harness.view.last.expect("the last transform");
+    let done = harness.view.redo.last().expect("the last transform");
     assert_eq!(done.change, Change::Move(Vector::new(25.4, 10.0)));
-    type_in_redo(&mut harness, 0, "2");
-    let (done, _) = harness.view.last.expect("the move redone");
+    redo_panel::type_in(&mut harness, 0, "2");
+    let done = harness.view.redo.last().expect("the move redone");
     assert_eq!(done.change, Change::Move(Vector::new(50.8, 10.0)));
 }
 

@@ -43,7 +43,6 @@ use koebi_ui::{
 use koebi_workspace::EditorId;
 
 use crate::canvas::CanvasViews;
-use crate::editors::lengths::Lengths;
 use crate::editors::picking::{self, Picking};
 use crate::elements::{AnchorStyle, Edited};
 use crate::line_marks::{LineMarkStyle, Lines};
@@ -51,15 +50,11 @@ use crate::modules::Capabilities;
 use crate::selection::Mark;
 use crate::tools::palette::{self, Palette, PaletteStyle};
 use crate::tools::{self, Blocked, CanvasInput, Tool, ToolMemory, ToolStyle};
-use koebi_core::expr::DEGREE;
-use koebi_ui::NumberField;
-use modal::{Done, End, Maps, MarkModal, Modal, ModalStyle, Transform};
+use modal::{End, Maps, MarkModal, Modal, ModalStyle, Transform};
 
 use crate::cursor_2d::{self, CursorStyle, Placing};
 use crate::snap::SnapView;
 use snap_pie::{Around, PIE, SNAP_PIE};
-
-use crate::transform::{self, Change};
 
 use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange, grid_spacing, wide};
 
@@ -68,6 +63,7 @@ mod context;
 pub(crate) mod header;
 pub(crate) mod modal;
 pub(super) mod pages;
+mod redo;
 mod rulers;
 mod sidebar;
 pub(crate) mod snap_pie;
@@ -76,6 +72,7 @@ mod zone;
 use koebi_doc::file::PreviewZone;
 use koebi_doc::{Mode, Session};
 use pages::{PageStyle, Pages};
+use redo::RedoPanel;
 use rulers::{RulerStyle, Units};
 pub(crate) use zone::{ACTIONS as ZONE_ACTIONS, PREVIEW_ZONE};
 use zone::{ZoneStyle, ZoneTool};
@@ -542,9 +539,8 @@ pub(crate) struct View {
     zone: ZoneTool,
     /// The modal transform in progress (G, R, S), of the selection or of the selected marks.
     modal: Option<Transform>,
-    /// The last transform confirmed here, and the document's revision just after it: what
-    /// the redo panel adjusts while nothing else changed the document.
-    last: Option<(Done, u64)>,
+    /// The last transform confirmed here, and the panel adjusting it.
+    redo: RedoPanel,
     /// What the tools remember in this viewport.
     tools: ToolMemory,
     /// The paths Edit mode edits, and their points and handles.
@@ -584,7 +580,7 @@ impl Default for View {
             area: Rect::ZERO,
             zone: ZoneTool::default(),
             modal: None,
-            last: None,
+            redo: RedoPanel::default(),
             tools: ToolMemory::default(),
             elements: Edited::default(),
             lines: Lines::default(),
@@ -609,13 +605,19 @@ pub(crate) fn owners(editor: EditorId) -> [koebi_doc::session::Owner; 3] {
     ]
 }
 
-/// What lies over the canvas: the palette at `palette`, and the pages' names and the sidebar as
-/// they showed on the last frame. The canvas leaves the pointer to them.
-fn over_canvas<'a>(palette: Rect, pages: &'a Pages, sidebar: &sidebar::SidebarView) -> Blocked<'a> {
+/// What lies over the canvas: the palette at `palette`, and the pages' names, the sidebar and the
+/// redo panel as they showed on the last frame. The canvas leaves the pointer to them.
+fn over_canvas<'a>(
+    palette: Rect,
+    pages: &'a Pages,
+    sidebar: &sidebar::SidebarView,
+    redo: &RedoPanel,
+) -> Blocked<'a> {
     Blocked {
         palette,
         names: &pages.names,
         sidebar: sidebar.covered(),
+        redo: redo.covered(),
     }
 }
 
@@ -822,6 +824,7 @@ pub(crate) fn show(
         view.generation = shown.generation;
         view.framed = false;
         view.navigation.stop();
+        view.redo = RedoPanel::default();
     }
     // The room above the pages for their names, which a module managing its pages leaves out.
     let room = if shown.capabilities.has_pages {
@@ -930,7 +933,8 @@ pub(crate) fn show(
                     if !is_picking {
                         snap(ui, area, palette_rect, view, &style, &mut shown);
                         // Shift+A opens the Add menu where the pointer is.
-                        let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
+                        let blocked =
+                            over_canvas(palette_rect, &view.pages, &view.sidebar, &view.redo);
                         if !held
                             && !adding.is_empty()
                             && ui.triggered(&add::ADD)
@@ -1039,7 +1043,10 @@ pub(crate) fn show(
                         &mut view.palette,
                         style.palette,
                     );
-                    redo_panel(ui, id.with(2), area, view, &mut shown);
+                    let owner = tools::owner(shown.editor);
+                    view.redo.show(ui, id.with(2), area, shown.session, owner);
+                } else {
+                    view.redo.hide();
                 }
             };
             match current {
@@ -1078,7 +1085,7 @@ pub(crate) fn show(
             }
         }
         if chosen.is_none() {
-            let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar);
+            let blocked = over_canvas(palette_rect, &view.pages, &view.sidebar, &view.redo);
             // A secondary press ends the eyedropper's session instead.
             if !held && !shown.picking.is_picking() {
                 view.context.open(ui, area, blocked, &tool);
@@ -1122,7 +1129,7 @@ fn snap(
             snap.run(shown.session, around);
         }
     }
-    let blocked = over_canvas(palette, &view.pages, &view.sidebar);
+    let blocked = over_canvas(palette, &view.pages, &view.sidebar, &view.redo);
     if ui.triggered(&SNAP_PIE)
         && let Some(pointer) = ui
             .pointer()
@@ -1144,7 +1151,7 @@ fn place_cursor(
     to_document: &dyn Fn(Vec2) -> Point,
     snap_view: SnapView,
 ) {
-    let blocked = over_canvas(palette, &view.pages, &view.sidebar);
+    let blocked = over_canvas(palette, &view.pages, &view.sidebar, &view.redo);
     if view.placing.is_none()
         && view.modal.is_none()
         && !view.pie.is_open()
@@ -1253,115 +1260,9 @@ fn ended(view: &mut View, end: Option<End>, session: &Session) {
     };
     view.modal = None;
     match end {
-        End::Done(done) => view.last = Some((done, session.document().revision())),
-        // A new step the panel does not adjust: the last transform's is no longer the last.
-        End::Kept => view.last = None,
-        End::Cancelled => {}
-    }
-}
-
-/// The redo panel at the canvas's bottom left, after a transform: its values, which a change
-/// does again in place of the transform, until anything else changes the document.
-fn redo_panel(ui: &mut Ui<'_>, id: WidgetId, area: Rect, view: &mut View, shown: &mut Shown<'_>) {
-    let Some((done, revision)) = view.last else {
-        return;
-    };
-    if revision != shown.session.document().revision() {
-        view.last = None;
-        return;
-    }
-    let (row, gap, inset) = (
-        ui.styles().button.height,
-        ui.styles().property_group.row_gap,
-        ui.styles().panel.padding,
-    );
-    // The values, in the document's unit of length, degrees or factors.
-    let lengths = Lengths::of_document(shown.session.document());
-    let (mut values, (unit, decimals), count) = match done.change {
-        Change::Move(motion) => (
-            [lengths.shown(motion.x), lengths.shown(motion.y)],
-            (Some(lengths.unit), lengths.decimals),
-            2,
-        ),
-        Change::Rotate(angle) => ([angle.to_degrees(), 0.0], (Some(&DEGREE), 2), 1),
-        Change::Scale(factors) => ([factors.x, factors.y], (None, 2), 2),
-    };
-    let names = if count == 1 {
-        [tr("Angle"), ""]
-    } else {
-        ["X", "Y"]
-    };
-    let field = |index: usize, value| {
-        redo_field(id.with(index as u64), value, names[index], (unit, decimals))
-    };
-    let title_font = ui.styles().text.label.clone();
-    // Wide enough for a value of a few thousand millimeters or degrees, its name and unit.
-    let field_font = ui.styles().text.label.clone();
-    let width = (ui.text_width("Angle  -00000.00 mm", &field_font) + 2.0 * inset)
-        .max(ui.text_width(tr(done.label()), &title_font));
-    #[allow(clippy::cast_precision_loss, reason = "one or two rows")]
-    let rows = count as f32;
-    let height = row * (rows + 1.0) + gap * rows;
-    let panel = Rect::from_min_max(
-        Vec2::new(area.min.x + inset, area.max.y - 3.0 * inset - height),
-        Vec2::new(area.min.x + 3.0 * inset + width, area.max.y - inset),
-    );
-    let inside = ui.panel(panel, koebi_ui::PanelLevel::Second);
-    let title = Rect::from_origin_size(inside.min, Vec2::new(inside.width(), row));
-    let color = ui.styles().text.primary;
-    ui.label(
-        tr(done.label()),
-        title,
-        &title_font,
-        color,
-        koebi_ui::Align::Start,
-    );
-    let mut changed = [false; 2];
-    for (index, value) in values.iter_mut().enumerate().take(count) {
-        #[allow(clippy::cast_precision_loss, reason = "two rows")]
-        let y = title.max.y + gap + (row + gap) * index as f32;
-        let rect =
-            Rect::from_origin_size(Vec2::new(inside.min.x, y), Vec2::new(inside.width(), row));
-        changed[index] = field(index, value).show(ui, rect).changed;
-    }
-    if !changed.contains(&true) {
-        return;
-    }
-    let change = match done.change {
-        // An axis not edited keeps its length exactly.
-        Change::Move(motion) => Change::Move(Vector::new(
-            if changed[0] {
-                lengths.stored(values[0])
-            } else {
-                motion.x
-            },
-            if changed[1] {
-                lengths.stored(values[1])
-            } else {
-                motion.y
-            },
-        )),
-        Change::Rotate(_) => Change::Rotate(values[0].to_radians()),
-        Change::Scale(_) => Change::Scale(Vector::new(values[0], values[1])),
-    };
-    let owner = tools::owner(shown.editor);
-    let (label, bounds) = (done.label(), done.bounds);
-    if transform::redo(shown.session, owner, label, bounds, done.added, change) {
-        view.last = Some((Done { change, ..done }, shown.session.document().revision()));
-    }
-}
-
-/// A field of the redo panel: `value`, named `name`, in `unit` with `decimals`.
-fn redo_field<'a>(
-    id: WidgetId,
-    value: &'a mut f64,
-    name: &'a str,
-    (unit, decimals): (Option<&'a koebi_core::expr::Unit>, usize),
-) -> NumberField<'a, f64> {
-    let field = NumberField::new(id, value).decimals(decimals).label(name);
-    match unit {
-        Some(unit) => field.unit(unit),
-        None => field,
+        End::Done(done) => view.redo.keep(done, session),
+        // A step of its own, which the panel does not adjust, or none.
+        End::Kept | End::Cancelled => {}
     }
 }
 
@@ -1473,7 +1374,7 @@ fn use_tool(
     let mut canvas = CanvasInput {
         editor: shown.editor,
         area,
-        blocked: over_canvas(palette, &view.pages, &view.sidebar),
+        blocked: over_canvas(palette, &view.pages, &view.sidebar, &view.redo),
         pixel_at: &pixel_at,
         to_document: &to_document,
         to_screen: &to_screen,

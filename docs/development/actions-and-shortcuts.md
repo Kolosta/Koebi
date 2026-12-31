@@ -396,7 +396,9 @@ G, R and S over a Viewport's canvas move, turn and scale the selection
   the axes' keys.
 - **The redo panel** at the canvas's bottom left holds the last transform's values: changing
   one undoes the transform and does it again with the new value, about the same pivot, as one
-  step. It goes once anything else changes the document.
+  step. It stays while the transform is the last step (`Document::last_step`): a transform
+  cancelled leaves it, a deselection, another operation or an undo puts it away. The canvas
+  leaves it the pointer, as it does the palette (`Blocked`); it does not show during a gesture.
 - **A gesture held still edits nothing:** the change applied last, applied again, is skipped
   (`Gesture::update`), so the document and what shows it stay as they are.
 

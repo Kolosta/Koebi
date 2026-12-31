@@ -34,6 +34,8 @@ pub struct Transaction {
     revert: Vec<Edit>,
     /// Whether it changes the document (selection and mode steps do not).
     marks_changed: bool,
+    /// Its number among the steps the document made ([`Document::last_step`]).
+    number: u64,
 }
 
 /// The edits applied since a savepoint, with how many inverses the transaction held then.
@@ -60,6 +62,8 @@ pub struct Document {
     undo: VecDeque<Transaction>,
     redo: Vec<Transaction>,
     limit: usize,
+    /// The number of the last step made, undone since or not.
+    steps: u64,
     changed: bool,
     /// Advanced by every edit applied, undone, redone or rolled back.
     revision: u64,
@@ -87,6 +91,7 @@ impl Document {
             undo: VecDeque::new(),
             redo: Vec::new(),
             limit: HISTORY,
+            steps: 0,
             changed: false,
             revision: 0,
             outline: 0,
@@ -274,6 +279,8 @@ impl Document {
             label: label.into(),
             revert: Vec::new(),
             marks_changed: true,
+            // Given once it becomes a step.
+            number: 0,
         });
     }
 
@@ -396,7 +403,7 @@ impl Document {
     /// Ends the open transaction as one undo step, if it changed anything.
     pub fn commit(&mut self) {
         self.savepoints.clear();
-        let Some(transaction) = self.open.take() else {
+        let Some(mut transaction) = self.open.take() else {
             return;
         };
         if transaction.revert.is_empty() {
@@ -404,6 +411,8 @@ impl Document {
         }
         self.changed |= transaction.marks_changed;
         self.redo.clear();
+        self.steps += 1;
+        transaction.number = self.steps;
         self.undo.push_back(transaction);
         while self.undo.len() > self.limit {
             self.undo.pop_front();
@@ -479,7 +488,15 @@ impl Document {
             label: transaction.label,
             revert: back,
             marks_changed: transaction.marks_changed,
+            number: transaction.number,
         }
+    }
+
+    /// The number of the step that undoing would revert, `None` without one: each step has its
+    /// own, which it keeps undone and redone. While it stays the same, that step is still the
+    /// last one, whatever a transaction edited since and rolled back.
+    pub fn last_step(&self) -> Option<u64> {
+        self.undo.back().map(|step| step.number)
     }
 
     /// The labels of the steps that can be undone, oldest first.

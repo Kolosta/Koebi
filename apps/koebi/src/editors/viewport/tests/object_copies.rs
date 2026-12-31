@@ -124,7 +124,7 @@ fn alt_d_moves_an_instance_and_the_redo_panel_moves_it_again() {
     assert_eq!(steps(&harness, 1), ["Duplicate Linked & Move"]);
     let count = harness.session.document().undo_labels().count();
     // The redo panel makes the copy again, elsewhere, in place of the step.
-    let (done, _) = harness.view.last.expect("the last transform");
+    let done = harness.view.redo.last().expect("the last transform");
     let change = Change::Move(Vector::new(0.0, 15.0));
     let owner = tools::owner(EditorId::from_saved(1));
     assert!(transform::redo(
