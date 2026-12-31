@@ -56,8 +56,9 @@ on.
 
 ## Go on, or stop
 
-After each pull request, `next` goes on with the issues related to what this session did, from the
-list it has already read (`cargo xtask issues <n>...` says whether they are still free): same files, same component, or a follow-up of its work. Do not ask between two
+After each pull request, `next` goes on with the issues related to what this session did: same
+files, same component, or a follow-up of its work. It chooses from the list it has already read
+(`cargo xtask issues <n>...` says whether they are still free), and does not ask between two
 issues. **Stop** at the first of these, never in the middle of an issue:
 
 - no related issue is ready: what comes next is about other code;
@@ -69,6 +70,8 @@ A list of issues stops when it is done, or at a compaction, naming those that ar
 
 Before stopping, leave nothing only in the conversation: work pushed, decisions in the pull
 requests, follow-ups as issues. Give back the issues you took and did not start
-(`gh issue edit <n> --remove-assignee @me`). End with the report of step 5 for the whole run, why it stops
-here, what waits for the user, and the command to type in a new session, with its issues:
-`/implement 469 470 471`.
+(`gh issue edit <n> --remove-assignee @me`). End with the report of step 5 for the whole run, why
+it stops here, what waits for the user, and how to go on:
+
+- after an answer of the user, on the same subject: `/implement next` in this conversation;
+- otherwise `/clear`, then the command with its issues, such as `/implement 469 470 471`.
