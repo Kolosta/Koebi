@@ -17,7 +17,7 @@ Vulkan surface. Performance, precise color control and a clean architecture are 
    gitflow branch, in a worktree (see Git workflow), and open a pull request. Commits and PR titles follow
    Conventional Commits. Humans author every commit: no `Co-Authored-By` trailer, no
    "Generated with" line or session link in commits, PRs, issues or release notes.
-3. **Done means verified**: run `/check` (or `cargo xtask ci`) before saying a task is finished,
+3. **Done means verified**: run `/check` (`cargo xtask verify`) before saying a task is finished,
    and never report a check that did not run. New behaviour ships with tests at the right level
    (see Testing); a bug fix starts with a failing regression test.
    Aim for the smallest complete, correct and maintainable solution, not the shortest code.
@@ -87,11 +87,11 @@ Each crate's `src/lib.rs` documents its model; `docs/adr/README.md` lists the de
 
 ```sh
 cargo run -p koebi                  # run (add `-- --frames 120` to exit after 120 frames)
-cargo xtask ci                      # local CI gate: fmt, clippy, tests, docs, shaders, deny, typos
-cargo nextest run --workspace       # all tests (or cargo test --workspace)
-cargo clippy --workspace --all-targets -- -D warnings
+cargo xtask verify                  # the checks this change needs: its crates and their dependents
+cargo xtask ci                      # the complete gate, as CI: releases, or when in doubt
+cargo test -p koebi-doc --lib ops   # some tests of a crate, while iterating
 cargo xtask shaders                 # GLSL -> SPIR-V (Vulkan SDK glslc); commit the .spv files
-cargo xtask bless                   # regenerate golden images after an intended visual change
+cargo xtask bless [-p <crate>] [<test>]  # regenerate golden images after an intended change
 cargo xtask i18n update             # after changing interface messages: template and catalogs
 cargo xtask bench [--save]          # performance in release; --save writes docs/performance/baseline.md
 cargo xtask android | ios --run     # mobile builds (docs/development/platforms.md)

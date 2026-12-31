@@ -43,7 +43,7 @@ reviewable pull request is split into parts, each complete and tested.
 
 ## 4. Validate and review
 
-- `/check` once the change is complete, before the review.
+- `/check` once the change is complete, before the review; again after fixes that changed code.
 - Then one review, chosen by risk:
 
 | Change | Review |

@@ -68,7 +68,8 @@ pub(crate) fn output(command: &mut Command) -> Result<String> {
     }
 }
 
-fn describe(command: &Command) -> String {
+/// A command as it would be typed.
+pub(crate) fn describe(command: &Command) -> String {
     let program = command.get_program().to_string_lossy();
     let args: Vec<_> = command.get_args().map(OsStr::to_string_lossy).collect();
     format!("{program} {}", args.join(" ")).trim().to_owned()

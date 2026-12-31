@@ -57,6 +57,8 @@ jobs:
               - '.github/**'
               - '.githooks/**'
               - '*.toml'
+              # Compared with the code by a test of koebi-doc.
+              - 'docs/development/node-kinds.md'
 
   fmt:
     name: Format

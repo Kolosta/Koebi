@@ -1,8 +1,10 @@
 //! Local CI gate, mirroring `.github/workflows/ci.yml`.
 
+use std::path::Path;
 use std::process::Command;
 
 use crate::util::{self, Result};
+use crate::workspace::{Crates, Workspace};
 
 enum Outcome {
     Passed,
@@ -125,14 +127,64 @@ pub(crate) fn run(fast: bool) -> Result<()> {
     }
 }
 
-/// `cargo xtask bless`: regenerates every golden image.
-pub(crate) fn bless() -> Result<()> {
+/// Crates whose tests write references that are not golden images: `koebi-doc` its page of node
+/// kinds and its sample files.
+const OTHER_REFERENCES: [&str; 1] = ["koebi-doc"];
+
+/// `cargo xtask bless`: regenerates the golden images and generated references of the tests that
+/// have some, or only of the crates (`-p`) and tests (a part of their name) given.
+pub(crate) fn bless(args: &[String]) -> Result<()> {
+    let workspace = Workspace::load()?;
+    let mut crates = Crates::new();
+    let mut filter = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "-p" => {
+                crates.insert(rest.next().ok_or("-p needs a crate's name")?.clone());
+            }
+            flag if flag.starts_with('-') => return Err(format!("unknown option {flag}").into()),
+            name if filter.is_none() => filter = Some(name),
+            _ => return Err("bless takes one test name".into()),
+        }
+    }
+    if crates.is_empty() {
+        crates = workspace.all();
+        crates.retain(|name| {
+            OTHER_REFERENCES.contains(&name.as_str()) || workspace.has(name, "tests/golden")
+        });
+    }
+    let mut command = util::cargo();
+    command.args(["test", "--locked", "--tests"]);
+    for name in &crates {
+        command.args(["-p", name]);
+    }
+    if let Some(filter) = filter {
+        command.args(["--", filter]);
+    }
     util::run(
-        util::cargo()
-            .args(["test", "--workspace", "--locked"])
+        command
             .env("KOEBI_BLESS", "1")
             .env("KOEBI_REQUIRE_GPU", "1"),
     )?;
-    println!("golden images updated: review them (`git diff --stat -- '*.png'`) and commit them");
+
+    let changed = util::output(
+        Command::new("git")
+            .current_dir(util::workspace_root())
+            .args(["status", "--short", "--", "crates", "apps", "docs"]),
+    )?;
+    let references: Vec<&str> = changed
+        .lines()
+        .filter(|line| Path::new(line).extension() != Some("rs".as_ref()))
+        .collect();
+    if references.is_empty() {
+        println!("no reference changed");
+    } else {
+        println!(
+            "look at every image and page that differs from the last commit, and restore those \
+             that should not:\n{}",
+            references.join("\n")
+        );
+    }
     Ok(())
 }

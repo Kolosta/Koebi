@@ -22,7 +22,9 @@ mod package;
 mod release;
 mod shaders;
 mod util;
+mod verify;
 mod version;
+mod workspace;
 
 use std::process::ExitCode;
 
@@ -32,9 +34,13 @@ const HELP: &str = "\
 Usage: cargo xtask <command> [options]
 
 Quality
+  verify [--base <ref>] [--dry-run]
+                                  Run the checks the current change needs: its crates and those
+                                  that depend on them (--dry-run: print them only)
   ci [--fast]                     Run the local CI gate (fmt, clippy, tests, docs, shaders, deny, typos)
   shaders [--check]               Compile GLSL to SPIR-V (--check: fail if committed SPIR-V is stale)
-  bless                           Regenerate golden images after an intended visual change
+  bless [-p <crate>]... [<test>]  Regenerate golden images and generated references after an
+                                  intended change, of the tests whose name holds <test>
   bench [--save]                  Measure performance in release: scenes, text, offscreen frames,
                                   start-up (--save: write docs/performance/baseline.md)
 
@@ -89,8 +95,12 @@ fn dispatch(args: &[String]) -> Result<()> {
     };
     match command {
         "ci" => ci::run(has("--fast")),
+        "verify" => verify::run(&verify::Options {
+            base: value("--base"),
+            dry_run: has("--dry-run"),
+        }),
         "shaders" => shaders::run(has("--check")),
-        "bless" => ci::bless(),
+        "bless" => ci::bless(rest),
         "bench" => bench::run(has("--save")),
         "i18n" => i18n::run(rest),
         "install-hooks" => util::install_hooks(),
