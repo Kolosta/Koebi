@@ -64,7 +64,7 @@ changes carefully in pull requests: hooks run shell commands with your permissio
 | Level | Commands |
 |---|---|
 | Allowed | builds, tests, clippy, fmt, docs, `cargo xtask`, `cargo deny`, typos, read-only git and `gh`, `git add`/`commit`/`switch`, documentation sites |
-| Ask | `cargo add`, `cargo update`, `gh pr merge`, `gh release`, `git rebase`, `git reset --hard`, `git tag` |
+| Ask | `cargo add`, `cargo update`, `gh pr merge --admin`, `gh release`, `git rebase`, `git reset --hard`, `git tag` |
 | Denied | force pushes, pushes to `main`, `cargo publish`, reading `.env`, keystores and certificates |
 
 `git push` to feature branches follows the permission mode of the session. Server-side rulesets protect
