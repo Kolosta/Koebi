@@ -23,7 +23,34 @@ cargo xtask install-hooks
   `v0.2.0 Text`, `v0.3.0 UI toolkit`, and so on. Issues without a milestone form the backlog.
 - Good starting points carry the `good first issue` or `help wanted` label. Issues labeled
   `status: needs-adr` start with an [ADR](docs/adr/README.md) pull request.
-- Comment on an issue to claim it before starting, so that nobody duplicates the work.
+- `cargo xtask issues` lists the open issues by who holds them (it needs the
+  [GitHub CLI](https://cli.github.com), signed in).
+
+### Taking an issue
+
+The **assignee** holds an issue. Take it when you start, not to reserve it for later:
+
+```sh
+cargo xtask issues 459      # who holds it, and whether they work on it
+cargo xtask claim 459       # assigns you, unless someone holds it
+```
+
+Without write access to the repository, GitHub does not let you assign yourself: comment on the
+issue, and a maintainer assigns you.
+
+Then make your work visible: name the branch after the issue, push early, and open a draft pull
+request. `cargo xtask issues` tells real work from a forgotten assignment by these signs:
+
+| Shown as | Means | What to do |
+|---|---|---|
+| free | nobody holds it | take it |
+| yours | you hold it | go on, or give it back |
+| taken | its holder committed, commented or took it in the last 14 days, or its pull request waits for a review | choose another issue |
+| quiet | its holder gave no sign of work for 14 days | ask them in a comment; a maintainer reassigns it when nobody answers |
+| not ready | an epic, or labeled blocked, `needs-adr` or `needs-triage` | see its label |
+
+When two people are assigned, the first one holds the issue; to work on it together, split it. To
+give one back: `gh issue edit 459 --remove-assignee @me`.
 
 ## Workflow
 
@@ -62,9 +89,10 @@ Never push to `main` or `develop`; the rulesets reject it anyway.
 ## AI-assisted contributions
 
 AI tools are welcome. The repository ships a Claude Code configuration that applies the same
-rules ([claude-code.md](docs/ai/claude-code.md)). You remain responsible for every line you
-submit: read, understand and test generated code, and mention the tools used in the pull
-request.
+rules ([claude-code.md](docs/ai/claude-code.md)): `/implement 459` takes an issue to its pull
+request, `/implement next` chooses among those that are free and ready. You remain responsible
+for every line you submit: read, understand and test generated code, and mention the tools used
+in the pull request.
 
 ## Reporting security issues
 

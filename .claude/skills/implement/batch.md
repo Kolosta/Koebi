@@ -12,26 +12,29 @@ reads the whole conversation again.
    otherwise leave both. Leave it too when another session works in its worktree (uncommitted
    changes, recent commits).
 2. **Milestone**: the first of the roadmap's order (`gh issue view 571`) with open issues.
-3. **Candidates**: this lists its issues with their labels, assignees and the files they name,
-   without their texts. Trust it over the checkboxes of an epic, which lag behind.
-
-   ```sh
-   gh issue list --state open --milestone "<title>" --limit 200 --json number,title,labels,assignees,body --jq 'sort_by(.number)[] | "#\(.number) \(.title) | \([.labels[].name] | join(", ")) | \([.assignees[].login] | join(", ")) | \([.body | scan("[a-z0-9_/-]+\\.rs")] | unique | join(" "))"'
-   ```
-
-4. **Leave out**: epics; `status: blocked`, `status: needs-adr` and `status: needs-triage`; issues
-   assigned to someone else, covered by an open pull request, or waiting for an open issue. Leave
-   `good first issue` and `help wanted` to contributors, unless the batch changes the same code.
+3. **Candidates**: `cargo xtask issues --milestone <v0.6.0>` lists its issues by who holds them,
+   with their labels and the files they name. Trust it over the checkboxes of an epic, which lag
+   behind. Take from **free** and **yours** only:
+   - *taken*: someone works on it. Leave it, and prefer issues that change other files than its;
+   - *quiet*: someone holds it without a sign of work. Leave it, and name it at the end: the user
+     asks them, or decides;
+   - *not ready*: an epic, or a `status:` label.
+4. **Leave out** what waits for an open issue. Leave `good first issue` and `help wanted` to
+   contributors, unless the batch changes the same code.
 5. **Start** from the highest priority, a bug before a feature when equal, then the one with the
    most related issues ready, then the oldest. Gather the issues that change the same files or
    component. Read their texts now, to confirm the link and the order.
    An issue of high risk or large size is a batch of its own.
 
+Take the whole batch at once (`cargo xtask claim <n> <n>...`), so that nobody starts its other
+half. When someone was faster, choose again.
+
 Say in a few lines which issues, why together, in which order, and what was left out for a
 decision of the user. Then start: do not wait for an answer.
 
-With a list of issues, take exactly those, in the order their dependencies ask for. When some have
-nothing in common, say it once and go on.
+With a list of issues, claim and take exactly those, in the order their dependencies ask for. Leave
+out one that someone else holds, and say so. When some have nothing in common, say it once and go
+on.
 
 ## Work through them
 
@@ -63,6 +66,7 @@ issues. **Stop** at the first of these, never in the middle of an issue:
 A list of issues stops when it is done, or at a compaction, naming those that are left.
 
 Before stopping, leave nothing only in the conversation: work pushed, decisions in the pull
-requests, follow-ups as issues. End with the report of step 5 for the whole run, why it stops
+requests, follow-ups as issues. Give back the issues you took and did not start
+(`gh issue edit <n> --remove-assignee @me`). End with the report of step 5 for the whole run, why it stops
 here, what waits for the user, and the command to type in a new session, with its issues:
 `/implement 469 470 471`.

@@ -111,6 +111,8 @@ each `profile_scope!`, logged at exit).
 - **Worktrees**: the main checkout stays on `develop`, for the maintainer to build and run at any
   time. Never edit, switch or build there: work in a sibling worktree with its own `target/`, and
   enter it with `EnterWorktree`, or the rules of `.claude/rules/` do not load (`/feature`).
+- **Several people work here**: `cargo xtask claim <n>` before starting an issue, never one that
+  someone else holds (`cargo xtask issues` tells).
 - Skills: `/implement` (an issue, several, or `next`), `/feature`, `/pr`, `/release`, `/hotfix`.
 
 ## Testing (docs/development/testing.md)
