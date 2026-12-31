@@ -74,7 +74,6 @@ pub(super) fn instance(
     }
     let copies = ops::copies(document, object);
     let single = ops::can_make_single(document, object);
-    let idle = editing.session.owner().is_none();
     // The source.
     let row = (id.with(ids::SOURCE), &mut rows, window);
     let read = (object, &picker::SOURCE);
@@ -90,7 +89,6 @@ pub(super) fn instance(
         let toggle = part_of(&mut copied, part);
         let response = Checkbox::new(id.with(part), toggle)
             .label(tr(name))
-            .enabled(idle)
             .show(ui, rows.wide_row());
         if response.changed {
             Edits::once(editing.session, name, |document| {
@@ -102,7 +100,7 @@ pub(super) fn instance(
     let at = rows.unlabeled_row();
     let clicked = Button::new(id.with(ids::SINGLE))
         .label(tr("Make Single"))
-        .enabled(idle && single)
+        .enabled(single)
         .show(ui, at)
         .clicked;
     ui.tooltip(

@@ -81,9 +81,7 @@ pub(super) fn text(
     } else {
         &mut texts.shown
     };
-    let response = TextField::new(id, edited)
-        .enabled(states.is_idle)
-        .show(ui, place);
+    let response = TextField::new(id, edited).show(ui, place);
     // Its edit ended, or the field holds none any more: kept, unless given up.
     if was_editing && (!response.editing || response.ended.is_some()) {
         let kept = states.texts.end();

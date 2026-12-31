@@ -131,13 +131,12 @@ fn show_source<R>(
     unlink: impl FnOnce(&mut Document) -> Result<R, OpError>,
 ) {
     let (path, square) = split(ui, row);
-    let is_idle = editing.session.owner().is_none();
     let follow = key.with(SOURCE_KEY);
     let clicked = Button::new(follow)
         .leading_icon(koebi_icons::actions::LINK)
         .label(text)
         .align(Align::Start)
-        .enabled(is_idle && source.object.is_some())
+        .enabled(source.object.is_some())
         .show(ui, path)
         .clicked;
     let follows = if source.object.is_some() {
@@ -156,7 +155,6 @@ fn show_source<R>(
     let button = key.with(UNLINK_KEY);
     let clicked = Button::new(button)
         .icon(koebi_icons::actions::LINK_OFF)
-        .enabled(is_idle)
         .show(ui, square)
         .clicked;
     ui.tooltip(button, hint, square);

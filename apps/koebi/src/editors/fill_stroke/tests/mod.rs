@@ -397,3 +397,31 @@ fn the_new_objects_panel_golden() {
     harness.select(&[]);
     assert_golden(&mut harness, "stroke_editor_new_objects");
 }
+
+#[test]
+fn the_controls_keep_their_look_during_another_gesture() {
+    for family in [PaintFamily::Fills, PaintFamily::Strokes] {
+        let (mut harness, _) = both(family);
+        harness.settle();
+        let rest = format!("{:?}", harness.scene);
+        let other = Owner(1);
+        harness.session.begin(other, "Hold").expect("none runs");
+        harness.settle();
+        assert!(
+            format!("{:?}", harness.scene) == rest,
+            "{family:?}: another gesture changes how the controls look"
+        );
+    }
+}
+
+#[test]
+fn new_objects_take_the_panel_s_style_during_another_gesture() {
+    let (document, _) = document();
+    let mut harness = Harness::new(document, PaintFamily::Strokes, 480.0);
+    harness.select(&[]);
+    harness.session.begin(Owner(1), "Hold").expect("none runs");
+    harness.frame();
+    harness.type_in(ID.with(ids::NEW_OBJECTS).with(new_ids::WIDTH), "5");
+    let stroke = harness.session.context().style.stroke.expect("a stroke");
+    assert!((stroke.width - 5.0).abs() < 1e-9);
+}

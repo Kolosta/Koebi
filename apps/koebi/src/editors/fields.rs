@@ -54,7 +54,7 @@ impl Edits {
     }
 
     /// Ends the gesture in progress, keeping what it did.
-    fn settle(&mut self, session: &mut Session, owner: Owner) {
+    pub(crate) fn settle(&mut self, session: &mut Session, owner: Owner) {
         if self.held.take().is_some() {
             session.commit(owner);
         }
@@ -121,7 +121,7 @@ impl Edits {
         if is_change && self.held.is_none() && session.begin(owner, step).is_ok() {
             self.held = Some(field);
         }
-        // Another gesture running dims the field, which closes its picker: nothing to answer.
+        // Another gesture runs, which the field waits for: nothing to answer.
         if self.held != Some(field) {
             return;
         }

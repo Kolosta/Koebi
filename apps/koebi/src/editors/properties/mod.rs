@@ -24,7 +24,8 @@
 //!   its *Color*, without the header.
 //! - **Fields edit** as the sidebar's do ([`fields`](super::fields)): a drag is a gesture of the
 //!   editor, kept as one undo step, which every viewport shows at once. While another editor's
-//!   gesture runs, they are dimmed, and so is what a link drives.
+//!   gesture runs, they wait for it as they are ([`Ui::wait_while`]); what a link
+//!   drives is dimmed.
 //! - **Every Properties editor** edits the same object. Each keeps its own tab, its panels'
 //!   folds (saved with the workspace, [`Saved`]), each tab's scroll position and its menus.
 //!   Lengths count as the document is set up ([`lengths`](super::lengths)).
@@ -60,7 +61,7 @@ use super::fields::Edits;
 use super::inputs;
 use super::objects::ObjectKind;
 use super::paint::rail;
-use super::panels::Column;
+use super::panels::{Column, Stack};
 use super::picking::Picking;
 use super::placement::Editing;
 use crate::canvas::Previews;
@@ -397,7 +398,10 @@ pub(crate) fn show(
         owner,
         edits,
     };
-    columns[tab.index()].show(ui, (id.with(ids::SCROLL), rect, margin), |ui, stack| {
+    // Another gesture holds the document: the tab waits for it, drawn as it is.
+    let is_waiting = !editing.session.may_edit(owner);
+    let place = (id.with(ids::SCROLL), rect, margin);
+    let mut content = |ui: &mut Ui<'_>, stack: &mut Stack| {
         // The active object's name, over its tabs.
         if let Some((object, _)) = active.filter(|_| tab != Tab::Document) {
             let row = ui.styles().property_group.row_height;
@@ -504,6 +508,9 @@ pub(crate) fn show(
                 tab.show(ui, (id, window), stack, &mut editing, active.0);
             }
         }
+    };
+    columns[tab.index()].show(ui, place, |ui, stack| {
+        ui.wait_while(is_waiting, |ui| content(ui, stack));
     });
     view.edits.end_frame(session, owner);
     chosen

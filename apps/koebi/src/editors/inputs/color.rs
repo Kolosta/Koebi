@@ -98,7 +98,7 @@ pub(super) fn field(
 ) {
     let (key, target, input) = (shown.key, shown.target, shown.field.input);
     palette.sync(editing.session.document().swatches());
-    let enabled = editing.session.may_edit(editing.owner) && !shown.is_fixed;
+    let enabled = !shown.is_fixed;
     let (field_at, unlink_at) = match followed {
         Some(_) => {
             let (field_at, square) = split(ui, at);
@@ -156,10 +156,8 @@ fn unlink(
     (key, target, input): (WidgetId, Target<'_>, usize),
 ) {
     let id = key.with(10);
-    let is_idle = editing.session.owner().is_none();
     let clicked = Button::new(id)
         .icon(koebi_icons::actions::LINK_OFF)
-        .enabled(is_idle)
         .show(ui, at)
         .clicked;
     ui.tooltip(id, tr("Unlink from the swatch, keeping its color"), at);

@@ -308,18 +308,25 @@ fn fields_wait_for_another_editor_s_gesture() {
     let mut harness = Harness::new(document);
     let mut copies = NodeId(0);
     harness.edit(|document| copies = document.add_node(array::KIND).expect("a node"));
-    // Laid out again with the array, then where each field lies, before the gesture dims them.
+    // Laid out again with the array, then where each field lies, before the gesture.
     harness.frame();
     let align = field(copies, array::ALIGN.index());
     harness.centered(copies, array::ALIGN.index());
     let switch = harness.rect_of(align).center();
     let value = field(number, 0);
     harness.centered(number, 0);
+    let at = harness.rect_of(value).center();
+    harness.frame();
+    let rest = format!("{:?}", harness.scene);
     harness
         .session
         .begin(Owner(1), "Another")
         .expect("no gesture runs");
-    let at = harness.rect_of(value).center();
+    harness.frame();
+    assert!(
+        format!("{:?}", harness.scene) == rest,
+        "another gesture changes how the fields look"
+    );
     harness.move_to(at);
     harness.button(MouseButton::Left, true);
     harness.move_to(at + Vec2::new(60.0, 0.0));

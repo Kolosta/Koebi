@@ -4,8 +4,8 @@
 //! - **A drag** of a field is a gesture of the editor that sets the object's transform, which
 //!   every viewport shows at once, kept as one undo step; a typed value, a step or a notch of
 //!   the wheel is one undo step of its own ([`fields`](super::fields)).
-//! - **While another gesture runs** (a curve the pen draws, a transform), the fields are dimmed:
-//!   they wait for it.
+//! - **While another gesture runs** (a curve the pen draws, a transform), the fields wait
+//!   for it as they are ([`Ui::wait_while`]).
 //! - **A padlock** beside the location, the rotation and the scale locks that part of the
 //!   object's placement ([`Locks`], one undo step): G, R, S and the snap pie leave it as it is
 //!   ([`crate::transform`]), and its fields turn read-only: a lock holds the value against
@@ -109,10 +109,6 @@ pub(crate) fn show(
     // A part a link drives shows the link's value, left as it is like a locked part.
     let driven = transforms::driven(graph, object);
     let inputs = ops::placement_inputs(editing.session.document(), object);
-    // Another gesture holds the document: the fields wait for it, and the padlocks for any
-    // gesture, the editor's own drag included.
-    let enabled = editing.session.may_edit(editing.owner);
-    let idle = editing.session.owner().is_none();
     let length = lengths.per_unit;
     let mut values = [
         local.location.x / length,
@@ -160,7 +156,6 @@ pub(crate) fn show(
         Button::new(key)
             .icon(if was { LOCK } else { LOCK_OPEN })
             .toggle((padlock.part)(&mut edited))
-            .enabled(idle)
             .show(ui, rect);
         let step = if was { padlock.unlock } else { padlock.lock };
         ui.tooltip(key, tr(step), rect);
@@ -172,7 +167,7 @@ pub(crate) fn show(
     }
     for (index, (value, rect)) in values.iter_mut().zip(rows).enumerate() {
         let free = !held[PARTS[index]];
-        let field = NumberField::new(id.with(index as u64), value).enabled(enabled && free);
+        let field = NumberField::new(id.with(index as u64), value).enabled(free);
         let field = match index {
             0 | 1 => field.unit(lengths.unit).decimals(lengths.decimals),
             2 => field.unit(&DEGREE).decimals(2),

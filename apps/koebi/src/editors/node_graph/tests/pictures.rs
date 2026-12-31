@@ -242,12 +242,12 @@ fn every_node_is_recorded_again_when_what_they_all_show_changes() {
     });
     assert_eq!(recorded(&mut harness).0, count);
     assert_drawn_afresh(&harness, None);
-    // A gesture of another editor's, which the fields show they wait for, then its end.
+    // A gesture of another editor's, which the fields wait for as they are, then its end.
     let elsewhere = Owner(999);
     (harness.session.begin(elsewhere, "Elsewhere")).expect("begun");
-    assert_eq!(recorded(&mut harness).0, count);
+    assert_eq!(recorded(&mut harness).0, 0);
     assert!(harness.session.cancel(elsewhere));
-    assert_eq!(recorded(&mut harness).0, count);
+    assert_eq!(recorded(&mut harness).0, 0);
     // Another theme, and other pixels.
     let design = &mut harness.design;
     let active = design.active_theme();

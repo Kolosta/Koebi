@@ -62,7 +62,7 @@ pub(super) fn field(
     };
     let look = Look {
         current: current.map(|object| object_field::shown(document, object)),
-        is_enabled: is_idle,
+        is_enabled: true,
         is_picking: eyedropper.is_picking,
         tip: n_!("The object the node reads"),
         clear: Some(n_!("Reads no object")),

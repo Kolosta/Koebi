@@ -124,11 +124,10 @@ pub(super) fn units(
         .find(|choice| choice.0 == current)
         .map_or("", |choice| tr(choice.1));
     let at = rows.row(ui, tr(LABELS[0]));
-    let idle = editing.session.owner().is_none();
     let key = id.with(ids::UNITS);
     let chosen = Dropdown::new(key, menu, &items)
         .label(label)
-        .enabled(idle && !is_pinned)
+        .enabled(!is_pinned)
         .show(ui, at, window);
     if is_pinned {
         ui.tooltip(key, tr(UNITS_PINNED), at);
@@ -152,7 +151,6 @@ pub(super) fn color(
 ) -> f32 {
     let mut rows = rows(ui, rect);
     let setup = editing.session.document().setup();
-    let idle = editing.session.owner().is_none();
     // The color mode: its two choices side by side, each half of the row.
     let at = rows.row(ui, tr(LABELS[1]));
     let modes = id.with(ids::COLOR_MODE);
@@ -162,7 +160,7 @@ pub(super) fn color(
             Button::new(modes.with(index as u64))
                 .label(tr(name))
                 .selected(mode == setup.color_mode)
-                .enabled(idle && !is_pinned),
+                .enabled(!is_pinned),
         )
     });
     let clicked = ButtonGroup::horizontal()
@@ -196,7 +194,6 @@ pub(super) fn color(
         let key = id.with(ids::PRINT);
         let chosen = Dropdown::new(key, menu, &items)
             .label(label)
-            .enabled(idle)
             .show(ui, at, window);
         ui.tooltip(key, tr(PRINT_TIP), at);
         if let Some(&(technique, _)) =

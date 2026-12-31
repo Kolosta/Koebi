@@ -389,18 +389,19 @@ fn what_feeds_the_paints_without_being_a_paint_is_not_listed_and_stays_in_place(
 #[test]
 fn the_rails_wait_while_a_gesture_runs() {
     let (mut harness, square, [fill, _, top]) = painted();
-    let held = Owner(99);
-    harness
-        .session
-        .begin(held, "Hold")
-        .expect("no gesture runs");
-    harness.frame();
-    let paints = harness.paints(square);
-    harness.click(rail(ids::FILLS, paint_ids::ADD));
-    harness.click(rail(ids::FILLS, paint_ids::REMOVE));
-    harness.click(eye(ids::FILLS, fill));
+    let controls = [
+        rail(ids::FILLS, paint_ids::ADD),
+        rail(ids::FILLS, paint_ids::REMOVE),
+        eye(ids::FILLS, fill),
+    ];
+    let places = controls.map(|control| harness.rect_of(control).center());
     let from = harness.row_of(ids::FILLS, fill);
     let over = harness.rect_of(eye(ids::FILLS, top));
+    let held = harness.hold_elsewhere();
+    let paints = harness.paints(square);
+    for at in places {
+        harness.click_at(at);
+    }
     harness.drag(from, Vec2::new(from.x, over.min.y + 2.0));
     assert_eq!(harness.paints(square), paints);
     assert!(!harness.is_muted(fill));
@@ -530,4 +531,22 @@ fn a_paint_feeding_the_object_twice_dropped_under_the_last_row_lands_there() {
     harness.drag(from, Vec2::new(from.x, under.max.y - 2.0));
     assert_eq!(harness.listed(ids::FILLS, square), [third, fill, top]);
     assert_eq!(harness.paints(square), [top, stroke, top, fill, third]);
+}
+
+#[test]
+fn a_rail_still_chooses_a_row_while_a_gesture_runs() {
+    let (mut harness, square, [fill, _, top]) = painted();
+    let row = harness.row_of(ids::FILLS, fill);
+    let held = harness.hold_elsewhere();
+    let chosen = |harness: &Harness| {
+        (harness.view.rails).chosen(
+            crate::editors::paint::rail::Rail::Fills,
+            harness.session.document(),
+            square,
+        )
+    };
+    assert_eq!(chosen(&harness), Some(top));
+    harness.click_at(row);
+    assert_eq!(chosen(&harness), Some(fill));
+    harness.session.cancel(held);
 }

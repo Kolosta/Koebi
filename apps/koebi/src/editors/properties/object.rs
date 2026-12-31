@@ -25,7 +25,7 @@ use crate::editors::inputs::link;
 use crate::editors::lengths::Lengths;
 use crate::editors::panels::group;
 use crate::editors::placement::{self, Editing};
-use crate::operations::object::origin::APPLY_SCALE;
+use crate::operations::object::origin::{self, APPLY_SCALE};
 
 /// The ids of the Transform panel's parts, under its own; the placement's fields and padlocks
 /// take theirs below these ([`placement::show`]).
@@ -57,10 +57,10 @@ pub(super) fn transform(
     placement::show(ui, id, &mut rows, editing, active, lengths);
     rows.start_group();
     let at = rows.unlabeled_row();
-    let runs = crate::operations::polls(&APPLY_SCALE, editing.session);
+    let applies = origin::applies(editing.session);
     let clicked = Button::new(id.with(APPLY))
         .label(tr("Apply Scale"))
-        .enabled(runs)
+        .enabled(applies)
         .show(ui, at)
         .clicked;
     ui.tooltip(id.with(APPLY), tr(APPLY_SCALE.description), at);
@@ -77,10 +77,6 @@ pub(super) fn compositing(
     object: NodeId,
 ) -> f32 {
     let mut rows = group(ui, rect);
-    // Another gesture holds the document: the fields wait for it, and the other controls for
-    // any gesture, the editor's own drag included.
-    let enabled = editing.session.may_edit(editing.owner);
-    let idle = editing.session.owner().is_none();
     let document = editing.session.document();
     let visibility = ops::visibility(document, object);
     let opacity = ops::opacity(document, object);
@@ -93,7 +89,7 @@ pub(super) fn compositing(
         let mut visible = visibility.visible;
         Checkbox::new(id.with(ids::VISIBLE), &mut visible)
             .label(tr("Visible"))
-            .enabled(idle && !visibility.linked)
+            .enabled(!visibility.linked)
             .show(ui, rows.wide_row());
         if visible != visibility.visible {
             let step = if visible { n_!("Show") } else { n_!("Hide") };
@@ -120,7 +116,7 @@ pub(super) fn compositing(
             .range(0.0, 1.0)
             .bar(BarMapping::Linear)
             .decimals(3)
-            .enabled(enabled && !opacity.linked)
+            .enabled(!opacity.linked)
             .show(ui, at);
         editing.edits.answer(
             editing.session,
@@ -150,7 +146,7 @@ pub(super) fn compositing(
     let at = rows.row(ui, tr("Blend Mode"));
     if let Some(choice) = Dropdown::new(id.with(ids::BLEND), blend, &items)
         .label(label)
-        .enabled(idle && entry.is_some())
+        .enabled(entry.is_some())
         .show(ui, at, window)
         && let Some(&(mode, _)) = BLENDS.get(choice.index())
         && Some(mode) != current
@@ -165,7 +161,6 @@ pub(super) fn compositing(
         rows.start_group();
         Checkbox::new(id.with(ids::CLIP), &mut clip)
             .label(tr("Clip to First Child"))
-            .enabled(idle)
             .show(ui, rows.wide_row());
         if clip != clips {
             Edits::once(editing.session, n_!("Clip to First Child"), |document| {

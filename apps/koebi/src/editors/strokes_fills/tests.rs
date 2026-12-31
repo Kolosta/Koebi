@@ -463,3 +463,18 @@ fn the_strokes_and_fills_menu_golden() {
     harness.click(stack(rail_ids::ADD));
     assert_golden(&mut harness, "strokes_and_fills_menu");
 }
+
+#[test]
+fn the_controls_keep_their_look_during_another_gesture() {
+    let (document, [red, blue, _], _) = document();
+    let mut harness = Harness::new(document, 480.0, &[red, blue]);
+    harness.settle();
+    let rest = format!("{:?}", harness.scene);
+    let other = Owner(1);
+    harness.session.begin(other, "Hold").expect("none runs");
+    harness.settle();
+    assert!(
+        format!("{:?}", harness.scene) == rest,
+        "another gesture changes how the controls look"
+    );
+}

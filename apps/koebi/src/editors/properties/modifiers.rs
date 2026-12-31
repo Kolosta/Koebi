@@ -192,7 +192,6 @@ struct Frame<'a> {
     left: f32,
     right: f32,
     style: Style,
-    is_idle: bool,
     is_movable: bool,
     /// How many modifiers shape the geometry, the first ones; arrays follow, up to `count`.
     shaping: usize,
@@ -245,8 +244,7 @@ impl Modifiers {
             reorder.let_go();
         }
         let is_idle = editing.session.owner().is_none();
-        let is_movable = is_idle
-            && chain.len() > 1
+        let is_movable = chain.len() > 1
             && !(chain.iter()).any(|&modifier| ops::is_shared_modifier(document, modifier));
         let shaping = (chain.iter())
             .take_while(|&&modifier| !is_copying(document, modifier))
@@ -257,7 +255,6 @@ impl Modifiers {
             left: stack.left,
             right: stack.right,
             style,
-            is_idle,
             is_movable,
             shaping,
             count: chain.len(),
@@ -270,7 +267,6 @@ impl Modifiers {
         if let Some(choice) = Dropdown::new(id.with(ids::ADD), add, &items)
             .leading_icon(koebi_icons::interface::PLUS)
             .label(tr("Add Modifier"))
-            .enabled(is_idle)
             .show(ui, at, window)
         {
             frame.asked = Some(Asked::Add(choice.index()));
@@ -281,7 +277,7 @@ impl Modifiers {
             at,
         );
         // The panels, each slid out of the lifted one's way; the lifted one over them.
-        if !is_movable {
+        if !is_movable || !is_idle {
             reorder.let_go();
         }
         reorder.begin(ui.input(), chain.len(), stack.gap);
@@ -401,12 +397,7 @@ impl Frame<'_> {
         } else {
             koebi_icons::actions::EYE
         };
-        if Button::new(eye)
-            .icon(icon)
-            .enabled(self.is_idle)
-            .show(ui, at)
-            .clicked
-        {
+        if Button::new(eye).icon(icon).show(ui, at).clicked {
             self.asked = Some(Asked::Mute(node, !is_muted));
         }
         ui.tooltip(
@@ -418,7 +409,6 @@ impl Frame<'_> {
         let (cross, at) = (key.with(part::REMOVE), slot(1.0));
         if Button::new(cross)
             .icon(koebi_icons::interface::CLOSE)
-            .enabled(self.is_idle)
             .show(ui, at)
             .clicked
         {

@@ -159,7 +159,11 @@ impl Harness {
 
     /// A click on the control `id`, a second after the last.
     fn click(&mut self, id: WidgetId) {
-        let at = self.rect_of(id).center();
+        self.click_at(self.rect_of(id).center());
+    }
+
+    /// A click at `at`, a second after the last: on a control drawn inert, where it lay.
+    fn click_at(&mut self, at: Vec2) {
         self.input
             .set_time(self.input.time() + Duration::from_secs(1));
         self.input.pointer_moved(at);
@@ -168,6 +172,22 @@ impl Harness {
         self.frame();
         self.input.primary_button(false, at);
         self.frame();
+    }
+
+    /// Another editor's gesture begun, its owner: every control waits for it as it looks at rest.
+    #[track_caller]
+    fn hold_elsewhere(&mut self) -> Owner {
+        self.frame();
+        let rest = format!("{:?}", self.scene);
+        let owner = Owner(99);
+        self.session.begin(owner, "Hold").expect("no gesture runs");
+        self.frame();
+        self.frame();
+        assert!(
+            format!("{:?}", self.scene) == rest,
+            "another gesture changes how the controls look"
+        );
+        owner
     }
 
     /// Clicks the field `id`, types `text` and confirms it; the field shows its value again

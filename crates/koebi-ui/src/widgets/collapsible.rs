@@ -295,7 +295,8 @@ impl<'a> CollapsiblePanel<'a> {
             back.min,
             Vec2::new(back.max.x, back.min.y + style.header_height),
         );
-        let response = ui.interact(self.id, header);
+        // Folding changes the view alone: it never waits.
+        let response = ui.live(|ui| ui.interact(self.id, header));
         if response.pressed {
             self.state.open = !self.state.open;
         }

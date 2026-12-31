@@ -248,19 +248,23 @@ fn the_controls_wait_while_a_gesture_runs_and_a_shared_stack_keeps_its_order() {
     let [moved, grown] = added[..] else {
         unreachable!()
     };
-    // Where the grip lies: a grip that cannot drag takes no pointer.
+    // Where the controls lie: while they wait, they take no pointer.
+    let eye = harness.rect_of(of(grown, part::EYE)).center();
+    let cross = harness.rect_of(of(grown, part::REMOVE)).center();
+    let add = harness.rect_of(modifiers(modifier_ids::ADD)).center();
     let grip = harness.rect_of(of(moved, part::GRIP)).center();
     let below = harness.rect_of(panel(grown)).max.y + 200.0;
-    let held = Owner(99);
-    harness
-        .session
-        .begin(held, "Hold")
-        .expect("no gesture runs");
-    harness.frame();
+    let held = harness.hold_elsewhere();
     let steps = harness.steps();
-    harness.click(of(grown, part::EYE));
-    harness.click(of(grown, part::REMOVE));
-    harness.choose(modifiers(modifier_ids::ADD), offered(offset::KIND));
+    harness.click_at(eye);
+    harness.click_at(cross);
+    harness.click_at(add);
+    for _ in 0..=offered(offset::KIND) {
+        harness.input.trigger(&MENU_NEXT);
+        harness.frame();
+    }
+    harness.input.trigger(&MENU_CHOOSE);
+    harness.frame();
     drag_grip(&mut harness, grip, below);
     assert_eq!(harness.modifiers(square), [moved, grown]);
     assert_eq!(harness.steps(), steps);

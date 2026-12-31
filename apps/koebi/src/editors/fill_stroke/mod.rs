@@ -34,7 +34,7 @@ use super::fields::Edits;
 use super::inputs::{self, Across, Target};
 use super::paint::rail::{self, Drawn, Rail, Rails};
 use super::paint::settings;
-use super::panels::Column;
+use super::panels::{Column, Stack};
 use super::placement::Editing;
 use crate::canvas::Previews;
 
@@ -182,7 +182,10 @@ pub(crate) fn show(
         owner,
         edits,
     };
-    column.show(ui, (id.with(ids::SCROLL), rect, margin), |ui, stack| {
+    // Another gesture holds the document: the editor waits for it, drawn as it is.
+    let is_waiting = !editing.session.may_edit(owner);
+    let place = (id.with(ids::SCROLL), rect, margin);
+    let mut content = |ui: &mut Ui<'_>, stack: &mut Stack| {
         let Some(lead) = lead else {
             let title = tr("New Objects");
             stack.panel(
@@ -190,7 +193,8 @@ pub(crate) fn show(
                 CollapsiblePanel::new(id.with(ids::NEW_OBJECTS), new_panel, title),
                 |ui, rect| {
                     let at = (id.with(ids::NEW_OBJECTS), rect, window);
-                    new_objects::panel(ui, at, editing.session, new_objects, family)
+                    // The session's, not the document's: no gesture holds it.
+                    ui.live(|ui| new_objects::panel(ui, at, editing.session, new_objects, family))
                 },
             );
             return;
@@ -254,6 +258,9 @@ pub(crate) fn show(
             let kept = (&mut *chosen_panel, &mut *fields);
             settings::panel(ui, at, stack, &mut editing, kept, Target::Across(across));
         }
+    };
+    column.show(ui, place, |ui, stack| {
+        ui.wait_while(is_waiting, |ui| content(ui, stack));
     });
     view.edits.end_frame(session, owner);
 }

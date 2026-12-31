@@ -21,8 +21,8 @@
 //!   selected one's stroke has some.
 //! - **Panels**: the mark's, then one per object, each folding, and the menu adding an object
 //!   ([`objects`]); the tab scrolls when they overflow it.
-//! - **While another gesture runs** (a slide of the marks, a curve the pen draws), the fields
-//!   are dimmed, and the other controls wait for any gesture, a drag of a field included.
+//! - **While another gesture runs** (a slide of the marks, a curve the pen draws), the controls
+//!   wait for it as they are ([`Ui::wait_while`]).
 
 mod object;
 mod objects;
@@ -37,8 +37,8 @@ use koebi_doc::{Document, Session, ops};
 use koebi_i18n::{fill_into, n_, nc_, tr, trc, trn};
 use koebi_ui::{
     Button, ButtonGroup, Checkbox, CollapsiblePanel, CollapsiblePanelState, Dropdown, GroupCell,
-    MenuItem, MenuState, NumberField, NumberFieldResponse, PropertyGroup, ScrollAxes, ScrollState,
-    Ui, WidgetId,
+    MenuItem, MenuState, NumberField, NumberFieldResponse, PropertyGroup, ScrollAxes,
+    ScrollContent, ScrollState, Ui, WidgetId,
 };
 
 use self::objects::ListView;
@@ -162,9 +162,9 @@ impl Marks {
             fill_into(note, text, &[("count", &count)]);
         }
         let owner = super::owner(shown.editor);
+        // Another gesture holds the document: the tab waits for it, drawn as it is.
+        let is_waiting = !shown.session.may_edit(owner);
         let mut editing = Editing {
-            enabled: shown.session.may_edit(owner),
-            idle: shown.session.owner().is_none(),
             session: shown.session,
             edits,
             owner,
@@ -174,34 +174,34 @@ impl Marks {
         };
         let margin = ui.styles().property_group.group_gap;
         let content = Vec2::new(rect.width(), *height);
+        let mut tab = |ui: &mut Ui<'_>, area: ScrollContent| {
+            let top = area.origin.y;
+            let (left, right) = (area.origin.x, area.viewport.max.x);
+            let mut y = top;
+            if count > 1 {
+                let style = ui.styles();
+                let (font, color) = (style.text.label.clone(), style.text.secondary);
+                let at = Rect::from_min_max(Vec2::new(left, y), Vec2::new(right, y + UNBOUNDED));
+                y += ui.paragraph(note.as_str(), at, &font, color) + margin;
+            }
+            let gap = ui.styles().collapsible_panel.gap;
+            let at = Rect::from_min_max(Vec2::new(left, y), Vec2::new(right, y + UNBOUNDED));
+            let panel = CollapsiblePanel::new(id.with(1), mark, tr("Mark"));
+            y += panel
+                .show(ui, at, |ui, rect| {
+                    editing.mark(ui, id.with(2), rect, seen, side)
+                })
+                .height
+                + gap;
+            editing.objects(ui, id, (left, right, y), objects) - top
+        };
         let used = ui.scroll_area(
             id.with(0),
             rect,
             scroll,
             content,
             ScrollAxes::Vertical,
-            |ui, area| {
-                let top = area.origin.y;
-                let (left, right) = (area.origin.x, area.viewport.max.x);
-                let mut y = top;
-                if count > 1 {
-                    let style = ui.styles();
-                    let (font, color) = (style.text.label.clone(), style.text.secondary);
-                    let at =
-                        Rect::from_min_max(Vec2::new(left, y), Vec2::new(right, y + UNBOUNDED));
-                    y += ui.paragraph(note.as_str(), at, &font, color) + margin;
-                }
-                let gap = ui.styles().collapsible_panel.gap;
-                let at = Rect::from_min_max(Vec2::new(left, y), Vec2::new(right, y + UNBOUNDED));
-                let panel = CollapsiblePanel::new(id.with(1), mark, tr("Mark"));
-                y += panel
-                    .show(ui, at, |ui, rect| {
-                        editing.mark(ui, id.with(2), rect, seen, side)
-                    })
-                    .height
-                    + gap;
-                editing.objects(ui, id, (left, right, y), objects) - top
-            },
+            |ui, area| ui.wait_while(is_waiting, |ui| tab(ui, area)),
         );
         if (used - *height).abs() > 0.01 {
             // The scroll area took the last frame's height: the next frame scrolls the new one.
@@ -361,10 +361,6 @@ struct Editing<'s> {
     edits: &'s mut Edits,
     owner: Owner,
     selected: &'s [MarkRef],
-    /// The fields edit: no other gesture runs.
-    enabled: bool,
-    /// The other controls edit: no gesture runs at all.
-    idle: bool,
     /// Where menus open.
     window: Rect,
     /// How lengths read.
@@ -423,7 +419,7 @@ impl Editing<'_> {
         // Without objects, a mark counts no way.
         let counts = seen.objects > 0;
         if let Some(percent) =
-            self.choices_of(ui, (id.with(6), at), units, seen.percent, |_| counts)
+            Self::choices_of(ui, (id.with(6), at), units, seen.percent, |_| counts)
         {
             let selected = self.selected;
             Edits::once(self.session, CHANGE, |document| {
@@ -439,7 +435,7 @@ impl Editing<'_> {
         rows.start_group();
         let at = rows.row(ui, tr("Phase"));
         if let Some(value) =
-            self.choices(ui, (id.with(3), at), &PHASES, (seen.phase, PHASE), |_| true)
+            Self::choices(ui, (id.with(3), at), &PHASES, (seen.phase, PHASE), |_| true)
         {
             self.once(|mark| mark.phase = value);
         }
@@ -448,7 +444,7 @@ impl Editing<'_> {
         let mut pattern = seen.anchor.is_none();
         Checkbox::new(id.with(4), &mut pattern)
             .label(tr("Pattern's Length"))
-            .enabled(self.idle && centers)
+            .enabled(centers)
             .show(ui, rows.unlabeled_row());
         if pattern != seen.anchor.is_none() {
             self.own_lengths(
@@ -481,14 +477,14 @@ impl Editing<'_> {
         rows.start_group();
         let at = rows.row(ui, tr("Repeats"));
         let shown = (seen.repeat, REPEAT);
-        if let Some(value) = self.choices(ui, (id.with(7), at), &REPEATS, shown, |_| true) {
+        if let Some(value) = Self::choices(ui, (id.with(7), at), &REPEATS, shown, |_| true) {
             self.once(|mark| mark.repeat = value);
         }
         let pins = seen.repeat != RepeatPhase::Neutral;
         let mut shared = seen.repeat_pitch.is_none();
         Checkbox::new(id.with(8), &mut shared)
             .label(tr("Repeats' Pitch"))
-            .enabled(self.idle && pins)
+            .enabled(pins)
             .show(ui, rows.unlabeled_row());
         if shared != seen.repeat_pitch.is_none() {
             self.own_lengths(shared, Seen::pitch, |mark, pitch| mark.repeat_pitch = pitch);
@@ -508,7 +504,7 @@ impl Editing<'_> {
     }
 
     /// The dropdown of a side in `rect`, its menu kept in `menu`, showing `value` and enabled
-    /// when `editable` and no gesture runs: the side chosen.
+    /// when `editable`: the side chosen.
     fn side(
         &self,
         ui: &mut Ui<'_>,
@@ -524,7 +520,7 @@ impl Editing<'_> {
             .map_or("", |choice| trc(SIDE, choice.1));
         let choice = Dropdown::new(id, menu, &items)
             .label(current)
-            .enabled(self.idle && editable)
+            .enabled(editable)
             .show(ui, rect, self.window)?;
         SIDES.get(choice.index()).map(|choice| choice.0)
     }
@@ -533,7 +529,6 @@ impl Editing<'_> {
     /// holding `value` selected and those `allowed` enabled: the choice clicked, the selected
     /// one too (it brings the other marks to it).
     fn choices<T: Copy + PartialEq, const N: usize>(
-        &self,
         ui: &mut Ui<'_>,
         place: (WidgetId, Rect),
         table: &[(T, &'static str); N],
@@ -541,12 +536,11 @@ impl Editing<'_> {
         allowed: impl Fn(T) -> bool,
     ) -> Option<T> {
         let labels = table.map(|(choice, label)| (choice, trc(context, label)));
-        self.choices_of(ui, place, labels, value, allowed)
+        Self::choices_of(ui, place, labels, value, allowed)
     }
 
     /// [`Editing::choices`] of labels already translated.
     fn choices_of<T: Copy + PartialEq, const N: usize>(
-        &self,
         ui: &mut Ui<'_>,
         (id, rect): (WidgetId, Rect),
         table: [(T, &str); N],
@@ -558,7 +552,7 @@ impl Editing<'_> {
             let cell = Button::new(id.with(index))
                 .label(label)
                 .selected(choice == value)
-                .enabled(self.idle && allowed(choice));
+                .enabled(allowed(choice));
             index += 1;
             GroupCell::new(cell)
         });
@@ -594,7 +588,7 @@ impl Editing<'_> {
         let field = NumberField::new(key, &mut edited)
             .unit(measure.unit)
             .decimals(measure.decimals)
-            .enabled(self.enabled && applies);
+            .enabled(applies);
         let field = match range {
             Some((min, max)) if max.is_finite() => {
                 field.range(min / measure.per, max / measure.per)

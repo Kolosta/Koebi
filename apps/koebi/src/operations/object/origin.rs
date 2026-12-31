@@ -192,9 +192,7 @@ impl Operation for OriginChange {
     }
 
     fn poll(&self, session: &Session) -> bool {
-        session.owner().is_none()
-            && session.mode() == Mode::Object
-            && selected(session).any(|object| holds(session, object))
+        session.owner().is_none() && applies(session)
     }
 
     fn run(&self, session: &mut Session) -> Outcome {
@@ -341,6 +339,12 @@ impl Left {
             said => Outcome::Done(said),
         }
     }
+}
+
+/// Whether these operations have something to change in `session`, whoever holds a gesture
+/// open: a button for one stays as it is while a gesture runs, though it cannot start then.
+pub(crate) fn applies(session: &Session) -> bool {
+    session.mode() == Mode::Object && selected(session).any(|object| holds(session, object))
 }
 
 /// Whether `object` holds what its transform can be baked into: a path object's geometry, a

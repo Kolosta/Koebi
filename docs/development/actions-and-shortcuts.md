@@ -206,7 +206,7 @@ A Viewport's canvas answers the pointer through the tool in use (`apps/koebi/src
   and scale; lengths count in the rulers' unit. A drag of a field is a gesture of the sidebar, an
   owner of its own beside the canvas's and the header's: one undo step that every viewport follows
   live and that Escape puts back. A typed value, a step or a notch is a step of its own. While
-  another gesture runs, a curve the pen draws or a transform, the fields are dimmed and wait. A
+  another gesture runs, a curve the pen draws or a transform, the fields wait as they are. A
   padlock beside the location, the rotation and the scale, in the property group's column of
   decorators, locks that part ([Transforms](#transforms)) as one undo step of its own (*Lock
   Location*, *Unlock Location*): the group's fields turn read-only, as the locks modules force

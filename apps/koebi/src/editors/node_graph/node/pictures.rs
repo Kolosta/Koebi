@@ -68,9 +68,6 @@ pub(in crate::editors::node_graph) struct Context {
     pub(in crate::editors::node_graph) basis: Option<Basis>,
     /// The design's revision.
     pub(in crate::editors::node_graph) design: u64,
-    /// Whether the fields may edit, which they show
-    /// ([`super::super::fields::States::editability`]).
-    pub(in crate::editors::node_graph) editability: (bool, bool),
     /// The physical pixels per logical pixel of the window, which widgets snap to.
     pub(in crate::editors::node_graph) scale_factor: f32,
 }
