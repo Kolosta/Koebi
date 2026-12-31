@@ -206,8 +206,8 @@ fn tab_keeps_the_text_and_edits_the_next_field() {
 fn another_field_starting_ends_the_edit_and_says_so() {
     let mut harness = Harness::new();
     let (mut first, mut second) = (String::from("Cube"), String::from("Sphere"));
-    // The second field is drawn first: its press ends the first field's edit before the
-    // first field draws.
+    // The second field is drawn first: its press ends the first field's edit, then starts its
+    // own in the next frame.
     let mut both = |harness: &mut Harness| {
         harness
             .frame(|ui| {
@@ -221,7 +221,8 @@ fn another_field_starting_ends_the_edit_and_says_so() {
     both(&mut harness);
     harness.click(other().center());
     let (ended, started) = both(&mut harness);
-    assert!(ended.confirmed() && !ended.editing);
+    assert!(ended.confirmed() && !ended.editing && !started.started);
+    let (_, started) = both(&mut harness);
     assert!(started.started && started.editing);
 }
 

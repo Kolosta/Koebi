@@ -142,9 +142,15 @@ impl Ui<'_> {
         self.window_space().unmap_vector(self.input().motion())
     }
 
-    /// Where the primary button went down this frame, in local units.
+    /// Where the primary button went down, in local units, in the frame components take the
+    /// press ([`Response::pressed`](crate::Response::pressed)): the one after when it ended the
+    /// edit of a text field.
     pub fn press_position(&self) -> Option<Vec2> {
-        self.button_press_position(PointerButton::Primary)
+        let space = self.window_space();
+        self.state
+            .press()
+            .filter(|_| space.is_valid())
+            .map(|point| space.unmap_point(point))
     }
 
     /// Where `button` went down this frame, in local units.

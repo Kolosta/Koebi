@@ -312,6 +312,15 @@ impl Input {
         state.down = down;
     }
 
+    /// `button` went up over another window: its press ends here too, the pointer staying where
+    /// this window saw it last. Returns whether the button was down here.
+    pub fn button_released_elsewhere(&mut self, button: PointerButton) -> bool {
+        let state = &mut self.buttons[button.index()];
+        let was_down = core::mem::take(&mut state.down);
+        state.released |= was_down;
+        was_down
+    }
+
     /// The primary button went down or up at `position` (see [`Input::button`]).
     pub fn primary_button(&mut self, down: bool, position: Vec2) {
         self.button(PointerButton::Primary, down, position);
@@ -690,6 +699,22 @@ mod tests {
         assert_eq!(settled.modifiers(), Modifiers::LEFT_SHIFT);
         input.primary_button(false, AT);
         assert!(!input.settled().released());
+    }
+
+    #[test]
+    fn a_release_over_another_window_ends_the_press() {
+        let mut input = Input::new();
+        assert!(!input.button_released_elsewhere(PointerButton::Primary));
+        assert!(!input.released());
+        input.primary_button(true, AT);
+        input.end_frame();
+        assert!(input.button_released_elsewhere(PointerButton::Primary));
+        assert!(input.released() && !input.is_down());
+        assert_eq!(input.pointer(), Some(AT));
+        // The next press counts: a button still held would swallow it.
+        input.end_frame();
+        input.primary_button(true, AT);
+        assert_eq!(input.pressed_at(), Some(AT));
     }
 
     #[test]

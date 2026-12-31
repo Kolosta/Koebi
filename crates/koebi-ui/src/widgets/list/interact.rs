@@ -140,7 +140,7 @@ impl Ui<'_> {
             // Several rows travel as a pill: nothing slides.
             state.end_slide();
         }
-        if self.input().released() && drag.started && !drag.cancelled {
+        if self.press_ends() && drag.started && !drag.cancelled {
             response.dropped = drag.target.map(|(place, _)| place);
         }
         state.drag = Some(drag);
@@ -158,8 +158,8 @@ impl Ui<'_> {
     ) {
         let modifiers = self.input().modifiers();
         let selection = options.selection;
-        // The same button drags rows: a press only prepares a drag, the click selects (and a
-        // drag leaves the selection alone).
+        // The same button drags rows: a press on one that can be dragged only prepares a drag,
+        // the click selects (and a drag leaves the selection alone). Others act on the press.
         if row.pressed
             && options.drag
             && draggable
@@ -172,8 +172,11 @@ impl Ui<'_> {
                 self.input().time(),
             ));
         }
-        let dragged = state.drag.is_some_and(|drag| drag.started);
-        if row.clicked && !dragged {
+        let acts = match state.drag {
+            Some(drag) => row.clicked && drag.row == item.id && !drag.started,
+            None => row.pressed,
+        };
+        if acts {
             response.selection_changed |= match selection {
                 ListSelection::None => false,
                 ListSelection::Multiple if modifiers.shift() => {

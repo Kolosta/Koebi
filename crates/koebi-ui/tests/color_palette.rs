@@ -89,16 +89,17 @@ impl Harness {
         (response, scene)
     }
 
-    /// Clicks the tile `id`: what the frame of the release gave.
+    /// Clicks the tile `id`: what the frame of the press gave.
     fn click(&mut self, id: WidgetId) -> PickerResponse {
         self.frame();
         let at = self.state.widget_rect(id).expect("a tile").center();
         self.input.pointer_moved(at);
         self.frame();
         self.input.primary_button(true, at);
-        self.frame();
+        let pressed = self.frame().0;
         self.input.primary_button(false, at);
-        self.frame().0
+        self.frame();
+        pressed
     }
 }
 

@@ -271,7 +271,8 @@ impl<'a> AppBar<'a> {
         }
     }
 
-    /// A window button: it acts when released over itself, as the system's do.
+    /// A window button: it acts when released over itself, as the system's do (the others act on
+    /// press, ADR 0044).
     fn window_button(
         ui: &mut Ui<'_>,
         id: WidgetId,

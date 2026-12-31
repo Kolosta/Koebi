@@ -309,7 +309,7 @@ pub(crate) fn answer(editor: EditorId, views: &mut CanvasViews, picking: &mut Pi
 }
 
 /// Over the canvas `area` of viewport `editor`, under `id`, while a session lasts, below what
-/// floats over the canvas: the cursor a crosshair, a click asking the canvas what it shows
+/// floats over the canvas: the cursor a crosshair, a press asking the canvas what it shows
 /// under it (`pixel_at`, the physical pixel of its target at a point) within `reach` physical
 /// pixels.
 pub(crate) fn canvas(
@@ -323,8 +323,8 @@ pub(crate) fn canvas(
         return;
     }
     let response = ui.interact_with_cursor(id.with(TARGET), area, CursorShape::Crosshair);
-    if response.clicked
-        && let Some(pixel) = ui.pointer().and_then(pixel_at)
+    if response.pressed
+        && let Some(pixel) = ui.press_position().and_then(pixel_at)
     {
         views.pick(editor, pixel, reach);
         picking.asking = Some((picking.drawing, editor));

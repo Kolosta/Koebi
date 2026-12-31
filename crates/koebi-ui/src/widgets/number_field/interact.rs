@@ -47,7 +47,7 @@ impl<N: Numeric> NumberField<'_, N> {
         if self.enabled {
             self.drag(ui, body, track, &scale, &mut out);
             for (response, direction) in step_responses.iter().zip([-1.0, 1.0]) {
-                if response.clicked {
+                if response.pressed {
                     let precision = Precision::of(ui.input().modifiers(), self.fine_mode_shown());
                     let next = stepped(self.value.to_f64(), direction, precision, &scale);
                     self.set(next, &mut out);

@@ -319,7 +319,7 @@ impl Ui<'_> {
                 close = true;
                 return;
             }
-            if response.clicked {
+            if response.pressed {
                 match state.pointed {
                     None => close = true,
                     Some(_) => chosen = chosen.or(choosable),

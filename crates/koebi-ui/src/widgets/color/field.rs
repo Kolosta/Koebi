@@ -316,7 +316,7 @@ impl<'a> ColorField<'a> {
         let menu = &mut self.state.menu;
         if !self.enabled || ui.is_waiting() {
             menu.close();
-        } else if response.clicked {
+        } else if response.pressed {
             if menu.is_open() {
                 menu.close();
             } else {

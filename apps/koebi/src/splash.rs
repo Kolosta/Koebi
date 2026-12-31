@@ -498,7 +498,7 @@ impl Splash {
     }
 
     /// The row at `index` over `rect`, its background drawn when highlighted. Returns `true`
-    /// when it is clicked.
+    /// when it is pressed.
     fn row(&mut self, ui: &mut Ui<'_>, index: usize, rect: Rect, style: &SplashStyle) -> bool {
         let response = ui.interact(row_id(index), rect);
         if let Some(laid) = self.laid.get_mut(index) {
@@ -509,7 +509,7 @@ impl Splash {
                 &RectPrimitive::new(rect, style.row_hover).with_corner_radius(style.row_radius),
             );
         }
-        response.clicked
+        response.pressed
     }
 }
 

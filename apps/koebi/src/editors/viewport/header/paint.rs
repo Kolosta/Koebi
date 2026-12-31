@@ -154,7 +154,7 @@ pub(super) fn show(
     style: ChipStyle,
 ) -> Option<Rect> {
     let response = ui.interact(id, rect);
-    if response.clicked {
+    if response.pressed {
         if chip.menu.is_open() {
             chip.menu.close();
         } else {

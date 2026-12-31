@@ -16,7 +16,8 @@ use koebi_gpu::RenderOutcome;
 use koebi_i18n::{fill, tr, trn};
 use koebi_platform::{
     App, AppContext, AppControl, AppError, Event, FileDialogAnswer, FileDialogKind, FileFilter,
-    IterationRate, Window, WindowChrome, WindowDesc, WindowEvent, WindowId, WindowState, exit_code,
+    IterationRate, MouseButton, Window, WindowChrome, WindowDesc, WindowEvent, WindowId,
+    WindowState, exit_code,
 };
 use koebi_text::Fonts;
 use koebi_ui::WindowCommand;
@@ -1370,6 +1371,10 @@ impl App for KoebiApp {
                 if let FileDialogAnswer::Failed(error) = &answer {
                     koebi_core::warn!("the file dialog failed: {error}");
                 }
+                // The dialog may have kept the release of the press that opened it.
+                for window in &mut self.windows {
+                    window.released_elsewhere(MouseButton::Left);
+                }
                 if self.located(dialog, &answer) {
                     return AppControl::Continue;
                 }
@@ -1404,6 +1409,21 @@ impl App for KoebiApp {
                 return AppControl::Continue;
             }
             _ => {}
+        }
+        // A press may open a window over its own (the settings, from a menu): the release goes
+        // there, and ends the press where it began.
+        if let Event::MouseButton {
+            window,
+            button,
+            down: false,
+            ..
+        } = *event
+        {
+            for other in &mut self.windows {
+                if other.id() != window {
+                    other.released_elsewhere(button);
+                }
+            }
         }
         let Some(index) = event.window().and_then(|id| self.window_index(id)) else {
             return AppControl::Continue;

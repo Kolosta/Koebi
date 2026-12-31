@@ -138,7 +138,7 @@ if save.show(ui, Rect::from_origin_size(origin, size)).clicked {
   or the line box of the label's font); as wide as the content, paddings and borders within
   `button.min-width` and `.max_width(...)`, or `.width(...)` for a fixed width. A button
   showing an icon alone is square.
-- **Behaviour**: the action fires on release (moving away first cancels), on press, or on the
+- **Behaviour**: the action fires on press, on release (moving away first cancels), or on the
   second press of a double click (`Activation`: within `semantic.input.double-click.time` of
   the first press and `semantic.input.drag-threshold` of its place, as platforms count
   them); `.repeat(true)` fires on press then every `semantic.input.repeat.interval` after
@@ -159,7 +159,7 @@ if save.show(ui, Rect::from_origin_size(origin, size)).clicked {
   button or hovered.
 - **Checkboxes**: the box, a label beside it and an optional description below
   (`checkbox.description.color`), all of it clickable; `.mixed(true)` shows the mixed mark of a
-  partly checked set, which a click checks. The box's colors (`background`,
+  partly checked set, which a press checks. The box's colors (`background`,
   `checked_background`, `border_color`, `checked_border_color`), size, radius and border, the
   mark and the label colors take overrides like buttons; the first line grows to hold a larger
   box or font.
@@ -202,7 +202,7 @@ colors per state as tokens or values.
   expects (the Node Graph's fields).
 - **Step buttons** appear on hover at both ends, by default on a field without a bar only. Their
   hover zone lies inside the border, follows the rounded end of the field and is translucent
-  (`number-field.step-button.background.opacity`), so that a bar shows through. A click adds a
+  (`number-field.step-button.background.opacity`), so that a bar shows through. A press adds a
   step; Shift a finer one (`number-field.drag.fine-factor`, or `.bar-fine-factor` on a bar); Ctrl
   goes to the next round unit (`number-field.drag.coarse-factor` steps, finer with Shift); Alt
   moves by a unit and keeps the hidden digits.
@@ -238,7 +238,8 @@ colors per state as tokens or values.
   one keeps the edit open, its text and caret as they are, framed in
   `number-field.border.color.error`; Escape, or leaving an invalid edit (a press outside,
   Tab), leaves the value. A vertical field types in a box across it. Disabling a field drops
-  what was typed; a quick click on another field ends this field's edit first.
+  what was typed; a quick click on another field ends this field's edit first ([when components
+  act](#when-components-act)).
 - **Response**: `changed`, `dragging`, `editing`, and `ended` (`EditEnd::Confirmed` or
   `Cancelled`, also `confirmed()` and `cancelled()`) for a drag or an edit that ended this
   frame.
@@ -425,7 +426,8 @@ One component draws every list of the application (outliner, layers, color usage
   one of its rows is selected. Lines run from parents along their children
   (`outliner.tree-line.*`).
 - **Selection** lives in `ListState`, with the folds, the active row and the scroll position:
-  a click selects a row and makes it active, Ctrl (Command on Apple platforms) adds or removes
+  a click (a press when `ListOptions::drag` is off, or on a row that cannot be dragged) selects
+  a row and makes it active, Ctrl (Command on Apple platforms) adds or removes
   one, Shift selects the visible rows from the last row clicked, Alt adds one and leaves the
   active row, and a click on the empty space clears the selection. Double clicks and secondary
   presses come back in the `ListResponse` (`double_clicked`, `context_menu`); a secondary
@@ -473,7 +475,7 @@ One component draws every list of the application (outliner, layers, color usage
   says where, the application moves the rows `ListState::dragged` lists.
 - **Picking** (`ListOptions::picking`): while the application asks for a row (the object
   eyedropper), the cursor is a crosshair over the rows, only those `ListDelegate::can_pick`
-  lets be picked light with the rows' hover fill, and a click on one reports it
+  lets be picked light with the rows' hover fill, and a press on one reports it
   (`ListResponse::picked`). Nothing is selected, dragged, renamed or opened meanwhile; rows
   still fold and scroll, and the items at their ends still work.
 
@@ -509,10 +511,13 @@ One component draws every list of the application (outliner, layers, color usage
   `Placed::panel_corners`). An open menu follows its control when the layout moves
   (`MenuState::follow`).
 - **Submenus** open beside their item when the pointer rests on it for
-  `semantic.input.submenu.delay` or at a click, cascading the way the previous level went
+  `semantic.input.submenu.delay` or at a press, cascading the way the previous level went
   (a level that flipped left keeps the next ones on the left). While the pointer heads from the item
   towards the open submenu, the items it crosses wait for `semantic.input.submenu.grace`
   before taking over.
+- **Choosing** takes a press on an item, or the release over it of the press that opened the menu:
+  held down, it lights the items it moves over and opens submenus by resting. Released before it
+  moved past `semantic.input.drag-threshold`, it leaves the menu open.
 - **Closing**: choosing closes every menu; a press outside closes them and reaches nothing
   else; the pointer going farther than `semantic.input.menu.close-distance` from the menus and
   their control closes them, once it came near them (0 turns this off). Leaving a menu closes
@@ -566,8 +571,8 @@ Up to eight items around a center, chosen by direction (`widgets/pie`).
   nearest the pointer's direction, lit with the menus' selected color. A mark on the ring
   about the center (`pie.ring.*`) shows the direction (`pie.indicator.color`).
 - **Choosing**: releasing the held key once the pointer points at an item chooses it; released
-  before, the pie waits for a click. A click or `pie.choose` (Enter) choose the item pointed
-  at; a click in the center, the right button and `pie.close` (Escape) close the pie. A
+  before, the pie waits for a press. A press or `pie.choose` (Enter) choose the item pointed
+  at; a press in the center, the right button and `pie.close` (Escape) close the pie. A
   disabled item (`PieItem::enabled(false)`) is dimmed and cannot be chosen. While the pie is
   open, its keys apply wherever the pointer is (`PIE`) and the pointer's buttons reach
   nothing else.
@@ -602,7 +607,7 @@ closing a document:
   scrim takes every press, so that nothing behind reacts while it shows.
 - **Its content:** a title, a message wrapped to `dialog.width` (440 px, never wider than the
   window less its padding), and up to four buttons in a row at its end, in the order given.
-- **Its answers:** a click on a button; Enter for the default button, in the accent tone
+- **Its answers:** a press on a button; Enter for the default button, in the accent tone
   (`DIALOG_CONFIRM`); Escape for the cancelling one (`DIALOG_CANCEL`), wherever the pointer
   is: the dialog takes the keyboard (`DIALOG`).
 - **Its look:** a floating surface (`dialog.background.color`), outlined and rounded as menus
@@ -625,7 +630,7 @@ area) and learns when a split copies an editor or a join removes some.
   (`EditorHost::top_bar`, placed with a `BarLayout`: groups from the left, from the right, and
   centred), and the editor's content below.
 - **Tabs** (`component.zone-tab.*`): an area holding several editors shows a tab bar above its
-  top bar; a click shows an editor, a drag along the bar reorders the tabs.
+  top bar; a press shows an editor, a drag along the bar reorders the tabs.
 - **Docking**: dragging a tab or the background of a top bar (past `zone-tab.drag.threshold`)
   moves the editor: over a tab bar it goes into its tabs (a line shows where), in the middle of
   an area (40 % of its size) it joins its tabs, elsewhere it docks beside the area, on the
@@ -697,6 +702,24 @@ input.end_frame();
   Derive the ids of repeated widgets with `WidgetId::with(index)`.
 - **Responses** say what happened this frame: `hovered`, `pressed`, `held`, `clicked`,
   `double_clicked`, `secondary_pressed`, `released`, `changed` and `drag_delta`.
+- <a id="when-components-act"></a>**When components act**
+  ([ADR 0044](../adr/0044-act-on-press.md)): **on press**, in the frame of the press: buttons,
+  checkboxes, dropdowns and color fields opening, menu titles and items, tabs, swatches, reset
+  dots, step buttons, folds. A press that ends the edit of a text field reaches what it pressed in
+  the next frame, once what was typed is applied; one whose component is gone does nothing more
+  until its release. A widget built on `Ui::interact` reads `pressed` too. These act **on the
+  release**, each for its reason:
+
+  | Component | Why |
+  |---|---|
+  | Number fields | a press drags the value; released before it moved, it types |
+  | Rows of a list that can be dragged | a press may drag the row, and the selection with it: selecting on the press would lose the others |
+  | Tools over a canvas, nodes of the Node Graph | a press may move what it is on, or start a box |
+  | Handle of a closed sidebar | a press may pull the sidebar open to any width |
+  | Items of a menu its control's press is dragged to | the press was the control's: the release chooses |
+  | Items of a pie menu opened by a held key | the key's release chooses the item pointed at |
+  | Window buttons | the system's own do, and it handles some of them itself |
+
 - **Values** belong to the application: components take `&mut` references and report
   `changed`.
 - **What is on top wins** ([ADR 0013](../adr/0013-layered-hit-testing.md)): each frame

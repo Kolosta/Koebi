@@ -332,7 +332,7 @@ impl Ui<'_> {
             view.reveal,
             style.top_bar_height,
         );
-        if self.input().released() {
+        if self.press_ends() {
             if let Some(target) = view.dock_target {
                 apply(workspace, editor, from, target, frame, style);
             } else if view.window.is_some_and(|window| !window.contains(pointer)) {

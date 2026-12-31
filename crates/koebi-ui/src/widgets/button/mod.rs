@@ -26,7 +26,7 @@
 //! - **Content**: leading icon, label or icon, status dot, trailing icon ([`Content`]).
 //! - **Size**: [`Button::size`] measures the button: one interface unit high, as wide as its
 //!   content within its minimum and maximum widths, unless its width is fixed.
-//! - **Behaviour**: the action fires on release by default ([`Activation`]); a button can
+//! - **Behaviour**: the action fires on press by default ([`Activation`]); a button can
 //!   repeat while held, toggle a value ([`Button::toggle`]), or open a menu beside it
 //!   ([`Button::menu`]).
 
@@ -58,12 +58,12 @@ use koebi_icons::IconId;
 /// When a button's action fires.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Activation {
-    /// When the pointer is released over the button after pressing it: moving away before
-    /// releasing cancels (the default).
+    /// As soon as the button is pressed (the default).
     #[default]
-    Release,
-    /// As soon as the button is pressed.
     Press,
+    /// When the pointer is released over the button after pressing it: moving away before
+    /// releasing cancels. For a button that also starts a drag.
+    Release,
     /// On the second press of a double click: within the double-click time of the first
     /// press, and near the same place ([`Response::double_clicked`]).
     DoublePress,
@@ -78,7 +78,7 @@ const CONTENT: usize = 2;
 const ICON: usize = 3;
 
 /// A button, configured then shown with [`Button::show`]. Every option has a default: no
-/// content, the default tone, enabled, firing on release, as wide as its content.
+/// content, the default tone, enabled, firing on press, as wide as its content.
 ///
 /// A toggle button of the default tone ([`Button::toggle`]) takes the look of toggles
 /// (`component.toggle.*`): its own colors, corner radius and border width. A button opening
@@ -119,7 +119,7 @@ impl<'a> Button<'a> {
             selected: false,
             forced: None,
             toggle: None,
-            activation: Activation::Release,
+            activation: Activation::Press,
             repeat: false,
             width: None,
             min_width: None,

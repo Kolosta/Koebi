@@ -649,7 +649,7 @@ impl Ui<'_> {
         }
         response.renamed = state.renamed.take();
         self.list_pill(state, items, delegate, metrics);
-        if self.input().released() {
+        if self.press_ends() {
             state.drag = None;
             state.end_slide();
         }

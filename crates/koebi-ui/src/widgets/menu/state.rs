@@ -91,6 +91,9 @@ pub struct MenuState {
     pub(super) pointer: Option<Vec2>,
     /// The aim held an item back: it takes over once the grace ends, moved or not.
     pub(super) waiting: bool,
+    /// Where the press that opened the menu or its last submenu began, in the window's logical
+    /// pixels, until its release: moved over an item meanwhile, the release chooses it.
+    pub(super) held: Option<Vec2>,
     /// Where the root opened on the last frame, in the window's logical pixels, like the
     /// levels' rectangles.
     pub(super) placed: Option<Placed>,
@@ -121,6 +124,7 @@ impl MenuState {
             pointed: None,
             pointer: None,
             waiting: false,
+            held: None,
             placed: None,
             armed: false,
             last_choice: None,

@@ -44,6 +44,14 @@ pub struct UiState {
     last_press: Option<(WidgetId, Duration, Vec2)>,
     /// Whether the active widget took part in the current frame.
     active_seen: bool,
+    /// The press ran its action and its widget is gone, the button still down: until its
+    /// release it hovers, presses and drags nothing of what lies there now.
+    spent: bool,
+    /// Where the primary button went down, for this frame's components.
+    press: Option<Vec2>,
+    /// A press that ended the edit of a text field elsewhere, and its widget: it acts in the next
+    /// frame, once what was typed is applied, whatever the order they are drawn in.
+    late_press: Option<(Vec2, WidgetId)>,
     /// The regions of the last complete frame, and of the frame being built.
     previous: Regions,
     current: Regions,
@@ -323,7 +331,19 @@ impl UiState {
 
     /// `true` while a widget or something else holds the pointer.
     fn is_pointer_held(&self) -> bool {
-        self.active.is_some() || self.holding
+        self.active.is_some() || self.spent || self.holding
+    }
+
+    /// Where the press a widget took began, in the window's logical pixels, until its release,
+    /// the widget still there or not.
+    pub(crate) fn held_press(&self) -> Option<Vec2> {
+        (self.active.is_some() || self.spent).then_some(self.press_origin)
+    }
+
+    /// Where the primary button went down, for this frame's components, in the window's logical
+    /// pixels.
+    pub(crate) const fn press(&self) -> Option<Vec2> {
+        self.press
     }
 
     /// The chain of contexts an input event at `point` goes through, innermost first: during an
@@ -369,7 +389,9 @@ pub struct Response {
     pub pressed: bool,
     /// The component holds the pointer: it was pressed and is not released yet.
     pub held: bool,
-    /// The pointer was released over the component after pressing it.
+    /// The component's action fired: on the press for the components that act on press, which
+    /// is the rule. From [`Ui::interact`] itself, the pointer was released over the component
+    /// after pressing it: what a drag source acts on, others reading `pressed`.
     pub clicked: bool,
     /// The secondary button went down on the component this frame: open its context menu.
     pub secondary_pressed: bool,
@@ -387,8 +409,8 @@ pub struct Response {
 }
 
 impl Response {
-    /// The visual state of a push button: pressed while held under the pointer (moving away
-    /// before releasing cancels the click), hovered, or normal.
+    /// The visual state of a push button: pressed while held under the pointer, hovered, or
+    /// normal.
     pub fn state(&self) -> WidgetState {
         match (self.held, self.hovered) {
             (true, true) => WidgetState::Pressed,
@@ -550,12 +572,29 @@ impl<'a> Ui<'a> {
             styles.input.drag_threshold,
             input.time(),
         );
+        if !input.is_down() || input.pressed_at().is_some() {
+            state.spent = false;
+        }
+        let editing = state.text.session.as_ref().map(|session| session.id);
+        let late = state.late_press.take();
+        // The end of the edit may have moved what was pressed: the press stays its widget's.
+        let (mut press, mut target) = match (input.pressed_at(), late) {
+            (None, Some((at, target))) => (Some(at), Some(target)),
+            (at, _) => (at, topmost(at)),
+        };
+        if let (Some(at), Some(field)) = (input.pressed_at(), editing)
+            && let Some(pressed) = target.filter(|target| *target != field)
+        {
+            state.late_press = Some((at, pressed));
+            (press, target) = (None, None);
+        }
+        state.press = press;
         // While the pointer is held, a press of another button reaches nothing but what holds
         // it, and it stays that way until its release: it never starts anything later.
         let held = state.is_pointer_held();
         let holder = state.active;
         let reach = |target: Option<WidgetId>| target.filter(|_| !held || target == holder);
-        state.press_target = reach(topmost(input.pressed_at()));
+        state.press_target = reach(target);
         state.secondary_target = reach(topmost(input.button_pressed_at(PointerButton::Secondary)));
         state.grabbing.clear();
         state.leading.clear();
@@ -1015,7 +1054,7 @@ impl<'a> Ui<'a> {
         let mut response = Response::default();
         if self.state.active.is_none()
             && self.state.press_target == Some(id)
-            && let Some(origin) = self.input.pressed_at()
+            && let Some(origin) = self.state.press
         {
             let now = self.input.time();
             let input = &self.styles.input;
@@ -1048,13 +1087,19 @@ impl<'a> Ui<'a> {
             response.drag_delta = self.input.pointer().map_or(Vec2::ZERO, |pointer| {
                 space.unmap_vector(pointer - self.state.press_origin)
             });
-            if self.input.released() {
+            if self.press_ends() {
                 response.released = true;
                 response.clicked = on_top;
                 self.state.active = None;
             }
         }
         response
+    }
+
+    /// `true` when the press components hold ends this frame: the primary button went up, before
+    /// they took the press if it came with the one that ended a text field's edit.
+    pub(crate) fn press_ends(&self) -> bool {
+        self.input.released() || (self.state.press.is_some() && !self.input.is_down())
     }
 
     /// `true` when the widget of `response`, held down under the pointer, repeats this frame:
@@ -1088,7 +1133,9 @@ impl Drop for Ui<'_> {
     fn drop(&mut self) {
         // A widget that was not drawn this frame cannot keep the pointer, and a release
         // always frees it (even when the holder skipped its `interact` call).
-        if !self.state.active_seen || self.input.released() {
+        let is_down = self.input.is_down() && !self.input.released();
+        if !self.state.active_seen || !is_down {
+            self.state.spent |= self.state.active.is_some() && is_down;
             self.state.active = None;
         }
         // The cursor shown until the next frame comes from what this frame drew: the widget
@@ -1109,7 +1156,7 @@ impl Drop for Ui<'_> {
         // A frame that handled a press, a release, the wheel or an action may have changed
         // what parts drawn before the change show (a menu choice applied after the area that
         // shows it): it is drawn once more at once (#104).
-        if self.input.has_events() {
+        if self.input.has_events() || state.press.is_some() {
             let now = self.input.time();
             state.redraw_at = Some(state.redraw_at.map_or(now, |at| at.min(now)));
         }

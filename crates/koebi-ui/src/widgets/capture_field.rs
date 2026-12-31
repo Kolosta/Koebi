@@ -203,7 +203,7 @@ impl<'a> CaptureField<'a> {
         if !self.enabled {
             self.state.recording = false;
         } else if self.state.recording {
-            // The press that started it was a click, released: what comes next is recorded.
+            // The press that started it is over: what comes next is recorded.
             match recorded(ui.input(), self.capture) {
                 Some(Recorded::Shortcut(shortcut)) => {
                     out.captured = Some(shortcut);
@@ -215,7 +215,7 @@ impl<'a> CaptureField<'a> {
                 }
                 None => ui.grab(CAPTURE),
             }
-        } else if response.clicked {
+        } else if response.pressed {
             self.state.recording = true;
             ui.grab(CAPTURE);
         }

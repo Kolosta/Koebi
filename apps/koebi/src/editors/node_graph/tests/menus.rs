@@ -165,8 +165,10 @@ fn a_click_on_an_item_over_a_node_chooses_it_and_leaves_the_node_alone() {
     }
     assert_eq!(harness.node_under(at), Some(number));
     harness.button(MouseButton::Left, true);
-    harness.button(MouseButton::Left, false);
     assert_eq!(harness.run_chosen(), [Outcome::Done(None)]);
+    // The menu gone, the press still down drags nothing there.
+    harness.move_to(at + Vec2::new(30.0, 0.0));
+    harness.button(MouseButton::Left, false);
     assert_eq!(harness.selection().nodes(), [rectangle]);
     let graph = harness.session.document().graph();
     assert!(graph.node(rectangle).expect("a node").is_hiding_unused);
