@@ -16,8 +16,8 @@ Steps:
 1. Determine the base with gitflow: `feature/*`, `bugfix/*` → `develop`;
    `release/*`, `hotfix/*` → `main`. Verify with
    `cargo xtask gitflow-check --head <branch> --base <base>`. Refuse `main`/`develop` as head.
-2. Make sure the work is complete: no uncommitted changes, and `cargo xtask ci --fast` passes
-   (run `/check` if it was not run since the last change).
+2. Make sure the work is complete: no uncommitted changes, and `/check` passed since the last
+   change. Do not run it again when nothing changed.
 3. Summarize the commits since the base: `git log --oneline origin/<base>..HEAD` and
    `git diff --stat origin/<base>...HEAD`.
 4. Title: one Conventional Commits line (it becomes the squash commit on develop), e.g.

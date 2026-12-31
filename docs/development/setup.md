@@ -29,7 +29,7 @@ fresh runners for every run, which proves the instructions.
 | [Vulkan SDK](https://vulkan.lunarg.com/sdk/home) | validation layers, `glslc`; loader and MoltenVK on macOS | `.github/vulkan-sdk-version` |
 | A Vulkan driver | running the app and GPU tests | any Vulkan 1.2 GPU, or Mesa lavapipe |
 
-Optional tools, used by `cargo xtask ci` when present (skipped otherwise):
+Optional tools, used by `cargo xtask verify` and `ci` when present (skipped otherwise):
 
 ```sh
 cargo install cargo-nextest --locked   # faster test runner, same as CI

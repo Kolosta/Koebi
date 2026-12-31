@@ -68,7 +68,28 @@ pub(crate) fn output(command: &mut Command) -> Result<String> {
     }
 }
 
-fn describe(command: &Command) -> String {
+/// Runs git at the workspace's root and returns what it prints, trimmed.
+pub(crate) fn git(args: &[&str]) -> Result<String> {
+    let output = output(
+        Command::new("git")
+            .current_dir(workspace_root())
+            .args(["-c", "core.quotepath=off"])
+            .args(args),
+    )?;
+    Ok(output.trim().to_owned())
+}
+
+/// Files that differ from `commit`: committed since, staged, modified, new and deleted, and both
+/// names of a renamed one.
+pub(crate) fn changed_since(commit: &str) -> Result<Vec<String>> {
+    let changed = git(&["diff", "--name-only", "--no-renames", commit])?;
+    let new = git(&["ls-files", "--others", "--exclude-standard"])?;
+    let files = changed.lines().chain(new.lines()).map(str::to_owned);
+    Ok(files.collect())
+}
+
+/// A command as it would be typed.
+pub(crate) fn describe(command: &Command) -> String {
     let program = command.get_program().to_string_lossy();
     let args: Vec<_> = command.get_args().map(OsStr::to_string_lossy).collect();
     format!("{program} {}", args.join(" ")).trim().to_owned()

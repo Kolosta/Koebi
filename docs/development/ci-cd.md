@@ -19,7 +19,7 @@ updated by Dependabot. The Vulkan SDK version comes from `.github/vulkan-sdk-ver
 
 | Job | Runs on | What |
 |---|---|---|
-| Detect changes | Linux | skips heavy jobs for pull requests touching only docs or AI config |
+| Detect changes | Linux | skips heavy jobs for pull requests touching only docs or AI config that no test reads |
 | Format | Linux | `cargo fmt --check` |
 | Lint | Linux | clippy pedantic `-D warnings`, rustdoc `-D warnings` |
 | Dependencies | Linux | `cargo deny check` (licenses, bans, advisories, sources) |

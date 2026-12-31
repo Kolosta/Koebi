@@ -28,7 +28,7 @@ the repository.
 | `/pr` | you or Claude | runs the checks, pushes, opens a pull request with the template |
 | `/release <X.Y.Z>` | you | release branch, version bump, changelog, pull request into main |
 | `/hotfix <X.Y.Z>` | you | hotfix branch from main with a regression test first |
-| `/check` | you or Claude | `cargo xtask ci` in a forked context; returns only failures |
+| `/check` | you or Claude | `cargo xtask verify`, the checks the change needs, in a forked context; `--full` for the complete gate |
 | `/ci-debug` | you or Claude | reads failed GitHub Actions logs in a forked context; diagnosis and fix |
 | `/adr <title>` | you or Claude | writes an architecture decision record from the template |
 | `/add-dependency` | you or Claude | evaluates a crate against the dependency policy, prepares the ADR |
