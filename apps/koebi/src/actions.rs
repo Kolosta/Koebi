@@ -413,7 +413,7 @@ pub(crate) fn amount(gesture: GestureKind) -> Amount {
 #[cfg(test)]
 mod tests {
     use koebi_core::input::Modifiers;
-    use koebi_input::Keymap;
+    use koebi_input::{Keymap, ModifierRule};
     use koebi_platform::WindowId;
 
     use super::*;
@@ -436,6 +436,45 @@ mod tests {
     fn the_application_keymap_has_no_conflict() {
         let keymap = Keymap::new(&GROUPS).expect("the default shortcuts do not conflict");
         assert_eq!(keymap.action("app.frame-times"), Some(&FRAME_TIMES));
+    }
+
+    /// #417: an operation reads the modifiers held (precision, snapping, a cut's Ctrl), so what
+    /// ends one must not ask that none is.
+    #[test]
+    fn what_ends_an_operation_ignores_the_modifiers_held() {
+        // What Escape also closes, and no modifier changes: not operations.
+        let others = [
+            koebi_ui::MENU,
+            koebi_ui::DIALOG,
+            koebi_ui::TEXT,
+            crate::splash::SPLASH,
+        ];
+        let actions = || GROUPS.iter().flat_map(|group| group.actions);
+        let escapes = |action: &ActionDef| {
+            let mut defaults = action.defaults.iter();
+            defaults.any(|shortcut| shortcut.trigger == Shortcut::key(Key::Escape).trigger)
+        };
+        let mut operations: Vec<Context> = actions()
+            .filter(|action| escapes(action) && !others.contains(&action.context))
+            .map(|action| action.context)
+            .collect();
+        operations.dedup();
+        assert!(operations.contains(&koebi_ui::OPERATION), "{operations:?}");
+        for action in actions().filter(|action| {
+            operations.contains(&action.context)
+                && action
+                    .hint
+                    .is_some_and(|hint| hint.kind == ActionKind::Confirm)
+        }) {
+            for shortcut in action.defaults {
+                assert_eq!(
+                    shortcut.modifiers,
+                    ModifierRule::ANY,
+                    "{shortcut} of {}",
+                    action.id
+                );
+            }
+        }
     }
 
     #[test]

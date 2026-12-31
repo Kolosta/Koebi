@@ -59,6 +59,10 @@ Operations that last (drags, previews) follow the same conventions:
 - **Escape, right click and Delete cancel** and restore *exactly* the previous state (Delete
   only when the operation does not delete). **Enter, and the release or click that ends the
   drag, confirm.**
+- **What ends an operation ignores the modifiers held** (`ModifierRule::ANY` on its shortcuts):
+  the user may hold Shift for precision, or the Ctrl that started it, and still ends it. A tool
+  with a context of its own (the pen's, a paste's) declares its confirm and cancel the same way;
+  a test walks the registry for them. The status bar shows such a shortcut by its key alone.
 - **Shift gives precision**: slower movement (one tenth), finer steps, one more decimal.
   **Ctrl gives coarse steps or snapping**: bigger increments, one decimal less, snapping to
   the grid or to round values. Both apply as soon as they are pressed, also during the

@@ -11,7 +11,7 @@
 use koebi_core::input::{Key, MouseButton};
 use koebi_doc::ops;
 use koebi_i18n::n_;
-use koebi_input::{ActionDef, ActionKind, ButtonTrigger, Context, Hint, Shortcut};
+use koebi_input::{ActionDef, ActionKind, ButtonTrigger, Context, Hint, ModifierRule, Shortcut};
 use koebi_ui::Ui;
 
 use super::{MARK_CONTEXT, run};
@@ -57,7 +57,9 @@ pub(crate) static PLACE: ActionDef = ActionDef {
     label: n_!("Paste Here"),
     description: n_!("Pastes the marks where they show, on the line nearest the pointer."),
     context: PASTING,
-    defaults: &[Shortcut::button(MouseButton::Left, ButtonTrigger::Click)],
+    defaults: &[
+        Shortcut::button(MouseButton::Left, ButtonTrigger::Click).modifiers(ModifierRule::ANY)
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 10)),
@@ -69,7 +71,10 @@ pub(crate) static CONFIRM: ActionDef = ActionDef {
     label: n_!("Confirm Paste"),
     description: n_!("Pastes the marks where they show, as a click does."),
     context: PASTING,
-    defaults: &[Shortcut::key(Key::Enter), Shortcut::key(Key::KeypadEnter)],
+    defaults: &[
+        Shortcut::key(Key::Enter).modifiers(ModifierRule::ANY),
+        Shortcut::key(Key::KeypadEnter).modifiers(ModifierRule::ANY),
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::Confirm, 9)),
@@ -82,8 +87,8 @@ pub(crate) static CANCEL: ActionDef = ActionDef {
     description: n_!("Stops pasting the marks copied, pasting none."),
     context: PASTING,
     defaults: &[
-        Shortcut::key(Key::Escape),
-        Shortcut::button(MouseButton::Right, ButtonTrigger::Press),
+        Shortcut::key(Key::Escape).modifiers(ModifierRule::ANY),
+        Shortcut::button(MouseButton::Right, ButtonTrigger::Press).modifiers(ModifierRule::ANY),
     ],
     repeats: false,
     when: None,

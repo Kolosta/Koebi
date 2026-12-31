@@ -1953,6 +1953,45 @@ fn g_moves_the_selection_with_the_pointer_until_a_click() {
     assert!(harness.view.modal.is_none());
 }
 
+/// #417: the modifiers a transform reads (Shift for precision, Ctrl to snap) keep nothing from
+/// ending it.
+#[test]
+fn a_move_ends_whatever_modifiers_are_held() {
+    let (mut harness, rectangle) = with_a_selected_rectangle();
+    let before = local_of(&harness, rectangle);
+    let start = harness.area().center();
+    let held = [
+        Modifiers::LEFT_CTRL,
+        Modifiers::LEFT_SHIFT,
+        Modifiers::LEFT_ALT,
+        Modifiers::LEFT_CTRL.union(Modifiers::LEFT_SHIFT),
+    ];
+    for (modifiers, is_escape) in held.into_iter().flat_map(|m| [(m, true), (m, false)]) {
+        harness.move_to(start);
+        harness.frame();
+        harness.press(Key::G);
+        harness.frame();
+        harness.move_to(start + Vec2::new(30.0, 0.0));
+        harness.frame();
+        assert_ne!(local_of(&harness, rectangle), before);
+        harness.hold(modifiers);
+        if is_escape {
+            harness.press(Key::Escape);
+        } else {
+            harness.button(MouseButton::Right, true);
+        }
+        harness.frame();
+        harness.button(MouseButton::Right, false);
+        harness.hold(Modifiers::NONE);
+        harness.frame();
+        let what = format!("{modifiers:?}, Escape: {is_escape}");
+        assert_eq!(harness.session.owner(), None, "{what}");
+        assert_eq!(local_of(&harness, rectangle), before, "{what}");
+        // The right button ended the move: it opens no menu and leaves the 2D cursor.
+        assert!(!harness.view.context.is_open(), "{what}");
+    }
+}
+
 #[test]
 fn r_turns_and_escape_puts_everything_back_and_s_scales_along_an_axis() {
     let (mut harness, rectangle) = with_a_selected_rectangle();
