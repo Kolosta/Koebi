@@ -732,7 +732,19 @@ inside the editor that runs it (`koebi_ui::VirtualCursor`, ADR 0032):
 - when the drag ends, frames stop asking for the lock and the pointer comes back where the
   cursor was drawn: one warp, no drift.
 
-The Viewport's middle-button pan is the first to use it.
+## Panning
+
+The middle button drags the canvas of the Viewport and of the Node Graph
+(`editors/navigation.rs`), whatever modifiers are held: `ModifierRule::ANY` on `viewport.pan` and
+`node-graph.pan`, since a pan often follows a precise or snapped move whose key is still down.
+Pressed during the drag, modifiers refine it as they do transforms:
+
+- **Shift**: the canvas moves a tenth of the pointer's motion;
+- **Ctrl**: it moves by whole steps of the grid's visible spacing, from where the drag started.
+
+A modifier held since before the drag changes nothing until it is released and pressed again:
+it belongs to what came before, or to the shortcut when the user gives Pan one with a modifier.
+The wheel keeps its own modifiers: Ctrl pans sideways, Shift up and down.
 
 ## Hover context
 

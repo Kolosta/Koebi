@@ -478,6 +478,39 @@ mod tests {
         }
     }
 
+    /// #475: a pan right after a precise or snapped move finds Shift or Ctrl still held.
+    #[test]
+    fn the_middle_button_pans_whatever_modifiers_are_held() {
+        use crate::editors::{node_graph, viewport};
+
+        let settings = koebi_input::InputSettings::default();
+        for (context, pan) in [
+            (viewport::VIEWPORT, "viewport.pan"),
+            (node_graph::NODE_GRAPH, "node-graph.pan"),
+        ] {
+            for modifiers in [
+                Modifiers::NONE,
+                Modifiers::LEFT_SHIFT,
+                Modifiers::RIGHT_CTRL,
+                Modifiers::LEFT_ALT,
+                Modifiers::LEFT_SHIFT.union(Modifiers::LEFT_CTRL),
+            ] {
+                let mut keymap = Keymap::new(&GROUPS).expect("no conflict");
+                let press = InputEvent::Button {
+                    button: MouseButton::Middle,
+                    down: true,
+                    clicks: 1,
+                    position: Vec2::ZERO,
+                    modifiers,
+                };
+                let now = std::time::Instant::now();
+                let triggers = keymap.handle(press, &[context, APP], &settings, now);
+                let actions: Vec<_> = triggers.iter().map(|t| t.action.id).collect();
+                assert_eq!(actions, [pan], "with {modifiers:?}");
+            }
+        }
+    }
+
     #[test]
     fn f12_shows_the_frame_times_wherever_the_pointer_is() {
         let mut keymap = Keymap::new(&GROUPS).expect("the default shortcuts do not conflict");

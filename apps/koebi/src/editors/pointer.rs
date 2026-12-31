@@ -1,6 +1,7 @@
 //! The pointer a gesture follows across frames: wrapped in its canvas, so that it never stops at an
 //! edge (#299), and slowed to a tenth under Shift for precision. A Viewport's modal transforms
-//! ([`super::viewport`]) and the Node Graph's moves ([`super::node_graph`]) follow it alike.
+//! ([`super::viewport`]), the Node Graph's moves ([`super::node_graph`]) and the pan of both
+//! canvases ([`super::navigation`]) follow it alike.
 
 use koebi_core::{Rect, Vec2};
 use koebi_ui::{Ui, VirtualCursor};
@@ -50,6 +51,19 @@ impl Follow {
         }
     }
 
+    /// The pointer of a drag that holds the canvas from `at`, followed from the next frame on;
+    /// `is_shift_held` tells whether Shift is held as it begins.
+    pub(crate) fn holding(at: Vec2, is_shift_held: bool) -> Self {
+        Self {
+            start: at,
+            cursor: VirtualCursor::new(at),
+            effective: Vec2::ZERO,
+            is_running: true,
+            is_shift_held_from_start: is_shift_held,
+            is_precise: false,
+        }
+    }
+
     /// Follows this frame's motion of the pointer, wrapped in the canvas `area`, a tenth of it
     /// under Shift ([`Self::is_precise`]); holds the pointer.
     pub(crate) fn follow(&mut self, ui: &mut Ui<'_>, area: Rect) {
@@ -76,6 +90,11 @@ impl Follow {
     /// Where the motion that counts brings it.
     pub(crate) fn now(&self) -> Vec2 {
         self.start + self.effective
+    }
+
+    /// The motion that counts since it began.
+    pub(crate) const fn moved(&self) -> Vec2 {
+        self.effective
     }
 
     /// Whether no motion counts yet: the pointer is where it began.

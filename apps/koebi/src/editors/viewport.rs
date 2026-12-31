@@ -32,8 +32,8 @@ use koebi_design::value::CubicBezier;
 use koebi_geom::{Point, Vector};
 use koebi_i18n::{n_, tr};
 use koebi_input::{
-    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, PinchDirection, Shortcut,
-    Trigger, WheelDirection,
+    ActionDef, ActionGroup, ActionKind, ButtonTrigger, Context, Hint, ModifierRule, PinchDirection,
+    Shortcut, Trigger, WheelDirection,
 };
 use koebi_render::{DotGrid, ImagePrimitive, RectPrimitive};
 use koebi_tokens::component;
@@ -61,7 +61,7 @@ use snap_pie::{Around, PIE, SNAP_PIE};
 
 use crate::transform::{self, Change};
 
-use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange, wide};
+use super::navigation::{Actions, Camera, Navigation, Steps, ZoomRange, grid_spacing, wide};
 
 mod add;
 mod context;
@@ -224,9 +224,15 @@ pub(crate) static ACTUAL_SIZE: ActionDef = ActionDef {
 pub(crate) static PAN: ActionDef = ActionDef {
     id: "viewport.pan",
     label: n_!("Pan"),
-    description: n_!("Drags the canvas with the pointer while the button stays down."),
+    description: n_!(
+        "Drags the canvas with the pointer while the button stays down, whatever modifiers are \
+        held. Pressed during the drag, Shift slows it to a tenth and Ctrl moves it by steps of \
+        the grid."
+    ),
     context: VIEWPORT,
-    defaults: &[Shortcut::button(MouseButton::Middle, ButtonTrigger::Press)],
+    defaults: &[
+        Shortcut::button(MouseButton::Middle, ButtonTrigger::Press).modifiers(ModifierRule::ANY)
+    ],
     repeats: false,
     when: None,
     hint: Some(Hint::new(ActionKind::View, 7)),
@@ -1359,18 +1365,6 @@ fn redo_field<'a>(
     }
 }
 
-/// The spacing of the grid's dots shown at `zoom`, in world units: the finer level's once it
-/// shows more than half.
-fn grid_spacing(dots: &DotGrid, zoom: f64) -> Option<f64> {
-    dots.levels(zoom).map(|levels| {
-        if levels.fine > 0.5 {
-            levels.spacing / f64::from(dots.subdivisions)
-        } else {
-            levels.spacing
-        }
-    })
-}
-
 /// Starts G, R or S when its key comes with the pointer over the canvas, or E, Shift+D or Alt+D,
 /// which add what they move: a transform owned by this viewport, of the selection, or in Line
 /// Mark mode of the selected marks `lines` show. `maps` go from the area to the document and
@@ -1529,6 +1523,7 @@ fn handle_input(
     let steps = Steps {
         zoom: style.zoom_step,
         pan: style.pan_step,
+        grid: grid_spacing(&style.dots, view.camera.zoom),
         range: ZOOM_RANGE,
     };
     let canvas = (area, |point| covered.contains(point));

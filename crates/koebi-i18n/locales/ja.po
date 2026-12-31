@@ -1434,8 +1434,12 @@ msgstr "パン"
 
 #: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/viewport.rs
-msgid "Drags the canvas with the pointer while the button stays down."
-msgstr "ボタンを押している間、ポインターでキャンバスをドラッグします。"
+msgid ""
+"Drags the canvas with the pointer while the button stays down, "
+"whatever modifiers are held. Pressed during the drag, Shift "
+"slows it to a tenth and Ctrl moves it by steps of the grid."
+msgstr ""
+"ボタンを押している間、押されている修飾キーに関係なく、ポインターでキャンバスをドラッグします。ドラッグ中にShiftを押すと動きが10分の1になり、Ctrlを押すとグリッドの間隔ごとに動きます。"
 
 #: apps/koebi/src/editors/node_graph/actions.rs
 #: apps/koebi/src/editors/viewport.rs
@@ -8963,6 +8967,9 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Drags the canvas with the pointer while the button stays down."
+#~ msgstr "ボタンを押している間、ポインターでキャンバスをドラッグします。"
 
 #~ msgid "Boolean"
 #~ msgstr "ブーリアン"

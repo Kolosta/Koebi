@@ -24,7 +24,7 @@ Templates exercise the editor framework until Koebi has real documents.
 
 | Kind | Shows | Shortcuts (keymap section) |
 |---|---|---|
-| Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans, the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
+| Viewport | A canvas with a page, a grid that keeps its spacing on screen, rulers on any side (toggles in the top bar); the middle button pans (slower under Shift, by steps of the grid under Ctrl), the wheel zooms around the pointer | Viewport: frame all (Home), zoom in and out (keypad + and -), actual size (keypad 1), toggle rulers (Ctrl+R) |
 | Outliner | The document in Collections mode: the project, its collections and their members, the objects in none, the pages; groups and parents nest what lies under them, objects what they hold (linked data, paints, marks). Selection shared with every editor, eyes and selectable toggles, renaming by double click, dragging, context menus, a search, a filter and the sync with a viewport in the top bar (see [Outliner](#outliner)) | Outliner: delete (X, Delete), show active (keypad .), unfold all (keypad +), fold all (keypad -) |
 | Info | The application's log messages from `info` up, marked by level | Info: delete selected (X, Delete), clear (Shift+Delete) |
 | Properties | The document's active object: tabs in its top bar (Object; Modifiers and Paint for a path object; Document whatever is active), its kind and its name in the header, then the Object tab's Transform (location, rotation and scale with their padlocks, in the document's unit; Apply Scale), Curve (for a path object made by a path node: the object it takes its path from, then for its own points their spline, NURBS order, weights, cyclic and knots), Instance (its source, picked from a list searched by name, Copy Location, Rotation and Scale, Make Single) and Compositing (eye, own opacity on a bar, blend mode in its stack, Clip to First Child for a group) panels, the Modifiers tab's stack (Add Modifier; a Transform, Translate, Rotate, Scale, Boolean, Offset, Array or Along Path panel each, muted, removed and reordered among those of its sort from its header), or the Paint tab's Fills, Strokes and Paint Order rails (choose, add, remove, mute and reorder paints), each rail followed by the chosen paint's settings (color, which may follow a swatch, opacity, blend mode and its kind's own), or the Document tab's Units (unit system) and Color (color mode; print technique for print) panels, which scroll when they do not fit (see [Properties](#properties)) | None of its own: the components' keys (text, number fields, menus) |
@@ -455,7 +455,8 @@ cuts their links, deletes, mutes them or hides their unused sockets, or edits th
 
 - **Navigation** is the Viewport's
   ([`editors/navigation.rs`](../../apps/koebi/src/editors/navigation.rs)) through actions of
-  its own context: the middle button drags the canvas with the pointer wrapped in it, the wheel
+  its own context: the middle button drags the canvas with the pointer wrapped in it
+  ([Panning](actions-and-shortcuts.md#panning)), the wheel
   and a pinch zoom around the pointer, Ctrl and Shift with the wheel pan, two fingers drag and
   spread it. Home frames every node in an eased motion; an editor frames them all when it first
   shows a document.
