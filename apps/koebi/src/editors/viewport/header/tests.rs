@@ -516,6 +516,20 @@ fn the_overlays_menu_toggles_overlays_rulers_their_unit_and_the_cursor() {
 }
 
 #[test]
+fn the_cursor_moves_to_the_selection_only_when_the_mode_selects_something_it_can_go_to() {
+    let mut harness = Harness::new();
+    // A path is selected, but none of the points Edit mode selects.
+    harness.select(&[harness.curve]);
+    harness.session().set_mode(Mode::Edit).unwrap();
+    harness.frame();
+    harness.click(harness.rects().overlays.center());
+    // Past Reset to Origin, the disabled item is skipped: the first one is chosen instead.
+    harness.choose(10);
+    assert!(harness.view.header.overlays.is_open());
+    assert!(!harness.view.overlays.grid);
+}
+
+#[test]
 fn steady_frames_of_the_header_allocate_nothing() {
     let mut harness = Harness::new();
     let squares = harness.squares;

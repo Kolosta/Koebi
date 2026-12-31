@@ -4190,7 +4190,7 @@ msgid "Move to Selection"
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/overlays.rs
-msgid "Select an object, a point or a mark to move the 2D cursor to it."
+msgid "Select an object, or a point in Edit Mode, to move the 2D cursor to it."
 msgstr ""
 
 #: apps/koebi/src/editors/viewport/header/overlays.rs

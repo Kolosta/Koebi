@@ -56,11 +56,7 @@ pub(super) fn show(
             .tooltip(units.name())
             .radio(units == view.units)
     });
-    // What the cursor can go to: selected collections lie nowhere.
-    let selection = document.session_mut().selection();
-    let selected = !(selection.objects().is_empty()
-        && selection.elements().is_empty()
-        && selection.marks().is_empty());
+    let selected = Snap::CursorToSelected.poll(document.session_mut());
     let [top, left, bottom, right] = view.rulers;
     let items = [
         MenuItem::Title(tr("Guides")),
@@ -111,7 +107,7 @@ pub(super) fn show(
             .tooltip(if selected {
                 tr(snap_pie::CURSOR_TO_SELECTED.description)
             } else {
-                tr("Select an object, a point or a mark to move the 2D cursor to it.")
+                tr("Select an object, or a point in Edit Mode, to move the 2D cursor to it.")
             })
             .enabled(selected),
     ];

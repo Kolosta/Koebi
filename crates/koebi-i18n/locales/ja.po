@@ -4192,8 +4192,8 @@ msgid "Move to Selection"
 msgstr "選択範囲へ移動"
 
 #: apps/koebi/src/editors/viewport/header/overlays.rs
-msgid "Select an object, a point or a mark to move the 2D cursor to it."
-msgstr "オブジェクト、ポイント、またはマークを選択すると、2Dカーソルをそこへ移動できます。"
+msgid "Select an object, or a point in Edit Mode, to move the 2D cursor to it."
+msgstr "オブジェクト、または編集モードでポイントを選択すると、2Dカーソルをそこへ移動できます。"
 
 #: apps/koebi/src/editors/viewport/header/overlays.rs
 #: apps/koebi/src/gallery/buttons.rs
@@ -9018,6 +9018,9 @@ msgstr "垂直に分割"
 #: crates/koebi-ui/src/workspace/mod.rs
 msgid "Horizontal split"
 msgstr "水平に分割"
+
+#~ msgid "Select an object, a point or a mark to move the 2D cursor to it."
+#~ msgstr "オブジェクト、ポイント、またはマークを選択すると、2Dカーソルをそこへ移動できます。"
 
 #~ msgid "Rulers"
 #~ msgstr "ルーラー"
