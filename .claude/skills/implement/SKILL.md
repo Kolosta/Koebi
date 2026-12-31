@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Implement a GitHub issue, several related ones, or the next ones of the roadmap, from start to pull request, with planning, tests, validation and review in proportion to the risk. The normal entry point for any change to the code, and for a request to go on with the project.
-argument-hint: "<issue> [<issue>...] | next | <description>"
+argument-hint: "<issue> [<issue>...] [--force] | next | <description>"
 ---
 
 Implement: $ARGUMENTS
@@ -24,8 +24,10 @@ go on if they want to.
   sections. Search a long document (`grep -n '^#'`) and read the part that matters.
 - Look for what already exists before designing something new.
 - **Take the issue** when you start it, not before: `cargo xtask claim <n>`. It refuses when
-  someone else holds it: stop, say who and what shows their work (`cargo xtask issues <n>`), and
-  let the user decide. Never unassign anyone, nor push to their branch.
+  someone else holds it: stop, say who and what shows their work, and let the user decide.
+  `--force`, or the user asking for it, takes it all the same (`cargo xtask claim --force <n>`):
+  look at the other work first (`gh pr view`), name your branch differently, and say in the pull
+  request how the two relate. Never unassign anyone, nor push to their branch.
 - Branch with `/feature`, in a worktree of its own. Push early, and open a draft pull request
   (`/pr draft`) when the work will last more than a day: the others see it.
 

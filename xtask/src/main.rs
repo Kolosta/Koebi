@@ -57,7 +57,8 @@ Translations (docs/development/translation.md)
 Issues (needs gh)
   issues [<issue>...] [--milestone <title>]
                                   Show who holds the open issues and whether they work on them
-  claim <issue>...                Take issues that nobody else holds: assigns you
+  claim [--force] <issue>...      Take issues that nobody else holds: assigns you (--force: even if
+                                  someone does, beside them)
 
 Git workflow
   install-hooks                   Use the versioned git hooks in .githooks/

@@ -15,7 +15,7 @@ reads the whole conversation again.
 3. **Candidates**: `cargo xtask issues --milestone <v0.6.0>` lists its issues by who holds them,
    with their labels and the files they name. Trust it over the checkboxes of an epic, which lag
    behind. Take from **free** and **yours** only:
-   - *taken*: someone works on it. Leave it, and prefer issues that change other files than its;
+   - *taken* or *shared*: someone else works on it. Leave it, and prefer issues that change other files than its;
    - *quiet*: someone holds it without a sign of work. Leave it, and name it at the end: the user
      asks them, or decides;
    - *not ready*: an epic, or a `status:` label.
@@ -26,8 +26,10 @@ reads the whole conversation again.
    component. Read their texts now, to confirm the link and the order.
    An issue of high risk or large size is a batch of its own.
 
-Take the whole batch at once (`cargo xtask claim <n> <n>...`), so that nobody starts its other
-half. When someone was faster, choose again.
+Claim in one command, once: `cargo xtask claim <n> <n>...`. Take together the issues that change
+the same code or build on one another, since someone starting one of them would get in the way.
+Claim an issue that anyone could do apart only when its turn comes. When someone was faster,
+choose again.
 
 Say in a few lines which issues, why together, in which order, and what was left out for a
 decision of the user. Then start: do not wait for an answer.
@@ -54,8 +56,8 @@ on.
 
 ## Go on, or stop
 
-After each pull request, `next` lists the candidates again and goes on with those related to what
-this session did: same files, same component, or a follow-up of its work. Do not ask between two
+After each pull request, `next` goes on with the issues related to what this session did, from the
+list it has already read (`cargo xtask issues <n>...` says whether they are still free): same files, same component, or a follow-up of its work. Do not ask between two
 issues. **Stop** at the first of these, never in the middle of an issue:
 
 - no related issue is ready: what comes next is about other code;
