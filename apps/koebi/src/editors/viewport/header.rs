@@ -10,9 +10,8 @@
 //! - **Transform Orientation and Pivot Point** (dropdowns of icons, each choice explained in a
 //!   tooltip), and **snapping** ([`snapping`]): the magnet fused to a dropdown of its settings.
 //!   They lie in the middle of the bar when it has room, after the chips otherwise.
-//! - **Overlays** (at the right end): the grid, the selection's origins and relationship lines,
-//!   each ruler and their unit, and the 2D cursor: shown or not, back to the origin, onto the
-//!   selection.
+//! - **Overlays** ([`overlays`], a dropdown at the right end): the grid, each ruler and their
+//!   unit, the selection's origins and relationship lines, and the 2D cursor.
 //!
 //! Choosing changes the session's edit context, which every viewport shares, or this
 //! viewport's overlays; the chips' changes to the selection are undo steps.
@@ -20,6 +19,7 @@
 //! [ADR 0032]: https://github.com/Kolosta/Koebi/blob/develop/docs/adr/0032-editing-across-editors.md
 
 mod line_mark;
+mod overlays;
 mod paint;
 mod snapping;
 #[cfg(test)]
@@ -29,19 +29,15 @@ use koebi_core::{Rect, Vec2};
 use koebi_design::DesignSystem;
 use koebi_doc::session::{Orientation, Owner, Pivot};
 use koebi_doc::{Mode, Session};
-use koebi_geom::Point;
 use koebi_i18n::{n_, tr};
 use koebi_icons::IconId;
 use koebi_tokens::component;
 use koebi_ui::{
-    BarLayout, Button, ButtonGroup, Dropdown, GroupCell, MenuItem, MenuState, Placement, Ui,
-    WidgetId,
+    BarLayout, Button, ButtonGroup, Dropdown, GroupCell, MenuItem, MenuState, Ui, WidgetId,
 };
 use koebi_workspace::EditorId;
 
 use super::View;
-use super::rulers::Units;
-use super::snap_pie::{Around, Snap};
 use crate::document::DocumentState;
 use crate::editors::lengths::Lengths;
 use crate::modules::Capabilities;
@@ -275,7 +271,8 @@ pub(crate) fn show(
     let bar_gap = ui.styles().workspace.top_bar_gap;
     // A space between groups: the bar puts its own gap on each side of it.
     let spacer = (style.gap - 2.0 * bar_gap).max(0.0);
-    let overlays = bar.right(side);
+    let overlays_width = overlays::width(ui);
+    let overlays = bar.right(overlays_width);
     let mode = document.session_mut().mode();
     view.header.rects.mode = mode_dropdown(
         ui,
@@ -332,7 +329,7 @@ pub(crate) fn show(
     }
     transforms_group(ui, id, view, bar, document.session_mut(), window, spacer);
     view.header.rects.overlays = overlays;
-    overlays_menu(ui, id.with(100), view, overlays, document, window);
+    overlays::show(ui, id.with(100), view, overlays, document, window);
 }
 
 /// The mode dropdown, from the left of `bar`, listing the modes the document's module offers
@@ -489,100 +486,5 @@ fn transforms_group(
     header.rects.snapping = rects[2];
     if let Some(popup) = popup {
         header.rects.popup = popup;
-    }
-}
-
-/// Items of the overlays menu that do something, by their index.
-mod overlay {
-    pub(super) const GRID: usize = 1;
-    pub(super) const ORIGINS: usize = 2;
-    pub(super) const RELATIONS: usize = 3;
-    /// The four rulers: top, left, bottom, right.
-    pub(super) const RULERS: usize = 6;
-    pub(super) const UNIT: usize = 10;
-    pub(super) const CURSOR: usize = 13;
-    pub(super) const RESET_CURSOR: usize = 14;
-    pub(super) const CURSOR_TO_SELECTION: usize = 15;
-}
-
-/// The overlays button at `rect` and its menu.
-fn overlays_menu(
-    ui: &mut Ui<'_>,
-    id: WidgetId,
-    view: &mut View,
-    rect: Rect,
-    document: &mut DocumentState,
-    window: Rect,
-) {
-    Button::new(id)
-        .icon(koebi_icons::view::BACKGROUND_DOT_SMALL)
-        .menu(&mut view.header.overlays, Placement::BELOW)
-        .show(ui, rect);
-    ui.tooltip(id, tr("Overlays"), rect);
-    if !view.header.overlays.is_open() {
-        return;
-    }
-    let units = Units::ALL.map(|units| MenuItem::action(units.label()).radio(units == view.units));
-    // What the cursor can go to: selected collections lie nowhere.
-    let selection = document.session_mut().selection();
-    let selected = !(selection.objects().is_empty()
-        && selection.elements().is_empty()
-        && selection.marks().is_empty());
-    let items = [
-        MenuItem::Title(tr("Overlays")),
-        MenuItem::action(tr("Grid")).checked(view.overlays.grid),
-        MenuItem::action(tr("Origins")).checked(view.overlays.origins),
-        MenuItem::action(tr("Relationship Lines")).checked(view.overlays.relations),
-        MenuItem::Separator,
-        MenuItem::Title(tr("Rulers")),
-        MenuItem::action(tr("Top")).checked(view.rulers[0]),
-        MenuItem::action(tr("Left")).checked(view.rulers[1]),
-        MenuItem::action(tr("Bottom")).checked(view.rulers[2]),
-        MenuItem::action(tr("Right")).checked(view.rulers[3]),
-        MenuItem::submenu(tr("Ruler Unit"), &units),
-        MenuItem::Separator,
-        MenuItem::Title(tr("2D Cursor")),
-        MenuItem::action(tr("Show 2D Cursor")).checked(view.overlays.cursor),
-        MenuItem::action(tr("Reset to Origin")),
-        MenuItem::action(tr("Move to Selection")).enabled(selected),
-    ];
-    let Some(choice) = ui.menu(id.with(1), &mut view.header.overlays, &items, window) else {
-        return;
-    };
-    match choice.path() {
-        [overlay::GRID] => view.overlays.grid = !view.overlays.grid,
-        [overlay::ORIGINS] => view.overlays.origins = !view.overlays.origins,
-        [overlay::RELATIONS] => view.overlays.relations = !view.overlays.relations,
-        [index] if (overlay::RULERS..overlay::RULERS + 4).contains(index) => {
-            let ruler = &mut view.rulers[index - overlay::RULERS];
-            *ruler = !*ruler;
-        }
-        [overlay::UNIT, unit] => {
-            if let Some(units) = Units::ALL.get(*unit) {
-                view.units = *units;
-            }
-        }
-        [overlay::CURSOR] => view.overlays.cursor = !view.overlays.cursor,
-        [overlay::RESET_CURSOR] => {
-            let around = around(document);
-            Snap::CursorToWorldOrigin.run(document.session_mut(), around);
-        }
-        [overlay::CURSOR_TO_SELECTION] => {
-            let around = around(document);
-            Snap::CursorToSelected.run(document.session_mut(), around);
-        }
-        _ => {}
-    }
-}
-
-/// What moving the cursor to the selection reads: the selection's bounds and the page.
-fn around(document: &mut DocumentState) -> Around {
-    let page = document.page().map_or(Point::ORIGIN, |page| page.min);
-    let (session, pages, _) = document.editing();
-    Around {
-        grid: session.context().snapping.move_increment,
-        bounds: crate::selection::selected_bounds(session.document(), pages)
-            .map(|bounds| bounds.min.midpoint(bounds.max)),
-        page,
     }
 }
