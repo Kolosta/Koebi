@@ -308,7 +308,7 @@ fn a_padlock_locks_its_group_against_fields_and_transforms_as_one_step() {
     );
     // A move that moved nothing made no step: no redo panel offers to adjust it, which would
     // undo the step before it.
-    assert!(harness.view.last.is_none());
+    assert!(harness.view.redo.last().is_none());
     let labels: Vec<_> = harness.session.document().undo_labels().collect();
     assert_eq!(labels[steps..], ["Lock Location", "Rotate"]);
     // Unlocked in one step too: the history names both.
